@@ -1,7 +1,7 @@
 {
   "recorded_at": "2026-10-22T06:36:36.762379+00:00",
   "version": "0.10.0-dev",
-  "scope": "VLA integration, native failure-path admission, and pi05 actual checkpoint acceptance; other two models pending",
+  "scope": "VLA integration and real pi05/OpenVLA-OFT native checkpoint acceptance; GR00T gated dependency pending",
   "tests": {
     "command": ".venv/bin/python -m pytest tests_local -q",
     "passed": 228,
@@ -16,7 +16,8 @@
     "ui_evidence": "docs/assets/workbench-pi05-video.png",
     "browser_console_errors": [],
     "ready_public_models": [
-      "pi05-libero"
+      "pi05-libero",
+      "oft-libero10"
     ],
     "initial_catalog_evidence": "docs/assets/workbench-public-models.png"
   },
@@ -120,9 +121,9 @@
     }
   },
   "remaining": [
-    "Complete GR00T and OpenVLA-OFT weight installations and integrity manifests",
-    "Actual GR00T and OpenVLA-OFT native checkpoint GPU forward passes and same-case LIBERO evaluation",
-    "GR00T Cosmos access/download requires user authorization; not yet verified complete"
+    "Authorize and download GR00T Cosmos dependency, verify complete manifest",
+    "Real GR00T GPU forward and same-case native LIBERO run, video and executed action acceptance",
+    "Independent official VLA reference parity is not yet claimed"
   ],
   "baseline_regression": {
     "run_id": "e4de472969d448ac",
@@ -205,6 +206,21 @@
     "cumulative_actions": 2006,
     "complete_decoded_videos": 7,
     "live_frames_observed_while_running": true,
+    "not_a_full_suite_score": true
+  },
+  "oft_actual_acceptance": {
+    "evidence": "docs/validation-vla-oft.json",
+    "model_id": "19cd6b88dd5c4e74",
+    "run_id": "30188eed90ab4765",
+    "native_successful_cases": 1,
+    "total_executed_actions": 255,
+    "complete_decoded_videos": 1,
+    "not_a_full_suite_score": true
+  },
+  "same_case_comparison": {
+    "evidence": "docs/validation-vla-same-case.json",
+    "models": 2,
+    "identical_protocol_and_initial_state": true,
     "not_a_full_suite_score": true
   }
 }

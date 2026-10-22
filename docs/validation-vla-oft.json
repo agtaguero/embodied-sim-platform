@@ -1,0 +1,722 @@
+{
+  "recorded_at": "2026-10-22T08:16:51.998882+00:00",
+  "model_key": "oft-libero10",
+  "model_id": "19cd6b88dd5c4e74",
+  "run_id": "30188eed90ab4765",
+  "scope": "actual official checkpoint GPU forward and one native LIBERO case with full video and executed actions",
+  "not_a_full_suite_score": true,
+  "validation": {
+    "actual_forward_action_chunk": [
+      [
+        0.04100942984223366,
+        -0.06670532375574112,
+        -0.002641950501129031,
+        8.161859295796603e-05,
+        -0.0003286993596702814,
+        -0.0024575223214924335,
+        -1.0
+      ],
+      [
+        0.03448629751801491,
+        -0.07066170871257782,
+        0.00026484878617338836,
+        8.161859295796603e-05,
+        -0.0002535424137022346,
+        -0.0043584187515079975,
+        -1.0
+      ],
+      [
+        0.04598760977387428,
+        -0.07224426418542862,
+        0.004002162255346775,
+        8.161859295796603e-05,
+        -0.0002535424137022346,
+        -0.0059668696485459805,
+        -1.0
+      ],
+      [
+        0.04899168387055397,
+        -0.07382681965827942,
+        0.005247933324426413,
+        8.161859295796603e-05,
+        -0.000215963926166296,
+        -0.008013988845050335,
+        -1.0
+      ],
+      [
+        0.05242491140961647,
+        -0.08332214504480362,
+        0.0056631905026733875,
+        8.161859295796603e-05,
+        -0.0002535424137022346,
+        -0.009037548676133156,
+        -1.0
+      ],
+      [
+        0.056373123079538345,
+        -0.10073024779558182,
+        0.003171648131683469,
+        8.161859295796603e-05,
+        -0.000215963926166296,
+        -0.008013988845050335,
+        -1.0
+      ],
+      [
+        0.04324102774262428,
+        -0.14820687472820282,
+        -0.0018114364938810468,
+        8.161859295796603e-05,
+        -0.0002911208721343428,
+        -0.003481081919744611,
+        -1.0
+      ],
+      [
+        0.029851442202925682,
+        -0.22337821125984192,
+        -0.005548750050365925,
+        8.161859295796603e-05,
+        0.0035512782633304596,
+        -0.0028961908537894487,
+        -1.0
+      ]
+    ],
+    "adapter_metadata": {
+      "action_postprocessing": "native Q99 unnormalization; gripper=-sign(2*g-1), once; clip environment command to [-1,1]",
+      "algorithm": "oft-libero10",
+      "attention_implementation": "sdpa",
+      "camera_order": [
+        "agentview_image",
+        "robot0_eye_in_hand_image"
+      ],
+      "checkpoint_dir": "/home/byd/Projects/sim-platform/.models/oft-libero10",
+      "device": "cuda:0",
+      "episode_seed": 42,
+      "execution_horizon": 8,
+      "family": "openvla-oft",
+      "image_preprocessing": "raw256 RGB -> rotate180 -> TensorFlow JPEG roundtrip -> Lanczos3 224 -> 90% area center crop -> official Prismatic processor",
+      "last_prediction_clipped_values": 0,
+      "model_kind": "vision_language_action",
+      "model_repository": "moojink/openvla-7b-oft-finetuned-libero-10",
+      "model_revision": "95220f9a3421a7ff12d4218e73d09ade830fa9a3",
+      "precision": "bfloat16",
+      "prediction_horizon": 8,
+      "proprio": "eef_pos3 + quat_xyzw_to_axisangle3 + gripper_qpos2; BOUNDS_Q99 with mask",
+      "quantization": null,
+      "reference_task_horizon": 520,
+      "reference_warmup": {
+        "action": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "steps": 10
+      },
+      "safe_component_conversion": {
+        "components": {
+          "action_head": {
+            "original_file": "action_head--150000_checkpoint.pt",
+            "original_sha256": "f0135fd1b8f9e3b40c00ee8564c2a76af2fe291a79597885100996b98a70e4bd",
+            "original_size_bytes": 302242674,
+            "safetensors_file": "action_head.safetensors",
+            "safetensors_sha256": "85759bfbb2bb28cd058b18f7296193f8d729ec48fd1f739d25363d306c60d31d",
+            "safetensors_size_bytes": 302237438,
+            "tensor_bytes": 302235662,
+            "tensor_count": 16,
+            "tensor_shapes": {
+              "model.fc1.bias": [
+                4096
+              ],
+              "model.fc1.weight": [
+                4096,
+                28672
+              ],
+              "model.fc2.bias": [
+                7
+              ],
+              "model.fc2.weight": [
+                7,
+                4096
+              ],
+              "model.layer_norm1.bias": [
+                28672
+              ],
+              "model.layer_norm1.weight": [
+                28672
+              ],
+              "model.layer_norm2.bias": [
+                4096
+              ],
+              "model.layer_norm2.weight": [
+                4096
+              ],
+              "model.mlp_resnet_blocks.0.ffn.0.bias": [
+                4096
+              ],
+              "model.mlp_resnet_blocks.0.ffn.0.weight": [
+                4096
+              ],
+              "model.mlp_resnet_blocks.0.ffn.1.bias": [
+                4096
+              ],
+              "model.mlp_resnet_blocks.0.ffn.1.weight": [
+                4096,
+                4096
+              ],
+              "model.mlp_resnet_blocks.1.ffn.0.bias": [
+                4096
+              ],
+              "model.mlp_resnet_blocks.1.ffn.0.weight": [
+                4096
+              ],
+              "model.mlp_resnet_blocks.1.ffn.1.bias": [
+                4096
+              ],
+              "model.mlp_resnet_blocks.1.ffn.1.weight": [
+                4096,
+                4096
+              ]
+            }
+          },
+          "proprio_projector": {
+            "original_file": "proprio_projector--150000_checkpoint.pt",
+            "original_sha256": "7ea18c370d8aa1625cc6c10f0d95c4bc101805a8cc843690022fd675e89296c3",
+            "original_size_bytes": 67275256,
+            "safetensors_file": "proprio_projector.safetensors",
+            "safetensors_sha256": "d200d7ba7bc062ebba2c7193a0ca708110887d29f861c315846db728c9ad8478",
+            "safetensors_size_bytes": 67273176,
+            "tensor_bytes": 67272704,
+            "tensor_count": 4,
+            "tensor_shapes": {
+              "fc1.bias": [
+                4096
+              ],
+              "fc1.weight": [
+                4096,
+                8
+              ],
+              "fc2.bias": [
+                4096
+              ],
+              "fc2.weight": [
+                4096,
+                4096
+              ]
+            }
+          }
+        },
+        "converter_torch": "2.11.0+cu130",
+        "loader": "torch.load(weights_only=True,map_location=cpu,mmap=True)",
+        "model_repository": "moojink/openvla-7b-oft-finetuned-libero-10",
+        "model_revision": "95220f9a3421a7ff12d4218e73d09ade830fa9a3"
+      },
+      "source_loading": "native inference modules; dataset/training package initializers omitted",
+      "source_path": "/home/byd/Projects/sim-platform/.runtimes/oft-source",
+      "source_revision": "e4287e94541f459edc4feabc4e181f537cd569a8",
+      "transformers_source_revision": "bc339d9ad707454c0c115970db43c260067c61ab",
+      "unnorm_key": "libero_10_no_noops",
+      "versions": {
+        "numpy": "1.26.4",
+        "safetensors": "0.8.0",
+        "tensorflow-cpu": "2.15.0",
+        "timm": "0.9.10",
+        "tokenizers": "0.19.1",
+        "torch": "2.2.0",
+        "torchvision": "0.17.0",
+        "transformers": "4.40.1"
+      }
+    },
+    "duration_seconds": 12.101807077997364,
+    "execution_horizon": 8,
+    "fixture_metadata_sha256": "c001c18e93e6e728aa96287ab758e23ebf69b4279bc126de920d4078b10e5d40",
+    "manifest_sha256": "8017fcad4a4b9309549e8b2ba4ca981a642c07d49558f329a97960c7c5957d3a",
+    "model_kind": "vision_language_action",
+    "observation_fixture_sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+    "prediction_horizon": 8,
+    "valid": true,
+    "validation_scope": "Real native observation and checkpoint forward pass; not a benchmark score",
+    "validator_pid": 3995114,
+    "weights_sha256": "013f8c80c7177d882ce1c750ce700ab6753a954fef9a3e2355cdbb9d0cf1b01d"
+  },
+  "episodes": [
+    {
+      "episode": 1,
+      "case_id": "case-LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket-init-0-seed-42",
+      "seed": 42,
+      "init_state_index": 0,
+      "reward": 1.0,
+      "steps": 255,
+      "success": true,
+      "native_success": true,
+      "terminated": true,
+      "truncated": false,
+      "outcome": "SUCCESS",
+      "policy_error": null,
+      "reference_state_sha256": "747b653b2ca1feeae8f3bd994880ce743730993ea5ce4bd003623e877f26b3bd",
+      "warmup_control_steps": 10,
+      "warmup_simulation_time_seconds": 0.5000000000000003,
+      "state_after_warmup_sha256": "2d25de861e6deeabd12dc1e1506776f96be53849db1fd175099ef8c68256a162",
+      "success_after_warmup": false,
+      "simulation_duration_seconds": 12.750000000001094
+    }
+  ],
+  "summary": {
+    "episodes": 1,
+    "completed_episodes": 1,
+    "mean_reward": 1.0,
+    "mean_steps": 255.0,
+    "total_steps": 255,
+    "success_rate": 1.0,
+    "duration_seconds": 15.282471656799316
+  },
+  "provenance": {
+    "benchmark": "libero",
+    "task": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+    "backend": "mujoco",
+    "policy": "registered_model",
+    "seed": 42,
+    "versions": {
+      "libero": "0.1.0",
+      "gym": "0.25.2",
+      "robosuite": "1.4.0",
+      "mujoco": "2.3.7",
+      "numpy": "1.22.4"
+    },
+    "python": "3.10.12",
+    "executable": "/home/byd/Projects/sim-platform/.runtimes/libero/bin/python",
+    "is_mock": false,
+    "eligible_for_comparison": true,
+    "model_id": "19cd6b88dd5c4e74",
+    "model_manifest_sha256": "8017fcad4a4b9309549e8b2ba4ca981a642c07d49558f329a97960c7c5957d3a",
+    "weights_sha256": "013f8c80c7177d882ce1c750ce700ab6753a954fef9a3e2355cdbb9d0cf1b01d",
+    "protocol_sha256": "c1295a19b18feb89b46bb2fefcafb3e4604a15f621096ba0ae1df1043d9f5715",
+    "evaluation_protocol": {
+      "backend_id": "mujoco",
+      "benchmark_id": "libero",
+      "control_frequency_hz": 20,
+      "episodes": 1,
+      "id": "libero10-local-comparison.v1",
+      "image_convention": "raw_opengl",
+      "init_state_index": 0,
+      "initial_state_indices": [
+        0
+      ],
+      "io_profile_id": "libero-raw-two-camera-v1",
+      "kind": "NATIVE_PLATFORM_PROTOCOL",
+      "max_steps": 520,
+      "metric": "native_bddl_success",
+      "note": "Shared platform case protocol; not a reproduction of each model's published full-suite score.",
+      "seed": 42,
+      "source_revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+      "success_definition": "Native LIBERO BDDL task success within 520 control steps",
+      "suite": "libero_10",
+      "task_id": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "warmup_action": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "warmup_steps": 10
+    },
+    "policy_epoch": "b5bfea9df26a40938420b03ab9c067fd",
+    "policy_binding": {
+      "execution_profile_id": "libero10-local-comparison.v1",
+      "io_profile_id": "libero-raw-two-camera-v1",
+      "model_id": "19cd6b88dd5c4e74",
+      "model_manifest_sha256": "8017fcad4a4b9309549e8b2ba4ca981a642c07d49558f329a97960c7c5957d3a",
+      "policy_adapter_release_id": "oft-libero10",
+      "policy_runtime_release_id": "local-vla-policy.v1"
+    },
+    "inference_mode": "REMOTE_GRPC",
+    "policy_validation": {
+      "actual_forward_action_chunk": [
+        [
+          0.04100942984223366,
+          -0.06670532375574112,
+          -0.002641950501129031,
+          8.161859295796603e-05,
+          -0.0003286993596702814,
+          -0.0024575223214924335,
+          -1.0
+        ],
+        [
+          0.03448629751801491,
+          -0.07066170871257782,
+          0.00026484878617338836,
+          8.161859295796603e-05,
+          -0.0002535424137022346,
+          -0.0043584187515079975,
+          -1.0
+        ],
+        [
+          0.04598760977387428,
+          -0.07224426418542862,
+          0.004002162255346775,
+          8.161859295796603e-05,
+          -0.0002535424137022346,
+          -0.0059668696485459805,
+          -1.0
+        ],
+        [
+          0.04899168387055397,
+          -0.07382681965827942,
+          0.005247933324426413,
+          8.161859295796603e-05,
+          -0.000215963926166296,
+          -0.008013988845050335,
+          -1.0
+        ],
+        [
+          0.05242491140961647,
+          -0.08332214504480362,
+          0.0056631905026733875,
+          8.161859295796603e-05,
+          -0.0002535424137022346,
+          -0.009037548676133156,
+          -1.0
+        ],
+        [
+          0.056373123079538345,
+          -0.10073024779558182,
+          0.003171648131683469,
+          8.161859295796603e-05,
+          -0.000215963926166296,
+          -0.008013988845050335,
+          -1.0
+        ],
+        [
+          0.04324102774262428,
+          -0.14820687472820282,
+          -0.0018114364938810468,
+          8.161859295796603e-05,
+          -0.0002911208721343428,
+          -0.003481081919744611,
+          -1.0
+        ],
+        [
+          0.029851442202925682,
+          -0.22337821125984192,
+          -0.005548750050365925,
+          8.161859295796603e-05,
+          0.0035512782633304596,
+          -0.0028961908537894487,
+          -1.0
+        ]
+      ],
+      "adapter_metadata": {
+        "action_postprocessing": "native Q99 unnormalization; gripper=-sign(2*g-1), once; clip environment command to [-1,1]",
+        "algorithm": "oft-libero10",
+        "attention_implementation": "sdpa",
+        "camera_order": [
+          "agentview_image",
+          "robot0_eye_in_hand_image"
+        ],
+        "checkpoint_dir": "/home/byd/Projects/sim-platform/.models/oft-libero10",
+        "device": "cuda:0",
+        "episode_seed": 42,
+        "execution_horizon": 8,
+        "family": "openvla-oft",
+        "image_preprocessing": "raw256 RGB -> rotate180 -> TensorFlow JPEG roundtrip -> Lanczos3 224 -> 90% area center crop -> official Prismatic processor",
+        "last_prediction_clipped_values": 0,
+        "model_kind": "vision_language_action",
+        "model_repository": "moojink/openvla-7b-oft-finetuned-libero-10",
+        "model_revision": "95220f9a3421a7ff12d4218e73d09ade830fa9a3",
+        "precision": "bfloat16",
+        "prediction_horizon": 8,
+        "proprio": "eef_pos3 + quat_xyzw_to_axisangle3 + gripper_qpos2; BOUNDS_Q99 with mask",
+        "quantization": null,
+        "reference_task_horizon": 520,
+        "reference_warmup": {
+          "action": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            -1
+          ],
+          "steps": 10
+        },
+        "safe_component_conversion": {
+          "components": {
+            "action_head": {
+              "original_file": "action_head--150000_checkpoint.pt",
+              "original_sha256": "f0135fd1b8f9e3b40c00ee8564c2a76af2fe291a79597885100996b98a70e4bd",
+              "original_size_bytes": 302242674,
+              "safetensors_file": "action_head.safetensors",
+              "safetensors_sha256": "85759bfbb2bb28cd058b18f7296193f8d729ec48fd1f739d25363d306c60d31d",
+              "safetensors_size_bytes": 302237438,
+              "tensor_bytes": 302235662,
+              "tensor_count": 16,
+              "tensor_shapes": {
+                "model.fc1.bias": [
+                  4096
+                ],
+                "model.fc1.weight": [
+                  4096,
+                  28672
+                ],
+                "model.fc2.bias": [
+                  7
+                ],
+                "model.fc2.weight": [
+                  7,
+                  4096
+                ],
+                "model.layer_norm1.bias": [
+                  28672
+                ],
+                "model.layer_norm1.weight": [
+                  28672
+                ],
+                "model.layer_norm2.bias": [
+                  4096
+                ],
+                "model.layer_norm2.weight": [
+                  4096
+                ],
+                "model.mlp_resnet_blocks.0.ffn.0.bias": [
+                  4096
+                ],
+                "model.mlp_resnet_blocks.0.ffn.0.weight": [
+                  4096
+                ],
+                "model.mlp_resnet_blocks.0.ffn.1.bias": [
+                  4096
+                ],
+                "model.mlp_resnet_blocks.0.ffn.1.weight": [
+                  4096,
+                  4096
+                ],
+                "model.mlp_resnet_blocks.1.ffn.0.bias": [
+                  4096
+                ],
+                "model.mlp_resnet_blocks.1.ffn.0.weight": [
+                  4096
+                ],
+                "model.mlp_resnet_blocks.1.ffn.1.bias": [
+                  4096
+                ],
+                "model.mlp_resnet_blocks.1.ffn.1.weight": [
+                  4096,
+                  4096
+                ]
+              }
+            },
+            "proprio_projector": {
+              "original_file": "proprio_projector--150000_checkpoint.pt",
+              "original_sha256": "7ea18c370d8aa1625cc6c10f0d95c4bc101805a8cc843690022fd675e89296c3",
+              "original_size_bytes": 67275256,
+              "safetensors_file": "proprio_projector.safetensors",
+              "safetensors_sha256": "d200d7ba7bc062ebba2c7193a0ca708110887d29f861c315846db728c9ad8478",
+              "safetensors_size_bytes": 67273176,
+              "tensor_bytes": 67272704,
+              "tensor_count": 4,
+              "tensor_shapes": {
+                "fc1.bias": [
+                  4096
+                ],
+                "fc1.weight": [
+                  4096,
+                  8
+                ],
+                "fc2.bias": [
+                  4096
+                ],
+                "fc2.weight": [
+                  4096,
+                  4096
+                ]
+              }
+            }
+          },
+          "converter_torch": "2.11.0+cu130",
+          "loader": "torch.load(weights_only=True,map_location=cpu,mmap=True)",
+          "model_repository": "moojink/openvla-7b-oft-finetuned-libero-10",
+          "model_revision": "95220f9a3421a7ff12d4218e73d09ade830fa9a3"
+        },
+        "source_loading": "native inference modules; dataset/training package initializers omitted",
+        "source_path": "/home/byd/Projects/sim-platform/.runtimes/oft-source",
+        "source_revision": "e4287e94541f459edc4feabc4e181f537cd569a8",
+        "transformers_source_revision": "bc339d9ad707454c0c115970db43c260067c61ab",
+        "unnorm_key": "libero_10_no_noops",
+        "versions": {
+          "numpy": "1.26.4",
+          "safetensors": "0.8.0",
+          "tensorflow-cpu": "2.15.0",
+          "timm": "0.9.10",
+          "tokenizers": "0.19.1",
+          "torch": "2.2.0",
+          "torchvision": "0.17.0",
+          "transformers": "4.40.1"
+        }
+      },
+      "execution_horizon": 8,
+      "fixture_metadata_sha256": "c001c18e93e6e728aa96287ab758e23ebf69b4279bc126de920d4078b10e5d40",
+      "manifest_sha256": "8017fcad4a4b9309549e8b2ba4ca981a642c07d49558f329a97960c7c5957d3a",
+      "model_kind": "vision_language_action",
+      "observation_fixture_sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+      "prediction_horizon": 8,
+      "valid": true,
+      "validation_scope": "Real native observation and checkpoint forward pass; not a benchmark score",
+      "weights_sha256": "013f8c80c7177d882ce1c750ce700ab6753a954fef9a3e2355cdbb9d0cf1b01d"
+    },
+    "policy_process_separation": true,
+    "environment_pid": 3995478,
+    "prediction_compute_ns_total": 2972776675,
+    "action_trace": {
+      "file": "policy-actions.jsonl",
+      "schema": "libero-executed-actions.v1",
+      "rows": 255,
+      "size_bytes": 213031,
+      "sha256": "2d135e60e6532b611d94e91b57e771c44ee8009c444a487232b799dd4d7c93ef",
+      "state_fields": [
+        "eef_x",
+        "eef_y",
+        "eef_z",
+        "eef_qx",
+        "eef_qy",
+        "eef_qz",
+        "eef_qw",
+        "gripper_qpos_0",
+        "gripper_qpos_1"
+      ],
+      "scope": "Executed policy commands and resulting state; excludes warmup and unexecuted predictions"
+    },
+    "policy_error_cases": 0,
+    "success_definition": "Native LIBERO BDDL task success within 520 control steps",
+    "case_coverage": 1.0,
+    "suite": "libero_10",
+    "native_task_index": 0,
+    "native_task_name": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+    "language_instruction": "put both the alphabet soup and the tomato sauce in the basket",
+    "source": {
+      "repository": "https://github.com/Lifelong-Robot-Learning/LIBERO.git",
+      "revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+      "clone_origin": "/home/byd/Projects/Isaac-GR00T/external_dependencies/LIBERO",
+      "source_path": "/home/byd/Projects/sim-platform/.runtimes/libero-source",
+      "tracked_source_clean": true,
+      "assets": {
+        "sha256": "ac6d9c70ae4de9b8e4781d0b85958b0bf6f5e5378bdcf74846e79c3dba9b5b37",
+        "files": 585,
+        "bytes": 422313213,
+        "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+      },
+      "bddl_files": {
+        "sha256": "bf6aa482668c65d1a67a6a34752c2c5cd3e3ea8e6ee63696745461609108085e",
+        "files": 135,
+        "bytes": 314073,
+        "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+      },
+      "init_files": {
+        "sha256": "692744748190dec0621397eca31ea8c8d7e6d20fc665f9f0c7523378886c5b6f",
+        "files": 250,
+        "bytes": 12612134,
+        "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+      }
+    },
+    "reference_initial_state_count": 50,
+    "bddl_file": "/home/byd/Projects/sim-platform/.runtimes/libero-source/libero/libero/bddl_files/libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket.bddl",
+    "bddl_sha256": "2e661058917f683a25bce480015197f0a2c1911bcbc2b9dd9d947199069c9618",
+    "init_state_file": "/home/byd/Projects/sim-platform/.runtimes/libero-source/libero/libero/init_files/libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket.pruned_init",
+    "init_state_file_sha256": "1899fe54c51e24a41d5f9e32254730d6777f4894ab68e0e873f1fa7ae2062030",
+    "robot": "Panda",
+    "controller": "OSC_POSE",
+    "control_frequency_hz": 20,
+    "physics_time_step_seconds": 0.002,
+    "warmup_control_steps": 10,
+    "warmup_action": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "cameras": [
+      "agentview",
+      "robot0_eye_in_hand"
+    ],
+    "camera_height": 256,
+    "camera_width": 256,
+    "render_backend": "MuJoCo EGL",
+    "policy_image_convention": "unmodified raw OpenGL RGB rows; each official model adapter owns preprocessing",
+    "video_image_convention": "vertical flip matching native LIBERO VideoWriter",
+    "time_origin": "After ten open-gripper warmup steps; only subsequent native rewards and actions are scored.",
+    "trajectory_fields": [
+      "eef_x",
+      "eef_y",
+      "eef_z",
+      "eef_qx",
+      "eef_qy",
+      "eef_qz",
+      "eef_qw",
+      "gripper_qpos_0"
+    ],
+    "capture_mode": "video",
+    "media_time_basis": "simulation"
+  },
+  "media": {
+    "mode": "video",
+    "status": "complete",
+    "frame_count": 256,
+    "latest_frame": {
+      "file": "preview.jpg",
+      "episode": 1,
+      "step": 255,
+      "sequence": 256,
+      "simulation_time": 12.750000000001094
+    },
+    "clips": [
+      {
+        "episode": 1,
+        "file": "episode-0001.mp4",
+        "frames": 256,
+        "fps": 20.0,
+        "duration_seconds": 12.8,
+        "width": 640,
+        "height": 480,
+        "simulation_duration_seconds": 12.750000000001094
+      }
+    ],
+    "fps": 20,
+    "width": 640,
+    "height": 480,
+    "time_basis": "simulation",
+    "max_frames": 12000,
+    "max_total_bytes": 268435456
+  },
+  "video_validation": {
+    "file": ".local-data/vla-validation/oft-complete-assets-20261022/oft-libero10/episode-0001.mp4",
+    "bytes": 225340,
+    "decoded_frames": 256,
+    "range_seek_verified": true,
+    "first_last_mean_pixel_difference": 9.841504991319445
+  },
+  "action_trace_validation": {
+    "file": ".local-data/vla-validation/oft-complete-assets-20261022/oft-libero10/policy-actions.jsonl",
+    "sha256": "2d135e60e6532b611d94e91b57e771c44ee8009c444a487232b799dd4d7c93ef",
+    "executed_actions": 255,
+    "all_native_steps_covered": true,
+    "excludes_warmup": true
+  },
+  "ui_evidence": "docs/assets/workbench-oft-video.png",
+  "browser_video": {
+    "width": 640,
+    "height": 480,
+    "duration": 12.8,
+    "ready_state": 4,
+    "native_play_button_verified": true,
+    "played_to_end": true,
+    "error": null
+  }
+}
