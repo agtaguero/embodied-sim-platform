@@ -253,6 +253,8 @@ def main():
     os.environ.setdefault("NUMBA_CACHE_DIR", str(args.output_dir / "numba-cache"))
     os.environ.setdefault("MUJOCO_GL", "egl")
     started = time.time()
+    shutdown_callbacks = []
+    exit_code = 1
     try:
         spec = settings(json.loads(args.spec.read_text()))
         emit("log", level="info", message=f"Real local runtime: {spec['benchmark']} / {spec['task']} / {spec['backend']}. Environment smoke test, not model benchmark scoring.")
@@ -269,7 +271,7 @@ def main():
             episodes, trajectory, versions, details = run_mujoco_physics(spec)
         elif spec["benchmark"] == "physics-lab" and spec["backend"] in ("physx", "newton"):
             from local_platform.runners.isaac62 import run
-            episodes, trajectory, versions, details = run(spec, emit, record)
+            episodes, trajectory, versions, details = run(spec, emit, record, shutdown_callbacks.append)
         else:
             raise ValueError("This runtime is not implemented or not validated; no mock fallback is available")
         known = [item["success"] for item in episodes if item["success"] is not None]
@@ -285,11 +287,17 @@ def main():
         temp.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
         temp.replace(args.output_dir / "result.json")
         emit("result", result_path=str(args.output_dir / "result.json"), summary=result["summary"], validation_kind="environment_smoke_test")
+        exit_code = 0
         return 0
     except Exception as exc:
         emit("log", level="error", message=f"{type(exc).__name__}: {exc}")
         traceback.print_exc(file=sys.stderr)
         return 1
+    finally:
+        # Isaac Kit fast shutdown may terminate the process here. The result is
+        # already atomic and flushed; failures retain a nonzero process status.
+        for shutdown in reversed(shutdown_callbacks):
+            shutdown(exit_code=exit_code)
 
 
 if __name__ == "__main__":
