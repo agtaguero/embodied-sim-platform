@@ -1,0 +1,26 @@
+{
+  "source_revision": "e4287e94541f459edc4feabc4e181f537cd569a8",
+  "fixture_sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+  "cameras": {
+    "agentview_image": {
+      "shape": [
+        224,
+        224,
+        3
+      ],
+      "pixel_equal": true,
+      "sha256": "62c6caa322c809d069e78ace9ed092897fafacd668911efe13068f94302bbc54"
+    },
+    "robot0_eye_in_hand_image": {
+      "shape": [
+        224,
+        224,
+        3
+      ],
+      "pixel_equal": true,
+      "sha256": "5ee03a2f09317649ea20c394c91bab65f1658ea184c45ef2d067be9721d48a17"
+    }
+  },
+  "state_equal": true,
+  "observation_unmodified": true
+}

@@ -24,7 +24,7 @@ project runtimes are absent. The converter only adds safetensors in its own
 Budget about 16 GB for public inference weights, 7 GB for dependencies, plus
 download cache. No training dataset, optimizer state or redundant LoRA adapter is
 downloaded. When `aria2c` is available, the script uses official HTTPS URLs with
-up to two files and 16 connections per file, resuming segments under
+up to two files and eight connections per file, resuming segments under
 `.runtimes/oft-downloads`. Only files whose published LFS SHA256 or Git blob
 identity matches are moved into the checkpoint directory. Otherwise the script
 uses the Hugging Face HTTPS downloader with Xet disabled. Temporary sparse files
@@ -36,6 +36,10 @@ current `get_vla` does not force Flash Attention. We use its default attention
 selection and record the effective implementation. The local interpreter is
 Python 3.10.12; the authors' setup specifies 3.10.14. This is an inference-only
 environment, with no claim of reproducing their training environment.
+The adapter imports native model modules from the clean pinned checkout while
+omitting package initializers that eagerly load RLDS datasets and distributed
+training strategies. Model classes, masks, action heads and projectors execute
+unchanged from that source; checkpoint-supplied Python is never imported.
 
 The public `.pt` action head and proprio projector are accepted only after their
 published LFS size/hash match, loaded with `weights_only=True` on modern Torch,
@@ -57,3 +61,11 @@ execution horizon are 8. No network calls are allowed during model load or
 prediction. The native reference evaluation uses 10 open-gripper warmup steps
 and a 520-step LIBERO-10 policy horizon; this is distinct from random environment
 smoke tests.
+
+Local CPU checks on 2026-10-22 passed: all 104 installed distributions are
+compatible, native model imports and processor outputs are valid, and both safe
+heads have the exact native state-dict keys and shapes with finite values.
+`runtime-validation.json` records that check. `preprocessing-validation.json`
+records pixel-for-pixel equality for both cameras and exact state equality
+against the pinned official function bodies on the real LIBERO fixture; inputs
+remain unchanged. These checks do not run the full model or establish readiness.

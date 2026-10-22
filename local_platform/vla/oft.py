@@ -8,6 +8,7 @@ only as safetensors here. No checkpoint Python code or pickle is executed.
 from __future__ import annotations
 
 import hashlib
+import importlib.machinery
 import importlib.metadata
 import json
 import math
@@ -16,6 +17,7 @@ from pathlib import Path
 import random
 import subprocess
 import sys
+from types import ModuleType
 
 SOURCE_REVISION = "e4287e94541f459edc4feabc4e181f537cd569a8"
 TRANSFORMERS_REVISION = "bc339d9ad707454c0c115970db43c260067c61ab"
@@ -37,6 +39,40 @@ def _sha256(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _configure_offline_cache():
+    # Keep model cache writes in this project without moving HF login tokens.
+    cache = Path(os.environ.setdefault(
+        "HUGGINGFACE_HUB_CACHE", str(Path(__file__).resolve().parents[2] / ".cache/huggingface/hub")))
+    cache.mkdir(parents=True, exist_ok=True)
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+
+
+def _expose_inference_packages(source_path: Path):
+    """Load native inference modules without eager dataset/training imports.
+
+    Upstream package initializers import its RLDS dataset materializer and
+    distributed training strategies. They are unrelated to the HF model and
+    the L1 head. Expose those directories as packages; individual model modules
+    still execute verbatim from the clean, revision-checked checkout.
+    """
+    for name in ("prismatic", "prismatic.models", "prismatic.training", "prismatic.vla"):
+        directory = source_path.joinpath(*name.split("."))
+        existing = sys.modules.get(name)
+        if existing is not None:
+            if Path(existing.__file__).resolve().parent != directory:
+                raise RuntimeError(f"An unrelated {name} package was already imported")
+            continue
+        package = ModuleType(name)
+        package.__file__ = str(directory / "__init__.py")
+        package.__package__ = name
+        package.__path__ = [str(directory)]
+        package.__spec__ = importlib.machinery.ModuleSpec(name, loader=None, is_package=True)
+        package.__spec__.submodule_search_locations = package.__path__
+        sys.modules[name] = package
 
 
 def _axis_angle(quaternion):
@@ -97,11 +133,10 @@ class Adapter:
         _verify_checkout(source_path, SOURCE_REVISION)
         # All HF loaders below have local_files_only=True; these also prevent
         # ancillary libraries from resolving unrequested remote resources.
-        os.environ["HF_HUB_OFFLINE"] = "1"
-        os.environ["TRANSFORMERS_OFFLINE"] = "1"
-        os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+        _configure_offline_cache()
         os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
         sys.path.insert(0, str(source_path))
+        _expose_inference_packages(source_path)
         import torch
         import transformers
         from safetensors.torch import load_file
@@ -166,6 +201,7 @@ class Adapter:
             "checkpoint_dir": str(checkpoint_dir), "source_path": str(source_path), "device": str(self.device),
             "precision": "bfloat16", "quantization": None,
             "attention_implementation": self.model.language_model.config._attn_implementation,
+            "source_loading": "native inference modules; dataset/training package initializers omitted",
             "prediction_horizon": 8, "execution_horizon": 8, "unnorm_key": UNNORM_KEY,
             "proprio": "eef_pos3 + quat_xyzw_to_axisangle3 + gripper_qpos2; BOUNDS_Q99 with mask",
             "image_preprocessing": "raw256 RGB -> rotate180 -> TensorFlow JPEG roundtrip -> Lanczos3 224 -> 90% area center crop -> official Prismatic processor",

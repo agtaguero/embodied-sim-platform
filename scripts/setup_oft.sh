@@ -52,6 +52,9 @@ fi
   --no-deps safetensors==0.8.0 --index-url https://pypi.org/simple
 PYTHONPATH="$CONVERTER_EXTRA" "$OFT_CONVERTER_PYTHON" \
   "$ROOT/runtime-specs/policy-oft/convert_components.py" "$CHECKPOINT"
+"$RUNTIME/bin/python" "$ROOT/runtime-specs/policy-oft/validate_runtime.py" \
+  --source "$SOURCE" --checkpoint "$CHECKPOINT" \
+  --output "$ROOT/runtime-specs/policy-oft/runtime-validation.json"
 "$RUNTIME/bin/python" "$ROOT/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT" --manifest
 "$UV" pip freeze --python "$RUNTIME/bin/python" > "$ROOT/runtime-specs/policy-oft/installed-packages.txt"
 echo "OFT inference files verified. Runtime registration requires a genuine policy inference test."
