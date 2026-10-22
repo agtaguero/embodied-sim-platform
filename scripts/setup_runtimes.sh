@@ -28,7 +28,7 @@ case "$runtime_name" in
     runtime_dir="$project_dir/.runtimes/maniskill"
     [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
     "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://download.pytorch.org/whl/cpu 'torch==2.7.1'
-    "$uv_bin" pip install --python "$runtime_dir/bin/python" 'mani_skill==3.0.1'
+    "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/runtime-specs/maniskill/requirements.txt"
     ;;
   *) echo 'Usage: scripts/setup_runtimes.sh [cpu|robosuite|maniskill|isaacsim-6.2]' >&2; exit 2 ;;
 esac

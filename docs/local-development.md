@@ -22,10 +22,13 @@ setup脚本需要Python3和Node.js 22或更新版本；优先用已安装uv准�
 ```bash
 ./scripts/setup_runtimes.sh cpu
 ./scripts/setup_runtimes.sh robosuite
+./scripts/setup_runtimes.sh maniskill
 ./scripts/setup_runtimes.sh isaacsim-6.2
 ```
 
-该脚本需要uv，安装目录分别为 `.runtimes/cpu/`、`.runtimes/robosuite/`、`.runtimes/isaacsim-6.2/`。安装结束后在设置/系统页面刷新检查；安装命令退出成功不能替代真实任务启动。设置页允许本机管理员为已登记runtime指定Python可执行文件的绝对路径，运行请求本身只接受已注册任务/后端/策略ID。
+该脚本需要uv，安装目录分别为 `.runtimes/cpu/`、`.runtimes/robosuite/`、`.runtimes/maniskill/`、`.runtimes/isaacsim-6.2/`。安装结束后在设置/系统页面刷新检查；安装命令退出成功不能替代真实任务启动。设置页允许本机管理员为已登记runtime指定Python可执行文件的绝对路径，运行请求本身只接受已注册任务/后端/策略ID。
+
+ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7.1+cpu`，再按 `runtime-specs/maniskill/requirements.txt` 固定依赖版本。通过的组合为ManiSkill3.0.1、SAPIEN3.0.3、Gymnasium1.4.0；不覆盖已有conda环境。当前执行固定为Panda、`pd_joint_delta_pos`、`obs_mode=state`、`sim_backend=physx_cpu`、`render_backend=none`。此状态模式不要求GPU图像渲染；渲染或GPU并行能力须另行验收，见[官方安装说明](https://maniskill.readthedocs.io/en/latest/user_guide/getting_started/installation.html)。
 
 使用工作台时先查看目录中的依赖和运行状态，再选择 benchmark、任务、运行时/物理后端和检查参数。提交后查看状态及日志；运行失败应保留原始错误和输出，取消需要停止整个执行进程组。服务重启后未完成的运行须标为中断，不根据旧PID继续显示运行中。
 
@@ -37,12 +40,12 @@ setup脚本需要Python3和Node.js 22或更新版本；优先用已安装uv准�
 
 三个概念分别登记：benchmark定义任务和评价协议；runtime固定执行框架、版本和启动器；physics_backend固定实际物理解算后端。一次运行保存完整选择、版本和参数，不在故障恢复时自动切换。
 
-当前环境检查目录包含Classic Control、MuJoCo Locomotion、robosuite和Physics Lab；LIBERO/ManiSkill是待验证入口。Physics Lab的落体/接触场景用于验收MuJoCo、Isaac Sim6.2/PhysX及Newton执行路径，不等价于同一个机器人策略benchmark已经跨引擎通过。下表是原生基准和正式可移植任务的接入规则，不表示这些条目均已在本机完成。
+当前环境检查目录包含Classic Control、MuJoCo Locomotion、robosuite、ManiSkill和Physics Lab；LIBERO仍是待接入入口。2026-10-22实测ManiSkill的PickCube-v1、PushCube-v1各两回合、每回合20步随机动作，完成原生reset/step、结果写入和资源关闭；任务success均为false，环境执行通过不表示任务策略成功。Physics Lab的落体/接触场景用于验收MuJoCo、Isaac Sim6.2/PhysX及Newton执行路径，不等价于同一个机器人策略benchmark已经跨引擎通过。下表是原生基准和正式可移植任务的接入规则，不表示这些条目均已在本机完成。
 
 | 类型 | 绑定规则 | 开放运行条件 |
 |---|---|---|
 | LIBERO 原生基准 | LIBERO/robosuite/MuJoCo版本及任务资产固定 | 原生依赖、BDDL、初态与任务启动均通过检查 |
-| ManiSkill 原生基准 | ManiSkill/SAPIEN及原生控制、观测模式固定 | 对应版本、资产、渲染和任务验证通过 |
+| ManiSkill 原生基准 | ManiSkill/SAPIEN及原生控制、观测模式固定 | 当前开放PickCube/PushCube的CPU状态模式；图像模式另验Vulkan和渲染 |
 | Isaac Lab 原生任务 | Isaac Lab源码revision、Isaac Sim版本、physics配置固定 | 精确版本和所选任务/后端启动验证通过 |
 | 可移植任务 | 同一TaskRelease下选择一个已验证binding | 目标任务、机器人、控制器、运行时、物理后端、用途全部匹配 |
 
