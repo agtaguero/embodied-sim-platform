@@ -37,7 +37,7 @@ def main():
     parser.add_argument("--download-mode", choices=("huggingface", "aria2"), default="huggingface")
     parser.add_argument("--temporary-dir", type=Path)
     parser.add_argument("--connections-per-file", type=int, choices=range(1, 17), default=8)
-    parser.add_argument("--parallel-files", type=int, choices=range(1, 3), default=2)
+    parser.add_argument("--parallel-files", type=int, choices=range(1, 4), default=2)
     args = parser.parse_args()
     directory = args.checkpoint_dir.resolve()
     metadata = json.loads(Path(__file__).with_name("upstream-model-metadata.json").read_text())
@@ -45,7 +45,8 @@ def main():
         raise ValueError("Upstream metadata identity mismatch")
     remote = {entry["rfilename"]: entry for entry in metadata["siblings"]}
     def verify_file(path, expected):
-        if not path.is_file() or path.stat().st_size != expected["size"]:
+        if (not path.is_file() or path.with_name(path.name + ".aria2").exists()
+                or path.stat().st_size != expected["size"]):
             return False
         return (digest(path) == expected["lfs"]["sha256"] if expected.get("lfs")
                 else digest(path, "sha1") == expected["blobId"])
@@ -85,7 +86,9 @@ def main():
                         f"--max-connection-per-server={args.connections_per_file}",
                         f"--split={args.connections_per_file}",
                         "--min-split-size=4M", "--file-allocation=none", "--max-tries=3", "--retry-wait=3",
-                        "--timeout=60", "--connect-timeout=20", "--lowest-speed-limit=32K", "--check-certificate=true",
+                        # Per-connection speed varies on the official CDN. A
+                        # minimum speed aborts healthy multi-part transfers.
+                        "--timeout=60", "--connect-timeout=20", "--check-certificate=true",
                         "--auto-file-renaming=false", "--console-log-level=error", "--summary-interval=0",
                         "--download-result=hide", "--show-console-readout=false", "--enable-color=false",
                     ], stdout=stream, stderr=subprocess.STDOUT)
@@ -130,7 +133,9 @@ def main():
         result["files"].append({"path": path.name, "sha256": sha, "size_bytes": path.stat().st_size})
     path = directory / "safe_components.json"
     result["files"].append({"path": path.name, "sha256": digest(path), "size_bytes": path.stat().st_size})
-    (directory / "installation.json").write_text(json.dumps(result, indent=2) + "\n")
+    temporary_manifest = directory / ".installation.partial"
+    temporary_manifest.write_text(json.dumps(result, indent=2) + "\n")
+    temporary_manifest.replace(directory / "installation.json")
     print(f"Verified {len(result['files'])} inference files; no readiness assertion was written")
 
 
