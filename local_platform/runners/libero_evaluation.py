@@ -93,6 +93,11 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
     env = None
     episodes, trajectory = [], []
     prediction_ns = 0
+    trace = None
+    trace_rows = trace_bytes = 0
+    trace_digest = hashlib.sha256()
+    trace_path = output_dir / "policy-actions.jsonl"
+    trace_partial = output_dir / ".policy-actions.partial"
 
     def capture(obs, step, simulation_time):
         if rendering and media.should_capture(simulation_time):
@@ -106,6 +111,9 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
                                ("robot0_eef_pos", "robot0_eef_quat", "robot0_gripper_qpos")])
 
     try:
+        if trace_path.exists():
+            raise RuntimeError("An action trace already exists for this run")
+        trace = trace_partial.open("x", encoding="utf-8")
         client.describe()
         env = OffScreenRenderEnv(bddl_file_name=str(bddl_file), robots=["Panda"], controller="OSC_POSE",
             initialization_noise=None, control_freq=protocol["control_frequency_hz"],
@@ -176,6 +184,28 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
                     success = bool(env.check_success())
                     terminated = bool(done) or success
                     sim_time = float(env.sim.data.time) - episode_start
+                    # Record only commands for which native env.step returned.
+                    # Warmup, unexecuted chunk predictions and RPC retries are excluded.
+                    entry = {"episode": episode + 1, "case_id": case_id, "step": steps,
+                        "inference_seq": prediction.inference_seq,
+                        "observation_payload_sha256": prediction.payload_sha256,
+                        "action": action.tolist(), "chunk_id": prediction.chunk_id,
+                        "chunk_offset": prediction.chunk_offset,
+                        "prediction_horizon": prediction.prediction_horizon,
+                        "execution_horizon": prediction.execution_horizon,
+                        "prediction_compute_ns": prediction.prediction_compute_ns,
+                        "simulation_time_seconds": sim_time, "reward": float(reward),
+                        "native_success": success, "native_done": bool(done),
+                        "state_after": state_values(obs).tolist()}
+                    line = _canonical(entry) + "\n"
+                    encoded = line.encode("utf-8")
+                    trace_bytes += len(encoded)
+                    if trace_bytes > 16 * 1024**2:
+                        raise RuntimeError("Action trace exceeded its bounded artifact budget")
+                    trace.write(line)
+                    trace.flush()
+                    trace_digest.update(encoded)
+                    trace_rows += 1
                     record(trajectory, episode, steps, state_values(obs))
                     capture(obs, steps, sim_time)
                     if steps % 20 == 0 or terminated:
@@ -206,10 +236,17 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
             if env is not None:
                 env.close()
         finally:
-            client.close()
+            try:
+                client.close()
+            finally:
+                if trace is not None:
+                    trace.close()
     forbidden = ("local_platform.policy_adapter", "local_platform.vla.pi05", "local_platform.vla.groot17", "local_platform.vla.oft", "safetensors")
     if any(name in sys.modules for name in forbidden):
         raise RuntimeError("Environment process unexpectedly imported model loading code")
+    if trace_rows != sum(item["steps"] for item in episodes):
+        raise RuntimeError("Executed action trace does not cover all native control steps")
+    trace_partial.replace(trace_path)
     fixed = policy_config["model_identity"]
     versions = {name: importlib.metadata.version(name) for name in
                 ("libero", "gym", "robosuite", "mujoco", "numpy")}
@@ -220,6 +257,10 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
         "policy_validation": policy_config.get("validation"),
         "policy_process_separation": True, "environment_pid": os.getpid(),
         "prediction_compute_ns_total": prediction_ns,
+        "action_trace": {"file": trace_path.name, "schema": "libero-executed-actions.v1",
+            "rows": trace_rows, "size_bytes": trace_bytes, "sha256": trace_digest.hexdigest(),
+            "state_fields": ["eef_x", "eef_y", "eef_z", "eef_qx", "eef_qy", "eef_qz", "eef_qw", "gripper_qpos_0", "gripper_qpos_1"],
+            "scope": "Executed policy commands and resulting state; excludes warmup and unexecuted predictions"},
         "policy_error_cases": sum(item["outcome"] == "POLICY_ERROR" for item in episodes),
         "success_definition": protocol["success_definition"], "case_coverage": len(episodes) / protocol["episodes"],
         "suite": "libero_10", "native_task_index": task_index, "native_task_name": task.name,

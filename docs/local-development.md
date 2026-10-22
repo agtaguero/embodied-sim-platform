@@ -49,7 +49,7 @@ ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7
 
 当前环境检查目录包含 Classic Control、MuJoCo Locomotion、robosuite、ManiSkill、Physics Lab、LIBERO-10 和 Isaac Lab Cartpole。2026-10-22 的 ManiSkill PickCube/PushCube 真实采样证据保留在历史验收记录中；任务 success 为 false 不影响其作为初始化/reset/step 检查的用途。Physics Lab 的落体/接触场景用于验收 MuJoCo、Isaac Sim 6.2/PhysX 及 Newton 执行路径，不等价于同一机器人策略 benchmark 已经跨引擎通过。
 
-LIBERO 目录提供固定顺序的 10 个原生任务；UI 与 API 的 `init_state_index` 范围为 `0–49`，一轮运行的每个回合均使用选定官方初态。原生 5 个 settling/warmup 步不计入 `max_steps`、reward 或策略评分；控制频率为 20 Hz。当前仅开放 `random`/`zero` 环境检查及原生相机采集，结果使用原生 BDDL `env.check_success`，不能称为训练模型的 LIBERO 成绩。真实 HTTP 录像例证位于 `validation-local/libero-http.json`。
+LIBERO 目录提供固定顺序的 10 个原生任务；UI 与 API 的 `init_state_index` 范围为 `0–49`。环境检查中每个回合使用选定官方初态，原生 5 个 settling/warmup 步不计入 `max_steps`、reward 或策略评分，控制频率为 20 Hz。`random`/`zero` 环境检查与原生相机采集已经验收，结果使用原生 BDDL `env.check_success`，不能称为训练模型的 LIBERO 成绩。真实 HTTP 录像例证位于 `validation-local/libero-http.json`。公开 VLA 使用独立评测入口，要求检查点真实前向验证通过；其协议采用 10 步预热和递增初态，详见[公开模型比较协议](vla-models.md#比较协议)。
 
 下表是原生基准和正式可移植任务的接入规则，不表示这些条目均已在本机完成。
 
@@ -72,7 +72,7 @@ Isaac Lab 的原生 `Isaac-Cartpole-Direct` 已完成 PhysX / Newton 单独验�
 
 环境检查可使用注册的随机动作或脚本策略，验证初始化、reset、step、图像/状态读取、终止与清理。运行记录必须标识这类用途；即使任务返回success，也不能作为某个已注册模型的正式benchmark成绩。
 
-当前正式模型链路支持 `linear-tanh-v1` 连续控制基线：真实 safetensors 检查点经独立验证后置为 READY，再由独立策略进程通过 gRPC 给真实 MuJoCo 环境提供动作。环境负责物理推进与评分，控制面复核模型/协议身份、回合结果与汇总。固定平台协议为 `InvertedPendulum-v5` 的 10 回合 × 200 步、seeds `100000–100009`，成功表示在 200 步内没有原生 termination。这是平台定义的存活指标，不是 Gymnasium 官方 success 指标，也不代表 VLA、多模态策略或动作 chunk 已实现。
+已完成本机验收的模型链路包括 `linear-tanh-v1` 连续控制基线：真实 safetensors 检查点经独立验证后置为 READY，再由独立策略进程通过 gRPC 给真实 MuJoCo 环境提供动作。环境负责物理推进与评分，控制面复核模型/协议身份、回合结果与汇总。固定平台协议为 `InvertedPendulum-v5` 的 10 回合 × 200 步、seeds `100000–100009`，成功表示在 200 步内没有原生 termination。这是平台定义的存活指标，不是 Gymnasium 官方 success 指标，不能作为 VLA 的验收证据。三套 VLA 的双相机输入、动作 chunk 和任务语言链路已经实现，但真实权重的本机验收状态单独记录。
 
 训练器与原生环境也是独立进程，仅经训练四 RPC 交换观测/动作/回报；NumPy CEM 更新真实参数，训练 seeds 全部小于 100000。训练报告必须匹配本任务配置、RPC epoch 和权重 SHA，模型 READY 与训练 succeeded 在一个 SQLite 事务中发布。取消先提交则不发布检查点，发布已经完成则返回既有 succeeded；墙钟/采样预算耗尽导致失败，服务重启不自动重放训练或接续参数更新。使用和产物格式见[模型训练与评测](model-training.md)。
 

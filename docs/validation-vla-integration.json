@@ -153,5 +153,17 @@
     "decoded_frames": 61,
     "range_seek_verified": true,
     "first_last_mean_pixel_difference": 6.183465711805556
+  },
+  "executed_action_trace": {
+    "schema": "libero-executed-actions.v1",
+    "scope": "bounded executed native commands only; no warmup or unexecuted predictions",
+    "validation": "runner accounting and artifact transport unit tests; actual VLA trace acceptance pending",
+    "frontend_build": "passed",
+    "full_regression": {
+      "command": ".venv/bin/python -m pytest tests_local -q",
+      "passed": 229,
+      "seconds": 22.89,
+      "host_execution": true
+    }
   }
 }

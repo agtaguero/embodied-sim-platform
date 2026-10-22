@@ -838,6 +838,23 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     def artifact(run_id: str, name: str):
         run = manager.store.get(run_id)
         directory = manager.directory / "runs" / run_id
+        if name == "policy-actions.jsonl":
+            trace = ((run.get("result") or {}).get("provenance") or {}).get("action_trace")
+            if (run["status"] != "succeeded" or not isinstance(trace, dict)
+                    or trace.get("file") != name or trace.get("schema") != "libero-executed-actions.v1"):
+                raise HTTPException(404, "完整动作记录尚未生成")
+            try:
+                path = artifact_path(directory, name)
+                with path.open("rb") as stream:
+                    content = stream.read(16 * 1024**2 + 1)
+                if (len(content) > 16 * 1024**2 or len(content) != trace.get("size_bytes")
+                        or hashlib.sha256(content).hexdigest() != trace.get("sha256")):
+                    raise ValueError("动作记录与完成报告不一致")
+                return Response(content, media_type="application/x-ndjson", headers={
+                    "Content-Disposition": f'attachment; filename="{run_id}-{name}"',
+                    "Cache-Control": "private, max-age=31536000, immutable"})
+            except (OSError, ValueError) as exc:
+                raise HTTPException(404, str(exc)) from exc
         if name in {"preview.jpg", "media.json"} or VIDEO_NAME.fullmatch(name):
             try:
                 manifest = read_manifest(directory, run)

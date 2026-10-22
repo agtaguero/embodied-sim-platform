@@ -104,7 +104,8 @@ def harness(monkeypatch, tmp_path):
         def act_observation(self, context, env_id, episode_id, seq, raw, **kwargs):
             state.raw.append((context, episode_id, seq, copy.deepcopy(raw), kwargs))
             if state.error: raise state.error
-            return SimpleNamespace(action=np.full(7, .25, dtype=np.float32), prediction_compute_ns=5)
+            return policy_client.PolicyStep(np.full(7, .25, dtype=np.float32), 5, "c" * 64,
+                seq, f"test-chunk-{(seq - 1) // 8}", (seq - 1) % 8, 8, 8)
         def close_episode(self, *args): state.closed.append(args)
         def close(self): self.closed = True
 
@@ -117,6 +118,7 @@ def harness(monkeypatch, tmp_path):
         def end_episode(self): state.media_episodes.append("end")
 
     state.media = Media()
+    state.output = tmp_path / "output"
     state.run = lambda spec, config: runner.run(spec, lambda kind, **value: state.events.append((kind, value)),
         lambda trajectory, episode, step, obs: trajectory.append({"episode": episode, "step": step}),
         config, state.media, output_dir=tmp_path / "output")
@@ -147,6 +149,20 @@ def test_native_success_uses_reference_case_and_reward_not_steps(harness):
     assert provenance["prediction_compute_ns_total"] == 20
     assert provenance["case_coverage"] == 1. and provenance["policy_error_cases"] == 0
     assert len(harness.closed) == 2 and env.closed and harness.clients[0].closed
+    trace = provenance["action_trace"]
+    content = (harness.output / trace["file"]).read_bytes()
+    entries = [json.loads(line) for line in content.splitlines()]
+    assert trace["rows"] == 4 and trace["size_bytes"] == len(content)
+    assert hashlib.sha256(content).hexdigest() == trace["sha256"]
+    assert [(e["episode"], e["step"]) for e in entries] == [(1, 1), (1, 2), (2, 1), (2, 2)]
+    for entry in entries:
+        assert entry["action"] == [.25] * 7
+        assert entry["reward"] == .25  # Warmup reward of 9 must never leak into the trace.
+        assert entry["inference_seq"] == entry["step"]
+        assert entry["chunk_offset"] == entry["step"] - 1
+        assert len(entry["state_after"]) == 9
+        assert entry["observation_payload_sha256"] == "c" * 64
+    assert not (harness.output / ".policy-actions.partial").exists()
 
 
 def test_native_horizon_failure_does_not_become_success(harness):
@@ -178,6 +194,8 @@ def test_accepted_policy_error_scores_failed_case_without_advancing_physics(harn
     assert all(not e["success"] and not e["terminated"] and not e["truncated"] for e in episodes)
     assert len(harness.envs[0].all_actions) == 20
     assert len(harness.closed) == 2 and provenance["policy_error_cases"] == 2
+    assert provenance["action_trace"]["rows"] == 0
+    assert (harness.output / "policy-actions.jsonl").read_bytes() == b""
 
 
 def test_unknown_transport_outcome_aborts_and_closes_without_physics(harness):
@@ -185,6 +203,7 @@ def test_unknown_transport_outcome_aborts_and_closes_without_physics(harness):
     with pytest.raises(TimeoutError): harness.run(*inputs())
     assert len(harness.envs[0].all_actions) == 10
     assert len(harness.closed) == 1 and harness.envs[0].closed and harness.clients[0].closed
+    assert not (harness.output / "policy-actions.jsonl").exists()
 
 
 def test_describe_failure_closes_client_before_creating_environment(harness):

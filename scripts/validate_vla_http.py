@@ -27,6 +27,36 @@ class APIError(RuntimeError):
         super().__init__(f"HTTP {code}: {detail}")
 
 
+def verify_actions(url, run_id, result, destination):
+    import math
+    trace = result["provenance"]["action_trace"]
+    if trace["file"] != "policy-actions.jsonl" or trace["schema"] != "libero-executed-actions.v1":
+        raise ValueError("Unexpected executed action trace artifact")
+    with urllib.request.urlopen(f"{url}/api/runs/{run_id}/artifacts/{trace['file']}", timeout=30) as response:
+        content = response.read(16 * 1024**2 + 1)
+    if (len(content) > 16 * 1024**2 or len(content) != trace["size_bytes"]
+            or hashlib.sha256(content).hexdigest() != trace["sha256"]):
+        raise ValueError("Executed action trace does not match the frozen run report")
+    entries = [json.loads(line) for line in content.splitlines()]
+    if len(entries) != trace["rows"] or len(entries) != sum(e["steps"] for e in result["episodes"]):
+        raise ValueError("Executed action trace coverage differs from the native step count")
+    cursor = 0
+    for episode in result["episodes"]:
+        for step in range(1, episode["steps"] + 1):
+            entry = entries[cursor]
+            cursor += 1
+            if (entry["case_id"] != episode["case_id"] or entry["episode"] != episode["episode"]
+                    or entry["step"] != step or entry["inference_seq"] != step
+                    or not math.isclose(entry["simulation_time_seconds"], step / 20, abs_tol=1e-6)):
+                raise ValueError("Executed action trace case or native time is inconsistent")
+            if len(entry["action"]) != 7 or any(type(a) not in (int, float) or not math.isfinite(a) or abs(a) > 1 for a in entry["action"]):
+                raise ValueError("Executed action trace contains an invalid command")
+    path = destination / trace["file"]
+    path.write_bytes(content)
+    return {"file": str(path), "sha256": trace["sha256"], "executed_actions": len(entries),
+            "all_native_steps_covered": True, "excludes_warmup": True}
+
+
 def verify_video(url, run_id, manifest, destination):
     import imageio_ffmpeg
     import numpy as np
@@ -155,7 +185,9 @@ def main():
                     raise RuntimeError(f"{key}: checkpoint loaded but policy failed inside its native case")
                 media = request("/runs/" + run["id"] + "/media")
                 video_check = verify_video(args.url, run["id"], media, args.output_dir / key)
-                report["models"][key].update(status="complete", result=result, media=media, video_validation=video_check)
+                action_check = verify_actions(args.url, run["id"], result, args.output_dir / key)
+                report["models"][key].update(status="complete", result=result, media=media,
+                    video_validation=video_check, action_trace_validation=action_check)
                 save()
                 pending.remove(key)
                 progressed = True

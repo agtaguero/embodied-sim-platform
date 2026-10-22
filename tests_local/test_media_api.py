@@ -1,4 +1,5 @@
 import json
+import hashlib
 
 import pytest
 from fastapi.testclient import TestClient
@@ -94,3 +95,26 @@ def test_legacy_run_has_disabled_media_and_capture_mode_is_allowlisted(tmp_path)
     assert read_manifest(tmp_path, {"status": "succeeded"})["status"] == "disabled"
     with pytest.raises(ValueError):
         RunCreate(benchmark_id="classic-control", task_id="CartPole-v1", backend_id="cpu", capture_mode="shell")
+
+
+def test_action_trace_requires_completed_report_and_matching_content(media_run):
+    client, run, directory, _ = media_run
+    content = b'{"test_fixture":true,"not_a_native_model_result":true}\n'
+    path = directory / "policy-actions.jsonl"
+    path.write_bytes(content)
+    url = f"/api/runs/{run['id']}/artifacts/policy-actions.jsonl"
+    trace = {"file": path.name, "schema": "libero-executed-actions.v1", "rows": 1,
+             "size_bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+    store = client.app.state.manager.store
+    store.update(run["id"], result={"provenance": {"action_trace": trace}})
+    assert client.get(url).status_code == 404  # Running or interrupted files are never final artifacts.
+    store.update(run["id"], status="succeeded")
+    response = client.get(url)
+    assert response.status_code == 200 and response.content == content
+    assert response.headers["content-type"] == "application/x-ndjson"
+    path.write_bytes(b"tampered" + content)
+    assert client.get(url).status_code == 404
+    path.unlink()
+    path.symlink_to(directory / "worker.log")
+    (directory / "worker.log").write_bytes(content)
+    assert client.get(url).status_code == 404
