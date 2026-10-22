@@ -1,0 +1,198 @@
+import json
+import importlib.metadata
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from local_platform import runtimes, server
+from local_platform.server import Manager, Store, create_app
+
+
+SPEC = dict(benchmark_id="classic-control", task_id="CartPole-v1", backend_id="cpu", policy_id="random", episodes=2, max_steps=30, seed=42)
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtimes, "get_catalog", lambda config: [{"id": "classic-control", "tasks": [{"id": "CartPole-v1"}], "backends": [{"id": "cpu", "runtime_id": "local", "available": True, "python": sys.executable, "python_version": sys.version.split()[0], "versions": {"gymnasium": importlib.metadata.version("gymnasium")}}], "policies": [{"id": "random"}]}])
+    monkeypatch.setattr(runtimes, "probe_system", lambda config: {"cpu_count": 1})
+    worker = tmp_path / "worker.py"
+    worker.write_text('''import argparse,importlib.metadata,json,sys,time
+from pathlib import Path
+p=argparse.ArgumentParser(); p.add_argument('--spec'); p.add_argument('--output-dir'); args=p.parse_args()
+out=Path(args.output_dir); spec=json.loads(Path(args.spec).read_text())
+if spec['seed']==100: time.sleep(30)
+if spec['seed']==101: raise RuntimeError('native engine failed')
+if spec['seed']==102: sys.exit(0)
+episodes=[]
+for i in range(spec['episodes']):
+ item={'episode':i+1,'seed':spec['seed']+i,'reward':1.0,'steps':3,'success':None,'terminated':False,'truncated':True}
+ episodes.append(item)
+ print(json.dumps(dict(item,type='episode')),flush=True)
+provenance={name:spec[name+'_id'] for name in ('benchmark','task','backend','policy')}
+provenance.update(seed=spec['seed'],versions={'gymnasium':importlib.metadata.version('gymnasium')},python=sys.version.split()[0],executable=sys.executable,is_mock=False,eligible_for_comparison=False)
+if spec['seed']==103: provenance={}
+if spec['seed']==104: provenance['task']='Pendulum-v1'
+if spec['seed']==105: provenance['versions']['gymnasium']='0.changed'
+if spec['seed']==106: provenance['executable']='/another/runtime/python'
+if spec['seed']==107: provenance['is_mock']=True
+if spec['seed']==108: episodes[1]['episode']=1
+result={'episodes':episodes,'summary':{'episodes':len(episodes)},'trajectory':[],'provenance':provenance,'validation_kind':'environment_smoke_test'}
+(out/'result.json').write_text(json.dumps(result))
+''')
+    monkeypatch.setattr(server, "WORKER_SCRIPT", worker)
+    monkeypatch.setattr(runtimes, "build_command", lambda *args: pytest.fail("execution must not reselect a runtime"))
+    app = create_app(tmp_path / "data")
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def wait(client, run_id, terminal=True):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        run = client.get(f"/api/runs/{run_id}").json()
+        if run["status"] in ({"succeeded", "failed", "cancelled"} if terminal else {"running"}):
+            return run
+        time.sleep(.025)
+    raise AssertionError(run)
+
+
+def test_subprocess_result_persistence_and_idempotency(client):
+    first = client.post("/api/runs", json=SPEC, headers={"Idempotency-Key": "same"})
+    assert first.status_code == 202
+    run_id = first.json()["id"]
+    repeat = client.post("/api/runs", json=SPEC, headers={"Idempotency-Key": "same"})
+    assert repeat.json()["id"] == run_id
+    conflict = client.post("/api/runs", json=dict(SPEC, seed=43), headers={"Idempotency-Key": "same"})
+    assert conflict.status_code == 409
+    done = wait(client, run_id)
+    assert done["status"] == "succeeded"
+    assert done["completed_episodes"] == 2
+    assert len(done["result"]["episodes"]) == 2
+    assert "_runtime_config" not in done
+    assert "_command_prefix" not in done
+    assert done["execution_binding"]["python"] == sys.executable
+    assert done["execution_binding"]["runtime_id"] == "local"
+    assert client.get(f"/api/runs/{run_id}/artifacts/result.json").status_code == 200
+    logs = client.get(f"/api/runs/{run_id}/logs").json()
+    assert len(logs["lines"]) >= 4
+    assert client.get(f"/api/runs/{run_id}/logs?cursor={logs['cursor']}").json()["lines"] == []
+    directory = client.app.state.manager.directory
+    reopened = Store(directory)
+    assert reopened.get(run_id)["result"] == done["result"]
+
+
+def test_cancellation_barrier_and_queue(client):
+    running_id = client.post("/api/runs", json=dict(SPEC, seed=100)).json()["id"]
+    wait(client, running_id, terminal=False)
+    queued_id = client.post("/api/runs", json=SPEC).json()["id"]
+    assert client.get(f"/api/runs/{queued_id}").json()["status"] == "queued"
+    assert client.post(f"/api/runs/{queued_id}/cancel").json()["status"] == "cancelled"
+    assert client.post(f"/api/runs/{running_id}/cancel").json()["status"] == "cancelled"
+    assert wait(client, running_id)["result"] is None
+    assert wait(client, queued_id)["result"] is None
+
+
+@pytest.mark.parametrize("seed", [101, 102])
+def test_worker_failure_or_missing_artifact_cannot_succeed(client, seed):
+    run_id = client.post("/api/runs", json=dict(SPEC, seed=seed)).json()["id"]
+    result = wait(client, run_id)
+    assert result["status"] == "failed"
+    assert result["result"] is None
+    assert result["error"]
+
+
+def test_unknown_backend_unavailable_runtime_and_limits(client, monkeypatch):
+    assert client.post("/api/runs", json=dict(SPEC, backend_id="physx")).status_code == 422
+    assert client.post("/api/runs", json=dict(SPEC, task_id="shell-command")).status_code == 422
+    assert client.post("/api/runs", json=dict(SPEC, episodes=500)).status_code == 422
+    assert client.post("/api/runs", json=dict(SPEC, image="untrusted")).status_code == 422
+    manager = client.app.state.manager
+    catalog, _ = manager.inspect()
+    catalog[0]["backends"][0]["available"] = False
+    catalog[0]["backends"][0]["reason"] = "runtime unavailable"
+    assert client.post("/api/runs", json=SPEC).status_code == 409
+    assert client.get("/api/runs").json()["items"] == []
+
+
+def test_same_origin_settings_validation_and_unknown_routes(client):
+    assert client.post("/api/runs", json=SPEC, headers={"Origin": "https://foreign.example"}).status_code == 403
+    assert client.get("/api/health", headers={"Host": "foreign.example"}).status_code == 400
+    assert client.put("/api/settings", json={"runtimes": {"local": {"python": "/bin/sh"}}}).status_code == 422
+    assert client.get("/api/no-such-endpoint").status_code == 404
+    assert client.get("/api/runs/no-such-run").status_code == 404
+
+
+def test_restart_marks_interrupted_runs_without_replay(tmp_path):
+    store = Store(tmp_path)
+    run, _ = store.create(SPEC, {}, None)
+    store.update(run["id"], status="running")
+    store.recover()
+    assert store.get(run["id"])["status"] == "failed"
+    assert store.get(run["id"])["result"] is None
+
+
+@pytest.mark.parametrize("seed", [103, 104, 105, 106, 107, 108])
+def test_invalid_worker_provenance_and_episode_identity_are_rejected(client, seed):
+    run_id = client.post("/api/runs", json=dict(SPEC, seed=seed)).json()["id"]
+    result = wait(client, run_id)
+    assert result["status"] == "failed"
+    assert result["result"] is None
+    assert result["error"]
+
+
+def test_queued_run_keeps_selected_runtime_after_catalog_change(client):
+    first = client.post("/api/runs", json=dict(SPEC, seed=100)).json()["id"]
+    wait(client, first, terminal=False)
+    queued = client.post("/api/runs", json=SPEC).json()
+    original = dict(queued["execution_binding"])
+    manager = client.app.state.manager
+    backend = manager.inspect()[0][0]["backends"][0]
+    backend.update(runtime_id="new-preferred-runtime", python="/missing/new/python", versions={"gymnasium": "changed"})
+    client.post(f"/api/runs/{first}/cancel")
+    done = wait(client, queued["id"])
+    assert done["status"] == "succeeded"
+    assert done["execution_binding"] == original
+    assert done["result"]["provenance"]["executable"] == original["python"]
+
+
+def test_metadata_drift_fails_before_starting_worker(client):
+    backend = client.app.state.manager.inspect()[0][0]["backends"][0]
+    backend["versions"]["gymnasium"] = "0.stale-metadata"
+    queued = client.post("/api/runs", json=SPEC).json()
+    done = wait(client, queued["id"])
+    assert done["status"] == "failed"
+    assert "版本已改变" in done["error"]
+    assert done["started_at"] is None
+    assert not (client.app.state.manager.directory / "runs" / queued["id"] / "result.json").exists()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux process-group regression")
+def test_cleanup_kills_child_after_session_leader_has_exited():
+    child_code = "import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); print('ready',flush=True); time.sleep(60)"
+    leader_code = "import subprocess,sys; p=subprocess.Popen([sys.executable,'-c',sys.argv[1]],stdout=subprocess.PIPE,text=True); p.stdout.readline(); print(p.pid,flush=True)"
+    leader = subprocess.Popen([sys.executable, "-c", leader_code, child_code], stdout=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        child = int(leader.stdout.readline())
+        leader.wait(timeout=5)
+        Manager.terminate(leader)
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            status = Path(f"/proc/{child}/stat")
+            if not status.exists() or status.read_text().split()[2] == "Z":
+                break
+            time.sleep(.02)
+        else:
+            pytest.fail("descendant survived cleanup after its session leader exited")
+    finally:
+        try:
+            os.killpg(leader.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        leader.wait(timeout=5)
+        leader.stdout.close()

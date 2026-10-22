@@ -1,0 +1,22 @@
+[project]
+name = "sim-platform-isaacsim62-runtime"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "isaacsim[all,extscache]==6.2.0.0",
+  "mujoco-usd-converter==0.6.1",
+]
+
+# Retain uv's first-index protection. This dependency is explicitly sourced
+# from PyPI because the NVIDIA index only carries an older converter release.
+[tool.uv.sources]
+mujoco-usd-converter = { index = "pypi" }
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
+
+[[tool.uv.index]]
+name = "pypi"
+url = "https://pypi.org/simple"
+default = true

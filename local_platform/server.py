@@ -1,0 +1,596 @@
+"""Local-only control plane. Native simulators run in separate subprocesses."""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import queue
+import signal
+import sqlite3
+import subprocess
+import threading
+import time
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from . import runtimes
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKER_SCRIPT = ROOT / "local_platform" / "worker.py"
+TERMINAL = {"succeeded", "failed", "cancelled"}
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def encode(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
+
+
+class RunCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    benchmark_id: str = Field(min_length=1, max_length=100)
+    task_id: str = Field(min_length=1, max_length=200)
+    backend_id: str = Field(min_length=1, max_length=100)
+    policy_id: str = "random"
+    episodes: int = Field(default=3, ge=1, le=50)
+    max_steps: int = Field(default=200, ge=1, le=2000)
+    seed: int = Field(default=42, ge=0, le=2**31 - 1)
+    max_wall_seconds: int = Field(default=600, ge=10, le=7200)
+
+
+class RuntimeSetting(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    python: str = ""
+    source_path: str = ""
+
+
+class SettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    runtimes: dict[str, RuntimeSetting]
+
+
+class EpisodeResult(BaseModel):
+    model_config = ConfigDict(strict=True, extra="allow")
+    episode: int = Field(ge=1)
+    seed: int | None = None
+    reward: float
+    steps: int = Field(ge=1)
+    success: bool | None
+    terminated: bool
+    truncated: bool
+
+
+class ResultProvenance(BaseModel):
+    model_config = ConfigDict(strict=True, extra="allow")
+    benchmark: str
+    task: str
+    backend: str
+    policy: str
+    seed: int
+    versions: dict[str, str | None]
+    python: str
+    executable: str
+    is_mock: Literal[False]
+    eligible_for_comparison: Literal[False]
+
+
+class WorkerResult(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    validation_kind: Literal["environment_smoke_test"]
+    episodes: list[EpisodeResult]
+    provenance: ResultProvenance
+    summary: dict[str, Any]
+    trajectory: list[dict[str, Any]]
+
+
+def result_packages(spec: dict) -> tuple[str, ...]:
+    if spec["benchmark_id"] == "physics-lab":
+        return ("mujoco",) if spec["backend_id"] == "mujoco" else ("isaacsim",)
+    return {
+        "classic-control": ("gymnasium",),
+        "mujoco": ("gymnasium", "mujoco"),
+        "robosuite": ("robosuite", "mujoco"),
+        "maniskill": ("mani-skill", "sapien", "torch", "gymnasium"),
+        "libero": ("libero", "mujoco"),
+    }[spec["benchmark_id"]]
+
+
+def freeze_execution_binding(spec: dict, backend: dict) -> dict:
+    """Keep the venv pathname: resolving its symlink would select system Python."""
+    executable = backend.get("python")
+    versions = backend.get("versions")
+    if not executable or not Path(executable).is_absolute() or not os.access(executable, os.X_OK):
+        raise HTTPException(409, "选定运行时没有可执行的 Python 绝对路径")
+    if not backend.get("runtime_id") or not backend.get("python_version") or not isinstance(versions, dict):
+        raise HTTPException(409, "选定运行时缺少身份或版本信息，请刷新环境检测")
+    if any(not isinstance(version, str) or not version for version in versions.values()):
+        raise HTTPException(409, "运行时包版本信息无效")
+    if any(not versions.get(package) for package in result_packages(spec)):
+        raise HTTPException(409, "选定运行时缺少任务所需的精确包版本")
+    return {
+        "runtime_id": backend["runtime_id"], "python": executable,
+        "python_version": backend["python_version"], "versions": dict(versions),
+    }
+
+
+def verify_execution_binding(binding: dict, expected_versions: dict, env: dict) -> None:
+    """Inspect metadata in the frozen interpreter; never select another runtime."""
+    script = """import importlib.metadata as m,json,sys
+versions={}
+for package in json.loads(sys.argv[1]):
+ try: versions[package]=m.version(package)
+ except m.PackageNotFoundError: versions[package]=None
+print(json.dumps({'python':sys.executable,'python_version':sys.version.split()[0],'versions':versions}))
+"""
+    try:
+        checked = subprocess.run(
+            [binding["python"], "-c", script, encode(list(expected_versions))],
+            capture_output=True, text=True, timeout=15, env=env, cwd=ROOT,
+        )
+        if checked.returncode:
+            raise RuntimeError(checked.stderr[-500:] or f"exit {checked.returncode}")
+        actual = json.loads(checked.stdout.strip().splitlines()[-1])
+    except (OSError, ValueError, IndexError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"冻结运行时无法核验：{exc}") from exc
+    if actual.get("python") != binding["python"] or actual.get("python_version") != binding["python_version"]:
+        raise RuntimeError("冻结的 Python 解释器或版本已改变，请新建运行")
+    if actual.get("versions") != expected_versions:
+        raise RuntimeError("冻结的运行时包版本已改变或缺失，请新建运行")
+
+
+def validate_worker_result(result: dict, spec: dict, binding: dict) -> None:
+    checked = WorkerResult.model_validate(result)
+    provenance = checked.provenance
+    for name in ("benchmark", "task", "backend", "policy"):
+        if getattr(provenance, name) != spec[name + "_id"]:
+            raise RuntimeError(f"结果来源 {name} 与冻结计划不一致")
+    if provenance.seed != spec["seed"]:
+        raise RuntimeError("结果随机种子与冻结计划不一致")
+    if provenance.executable != binding["python"] or provenance.python != binding["python_version"]:
+        raise RuntimeError("结果解释器身份与冻结运行时不一致")
+    if result["provenance"]["is_mock"] is not False or result["provenance"]["eligible_for_comparison"] is not False:
+        raise RuntimeError("环境检查结果不得标为 Mock 或正式模型成绩")
+    for package in result_packages(spec):
+        if not provenance.versions.get(package) or provenance.versions[package] != binding["versions"].get(package):
+            raise RuntimeError(f"结果核心包 {package} 与冻结版本不一致")
+    for package, version in provenance.versions.items():
+        if version is not None and binding["versions"].get(package) != version:
+            raise RuntimeError(f"结果包 {package} 不属于冻结运行时")
+    if len(checked.episodes) != spec["episodes"]:
+        raise RuntimeError("已完成 episode 数与冻结计划不一致")
+    for index, episode in enumerate(checked.episodes):
+        if episode.episode != index + 1 or episode.steps > spec["max_steps"]:
+            raise RuntimeError("结果 episode 索引或步数与冻结计划不一致")
+        if episode.seed is not None and episode.seed != spec["seed"] + index:
+            raise RuntimeError("结果 episode 随机种子与冻结计划不一致")
+        if not math.isfinite(episode.reward):
+            raise RuntimeError("结果包含非有限 reward")
+    encode(result)  # Reject nonfinite values in summary, trajectory and extra details.
+
+
+class Store:
+    def __init__(self, directory: Path):
+        self.directory = directory
+        directory.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(directory / "platform.sqlite3", check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS runs (
+                id TEXT PRIMARY KEY, status TEXT NOT NULL,
+                created_at TEXT NOT NULL, payload TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS logs (
+                cursor INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id TEXT NOT NULL REFERENCES runs(id),
+                time TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS logs_run ON logs(run_id, cursor);
+            CREATE TABLE IF NOT EXISTS idempotency (
+                key TEXT PRIMARY KEY, digest TEXT NOT NULL, run_id TEXT NOT NULL REFERENCES runs(id)
+            );
+        """)
+        self.db.commit()
+
+    @staticmethod
+    def public(run: dict) -> dict:
+        return {k: v for k, v in run.items() if not k.startswith("_")}
+
+    def get(self, run_id: str, private=False) -> dict:
+        with self.lock:
+            row = self.db.execute("SELECT payload FROM runs WHERE id=?", (run_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "运行不存在")
+        value = json.loads(row[0])
+        return value if private else self.public(value)
+
+    def list(self) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT payload FROM runs ORDER BY created_at DESC LIMIT 200").fetchall()
+        return [self.public(json.loads(row[0])) for row in rows]
+
+    def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None) -> tuple[dict, bool]:
+        digest = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+        with self.lock:
+            if key:
+                row = self.db.execute("SELECT digest,run_id FROM idempotency WHERE key=?", (key,)).fetchone()
+                if row:
+                    if row["digest"] != digest:
+                        raise HTTPException(409, "同一幂等键不能用于不同运行配置")
+                    return self.get(row["run_id"]), False
+            run = dict(spec, id=uuid.uuid4().hex[:16], status="queued", created_at=now(),
+                       started_at=None, finished_at=None, completed_episodes=0,
+                       progress=0, error=None, result=None, _runtime_config=config,
+                       execution_binding=binding,
+                       _command_prefix=[binding["python"], "-u", str(WORKER_SCRIPT)] if binding else None,
+                       _expected_versions=dict(binding["versions"]) if binding else None)
+            with self.db:
+                self.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], run["created_at"], encode(run)))
+                if key:
+                    self.db.execute("INSERT INTO idempotency VALUES(?,?,?)", (key, digest, run["id"]))
+            return self.public(run), True
+
+    def update(self, run_id: str, **changes) -> dict:
+        with self.lock:
+            run = self.get(run_id, private=True)
+            if run["status"] in TERMINAL:
+                return self.public(run)
+            run.update(changes)
+            with self.db:
+                self.db.execute("UPDATE runs SET status=?,payload=? WHERE id=?", (run["status"], encode(run), run_id))
+            return self.public(run)
+
+    def log(self, run_id: str, message: str, level="info"):
+        with self.lock, self.db:
+            self.db.execute("INSERT INTO logs(run_id,time,level,message) VALUES(?,?,?,?)", (run_id, now(), level, message[:16000]))
+
+    def logs(self, run_id: str, cursor=0) -> dict:
+        self.get(run_id)
+        with self.lock:
+            rows = self.db.execute("SELECT cursor,time,level,message FROM logs WHERE run_id=? AND cursor>? ORDER BY cursor LIMIT 2000", (run_id, cursor)).fetchall()
+        return {"lines": [dict(row) for row in rows], "cursor": rows[-1]["cursor"] if rows else cursor}
+
+    def recover(self):
+        with self.lock:
+            rows = self.db.execute("SELECT id FROM runs WHERE status NOT IN ('succeeded','failed','cancelled')").fetchall()
+        for row in rows:
+            self.update(row[0], status="failed", finished_at=now(), error="控制服务已重启，原运行中断。请新建运行；不会自动重复执行。")
+            self.log(row[0], "服务重启：未完成运行标记为中断", "warning")
+
+
+class Manager:
+    def __init__(self, directory: Path):
+        self.store = Store(directory)
+        self.directory = directory
+        self.queue: queue.Queue[str | None] = queue.Queue()
+        self.stop = threading.Event()
+        self.proc_lock = threading.RLock()
+        self.processes: dict[str, subprocess.Popen] = {}
+        self.cache_lock = threading.RLock()
+        self.cached: tuple[float, list, dict] | None = None
+        self.thread: threading.Thread | None = None
+
+    def config(self) -> dict:
+        path = self.directory / "settings.json"
+        return json.loads(path.read_text()) if path.exists() else {"runtimes": {}}
+
+    def inspect(self, refresh=False) -> tuple[list, dict]:
+        with self.cache_lock:
+            if refresh or self.cached is None or time.monotonic() - self.cached[0] > 30:
+                config = self.config()
+                catalog = runtimes.get_catalog(config)
+                system = runtimes.probe_system(config)
+                self.cached = time.monotonic(), catalog, system
+            return self.cached[1], self.cached[2]
+
+    def start(self):
+        self.store.recover()
+        self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-scheduler")
+        self.thread.start()
+
+    @staticmethod
+    def terminate(process: subprocess.Popen):
+        # The session leader may already have exited while native helpers remain.
+        # We own the process group created by start_new_session, not just its leader.
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            process.wait(timeout=5)
+            return
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            process.poll()  # Reap our child, allowing its empty process group to vanish.
+            try:
+                os.killpg(process.pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        process.wait(timeout=5)
+
+    def close(self):
+        self.stop.set()
+        with self.proc_lock:
+            active = list(self.processes.items())
+        for run_id, process in active:
+            self.store.update(run_id, status="failed", finished_at=now(), error="服务停止，运行中断")
+            self.terminate(process)
+        self.queue.put(None)
+        if self.thread:
+            self.thread.join(timeout=10)
+
+    def submit(self, spec: RunCreate, key=None) -> dict:
+        catalog, _ = self.inspect()
+        benchmark = next((b for b in catalog if b["id"] == spec.benchmark_id), None)
+        if benchmark is None:
+            raise HTTPException(422, "未知 benchmark")
+        if spec.task_id not in {task["id"] for task in benchmark["tasks"]}:
+            raise HTTPException(422, "任务不属于所选 benchmark")
+        backend = next((b for b in benchmark["backends"] if b["id"] == spec.backend_id), None)
+        if backend is None:
+            raise HTTPException(422, "该 benchmark 不支持所选物理后端")
+        if not backend["available"]:
+            raise HTTPException(409, backend.get("reason") or "该运行时尚未就绪")
+        if spec.policy_id not in {p["id"] for p in benchmark["policies"]}:
+            raise HTTPException(422, "所选策略尚未注册")
+        if key is not None and not 1 <= len(key) <= 128:
+            raise HTTPException(422, "幂等键长度应为 1–128")
+        binding = freeze_execution_binding(spec.model_dump(), backend)
+        run, created = self.store.create(spec.model_dump(), self.config(), key, binding)
+        if created:
+            self.store.log(run["id"], "运行已入队。单工作进程依次执行，配置及随机种子已冻结。")
+            self.queue.put(run["id"])
+        return run
+
+    def cancel(self, run_id: str) -> dict:
+        run = self.store.get(run_id)
+        if run["status"] in TERMINAL:
+            return run
+        # Establish the cancellation barrier before stopping the process.
+        run = self.store.update(run_id, status="cancelled", finished_at=now())
+        self.store.log(run_id, "用户请求取消，停止当前进程组并保留已有日志。", "warning")
+        with self.proc_lock:
+            process = self.processes.get(run_id)
+        if process:
+            self.terminate(process)
+        return run
+
+    def dispatch(self):
+        while not self.stop.is_set():
+            run_id = self.queue.get()
+            if run_id is None:
+                break
+            try:
+                self.execute(run_id)
+            except Exception as exc:
+                self.store.log(run_id, str(exc), "error")
+                self.store.update(run_id, status="failed", finished_at=now(), error=str(exc))
+
+    def execute(self, run_id: str):
+        run = self.store.get(run_id, private=True)
+        if run["status"] != "queued":
+            return
+        output = self.directory / "runs" / run_id
+        output.mkdir(parents=True, exist_ok=True)
+        spec = {name: run[name] for name in RunCreate.model_fields}
+        (output / "spec.json").write_text(encode(spec), encoding="utf-8")
+        binding = run.get("execution_binding")
+        if not binding or not run.get("_command_prefix") or not run.get("_expected_versions"):
+            raise RuntimeError("历史运行缺少冻结执行身份，请新建运行")
+        argv = run["_command_prefix"] + ["--spec", str(output / "spec.json"), "--output-dir", str(output)]
+        env = os.environ.copy()
+        env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
+        env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        verify_execution_binding(binding, run["_expected_versions"], env)
+        self.store.log(run_id, "启动冻结的独立本地执行器：" + " ".join(argv))
+        with self.proc_lock:
+            if self.store.get(run_id)["status"] != "queued" or self.stop.is_set():
+                return
+            self.store.update(run_id, status="running", started_at=now())
+            process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                       cwd=ROOT, env=env, text=True, encoding="utf-8", errors="replace",
+                                       start_new_session=True, bufsize=1)
+            self.processes[run_id] = process
+        lines: queue.Queue[str | None] = queue.Queue()
+
+        def read_output():
+            assert process.stdout is not None
+            with process.stdout:
+                for line in process.stdout:
+                    lines.put(line.rstrip())
+            lines.put(None)
+
+        reader = threading.Thread(target=read_output, daemon=True)
+        reader.start()
+        deadline = time.monotonic() + spec["max_wall_seconds"]
+        completed = 0
+        recent: list[str] = []
+        try:
+            with (output / "worker.log").open("w", encoding="utf-8") as logfile:
+                while True:
+                    if time.monotonic() > deadline:
+                        self.terminate(process)
+                        raise RuntimeError(f"运行超过 {spec['max_wall_seconds']} 秒预算，已终止执行器")
+                    try:
+                        line = lines.get(timeout=0.25)
+                    except queue.Empty:
+                        if self.stop.is_set() or process.poll() is not None:
+                            self.terminate(process)
+                        continue
+                    if line is None:
+                        break
+                    logfile.write(line + "\n")
+                    logfile.flush()
+                    if not line:
+                        continue
+                    recent = (recent + [line])[-8:]
+                    try:
+                        event = json.loads(line)
+                    except (ValueError, TypeError):
+                        event = {"type": "log", "message": line}
+                    if not isinstance(event, dict):
+                        event = {"type": "log", "message": line}
+                    kind = event.get("type")
+                    if kind == "episode":
+                        completed = min(completed + 1, spec["episodes"])
+                        self.store.update(run_id, completed_episodes=completed, progress=completed / spec["episodes"])
+                        self.store.log(run_id, f"Episode {completed}/{spec['episodes']} · reward={event.get('reward', '—')} · steps={event.get('steps', '—')}")
+                    elif kind == "progress":
+                        count = min(int(event.get("completed_episodes", completed)), spec["episodes"])
+                        self.store.update(run_id, completed_episodes=count, progress=count / spec["episodes"])
+                    elif kind != "result":
+                        self.store.log(run_id, str(event.get("message", line)), event.get("level", "info"))
+            code = process.wait(timeout=10)
+            if self.store.get(run_id)["status"] in TERMINAL:
+                return
+            if code:
+                raise RuntimeError(f"本地执行器退出码 {code}：" + "\n".join(recent)[-1500:])
+            result_path = output / "result.json"
+            if not result_path.is_file() or result_path.stat().st_size > 32 * 1024 * 1024:
+                raise RuntimeError("执行器未生成有效结果文件")
+            result = json.loads(result_path.read_text())
+            validate_worker_result(result, spec, binding)
+            self.store.update(run_id, status="succeeded", finished_at=now(), progress=1,
+                              completed_episodes=spec["episodes"], result=result)
+            self.store.log(run_id, "真实环境验证完成，结果及来源信息已写入本地存储。")
+        finally:
+            self.terminate(process)
+            reader.join(timeout=1)
+            with self.proc_lock:
+                self.processes.pop(run_id, None)
+
+
+def create_app(data_dir: Path | None = None) -> FastAPI:
+    manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data"))))
+
+    @asynccontextmanager
+    async def lifespan(app):
+        manager.start()
+        yield
+        manager.close()
+
+    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.7.0-local", lifespan=lifespan)
+    app.state.manager = manager
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
+
+    @app.middleware("http")
+    async def local_origin(request: Request, call_next):
+        origin = request.headers.get("origin")
+        if request.method in {"POST", "PUT", "DELETE", "PATCH"} and origin:
+            from urllib.parse import urlsplit
+            parsed = urlsplit(origin)
+            if parsed.netloc != request.headers.get("host") or parsed.scheme not in {"http", "https"}:
+                return JSONResponse({"detail": "仅允许同源本地工作台请求"}, status_code=403)
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok", "version": "0.7.0-local", "mode": "local", "data_dir": str(manager.directory)}
+
+    @app.get("/api/overview")
+    def overview():
+        catalog, system = manager.inspect()
+        runs = manager.store.list()
+        return {"system": system, "benchmarks": catalog, "runs": runs,
+                "summary": {"total_runs": len(runs), "completed_runs": sum(r["status"] == "succeeded" for r in runs),
+                            "active_runs": sum(r["status"] in {"queued", "running"} for r in runs),
+                            "available_benchmarks": sum(any(b["available"] for b in x["backends"]) for x in catalog)}}
+
+    @app.get("/api/benchmarks")
+    def benchmarks(refresh: bool = False):
+        return {"items": manager.inspect(refresh)[0]}
+
+    @app.get("/api/system")
+    def system(refresh: bool = False):
+        return manager.inspect(refresh)[1]
+
+    @app.get("/api/runs")
+    def runs():
+        return {"items": manager.store.list()}
+
+    @app.post("/api/runs", status_code=202)
+    def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):
+        return manager.submit(spec, idempotency_key)
+
+    @app.get("/api/runs/{run_id}")
+    def run(run_id: str):
+        return manager.store.get(run_id)
+
+    @app.get("/api/runs/{run_id}/logs")
+    def logs(run_id: str, cursor: int = 0):
+        return manager.store.logs(run_id, cursor)
+
+    @app.post("/api/runs/{run_id}/cancel")
+    def cancel(run_id: str):
+        return manager.cancel(run_id)
+
+    @app.get("/api/runs/{run_id}/artifacts/{name}")
+    def artifact(run_id: str, name: str):
+        manager.store.get(run_id)
+        if name not in {"result.json", "spec.json", "worker.log"}:
+            raise HTTPException(404, "产物不存在")
+        path = manager.directory / "runs" / run_id / name
+        if not path.is_file():
+            raise HTTPException(404, "产物尚未生成")
+        return FileResponse(path, filename=f"{run_id}-{name}")
+
+    @app.get("/api/settings")
+    def settings():
+        return manager.config()
+
+    @app.put("/api/settings")
+    def update_settings(settings: SettingsUpdate):
+        allowed = {backend["runtime_id"] for benchmark in manager.inspect()[0] for backend in benchmark["backends"]}
+        for name, setting in settings.runtimes.items():
+            if name not in allowed:
+                raise HTTPException(422, f"未知运行时：{name}")
+            if setting.python:
+                executable = Path(setting.python).expanduser()
+                if not executable.is_absolute() or not executable.is_file() or not executable.name.startswith("python") or not os.access(executable, os.X_OK):
+                    raise HTTPException(422, f"{name} 需要存在且可执行的 Python 绝对路径")
+            if setting.source_path and not Path(setting.source_path).expanduser().is_dir():
+                raise HTTPException(422, f"{name} 源码目录不存在")
+        path = manager.directory / "settings.json"
+        temp = path.with_suffix(".tmp")
+        temp.write_text(encode(settings.model_dump()), encoding="utf-8")
+        temp.replace(path)
+        with manager.cache_lock:
+            manager.cached = None
+        return manager.config()
+
+    dist = ROOT / "web" / "dist"
+    if (dist / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def frontend(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "接口不存在")
+        if not (dist / "index.html").exists():
+            return JSONResponse({"detail": "前端尚未构建，请执行 scripts/setup_local.sh", "api_docs": "/docs"}, status_code=503)
+        return FileResponse(dist / "index.html")
+
+    return app
+
+
+app = create_app()
