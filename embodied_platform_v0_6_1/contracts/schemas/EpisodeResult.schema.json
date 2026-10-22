@@ -1,0 +1,160 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "PolicyResultIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "model_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "model_manifest_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Model Manifest Sha256",
+          "type": "string"
+        },
+        "policy_runtime_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Policy Runtime Release Id",
+          "type": "string"
+        },
+        "policy_adapter_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Policy Adapter Release Id",
+          "type": "string"
+        },
+        "execution_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Execution Profile Id",
+          "type": "string"
+        },
+        "policy_epoch": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Policy Epoch",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id",
+        "model_manifest_sha256",
+        "policy_runtime_release_id",
+        "policy_adapter_release_id",
+        "execution_profile_id",
+        "policy_epoch"
+      ],
+      "title": "PolicyResultIdentity",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "run_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "member_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Member Id",
+      "type": "string"
+    },
+    "compatibility_profile_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Compatibility Profile Id",
+      "type": "string"
+    },
+    "case_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "repeat_id": {
+      "minimum": 0,
+      "title": "Repeat Id",
+      "type": "integer"
+    },
+    "outcome": {
+      "enum": [
+        "SUCCESS",
+        "TASK_FAILURE",
+        "POLICY_ERROR"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "episode_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Episode Id",
+      "type": "string"
+    },
+    "control_steps": {
+      "minimum": 0,
+      "title": "Control Steps",
+      "type": "integer"
+    },
+    "end_reason": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "End Reason",
+      "type": "string"
+    },
+    "metrics": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Metrics",
+      "type": "object"
+    },
+    "artifact_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Artifact Refs",
+      "type": "array"
+    },
+    "policy_identity": {
+      "$ref": "#/$defs/PolicyResultIdentity"
+    }
+  },
+  "required": [
+    "run_id",
+    "member_id",
+    "compatibility_profile_id",
+    "case_id",
+    "repeat_id",
+    "outcome",
+    "episode_id",
+    "control_steps",
+    "end_reason",
+    "policy_identity"
+  ],
+  "title": "EpisodeResult",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

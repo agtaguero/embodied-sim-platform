@@ -1,0 +1,110 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Independent inference image; no native simulator or task evaluator.",
+  "properties": {
+    "release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "status": {
+      "default": "DRAFT",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "RETIRED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "is_mock": {
+      "default": false,
+      "title": "Is Mock",
+      "type": "boolean"
+    },
+    "kind": {
+      "const": "policy-runtimes",
+      "default": "policy-runtimes",
+      "title": "Kind",
+      "type": "string"
+    },
+    "image_ref": {
+      "pattern": "^.+@sha256:[a-f0-9]{64}$",
+      "title": "Image Ref",
+      "type": "string"
+    },
+    "policy_protocol_version": {
+      "const": "1.0.0",
+      "default": "1.0.0",
+      "title": "Policy Protocol Version",
+      "type": "string"
+    },
+    "software_versions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Software Versions",
+      "type": "object"
+    },
+    "policy_adapter_ids": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Policy Adapter Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "release_id",
+    "image_ref",
+    "software_versions",
+    "policy_adapter_ids"
+  ],
+  "title": "PolicyRuntimeRelease",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

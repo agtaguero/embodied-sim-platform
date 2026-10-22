@@ -1,0 +1,66 @@
+// Policy inference v1. Dedicated process/image. One observation per control step.
+// Self-contained wire types intentionally do not import the environment RPC package.
+syntax = "proto3";
+package embodiedpolicy.v1;
+
+enum DType { DTYPE_UNSPECIFIED=0; BOOL=1; UINT8=2; INT32=3; INT64=4; FLOAT32=5; FLOAT64=6; }
+enum CacheStatus { CACHE_UNSPECIFIED=0; NOT_SEEN=1; IN_PROGRESS=2; COMPLETED=3; EXPIRED=4; }
+message Tensor { string name=1; DType dtype=2; repeated uint64 shape=3; bytes data=4; }
+message TaskContext { string instruction_id=1; string instruction_text=2; string locale=3; string context_version=4; }
+message Scope {
+  string project_id=1; string run_id=2; string attempt_id=3; string shard_id=4;
+  string policy_epoch=5;
+}
+message Header { Scope scope=1; string request_id=2; }
+message Binding {
+  string model_id=1; string model_manifest_sha256=2; string policy_runtime_release_id=3;
+  string policy_adapter_release_id=4; string io_profile_id=5; string execution_profile_id=6;
+}
+message Error {
+  string code=1; string detail=2; optional bool command_accepted=3;
+  string recovery_action=4;
+}
+message Descriptor {
+  string protocol_version=1; Scope scope=2; Binding binding=3;
+  uint32 max_contexts=4; uint64 max_request_bytes=5; uint64 max_response_bytes=6;
+  uint32 prediction_horizon=7; uint32 execution_horizon=8;
+  string action_space=9; // ENVIRONMENT_COMMAND; no second model denormalization in runner
+}
+message DescribeRequest { Header header=1; }
+message DescribeResponse { oneof outcome { Descriptor descriptor=1; Error error=2; } }
+message EpisodeKey { string env_id=1; string episode_id=2; }
+message OpenEpisodeRequest {
+  Header header=1; EpisodeKey episode=2; uint64 policy_seed=3;
+}
+message Opened { string context_id=1; EpisodeKey episode=2; uint64 next_inference_seq=3; }
+message OpenEpisodeResponse { oneof outcome { Opened opened=1; Error error=2; } }
+message ActRequest {
+  Header header=1; string context_id=2; EpisodeKey episode=3;
+  uint64 inference_seq=4; uint64 control_step=5;
+  repeated Tensor observations=6; TaskContext task_context=7;
+}
+message Action {
+  string context_id=1; EpisodeKey episode=2; uint64 inference_seq=3; uint64 control_step=4;
+  Tensor environment_action=5; Binding binding=6;
+  string payload_sha256=7; uint64 next_inference_seq=8;
+  string chunk_id=9; uint32 chunk_offset=10;
+  uint64 prediction_compute_ns=11;
+}
+message Pending { uint64 inference_seq=1; string payload_sha256=2; }
+message ActResponse { oneof outcome { Action action=1; Pending pending=2; Error error=3; } }
+message GetActionResultRequest { Header header=1; string context_id=2; EpisodeKey episode=3; uint64 inference_seq=4; }
+message CachedResult {
+  CacheStatus status=1;
+  oneof result { Action action=2; Pending pending=3; Error failure=4; }
+}
+message GetActionResultResponse { oneof outcome { CachedResult cache=1; Error error=2; } }
+message CloseEpisodeRequest { Header header=1; string context_id=2; EpisodeKey episode=3; }
+message Closed { string context_id=1; bool already_closed=2; }
+message CloseEpisodeResponse { oneof outcome { Closed closed=1; Error error=2; } }
+service PolicyInference {
+  rpc Describe(DescribeRequest) returns (DescribeResponse);
+  rpc OpenEpisode(OpenEpisodeRequest) returns (OpenEpisodeResponse);
+  rpc Act(ActRequest) returns (ActResponse);
+  rpc GetActionResult(GetActionResultRequest) returns (GetActionResultResponse);
+  rpc CloseEpisode(CloseEpisodeRequest) returns (CloseEpisodeResponse);
+}

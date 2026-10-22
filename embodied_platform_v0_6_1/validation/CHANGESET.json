@@ -1,0 +1,338 @@
+[
+  {
+    "path": "Makefile",
+    "change": "modified"
+  },
+  {
+    "path": "README.md",
+    "change": "modified"
+  },
+  {
+    "path": "START_HERE.md",
+    "change": "modified"
+  },
+  {
+    "path": "ci/contract-check.sh",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/control-plane.openapi.yaml",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/ArtifactJobReport.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/ArtifactJobSpec.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/BenchmarkRelease.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/CompatibilityProfile.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/EvaluationExecutionProfile.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/EvaluationProtocol.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/GenerationRecipe.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/GeneratorBuildManifest.schema.json",
+    "change": "added"
+  },
+  {
+    "path": "contracts/schemas/GeneratorInstallation.schema.json",
+    "change": "added"
+  },
+  {
+    "path": "contracts/schemas/IOProfile.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/PolicyAdapterRelease.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/PolicyRuntimeRelease.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/PolicyWorkerSpec.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/RemotePolicyBinding.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/ResourceProfile.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/RunSpec.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/RuntimeBundleRelease.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/TaskBackendBinding.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/TaskRelease.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/schemas/TrainingPreset.schema.json",
+    "change": "modified"
+  },
+  {
+    "path": "contracts/state_machines.yaml",
+    "change": "modified"
+  },
+  {
+    "path": "deploy/Dockerfile.runtime",
+    "change": "modified"
+  },
+  {
+    "path": "deploy/entrypoint.sh",
+    "change": "modified"
+  },
+  {
+    "path": "docs/engineering_design.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/error_codes.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/generator_packaging_spec.md",
+    "change": "added"
+  },
+  {
+    "path": "docs/http_fields.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/integration_gates.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/migration_0_6_to_0_6_1.md",
+    "change": "added"
+  },
+  {
+    "path": "docs/policy_separation_spec.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/work_packages/WP-BE.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/work_packages/WP-DATA.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/work_packages/WP-ENG.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/work_packages/WP-FE.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/work_packages/WP-POL.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/work_packages/WP-QA.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/work_packages/WP-SCH.md",
+    "change": "modified"
+  },
+  {
+    "path": "docs/work_packages/WP-SDK.md",
+    "change": "modified"
+  },
+  {
+    "path": "embodied_platform_engineering_v0_6_1.docx",
+    "change": "added"
+  },
+  {
+    "path": "examples/evaluation_pair.mock.rendered.yaml",
+    "change": "modified"
+  },
+  {
+    "path": "examples/generator_packaging/README.md",
+    "change": "added"
+  },
+  {
+    "path": "examples/generator_packaging/evaluation_only.build_manifest.MOCK.json",
+    "change": "added"
+  },
+  {
+    "path": "examples/generator_packaging/evaluation_only.runtime.MOCK.json",
+    "change": "added"
+  },
+  {
+    "path": "examples/generator_packaging/generation_a.build_manifest.MOCK.json",
+    "change": "added"
+  },
+  {
+    "path": "examples/generator_packaging/generation_a.runtime.MOCK.json",
+    "change": "added"
+  },
+  {
+    "path": "examples/generator_packaging/generation_b.build_manifest.MOCK.json",
+    "change": "added"
+  },
+  {
+    "path": "examples/generator_packaging/generation_b.runtime.MOCK.json",
+    "change": "added"
+  },
+  {
+    "path": "examples/generator_packaging/recipe.MOCK.json",
+    "change": "added"
+  },
+  {
+    "path": "examples/policy_worker.mock.json",
+    "change": "modified"
+  },
+  {
+    "path": "examples/portability/runspec.isaacsim.DRAFT.json",
+    "change": "modified"
+  },
+  {
+    "path": "examples/portability/runspec.mock_a.json",
+    "change": "modified"
+  },
+  {
+    "path": "examples/portability/runspec.mock_b.json",
+    "change": "modified"
+  },
+  {
+    "path": "examples/portability/runspec.mujoco.DRAFT.json",
+    "change": "modified"
+  },
+  {
+    "path": "examples/portability/runspec.sapien.DRAFT.json",
+    "change": "modified"
+  },
+  {
+    "path": "examples/runspec.mock.json",
+    "change": "modified"
+  },
+  {
+    "path": "examples/worker.mock.rendered.yaml",
+    "change": "modified"
+  },
+  {
+    "path": "fixtures/catalog.json",
+    "change": "modified"
+  },
+  {
+    "path": "packaging/templates/generator_close_box/pyproject.toml",
+    "change": "added"
+  },
+  {
+    "path": "packaging/templates/generator_close_box/src/embodied_generator_close_box/__init__.py",
+    "change": "added"
+  },
+  {
+    "path": "packaging/templates/generator_close_box/src/embodied_generator_close_box/plugin.py",
+    "change": "added"
+  },
+  {
+    "path": "pyproject.toml",
+    "change": "modified"
+  },
+  {
+    "path": "requirements.tested.txt",
+    "change": "modified"
+  },
+  {
+    "path": "src/embodied_contracts/__init__.py",
+    "change": "modified"
+  },
+  {
+    "path": "src/embodied_contracts/generator_packages.py",
+    "change": "added"
+  },
+  {
+    "path": "src/embodied_contracts/models.py",
+    "change": "modified"
+  },
+  {
+    "path": "src/embodied_contracts/portability.py",
+    "change": "modified"
+  },
+  {
+    "path": "src/embodied_mock/control.py",
+    "change": "modified"
+  },
+  {
+    "path": "src/embodied_mock/data.py",
+    "change": "modified"
+  },
+  {
+    "path": "src/embodied_mock/fixtures.py",
+    "change": "modified"
+  },
+  {
+    "path": "src/embodied_mock/generator_fixtures.py",
+    "change": "added"
+  },
+  {
+    "path": "src/embodied_mock/portable_fixtures.py",
+    "change": "modified"
+  },
+  {
+    "path": "tests/test_data.py",
+    "change": "modified"
+  },
+  {
+    "path": "tests/test_generator_packaging.py",
+    "change": "added"
+  },
+  {
+    "path": "tests/test_portability.py",
+    "change": "modified"
+  },
+  {
+    "path": "tools/check_generator_image.py",
+    "change": "added"
+  },
+  {
+    "path": "tools/demo_portability.py",
+    "change": "modified"
+  },
+  {
+    "path": "tools/export_contracts.py",
+    "change": "modified"
+  },
+  {
+    "path": "tools/export_generator_examples.py",
+    "change": "added"
+  },
+  {
+    "path": "tools/generator_impact.py",
+    "change": "added"
+  }
+]

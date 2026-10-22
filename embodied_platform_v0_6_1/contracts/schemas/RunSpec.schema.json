@@ -1,0 +1,2281 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "BackendMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "entity_paths": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Entity Paths",
+          "type": "object"
+        },
+        "joints": {
+          "additionalProperties": {
+            "$ref": "#/$defs/NativeJointMapping"
+          },
+          "title": "Joints",
+          "type": "object"
+        },
+        "native_world_to_canonical_rotation": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 9,
+          "minItems": 9,
+          "title": "Native World To Canonical Rotation",
+          "type": "array"
+        },
+        "canonical_translation_m": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Canonical Translation M",
+          "type": "array"
+        },
+        "native_length_to_m": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "Native Length To M",
+          "type": "number"
+        },
+        "role_frame_offsets_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        }
+      },
+      "required": [
+        "entity_paths",
+        "joints",
+        "native_world_to_canonical_rotation",
+        "canonical_translation_m",
+        "role_frame_offsets_ref"
+      ],
+      "title": "BackendMapping",
+      "type": "object"
+    },
+    "Case": {
+      "additionalProperties": false,
+      "properties": {
+        "case_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "repeat_id": {
+          "minimum": 0,
+          "title": "Repeat Id",
+          "type": "integer"
+        },
+        "initialization_kind": {
+          "enum": [
+            "UPSTREAM_STATE",
+            "SEEDED_SAMPLER",
+            "CANONICAL_SCENE"
+          ],
+          "title": "Initialization Kind",
+          "type": "string"
+        },
+        "initial_state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "canonical_scene_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "initial_state_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Initial State Index"
+        },
+        "environment_seed": {
+          "minimum": 0,
+          "title": "Environment Seed",
+          "type": "integer"
+        },
+        "policy_seed": {
+          "minimum": 0,
+          "title": "Policy Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "case_id",
+        "repeat_id",
+        "initialization_kind",
+        "environment_seed",
+        "policy_seed"
+      ],
+      "title": "Case",
+      "type": "object"
+    },
+    "CompatibilityProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "compatibility-profiles",
+          "default": "compatibility-profiles",
+          "title": "Kind",
+          "type": "string"
+        },
+        "task_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Task Release Id",
+          "type": "string"
+        },
+        "runtime_bundle_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Runtime Bundle Release Id",
+          "type": "string"
+        },
+        "io_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Io Profile Id",
+          "type": "string"
+        },
+        "resource_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Resource Profile Id",
+          "type": "string"
+        },
+        "robot_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Robot Profile Id",
+          "type": "string"
+        },
+        "controller_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Controller Profile Id",
+          "type": "string"
+        },
+        "supported_modes": {
+          "items": {
+            "$ref": "#/$defs/Mode"
+          },
+          "title": "Supported Modes",
+          "type": "array"
+        },
+        "reset_capability": {
+          "enum": [
+            "FULL_SHARD_ONLY",
+            "SUBSET_AT_CONTROL_BOUNDARY"
+          ],
+          "title": "Reset Capability",
+          "type": "string"
+        },
+        "task_backend_binding_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Backend Binding Id"
+        }
+      },
+      "required": [
+        "release_id",
+        "task_release_id",
+        "runtime_bundle_release_id",
+        "io_profile_id",
+        "resource_profile_id",
+        "robot_profile_id",
+        "controller_profile_id",
+        "supported_modes",
+        "reset_capability"
+      ],
+      "title": "CompatibilityProfile",
+      "type": "object"
+    },
+    "EvaluationExecutionProfile": {
+      "additionalProperties": false,
+      "description": "Verified pair: environment profile x inference runtime x algorithm/IO.",
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "evaluation-execution-profiles",
+          "default": "evaluation-execution-profiles",
+          "title": "Kind",
+          "type": "string"
+        },
+        "compatibility_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Compatibility Profile Id",
+          "type": "string"
+        },
+        "policy_adapter_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Policy Adapter Release Id",
+          "type": "string"
+        },
+        "policy_runtime_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Policy Runtime Release Id",
+          "type": "string"
+        },
+        "policy_resource_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Policy Resource Profile Id",
+          "type": "string"
+        },
+        "io_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Io Profile Id",
+          "type": "string"
+        },
+        "placement": {
+          "const": "SEPARATE_PODS",
+          "default": "SEPARATE_PODS",
+          "title": "Placement",
+          "type": "string"
+        },
+        "node_placement": {
+          "default": "PREFER_SAME_NODE",
+          "enum": [
+            "ANY",
+            "PREFER_SAME_NODE",
+            "REQUIRE_SAME_NODE"
+          ],
+          "title": "Node Placement",
+          "type": "string"
+        },
+        "transport": {
+          "const": "GRPC_TLS",
+          "default": "GRPC_TLS",
+          "title": "Transport",
+          "type": "string"
+        },
+        "rpc_wait_timeout_ms": {
+          "default": 5000,
+          "exclusiveMinimum": 0,
+          "title": "Rpc Wait Timeout Ms",
+          "type": "integer"
+        },
+        "recovery_deadline_ms": {
+          "default": 60000,
+          "exclusiveMinimum": 0,
+          "title": "Recovery Deadline Ms",
+          "type": "integer"
+        },
+        "startup_timeout_seconds": {
+          "default": 600,
+          "exclusiveMinimum": 0,
+          "title": "Startup Timeout Seconds",
+          "type": "integer"
+        },
+        "max_prediction_compute_ms": {
+          "default": 30000,
+          "exclusiveMinimum": 0,
+          "title": "Max Prediction Compute Ms",
+          "type": "integer"
+        },
+        "max_episode_commands": {
+          "default": 100000,
+          "exclusiveMinimum": 0,
+          "title": "Max Episode Commands",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "release_id",
+        "compatibility_profile_id",
+        "policy_adapter_release_id",
+        "policy_runtime_release_id",
+        "policy_resource_profile_id",
+        "io_profile_id"
+      ],
+      "title": "EvaluationExecutionProfile",
+      "type": "object"
+    },
+    "EvaluationProtocol": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "evaluation-protocols",
+          "default": "evaluation-protocols",
+          "title": "Kind",
+          "type": "string"
+        },
+        "case_manifest_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "max_control_steps": {
+          "exclusiveMinimum": 0,
+          "title": "Max Control Steps",
+          "type": "integer"
+        },
+        "success_rule": {
+          "enum": [
+            "ANY_STEP",
+            "FINAL_STEP",
+            "HOLD_STEPS",
+            "UPSTREAM_DEFINED"
+          ],
+          "title": "Success Rule",
+          "type": "string"
+        },
+        "success_hold_steps": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Success Hold Steps",
+          "type": "integer"
+        },
+        "stop_on_success": {
+          "title": "Stop On Success",
+          "type": "boolean"
+        },
+        "success_evaluator_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Success Evaluator Id",
+          "type": "string"
+        },
+        "warmup_actions": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Warmup Actions",
+          "type": "array"
+        },
+        "max_infrastructure_attempts": {
+          "default": 2,
+          "exclusiveMinimum": 0,
+          "title": "Max Infrastructure Attempts",
+          "type": "integer"
+        },
+        "comparison_class": {
+          "enum": [
+            "NATIVE_UPSTREAM_ALIGNED",
+            "NATIVE_PLATFORM_PROTOCOL",
+            "PORTED_PLATFORM_PROTOCOL"
+          ],
+          "title": "Comparison Class",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release_id",
+        "case_manifest_ref",
+        "max_control_steps",
+        "success_rule",
+        "stop_on_success",
+        "success_evaluator_id",
+        "comparison_class"
+      ],
+      "title": "EvaluationProtocol",
+      "type": "object"
+    },
+    "GenerationCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "generation_recipe_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Generation Recipe Id",
+          "type": "string"
+        },
+        "compatibility_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Compatibility Profile Id",
+          "type": "string"
+        },
+        "source_dataset_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Dataset Id"
+        },
+        "target_accepted_episodes": {
+          "exclusiveMinimum": 0,
+          "title": "Target Accepted Episodes",
+          "type": "integer"
+        },
+        "max_candidates": {
+          "exclusiveMinimum": 0,
+          "title": "Max Candidates",
+          "type": "integer"
+        },
+        "max_wall_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Max Wall Seconds",
+          "type": "integer"
+        },
+        "sampler_seed": {
+          "minimum": 0,
+          "title": "Sampler Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "generation_recipe_id",
+        "compatibility_profile_id",
+        "target_accepted_episodes",
+        "max_candidates",
+        "max_wall_seconds",
+        "sampler_seed"
+      ],
+      "title": "GenerationCreate",
+      "type": "object"
+    },
+    "GenerationRecipe": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "generation-recipes",
+          "default": "generation-recipes",
+          "title": "Kind",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "SCRIPT_PLANNER",
+            "DEMO_AUGMENT"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "generator_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Generator Id",
+          "type": "string"
+        },
+        "task_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Task Release Id",
+          "type": "string"
+        },
+        "generator_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Generator Release Id",
+          "type": "string"
+        },
+        "compatibility_profile_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "title": "Compatibility Profile Ids",
+          "type": "array"
+        },
+        "source_required_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Required Fields",
+          "type": "array"
+        },
+        "sampling_preset_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Sampling Preset Id",
+          "type": "string"
+        },
+        "quality_gate_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Quality Gate Id",
+          "type": "string"
+        },
+        "command_mode": {
+          "default": "NATIVE_ACTION",
+          "enum": [
+            "NATIVE_ACTION",
+            "SEMANTIC_GOAL"
+          ],
+          "title": "Command Mode",
+          "type": "string"
+        },
+        "goal_schema_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Goal Schema Id"
+        },
+        "required_semantic_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Semantic Fields",
+          "type": "array"
+        },
+        "required_goal_kinds": {
+          "items": {
+            "enum": [
+              "JOINT_POSITION",
+              "EE_POSE",
+              "GRIPPER_WIDTH"
+            ],
+            "type": "string"
+          },
+          "title": "Required Goal Kinds",
+          "type": "array"
+        },
+        "source_transfer_policy": {
+          "default": "SAME_BINDING",
+          "enum": [
+            "SAME_BINDING",
+            "VALIDATED_RETARGET"
+          ],
+          "title": "Source Transfer Policy",
+          "type": "string"
+        },
+        "retarget_adapter_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retarget Adapter Id"
+        }
+      },
+      "required": [
+        "release_id",
+        "method",
+        "generator_id",
+        "task_release_id",
+        "generator_release_id",
+        "compatibility_profile_ids",
+        "source_required_fields",
+        "sampling_preset_id",
+        "quality_gate_id"
+      ],
+      "title": "GenerationRecipe",
+      "type": "object"
+    },
+    "GeneratorInstallation": {
+      "additionalProperties": false,
+      "description": "Immutable generator binary and entry point installed at image build time.",
+      "properties": {
+        "generator_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Generator Id",
+          "type": "string"
+        },
+        "generator_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Generator Release Id",
+          "type": "string"
+        },
+        "distribution": {
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "title": "Distribution",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^[0-9][A-Za-z0-9.!+_-]*$",
+          "title": "Version",
+          "type": "string"
+        },
+        "source_commit": {
+          "pattern": "^[a-f0-9]{40}$",
+          "title": "Source Commit",
+          "type": "string"
+        },
+        "wheel_filename": {
+          "pattern": "^[A-Za-z0-9_.+!-]+\\.whl$",
+          "title": "Wheel Filename",
+          "type": "string"
+        },
+        "wheel_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "entry_point_group": {
+          "const": "embodied_platform.generators",
+          "default": "embodied_platform.generators",
+          "title": "Entry Point Group",
+          "type": "string"
+        },
+        "entry_point_name": {
+          "pattern": "^[A-Za-z0-9_.-]+$",
+          "title": "Entry Point Name",
+          "type": "string"
+        },
+        "entry_point_value": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$",
+          "title": "Entry Point Value",
+          "type": "string"
+        },
+        "api_version": {
+          "const": "generation.v1",
+          "default": "generation.v1",
+          "title": "Api Version",
+          "type": "string"
+        },
+        "methods": {
+          "items": {
+            "enum": [
+              "SCRIPT_PLANNER",
+              "DEMO_AUGMENT"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Methods",
+          "type": "array"
+        },
+        "command_modes": {
+          "items": {
+            "enum": [
+              "NATIVE_ACTION",
+              "SEMANTIC_GOAL"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Command Modes",
+          "type": "array"
+        },
+        "validation_evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Validation Evidence Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "generator_id",
+        "generator_release_id",
+        "distribution",
+        "version",
+        "source_commit",
+        "wheel_filename",
+        "wheel_ref",
+        "entry_point_name",
+        "entry_point_value",
+        "methods",
+        "command_modes"
+      ],
+      "title": "GeneratorInstallation",
+      "type": "object"
+    },
+    "IOProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "io-profiles",
+          "default": "io-profiles",
+          "title": "Kind",
+          "type": "string"
+        },
+        "observations": {
+          "items": {
+            "$ref": "#/$defs/TensorDefinition"
+          },
+          "title": "Observations",
+          "type": "array"
+        },
+        "action": {
+          "$ref": "#/$defs/TensorDefinition"
+        },
+        "action_space_kind": {
+          "enum": [
+            "PHYSICAL",
+            "NATIVE_NORMALIZED"
+          ],
+          "title": "Action Space Kind",
+          "type": "string"
+        },
+        "action_names": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Action Names",
+          "type": "array"
+        },
+        "lower_bound": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Lower Bound",
+          "type": "array"
+        },
+        "upper_bound": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Upper Bound",
+          "type": "array"
+        },
+        "action_semantics": {
+          "title": "Action Semantics",
+          "type": "string"
+        },
+        "image_orientation": {
+          "enum": [
+            "TOP_LEFT_RGB",
+            "NATIVE_DOCUMENTED"
+          ],
+          "title": "Image Orientation",
+          "type": "string"
+        },
+        "observation_timing": {
+          "const": "POST_CONTROL_BOUNDARY",
+          "default": "POST_CONTROL_BOUNDARY",
+          "title": "Observation Timing",
+          "type": "string"
+        },
+        "control_period_ns": {
+          "exclusiveMinimum": 0,
+          "title": "Control Period Ns",
+          "type": "integer"
+        },
+        "physics_step_ns": {
+          "exclusiveMinimum": 0,
+          "title": "Physics Step Ns",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "release_id",
+        "observations",
+        "action",
+        "action_space_kind",
+        "action_names",
+        "lower_bound",
+        "upper_bound",
+        "action_semantics",
+        "image_orientation",
+        "control_period_ns",
+        "physics_step_ns"
+      ],
+      "title": "IOProfile",
+      "type": "object"
+    },
+    "Mode": {
+      "enum": [
+        "EVALUATION",
+        "GENERATION",
+        "SESSION"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "NativeJointMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "native_name": {
+          "title": "Native Name",
+          "type": "string"
+        },
+        "position_scale": {
+          "default": 1.0,
+          "title": "Position Scale",
+          "type": "number"
+        },
+        "position_offset": {
+          "default": 0.0,
+          "title": "Position Offset",
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "rad",
+            "m"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "native_name",
+        "unit"
+      ],
+      "title": "NativeJointMapping",
+      "type": "object"
+    },
+    "PolicyAdapterRelease": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "algorithm-adapters",
+          "default": "algorithm-adapters",
+          "title": "Kind",
+          "type": "string"
+        },
+        "algorithm": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "io_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Io Profile Id",
+          "type": "string"
+        },
+        "checkpoint_formats": {
+          "items": {
+            "enum": [
+              "SAFETENSORS",
+              "RESTRICTED_STATE_DICT",
+              "MOCK_JSON"
+            ],
+            "type": "string"
+          },
+          "title": "Checkpoint Formats",
+          "type": "array"
+        },
+        "observation_history": {
+          "exclusiveMinimum": 0,
+          "title": "Observation History",
+          "type": "integer"
+        },
+        "prediction_horizon": {
+          "exclusiveMinimum": 0,
+          "title": "Prediction Horizon",
+          "type": "integer"
+        },
+        "execution_horizon": {
+          "exclusiveMinimum": 0,
+          "title": "Execution Horizon",
+          "type": "integer"
+        },
+        "config_schema_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        }
+      },
+      "required": [
+        "release_id",
+        "algorithm",
+        "io_profile_id",
+        "checkpoint_formats",
+        "observation_history",
+        "prediction_horizon",
+        "execution_horizon",
+        "config_schema_ref"
+      ],
+      "title": "PolicyAdapterRelease",
+      "type": "object"
+    },
+    "PolicyRuntimeRelease": {
+      "additionalProperties": false,
+      "description": "Independent inference image; no native simulator or task evaluator.",
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "policy-runtimes",
+          "default": "policy-runtimes",
+          "title": "Kind",
+          "type": "string"
+        },
+        "image_ref": {
+          "pattern": "^.+@sha256:[a-f0-9]{64}$",
+          "title": "Image Ref",
+          "type": "string"
+        },
+        "policy_protocol_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Policy Protocol Version",
+          "type": "string"
+        },
+        "software_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Software Versions",
+          "type": "object"
+        },
+        "policy_adapter_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Policy Adapter Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "release_id",
+        "image_ref",
+        "software_versions",
+        "policy_adapter_ids"
+      ],
+      "title": "PolicyRuntimeRelease",
+      "type": "object"
+    },
+    "PortableTaskDefinition": {
+      "additionalProperties": false,
+      "description": "Shared semantics; native paths and solver parameters belong in the binding.",
+      "properties": {
+        "semantic_convention": {
+          "const": "SI_RH_ZUP_WXYZ_V1",
+          "default": "SI_RH_ZUP_WXYZ_V1",
+          "title": "Semantic Convention",
+          "type": "string"
+        },
+        "task_logic_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Task Logic Id",
+          "type": "string"
+        },
+        "semantic_state_schema_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Semantic State Schema Id",
+          "type": "string"
+        },
+        "initialization_schema_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "goal_schema_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Goal Schema Id",
+          "type": "string"
+        },
+        "success_evaluator_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Success Evaluator Id",
+          "type": "string"
+        },
+        "failure_evaluator_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Failure Evaluator Id",
+          "type": "string"
+        },
+        "evaluator_parameters_schema_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Evaluator Parameters Schema Id",
+          "type": "string"
+        },
+        "evaluator_parameters": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Evaluator Parameters",
+          "type": "object"
+        },
+        "entity_roles": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Entity Roles",
+          "type": "array"
+        },
+        "joint_roles": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "title": "Joint Roles",
+          "type": "array"
+        },
+        "required_state_fields": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Required State Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "task_logic_id",
+        "semantic_state_schema_id",
+        "initialization_schema_ref",
+        "goal_schema_id",
+        "success_evaluator_id",
+        "failure_evaluator_id",
+        "evaluator_parameters_schema_id",
+        "entity_roles",
+        "required_state_fields"
+      ],
+      "title": "PortableTaskDefinition",
+      "type": "object"
+    },
+    "RemotePolicyBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "const": "REMOTE_GRPC",
+          "default": "REMOTE_GRPC",
+          "title": "Execution",
+          "type": "string"
+        },
+        "model_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Model Id",
+          "type": "string"
+        },
+        "model_manifest_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Model Manifest Sha256",
+          "type": "string"
+        },
+        "policy_epoch": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Policy Epoch",
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "#/$defs/PolicyRuntimeRelease"
+        },
+        "adapter": {
+          "$ref": "#/$defs/PolicyAdapterRelease"
+        },
+        "resources": {
+          "$ref": "#/$defs/ResourceProfile"
+        },
+        "execution_profile": {
+          "$ref": "#/$defs/EvaluationExecutionProfile"
+        }
+      },
+      "required": [
+        "model_id",
+        "model_manifest_sha256",
+        "policy_epoch",
+        "runtime",
+        "adapter",
+        "resources",
+        "execution_profile"
+      ],
+      "title": "RemotePolicyBinding",
+      "type": "object"
+    },
+    "ResourceProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "resource-profiles",
+          "default": "resource-profiles",
+          "title": "Kind",
+          "type": "string"
+        },
+        "cpu_millicores": {
+          "exclusiveMinimum": 0,
+          "title": "Cpu Millicores",
+          "type": "integer"
+        },
+        "memory_bytes": {
+          "exclusiveMinimum": 0,
+          "title": "Memory Bytes",
+          "type": "integer"
+        },
+        "gpu_count": {
+          "minimum": 0,
+          "title": "Gpu Count",
+          "type": "integer"
+        },
+        "envs_per_shard": {
+          "exclusiveMinimum": 0,
+          "title": "Envs Per Shard",
+          "type": "integer"
+        },
+        "max_request_bytes": {
+          "default": 33554432,
+          "exclusiveMinimum": 0,
+          "title": "Max Request Bytes",
+          "type": "integer"
+        },
+        "max_response_bytes": {
+          "default": 33554432,
+          "exclusiveMinimum": 0,
+          "title": "Max Response Bytes",
+          "type": "integer"
+        },
+        "node_pool": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Node Pool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release_id",
+        "cpu_millicores",
+        "memory_bytes",
+        "gpu_count",
+        "envs_per_shard",
+        "node_pool"
+      ],
+      "title": "ResourceProfile",
+      "type": "object"
+    },
+    "RuntimeBundleRelease": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "runtimes",
+          "default": "runtimes",
+          "title": "Kind",
+          "type": "string"
+        },
+        "image_ref": {
+          "pattern": "^.+@sha256:[a-f0-9]{64}$",
+          "title": "Image Ref",
+          "type": "string"
+        },
+        "backend": {
+          "enum": [
+            "MUJOCO",
+            "SAPIEN",
+            "ISAAC_SIM",
+            "MOCK"
+          ],
+          "title": "Backend",
+          "type": "string"
+        },
+        "execution_kind": {
+          "enum": [
+            "NATIVE_WRAPPER",
+            "MANAGED_TASK"
+          ],
+          "title": "Execution Kind",
+          "type": "string"
+        },
+        "step_owner": {
+          "enum": [
+            "NATIVE_ENV",
+            "PLATFORM_BACKEND"
+          ],
+          "title": "Step Owner",
+          "type": "string"
+        },
+        "adapter_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Adapter Id",
+          "type": "string"
+        },
+        "software_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Software Versions",
+          "type": "object"
+        },
+        "supported_modes": {
+          "items": {
+            "$ref": "#/$defs/Mode"
+          },
+          "title": "Supported Modes",
+          "type": "array"
+        },
+        "generator_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "title": "Generator Ids",
+          "type": "array"
+        },
+        "generator_installations": {
+          "items": {
+            "$ref": "#/$defs/GeneratorInstallation"
+          },
+          "title": "Generator Installations",
+          "type": "array"
+        },
+        "dependency_lock_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "release_id",
+        "image_ref",
+        "backend",
+        "execution_kind",
+        "step_owner",
+        "adapter_id",
+        "software_versions",
+        "supported_modes",
+        "generator_ids"
+      ],
+      "title": "RuntimeBundleRelease",
+      "type": "object"
+    },
+    "SessionCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "compatibility_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Compatibility Profile Id",
+          "type": "string"
+        },
+        "num_envs": {
+          "maximum": 4096,
+          "minimum": 1,
+          "title": "Num Envs",
+          "type": "integer"
+        },
+        "preferred_envs_per_shard": {
+          "maximum": 128,
+          "minimum": 1,
+          "title": "Preferred Envs Per Shard",
+          "type": "integer"
+        },
+        "training_preset_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Training Preset Id",
+          "type": "string"
+        },
+        "lease_seconds": {
+          "default": 120,
+          "maximum": 600,
+          "minimum": 60,
+          "title": "Lease Seconds",
+          "type": "integer"
+        },
+        "max_wall_seconds": {
+          "default": 3600,
+          "maximum": 86400,
+          "minimum": 60,
+          "title": "Max Wall Seconds",
+          "type": "integer"
+        },
+        "max_env_control_steps": {
+          "default": 1000000,
+          "exclusiveMinimum": 0,
+          "title": "Max Env Control Steps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "compatibility_profile_id",
+        "num_envs",
+        "preferred_envs_per_shard",
+        "training_preset_id"
+      ],
+      "title": "SessionCreate",
+      "type": "object"
+    },
+    "TaskBackendBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "task-backend-bindings",
+          "default": "task-backend-bindings",
+          "title": "Kind",
+          "type": "string"
+        },
+        "task_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Task Release Id",
+          "type": "string"
+        },
+        "runtime_bundle_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Runtime Bundle Release Id",
+          "type": "string"
+        },
+        "backend": {
+          "enum": [
+            "MUJOCO",
+            "SAPIEN",
+            "ISAAC_SIM",
+            "MOCK"
+          ],
+          "title": "Backend",
+          "type": "string"
+        },
+        "io_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Io Profile Id",
+          "type": "string"
+        },
+        "robot_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Robot Profile Id",
+          "type": "string"
+        },
+        "controller_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Controller Profile Id",
+          "type": "string"
+        },
+        "binding_adapter_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Binding Adapter Id",
+          "type": "string"
+        },
+        "controller_adapter_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Controller Adapter Id",
+          "type": "string"
+        },
+        "adapter_configuration_schema_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Adapter Configuration Schema Id",
+          "type": "string"
+        },
+        "adapter_configuration_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "asset_manifest_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "mapping": {
+          "$ref": "#/$defs/BackendMapping"
+        },
+        "semantic_state_schema_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Semantic State Schema Id",
+          "type": "string"
+        },
+        "initialization_adapter_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Initialization Adapter Id",
+          "type": "string"
+        },
+        "available_state_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Available State Fields",
+          "type": "array"
+        },
+        "goal_kinds": {
+          "items": {
+            "enum": [
+              "JOINT_POSITION",
+              "EE_POSE",
+              "GRIPPER_WIDTH"
+            ],
+            "type": "string"
+          },
+          "title": "Goal Kinds",
+          "type": "array"
+        },
+        "generator_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "title": "Generator Ids",
+          "type": "array"
+        },
+        "validated_modes": {
+          "items": {
+            "$ref": "#/$defs/Mode"
+          },
+          "minItems": 1,
+          "title": "Validated Modes",
+          "type": "array"
+        },
+        "reset_capability": {
+          "enum": [
+            "FULL_SHARD_ONLY",
+            "SUBSET_AT_CONTROL_BOUNDARY"
+          ],
+          "title": "Reset Capability",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release_id",
+        "task_release_id",
+        "runtime_bundle_release_id",
+        "backend",
+        "io_profile_id",
+        "robot_profile_id",
+        "controller_profile_id",
+        "binding_adapter_id",
+        "controller_adapter_id",
+        "adapter_configuration_schema_id",
+        "adapter_configuration_ref",
+        "asset_manifest_ref",
+        "mapping",
+        "semantic_state_schema_id",
+        "initialization_adapter_id",
+        "available_state_fields",
+        "goal_kinds",
+        "generator_ids",
+        "validated_modes",
+        "reset_capability"
+      ],
+      "title": "TaskBackendBinding",
+      "type": "object"
+    },
+    "TaskRelease": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "tasks",
+          "default": "tasks",
+          "title": "Kind",
+          "type": "string"
+        },
+        "task_key": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Task Key",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "family": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Family",
+          "type": "string"
+        },
+        "task_kind": {
+          "default": "NATIVE_TASK",
+          "enum": [
+            "NATIVE_TASK",
+            "PORTABLE_TASK"
+          ],
+          "title": "Task Kind",
+          "type": "string"
+        },
+        "native_suite": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Suite"
+        },
+        "native_task_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Native Task Key"
+        },
+        "task_order_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Order Index"
+        },
+        "portable_definition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PortableTaskDefinition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_commit": {
+          "pattern": "^[a-f0-9]{40}$",
+          "title": "Source Commit",
+          "type": "string"
+        },
+        "task_context": {
+          "title": "Task Context",
+          "type": "string"
+        },
+        "locale": {
+          "default": "en",
+          "title": "Locale",
+          "type": "string"
+        },
+        "assets": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Assets",
+          "type": "array"
+        }
+      },
+      "required": [
+        "release_id",
+        "task_key",
+        "title",
+        "family",
+        "source_commit",
+        "task_context",
+        "assets"
+      ],
+      "title": "TaskRelease",
+      "type": "object"
+    },
+    "TensorDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "dtype": {
+          "enum": [
+            "BOOL",
+            "UINT8",
+            "INT32",
+            "INT64",
+            "FLOAT32",
+            "FLOAT64"
+          ],
+          "title": "Dtype",
+          "type": "string"
+        },
+        "shape_per_env": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Shape Per Env",
+          "type": "array"
+        },
+        "axes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Axes",
+          "type": "array"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "frame": {
+          "title": "Frame",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "dtype",
+        "shape_per_env",
+        "axes",
+        "unit",
+        "frame"
+      ],
+      "title": "TensorDefinition",
+      "type": "object"
+    },
+    "TrainingPreset": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "training-presets",
+          "default": "training-presets",
+          "title": "Kind",
+          "type": "string"
+        },
+        "task_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Task Release Id",
+          "type": "string"
+        },
+        "compatibility_profile_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "title": "Compatibility Profile Ids",
+          "type": "array"
+        },
+        "authorized_case_set_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "title": "Authorized Case Set Ids",
+          "type": "array"
+        },
+        "max_episode_control_steps": {
+          "exclusiveMinimum": 0,
+          "title": "Max Episode Control Steps",
+          "type": "integer"
+        },
+        "reward_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Reward Profile Id",
+          "type": "string"
+        },
+        "success_evaluator_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Success Evaluator Id",
+          "type": "string"
+        },
+        "stop_on_success": {
+          "title": "Stop On Success",
+          "type": "boolean"
+        },
+        "sampler_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Sampler Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "release_id",
+        "task_release_id",
+        "compatibility_profile_ids",
+        "authorized_case_set_ids",
+        "max_episode_control_steps",
+        "reward_profile_id",
+        "success_evaluator_id",
+        "stop_on_success",
+        "sampler_id"
+      ],
+      "title": "TrainingPreset",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "project_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "member_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Member Id",
+      "type": "string"
+    },
+    "shard_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Shard Id",
+      "type": "string"
+    },
+    "attempt_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Attempt Id",
+      "type": "string"
+    },
+    "mode": {
+      "$ref": "#/$defs/Mode"
+    },
+    "task": {
+      "$ref": "#/$defs/TaskRelease"
+    },
+    "runtime": {
+      "$ref": "#/$defs/RuntimeBundleRelease"
+    },
+    "compatibility": {
+      "$ref": "#/$defs/CompatibilityProfile"
+    },
+    "io": {
+      "$ref": "#/$defs/IOProfile"
+    },
+    "resources": {
+      "$ref": "#/$defs/ResourceProfile"
+    },
+    "protocol": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EvaluationProtocol"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "cases": {
+      "items": {
+        "$ref": "#/$defs/Case"
+      },
+      "title": "Cases",
+      "type": "array"
+    },
+    "policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RemotePolicyBinding"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "generation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GenerationCreate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "recipe": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GenerationRecipe"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "session": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SessionCreate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "training_preset": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TrainingPreset"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "task_backend_binding": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TaskBackendBinding"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "session_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Session Id"
+    },
+    "worker_epoch": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Worker Epoch"
+    }
+  },
+  "required": [
+    "run_id",
+    "project_id",
+    "member_id",
+    "shard_id",
+    "attempt_id",
+    "mode",
+    "task",
+    "runtime",
+    "compatibility",
+    "io",
+    "resources"
+  ],
+  "title": "RunSpec",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

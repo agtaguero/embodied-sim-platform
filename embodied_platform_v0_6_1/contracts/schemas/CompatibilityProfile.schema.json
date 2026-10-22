@@ -1,0 +1,154 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "Mode": {
+      "enum": [
+        "EVALUATION",
+        "GENERATION",
+        "SESSION"
+      ],
+      "title": "Mode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "status": {
+      "default": "DRAFT",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "RETIRED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "is_mock": {
+      "default": false,
+      "title": "Is Mock",
+      "type": "boolean"
+    },
+    "kind": {
+      "const": "compatibility-profiles",
+      "default": "compatibility-profiles",
+      "title": "Kind",
+      "type": "string"
+    },
+    "task_release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Task Release Id",
+      "type": "string"
+    },
+    "runtime_bundle_release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Runtime Bundle Release Id",
+      "type": "string"
+    },
+    "io_profile_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Io Profile Id",
+      "type": "string"
+    },
+    "resource_profile_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Resource Profile Id",
+      "type": "string"
+    },
+    "robot_profile_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Robot Profile Id",
+      "type": "string"
+    },
+    "controller_profile_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Controller Profile Id",
+      "type": "string"
+    },
+    "supported_modes": {
+      "items": {
+        "$ref": "#/$defs/Mode"
+      },
+      "title": "Supported Modes",
+      "type": "array"
+    },
+    "reset_capability": {
+      "enum": [
+        "FULL_SHARD_ONLY",
+        "SUBSET_AT_CONTROL_BOUNDARY"
+      ],
+      "title": "Reset Capability",
+      "type": "string"
+    },
+    "task_backend_binding_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Task Backend Binding Id"
+    }
+  },
+  "required": [
+    "release_id",
+    "task_release_id",
+    "runtime_bundle_release_id",
+    "io_profile_id",
+    "resource_profile_id",
+    "robot_profile_id",
+    "controller_profile_id",
+    "supported_modes",
+    "reset_capability"
+  ],
+  "title": "CompatibilityProfile",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

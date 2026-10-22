@@ -1,0 +1,211 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "TensorDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "dtype": {
+          "enum": [
+            "BOOL",
+            "UINT8",
+            "INT32",
+            "INT64",
+            "FLOAT32",
+            "FLOAT64"
+          ],
+          "title": "Dtype",
+          "type": "string"
+        },
+        "shape_per_env": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Shape Per Env",
+          "type": "array"
+        },
+        "axes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Axes",
+          "type": "array"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "frame": {
+          "title": "Frame",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "dtype",
+        "shape_per_env",
+        "axes",
+        "unit",
+        "frame"
+      ],
+      "title": "TensorDefinition",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "status": {
+      "default": "DRAFT",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "RETIRED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "is_mock": {
+      "default": false,
+      "title": "Is Mock",
+      "type": "boolean"
+    },
+    "kind": {
+      "const": "io-profiles",
+      "default": "io-profiles",
+      "title": "Kind",
+      "type": "string"
+    },
+    "observations": {
+      "items": {
+        "$ref": "#/$defs/TensorDefinition"
+      },
+      "title": "Observations",
+      "type": "array"
+    },
+    "action": {
+      "$ref": "#/$defs/TensorDefinition"
+    },
+    "action_space_kind": {
+      "enum": [
+        "PHYSICAL",
+        "NATIVE_NORMALIZED"
+      ],
+      "title": "Action Space Kind",
+      "type": "string"
+    },
+    "action_names": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Action Names",
+      "type": "array"
+    },
+    "lower_bound": {
+      "items": {
+        "type": "number"
+      },
+      "title": "Lower Bound",
+      "type": "array"
+    },
+    "upper_bound": {
+      "items": {
+        "type": "number"
+      },
+      "title": "Upper Bound",
+      "type": "array"
+    },
+    "action_semantics": {
+      "title": "Action Semantics",
+      "type": "string"
+    },
+    "image_orientation": {
+      "enum": [
+        "TOP_LEFT_RGB",
+        "NATIVE_DOCUMENTED"
+      ],
+      "title": "Image Orientation",
+      "type": "string"
+    },
+    "observation_timing": {
+      "const": "POST_CONTROL_BOUNDARY",
+      "default": "POST_CONTROL_BOUNDARY",
+      "title": "Observation Timing",
+      "type": "string"
+    },
+    "control_period_ns": {
+      "exclusiveMinimum": 0,
+      "title": "Control Period Ns",
+      "type": "integer"
+    },
+    "physics_step_ns": {
+      "exclusiveMinimum": 0,
+      "title": "Physics Step Ns",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "release_id",
+    "observations",
+    "action",
+    "action_space_kind",
+    "action_names",
+    "lower_bound",
+    "upper_bound",
+    "action_semantics",
+    "image_orientation",
+    "control_period_ns",
+    "physics_step_ns"
+  ],
+  "title": "IOProfile",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

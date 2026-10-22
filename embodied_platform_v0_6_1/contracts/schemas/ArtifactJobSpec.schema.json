@@ -1,0 +1,540 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "IOProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "io-profiles",
+          "default": "io-profiles",
+          "title": "Kind",
+          "type": "string"
+        },
+        "observations": {
+          "items": {
+            "$ref": "#/$defs/TensorDefinition"
+          },
+          "title": "Observations",
+          "type": "array"
+        },
+        "action": {
+          "$ref": "#/$defs/TensorDefinition"
+        },
+        "action_space_kind": {
+          "enum": [
+            "PHYSICAL",
+            "NATIVE_NORMALIZED"
+          ],
+          "title": "Action Space Kind",
+          "type": "string"
+        },
+        "action_names": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Action Names",
+          "type": "array"
+        },
+        "lower_bound": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Lower Bound",
+          "type": "array"
+        },
+        "upper_bound": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Upper Bound",
+          "type": "array"
+        },
+        "action_semantics": {
+          "title": "Action Semantics",
+          "type": "string"
+        },
+        "image_orientation": {
+          "enum": [
+            "TOP_LEFT_RGB",
+            "NATIVE_DOCUMENTED"
+          ],
+          "title": "Image Orientation",
+          "type": "string"
+        },
+        "observation_timing": {
+          "const": "POST_CONTROL_BOUNDARY",
+          "default": "POST_CONTROL_BOUNDARY",
+          "title": "Observation Timing",
+          "type": "string"
+        },
+        "control_period_ns": {
+          "exclusiveMinimum": 0,
+          "title": "Control Period Ns",
+          "type": "integer"
+        },
+        "physics_step_ns": {
+          "exclusiveMinimum": 0,
+          "title": "Physics Step Ns",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "release_id",
+        "observations",
+        "action",
+        "action_space_kind",
+        "action_names",
+        "lower_bound",
+        "upper_bound",
+        "action_semantics",
+        "image_orientation",
+        "control_period_ns",
+        "physics_step_ns"
+      ],
+      "title": "IOProfile",
+      "type": "object"
+    },
+    "ImportCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "import_format_id": {
+          "const": "internal.demonstration_episode.v1",
+          "default": "internal.demonstration_episode.v1",
+          "title": "Import Format Id",
+          "type": "string"
+        },
+        "task_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Task Release Id",
+          "type": "string"
+        },
+        "io_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Io Profile Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "task_release_id",
+        "io_profile_id"
+      ],
+      "title": "ImportCreate",
+      "type": "object"
+    },
+    "ModelCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "policy_adapter_release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Policy Adapter Release Id",
+          "type": "string"
+        },
+        "io_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Io Profile Id",
+          "type": "string"
+        },
+        "weights": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "configuration": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "normalization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "checkpoint_format": {
+          "enum": [
+            "SAFETENSORS",
+            "RESTRICTED_STATE_DICT",
+            "MOCK_JSON"
+          ],
+          "title": "Checkpoint Format",
+          "type": "string"
+        },
+        "training_run_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Training Run Ref"
+        },
+        "training_dataset_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "title": "Training Dataset Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "policy_adapter_release_id",
+        "io_profile_id",
+        "weights",
+        "configuration",
+        "checkpoint_format"
+      ],
+      "title": "ModelCreate",
+      "type": "object"
+    },
+    "PolicyAdapterRelease": {
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Release Id",
+          "type": "string"
+        },
+        "status": {
+          "default": "DRAFT",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "RETIRED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "contract_version": {
+          "const": "0.6.1",
+          "default": "0.6.1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "is_mock": {
+          "default": false,
+          "title": "Is Mock",
+          "type": "boolean"
+        },
+        "kind": {
+          "const": "algorithm-adapters",
+          "default": "algorithm-adapters",
+          "title": "Kind",
+          "type": "string"
+        },
+        "algorithm": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Algorithm",
+          "type": "string"
+        },
+        "io_profile_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Io Profile Id",
+          "type": "string"
+        },
+        "checkpoint_formats": {
+          "items": {
+            "enum": [
+              "SAFETENSORS",
+              "RESTRICTED_STATE_DICT",
+              "MOCK_JSON"
+            ],
+            "type": "string"
+          },
+          "title": "Checkpoint Formats",
+          "type": "array"
+        },
+        "observation_history": {
+          "exclusiveMinimum": 0,
+          "title": "Observation History",
+          "type": "integer"
+        },
+        "prediction_horizon": {
+          "exclusiveMinimum": 0,
+          "title": "Prediction Horizon",
+          "type": "integer"
+        },
+        "execution_horizon": {
+          "exclusiveMinimum": 0,
+          "title": "Execution Horizon",
+          "type": "integer"
+        },
+        "config_schema_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        }
+      },
+      "required": [
+        "release_id",
+        "algorithm",
+        "io_profile_id",
+        "checkpoint_formats",
+        "observation_history",
+        "prediction_horizon",
+        "execution_horizon",
+        "config_schema_ref"
+      ],
+      "title": "PolicyAdapterRelease",
+      "type": "object"
+    },
+    "TensorDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "dtype": {
+          "enum": [
+            "BOOL",
+            "UINT8",
+            "INT32",
+            "INT64",
+            "FLOAT32",
+            "FLOAT64"
+          ],
+          "title": "Dtype",
+          "type": "string"
+        },
+        "shape_per_env": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "title": "Shape Per Env",
+          "type": "array"
+        },
+        "axes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Axes",
+          "type": "array"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "frame": {
+          "title": "Frame",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "dtype",
+        "shape_per_env",
+        "axes",
+        "unit",
+        "frame"
+      ],
+      "title": "TensorDefinition",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "CPU validation/import work; separate from physics RunSpec.\nController reserves result object and reads it after Pod exit; not a new HTTP API.",
+  "properties": {
+    "schema_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "work_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Work Id",
+      "type": "string"
+    },
+    "project_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "attempt_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Attempt Id",
+      "type": "string"
+    },
+    "instance_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Instance Id",
+      "type": "string"
+    },
+    "lease_generation": {
+      "exclusiveMinimum": 0,
+      "title": "Lease Generation",
+      "type": "integer"
+    },
+    "mode": {
+      "enum": [
+        "MODEL_VALIDATION",
+        "DATASET_IMPORT"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "input_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "minItems": 1,
+      "title": "Input Refs",
+      "type": "array"
+    },
+    "result_object_key": {
+      "title": "Result Object Key",
+      "type": "string"
+    },
+    "model_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Id"
+    },
+    "model_manifest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ModelCreate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "policy_adapter": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PolicyAdapterRelease"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "import_request": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ImportCreate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "dataset_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dataset Id"
+    },
+    "io": {
+      "$ref": "#/$defs/IOProfile"
+    }
+  },
+  "required": [
+    "work_id",
+    "project_id",
+    "attempt_id",
+    "instance_id",
+    "lease_generation",
+    "mode",
+    "input_refs",
+    "result_object_key",
+    "io"
+  ],
+  "title": "ArtifactJobSpec",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

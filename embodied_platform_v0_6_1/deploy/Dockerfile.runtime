@@ -1,0 +1,35 @@
+# BUILD TEMPLATE. Choose evaluation-runtime or generation-runtime explicitly.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE} AS runtime-common
+COPY build/runtime/requirements.lock /opt/build/runtime.requirements.lock
+COPY build/runtime/wheelhouse/ /opt/build/runtime-wheels/
+RUN python -m pip install --no-index --only-binary=:all: --require-hashes \
+    --find-links=/opt/build/runtime-wheels -r /opt/build/runtime.requirements.lock \
+    && python -m pip check
+# Worker and guard dependencies belong in the core lock. No assessed policy code.
+COPY tools/check_generator_image.py /opt/platform/check_generator_image.py
+COPY deploy/entrypoint.sh /opt/platform/entrypoint.sh
+RUN chmod 0555 /opt/platform/entrypoint.sh
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/work/home XDG_CACHE_HOME=/work/cache
+WORKDIR /work
+ENTRYPOINT ["/opt/platform/entrypoint.sh"]
+FROM runtime-common AS evaluation-runtime
+COPY build/evaluation/generator-build.json /opt/platform/generator-build.json
+COPY build/runtime/requirements.lock /opt/platform/dependency.lock
+RUN python /opt/platform/check_generator_image.py --manifest /opt/platform/generator-build.json --lock /opt/platform/dependency.lock
+USER 10001:10001
+FROM runtime-common AS generation-runtime
+COPY build/generation/requirements.lock /opt/platform/dependency.lock
+COPY build/generation/wheelhouse/ /opt/build/generator-wheels/
+COPY build/generation/generator-build.json /opt/platform/generator-build.json
+RUN python /opt/platform/check_generator_image.py \
+    --manifest /opt/platform/generator-build.json --lock /opt/platform/dependency.lock \
+    --wheel-dir /opt/build/generator-wheels --wheels-only \
+    --base-lock /opt/build/runtime.requirements.lock \
+    && python -m pip install --no-index --only-binary=:all: --require-hashes \
+       --find-links=/opt/build/runtime-wheels --find-links=/opt/build/generator-wheels -r /opt/platform/dependency.lock \
+    && python -m pip check \
+    && python /opt/platform/check_generator_image.py --manifest /opt/platform/generator-build.json --lock /opt/platform/dependency.lock
+USER 10001:10001
+# Required real base/wheelhouse/locks/Worker are engineering deliverables, not included here.
+# Final image digest is stored externally, never self-embedded in generator-build.json.

@@ -1,0 +1,59 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "generation_recipe_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Generation Recipe Id",
+      "type": "string"
+    },
+    "compatibility_profile_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Compatibility Profile Id",
+      "type": "string"
+    },
+    "source_dataset_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Dataset Id"
+    },
+    "target_accepted_episodes": {
+      "exclusiveMinimum": 0,
+      "title": "Target Accepted Episodes",
+      "type": "integer"
+    },
+    "max_candidates": {
+      "exclusiveMinimum": 0,
+      "title": "Max Candidates",
+      "type": "integer"
+    },
+    "max_wall_seconds": {
+      "exclusiveMinimum": 0,
+      "title": "Max Wall Seconds",
+      "type": "integer"
+    },
+    "sampler_seed": {
+      "minimum": 0,
+      "title": "Sampler Seed",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "generation_recipe_id",
+    "compatibility_profile_id",
+    "target_accepted_episodes",
+    "max_candidates",
+    "max_wall_seconds",
+    "sampler_seed"
+  ],
+  "title": "GenerationCreate",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

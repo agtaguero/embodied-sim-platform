@@ -1,0 +1,20 @@
+{
+  "is_mock": true,
+  "environment_pid": 1241,
+  "policy_pid": 1274,
+  "separate_processes": true,
+  "wire": "real_loopback_gRPC",
+  "native_steps": 3,
+  "observations_T_plus_1": 4,
+  "actions_T": 3,
+  "replay_response_identical": true,
+  "policy_result_model_id": "model_mock_v1",
+  "final_state": 0.13839290738105775,
+  "not_validated": [
+    "native_engine",
+    "real_checkpoint",
+    "Kubernetes",
+    "TLS",
+    "GPU_performance"
+  ]
+}

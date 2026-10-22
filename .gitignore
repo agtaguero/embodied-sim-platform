@@ -1,0 +1,10 @@
+.venv/
+.runtimes/
+.local-data/
+.cache/
+__pycache__/
+.pytest_cache/
+*.pyc
+web/node_modules/
+web/dist/
+validation-local/

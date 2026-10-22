@@ -1,0 +1,120 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Shared semantics; native paths and solver parameters belong in the binding.",
+  "properties": {
+    "semantic_convention": {
+      "const": "SI_RH_ZUP_WXYZ_V1",
+      "default": "SI_RH_ZUP_WXYZ_V1",
+      "title": "Semantic Convention",
+      "type": "string"
+    },
+    "task_logic_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Task Logic Id",
+      "type": "string"
+    },
+    "semantic_state_schema_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Semantic State Schema Id",
+      "type": "string"
+    },
+    "initialization_schema_ref": {
+      "$ref": "#/$defs/ArtifactRef"
+    },
+    "goal_schema_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Goal Schema Id",
+      "type": "string"
+    },
+    "success_evaluator_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Success Evaluator Id",
+      "type": "string"
+    },
+    "failure_evaluator_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Failure Evaluator Id",
+      "type": "string"
+    },
+    "evaluator_parameters_schema_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Evaluator Parameters Schema Id",
+      "type": "string"
+    },
+    "evaluator_parameters": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Evaluator Parameters",
+      "type": "object"
+    },
+    "entity_roles": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Entity Roles",
+      "type": "array"
+    },
+    "joint_roles": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+        "type": "string"
+      },
+      "title": "Joint Roles",
+      "type": "array"
+    },
+    "required_state_fields": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Required State Fields",
+      "type": "array"
+    }
+  },
+  "required": [
+    "task_logic_id",
+    "semantic_state_schema_id",
+    "initialization_schema_ref",
+    "goal_schema_id",
+    "success_evaluator_id",
+    "failure_evaluator_id",
+    "evaluator_parameters_schema_id",
+    "entity_roles",
+    "required_state_fields"
+  ],
+  "title": "PortableTaskDefinition",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

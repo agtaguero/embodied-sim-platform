@@ -1,0 +1,198 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "status": {
+      "default": "DRAFT",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "RETIRED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "is_mock": {
+      "default": false,
+      "title": "Is Mock",
+      "type": "boolean"
+    },
+    "kind": {
+      "const": "generation-recipes",
+      "default": "generation-recipes",
+      "title": "Kind",
+      "type": "string"
+    },
+    "method": {
+      "enum": [
+        "SCRIPT_PLANNER",
+        "DEMO_AUGMENT"
+      ],
+      "title": "Method",
+      "type": "string"
+    },
+    "generator_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Generator Id",
+      "type": "string"
+    },
+    "task_release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Task Release Id",
+      "type": "string"
+    },
+    "generator_release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Generator Release Id",
+      "type": "string"
+    },
+    "compatibility_profile_ids": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+        "type": "string"
+      },
+      "title": "Compatibility Profile Ids",
+      "type": "array"
+    },
+    "source_required_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Source Required Fields",
+      "type": "array"
+    },
+    "sampling_preset_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Sampling Preset Id",
+      "type": "string"
+    },
+    "quality_gate_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Quality Gate Id",
+      "type": "string"
+    },
+    "command_mode": {
+      "default": "NATIVE_ACTION",
+      "enum": [
+        "NATIVE_ACTION",
+        "SEMANTIC_GOAL"
+      ],
+      "title": "Command Mode",
+      "type": "string"
+    },
+    "goal_schema_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Goal Schema Id"
+    },
+    "required_semantic_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Required Semantic Fields",
+      "type": "array"
+    },
+    "required_goal_kinds": {
+      "items": {
+        "enum": [
+          "JOINT_POSITION",
+          "EE_POSE",
+          "GRIPPER_WIDTH"
+        ],
+        "type": "string"
+      },
+      "title": "Required Goal Kinds",
+      "type": "array"
+    },
+    "source_transfer_policy": {
+      "default": "SAME_BINDING",
+      "enum": [
+        "SAME_BINDING",
+        "VALIDATED_RETARGET"
+      ],
+      "title": "Source Transfer Policy",
+      "type": "string"
+    },
+    "retarget_adapter_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retarget Adapter Id"
+    }
+  },
+  "required": [
+    "release_id",
+    "method",
+    "generator_id",
+    "task_release_id",
+    "generator_release_id",
+    "compatibility_profile_ids",
+    "source_required_fields",
+    "sampling_preset_id",
+    "quality_gate_id"
+  ],
+  "title": "GenerationRecipe",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

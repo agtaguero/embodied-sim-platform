@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "policy_adapter_release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Policy Adapter Release Id",
+      "type": "string"
+    },
+    "io_profile_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Io Profile Id",
+      "type": "string"
+    },
+    "weights": {
+      "$ref": "#/$defs/ArtifactRef"
+    },
+    "configuration": {
+      "$ref": "#/$defs/ArtifactRef"
+    },
+    "normalization": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "checkpoint_format": {
+      "enum": [
+        "SAFETENSORS",
+        "RESTRICTED_STATE_DICT",
+        "MOCK_JSON"
+      ],
+      "title": "Checkpoint Format",
+      "type": "string"
+    },
+    "training_run_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Training Run Ref"
+    },
+    "training_dataset_ids": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+        "type": "string"
+      },
+      "title": "Training Dataset Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "policy_adapter_release_id",
+    "io_profile_id",
+    "weights",
+    "configuration",
+    "checkpoint_format"
+  ],
+  "title": "ModelCreate",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

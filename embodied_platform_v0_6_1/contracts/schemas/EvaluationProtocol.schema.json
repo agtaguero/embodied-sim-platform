@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "status": {
+      "default": "DRAFT",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "RETIRED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "is_mock": {
+      "default": false,
+      "title": "Is Mock",
+      "type": "boolean"
+    },
+    "kind": {
+      "const": "evaluation-protocols",
+      "default": "evaluation-protocols",
+      "title": "Kind",
+      "type": "string"
+    },
+    "case_manifest_ref": {
+      "$ref": "#/$defs/ArtifactRef"
+    },
+    "max_control_steps": {
+      "exclusiveMinimum": 0,
+      "title": "Max Control Steps",
+      "type": "integer"
+    },
+    "success_rule": {
+      "enum": [
+        "ANY_STEP",
+        "FINAL_STEP",
+        "HOLD_STEPS",
+        "UPSTREAM_DEFINED"
+      ],
+      "title": "Success Rule",
+      "type": "string"
+    },
+    "success_hold_steps": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Success Hold Steps",
+      "type": "integer"
+    },
+    "stop_on_success": {
+      "title": "Stop On Success",
+      "type": "boolean"
+    },
+    "success_evaluator_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Success Evaluator Id",
+      "type": "string"
+    },
+    "warmup_actions": {
+      "items": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "title": "Warmup Actions",
+      "type": "array"
+    },
+    "max_infrastructure_attempts": {
+      "default": 2,
+      "exclusiveMinimum": 0,
+      "title": "Max Infrastructure Attempts",
+      "type": "integer"
+    },
+    "comparison_class": {
+      "enum": [
+        "NATIVE_UPSTREAM_ALIGNED",
+        "NATIVE_PLATFORM_PROTOCOL",
+        "PORTED_PLATFORM_PROTOCOL"
+      ],
+      "title": "Comparison Class",
+      "type": "string"
+    }
+  },
+  "required": [
+    "release_id",
+    "case_manifest_ref",
+    "max_control_steps",
+    "success_rule",
+    "stop_on_success",
+    "success_evaluator_id",
+    "comparison_class"
+  ],
+  "title": "EvaluationProtocol",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

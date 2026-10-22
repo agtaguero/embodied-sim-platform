@@ -1,0 +1,132 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "status": {
+      "default": "DRAFT",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "RETIRED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "is_mock": {
+      "default": false,
+      "title": "Is Mock",
+      "type": "boolean"
+    },
+    "kind": {
+      "const": "training-presets",
+      "default": "training-presets",
+      "title": "Kind",
+      "type": "string"
+    },
+    "task_release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Task Release Id",
+      "type": "string"
+    },
+    "compatibility_profile_ids": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+        "type": "string"
+      },
+      "title": "Compatibility Profile Ids",
+      "type": "array"
+    },
+    "authorized_case_set_ids": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+        "type": "string"
+      },
+      "title": "Authorized Case Set Ids",
+      "type": "array"
+    },
+    "max_episode_control_steps": {
+      "exclusiveMinimum": 0,
+      "title": "Max Episode Control Steps",
+      "type": "integer"
+    },
+    "reward_profile_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Reward Profile Id",
+      "type": "string"
+    },
+    "success_evaluator_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Success Evaluator Id",
+      "type": "string"
+    },
+    "stop_on_success": {
+      "title": "Stop On Success",
+      "type": "boolean"
+    },
+    "sampler_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Sampler Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "release_id",
+    "task_release_id",
+    "compatibility_profile_ids",
+    "authorized_case_set_ids",
+    "max_episode_control_steps",
+    "reward_profile_id",
+    "success_evaluator_id",
+    "stop_on_success",
+    "sampler_id"
+  ],
+  "title": "TrainingPreset",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

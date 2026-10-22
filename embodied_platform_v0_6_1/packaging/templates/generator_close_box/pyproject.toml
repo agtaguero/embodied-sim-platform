@@ -1,0 +1,12 @@
+# AUTHORING TEMPLATE ONLY: no real robot expert included.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "embodied-generator-close-box"
+version = "0.0.0.dev0"
+requires-python = ">=3.10"
+[project.entry-points."embodied_platform.generators"]
+close_box_script = "embodied_generator_close_box.plugin:create"
+[tool.setuptools.packages.find]
+where = ["src"]

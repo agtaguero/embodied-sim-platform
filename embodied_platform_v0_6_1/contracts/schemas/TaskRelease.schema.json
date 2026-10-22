@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "PortableTaskDefinition": {
+      "additionalProperties": false,
+      "description": "Shared semantics; native paths and solver parameters belong in the binding.",
+      "properties": {
+        "semantic_convention": {
+          "const": "SI_RH_ZUP_WXYZ_V1",
+          "default": "SI_RH_ZUP_WXYZ_V1",
+          "title": "Semantic Convention",
+          "type": "string"
+        },
+        "task_logic_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Task Logic Id",
+          "type": "string"
+        },
+        "semantic_state_schema_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Semantic State Schema Id",
+          "type": "string"
+        },
+        "initialization_schema_ref": {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        "goal_schema_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Goal Schema Id",
+          "type": "string"
+        },
+        "success_evaluator_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Success Evaluator Id",
+          "type": "string"
+        },
+        "failure_evaluator_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Failure Evaluator Id",
+          "type": "string"
+        },
+        "evaluator_parameters_schema_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Evaluator Parameters Schema Id",
+          "type": "string"
+        },
+        "evaluator_parameters": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Evaluator Parameters",
+          "type": "object"
+        },
+        "entity_roles": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Entity Roles",
+          "type": "array"
+        },
+        "joint_roles": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+            "type": "string"
+          },
+          "title": "Joint Roles",
+          "type": "array"
+        },
+        "required_state_fields": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Required State Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "task_logic_id",
+        "semantic_state_schema_id",
+        "initialization_schema_ref",
+        "goal_schema_id",
+        "success_evaluator_id",
+        "failure_evaluator_id",
+        "evaluator_parameters_schema_id",
+        "entity_roles",
+        "required_state_fields"
+      ],
+      "title": "PortableTaskDefinition",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "release_id": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Release Id",
+      "type": "string"
+    },
+    "status": {
+      "default": "DRAFT",
+      "enum": [
+        "DRAFT",
+        "PUBLISHED",
+        "RETIRED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "0.6.1",
+      "default": "0.6.1",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence_refs": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "is_mock": {
+      "default": false,
+      "title": "Is Mock",
+      "type": "boolean"
+    },
+    "kind": {
+      "const": "tasks",
+      "default": "tasks",
+      "title": "Kind",
+      "type": "string"
+    },
+    "task_key": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Task Key",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "family": {
+      "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+      "title": "Family",
+      "type": "string"
+    },
+    "task_kind": {
+      "default": "NATIVE_TASK",
+      "enum": [
+        "NATIVE_TASK",
+        "PORTABLE_TASK"
+      ],
+      "title": "Task Kind",
+      "type": "string"
+    },
+    "native_suite": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Native Suite"
+    },
+    "native_task_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Native Task Key"
+    },
+    "task_order_index": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Task Order Index"
+    },
+    "portable_definition": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PortableTaskDefinition"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "source_commit": {
+      "pattern": "^[a-f0-9]{40}$",
+      "title": "Source Commit",
+      "type": "string"
+    },
+    "task_context": {
+      "title": "Task Context",
+      "type": "string"
+    },
+    "locale": {
+      "default": "en",
+      "title": "Locale",
+      "type": "string"
+    },
+    "assets": {
+      "items": {
+        "$ref": "#/$defs/ArtifactRef"
+      },
+      "title": "Assets",
+      "type": "array"
+    }
+  },
+  "required": [
+    "release_id",
+    "task_key",
+    "title",
+    "family",
+    "source_commit",
+    "task_context",
+    "assets"
+  ],
+  "title": "TaskRelease",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

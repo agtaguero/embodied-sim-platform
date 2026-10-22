@@ -1,0 +1,1 @@
+{"compatibility_profile_id":"profile_portable_mock_b_v1","lease_seconds":120,"max_env_control_steps":1000000,"max_wall_seconds":3600,"num_envs":2,"preferred_envs_per_shard":2,"training_preset_id":"training_portable_mock_v1"}

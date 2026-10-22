@@ -1,0 +1,37 @@
+INFO:     Started server process [2955]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:35337 (Press CTRL+C to quit)
+DEVELOPMENT MOCK ONLY — HTTP 127.0.0.1:35337; gRPC 127.0.0.1:51985
+INFO:     127.0.0.1:60094 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /v1/projects/project_a/evaluations HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60110 - "GET /internal/v1/attempts/attempt_07e86fd164144091b5a93865c935dedb/run-spec HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /internal/v1/attempts/attempt_07e86fd164144091b5a93865c935dedb%3Aclaim HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /internal/v1/attempts/attempt_07e86fd164144091b5a93865c935dedb/results%3Acommit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /internal/v1/attempts/attempt_07e86fd164144091b5a93865c935dedb/results%3Acommit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /internal/v1/attempts/attempt_07e86fd164144091b5a93865c935dedb%3Afinish HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "GET /internal/v1/attempts/attempt_d9cf93ed8f8848b28d1abf925960d884/run-spec HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /internal/v1/attempts/attempt_d9cf93ed8f8848b28d1abf925960d884%3Aclaim HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /internal/v1/attempts/attempt_d9cf93ed8f8848b28d1abf925960d884/results%3Acommit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /internal/v1/attempts/attempt_d9cf93ed8f8848b28d1abf925960d884/results%3Acommit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "POST /internal/v1/attempts/attempt_d9cf93ed8f8848b28d1abf925960d884%3Afinish HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60110 - "GET /v1/projects/project_a/jobs/job_5464a46ba9df4007bf579d5c98f610d4/report HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60118 - "POST /v1/projects/project_a/sessions HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60118 - "POST /v1/projects/project_a/sessions/session_144d09d9826c4023af6e5570391c33bc%3Aconnection HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60118 - "POST /v1/projects/project_a/sessions/session_144d09d9826c4023af6e5570391c33bc%3Aclose HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/generations HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60126 - "GET /internal/v1/attempts/attempt_63fbdbeebae54d05bec1cc215452e03e/run-spec HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/jobs/job_f5fbd4026b62497684a17cc8f7a7efa4%3Acancel HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/sessions HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/sessions/session_1c6350da4f2e4418b39d0e58fac0c316%3Aconnection HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/sessions/session_1c6350da4f2e4418b39d0e58fac0c316%3Aclose HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/generations HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60126 - "GET /internal/v1/attempts/attempt_b38aa22ebdb94d21a18e56ecbf83a34a/run-spec HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/jobs/job_0ce28e798c124da18107ea297fef46fe%3Acancel HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/sessions HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/sessions/session_9084a966acdc4246ac1847bec03b2b1a%3Aconnection HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60126 - "POST /v1/projects/project_a/sessions/session_9084a966acdc4246ac1847bec03b2b1a%3Aclose HTTP/1.1" 202 Accepted
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [2955]

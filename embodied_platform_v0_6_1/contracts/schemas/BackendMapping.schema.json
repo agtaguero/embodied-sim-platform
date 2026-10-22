@@ -1,0 +1,118 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "pattern": "^[a-z][a-z0-9_.:-]{1,127}$",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256",
+        "size_bytes"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "NativeJointMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "native_name": {
+          "title": "Native Name",
+          "type": "string"
+        },
+        "position_scale": {
+          "default": 1.0,
+          "title": "Position Scale",
+          "type": "number"
+        },
+        "position_offset": {
+          "default": 0.0,
+          "title": "Position Offset",
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "rad",
+            "m"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "native_name",
+        "unit"
+      ],
+      "title": "NativeJointMapping",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "entity_paths": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Entity Paths",
+      "type": "object"
+    },
+    "joints": {
+      "additionalProperties": {
+        "$ref": "#/$defs/NativeJointMapping"
+      },
+      "title": "Joints",
+      "type": "object"
+    },
+    "native_world_to_canonical_rotation": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 9,
+      "minItems": 9,
+      "title": "Native World To Canonical Rotation",
+      "type": "array"
+    },
+    "canonical_translation_m": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Canonical Translation M",
+      "type": "array"
+    },
+    "native_length_to_m": {
+      "default": 1.0,
+      "exclusiveMinimum": 0,
+      "title": "Native Length To M",
+      "type": "number"
+    },
+    "role_frame_offsets_ref": {
+      "$ref": "#/$defs/ArtifactRef"
+    }
+  },
+  "required": [
+    "entity_paths",
+    "joints",
+    "native_world_to_canonical_rotation",
+    "canonical_translation_m",
+    "role_frame_offsets_ref"
+  ],
+  "title": "BackendMapping",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

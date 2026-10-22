@@ -1,0 +1,396 @@
+syntax = "proto3";
+
+package embodiedsim.v1;
+
+// Development baseline 0.6.1; service API v1. This file defines a contract, not a
+// running service. See ../docs/engineering_design.md for normative semantics.
+// All identifiers are opaque, nonempty UTF-8 strings of at most 128 characters,
+// except an explicitly documented empty episode ID for an uninitialized slot.
+// Authentication uses short-lived, project/shard/epoch-scoped gRPC metadata.
+// Credentials, model weights, arbitrary code and object-store URLs are not RPC
+// inputs. Training-side forward passes and updates remain on the training
+// platform. This service only provides environment execution.
+service SimulationDataPlane {
+  rpc DescribeShard(DescribeShardRequest) returns (DescribeShardResponse);
+  rpc Reset(ResetRequest) returns (ResetResponse);
+  rpc Step(StepRequest) returns (StepResponse);
+  rpc GetCommandResult(GetCommandResultRequest) returns (GetCommandResultResponse);
+}
+
+enum TensorDType {
+  TENSOR_DTYPE_UNSPECIFIED = 0;
+  TENSOR_DTYPE_BOOL = 1;    // One byte per element; only 0 and 1 are valid.
+  TENSOR_DTYPE_UINT8 = 2;
+  TENSOR_DTYPE_INT32 = 3;
+  TENSOR_DTYPE_INT64 = 4;
+  TENSOR_DTYPE_FLOAT32 = 5;
+  TENSOR_DTYPE_FLOAT64 = 6;
+}
+
+enum SlotState {
+  SLOT_STATE_UNSPECIFIED = 0;
+  SLOT_STATE_UNINITIALIZED = 1;
+  SLOT_STATE_ACTIVE = 2;
+  SLOT_STATE_DONE = 3;
+}
+
+enum ShardState {
+  SHARD_STATE_UNSPECIFIED = 0;
+  SHARD_STATE_READY = 1;
+  SHARD_STATE_RUNNING = 2;
+  SHARD_STATE_DRAINING = 3;
+  SHARD_STATE_POISONED = 4;
+  SHARD_STATE_CLOSED = 5;
+}
+
+enum ResetMode {
+  RESET_MODE_UNSPECIFIED = 0;
+  RESET_MODE_EXPLICIT = 1;
+}
+
+enum ResetCapability {
+  RESET_CAPABILITY_UNSPECIFIED = 0;
+  RESET_CAPABILITY_FULL_SHARD_ONLY = 1;
+  RESET_CAPABILITY_SUBSET_AT_CONTROL_BOUNDARY = 2;
+}
+
+enum ResultCacheStatus {
+  RESULT_CACHE_STATUS_UNSPECIFIED = 0;
+  RESULT_CACHE_STATUS_IN_PROGRESS = 1;
+  RESULT_CACHE_STATUS_COMPLETED = 2; // Includes a cached accepted-command failure.
+  RESULT_CACHE_STATUS_NOT_SEEN = 3;  // Never accepted in the addressed live epoch.
+  RESULT_CACHE_STATUS_EXPIRED = 4;   // Accepted in this epoch; result was evicted.
+}
+
+enum BusinessErrorCode {
+  BUSINESS_ERROR_CODE_UNSPECIFIED = 0;
+  BUSINESS_ERROR_CODE_INVALID_REQUEST = 1;
+  BUSINESS_ERROR_CODE_PROFILE_MISMATCH = 2;
+  BUSINESS_ERROR_CODE_INVALID_TENSOR = 3;
+  BUSINESS_ERROR_CODE_INVALID_ACTION_MASK = 4;
+  BUSINESS_ERROR_CODE_ACTION_OUT_OF_BOUNDS = 5;
+  BUSINESS_ERROR_CODE_EPISODE_MISMATCH = 6;
+  BUSINESS_ERROR_CODE_NO_ACTIVE_ENVIRONMENTS = 7;
+  BUSINESS_ERROR_CODE_SUBSET_RESET_UNSUPPORTED = 8;
+  BUSINESS_ERROR_CODE_SEQUENCE_CONFLICT = 9;
+  BUSINESS_ERROR_CODE_OUT_OF_ORDER = 10;
+  BUSINESS_ERROR_CODE_SHARD_BUSY = 11;
+  BUSINESS_ERROR_CODE_RESULT_EXPIRED = 12;
+  BUSINESS_ERROR_CODE_STALE_WORKER_EPOCH = 13;
+  BUSINESS_ERROR_CODE_SHARD_NOT_READY = 14;
+  BUSINESS_ERROR_CODE_SHARD_DRAINING = 15;
+  BUSINESS_ERROR_CODE_SHARD_POISONED = 16;
+  BUSINESS_ERROR_CODE_SESSION_CLOSED = 17;
+  BUSINESS_ERROR_CODE_LEASE_EXPIRED = 18;
+  BUSINESS_ERROR_CODE_SESSION_BUDGET_EXHAUSTED = 19;
+  BUSINESS_ERROR_CODE_LIMIT_EXCEEDED = 20;
+  BUSINESS_ERROR_CODE_EXECUTION_INTERRUPTED = 21;
+}
+
+enum PhysicsEffect {
+  PHYSICS_EFFECT_UNSPECIFIED = 0;
+  // Describes the command associated with this reply, not earlier commands.
+  PHYSICS_EFFECT_NOT_STARTED = 1;
+  PHYSICS_EFFECT_MAY_HAVE_OCCURRED = 2;
+}
+
+enum RecoveryAction {
+  RECOVERY_ACTION_UNSPECIFIED = 0;
+  RECOVERY_ACTION_FIX_REQUEST = 1;
+  RECOVERY_ACTION_QUERY_OR_REPLAY_SAME_COMMAND = 2;
+  RECOVERY_ACTION_RECONNECT_SAME_EPOCH = 3;
+  RECOVERY_ACTION_RESET_SHARD_OR_RECREATE_SESSION = 4;
+  RECOVERY_ACTION_RECREATE_SESSION_AND_RESET = 5;
+  RECOVERY_ACTION_RENEW_VIA_CONTROL_PLANE = 6;
+  RECOVERY_ACTION_NONE = 7;
+}
+
+message ShardReference {
+  string project_id = 1;
+  string session_id = 2;
+  string shard_id = 3;
+  string worker_epoch = 4; // Opaque fencing token, never a sortable counter.
+}
+
+message RequestMetadata {
+  ShardReference shard = 1;
+  string request_id = 2; // Trace ID; excluded from the command payload digest.
+}
+
+message ResponseMetadata {
+  // Echoes the addressed scope; a response never silently rebinds an epoch.
+  ShardReference shard = 1;
+  string request_id = 2;
+  uint64 server_unix_time_ms = 3;
+}
+
+message CommandHeader {
+  RequestMetadata metadata = 1;
+  uint64 command_seq = 2; // Starts at 1; one shared sequence for Reset and Step.
+}
+
+message Tensor {
+  string name = 1; // Registered schema name; unique within the tensor list.
+  TensorDType dtype = 2;
+  repeated uint64 shape = 3;
+  bytes data = 4; // Little-endian, C-contiguous, no JSON/base64/pointers.
+}
+
+message TensorSpec {
+  string name = 1;
+  TensorDType dtype = 2;
+  repeated uint64 shape = 3; // Exact negotiated shape; full shard width N first.
+  bool finite_only = 4; // MUST be true for floating-point action specs.
+  // Optional bounds have the same dtype. Their shape is scalar [] or the
+  // per-slot shape spec.shape[1:]. Bounds apply elementwise to ACTIVE rows.
+  // Bound tensor names are descriptive only, never extra model inputs.
+  Tensor lower_bound = 5;
+  Tensor upper_bound = 6;
+}
+
+message ReleaseBinding {
+  string compatibility_profile_id = 1;
+  string task_release_id = 2;
+  string backend_release_id = 3;
+  string robot_profile_id = 4;
+  string observation_profile_id = 5;
+  string action_profile_id = 6;
+  string controller_profile_id = 7;
+  string policy_io_profile_id = 8;
+  string runtime_bundle_release_id = 9;
+  string task_backend_binding_id = 10; // 0.5: empty for native tasks.
+  string backend = 11; // selected backend, immutable for whole session.
+}
+
+message TransportLimits {
+  uint64 max_request_bytes = 1;  // Entire uncompressed serialized message.
+  uint64 max_response_bytes = 2; // Proposed default 32 MiB, configurable.
+  uint64 max_tensor_bytes = 3;
+  uint32 max_tensor_count = 4;
+  uint32 max_tensor_rank = 5;
+  uint32 max_envs_per_shard = 6;
+  uint32 max_inflight_mutating_commands = 7; // MUST be 1 in V1.
+  uint32 max_queued_mutating_commands = 8;   // MUST be 0 in V1.
+  bool compression_enabled = 9; // MUST be false for contract 0.6.1.
+  // Compact fingerprints for all accepted sequences survive result eviction
+  // within this epoch. This positive cap bounds their memory independently
+  // from full result bytes; reaching it requires a new session/epoch.
+  uint64 max_commands_per_epoch = 10;
+}
+
+message LeaseBudgetSnapshot {
+  uint64 lease_expires_at_unix_ms = 1;
+  uint64 session_hard_deadline_unix_ms = 2;
+  uint32 recommended_heartbeat_seconds = 3; // Proposal: 30, negotiated.
+  uint32 lease_ttl_seconds = 4;             // Proposal: 120, negotiated.
+  // Session-wide approximate remaining allowance; authoritative admission
+  // reserves count(ACTIVE) environment-control-steps for each accepted Step.
+  optional uint64 remaining_env_control_steps = 5;
+}
+
+message CommandWindow {
+  uint64 next_command_seq = 1;
+  uint64 in_progress_command_seq = 2; // 0 when no command is in progress.
+  uint64 last_completed_command_seq = 3; // 0 before any completion.
+  repeated uint64 replayable_command_seqs = 4;
+}
+
+message ShardDescriptor {
+  string contract_version = 1; // Exactly "0.6.1" for this baseline.
+  string api_version = 2;      // "v1".
+  ReleaseBinding binding = 3;
+  repeated string env_ids = 4; // Immutable slot order for this worker epoch.
+  // Last committed logical snapshot; never a partially advanced engine state.
+  repeated SlotState slot_states = 5;
+  repeated string episode_ids = 6; // Empty only for UNINITIALIZED slots.
+  repeated TensorSpec observation_specs = 7;
+  repeated TensorSpec action_specs = 8;
+  repeated TensorSpec executed_command_specs = 9; // Optional declared output.
+  repeated TensorSpec actuator_command_specs = 10; // Optional lower-level output.
+  double control_period_seconds = 11;
+  double physics_step_seconds = 12;
+  uint32 physics_steps_per_control = 13;
+  ResetMode reset_mode = 14;
+  ResetCapability reset_capability = 15;
+  TransportLimits limits = 16;
+  LeaseBudgetSnapshot lease_and_budget = 17;
+  CommandWindow command_window = 18;
+  ShardState state = 19;
+  // At least the last completed result is retained until the next command is
+  // accepted or the lease expires. More retention is permitted, not required.
+  uint32 minimum_retained_completed_results = 20; // MUST be >= 1.
+  uint64 result_cache_reserved_bytes = 21; // >= maximum admitted result size.
+}
+
+message FieldViolation {
+  string field = 1;
+  string description = 2; // Bounded diagnostic; must not contain secrets.
+}
+
+message BusinessError {
+  BusinessErrorCode code = 1;
+  string message = 2;
+  repeated FieldViolation violations = 3;
+  // false: this semantic command is known not accepted; true: known accepted;
+  // absent: acceptance cannot be established (e.g. a lost/expired old epoch).
+  optional bool command_accepted = 4;
+  PhysicsEffect physics_effect = 5;
+  RecoveryAction recovery_action = 6;
+  uint64 next_command_seq = 7; // 0 if unavailable/not applicable.
+}
+
+message DescribeShardRequest {
+  RequestMetadata metadata = 1;
+}
+
+message DescribeShardResponse {
+  ResponseMetadata metadata = 1;
+  oneof outcome {
+    ShardDescriptor descriptor = 2;
+    BusinessError error = 3;
+  }
+}
+
+message ResetTarget {
+  string env_id = 1;
+  // Exact current episode ID. Empty only for an uninitialized environment.
+  string expected_episode_id = 2;
+  // Omitted seed is deterministically assigned under the registered session
+  // randomization preset. The realized seed is returned with the result.
+  optional uint64 seed = 3;
+  // Both IDs required together; session-authorized case sets only.
+  string case_set_id = 4;
+  string case_id = 5;
+  uint32 repeat_id = 6;
+}
+
+message ResetRequest {
+  CommandHeader header = 1;
+  // Nonempty, unique, in negotiated slot order. A full-shard-only backend
+  // requires every env_id. Other ACTIVE logical states must not advance.
+  repeated ResetTarget targets = 2;
+}
+
+message StepRequest {
+  CommandHeader header = 1;
+  // Exactly the registered action tensors in descriptor order, each [N, ...].
+  // Environment command units declared by profile, including NATIVE_NORMALIZED.
+  // Model training normalization MUST already have been inverted exactly once.
+  repeated Tensor actions = 2;
+  repeated string expected_episode_ids = 3; // Exactly N, including masked slots.
+  repeated bool action_mask = 4; // Exactly N; MUST equal slot_state == ACTIVE.
+  // Training-owned immutable provenance tag; not a platform model-loading API.
+  string behavior_policy_version = 5;
+}
+
+message PolicyTaskContext {
+  string instruction_id = 1;
+  string instruction_text = 2;
+  string locale = 3;
+  string context_version = 4;
+}
+
+message StateBatch {
+  // All repeated slot fields below have length N and the descriptor's order.
+  repeated string env_ids = 1;
+  repeated string episode_ids = 2;
+  repeated SlotState slot_states = 3;
+  repeated uint64 step_indices = 4; // Episode-local completed control cycles.
+  repeated double sim_times_seconds = 5; // Episode-local simulated time.
+  repeated bool observation_valid = 6;
+  repeated Tensor observations = 7; // Each [N, ...], in descriptor order.
+  repeated PolicyTaskContext task_contexts = 8; // N; empty strings if no language.
+}
+
+message ResetResult {
+  StateBatch state = 1;
+  repeated bool reset_applied = 2; // N; indicates which rows were reset.
+  repeated uint64 realized_seeds = 3; // N; meaningful only where reset_applied.
+  repeated string previous_episode_ids = 4; // N; empty when previously unset.
+  // Reset of an ACTIVE episode is a caller interruption, not a task failure.
+  repeated bool interrupted_previous_episode = 5; // N.
+}
+
+message StepResult {
+  StateBatch state = 1;
+  repeated double rewards = 2; // N; finite; 0 where valid_transition is false.
+  repeated bool terminated = 3; // N; task terminal condition on this transition.
+  repeated bool truncated = 4;  // N; task time/horizon limit on this transition.
+  repeated bool valid_transition = 5; // N; equals the accepted action_mask.
+  // Stable registered task codes; empty on non-ending or invalid transitions.
+  repeated string end_reasons = 6; // N.
+  // Optional, profile-declared command values actually submitted after declared
+  // controller limiting. "Executed" denotes a command, never measured motion.
+  repeated Tensor executed_commands = 7;
+  repeated Tensor actuator_commands = 8; // Optional native actuator commands.
+  string behavior_policy_version = 9;
+  repeated bool success_now = 10; // N; meaningful where success_valid.
+  repeated bool success_valid = 11; // N; false on invalid transitions.
+}
+
+message CommandPending {
+  uint64 command_seq = 1;
+  uint64 accepted_at_unix_ms = 2;
+  string payload_sha256 = 3; // Server-computed semantic digest, 64 lowercase hex.
+  CommandWindow command_window = 4;
+}
+
+message CommandResult {
+  uint64 command_seq = 1;
+  uint64 accepted_at_unix_ms = 2;
+  uint64 completed_at_unix_ms = 3;
+  double command_wall_time_seconds = 4; // Monotonic elapsed time, not sim time.
+  string payload_sha256 = 5;
+  CommandWindow command_window = 6;
+  oneof outcome {
+    ResetResult reset = 7;
+    StepResult step = 8;
+    // Accepted execution failure: result is cacheable; the shard is poisoned.
+    // command_accepted=true, physics_effect=MAY_HAVE_OCCURRED. No fabricated
+    // partial transitions or success response may be returned.
+    BusinessError failure = 9;
+  }
+}
+
+message ResetResponse {
+  ResponseMetadata metadata = 1;
+  oneof outcome {
+    CommandResult result = 2; // Must contain reset or accepted-command failure.
+    CommandPending pending = 3;
+    BusinessError error = 4; // Current request not newly accepted.
+  }
+}
+
+message StepResponse {
+  ResponseMetadata metadata = 1;
+  oneof outcome {
+    CommandResult result = 2; // Must contain step or accepted-command failure.
+    CommandPending pending = 3;
+    BusinessError error = 4; // Current request not newly accepted.
+  }
+}
+
+message GetCommandResultRequest {
+  RequestMetadata metadata = 1;
+  uint64 command_seq = 2; // Positive; queries never execute or reserve a command.
+}
+
+message CachedCommandResult {
+  uint64 command_seq = 1;
+  ResultCacheStatus status = 2;
+  CommandWindow command_window = 3;
+  oneof detail {
+    CommandPending pending = 4; // Required iff status == IN_PROGRESS.
+    CommandResult result = 5;  // Required iff status == COMPLETED.
+  }
+  // NOT_SEEN and EXPIRED have no detail. An epoch mismatch is a BusinessError,
+  // never NOT_SEEN. EXPIRED never authorizes replay as a fresh Step.
+}
+
+message GetCommandResultResponse {
+  ResponseMetadata metadata = 1;
+  oneof outcome {
+    CachedCommandResult cache = 2;
+    BusinessError error = 3;
+  }
+}
