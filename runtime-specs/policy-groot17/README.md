@@ -34,10 +34,16 @@ when aria2 is available; each file moves from staging only after its upstream
 LFS SHA256 matches. The gated Cosmos dependency is pinned to
 `9ce19a195e423419c349abfc86fd07178b230561` and its inference files total
 4,888,970,298 bytes. `requirements.in` is the inference import subset of NVIDIA's
-`pyproject.toml`; training/ONNX/TensorRT packages are omitted. The official
-PyTorch 2.9.0 Linux wheel must report CUDA 12.8. Flash Attention uses NVIDIA's
-documented upstream 2.8.3 wheel for Python 3.12 and torch 2.9. The resolved
-installed package list is recorded separately.
+`pyproject.toml`; training/ONNX/TensorRT packages are omitted. The exact official
+builds are `torch==2.9.0+cu128` and `torchvision==0.24.0+cu128`. Flash Attention
+uses NVIDIA's documented upstream 2.8.3 wheel for Python 3.12 and torch 2.9.
+`prepare_environment.py` obtains these three wheels from the pinned official
+`uv.lock`, verifies every full-file SHA256, and can reuse verified wheels in
+`.cache/groot17-wheelhouse`. Missing wheels use at most eight HTTPS connections.
+Their exact URL/hash identities are recorded in `pinned-wheels.json`; the
+resolved installed package list is recorded separately. The final import check
+requires the full CUDA build versions above and does not load a model or allocate
+a GPU context.
 
 The adapter sets `HF_HUB_OFFLINE=1` and uses `HUGGINGFACE_HUB_CACHE`, leaving
 `HF_HOME` and the user's token location unchanged. Inference performs no

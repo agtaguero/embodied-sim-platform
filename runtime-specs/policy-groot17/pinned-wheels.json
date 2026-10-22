@@ -1,0 +1,23 @@
+[
+  {
+    "package": "torch",
+    "version": "2.9.0+cu128",
+    "url": "https://download-r2.pytorch.org/whl/cu128/torch-2.9.0%2Bcu128-cp312-cp312-manylinux_2_28_x86_64.whl",
+    "sha256": "87c62d3b95f1a2270bd116dbd47dc515c0b2035076fbb4a03b4365ea289e89c4",
+    "size_bytes": 900862615
+  },
+  {
+    "package": "torchvision",
+    "version": "0.24.0+cu128",
+    "url": "https://download-r2.pytorch.org/whl/cu128/torchvision-0.24.0%2Bcu128-cp312-cp312-manylinux_2_28_x86_64.whl",
+    "sha256": "e505bd83ee10edb94523d0b805a08f50b8862b58d2cc6f02d14cd4e7ef9302bc",
+    "size_bytes": 8050530
+  },
+  {
+    "package": "flash-attn",
+    "version": "2.8.3",
+    "url": "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.9cxx11abiTRUE-cp312-cp312-linux_x86_64.whl",
+    "sha256": "4e2f9e39313266b1544b68138b15b91ee6221eccf14f7902b7c6620351340810",
+    "size_bytes": 253780426
+  }
+]

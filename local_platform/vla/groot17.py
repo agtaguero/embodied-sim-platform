@@ -8,6 +8,7 @@ The checkpoint's native processor owns cropping, normalization and decoding.
 from __future__ import annotations
 
 import json
+import importlib.metadata
 import math
 import os
 from pathlib import Path
@@ -24,6 +25,11 @@ MODEL_REVISION = "94a57dda8a41d792233ef415459864719d10691d"
 COSMOS_REPOSITORY = "nvidia/Cosmos-Reason2-2B"
 COSMOS_REVISION = "9ce19a195e423419c349abfc86fd07178b230561"
 STATE_KEYS = ("x", "y", "z", "roll", "pitch", "yaw", "gripper")
+RUNTIME_VERSIONS = {
+    "torch": "2.9.0+cu128", "torchvision": "0.24.0+cu128", "transformers": "4.57.3",
+    "diffusers": "0.35.1", "flash-attn": "2.8.3", "numpy": "1.26.4",
+    "albumentations": "1.4.18", "opencv-python-headless": "4.11.0.86",
+}
 
 
 def _array(observation: dict, key: str, shape: tuple, dtype: np.dtype) -> np.ndarray:
@@ -103,6 +109,9 @@ class Adapter:
         if (not ref.is_file() or ref.read_text().strip() != COSMOS_REVISION
                 or any(not (snapshot / name).is_file() for name in required)):
             raise RuntimeError("Authorized Cosmos-Reason2-2B offline assets are missing; obtain access, log in locally, and run setup_groot17.sh --cosmos")
+        versions = {name: importlib.metadata.version(name) for name in RUNTIME_VERSIONS}
+        if versions != RUNTIME_VERSIONS:
+            raise RuntimeError("GR00T inference packages differ from the fixed runtime; rerun setup_groot17.sh --environment-only")
         # Set before importing Hugging Face; preserve the user's login location.
         os.environ["HF_HUB_OFFLINE"] = "1"
         os.environ["HUGGINGFACE_HUB_CACHE"] = str(cache)
@@ -110,6 +119,8 @@ class Adapter:
         os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
         sys.path.insert(0, str(source_path))
         import torch
+        if torch.version.cuda != "12.8":
+            raise RuntimeError("GR00T requires the fixed official CUDA 12.8 build")
         import gr00t
         if not Path(gr00t.__file__).resolve().is_relative_to(source_path):
             raise RuntimeError("GR00T was imported from a different source checkout")
@@ -142,6 +153,7 @@ class Adapter:
             "source_revision": SOURCE_REVISION, "embodiment": "LIBERO_PANDA",
             "backbone_repository": COSMOS_REPOSITORY, "backbone_revision": COSMOS_REVISION,
             "compute_dtype": "bfloat16", "device": device,
+            "runtime_versions": versions, "cuda_build_version": torch.version.cuda,
             "prediction_horizon": self.prediction_horizon,
             "execution_horizon": self.execution_horizon,
             "model_internal_action_horizon": config.get("action_horizon"),

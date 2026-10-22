@@ -1,0 +1,26 @@
+{
+  "date": "2026-10-22",
+  "repository": "moojink/openvla-7b-oft-finetuned-libero-10",
+  "revision": "95220f9a3421a7ff12d4218e73d09ade830fa9a3",
+  "aria2": {
+    "connections": 16,
+    "measurement": "filesystem allocated-block delta, original third shard unchanged",
+    "seconds": 54.7,
+    "received_mib": 49.75,
+    "aggregate_mib_per_second": 0.91
+  },
+  "native_xet": {
+    "package_version": "1.7.0",
+    "file": "model-00003-of-00004.safetensors",
+    "fixed_concurrency": 16,
+    "time_limit_seconds": 180,
+    "measured_seconds": 173.201,
+    "observed_network_bytes": 108380007,
+    "aggregate_mib_per_second": 0.597,
+    "measurement": "official client observed-bytes log; distinct from completed reconstructed output",
+    "allocated_output_and_cache_bytes": 122880,
+    "http_errors": 0
+  },
+  "decision": "Resumed original aria2 sidecars; no complete model file duplicated or promoted from the comparison.",
+  "official_configuration_documentation": "https://huggingface.co/docs/hub/xet/using-xet-storage#adaptive-concurrency"
+}
