@@ -165,5 +165,10 @@
       "seconds": 22.89,
       "host_execution": true
     }
+  },
+  "isolated_gpu_kernel_checks": {
+    "all_three_runtimes_passed": true,
+    "evidence": "docs/validation-vla-gpu-kernels.json",
+    "scope": "small BF16 matrix or flash-attention operations; no actual checkpoint/model forward"
   }
 }
