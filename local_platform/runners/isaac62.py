@@ -17,7 +17,9 @@ def run(spec, emit, record):
         raise ValueError("Isaac Physics Lab only supports passive cube-drop")
     # Omniverse/pxr modules must only be imported after SimulationApp exists.
     from isaacsim.simulation_app import SimulationApp
-    app = SimulationApp({"headless": True})
+    # Return to the worker after shutdown so it can persist result.json.
+    app = SimulationApp({"headless": True, "fast_shutdown": False,
+                         "disable_viewport_updates": True, "enable_crashreporter": False})
     episodes, trajectory = [], []
     try:
         import omni.timeline
@@ -34,6 +36,8 @@ def run(spec, emit, record):
         for episode in range(spec["episodes"]):
             timeline.stop()
             omni.usd.get_context().new_stage()
+            # Deliver stage lifecycle events before registering new body callbacks.
+            app.update()
             stage = omni.usd.get_context().get_stage()
             UsdGeom.SetStageMetersPerUnit(stage, 1.0)
             UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
@@ -72,6 +76,8 @@ def run(spec, emit, record):
             if not body.is_physics_tensor_entity_valid():
                 raise RuntimeError("Physics body tensor view did not initialize")
             initial, _ = body.get_world_poses()
+            warmup_steps = SimulationManager.get_num_physics_steps()
+            simulation_device = str(SimulationManager.get_device())
             record(trajectory, episode, 0, initial.numpy()[0])
             emit("log", level="info", message=f"Isaac Sim {installed}, active backend={SimulationManager.get_active_physics_engine()}; running real cube contact test")
             previous_z = float(initial.numpy()[0, 2])
@@ -87,12 +93,14 @@ def run(spec, emit, record):
                 record(trajectory, episode, step, pos)
                 if step % max(1, spec["max_steps"] // 20) == 0:
                     emit("progress", episode=episode + 1, episodes=spec["episodes"], step=step, max_steps=spec["max_steps"], progress=(episode + step / spec["max_steps"]) / spec["episodes"])
-            item = {"episode": episode + 1, "reward": 0.0, "steps": spec["max_steps"], "success": bool(abs(previous_z - .25) < .04 and abs(speed) < .1), "terminated": False, "truncated": True, "final_height_m": previous_z}
+            item = {"episode": episode + 1, "seed": spec["seed"] + episode, "reward": 0.0, "steps": spec["max_steps"], "success": bool(abs(previous_z - .25) < .04 and abs(speed) < .1), "terminated": False, "truncated": True, "final_height_m": previous_z,
+                    "warmup_steps_observed": warmup_steps, "first_observed_height_m": float(initial.numpy()[0, 2])}
             episodes.append(item)
             emit("episode", **item)
             timeline.stop()
         return episodes, trajectory, {"isaacsim": installed}, {"active_physics_engine": spec["backend"], "time_step_seconds": 1 / 60,
-            "initial_height_m": 2.0, "cube_size_m": .5, "mass_kg": 1.0,
+            "simulation_device": simulation_device,
+            "configured_initial_height_m": 2.0, "cube_size_m": .5, "mass_kg": 1.0,
             "success_definition": "Physics check: final cube center within 0.04 m of 0.25 m, vertical speed below 0.1 m/s.",
             "solver_settings": "Engine defaults; physical parameters shared, bitwise trajectory equality not asserted."}
     finally:
