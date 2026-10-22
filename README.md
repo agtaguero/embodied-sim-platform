@@ -1,6 +1,6 @@
 # 具身仿真平台 · 本地开发
 
-本项目是本地运行的具身仿真工作台：React 前端、FastAPI 服务、SQLite 持久化和独立仿真子进程。已完成的 `v0.9.0-local` 包含真实模型注册、CEM 训练、独立 gRPC 评测、多 benchmark、原生预览和逐回合录像。当前开发版本为 `0.10.0-dev`，继续接入三种公开 VLA；安装和验收状态见[公开模型集成](docs/vla-models.md)。
+本项目是本地运行的具身仿真工作台：React 前端、FastAPI 服务、SQLite 持久化和独立仿真子进程。已完成的 `v0.9.0-local` 包含真实模型注册、CEM 训练、独立 gRPC 评测、多 benchmark、原生预览和逐回合录像。当前开发版本 `0.10.0-dev` 已接入并完成三种公开 VLA 的本机案例验收；安装和验收状态见[公开模型集成](docs/vla-models.md)。
 
 ## 启动
 
@@ -21,7 +21,9 @@
 
 在“模型与训练”页面可以启动真实 MuJoCo `InvertedPendulum-v5` 训练、导入 `safetensors` 权重，随后执行固定 **10 回合 × 200 步、seeds 100000–100009** 的平台评测协议，并下载权重、manifest 和验证报告。训练回报与正式评测成绩分别展示，详见 [模型训练与评测](docs/model-training.md)。这是线性连续控制基线，不代表 VLA 能力，也不代表所有 benchmark 都支持模型评分。
 
-π0.5 已通过真实 GPU 前向，可在前端选择 LIBERO-10 任务评测、观看实时画面、回放录像并下载逐步动作。当前实测覆盖三项任务的七个指定案例，六成功、一例在步数上限内未完成；这不是完整 LIBERO-10 成绩。OpenVLA-OFT 也已通过实际前向及同案例原生闭环验收（255 步成功、256 帧录像）；当前共两个公开 VLA 可评测。GR00T N1.7 等待 Cosmos 授权及后续完整验收，不能仅按适配器数量算作已可用模型。
+GR00T N1.7、π0.5 和 OpenVLA-OFT **三个公开 VLA 均已通过真实 GPU 前向并可在前端评测**。同一 LIBERO-10 任务、初态和种子下，三者分别在 294、256、255 步达到原生成功条件，录像全部解码并在浏览器播放通过，实际动作可下载；这是一组固定案例的功能验收，不是完整套件成绩或模型排名。π0.5 另有任务切换和实时预览实测，累计七个指定案例六成功、一失败。详见[三个模型同案例证据](docs/validation-vla-same-case.json)。
+
+独立官方 π0.5 对照已确认首帧输入和预处理逐位一致，同一固定输入的两次前向也与平台一致；完整独立运行的预测动作仍有数值差异，成功步数为 278 / 268，平台为 256。逐步一致性尚未通过，具体推理运行原因仍待定位，原始差异完整保留在[独立 QA 记录](scripts/QA/README.md)。
 
 ## 运行边界
 
@@ -37,6 +39,6 @@
 
 本地服务版本为 `0.10.0-dev`，接口前缀 `/api`，可查看[本地 API 文档](http://127.0.0.1:8080/docs)。本地注册与训练使用持久化控制面、真实四 RPC 训练环境和独立策略 RPC；这不等于完整实现 0.6.1 的项目管理、发布资源和集群协议。
 
-控制基线实测摘要见 [validation-models.json](docs/validation-models.json)，对应原生参考对照见 [validation-model-reference.json](docs/validation-model-reference.json)。最新宿主回归 `.venv/bin/python -m pytest tests_local -q` 为 **233 passed，22.73 秒**，详见 [VLA 集成验证](docs/validation-vla-integration.json)。实际模型闭环、前端录像和实时画面的证据分别见 [π0.5 验收](docs/validation-vla-pi05.json) 与 [任务切换及实时预览](docs/validation-vla-pi05-live.json)。原始 HTTP 证据与后续修复测试分别记录，不把历史结果改写为新运行。
+控制基线实测摘要见 [validation-models.json](docs/validation-models.json)，对应原生参考对照见 [validation-model-reference.json](docs/validation-model-reference.json)。最新宿主回归 `.venv/bin/python -m pytest tests_local -q` 为 **297 passed，27.37 秒**，详见 [VLA 集成验证](docs/validation-vla-integration.json)。实际模型闭环、前端录像和实时画面的证据见 [π0.5 验收](docs/validation-vla-pi05.json)、[任务切换及实时预览](docs/validation-vla-pi05-live.json)、[OFT 验收](docs/validation-vla-oft.json) 和 [GR00T 验收](docs/validation-vla-groot.json)。原始 HTTP 证据与后续修复测试分别记录，不把历史结果改写为新运行。
 
 原始 `validation/` 和 `SHA256SUMS.txt` 是 0.6.1 交付时的历史证据。源码/文档已经继续修订，因此原校验和不再描述当前工作树；旧报告中的 198 项通过不能代替本次改动验证。该目录的 `make mock` 是另一套合同联调替身，默认也使用8080端口，不能和本地工作台同时占用该端口。

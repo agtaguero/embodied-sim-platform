@@ -1,6 +1,6 @@
 {
-  "recorded_at": "2026-10-22T08:18:03.759354+00:00",
-  "scope": "Two real checkpoints in the same single native LIBERO case; not a ranking or full-suite score",
+  "recorded_at": "2026-10-22T08:50:26.946065+00:00",
+  "scope": "Three real checkpoints in the same single native LIBERO case; not a ranking or full-suite score",
   "not_a_full_suite_score": true,
   "protocol": {
     "backend_id": "mujoco",
@@ -74,8 +74,20 @@
       "weights_sha256": "013f8c80c7177d882ce1c750ce700ab6753a954fef9a3e2355cdbb9d0cf1b01d",
       "video_full_decode_passed": true,
       "action_trace_all_steps_verified": true
+    },
+    {
+      "model_key": "groot17-libero10",
+      "model_id": "f0d800bf10f94a10",
+      "run_id": "8a207dfa23674ebe",
+      "outcome": "SUCCESS",
+      "steps": 294,
+      "native_reward": 1.0,
+      "initial_state_sha256": "747b653b2ca1feeae8f3bd994880ce743730993ea5ce4bd003623e877f26b3bd",
+      "after_warmup_state_sha256": "2d25de861e6deeabd12dc1e1506776f96be53849db1fd175099ef8c68256a162",
+      "weights_sha256": "926ad768b96be59bd133d6625fb627df8539fee22a26a4e8f2e248a8ea78345e",
+      "video_full_decode_passed": true,
+      "action_trace_all_steps_verified": true
     }
   ],
-  "remaining_model": "groot17-libero10",
-  "remaining_reason": "Cosmos gated dependency authorization and complete checkpoint acceptance pending"
+  "all_three_models_ready": true
 }

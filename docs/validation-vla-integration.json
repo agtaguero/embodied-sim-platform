@@ -1,7 +1,7 @@
 {
   "recorded_at": "2026-10-22T06:36:36.762379+00:00",
   "version": "0.10.0-dev",
-  "scope": "VLA integration and real pi05/OpenVLA-OFT native checkpoint acceptance; GR00T gated dependency pending",
+  "scope": "Three actual public VLA checkpoints with native GPU forward, same-case LIBERO evaluation and video acceptance",
   "tests": {
     "command": ".venv/bin/python -m pytest tests_local -q",
     "passed": 228,
@@ -13,9 +13,10 @@
     "url": "http://127.0.0.1:8080/",
     "visible_pretrained_models": 3,
     "all_public_models_unready": false,
-    "ui_evidence": "docs/assets/workbench-pi05-video.png",
+    "ui_evidence": "docs/assets/workbench-three-vla-ready.png",
     "browser_console_errors": [],
     "ready_public_models": [
+      "groot17-libero10",
       "pi05-libero",
       "oft-libero10"
     ],
@@ -121,9 +122,8 @@
     }
   },
   "remaining": [
-    "Authorize and download GR00T Cosmos dependency, verify complete manifest",
-    "Real GR00T GPU forward and same-case native LIBERO run, video and executed action acceptance",
-    "Independent official VLA reference parity is not yet claimed"
+    "Independent pi05 full reference trajectories differ numerically despite exact first-input equality; specific inference runtime cause not proven. See scripts/QA/README.md.",
+    "Published full-suite scores have not been reproduced; current acceptance is local fixed-case functionality."
   ],
   "baseline_regression": {
     "run_id": "e4de472969d448ac",
@@ -219,8 +219,37 @@
   },
   "same_case_comparison": {
     "evidence": "docs/validation-vla-same-case.json",
-    "models": 2,
-    "identical_protocol_and_initial_state": true,
+    "models": 3,
+    "all_native_success": true,
     "not_a_full_suite_score": true
+  },
+  "updated_at": "2026-10-22T08:50:26.946219+00:00",
+  "groot_actual_acceptance": {
+    "evidence": "docs/validation-vla-groot.json",
+    "model_id": "f0d800bf10f94a10",
+    "run_id": "8a207dfa23674ebe",
+    "native_successful_cases": 1,
+    "total_executed_actions": 294,
+    "complete_decoded_videos": 1,
+    "not_a_full_suite_score": true,
+    "offline_processor_fix": "runtime-specs/policy-groot17/offline-processor-validation.json"
+  },
+  "final_regression": {
+    "command": ".venv/bin/python -m pytest tests_local -q",
+    "passed": 297,
+    "seconds": 27.37,
+    "host_execution": true
+  },
+  "independent_pi05_reference": {
+    "evidence": "scripts/QA/evidence/pi05-reference-with-input-result.json",
+    "within_tolerance": false,
+    "baseline_steps": 256,
+    "reference_steps": [
+      278,
+      268
+    ],
+    "first_input_exact_match": true,
+    "fixed_fixture_repeat_forward_exact_match": true,
+    "root_cause_proven": false
   }
 }
