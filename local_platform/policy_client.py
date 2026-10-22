@@ -11,6 +11,7 @@ import numpy as np
 
 from .rpc import policy_pb2 as p
 from .rpc import policy_pb2_grpc as service
+from .vla.profile import IO_PROFILE as VLA_IO_PROFILE, OBSERVATIONS
 
 MAX_MESSAGE_BYTES = 32 * 1024 * 1024
 
@@ -39,6 +40,10 @@ class PolicyStep:
     prediction_compute_ns: int
     payload_sha256: str
     inference_seq: int
+    chunk_id: str = ""
+    chunk_offset: int = 0
+    prediction_horizon: int = 1
+    execution_horizon: int = 1
 
 
 class PolicyClient:
@@ -46,6 +51,11 @@ class PolicyClient:
         if not endpoint.startswith("127.0.0.1:") or not token:
             raise ValueError("Local policy endpoint must use loopback and a token")
         self.scope, self.binding = p.Scope(**scope), p.Binding(**binding)
+        self.is_vla = self.binding.io_profile_id == VLA_IO_PROFILE
+        self.action_dim, self.action_limit = (7, 1.) if self.is_vla else (1, 3.)
+        self.prediction_horizon = self.execution_horizon = 1
+        self._described = False
+        self._chunks: dict[str, tuple[int, str, int]] = {}
         self.channel = grpc.insecure_channel(endpoint, options=[
             ("grpc.max_send_message_length", MAX_MESSAGE_BYTES),
             ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
@@ -67,8 +77,13 @@ class PolicyClient:
         descriptor = self._call("Describe", p.DescribeRequest(header=self._header()), timeout).descriptor
         if descriptor.scope != self.scope or descriptor.binding != self.binding or descriptor.protocol_version != "1.0.0":
             raise RuntimeError("Policy scope, model binding or protocol mismatch")
-        if descriptor.action_space != "ENVIRONMENT_COMMAND" or descriptor.prediction_horizon != 1 or descriptor.execution_horizon != 1:
+        if (self.binding.io_profile_id not in (VLA_IO_PROFILE, "inverted-pendulum-state-v1")
+                or descriptor.action_space != "ENVIRONMENT_COMMAND"
+                or not 1 <= descriptor.execution_horizon <= descriptor.prediction_horizon <= 100
+                or (not self.is_vla and (descriptor.prediction_horizon, descriptor.execution_horizon) != (1, 1))):
             raise RuntimeError("Unsupported policy action contract")
+        self.prediction_horizon, self.execution_horizon = descriptor.prediction_horizon, descriptor.execution_horizon
+        self._described = True
         return descriptor
 
     def open_episode(self, env_id: str, episode_id: str, policy_seed: int = 0, timeout: float = 5.) -> str:
@@ -84,30 +99,99 @@ class PolicyClient:
                 or action.next_inference_seq != request.inference_seq + 1 or action.payload_sha256 != fingerprint(request)):
             raise RuntimeError("Policy response identity mismatch")
         tensor = action.environment_action
-        if tensor.name != "command" or tensor.dtype != p.FLOAT32 or list(tensor.shape) != [1] or len(tensor.data) != 4:
+        if (tensor.name != "command" or tensor.dtype != p.FLOAT32
+                or list(tensor.shape) != [self.action_dim] or len(tensor.data) != 4 * self.action_dim):
             raise RuntimeError("Policy response action shape/dtype mismatch")
         value = np.frombuffer(tensor.data, dtype="<f4").copy()
-        if not np.isfinite(value).all() or np.any(np.abs(value) > 3.):
-            raise RuntimeError("Policy response action is non-finite or outside [-3,3]")
-        return PolicyStep(value, action.prediction_compute_ns, action.payload_sha256, action.inference_seq)
+        if not np.isfinite(value).all() or np.any(np.abs(value) > self.action_limit):
+            raise RuntimeError(f"Policy response action is non-finite or outside [-{self.action_limit:g},{self.action_limit:g}]")
+        if (not action.chunk_id or len(action.chunk_id.encode("utf-8")) > 128
+                or action.chunk_offset >= self.execution_horizon
+                or action.chunk_offset != (request.inference_seq - 1) % self.execution_horizon):
+            raise RuntimeError("Policy response chunk metadata is invalid")
+        previous = self._chunks.get(request.context_id)
+        current = (action.inference_seq, action.chunk_id, action.chunk_offset)
+        if previous:
+            seq, chunk_id, _ = previous
+            if action.inference_seq == seq and current != previous:
+                raise RuntimeError("Policy replay changed chunk metadata")
+            if action.inference_seq == seq + 1 and ((action.chunk_offset > 0) != (action.chunk_id == chunk_id)):
+                raise RuntimeError("Policy response chunk identity is inconsistent")
+        self._chunks[request.context_id] = current
+        return PolicyStep(value, action.prediction_compute_ns, action.payload_sha256, action.inference_seq,
+            action.chunk_id, action.chunk_offset, self.prediction_horizon, self.execution_horizon)
 
     def act(self, context_id: str, env_id: str, episode_id: str, inference_seq: int, observation,
             *, task_context: dict | None = None, rpc_timeout: float = 5., recovery_timeout: float = 60.) -> PolicyStep:
-        value = np.asarray(observation, dtype="<f4")
-        if value.shape != (4,) or not np.isfinite(value).all() or inference_seq < 1:
-            raise ValueError("Expected a finite observation of shape (4,) and sequence >= 1")
+        if self.is_vla:
+            observations = self._observation_tensors(observation)
+        else:
+            value = np.asarray(observation, dtype="<f4")
+            if value.shape != (4,) or not np.isfinite(value).all():
+                raise ValueError("Expected a finite observation of shape (4,)")
+            observations = [p.Tensor(name="proprio", dtype=p.FLOAT32, shape=[4], data=value.tobytes(order="C"))]
+        if isinstance(inference_seq, bool) or not isinstance(inference_seq, int) or not 1 <= inference_seq < 2**64:
+            raise ValueError("Expected an integer sequence >= 1")
         request = p.ActRequest(
             header=self._header(), context_id=context_id, episode=p.EpisodeKey(env_id=env_id, episode_id=episode_id),
             inference_seq=inference_seq, control_step=inference_seq - 1,
-            observations=[p.Tensor(name="proprio", dtype=p.FLOAT32, shape=[4], data=value.tobytes(order="C"))],
+            observations=observations,
             task_context=p.TaskContext(**(task_context or {})),
         )
         return self.act_request(request, rpc_timeout=rpc_timeout, recovery_timeout=recovery_timeout)
+
+    @staticmethod
+    def _observation_tensors(observation: dict) -> list:
+        if not isinstance(observation, dict) or set(observation) != set(OBSERVATIONS):
+            raise ValueError("VLA requires exactly the five registered raw image and state tensors")
+        tensors = []
+        for name, (dtype, shape) in OBSERVATIONS.items():
+            value = observation[name]
+            expected = np.dtype("u1" if dtype == "uint8" else "<f4")
+            if (not isinstance(value, np.ndarray) or value.dtype != expected or value.shape != shape
+                    or not np.isfinite(value).all()):
+                raise ValueError(f"Invalid raw VLA tensor {name}: expected finite {dtype} {shape}")
+            tensors.append(p.Tensor(name=name, dtype=p.UINT8 if dtype == "uint8" else p.FLOAT32,
+                shape=shape, data=value.tobytes(order="C")))
+        return tensors
+
+    def act_observation(self, context_id: str, env_id: str, episode_id: str, inference_seq: int,
+            observation: dict, *, instruction: str, task_id: str,
+            rpc_timeout: float = 5., recovery_timeout: float = 60.) -> PolicyStep:
+        """Send native LIBERO tensors unchanged; model-specific transforms stay remote."""
+        if not self.is_vla:
+            raise ValueError("Raw visual observations require the LIBERO VLA IO profile")
+        return self.act(context_id, env_id, episode_id, inference_seq, observation,
+            task_context={"instruction_id": task_id, "instruction_text": instruction,
+                "locale": "en", "context_version": "libero-bddl.v1"},
+            rpc_timeout=rpc_timeout, recovery_timeout=recovery_timeout)
+
+    def _validate_vla_request(self, request: p.ActRequest):
+        names = [tensor.name for tensor in request.observations]
+        if len(names) != len(OBSERVATIONS) or set(names) != set(OBSERVATIONS):
+            raise ValueError("VLA requires exactly the five registered tensors without duplicates")
+        for tensor in request.observations:
+            dtype, shape = OBSERVATIONS[tensor.name]
+            expected, wire = (np.dtype("u1"), p.UINT8) if dtype == "uint8" else (np.dtype("<f4"), p.FLOAT32)
+            if (tensor.dtype != wire or tuple(tensor.shape) != shape
+                    or len(tensor.data) != int(np.prod(shape)) * expected.itemsize
+                    or not np.isfinite(np.frombuffer(tensor.data, dtype=expected)).all()):
+                raise ValueError(f"Invalid VLA wire tensor {tensor.name}")
+        task = request.task_context
+        if (not task.instruction_text.strip() or len(task.instruction_text.encode()) > 65536
+                or not task.instruction_id or not task.context_version):
+            raise ValueError("VLA requires a named, versioned instruction within 65536 bytes")
 
     def act_request(self, request: p.ActRequest, *, rpc_timeout: float = 5., recovery_timeout: float = 60.) -> PolicyStep:
         """Retain exact bytes across timeout/query/replay. The caller owns one env.step."""
         if request.header.scope != self.scope or rpc_timeout <= 0 or recovery_timeout <= 0:
             raise ValueError("Invalid request scope or timeout budget")
+        if request.ByteSize() > MAX_MESSAGE_BYTES or request.inference_seq < 1 or request.control_step + 1 != request.inference_seq:
+            raise ValueError("Invalid request size, sequence or control step")
+        if self.is_vla:
+            self._validate_vla_request(request)
+            if not self._described:
+                self.describe(timeout=rpc_timeout)
         request = p.ActRequest.FromString(request.SerializeToString(deterministic=True))
         deadline, send = time.monotonic() + recovery_timeout, True
         while time.monotonic() < deadline:
@@ -144,8 +228,12 @@ class PolicyClient:
         raise TimeoutError("Inference result is unknown; do not advance physics")
 
     def close_episode(self, context_id: str, env_id: str, episode_id: str, timeout: float = 5.):
-        return self._call("CloseEpisode", p.CloseEpisodeRequest(header=self._header(), context_id=context_id,
+        closed = self._call("CloseEpisode", p.CloseEpisodeRequest(header=self._header(), context_id=context_id,
             episode=p.EpisodeKey(env_id=env_id, episode_id=episode_id)), timeout).closed
+        if closed.context_id != context_id:
+            raise RuntimeError("Policy returned an invalid closed context")
+        self._chunks.pop(context_id, None)
+        return closed
 
     def close(self):
         self.channel.close()

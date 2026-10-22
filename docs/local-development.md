@@ -2,7 +2,7 @@
 
 ## 当前阶段
 
-当前 `0.9.0-local` 在单台开发机提供 React 工作台、FastAPI 管理 API、SQLite 运行/模型记录，以及受控 subprocess 仿真、训练和策略进程。已有真实模型注册、CEM 训练和独立 gRPC 评测链路，详见[模型训练与评测](model-training.md)。Kubernetes、PostgreSQL、生产 OIDC、集群资源配额是后续集群阶段工作，不作为本地启动前置。控制面不导入原生仿真器或加载模型权重，用户不能提交任意代码、命令或 import 路径。
+当前 `0.10.0-dev` 在单台开发机提供 React 工作台、FastAPI 管理 API、SQLite 运行/模型记录，以及受控 subprocess 仿真、训练和策略进程。已有真实模型注册、CEM 训练和独立 gRPC 评测链路，详见[模型训练与评测](model-training.md)。三种公开 VLA 的安装、原生 LIBERO 评测入口和当前验收边界见[公开模型集成](vla-models.md)。Kubernetes、PostgreSQL、生产 OIDC、集群资源配额是后续集群阶段工作，不作为本地启动前置。控制面不导入原生仿真器或加载模型权重，用户不能提交任意代码、命令或 import 路径。
 
 ## 启动与文件
 
@@ -41,7 +41,7 @@ ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7
 
 `embodied_platform_v0_6_1/` 的 `make mock` 只用于历史合同联调，与根目录本地平台不同。两者默认都占8080，不同时启动。SQLite实现可验证本地记录持久化，但不覆盖PostgreSQL并发事务或K8s协调器验收。
 
-本地 API 版本为 `0.9.0-local`、前缀 `/api`，包括 health、benchmarks、system、runs、logs、cancel、settings、models、evaluations 和 training/jobs，完整字段见[服务生成的 OpenAPI](http://127.0.0.1:8080/docs)。训练环境实现 `DescribeShard`、`Reset`、`Step`、`GetCommandResult` 四 RPC；固定检查点评测走独立策略服务。本地 HTTP API 不是 0.6.1 `/v1/projects/{project_id}` 的兼容实现，完整集群资源生命周期、机器人可移植任务及合成数据/导入流水线尚未完成。
+本地 API 版本为 `0.10.0-dev`、前缀 `/api`，包括 health、benchmarks、system、runs、logs、cancel、settings、models、evaluations 和 training/jobs，完整字段见[服务生成的 OpenAPI](http://127.0.0.1:8080/docs)。新增 `GET /api/models/pretrained`、`POST /api/models/pretrained/{key}/validate` 和 `POST /api/models/{id}/cancel-validation`；模型安装完整性不等于已通过前向验证。训练环境实现 `DescribeShard`、`Reset`、`Step`、`GetCommandResult` 四 RPC；固定检查点评测走独立策略服务。本地 HTTP API 不是 0.6.1 `/v1/projects/{project_id}` 的兼容实现，完整集群资源生命周期、机器人可移植任务及合成数据/导入流水线尚未完成。
 
 ## Benchmark、运行时和物理后端
 

@@ -10,3 +10,4 @@ web/dist/
 validation-local/
 MUJOCO_LOG.TXT
 *.tsbuildinfo
+.models/

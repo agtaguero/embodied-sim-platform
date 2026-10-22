@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, ArrowRight, ArrowUpRight, BookOpenCheck, BrainCircuit, CheckCircle2, ChevronRight, CircleHelp, FileCheck2, FileUp, FlaskConical, LoaderCircle, Play, RefreshCw, ShieldCheck, Square, Terminal, Upload, XCircle } from 'lucide-react'
 import { api } from './api'
-import type { CaptureMode, EvaluationProtocol, Model, Run, TrainingConfig, TrainingJob, TrainingReport } from './api'
+import type { Benchmark, CaptureMode, EvaluationProtocol, Model, PretrainedModel, Run, TrainingConfig, TrainingJob, TrainingReport } from './api'
 
 const statusNames: Record<Run['status'], string> = {queued: '排队中', running: '训练中', succeeded: '训练完成', failed: '失败', cancelled: '已取消'}
 const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过'}
@@ -12,8 +12,10 @@ const time = (value?: string) => value && Number.isFinite(new Date(value).getTim
 const active = (job: TrainingJob) => job.status === 'queued' || job.status === 'running'
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
 
-export default function ModelCenter({onCreated, showNotice, refreshToken}: {onCreated: (run: Run) => Promise<void>; showNotice: (text: string, error?: boolean) => void; refreshToken: number}) {
+export default function ModelCenter({onCreated, showNotice, refreshToken, benchmarks}: {onCreated: (run: Run) => Promise<void>; showNotice: (text: string, error?: boolean) => void; refreshToken: number; benchmarks: Benchmark[]}) {
   const [models, setModels] = useState<Model[]>([])
+  const [pretrained, setPretrained] = useState<PretrainedModel[]>([])
+  const [validationBusy, setValidationBusy] = useState('')
   const [protocols, setProtocols] = useState<EvaluationProtocol[]>([])
   const [jobs, setJobs] = useState<TrainingJob[]>([])
   const [modelId, setModelId] = useState('')
@@ -25,6 +27,9 @@ export default function ModelCenter({onCreated, showNotice, refreshToken}: {onCr
   const [captureMode, setCaptureMode] = useState<CaptureMode>('video')
   const [evaluating, setEvaluating] = useState('')
   const [cancelling, setCancelling] = useState('')
+  const [taskId, setTaskId] = useState('')
+  const [initStateIndex, setInitStateIndex] = useState(0)
+  const [episodeCount, setEpisodeCount] = useState(1)
   const detailRef = useRef<HTMLDivElement>(null)
   const trainingRef = useRef<HTMLElement>(null)
 
@@ -36,6 +41,7 @@ export default function ModelCenter({onCreated, showNotice, refreshToken}: {onCr
         api<{items: Model[]; protocols: EvaluationProtocol[]}>('/models', {signal: controller.signal}),
         api<{items: TrainingJob[]}>('/training/jobs', {signal: controller.signal}),
         jobId ? api<TrainingJob>(`/training/jobs/${encodeURIComponent(jobId)}`, {signal: controller.signal}) : Promise.resolve(null),
+        api<{items: PretrainedModel[]}>('/models/pretrained', {signal: controller.signal}),
       ])
       if (disposed) return
       const errors: string[] = []
@@ -51,6 +57,8 @@ export default function ModelCenter({onCreated, showNotice, refreshToken}: {onCr
       } else errors.push(`训练任务：${message(responses[1].reason)}`)
       if (responses[2].status === 'fulfilled') setJobDetail(responses[2].value)
       else errors.push(`任务详情：${message(responses[2].reason)}`)
+      if (responses[3].status === 'fulfilled') setPretrained(responses[3].value.items)
+      else errors.push(`公开模型：${message(responses[3].reason)}`)
       setError(errors.join('；')); setLoading(false)
       timer = window.setTimeout(() => void poll(), 2500)
     }
@@ -61,16 +69,38 @@ export default function ModelCenter({onCreated, showNotice, refreshToken}: {onCr
   const model = models.find(item => item.id === modelId)
   const job = (jobDetail?.id === jobId ? jobDetail : null) || jobs.find(item => item.id === jobId)
   const protocol = protocols.find(item => item.task_id === 'InvertedPendulum-v5')
+  const isVla = model?.model_kind === 'vision_language_action'
+  const liberoTasks = benchmarks.find(item => item.id === 'libero')?.tasks || []
+  const selectedTaskId = liberoTasks.some(item => item.id === taskId) ? taskId : liberoTasks[0]?.id || ''
+  const validVlaCase = !!selectedTaskId && Number.isInteger(initStateIndex) && initStateIndex >= 0 && initStateIndex <= 49 && Number.isInteger(episodeCount) && episodeCount >= 1 && episodeCount <= 10 && initStateIndex + episodeCount <= 50
+  const evaluationAllowed = model?.status === 'READY' && (isVla ? validVlaCase : !!protocol)
   const refresh = () => setRefreshIndex(value => value + 1)
   const selectModel = (id: string) => { setModelId(id); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 80) }
   const startEvaluation = async () => {
-    if (!model || model.status !== 'READY' || evaluating || !protocol) return
+    if (!model || !evaluationAllowed || evaluating) return
     setEvaluating(model.id)
     try {
-      const run = await api<Run>('/evaluations', {method: 'POST', body: JSON.stringify({model_id: model.id, capture_mode: captureMode})})
+      const run = await api<Run>('/evaluations', {method: 'POST', body: JSON.stringify({model_id: model.id, capture_mode: captureMode, ...(isVla ? {task_id: selectedTaskId, init_state_index: initStateIndex, episodes: episodeCount} : {})})})
       await onCreated(run)
     } catch (error) { showNotice(message(error), true) }
     finally { setEvaluating('') }
+  }
+  const validatePretrained = async (item: PretrainedModel) => {
+    if (validationBusy || !['INSTALLED', 'REJECTED'].includes(item.status)) return
+    setValidationBusy(item.key)
+    try {
+      const registeredModel = await api<Model>(`/models/pretrained/${encodeURIComponent(item.key)}/validate`, {method: 'POST'})
+      setModels(previous => [registeredModel, ...previous.filter(m => m.id !== registeredModel.id)])
+      setModelId(registeredModel.id); refresh(); showNotice('已提交真实模型前向验证，完成后才可评测')
+    } catch (error) { showNotice(message(error), true) }
+    finally { setValidationBusy('') }
+  }
+  const cancelValidation = async (id: string) => {
+    if (validationBusy) return
+    setValidationBusy(id)
+    try { await api(`/models/${encodeURIComponent(id)}/cancel-validation`, {method: 'POST'}); refresh(); showNotice('已请求停止模型验证') }
+    catch (error) { showNotice(message(error), true) }
+    finally { setValidationBusy('') }
   }
   const cancelJob = async () => {
     if (!job || !active(job) || cancelling) return
@@ -90,26 +120,46 @@ export default function ModelCenter({onCreated, showNotice, refreshToken}: {onCr
   }
 
   return <div className="model-center">
-    <div className="learning-intro"><span className="learning-icon"><BrainCircuit size={26}/></span><div><div className="learning-eyebrow">REAL CHECKPOINT · REMOTE INFERENCE</div><h2>让学习过程和评测结果连起来</h2><p>在真实 MuJoCo 环境学习连续控制策略，冻结权重，再由独立策略进程完成评测。</p></div><span className="baseline-badge">连续控制基线<span>Linear · tanh / 非 VLA</span></span></div>
-    <div className="learning-steps"><div><span>01</span><strong>训练或导入</strong><small>真实 safetensors 权重</small></div><ChevronRight size={16}/><div><span>02</span><strong>隔离验证</strong><small>SHA256 · 张量 · Golden</small></div><ChevronRight size={16}/><div><span>03</span><strong>固定协议评测</strong><small>独立 gRPC · 录像回放</small></div></div>
+    <div className="learning-intro"><span className="learning-icon"><BrainCircuit size={26}/></span><div><div className="learning-eyebrow">REAL CHECKPOINT · REMOTE INFERENCE</div><h2>公开模型与真实仿真评测</h2><p>固定模型版本和任务初态，由独立策略进程完成推理，在原生环境记录动作与结果。</p></div><span className="baseline-badge">LIBERO-10 · VLA<span>保留 MuJoCo 控制基线</span></span></div>
+    <div className="learning-steps"><div><span>01</span><strong>安装或训练</strong><small>公开模型 · 本地检查点</small></div><ChevronRight size={16}/><div><span>02</span><strong>隔离验证</strong><small>SHA256 · 真实前向</small></div><ChevronRight size={16}/><div><span>03</span><strong>固定协议评测</strong><small>独立 gRPC · 录像回放</small></div></div>
     {error && <div className="alert error" role="alert"><XCircle size={17}/><div><strong>部分模型数据暂时不可用</strong><p>{error}</p></div><button className="text-button" onClick={refresh}>重新读取</button></div>}
+    <PretrainedCatalog items={pretrained} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
     <div className="learning-grid"><div className="learning-main">
       <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>模型中心 <span className="count-badge">{models.length}</span></h2><p>检查点完成受限加载验证后，才可进入评测</p></div><button className="icon-button" aria-label="刷新模型与训练" onClick={refresh}><RefreshCw size={16}/></button></div>
-        {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !models.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>还没有注册模型</strong><p>启动一次真实训练，或上传已有的线性控制检查点。<br/>训练完成后，新权重会自动注册并验证。</p></div> : <div className="model-list">{models.map(item => <button className={`model-row ${item.id === modelId ? 'selected' : ''}`} key={item.id} onClick={() => setModelId(item.id)} aria-pressed={item.id === modelId}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{item.name}</strong><small>{item.algorithm}<i/> {time(item.created_at)}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}
-        {model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{model.name}</h3><code>{model.id}</code></div><span className="model-kind-label">连续控制基线</span></div><div className="model-facts"><div><span>算法</span><strong>{model.algorithm}</strong></div><div><span>任务与动作</span><strong>{model.task_id}</strong><small>4 维状态 → 1 维连续动作</small></div><div><span>检查点格式</span><strong>safetensors</strong><small>W [1, 4] · b [1]</small></div></div><div className="digest-list"><div><span>权重 SHA256</span><code>{model.weights_sha256 || '验证后生成'}</code></div><div><span>清单 SHA256</span><code>{model.manifest_sha256 || '验证后生成'}</code></div></div>
-          {model.status === 'READY' && <div className="model-downloads">{[['weights.safetensors', '下载权重'], ['manifest.json', '模型清单'], ['validation.json', '验证报告']].map(([file, label]) => <a className="button secondary" key={file} href={`/api/models/${encodeURIComponent(model.id)}/artifacts/${file}`} download>{label}</a>)}</div>}
+        {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !models.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>还没有注册模型</strong><p>公开模型安装完成后可启动验证；也可训练或导入连续控制基线。<br/>只有真实前向验证通过的模型才能启动评测。</p></div> : <div className="model-list">{models.map(item => <button className={`model-row ${item.id === modelId ? 'selected' : ''}`} key={item.id} onClick={() => setModelId(item.id)} aria-pressed={item.id === modelId}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{item.name}</strong><small>{item.algorithm}<i/> {time(item.created_at)}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}
+        {model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{model.name}</h3><code>{model.id}</code></div><span className="model-kind-label">{isVla ? '视觉语言动作模型' : '连续控制基线'}</span></div><div className="model-facts"><div><span>算法</span><strong>{model.algorithm}</strong></div><div><span>任务与动作</span><strong>{model.task_id || (isVla ? 'LIBERO-10' : '—')}</strong><small>{isVla ? '双相机 + 状态 + 指令 → 7 维动作序列' : '4 维状态 → 1 维连续动作'}</small></div><div><span>检查点格式</span><strong>{isVla && model.algorithm.includes('pi05') ? 'JAX Orbax / OCDBT' : 'safetensors'}</strong><small>{isVla ? '固定版本 · 全部分片和辅助资源' : 'W [1, 4] · b [1]'}</small></div></div><div className="digest-list"><div><span>权重 SHA256</span><code>{model.weights_sha256 || '验证后生成'}</code></div><div><span>清单 SHA256</span><code>{model.manifest_sha256 || '验证后生成'}</code></div></div>
+          {model.status === 'READY' && <div className="model-downloads">{(isVla ? [['manifest.json', '模型清单'], ['validation.json', '验证报告']] : [['weights.safetensors', '下载权重'], ['manifest.json', '模型清单'], ['validation.json', '验证报告']]).map(([file, label]) => <a className="button secondary" key={file} href={`/api/models/${encodeURIComponent(model.id)}/artifacts/${file}`} download>{label}</a>)}</div>}
           {(model.error || model.validation?.error) && <div className="model-error" role="alert"><XCircle size={16}/><span>{model.error || model.validation?.error}</span></div>}
-          {model.status === 'VALIDATING' && <div className="model-validation-pending"><LoaderCircle size={15} className="spin"/>正在检查摘要、权重张量与真实前向输出…</div>}
+          {model.status === 'VALIDATING' && <div className="model-validation-pending"><LoaderCircle size={15} className="spin"/>正在检查摘要、权重张量与真实前向输出…{isVla && <button className="text-button" disabled={!!validationBusy} onClick={() => void cancelValidation(model.id)}><Square size={12}/>停止验证</button>}</div>}
           {!!model.validation?.golden?.length && <details className="model-evidence"><summary><BookOpenCheck size={14}/>查看 Golden 前向验证 <span>{model.validation.golden.length} 组固定观测</span></summary><div className="table-scroll"><table className="run-table golden-table"><thead><tr><th>固定观测（proprio）</th><th>实际输出（command）</th></tr></thead><tbody>{model.validation.golden.map((sample, i) => <tr key={i}><td className="mono">[{sample.observation.map(value => format(value, 4)).join(', ')}]</td><td className="mono">[{sample.action.map(value => format(value, 6)).join(', ')}]</td></tr>)}</tbody></table></div></details>}
           {(model.validation || model.training) && <details className="model-evidence"><summary><FileCheck2 size={14}/>验证报告与训练来源</summary><pre>{JSON.stringify({validation: model.validation, training: model.training}, null, 2)}</pre></details>}
-          <div className="evaluation-launch"><div className="evaluation-protocol"><span className="protocol-icon"><ShieldCheck size={19}/></span><div><strong>固定留出用例评测</strong><p>{protocol ? `${protocol.episodes} 回合 · 每回合 ${protocol.max_steps} 步 · seeds ${protocol.seed}–${protocol.seed + protocol.episodes - 1}` : '正在等待服务返回已注册评测协议'}</p><small>协议成功：存活至 200 步。平台协议，非官方 success 指标。</small></div></div><div className="evaluation-actions"><label className="field">评测画面<select value={captureMode} onChange={e => setCaptureMode(e.target.value as CaptureMode)}><option value="video">视频录制＋预览</option><option value="preview">仅实时预览</option><option value="none">不采集画面</option></select></label><button className="button primary" disabled={model.status !== 'READY' || !protocol || !!evaluating} onClick={() => void startEvaluation()}>{evaluating ? <LoaderCircle size={15} className="spin"/> : <Play size={15}/>} {evaluating ? '正在提交…' : '启动模型评测'}<ArrowUpRight size={14}/></button></div>{model.status !== 'READY' && <p className="evaluation-blocked">{model.status === 'REJECTED' ? '当前检查点未通过验证，无法提交评测。' : '等待检查点验证通过后，即可评测。'}</p>}</div>
+          <div className="evaluation-launch">
+            <div className="evaluation-protocol"><span className="protocol-icon"><ShieldCheck size={19}/></span><div><strong>{isVla ? 'LIBERO-10 固定初态评测' : '固定留出用例评测'}</strong><p>{isVla ? `${episodeCount} 回合 · 每回合最多 520 步 · seeds 42–${41 + episodeCount}` : protocol ? `${protocol.episodes} 回合 · 每回合 ${protocol.max_steps} 步 · seeds ${protocol.seed}–${protocol.seed + protocol.episodes - 1}` : '正在等待服务返回已注册评测协议'}</p><small>{isVla ? '逐回合使用连续初态编号；10 步张开夹爪预热。成功由原生任务判定，用例结果不代表完整套件成绩。' : '协议成功：存活至 200 步。平台协议，非官方 success 指标。'}</small></div></div>
+            {isVla && <div className="vla-case-fields"><label className="field">LIBERO-10 任务<select value={selectedTaskId} onChange={e => setTaskId(e.target.value)} disabled={!liberoTasks.length}>{!liberoTasks.length && <option value="">等待任务目录</option>}{liberoTasks.map(task => <option key={task.id} value={task.id}>{task.name}</option>)}</select></label><div className="form-row"><label className="field">起始初始状态编号<input type="number" min={0} max={49} step={1} value={initStateIndex} onChange={e => setInitStateIndex(Number(e.target.value))}/></label><label className="field">评测回合数<input type="number" min={1} max={10} step={1} value={episodeCount} onChange={e => setEpisodeCount(Number(e.target.value))}/></label></div></div>}
+            <div className="evaluation-actions"><label className="field">评测画面<select value={captureMode} onChange={e => setCaptureMode(e.target.value as CaptureMode)}><option value="video">视频录制＋预览</option><option value="preview">仅实时预览</option><option value="none">不采集画面</option></select></label><button className="button primary" disabled={!evaluationAllowed || !!evaluating} onClick={() => void startEvaluation()}>{evaluating ? <LoaderCircle size={15} className="spin"/> : <Play size={15}/>} {evaluating ? '正在提交…' : '启动模型评测'}<ArrowUpRight size={14}/></button></div>
+            {model.status !== 'READY' && <p className="evaluation-blocked">{model.status === 'REJECTED' ? '当前检查点未通过验证，无法提交评测。' : '等待检查点验证通过后，即可评测。'}</p>}
+            {isVla && !validVlaCase && <p className="evaluation-blocked">请选择已注册任务、0–49 的起始初态和 1–10 回合；初态编号 + 回合数不得超过 50。</p>}
+          </div>
         </div>}
       </section>
       <section ref={trainingRef} className="section-panel training-monitor"><div className="section-heading"><div><h2><Activity size={18}/>训练运行 <span className="count-badge">{jobs.length}</span></h2><p>训练端通过仿真 RPC 采样，独立更新策略参数</p></div>{jobs.some(active) && <span className="training-live"><span className="live-dot"/> LIVE</span>}</div>
         {!jobs.length ? <div className="learning-empty compact"><Activity size={25}/><strong>等待第一次训练</strong><p>启动后将显示真实日志、迭代回报与生成的模型。</p></div> : <><div className="training-select-row"><label className="field">训练任务<select value={jobId} onChange={e => {setJobId(e.target.value); setJobDetail(null)}}>{jobs.map(item => <option value={item.id} key={item.id}>{item.name || item.id} · {statusNames[item.status]}</option>)}</select></label>{job && <span className={`badge status-${job.status}`}><span className="status-dot"/>{statusNames[job.status]}</span>}</div>{job && <TrainingMonitor key={job.id} job={job} cancelling={cancelling === job.id} onCancel={() => void cancelJob()} onModel={() => job.model_id && selectModel(job.model_id)}/>}</>}
       </section>
-    </div><div className="learning-side"><TrainingForm onCreated={trainingCreated} showNotice={showNotice}/><UploadForm onRegistered={registered} showNotice={showNotice}/><div className="learning-scope"><CircleHelp size={16}/><p>当前算法是从真实环境采样学习的线性连续控制基线。它验证模型链路，不代表 VLA 能力或全部 Benchmark 已完成。</p></div></div></div>
+    </div><div className="learning-side"><TrainingForm onCreated={trainingCreated} showNotice={showNotice}/><UploadForm onRegistered={registered} showNotice={showNotice}/><div className="learning-scope"><CircleHelp size={16}/><p>右侧训练与上传适用于 MuJoCo 线性控制基线。公开 VLA 使用上方固定版本模型及 LIBERO-10 协议，成绩以实际完成的用例为准。</p></div></div></div>
   </div>
+}
+
+function PretrainedCatalog({items, loading, busy, onValidate, onCancel, onSelect}: {items: PretrainedModel[]; loading: boolean; busy: string; onValidate: (item: PretrainedModel) => Promise<void>; onCancel: (id: string) => Promise<void>; onSelect: (id: string) => void}) {
+  const labels: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '真实前向验证中', READY: '可评测', REJECTED: '验证未通过'}
+  const classes: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: 'cancelled', INSTALLED: 'queued', VALIDATING: 'running', READY: 'succeeded', REJECTED: 'failed'}
+  const bytes = (size: number) => `${format(size / 1024 ** 3, 2)} GiB`
+  return <section className="section-panel pretrained-panel"><div className="section-heading"><div><h2><BrainCircuit size={18}/>公开视觉语言动作模型</h2><p>按官方版本安装；真实前向验证通过后开放评测</p></div><span className="count-badge">{items.length} 个模型</span></div>
+    {loading && !items.length ? <div className="learning-empty compact"><LoaderCircle className="spin" size={23}/><strong>正在读取公开模型安装状态…</strong></div> : !items.length ? <div className="learning-empty compact"><strong>公开模型目录暂时不可用</strong><p>等待服务返回目录；没有生成占位模型状态。</p></div> : <div className="pretrained-grid">{items.map(item => {
+      const progress = item.total_bytes && item.total_bytes > 0 ? Math.min(1, Math.max(0, item.installed_bytes / item.total_bytes)) : null
+      const repositoryUrl = /^https:\/\/(huggingface\.co|github\.com)\//.test(item.repository) ? item.repository : /^[\w.-]+\/[\w.-]+$/.test(item.repository) ? `https://huggingface.co/${item.repository}` : undefined
+      return <article key={item.key} className="pretrained-card"><div className="pretrained-card-top"><span className="model-row-icon"><BrainCircuit size={20}/></span><span className={`badge status-${classes[item.status]}`}><span className="status-dot"/>{labels[item.status]}</span></div><h3>{item.name}</h3>{repositoryUrl ? <a href={repositoryUrl} target="_blank" rel="noreferrer" className="pretrained-repository">{item.repository}<ArrowUpRight size={12}/></a> : <span className="pretrained-repository">{item.repository}</span>}<p className="pretrained-access">{item.access_note}</p><div className="pretrained-bytes"><span>已安装文件</span><strong>{bytes(item.installed_bytes)}{item.total_bytes ? ` / ${bytes(item.total_bytes)}` : ''}</strong></div>{progress !== null && <div className="progress-track" role="progressbar" aria-label={`${item.name} 文件安装进度`} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div style={{width: `${progress * 100}%`}}/></div>}{item.error && <div className="model-error" role="alert"><XCircle size={14}/><span>{item.error}</span></div>}<div className="pretrained-actions">{item.status === 'NOT_INSTALLED' ? <span>等待完整权重与依赖安装</span> : item.status === 'VALIDATING' ? <><span><LoaderCircle size={13} className="spin"/>验证中</span>{item.model_id && <button className="text-button" disabled={!!busy} onClick={() => void onCancel(item.model_id!)}><Square size={12}/>停止验证</button>}</> : item.status === 'READY' && item.model_id ? <button className="button secondary" onClick={() => onSelect(item.model_id!)}>查看模型与评测<ArrowRight size={13}/></button> : <button className="button secondary" disabled={!!busy} onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={14} className="spin"/> : <ShieldCheck size={14}/>} {item.status === 'REJECTED' ? '重新验证' : '验证已安装模型'}</button>}</div></article>
+    })}</div>}
+  </section>
 }
 
 function TrainingForm({onCreated, showNotice}: {onCreated: (job: TrainingJob) => void; showNotice: (message: string, error?: boolean) => void}) {

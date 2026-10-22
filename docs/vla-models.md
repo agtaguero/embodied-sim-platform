@@ -1,0 +1,43 @@
+# 公开 VLA 模型集成
+
+当前开发版本 `0.10.0-dev` 增加三套官方模型适配器、独立运行环境安装脚本、异步前向验证和原生 LIBERO 评测。**代码接入不等于模型已经在本机验收**：工作台按实际文件与验证结果显示状态，只有真实权重前向通过后才能评测。当前安装尚在推进，未发布三个模型的本机成功率。
+
+| 模型 | 官方检查点 / 来源 | 推理方式 | 动作预测 / 执行长度 |
+| --- | --- | --- | --- |
+| NVIDIA GR00T N1.7 | [GR00T-N1.7-LIBERO](https://huggingface.co/nvidia/GR00T-N1.7-LIBERO) 的 `libero_10` | PyTorch、safetensors；Cosmos 依赖需用户授权 | 16 / 8 |
+| Physical Intelligence π0.5 | [OpenPI](https://github.com/Physical-Intelligence/openpi) 的官方 `pi05_libero` | JAX、Flax、Orbax/OCDBT | 10 / 5 |
+| OpenVLA-OFT | [openvla-7b-oft-finetuned-libero-10](https://huggingface.co/moojink/openvla-7b-oft-finetuned-libero-10) | PyTorch、官方 Transformers fork、safetensors | 8 / 8 |
+
+上游源码、检查点 revision 和依赖选择记录在 `runtime-specs/policy-*`。这些是面向 LIBERO 的公开模型，不把无任务微调的基础权重标成可用机器人策略。模型的公开论文指标不作为本机结果。
+
+## 安装与使用
+
+先使用 `scripts/setup_libero.sh` 准备独立环境，再分别运行 `scripts/setup_groot17.sh`、`scripts/setup_pi05.sh`、`scripts/setup_oft.sh`。所有环境、源码和权重放在项目 `.runtimes/`、`.models/`，均不进入 Git。安装脚本支持恢复已下载文件并验证内容，实际前向过程使用本地文件，不在线拉取或自动替换模型。
+
+GR00T 所需 [Cosmos-Reason2-2B](https://huggingface.co/nvidia/Cosmos-Reason2-2B) 需要用户在 Hugging Face 取得访问许可并在本机登录。安装器保留默认登录位置，不要求在聊天或接口提交 Token。缺少授权时仅公开文件可继续准备，不宣称 GR00T 可用。
+
+生成真实输入样本：
+
+```bash
+.runtimes/libero/bin/python scripts/create_vla_fixture.py
+```
+
+在工作台“模型与训练”里，完整安装后点击“验证模型”。控制服务异步启动隔离策略进程，核对文件 SHA256、源码、依赖、适配代码和真实观测；实际完成 checkpoint forward 后才发布 `READY`。验证可以取消；重启会明确结束未完成验证。验证和仿真共享串行算力锁，避免多个大模型同时争用本机显存。
+
+`READY` 后选择一个 LIBERO-10 任务、官方初态索引 `0–49`、连续 `1–10` 个案例以及录像模式。初态索引加回合数不能超过 50。环境与模型保持独立进程，原始图像和状态经过 loopback gRPC 传递；模型进程负责各自官方预处理、归一化、夹爪映射和动作序列缓存，环境每次只执行一个已确认动作。重试和查询不会重复消费动作，也不会推进物理。
+
+## 比较协议
+
+`libero10-local-comparison.v1` 固定每例最多 520 控制步、20 Hz、10 步张开夹爪预热；种子从 42 起、初态从所选索引起递增。输入为两个原始 256×256 RGB 相机、末端位置、xyzw 四元数、夹爪关节位置和任务语言。原生 BDDL 成功条件决定成功率；录像来自实际仿真相机。预热不计入动作数、奖励或成绩。
+
+比较时必须使用相同任务、初态列表、种子和协议 SHA。它是平台共同案例协议，**不是各论文完整榜单复现**；例如 GR00T 官方示例的时长设置不同。单个任务的一次运行也不能代表整个 LIBERO-10 成绩。策略错误可作为明确失败案例，身份错误、无法确认的 RPC 结果和基础设施错误不会伪造评分。
+
+注册清单冻结全部推理文件、运行时和验证样本的图像/状态/语言身份。仅元数据匹配不会使未验证权重成为 `READY`；每次策略进程启动仍校验实际文件内容。OFT 的官方辅助 `.pt` 只在受限、现代 PyTorch 转换器中使用 `weights_only=True`，运行时读取转换后的 safetensors。
+
+## 当前验证范围
+
+- 已完成：三适配器预处理实现、原始输入与动作序列的 RPC 契约、注册/取消/评分边界测试、前端状态与评测入口。
+- 已完成：原生 LIBERO 双相机 → 独立测试策略错误端点，收到错误后零次策略步进；五个输入张量逐项 SHA 与固定真实样本一致。这项只验证环境/通信链路，**不是模型推理成绩**。
+- 待完成：完整模型依赖和权重安装、三模型本机真实前向、同案例完整机器人评测及视频验收。GR00T 还取决于 Cosmos 授权。
+
+`scripts/generate_rpc.py` 使用固定 `grpcio-tools==1.62.3` 生成共享通信代码，以兼容官方模型的 protobuf 4.25 和控制面的 protobuf 7；两个原始 `.proto` 及序列化描述符身份均未改变。不要直接使用控制面较新的 protoc 覆盖生成文件，否则会强制旧模型环境升级依赖。

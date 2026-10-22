@@ -1,0 +1,33 @@
+{
+  "runtime_id": "policy-groot17",
+  "purpose": "GR00T N1.7 LIBERO-10 inference only",
+  "source_url": "https://github.com/NVIDIA/Isaac-GR00T.git",
+  "source_revision": "dac54b313160c201c450f97df0fd74ebd379c892",
+  "python": "3.12",
+  "cuda_wheels": "https://download.pytorch.org/whl/cu128",
+  "checkpoint_repo": "nvidia/GR00T-N1.7-LIBERO",
+  "checkpoint_revision": "94a57dda8a41d792233ef415459864719d10691d",
+  "checkpoint_subfolder": "libero_10",
+  "checkpoint_files": [
+    "config.json",
+    "embodiment_id.json",
+    "model-00001-of-00002.safetensors",
+    "model-00002-of-00002.safetensors",
+    "model.safetensors.index.json",
+    "processor_config.json",
+    "statistics.json"
+  ],
+  "tensor_bytes": 6910361856,
+  "gated_dependency": "nvidia/Cosmos-Reason2-2B",
+  "gated_dependency_revision": "9ce19a195e423419c349abfc86fd07178b230561",
+  "gated_dependency_inference_bytes": 4888970298,
+  "license_model_card": "NVIDIA Open Model License Agreement",
+  "license_code": "Apache-2.0",
+  "official_inference_min_vram_gb": 16,
+  "references": [
+    "https://github.com/NVIDIA/Isaac-GR00T",
+    "https://github.com/NVIDIA/Isaac-GR00T/blob/dac54b313160c201c450f97df0fd74ebd379c892/examples/LIBERO/README.md",
+    "https://huggingface.co/nvidia/GR00T-N1.7-LIBERO/tree/94a57dda8a41d792233ef415459864719d10691d/libero_10",
+    "https://huggingface.co/nvidia/Cosmos-Reason2-2B"
+  ]
+}

@@ -1,0 +1,21 @@
+# Inference subset of NVIDIA/Isaac-GR00T dac54b313160c201c450f97df0fd74ebd379c892.
+# Official Linux torch 2.9.0 wheels use CUDA 12.8; setup verifies it explicitly.
+torch==2.9.0
+torchvision==0.24.0
+transformers==4.57.3
+diffusers==0.35.1
+numpy==1.26.4
+albumentations==1.4.18
+opencv-python-headless==4.11.0.86
+pandas==2.2.3
+scipy==1.15.3
+tyro==0.9.17
+einops==0.8.1
+dm-tree
+Pillow
+PyYAML
+accelerate
+huggingface-hub>=0.34,<1
+safetensors>=0.8,<1
+grpcio>=1.62.3,<2
+protobuf>=4.25.3,<5

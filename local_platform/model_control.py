@@ -151,7 +151,7 @@ def validate_training_artifacts(job, report, weights, folder):
 
 
 class ModelControl:
-    def __init__(self, directory: Path, terminate):
+    def __init__(self, directory: Path, terminate, compute_lock=None):
         self.directory, self.terminate = directory, terminate
         self.lock = threading.RLock()
         self.db = sqlite3.connect(directory / "models.sqlite3", check_same_thread=False)
@@ -163,6 +163,8 @@ class ModelControl:
         self.stop = threading.Event()
         self.processes = {}
         self.thread = None
+        from .vla.control import PretrainedControl
+        self.pretrained = PretrainedControl(self, compute_lock or threading.Lock())
 
     def _save(self, table, item):
         assert table in {"models", "training_jobs"}
@@ -233,7 +235,7 @@ class ModelControl:
                     return model
             return self._save("models", model)
 
-    def evaluation_binding(self, identifier):
+    def evaluation_binding(self, identifier, task_id=None, init_state_index=0, episodes=1):
         model = self.model(identifier)
         if model["status"] != "READY":
             raise HTTPException(409, "仅 READY 模型可创建评测")
@@ -241,26 +243,52 @@ class ModelControl:
         manifest = bounded_json(folder / "manifest.json", 65536)
         if digest(manifest) != model["manifest_sha256"]:
             raise HTTPException(409, "已注册模型 manifest 被更改，请重新注册")
+        from .vla.control import evaluation_protocol, runtime_identity
+        try:
+            protocol = evaluation_protocol(model, task_id, init_state_index, episodes)
+            runtime = runtime_identity(model["algorithm"]) if model.get("model_kind") == "vision_language_action" else policy_runtime_identity()
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        if model.get("model_kind") == "vision_language_action" and runtime != manifest.get("runtime"):
+            raise HTTPException(409, "模型验证后代码或运行环境已改变，请重新验证")
+        if model.get("model_kind") == "vision_language_action":
+            from .vla.artifacts import validate_installation
+            from .vla.catalog import paths
+            try:
+                installed, weights = validate_installation(paths(model["algorithm"])["checkpoint_dir"], model["algorithm"])
+                if weights != manifest["weights_sha256"] or digest(installed) != manifest["installation_sha256"]:
+                    raise ValueError("模型安装清单与注册身份不一致")
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise HTTPException(409, "模型文件缺失或已改变，请重新验证：" + str(exc)) from exc
         return {"model_id": identifier, "model_manifest_sha256": model["manifest_sha256"],
-                "weights_sha256": model["weights_sha256"], "protocol": PROTOCOL,
-                "protocol_sha256": digest(PROTOCOL), "runtime": policy_runtime_identity()}
+                "weights_sha256": model["weights_sha256"], "protocol": protocol,
+                "protocol_sha256": digest(protocol), "runtime": runtime}
 
     def policy_config(self, run):
         fixed = run["execution_binding"]["policy"]
-        if policy_runtime_identity() != fixed["runtime"]:
-            raise RuntimeError("冻结策略运行时或代码已改变，请重新创建评测")
         model = self.model(fixed["model_id"])
+        from .vla.control import runtime_identity
+        vla = model.get("model_kind") == "vision_language_action"
+        runtime = runtime_identity(model["algorithm"]) if vla else policy_runtime_identity()
+        if runtime != fixed["runtime"]:
+            raise RuntimeError("冻结策略运行时或代码已改变，请重新创建评测")
         if model["status"] != "READY" or model["manifest_sha256"] != fixed["model_manifest_sha256"]:
             raise RuntimeError("冻结模型身份不可用")
         folder = self.directory / "models" / model["id"]
-        return {"weights_path": str(folder / "weights.safetensors"), "manifest_path": str(folder / "manifest.json"),
+        config = {"weights_path": str(folder / "weights.safetensors"), "manifest_path": str(folder / "manifest.json"),
                 "scope": {"project_id": "local-default", "run_id": run["id"], "attempt_id": "attempt-1",
                           "shard_id": "shard-0", "policy_epoch": run["_policy_epoch"]},
                 "binding": {"model_id": model["id"], "model_manifest_sha256": model["manifest_sha256"],
-                            "policy_runtime_release_id": "local-numpy-policy.v1", "policy_adapter_release_id": "linear-tanh.v1",
-                            "io_profile_id": PROTOCOL["io_profile_id"], "execution_profile_id": PROTOCOL["id"]},
-                "token": secrets.token_urlsafe(32), "max_contexts": 1, "max_episode_commands": 200,
-                "max_prediction_compute_ms": 1000, "rpc_wait_timeout_ms": 5000, "recovery_deadline_ms": 60000}
+                            "policy_runtime_release_id": "local-vla-policy.v1" if vla else "local-numpy-policy.v1",
+                            "policy_adapter_release_id": model["algorithm"] if vla else "linear-tanh.v1",
+                            "io_profile_id": fixed["protocol"]["io_profile_id"], "execution_profile_id": fixed["protocol"]["id"]},
+                "token": secrets.token_urlsafe(32), "max_contexts": 1, "max_episode_commands": fixed["protocol"]["max_steps"],
+                "max_prediction_compute_ms": 300000 if vla else 1000, "rpc_wait_timeout_ms": 5000,
+                "recovery_deadline_ms": 600000 if vla else 60000}
+        if vla:
+            config["vla_key"] = model["algorithm"]
+            config["startup_timeout_seconds"] = 1800
+        return config
 
     def start(self):
         for job in self.list("training_jobs"):
@@ -273,9 +301,11 @@ class ModelControl:
                 self._save("models", model)
         self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-training")
         self.thread.start()
+        self.pretrained.start()
 
     def close(self):
         self.stop.set()
+        self.pretrained.close()
         with self.lock:
             active = list(self.processes.items())
         for identifier, process in active:

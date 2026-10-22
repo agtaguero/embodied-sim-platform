@@ -340,8 +340,13 @@ def main():
         if evaluation:
             if not args.policy_config:
                 raise ValueError("Model evaluation requires an isolated remote policy process")
-            from local_platform.runners.evaluation import run
-            episodes, trajectory, versions, details = run(spec, emit, record, json.loads(args.policy_config.read_text()), media)
+            if spec["benchmark"] == "libero":
+                from local_platform.runners.libero_evaluation import run
+                episodes, trajectory, versions, details = run(spec, emit, record, json.loads(args.policy_config.read_text()), media,
+                                                              output_dir=args.output_dir)
+            else:
+                from local_platform.runners.evaluation import run
+                episodes, trajectory, versions, details = run(spec, emit, record, json.loads(args.policy_config.read_text()), media)
         elif spec["benchmark"] in ("classic-control", "mujoco"):
             expected = "cpu" if spec["benchmark"] == "classic-control" else "mujoco"
             if spec["backend"] != expected:

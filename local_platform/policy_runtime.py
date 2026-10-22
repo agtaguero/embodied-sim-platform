@@ -47,6 +47,10 @@ class Episode:
     language: tuple | None = None
     closed: bool = False
     failed: bool = False
+    adapter_initialized: bool = False
+    chunk: object | None = None
+    chunk_offset: int = 0
+    chunk_id: str = ""
 
 
 def _fingerprint(request):
@@ -72,18 +76,28 @@ class PolicyCore:
         self.budgets = {}
         for name, default, maximum in (
             ("max_contexts", 8, 128), ("max_episodes", 10000, 100000),
-            ("max_episode_commands", 100000, 100000), ("max_prediction_compute_ms", 1000, 60000),
+            ("max_episode_commands", 100000, 100000), ("max_prediction_compute_ms", 1000, 300000),
             ("rpc_wait_timeout_ms", 5000, 60000), ("recovery_deadline_ms", 60000, 600000),
-            ("startup_timeout_seconds", 60, 600),
+            ("startup_timeout_seconds", 60, 1800),
         ):
             value = config.get(name, default)
             if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
                 raise ValueError(f"Invalid {name}")
             self.budgets[name] = value
-        self.adapter = LinearTanhPolicy(config["weights_path"], config["manifest_path"])
+        self.is_vla = bool(config.get("vla_key"))
+        if self.is_vla:
+            from .vla.policy import VLAPolicy
+            if self.budgets["max_contexts"] != 1:
+                raise ValueError("This VLA release supports exactly one active context per model process")
+            self.adapter = VLAPolicy(config)
+        else:
+            self.adapter = LinearTanhPolicy(config["weights_path"], config["manifest_path"])
+        self.action_dim = getattr(self.adapter, "action_dim", 1)
+        self.prediction_horizon = getattr(self.adapter, "prediction_horizon", 1)
+        self.execution_horizon = getattr(self.adapter, "execution_horizon", 1)
         if (self.binding.model_id != self.adapter.manifest["id"]
                 or self.binding.model_manifest_sha256 != self.adapter.manifest_sha256
-                or self.binding.io_profile_id != IO_PROFILE):
+                or self.binding.io_profile_id != getattr(self.adapter, "io_profile", IO_PROFILE)):
             raise ValueError("Frozen model/manifest/IO binding does not match loaded artifacts")
         # Fixed independent warmup only; no evaluation cases or hidden state.
         self.validation = self.adapter.validation_report()
@@ -109,7 +123,7 @@ class PolicyCore:
         self.check(request)
         return p.DescribeResponse(descriptor=p.Descriptor(protocol_version="1.0.0", scope=self.scope,
             binding=self.binding, max_contexts=self.budgets["max_contexts"], max_request_bytes=MAX_MESSAGE_BYTES,
-            max_response_bytes=MAX_MESSAGE_BYTES, prediction_horizon=1, execution_horizon=1,
+            max_response_bytes=MAX_MESSAGE_BYTES, prediction_horizon=self.prediction_horizon, execution_horizon=self.execution_horizon,
             action_space="ENVIRONMENT_COMMAND"))
 
     def open(self, request):
@@ -161,20 +175,40 @@ class PolicyCore:
                 raise Rejected("OUT_OF_ORDER", "Expected next sequence and control_step=sequence-1")
             if seq > self.budgets["max_episode_commands"]:
                 raise Rejected("COMMAND_BUDGET", "Episode command budget exhausted", recovery="ABORT_EPISODE")
-            if names != ["proprio"]:
-                raise Rejected("INVALID_TENSOR", "Only registered proprio observations are permitted")
-            tensor = request.observations[0]
-            if tensor.dtype != p.FLOAT32 or list(tensor.shape) != [4] or len(tensor.data) != 16:
-                raise Rejected("INVALID_TENSOR", "proprio requires FLOAT32 shape [4] and 16 bytes")
-            observation = np.frombuffer(tensor.data, dtype="<f4").copy()
-            if not np.isfinite(observation).all():
-                raise Rejected("INVALID_TENSOR", "Non-finite observations are forbidden")
+            if self.is_vla:
+                specifications = self.adapter.observation_specs
+                if set(names) != set(specifications):
+                    raise Rejected("INVALID_TENSOR", "VLA requires exactly the registered native image and state tensors")
+                observation = {}
+                for tensor in request.observations:
+                    dtype, shape = specifications[tensor.name]
+                    numpy_dtype, wire_dtype = ("u1", p.UINT8) if dtype == "uint8" else ("<f4", p.FLOAT32)
+                    size = int(np.prod(shape)) * np.dtype(numpy_dtype).itemsize
+                    if tensor.dtype != wire_dtype or tuple(tensor.shape) != shape or len(tensor.data) != size:
+                        raise Rejected("INVALID_TENSOR", f"Invalid shape, dtype or byte count for {tensor.name}")
+                    value = np.frombuffer(tensor.data, dtype=numpy_dtype).reshape(shape).copy()
+                    if not np.isfinite(value).all():
+                        raise Rejected("INVALID_TENSOR", "Non-finite state observations are forbidden")
+                    observation[tensor.name] = value
+            else:
+                if names != ["proprio"]:
+                    raise Rejected("INVALID_TENSOR", "Only registered proprio observations are permitted")
+                tensor = request.observations[0]
+                if tensor.dtype != p.FLOAT32 or list(tensor.shape) != [4] or len(tensor.data) != 16:
+                    raise Rejected("INVALID_TENSOR", "proprio requires FLOAT32 shape [4] and 16 bytes")
+                observation = np.frombuffer(tensor.data, dtype="<f4").copy()
+                if not np.isfinite(observation).all():
+                    raise Rejected("INVALID_TENSOR", "Non-finite observations are forbidden")
             task = request.task_context
             language = (task.instruction_id, task.instruction_text, task.locale, task.context_version)
             if episode.language and language[:3] != episode.language[:3] and language[3] == episode.language[3]:
                 raise Rejected("LANGUAGE_VERSION_CONFLICT", "Changed task text requires a new context version")
             if len(task.instruction_text.encode()) > 65536:
                 raise Rejected("INVALID_CONTEXT", "Task text exceeds registered limit")
+            if self.is_vla and (not task.instruction_text.strip() or not task.instruction_id or not task.context_version):
+                raise Rejected("INVALID_CONTEXT", "VLA requires a named, versioned task instruction")
+            if self.is_vla and episode.language is not None and language != episode.language:
+                raise Rejected("LANGUAGE_VERSION_CONFLICT", "This fixed VLA case cannot change language mid-episode")
             episode.language = language
             episode.ledger[seq] = digest
             episode.next_seq += 1
@@ -185,15 +219,29 @@ class PolicyCore:
         # or this cached completion and never execute another forward pass.
         started = time.monotonic_ns()
         try:
-            value = self.adapter.predict(observation)
+            if self.is_vla:
+                if not episode.adapter_initialized:
+                    self.adapter.reset(episode.seed)
+                    episode.adapter_initialized = True
+                if episode.chunk is None or episode.chunk_offset >= self.execution_horizon:
+                    episode.chunk = self.adapter.predict_chunk(observation, task.instruction_text)
+                    episode.chunk_offset = 0
+                    episode.chunk_id = f"{episode.context_id}:{seq}"
+                offset = episode.chunk_offset
+                value = episode.chunk[offset].copy()
+                episode.chunk_offset += 1
+                chunk_id = episode.chunk_id
+            else:
+                value = self.adapter.predict(observation)
+                chunk_id, offset = f"{episode.context_id}:{seq}", 0
             compute_ns = time.monotonic_ns() - started
             if compute_ns > self.budgets["max_prediction_compute_ms"] * 1_000_000:
                 raise TimeoutError("Completed prediction exceeded its compute budget")
             response = p.ActResponse(action=p.Action(context_id=episode.context_id, episode=request.episode,
                 inference_seq=seq, control_step=request.control_step,
-                environment_action=p.Tensor(name="command", dtype=p.FLOAT32, shape=[1], data=value.tobytes()),
+                environment_action=p.Tensor(name="command", dtype=p.FLOAT32, shape=[self.action_dim], data=value.tobytes()),
                 binding=self.binding, payload_sha256=digest, next_inference_seq=seq + 1,
-                chunk_id=f"{episode.context_id}:{seq}", chunk_offset=0, prediction_compute_ns=compute_ns))
+                chunk_id=chunk_id, chunk_offset=offset, prediction_compute_ns=compute_ns))
         except Exception as exc:
             compute_ns = time.monotonic_ns() - started
             response = p.ActResponse(error=p.Error(code="POLICY_ERROR", detail=str(exc),
@@ -238,6 +286,7 @@ class PolicyCore:
             episode.ledger.clear()
             episode.cached = None
             episode.language = None
+            episode.chunk = None
             return p.CloseEpisodeResponse(closed=p.Closed(context_id=episode.context_id, already_closed=already_closed))
 
 
@@ -285,6 +334,8 @@ def main():
     started = time.monotonic()
     config = json.loads(Path(args.config).read_text())
     core = PolicyCore(config)
+    if len(json.dumps(core.validation, allow_nan=False).encode("utf-8")) >= 1024 * 1024:
+        raise ValueError("Policy validation evidence exceeds the 1 MiB ready-file budget")
     if time.monotonic() - started > core.budgets["startup_timeout_seconds"]:
         raise TimeoutError("Policy loading and warmup exceeded startup budget")
     server = grpc.server(ThreadPoolExecutor(max_workers=16), options=[
@@ -299,8 +350,9 @@ def main():
         signal.signal(sig, lambda *_: stopped.set())
     server.start()
     ready = {"endpoint": f"127.0.0.1:{port}", "pid": os.getpid(), "manifest_sha256": core.adapter.manifest_sha256,
-        "weights_sha256": core.adapter.weights_sha256, "model_kind": "continuous_control_baseline",
-        "protocol_version": "1.0.0", "budgets": core.budgets, "startup_seconds": time.monotonic() - started}
+        "weights_sha256": core.adapter.weights_sha256, "model_kind": getattr(core.adapter, "model_kind", "continuous_control_baseline"),
+        "protocol_version": "1.0.0", "budgets": core.budgets, "startup_seconds": time.monotonic() - started,
+        "validation": core.validation}
     path = Path(args.ready_file)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")

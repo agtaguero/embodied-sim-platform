@@ -14,7 +14,7 @@ from .runners.libero import TASKS as LIBERO_TASKS
 from .runners.isaaclab import TASKS as ISAACLAB_TASKS
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("numpy", "gymnasium", "mujoco", "robosuite", "libero", "bddl", "gym", "mani-skill", "sapien", "isaacsim", "newton", "warp-lang", "torch", "isaaclab", "isaaclab-tasks", "isaaclab-newton", "isaaclab-physx")
+PACKAGES = ("numpy", "gymnasium", "mujoco", "robosuite", "libero", "bddl", "gym", "mani-skill", "sapien", "isaacsim", "newton", "warp-lang", "torch", "isaaclab", "isaaclab-tasks", "isaaclab-newton", "isaaclab-physx", "grpcio", "protobuf")
 TASKS = {
     "classic-control": [("CartPole-v1", "CartPole"), ("Pendulum-v1", "Pendulum"), ("MountainCarContinuous-v0", "Mountain Car Continuous")],
     "mujoco": [("HalfCheetah-v5", "Half Cheetah"), ("Ant-v5", "Ant"), ("Hopper-v5", "Hopper"), ("Walker2d-v5", "Walker 2D"), ("Reacher-v5", "Reacher"), ("InvertedPendulum-v5", "Inverted Pendulum")],

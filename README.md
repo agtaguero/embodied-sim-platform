@@ -1,6 +1,6 @@
 # 具身仿真平台 · 本地开发
 
-本项目是本地运行的具身仿真工作台：React 前端、FastAPI 服务、SQLite 持久化和独立仿真子进程。`0.9.0-local` 已接入真实模型注册、外部 CEM 训练和独立 gRPC 策略评测，同时保留多 benchmark 环境检查、原生画面预览和逐回合录像。
+本项目是本地运行的具身仿真工作台：React 前端、FastAPI 服务、SQLite 持久化和独立仿真子进程。已完成的 `v0.9.0-local` 包含真实模型注册、CEM 训练、独立 gRPC 评测、多 benchmark、原生预览和逐回合录像。当前开发版本为 `0.10.0-dev`，继续接入三种公开 VLA；安装和验收状态见[公开模型集成](docs/vla-models.md)。
 
 ## 启动
 
@@ -33,7 +33,7 @@
 
 [主设计](embodied_platform_v0_6_1/docs/engineering_design.md) 的“00.1 本地开发阶段决定”定义当前实现范围。`embodied_platform_v0_6_1/` 保留机器契约、历史 CPU Mock、数据库参考和集群发布门；本地开发不要求先部署 Kubernetes 或 PostgreSQL。
 
-本地服务版本为 `0.9.0-local`，接口前缀 `/api`，可查看[本地 API 文档](http://127.0.0.1:8080/docs)。本地注册与训练使用持久化控制面、真实四 RPC 训练环境和独立策略 RPC；这不等于完整实现 0.6.1 的项目管理、发布资源和集群协议。
+本地服务版本为 `0.10.0-dev`，接口前缀 `/api`，可查看[本地 API 文档](http://127.0.0.1:8080/docs)。本地注册与训练使用持久化控制面、真实四 RPC 训练环境和独立策略 RPC；这不等于完整实现 0.6.1 的项目管理、发布资源和集群协议。
 
 模型链路实测摘要见 [validation-models.json](docs/validation-models.json)，原生参考对照见 [validation-model-reference.json](docs/validation-model-reference.json)。2026-10-22 在宿主环境执行 `.venv/bin/python -m pytest -q tests_local`：**137 passed**，覆盖取消、身份冻结、权重来源、正式评分验收和原生训练。原始 HTTP 证据与后续边界修复测试分别记录，不把历史结果改写为新运行。
 

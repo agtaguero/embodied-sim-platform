@@ -68,6 +68,9 @@ class EvaluationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model_id: str = Field(min_length=1, max_length=100)
     capture_mode: Literal["none", "preview", "video"] = "video"
+    task_id: str | None = Field(default=None, max_length=200)
+    init_state_index: int = Field(default=0, ge=0, le=49)
+    episodes: int = Field(default=1, ge=1, le=10)
 
 
 class TrainingCreate(BaseModel):
@@ -228,6 +231,11 @@ def validate_worker_result(result: dict, spec: dict, binding: dict) -> None:
 
 def validate_evaluation_score(result: dict, spec: dict, binding: dict) -> None:
     """Accept only a complete, internally consistent fixed-protocol case set."""
+    if spec["benchmark_id"] == "libero":
+        from .vla.scoring import validate_cases
+        validate_cases(result, spec, binding)
+        validate_score_summary(result)
+        return
     frozen = binding["policy"]
     provenance = result["provenance"]
     if frozen.get("protocol") != PROTOCOL or frozen.get("protocol_sha256") != digest(PROTOCOL):
@@ -266,6 +274,10 @@ def validate_evaluation_score(result: dict, spec: dict, binding: dict) -> None:
             raise RuntimeError("评测回合的结果标签、成功条件、步数或奖励相互矛盾")
     if provenance.get("policy_error_cases") != policy_errors:
         raise RuntimeError("策略错误案例计数不一致")
+    validate_score_summary(result)
+
+
+def validate_score_summary(result):
     episodes = result["episodes"]
     expected = {"episodes": len(episodes), "completed_episodes": len(episodes),
                 "mean_reward": sum(e["reward"] for e in episodes) / len(episodes),
@@ -387,7 +399,8 @@ class Manager:
         self.cache_lock = threading.RLock()
         self.cached: tuple[float, list, dict] | None = None
         self.thread: threading.Thread | None = None
-        self.models = ModelControl(directory, self.terminate)
+        self.compute_lock = threading.Lock()
+        self.models = ModelControl(directory, self.terminate, self.compute_lock)
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -458,7 +471,13 @@ class Manager:
             raise HTTPException(409, backend.get("reason") or "该运行时尚未就绪")
         evaluation = spec.purpose == "model_evaluation"
         if evaluation:
-            expected = {key: PROTOCOL[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}
+            if not spec.model_id:
+                raise HTTPException(422, "模型评测需要已注册模型")
+            policy_binding = self.models.evaluation_binding(spec.model_id, spec.task_id, spec.init_state_index, spec.episodes)
+            protocol = policy_binding["protocol"]
+            expected = {key: protocol[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}
+            if "init_state_index" in protocol:
+                expected["init_state_index"] = protocol["init_state_index"]
             if any(getattr(spec, key) != value for key, value in expected.items()) or spec.policy_id != "registered_model" or not spec.model_id:
                 raise HTTPException(422, "模型评测必须使用固定案例、种子、时长与注册模型")
         elif spec.model_id is not None:
@@ -469,7 +488,7 @@ class Manager:
             raise HTTPException(422, "幂等键长度应为 1–128")
         binding = freeze_execution_binding(spec.model_dump(), backend)
         if evaluation:
-            binding["policy"] = self.models.evaluation_binding(spec.model_id)
+            binding["policy"] = policy_binding
         run, created = self.store.create(spec.model_dump(), self.config(), key, binding)
         if created:
             self.store.log(run["id"], "运行已入队。单工作进程依次执行，配置及随机种子已冻结。")
@@ -525,7 +544,7 @@ class Manager:
                 self.policy_processes[run_id] = process
             try:
                 self.store.log(run_id, "加载已冻结的真实检查点，等待独立策略进程就绪。")
-                deadline = time.monotonic() + 30
+                deadline = time.monotonic() + (1800 if "vla_key" in config else 30)
                 while not ready.exists():
                     if process.poll() is not None:
                         raise RuntimeError("策略进程启动失败：" + (output / "policy.log").read_text()[-2000:])
@@ -539,6 +558,7 @@ class Manager:
                     raise RuntimeError("就绪策略进程的模型身份不一致")
                 client_config = {key: config[key] for key in ("scope", "binding", "token")}
                 client_config.update(endpoint=identity["endpoint"], model_identity=run["execution_binding"]["policy"])
+                client_config["validation"] = identity.get("validation")
                 path = output / "policy-client-private.json"
                 atomic_json(path, client_config)
                 yield path
@@ -548,8 +568,15 @@ class Manager:
                     self.policy_processes.pop(run_id, None)
 
     def execute(self, run_id: str):
-        with self.policy_session(run_id) as policy_config:
-            self.execute_environment(run_id, policy_config)
+        # Native renderers and multi-GB VLA validation share the local GPU budget.
+        while not self.stop.is_set() and self.store.get(run_id)["status"] == "queued":
+            if self.compute_lock.acquire(timeout=.25):
+                try:
+                    with self.policy_session(run_id) as policy_config:
+                        self.execute_environment(run_id, policy_config)
+                finally:
+                    self.compute_lock.release()
+                return
 
     def execute_environment(self, run_id: str, policy_config=None):
         run = self.store.get(run_id, private=True)
@@ -661,7 +688,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         yield
         manager.close()
 
-    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.9.0-local", lifespan=lifespan)
+    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.10.0-dev", lifespan=lifespan)
     app.state.manager = manager
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
 
@@ -679,7 +706,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "0.9.0-local", "mode": "local", "data_dir": str(manager.directory)}
+        return {"status": "ok", "version": "0.10.0-dev", "mode": "local", "data_dir": str(manager.directory)}
 
     @app.get("/api/overview")
     def overview():
@@ -714,6 +741,18 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             raise HTTPException(422, "权重不是有效的 Base64 文件内容") from exc
         return manager.models.register(spec.name, weights)
 
+    @app.get("/api/models/pretrained")
+    def pretrained_models():
+        return {"items": manager.models.pretrained.catalog()}
+
+    @app.post("/api/models/pretrained/{key}/validate", status_code=202)
+    def validate_pretrained_model(key: str):
+        return manager.models.pretrained.submit(key)
+
+    @app.post("/api/models/{model_id}/cancel-validation")
+    def cancel_model_validation(model_id: str):
+        return manager.models.pretrained.cancel(model_id)
+
     @app.get("/api/models/{model_id}")
     def model(model_id: str):
         return manager.models.model(model_id)
@@ -721,6 +760,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.get("/api/models/{model_id}/artifacts/{name}")
     def model_artifact(model_id: str, name: str):
         registered = manager.models.model(model_id)
+        if registered.get("model_kind") == "vision_language_action" and name == "weights.safetensors":
+            raise HTTPException(404, "此模型使用多文件检查点，请查看 manifest")
         if registered["status"] != "READY" or name not in {"weights.safetensors", "manifest.json", "validation.json"}:
             raise HTTPException(404, "已验证模型产物不存在")
         folder = manager.directory / "models" / model_id
@@ -741,7 +782,14 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.post("/api/evaluations", status_code=202)
     def evaluate(spec: EvaluationCreate, idempotency_key: str | None = Header(default=None)):
-        values = {key: PROTOCOL[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}
+        from .vla.control import evaluation_protocol
+        try:
+            protocol = evaluation_protocol(manager.models.model(spec.model_id), spec.task_id, spec.init_state_index, spec.episodes)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        values = {key: protocol[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}
+        if "init_state_index" in protocol:
+            values.update(init_state_index=protocol["init_state_index"], max_wall_seconds=7200)
         return manager.submit(RunCreate(**values, model_id=spec.model_id, policy_id="registered_model", purpose="model_evaluation", capture_mode=spec.capture_mode), idempotency_key)
 
     @app.get("/api/training/jobs")
