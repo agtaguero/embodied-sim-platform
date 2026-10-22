@@ -13,6 +13,8 @@
 
 打开 [本地工作台](http://127.0.0.1:8080)。平台工具环境使用根目录 `.venv`；SQLite、日志和结果保存在 `.local-data/`，服务重启后保留。安装和运行说明见 [本地开发说明](docs/local-development.md)。原生仿真器使用独立环境，不把其依赖混装进控制面环境。
 
+本次真实执行和浏览器联调证据见 [本地验收记录](docs/validation-local.md)。
+
 当前本地目录包括 Classic Control、MuJoCo Locomotion、robosuite、ManiSkill 和 Physics Lab；LIBERO保留明确标识的待接入入口。ManiSkill的PickCube/PushCube已在独立环境完成真实SAPIEN CPU状态模式检查，不包含图像渲染验收。工作台根据实际依赖与适配状态决定可运行项。当前执行用途是环境检查，正式模型评分属于后续L4验收。
 
 ## 运行边界

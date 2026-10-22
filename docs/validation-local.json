@@ -1,0 +1,736 @@
+{
+  "date": "2026-10-22",
+  "scope": "Real local HTTP and native environment smoke tests with frozen execution binding and strict provenance; not model benchmark scores.",
+  "host": {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "memory_mb": 24564,
+    "driver": "595.99.02"
+  },
+  "backend_tests": {
+    "passed": 32,
+    "command": ".venv/bin/python -m pytest tests_local -q"
+  },
+  "http_checks": [
+    {
+      "run_id": "394f3c8f34e94641",
+      "request": {
+        "benchmark_id": "classic-control",
+        "task_id": "CartPole-v1",
+        "backend_id": "cpu",
+        "policy_id": "controller",
+        "episodes": 2,
+        "max_steps": 200,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "execution_binding": {
+        "runtime_id": "local",
+        "python": "/home/byd/Projects/sim-platform/.venv/bin/python",
+        "python_version": "3.10.12",
+        "versions": {
+          "numpy": "2.2.6",
+          "gymnasium": "1.4.0",
+          "mujoco": "3.16.0"
+        }
+      },
+      "summary": {
+        "episodes": 2,
+        "completed_episodes": 2,
+        "mean_reward": 200.0,
+        "mean_steps": 200.0,
+        "total_steps": 400,
+        "success_rate": null,
+        "duration_seconds": 0.04265880584716797
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_provenance_matches": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true
+      }
+    },
+    {
+      "run_id": "522c978f9c0d4c80",
+      "request": {
+        "benchmark_id": "mujoco",
+        "task_id": "HalfCheetah-v5",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 2,
+        "max_steps": 100,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "execution_binding": {
+        "runtime_id": "local",
+        "python": "/home/byd/Projects/sim-platform/.venv/bin/python",
+        "python_version": "3.10.12",
+        "versions": {
+          "numpy": "2.2.6",
+          "gymnasium": "1.4.0",
+          "mujoco": "3.16.0"
+        }
+      },
+      "summary": {
+        "episodes": 2,
+        "completed_episodes": 2,
+        "mean_reward": -35.363459679744096,
+        "mean_steps": 100.0,
+        "total_steps": 200,
+        "success_rate": null,
+        "duration_seconds": 0.0999751091003418
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_provenance_matches": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true
+      }
+    },
+    {
+      "run_id": "44e91f7a34a94450",
+      "request": {
+        "benchmark_id": "robosuite",
+        "task_id": "Lift",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 30,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "execution_binding": {
+        "runtime_id": "robosuite",
+        "python": "/home/byd/miniconda3/envs/robocasa/bin/python",
+        "python_version": "3.11.15",
+        "versions": {
+          "numpy": "2.2.5",
+          "gymnasium": "0.29.1",
+          "mujoco": "3.3.1",
+          "robosuite": "1.5.2",
+          "torch": "2.7.1"
+        }
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.0,
+        "mean_steps": 30.0,
+        "total_steps": 30,
+        "success_rate": 0.0,
+        "duration_seconds": 3.896811008453369
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_provenance_matches": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true
+      }
+    },
+    {
+      "run_id": "85a7581c00fd46f0",
+      "request": {
+        "benchmark_id": "physics-lab",
+        "task_id": "cube-drop",
+        "backend_id": "mujoco",
+        "policy_id": "passive",
+        "episodes": 2,
+        "max_steps": 200,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "execution_binding": {
+        "runtime_id": "local",
+        "python": "/home/byd/Projects/sim-platform/.venv/bin/python",
+        "python_version": "3.10.12",
+        "versions": {
+          "numpy": "2.2.6",
+          "gymnasium": "1.4.0",
+          "mujoco": "3.16.0"
+        }
+      },
+      "summary": {
+        "episodes": 2,
+        "completed_episodes": 2,
+        "mean_reward": 0.0,
+        "mean_steps": 200.0,
+        "total_steps": 400,
+        "success_rate": 1.0,
+        "duration_seconds": 0.06374907493591309
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_provenance_matches": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true
+      }
+    },
+    {
+      "run_id": "c584ae44335042dd",
+      "request": {
+        "benchmark_id": "maniskill",
+        "task_id": "PickCube-v1",
+        "backend_id": "sapien",
+        "policy_id": "random",
+        "episodes": 2,
+        "max_steps": 20,
+        "seed": 42
+      },
+      "status": "succeeded",
+      "execution_binding": {
+        "runtime_id": "maniskill",
+        "python": "/home/byd/Projects/sim-platform/.runtimes/maniskill/bin/python",
+        "python_version": "3.12.14",
+        "versions": {
+          "numpy": "2.5.4",
+          "gymnasium": "1.4.0",
+          "mani-skill": "3.0.1",
+          "sapien": "3.0.3",
+          "torch": "2.7.1+cpu"
+        }
+      },
+      "summary": {
+        "episodes": 2,
+        "completed_episodes": 2,
+        "mean_reward": 0.6876648045144975,
+        "mean_steps": 20.0,
+        "total_steps": 40,
+        "success_rate": 0.0,
+        "duration_seconds": 2.369762659072876
+      },
+      "origin": "Browser-created run; API confirmed persisted result."
+    }
+  ],
+  "frontend": {
+    "build": "npm run build: passed",
+    "browser": "ChatGPT in-app browser",
+    "ui_run_id": "ea68dcd79670483b",
+    "observations": [
+      "Created CartPole controller run from page; completed 200 real steps.",
+      "Episode reward 200; no task success criterion claimed.",
+      "201 first-episode observation samples displayed.",
+      "Runtime settings and local RTX 4090 visible.",
+      "No browser console warnings or errors during inspected workflow."
+    ]
+  },
+  "catalog_smoke_summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "episodes": 11,
+    "control_steps": 104
+  },
+  "catalog_smoke_checks": [
+    {
+      "run_id": "5991832ba15d494a",
+      "request": {
+        "benchmark_id": "classic-control",
+        "task_id": "Pendulum-v1",
+        "backend_id": "cpu",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": -68.92722881613447,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": null,
+        "duration_seconds": 0.039594411849975586
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "43e3bede11cb4cab",
+      "request": {
+        "benchmark_id": "classic-control",
+        "task_id": "MountainCarContinuous-v0",
+        "backend_id": "cpu",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": -0.37121231760300394,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": null,
+        "duration_seconds": 0.03960609436035156
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "35471df406944c67",
+      "request": {
+        "benchmark_id": "mujoco",
+        "task_id": "Ant-v5",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": -4.804117431841174,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": null,
+        "duration_seconds": 0.09306097030639648
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "4788be7997a24d39",
+      "request": {
+        "benchmark_id": "mujoco",
+        "task_id": "Hopper-v5",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 10.456561741792848,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": null,
+        "duration_seconds": 0.09245181083679199
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "3bc3ee7d687e4c97",
+      "request": {
+        "benchmark_id": "mujoco",
+        "task_id": "Walker2d-v5",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 7.208146417593935,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": null,
+        "duration_seconds": 0.091705322265625
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "8d57af33f8264cf2",
+      "request": {
+        "benchmark_id": "mujoco",
+        "task_id": "Reacher-v5",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": -7.3888940469783995,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": null,
+        "duration_seconds": 0.08971595764160156
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "eeb7bd913d334f49",
+      "request": {
+        "benchmark_id": "mujoco",
+        "task_id": "InvertedPendulum-v5",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 3.0,
+        "mean_steps": 4.0,
+        "total_steps": 4,
+        "success_rate": null,
+        "duration_seconds": 0.08982992172241211
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "6ad20c80df2c416c",
+      "request": {
+        "benchmark_id": "robosuite",
+        "task_id": "Stack",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.0,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": 0.0,
+        "duration_seconds": 3.5296874046325684
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "d1b45f14c7294755",
+      "request": {
+        "benchmark_id": "robosuite",
+        "task_id": "Door",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.0,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": 0.0,
+        "duration_seconds": 3.550809621810913
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "420cce675e0a42b3",
+      "request": {
+        "benchmark_id": "robosuite",
+        "task_id": "NutAssembly",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.0,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": 0.0,
+        "duration_seconds": 3.523132562637329
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    },
+    {
+      "run_id": "ad5d706146234bac",
+      "request": {
+        "benchmark_id": "maniskill",
+        "task_id": "PushCube-v1",
+        "backend_id": "sapien",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 10,
+        "seed": 42,
+        "max_wall_seconds": 180
+      },
+      "status": "succeeded",
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.5675145089626312,
+        "mean_steps": 10.0,
+        "total_steps": 10,
+        "success_rate": 0.0,
+        "duration_seconds": 1.7870421409606934
+      },
+      "checks": {
+        "execution_binding_unchanged": true,
+        "strict_identity_matches": true,
+        "actual_versions_match_frozen_runtime": true,
+        "real_environment_smoke_label": true,
+        "episode_plan_matches": true,
+        "persisted_artifact_matches": true,
+        "logs_available": true
+      }
+    }
+  ],
+  "isaac62_checks": [
+    {
+      "run_id": "77e59d73fc0044a7",
+      "status": "succeeded",
+      "execution_binding": {
+        "runtime_id": "isaacsim-6.2",
+        "python": "/home/byd/Projects/sim-platform/.runtimes/isaacsim-6.2/bin/python",
+        "python_version": "3.12.14",
+        "versions": {
+          "numpy": "2.3.1",
+          "mujoco": "3.12.0",
+          "isaacsim": "6.2.0.0",
+          "newton": "1.6.1",
+          "warp-lang": "1.18.0",
+          "torch": "2.11.0"
+        }
+      },
+      "summary": {
+        "episodes": 2,
+        "completed_episodes": 2,
+        "mean_reward": 0.0,
+        "mean_steps": 200.0,
+        "total_steps": 400,
+        "success_rate": 1.0,
+        "duration_seconds": 4.949403524398804
+      },
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 42,
+          "reward": 0.0,
+          "steps": 200,
+          "success": true,
+          "terminated": false,
+          "truncated": true,
+          "final_height_m": 0.25,
+          "warmup_steps_observed": 3,
+          "first_observed_height_m": 1.9836499691009521
+        },
+        {
+          "episode": 2,
+          "seed": 43,
+          "reward": 0.0,
+          "steps": 200,
+          "success": true,
+          "terminated": false,
+          "truncated": true,
+          "final_height_m": 0.25,
+          "warmup_steps_observed": 3,
+          "first_observed_height_m": 1.9836499691009521
+        }
+      ],
+      "provenance": {
+        "benchmark": "physics-lab",
+        "task": "cube-drop",
+        "backend": "physx",
+        "policy": "passive",
+        "seed": 42,
+        "versions": {
+          "isaacsim": "6.2.0.0"
+        },
+        "python": "3.12.14",
+        "executable": "/home/byd/Projects/sim-platform/.runtimes/isaacsim-6.2/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "active_physics_engine": "physx",
+        "time_step_seconds": 0.016666666666666666,
+        "simulation_device": "cpu",
+        "configured_initial_height_m": 2.0,
+        "cube_size_m": 0.5,
+        "mass_kg": 1.0,
+        "success_definition": "Physics check: final cube center within 0.04 m of 0.25 m, vertical speed below 0.1 m/s.",
+        "solver_settings": "Engine defaults; physical parameters shared, bitwise trajectory equality not asserted."
+      }
+    },
+    {
+      "run_id": "645b49fa79a84771",
+      "status": "succeeded",
+      "execution_binding": {
+        "runtime_id": "isaacsim-6.2",
+        "python": "/home/byd/Projects/sim-platform/.runtimes/isaacsim-6.2/bin/python",
+        "python_version": "3.12.14",
+        "versions": {
+          "numpy": "2.3.1",
+          "mujoco": "3.12.0",
+          "isaacsim": "6.2.0.0",
+          "newton": "1.6.1",
+          "warp-lang": "1.18.0",
+          "torch": "2.11.0"
+        }
+      },
+      "summary": {
+        "episodes": 2,
+        "completed_episodes": 2,
+        "mean_reward": 0.0,
+        "mean_steps": 200.0,
+        "total_steps": 400,
+        "success_rate": 1.0,
+        "duration_seconds": 7.028502702713013
+      },
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 42,
+          "reward": 0.0,
+          "steps": 200,
+          "success": true,
+          "terminated": false,
+          "truncated": true,
+          "final_height_m": 0.24992449581623077,
+          "warmup_steps_observed": 3,
+          "first_observed_height_m": 1.9836499691009521
+        },
+        {
+          "episode": 2,
+          "seed": 43,
+          "reward": 0.0,
+          "steps": 200,
+          "success": true,
+          "terminated": false,
+          "truncated": true,
+          "final_height_m": 0.24992449581623077,
+          "warmup_steps_observed": 3,
+          "first_observed_height_m": 1.9836499691009521
+        }
+      ],
+      "provenance": {
+        "benchmark": "physics-lab",
+        "task": "cube-drop",
+        "backend": "newton",
+        "policy": "passive",
+        "seed": 42,
+        "versions": {
+          "isaacsim": "6.2.0.0"
+        },
+        "python": "3.12.14",
+        "executable": "/home/byd/Projects/sim-platform/.runtimes/isaacsim-6.2/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "active_physics_engine": "newton",
+        "time_step_seconds": 0.016666666666666666,
+        "simulation_device": "cuda:0",
+        "configured_initial_height_m": 2.0,
+        "cube_size_m": 0.5,
+        "mass_kg": 1.0,
+        "success_definition": "Physics check: final cube center within 0.04 m of 0.25 m, vertical speed below 0.1 m/s.",
+        "solver_settings": "Engine defaults; physical parameters shared, bitwise trajectory equality not asserted."
+      }
+    }
+  ],
+  "isaac62_shutdown_regression": {
+    "observed": "Initial graceful-shutdown attempts computed correct physics but exited -11 during Python native teardown. The service correctly marked them failed.",
+    "fix": "Write and flush result before invoking Kit fast shutdown; preserve nonzero exit status for failures.",
+    "revalidated": true
+  }
+}

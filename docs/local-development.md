@@ -28,6 +28,8 @@ setup脚本需要Python3和Node.js 22或更新版本；优先用已安装uv准�
 
 该脚本需要uv，安装目录分别为 `.runtimes/cpu/`、`.runtimes/robosuite/`、`.runtimes/maniskill/`、`.runtimes/isaacsim-6.2/`。安装结束后在设置/系统页面刷新检查；安装命令退出成功不能替代真实任务启动。设置页允许本机管理员为已登记runtime指定Python可执行文件的绝对路径，运行请求本身只接受已注册任务/后端/策略ID。
 
+Isaac Sim 首次启动需要接受 NVIDIA Omniverse 许可协议；新的安装环境会单独提示。安装脚本不代替使用者接受许可。确认接受后可以在运行服务的终端设置 `OMNI_KIT_ACCEPT_EULA=YES`，或在该解释器首次交互导入时按官方提示确认。
+
 ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7.1+cpu`，再按 `runtime-specs/maniskill/requirements.txt` 固定依赖版本。通过的组合为ManiSkill3.0.1、SAPIEN3.0.3、Gymnasium1.4.0；不覆盖已有conda环境。当前执行固定为Panda、`pd_joint_delta_pos`、`obs_mode=state`、`sim_backend=physx_cpu`、`render_backend=none`。此状态模式不要求GPU图像渲染；渲染或GPU并行能力须另行验收，见[官方安装说明](https://maniskill.readthedocs.io/en/latest/user_guide/getting_started/installation.html)。
 
 使用工作台时先查看目录中的依赖和运行状态，再选择 benchmark、任务、运行时/物理后端和检查参数。提交后查看状态及日志；运行失败应保留原始错误和输出，取消需要停止整个执行进程组。服务重启后未完成的运行须标为中断，不根据旧PID继续显示运行中。
