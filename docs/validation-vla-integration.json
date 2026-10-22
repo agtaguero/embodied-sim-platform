@@ -1,7 +1,7 @@
 {
   "recorded_at": "2026-10-22T06:36:36.762379+00:00",
   "version": "0.10.0-dev",
-  "scope": "VLA integration and native failure-path admission; no real public VLA benchmark scores yet",
+  "scope": "VLA integration, native failure-path admission, and pi05 actual checkpoint acceptance; other two models pending",
   "tests": {
     "command": ".venv/bin/python -m pytest tests_local -q",
     "passed": 228,
@@ -12,9 +12,13 @@
     "build": "TypeScript and Vite passed",
     "url": "http://127.0.0.1:8080/",
     "visible_pretrained_models": 3,
-    "all_public_models_unready": true,
-    "ui_evidence": "docs/assets/workbench-public-models.png",
-    "browser_console_errors": []
+    "all_public_models_unready": false,
+    "ui_evidence": "docs/assets/workbench-pi05-video.png",
+    "browser_console_errors": [],
+    "ready_public_models": [
+      "pi05-libero"
+    ],
+    "initial_catalog_evidence": "docs/assets/workbench-public-models.png"
   },
   "native_libero_rpc": {
     "source_evidence": ".local-data/vla-validation/libero-runner-failure",
@@ -116,10 +120,9 @@
     }
   },
   "remaining": [
-    "Complete three independent model installations and integrity manifests",
-    "Real native checkpoint GPU forward passes",
-    "Same-case LIBERO evaluation and actual VLA videos",
-    "GR00T Cosmos access currently returned HTTP 401 despite local login credentials"
+    "Complete GR00T and OpenVLA-OFT weight installations and integrity manifests",
+    "Actual GR00T and OpenVLA-OFT native checkpoint GPU forward passes and same-case LIBERO evaluation",
+    "GR00T Cosmos access/download requires user authorization; not yet verified complete"
   ],
   "baseline_regression": {
     "run_id": "e4de472969d448ac",
@@ -157,7 +160,7 @@
   "executed_action_trace": {
     "schema": "libero-executed-actions.v1",
     "scope": "bounded executed native commands only; no warmup or unexecuted predictions",
-    "validation": "runner accounting and artifact transport unit tests; actual VLA trace acceptance pending",
+    "validation": "Actual pi05 acceptance: all 766 executed actions covered across three cases; sizes, hashes, case identity, sequence, 20 Hz simulation time and native command range verified",
     "frontend_build": "passed",
     "full_regression": {
       "command": ".venv/bin/python -m pytest tests_local -q",
@@ -180,5 +183,17 @@
       "seconds": 22.73,
       "host_execution": true
     }
+  },
+  "pi05_actual_acceptance": {
+    "evidence": "docs/validation-vla-pi05.json",
+    "model_id": "d0f16fc10ae64e5f",
+    "run_ids": [
+      "fb8b1c35d24f472a",
+      "feda9606d7dd4a1b"
+    ],
+    "native_successful_cases": 3,
+    "total_executed_actions": 766,
+    "complete_decoded_videos": 3,
+    "not_a_full_suite_score": true
   }
 }
