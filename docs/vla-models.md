@@ -26,6 +26,16 @@ GR00T 所需 [Cosmos-Reason2-2B](https://huggingface.co/nvidia/Cosmos-Reason2-2B
 
 `READY` 后选择一个 LIBERO-10 任务、官方初态索引 `0–49`、连续 `1–10` 个案例以及录像模式。初态索引加回合数不能超过 50。环境与模型保持独立进程，原始图像和状态经过 loopback gRPC 传递；模型进程负责各自官方预处理、归一化、夹爪映射和动作序列缓存，环境每次只执行一个已确认动作。重试和查询不会重复消费动作，也不会推进物理。
 
+也可通过本地 HTTP API 顺序验收已安装模型，保存真实前向报告、同案例评测结果和完整视频解码证据：
+
+```bash
+.venv/bin/python scripts/validate_vla_http.py \
+  --model pi05-libero --model oft-libero10 \
+  --output-dir .local-data/vla-validation/public-comparison
+```
+
+输出目录必须不存在。默认使用任务 0、初态 0、种子 42、单回合 520 步上限；可指定 `--task-index` 和 `--init-state-index`。`--wait-install-seconds` 可以等待正在独立进行的安装。脚本不安装权重，不读取凭证，也不重试已失败的真实前向。模型未完成任务会保留原生失败成绩；策略执行错误会使验收明确失败。`report.json` 记录模型和运行 ID，录像检查包含完整帧解码与 HTTP Range 拖动播放支持。
+
 ## 比较协议
 
 `libero10-local-comparison.v1` 固定每例最多 520 控制步、20 Hz、10 步张开夹爪预热；种子从 42 起、初态从所选索引起递增。输入为两个原始 256×256 RGB 相机、末端位置、xyzw 四元数、夹爪关节位置和任务语言。原生 BDDL 成功条件决定成功率；录像来自实际仿真相机。预热不计入动作数、奖励或成绩。

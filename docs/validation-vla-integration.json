@@ -12,7 +12,9 @@
     "build": "TypeScript and Vite passed",
     "url": "http://127.0.0.1:8080/",
     "visible_pretrained_models": 3,
-    "all_public_models_unready": true
+    "all_public_models_unready": true,
+    "ui_evidence": "docs/assets/workbench-public-models.png",
+    "browser_console_errors": []
   },
   "native_libero_rpc": {
     "source_evidence": ".local-data/vla-validation/libero-runner-failure",
@@ -142,5 +144,14 @@
       "error": null
     },
     "ui_evidence": "docs/assets/workbench-vla-baseline-regression.png"
+  },
+  "native_video_helper": {
+    "run_id": "9fe77ddcf8eb462d",
+    "validation_kind": "existing_real_libero_environment_recording_not_vla_score",
+    "script": "scripts/validate_vla_http.py",
+    "bytes": 96586,
+    "decoded_frames": 61,
+    "range_seek_verified": true,
+    "first_last_mean_pixel_difference": 6.183465711805556
   }
 }
