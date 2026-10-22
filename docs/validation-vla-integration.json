@@ -195,5 +195,16 @@
     "total_executed_actions": 766,
     "complete_decoded_videos": 3,
     "not_a_full_suite_score": true
+  },
+  "pi05_live_and_task_switch": {
+    "evidence": "docs/validation-vla-pi05-live.json",
+    "native_tasks_covered": 3,
+    "cumulative_cases": 7,
+    "native_successes": 6,
+    "native_task_failures": 1,
+    "cumulative_actions": 2006,
+    "complete_decoded_videos": 7,
+    "live_frames_observed_while_running": true,
+    "not_a_full_suite_score": true
   }
 }
