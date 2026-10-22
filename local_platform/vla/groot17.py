@@ -7,6 +7,7 @@ The checkpoint's native processor owns cropping, normalization and decoding.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import importlib.metadata
 import math
@@ -30,6 +31,28 @@ RUNTIME_VERSIONS = {
     "diffusers": "0.35.1", "flash-attn": "2.8.3", "numpy": "1.26.4",
     "albumentations": "1.4.18", "opencv-python-headless": "4.11.0.86",
 }
+
+
+@contextmanager
+def _local_cosmos_processor(processing, snapshot: Path):
+    """Resolve the fixed backbone's processor locally during policy construction.
+
+    Transformers 4.57.3 probes Hub model tags for remote tokenizer names even
+    in offline mode. A local path keeps its native tokenizer implementation and
+    all checkpoint settings while avoiding that metadata request.
+    """
+    original = processing.build_processor
+
+    def local_processor(model_name, loading_kwargs):
+        if model_name != COSMOS_REPOSITORY:
+            raise ValueError("GR00T requested an unregistered processor backbone")
+        return original(str(snapshot), {**loading_kwargs, "local_files_only": True})
+
+    processing.build_processor = local_processor
+    try:
+        yield
+    finally:
+        processing.build_processor = original
 
 
 def _array(observation: dict, key: str, shape: tuple, dtype: np.dtype) -> np.ndarray:
@@ -126,16 +149,18 @@ class Adapter:
             raise RuntimeError("GR00T was imported from a different source checkout")
         from gr00t.policy import Gr00tPolicy
         from gr00t.data.embodiment_tags import EmbodimentTag
+        from gr00t.model.gr00t_n1d7 import processing_gr00t_n1d7
 
         if not str(device).startswith("cuda") or not torch.cuda.is_available():
             raise RuntimeError("GR00T N1.7 requires the configured CUDA GPU; no CPU fallback")
         if not torch.cuda.is_bf16_supported():
             raise RuntimeError("GR00T N1.7 requires BF16 support")
         self._torch = torch
-        self._policy = Gr00tPolicy(
-            model_path=str(self.checkpoint_dir), embodiment_tag=EmbodimentTag.LIBERO_PANDA,
-            device=device, strict=True,
-        )
+        with _local_cosmos_processor(processing_gr00t_n1d7, snapshot):
+            self._policy = Gr00tPolicy(
+                model_path=str(self.checkpoint_dir), embodiment_tag=EmbodimentTag.LIBERO_PANDA,
+                device=device, strict=True,
+            )
         modalities = self._policy.get_modality_config()
         if tuple(modalities["action"].modality_keys) != STATE_KEYS:
             raise ValueError("Checkpoint action layout does not match LIBERO Panda")
@@ -152,6 +177,7 @@ class Adapter:
             "repository": MODEL_REPOSITORY, "revision": MODEL_REVISION,
             "source_revision": SOURCE_REVISION, "embodiment": "LIBERO_PANDA",
             "backbone_repository": COSMOS_REPOSITORY, "backbone_revision": COSMOS_REVISION,
+            "processor_loading": "native processor from verified local Cosmos snapshot; local_files_only",
             "compute_dtype": "bfloat16", "device": device,
             "runtime_versions": versions, "cuda_build_version": torch.version.cuda,
             "prediction_horizon": self.prediction_horizon,

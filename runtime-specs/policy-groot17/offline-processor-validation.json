@@ -1,0 +1,32 @@
+{
+  "kind": "native_groot_processor_cpu_offline_smoke",
+  "success": true,
+  "processor_class": "gr00t.model.gr00t_n1d7.processing_gr00t_n1d7.Gr00tN1d7Processor",
+  "vlm_processor_class": "transformers.models.qwen3_vl.processing_qwen3_vl.Qwen3VLProcessor",
+  "collator_processor_class": "transformers.models.qwen3_vl.processing_qwen3_vl.Qwen3VLProcessor",
+  "tokenizer_class": "transformers.models.qwen2.tokenization_qwen2_fast.Qwen2TokenizerFast",
+  "snapshot": "/home/byd/Projects/sim-platform/.models/groot17-libero10/libero_10/dependencies/huggingface/models--nvidia--Cosmos-Reason2-2B/snapshots/9ce19a195e423419c349abfc86fd07178b230561",
+  "snapshot_revision": "9ce19a195e423419c349abfc86fd07178b230561",
+  "prompt": "put both the alphabet soup and the tomato sauce in the basket",
+  "prompt_token_count": 12,
+  "prompt_token_ids_sha256": "182050711374200192d11b5f73086102c53e910c335de91c7fa58b0529bd72fb",
+  "same_collator_and_outer_token_ids": true,
+  "native_pre_tokenizer_exactly_preserved": true,
+  "scoped_builder_applied": true,
+  "original_builder_restored": true,
+  "offline": "1",
+  "blocked_network_attempts": 0,
+  "cuda_initialized": false,
+  "model_loaded": false,
+  "adapter_sha256": "cb2e58ce723f238e963013e37e454195bcb6c233bff6d93c337491cc5aef03a0",
+  "full_local_regression": {
+    "passed": 297,
+    "seconds": 27.37,
+    "host_execution": true
+  },
+  "actual_forward": {
+    "model_id": "f0d800bf10f94a10",
+    "seconds": 13.964879779028706,
+    "success": true
+  }
+}
