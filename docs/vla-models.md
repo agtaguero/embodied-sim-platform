@@ -16,6 +16,15 @@
 
 GR00T 所需 [Cosmos-Reason2-2B](https://huggingface.co/nvidia/Cosmos-Reason2-2B) 需要用户在 Hugging Face 取得访问许可并在本机登录。安装器保留默认登录位置，不要求在聊天或接口提交 Token。缺少授权时仅公开文件可继续准备，不宣称 GR00T 可用。
 
+若 Cosmos 的 Hub 下载过慢，可先停止该下载进程，再使用可选并行路径恢复已有部分文件：
+
+```bash
+.runtimes/policy-groot17/bin/python runtime-specs/policy-groot17/prepare_assets.py \
+  --cosmos --cosmos-aria2 --cosmos-connections 16 --migrate-cosmos-partial
+```
+
+后续恢复同一并行下载可省略 `--migrate-cosmos-partial`。安装器会检查原下载锁，保留断点，校验官方文件大小和 SHA256 后才发布文件；授权重定向仅通过管道传递。默认 `setup_groot17.sh --cosmos` 继续使用 Hub 下载。并行路径的验证范围见 [安装器检查](../runtime-specs/policy-groot17/asset-download-validation.json)。
+
 生成真实输入样本：
 
 ```bash

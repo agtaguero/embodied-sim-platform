@@ -1,0 +1,21 @@
+{
+  "recorded_at": "2026-10-22T08:39:58.707103+00:00",
+  "scope": "optional authorized aria2 Cosmos installer path; existing Hub transfer preserved",
+  "tests": {
+    "targeted_cpu_passed": 29,
+    "full_local_regression_passed": 294,
+    "full_local_regression_seconds": 22.69,
+    "host_execution": true
+  },
+  "authorized_metadata": {
+    "verified": true,
+    "repository": "nvidia/Cosmos-Reason2-2B",
+    "revision": "9ce19a195e423419c349abfc86fd07178b230561",
+    "file": "model.safetensors",
+    "size_bytes": 4877470304,
+    "sha256": "fa5a6e6ef4fce40216b185cc48a3b24d31637ac3e2ba69c107ed1f389c1e6ede",
+    "https_redirect_verified": true
+  },
+  "actual_aria2_tensor_transfer_tested": false,
+  "credential_or_signed_url_saved": false
+}
