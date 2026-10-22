@@ -13,13 +13,14 @@ from local_platform.model_control import ModelControl, atomic_json, digest
 from local_platform.server import Manager, create_app
 from local_platform.vla import control as module
 from local_platform.vla.artifacts import validate_installation
+from local_platform.vla import artifacts
 from local_platform.vla.catalog import MODELS
 from local_platform.vla.profile import protocol
 from local_platform.runners.libero import TASK_IDS
 
 
 @pytest.fixture
-def installation(tmp_path):
+def installation(tmp_path, monkeypatch):
     directory = tmp_path / "checkpoint"
     directory.mkdir()
     weights = b"test artifact identity, not a model"
@@ -28,6 +29,11 @@ def installation(tmp_path):
               "source_revision": "a" * 40, "files": [{"path": "part.bin", "size_bytes": len(weights),
               "sha256": hashlib.sha256(weights).hexdigest()}]}
     atomic_json(directory / "installation.json", record)
+    # Only this boundary fixture substitutes the model's expected file set;
+    # production registrations always use the complete official release contract.
+    monkeypatch.setattr(artifacts, "expected_installation", lambda key: {
+        "repository": "test-fixture", "revision": "fixed-objects", "source_revision": "a" * 40,
+        "files": {"part.bin"}})
     return directory, record
 
 

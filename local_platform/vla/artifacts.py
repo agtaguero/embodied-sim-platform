@@ -6,6 +6,10 @@ import subprocess
 import re
 
 
+class IncompleteInstallationError(ValueError):
+    pass
+
+
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
@@ -28,6 +32,50 @@ def file_sha256(path):
         for block in iter(lambda: stream.read(4 * 1024 * 1024), b""):
             sha.update(block)
     return sha.hexdigest()
+
+
+def expected_installation(key):
+    """Freeze all files actually read by each supported native model loader."""
+    specifications = Path(__file__).resolve().parents[2] / "runtime-specs"
+    if key == "pi05-libero":
+        checkpoint = read_json(specifications / "policy-pi05/checkpoint.json")
+        source = read_json(specifications / "policy-pi05/source.json")
+        return {"repository": checkpoint["official_checkpoint"], "revision": digest(checkpoint),
+                "source_revision": source["revision"],
+                "files": {entry["relative_path"] for entry in checkpoint["files"]}}
+    if key == "groot17-libero10":
+        source = read_json(specifications / "policy-groot17/source.json")
+        cache = "dependencies/huggingface/models--" + source["gated_dependency"].replace("/", "--")
+        snapshot = cache + "/snapshots/" + source["gated_dependency_revision"]
+        dependency_files = {"config.json", "model.safetensors", "preprocessor_config.json", "tokenizer.json",
+            "tokenizer_config.json", "chat_template.json", "video_preprocessor_config.json",
+            "merges.txt", "vocab.json", "generation_config.json"}
+        return {"repository": source["checkpoint_repo"], "revision": source["checkpoint_revision"],
+                "source_revision": source["source_revision"],
+                "files": set(source["checkpoint_files"]) | {snapshot + "/" + name for name in dependency_files} | {cache + "/refs/main"}}
+    if key == "oft-libero10":
+        upstream = read_json(specifications / "policy-oft/upstream-model-metadata.json")
+        files = {"added_tokens.json", "config.json", "dataset_statistics.json", "generation_config.json",
+            "model.safetensors.index.json", "preprocessor_config.json", "processor_config.json",
+            "special_tokens_map.json", "tokenizer.json", "tokenizer.model", "tokenizer_config.json",
+            "action_head.safetensors", "proprio_projector.safetensors", "safe_components.json"}
+        files.update(f"model-{i:05d}-of-00004.safetensors" for i in range(1, 5))
+        return {"repository": upstream["id"], "revision": upstream["sha"],
+                "source_revision": "e4287e94541f459edc4feabc4e181f537cd569a8", "files": files}
+    raise ValueError("Unknown fixed model installation")
+
+
+def validate_release_contract(installation, key):
+    expected = expected_installation(key)
+    if any(installation.get(name) != expected[name] for name in ("repository", "revision", "source_revision")):
+        raise ValueError("Installation does not match the fixed official release identity")
+    actual = {entry["path"] for entry in installation["files"]}
+    if actual != expected["files"]:
+        missing = sorted(expected["files"] - actual)
+        extra = sorted(actual - expected["files"])
+        if missing and not extra:
+            raise IncompleteInstallationError(f"Installation does not cover all inference assets: {len(missing)} required files are missing")
+        raise ValueError(f"Installation does not cover all inference assets; missing={missing}; unexpected={extra}")
 
 
 def validate_installation(directory, key, *, verify_bytes=False):
@@ -60,6 +108,7 @@ def validate_installation(directory, key, *, verify_bytes=False):
             raise ValueError(f"Checkpoint file size/hash declaration mismatch: {name}")
         if verify_bytes and file_sha256(path) != entry["sha256"]:
             raise ValueError(f"Checkpoint content changed: {name}")
+    validate_release_contract(installation, key)
     return installation, digest(sorted(files, key=lambda entry: entry["path"]))
 
 

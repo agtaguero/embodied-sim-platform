@@ -170,5 +170,15 @@
     "all_three_runtimes_passed": true,
     "evidence": "docs/validation-vla-gpu-kernels.json",
     "scope": "small BF16 matrix or flash-attention operations; no actual checkpoint/model forward"
+  },
+  "complete_artifact_admission": {
+    "fixed_release_identity": true,
+    "all_inference_files_required": true,
+    "groot_public_files_alone_are_not_installed": true,
+    "full_regression": {
+      "passed": 233,
+      "seconds": 22.73,
+      "host_execution": true
+    }
   }
 }

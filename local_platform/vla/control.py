@@ -10,7 +10,7 @@ import uuid
 from fastapi import HTTPException
 
 from local_platform.model_control import atomic_json, bounded_json, digest, now
-from .artifacts import validate_installation, verify_source, file_sha256
+from .artifacts import IncompleteInstallationError, validate_installation, verify_source, file_sha256
 from .catalog import MODELS, ROOT, paths
 from .profile import IO_PROFILE, protocol
 
@@ -29,7 +29,8 @@ def runtime_identity(key):
         "vla/policy.py", "vla/artifacts.py", "vla/profile.py", "vla/catalog.py", "vla/validate.py",
         "vla/" + MODELS[key]["module"] + ".py")]
     spec_dir = ROOT / "runtime-specs" / MODELS[key]["runtime"]
-    files.extend(path for path in (spec_dir / "source.json", spec_dir / "checkpoint.json") if path.is_file())
+    files.extend(path for path in (spec_dir / "source.json", spec_dir / "checkpoint.json",
+                                  spec_dir / "upstream-model-metadata.json") if path.is_file())
     identity.update(deployment="local_process", code_sha256=digest({str(p.relative_to(ROOT)): file_sha256(p) for p in files}))
     return identity
 
@@ -61,6 +62,8 @@ class PretrainedControl:
                 try:
                     installation, _ = validate_installation(folder, key)
                     row.update(status="INSTALLED", installed_bytes=sum(f["size_bytes"] for f in installation["files"]))
+                except IncompleteInstallationError as exc:
+                    row.update(status="NOT_INSTALLED", error=str(exc))
                 except (OSError, ValueError, KeyError, TypeError) as exc:
                     row.update(status="REJECTED", error=str(exc))
             model = next((m for m in registered if m.get("algorithm") == key), None)

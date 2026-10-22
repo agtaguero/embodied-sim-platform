@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from local_platform.vla import control, policy
+from local_platform.vla import artifacts, control, policy
 from local_platform.vla.artifacts import digest, file_sha256
 from local_platform.vla.profile import OBSERVATIONS
 
@@ -73,6 +73,9 @@ def test_historical_ready_cannot_hide_broken_current_installation(tmp_path, monk
         "files": [{"path": "part.bin", "size_bytes": len(contents), "sha256": hashlib.sha256(contents).hexdigest()}]}
     installation_path = folder / "installation.json"
     installation_path.write_text(json.dumps(installation))
+    monkeypatch.setattr(artifacts, "expected_installation", lambda key: {
+        "repository": None, "revision": "test-fixed-objects", "source_revision": "a" * 40,
+        "files": {"part.bin"}})
     historical = {"id": "historical-validation", "algorithm": "pi05-libero", "status": "READY", "error": None}
     models = SimpleNamespace(list=lambda: [historical])
     registry = control.PretrainedControl(models, threading.Lock())
@@ -86,3 +89,25 @@ def test_historical_ready_cannot_hide_broken_current_installation(tmp_path, monk
     assert row["status"] == "REJECTED" and row["error"]
     assert row["model_id"] == "historical-validation"
     assert historical["status"] == "READY"  # Read-only status does not rewrite historical evidence.
+
+
+@pytest.mark.parametrize("key", ["pi05-libero", "oft-libero10", "groot17-libero10"])
+def test_every_native_inference_file_must_remain_in_the_release_manifest(key):
+    expected = artifacts.expected_installation(key)
+    installation = {name: value for name, value in expected.items() if name != "files"}
+    installation["files"] = [{"path": path} for path in sorted(expected["files"])]
+    artifacts.validate_release_contract(installation, key)
+    for index in range(len(installation["files"])):
+        changed = dict(installation, files=installation["files"][:index] + installation["files"][index + 1:])
+        with pytest.raises(ValueError, match="all inference assets"):
+            artifacts.validate_release_contract(changed, key)
+    with pytest.raises(ValueError, match="release identity"):
+        artifacts.validate_release_contract(dict(installation, revision="another-checkpoint"), key)
+
+
+def test_public_groot_files_without_cosmos_are_not_a_complete_installation():
+    expected = artifacts.expected_installation("groot17-libero10")
+    installation = {name: value for name, value in expected.items() if name != "files"}
+    installation["files"] = [{"path": p} for p in expected["files"] if not p.startswith("dependencies/")]
+    with pytest.raises(ValueError, match="all inference assets"):
+        artifacts.validate_release_contract(installation, "groot17-libero10")
