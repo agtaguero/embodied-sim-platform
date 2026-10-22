@@ -23,6 +23,9 @@ CASES = [
     ("physics-lab", "cube-drop", "mujoco", "passive", 120),
     ("physics-lab", "cube-drop", "physx", "passive", 120),
     ("physics-lab", "cube-drop", "newton", "passive", 120),
+    ("libero", "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket", "mujoco", "random", 60),
+    ("isaaclab", "Isaac-Cartpole-Direct", "physx", "random", 120),
+    ("isaaclab", "Isaac-Cartpole-Direct", "newton", "random", 120),
 ]
 
 
@@ -30,7 +33,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8080")
     parser.add_argument("--output", type=Path, default=Path("validation-local/media-http"))
-    parser.add_argument("--cpu-only", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--cpu-only", action="store_true")
+    selection.add_argument("--benchmark", action="append", choices=sorted({case[0] for case in CASES}))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
 
@@ -45,7 +50,8 @@ def main():
             return json.loads(response.read())
 
     evidence = []
-    for benchmark, task, backend, policy, steps in CASES[:1] if args.cpu_only else CASES:
+    cases = CASES[:1] if args.cpu_only else [case for case in CASES if not args.benchmark or case[0] in args.benchmark]
+    for benchmark, task, backend, policy, steps in cases:
         spec = dict(benchmark_id=benchmark, task_id=task, backend_id=backend, policy_id=policy,
                     episodes=1, max_steps=steps, seed=42, capture_mode="video", max_wall_seconds=600)
         with request("/runs", spec) as response:

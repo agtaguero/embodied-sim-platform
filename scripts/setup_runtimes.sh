@@ -12,7 +12,7 @@ case "$runtime_name" in
   cpu)
     runtime_dir="$project_dir/.runtimes/cpu"
     [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
-    "$uv_bin" pip install --python "$runtime_dir/bin/python" 'numpy==2.2.6' 'gymnasium[mujoco]==1.3.0' 'mujoco==3.13.0'
+    "$uv_bin" pip install --python "$runtime_dir/bin/python" 'numpy==2.2.6' 'gymnasium[mujoco]==1.4.0' 'mujoco==3.16.0' 'pygame==2.6.1'
     ;;
   robosuite)
     runtime_dir="$project_dir/.runtimes/robosuite"
@@ -30,6 +30,12 @@ case "$runtime_name" in
     "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://download.pytorch.org/whl/cpu 'torch==2.7.1'
     "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/runtime-specs/maniskill/requirements.txt"
     ;;
-  *) echo 'Usage: scripts/setup_runtimes.sh [cpu|robosuite|maniskill|isaacsim-6.2]' >&2; exit 2 ;;
+  libero)
+    exec "$project_dir/scripts/setup_libero.sh"
+    ;;
+  isaaclab)
+    exec "$project_dir/scripts/setup_isaaclab.sh"
+    ;;
+  *) echo 'Usage: scripts/setup_runtimes.sh [cpu|robosuite|maniskill|libero|isaaclab|isaacsim-6.2]' >&2; exit 2 ;;
 esac
 echo "Installed into $runtime_dir. Run the system inventory to inspect it."

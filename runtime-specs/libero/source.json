@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/Lifelong-Robot-Learning/LIBERO.git",
+  "revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+  "suite": "libero_10",
+  "task_order_index": 0,
+  "reference_warmup_control_steps": 5,
+  "reference_warmup_source": "libero/lifelong/metric.py:119-122",
+  "control_frequency_hz": 20,
+  "initial_state_protocol": "Use the requested init_state_index for every episode; never select it from the policy seed.",
+  "assets": {
+    "sha256": "ac6d9c70ae4de9b8e4781d0b85958b0bf6f5e5378bdcf74846e79c3dba9b5b37",
+    "files": 585,
+    "bytes": 422313213,
+    "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+  },
+  "bddl_files": {
+    "sha256": "bf6aa482668c65d1a67a6a34752c2c5cd3e3ea8e6ee63696745461609108085e",
+    "files": 135,
+    "bytes": 314073,
+    "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+  },
+  "init_files": {
+    "sha256": "692744748190dec0621397eca31ea8c8d7e6d20fc665f9f0c7523378886c5b6f",
+    "files": 250,
+    "bytes": 12612134,
+    "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+  }
+}

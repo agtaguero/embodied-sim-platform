@@ -1,0 +1,36 @@
+# Exact tested additions to the project Isaac Sim 6.2 runtime snapshot.
+# Source packages are installed separately from the pinned checkout.
+alphashape==1.3.1
+antlr4-python3-runtime==4.9.3
+click-log==0.4.0
+einops==0.8.2
+farama-notifications==0.0.6
+fast-simplification==0.2.0
+grpcio==1.84.0
+gymnasium==1.2.3
+h5py==3.16.0
+hidapi==0.15.0
+hydra-core==1.3.7
+lazy-loader==0.6
+markdown==3.11.2
+markdown-it-py==4.2.0
+mdurl==0.1.2
+meshio==5.3.5
+ml-dtypes==0.6.0
+numba==0.63.1
+omegaconf==2.3.1
+omniverseclient==2.74.0
+onnx==1.23.2
+onnxruntime-gpu==1.26.0
+ovstage==0.2.1.385922
+prettytable==3.18.0
+pyglet==2.1.19
+pygments==2.21.0
+resolve-robotics-uri-py==0.6.0
+rich==15.0.0
+shapely==2.2.0
+tensorboard==2.21.0
+tensorboard-data-server==0.7.2
+warp-lang==1.17.0
+wcwidth==0.9.3
+werkzeug==3.1.9

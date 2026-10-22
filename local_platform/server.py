@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import hashlib
+import base64
+import binascii
 import json
 import math
 import os
@@ -12,7 +14,7 @@ import subprocess
 import threading
 import time
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -25,6 +27,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import runtimes
 from .media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
+from .model_control import ModelControl, PROTOCOL, atomic_json, bounded_json, digest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER_SCRIPT = ROOT / "local_platform" / "worker.py"
@@ -50,6 +53,32 @@ class RunCreate(BaseModel):
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
     max_wall_seconds: int = Field(default=600, ge=10, le=7200)
     capture_mode: Literal["none", "preview", "video"] = "none"
+    purpose: Literal["environment_smoke_test", "model_evaluation"] = "environment_smoke_test"
+    model_id: str | None = None
+    init_state_index: int = Field(default=0, ge=0, le=49)
+
+
+class ModelCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+    weights_base64: str = Field(min_length=1, max_length=1400000)
+
+
+class EvaluationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    model_id: str = Field(min_length=1, max_length=100)
+    capture_mode: Literal["none", "preview", "video"] = "video"
+
+
+class TrainingCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(default="MuJoCo 连续控制基线", min_length=1, max_length=100)
+    iterations: int = Field(default=10, ge=1, le=20)
+    population: int = Field(default=16, ge=4, le=32)
+    episodes_per_candidate: int = Field(default=2, ge=1, le=4)
+    seed: int = Field(default=42, ge=0, le=99999)
+    max_wall_seconds: int = Field(default=600, ge=30, le=3600)
+    max_env_steps: int = Field(default=100000, ge=1000, le=500000)
 
 
 class RuntimeSetting(BaseModel):
@@ -68,7 +97,7 @@ class EpisodeResult(BaseModel):
     episode: int = Field(ge=1)
     seed: int | None = None
     reward: float
-    steps: int = Field(ge=1)
+    steps: int = Field(ge=0)
     success: bool | None
     terminated: bool
     truncated: bool
@@ -85,12 +114,12 @@ class ResultProvenance(BaseModel):
     python: str
     executable: str
     is_mock: Literal[False]
-    eligible_for_comparison: Literal[False]
+    eligible_for_comparison: bool
 
 
 class WorkerResult(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    validation_kind: Literal["environment_smoke_test"]
+    validation_kind: Literal["environment_smoke_test", "model_evaluation"]
     episodes: list[EpisodeResult]
     provenance: ResultProvenance
     summary: dict[str, Any]
@@ -106,6 +135,7 @@ def result_packages(spec: dict) -> tuple[str, ...]:
         "robosuite": ("robosuite", "mujoco"),
         "maniskill": ("mani-skill", "sapien", "torch", "gymnasium"),
         "libero": ("libero", "mujoco"),
+        "isaaclab": ("isaacsim", "isaaclab", "isaaclab-tasks", "isaaclab-newton", "isaaclab-physx", "newton", "warp-lang"),
     }[spec["benchmark_id"]]
 
 
@@ -162,8 +192,18 @@ def validate_worker_result(result: dict, spec: dict, binding: dict) -> None:
         raise RuntimeError("结果随机种子与冻结计划不一致")
     if provenance.executable != binding["python"] or provenance.python != binding["python_version"]:
         raise RuntimeError("结果解释器身份与冻结运行时不一致")
-    if result["provenance"]["is_mock"] is not False or result["provenance"]["eligible_for_comparison"] is not False:
-        raise RuntimeError("环境检查结果不得标为 Mock 或正式模型成绩")
+    evaluation = spec.get("purpose") == "model_evaluation"
+    if result["validation_kind"] != ("model_evaluation" if evaluation else "environment_smoke_test"):
+        raise RuntimeError("结果用途与冻结计划不一致")
+    if result["provenance"]["is_mock"] is not False or result["provenance"]["eligible_for_comparison"] is not evaluation:
+        raise RuntimeError("结果的 Mock 或模型评分标记与用途不一致")
+    if evaluation:
+        fixed = binding.get("policy", {})
+        for key in ("model_id", "model_manifest_sha256", "weights_sha256", "protocol_sha256"):
+            if result["provenance"].get(key) != fixed.get(key) or not fixed.get(key):
+                raise RuntimeError(f"模型评测结果身份 {key} 与冻结配对不一致")
+        if result["provenance"].get("policy_epoch") != spec.get("_policy_epoch"):
+            raise RuntimeError("模型评测结果策略 epoch 不一致")
     for package in result_packages(spec):
         if not provenance.versions.get(package) or provenance.versions[package] != binding["versions"].get(package):
             raise RuntimeError(f"结果核心包 {package} 与冻结版本不一致")
@@ -175,11 +215,70 @@ def validate_worker_result(result: dict, spec: dict, binding: dict) -> None:
     for index, episode in enumerate(checked.episodes):
         if episode.episode != index + 1 or episode.steps > spec["max_steps"]:
             raise RuntimeError("结果 episode 索引或步数与冻结计划不一致")
+        if not evaluation and episode.steps < 1:
+            raise RuntimeError("环境检查必须执行至少一步")
         if episode.seed is not None and episode.seed != spec["seed"] + index:
             raise RuntimeError("结果 episode 随机种子与冻结计划不一致")
         if not math.isfinite(episode.reward):
             raise RuntimeError("结果包含非有限 reward")
+    if evaluation:
+        validate_evaluation_score(result, spec, binding)
     encode(result)  # Reject nonfinite values in summary, trajectory and extra details.
+
+
+def validate_evaluation_score(result: dict, spec: dict, binding: dict) -> None:
+    """Accept only a complete, internally consistent fixed-protocol case set."""
+    frozen = binding["policy"]
+    provenance = result["provenance"]
+    if frozen.get("protocol") != PROTOCOL or frozen.get("protocol_sha256") != digest(PROTOCOL):
+        raise RuntimeError("评测协议未固定到当前发布版本")
+    if any(spec.get(key) != PROTOCOL[key] for key in
+           ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")):
+        raise RuntimeError("评测配置与固定协议不一致")
+    if (provenance.get("evaluation_protocol") != PROTOCOL
+            or provenance.get("inference_mode") != "REMOTE_GRPC"
+            or provenance.get("policy_process_separation") is not True
+            or provenance.get("case_coverage") != 1.0):
+        raise RuntimeError("评测协议、进程分离或完整覆盖证据无效")
+    policy_errors = 0
+    for index, episode in enumerate(result["episodes"]):
+        if episode.get("seed") != PROTOCOL["seed"] + index or episode.get("case_id") != f"case-{PROTOCOL['seed'] + index}":
+            raise RuntimeError("评测 case 身份不完整或重复")
+        outcome, steps = episode.get("outcome"), episode["steps"]
+        if outcome == "SUCCESS":
+            valid = (episode["success"] is True and steps == PROTOCOL["max_steps"]
+                     and episode["terminated"] is False and episode["truncated"] is True
+                     and episode.get("policy_error") is None)
+        elif outcome == "TASK_FAILURE":
+            valid = (episode["success"] is False and steps > 0
+                     and episode["terminated"] is True and episode["truncated"] is False
+                     and episode.get("policy_error") is None)
+        elif outcome == "POLICY_ERROR":
+            policy_errors += 1
+            valid = (episode["success"] is False and steps < PROTOCOL["max_steps"]
+                     and episode["terminated"] is False and episode["truncated"] is False
+                     and isinstance(episode.get("policy_error"), str) and bool(episode["policy_error"]))
+        else:
+            valid = False
+        # This native environment awards exactly 1.0 per control step, including
+        # its terminal step. Other tasks must declare their own scoring rules.
+        if not valid or episode["reward"] != float(steps):
+            raise RuntimeError("评测回合的结果标签、成功条件、步数或奖励相互矛盾")
+    if provenance.get("policy_error_cases") != policy_errors:
+        raise RuntimeError("策略错误案例计数不一致")
+    episodes = result["episodes"]
+    expected = {"episodes": len(episodes), "completed_episodes": len(episodes),
+                "mean_reward": sum(e["reward"] for e in episodes) / len(episodes),
+                "mean_steps": sum(e["steps"] for e in episodes) / len(episodes),
+                "total_steps": sum(e["steps"] for e in episodes),
+                "success_rate": sum(e["success"] for e in episodes) / len(episodes)}
+    for key, value in expected.items():
+        actual = result["summary"].get(key)
+        if isinstance(actual, bool) or not isinstance(actual, (int, float)) or not math.isclose(actual, value, rel_tol=1e-12, abs_tol=1e-12):
+            raise RuntimeError(f"评测汇总 {key} 与逐回合重算值不一致")
+    duration = result["summary"].get("duration_seconds")
+    if isinstance(duration, bool) or not isinstance(duration, (int, float)) or not math.isfinite(duration) or duration < 0:
+        raise RuntimeError("评测时长无效")
 
 
 class Store:
@@ -240,6 +339,8 @@ class Store:
                        execution_binding=binding,
                        _command_prefix=[binding["python"], "-u", str(WORKER_SCRIPT)] if binding else None,
                        _expected_versions=dict(binding["versions"]) if binding else None)
+            if spec.get("purpose") == "model_evaluation":
+                run["_policy_epoch"] = uuid.uuid4().hex
             with self.db:
                 self.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], run["created_at"], encode(run)))
                 if key:
@@ -282,9 +383,11 @@ class Manager:
         self.stop = threading.Event()
         self.proc_lock = threading.RLock()
         self.processes: dict[str, subprocess.Popen] = {}
+        self.policy_processes: dict[str, subprocess.Popen] = {}
         self.cache_lock = threading.RLock()
         self.cached: tuple[float, list, dict] | None = None
         self.thread: threading.Thread | None = None
+        self.models = ModelControl(directory, self.terminate)
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -301,6 +404,7 @@ class Manager:
 
     def start(self):
         self.store.recover()
+        self.models.start()
         self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-scheduler")
         self.thread.start()
 
@@ -330,8 +434,9 @@ class Manager:
 
     def close(self):
         self.stop.set()
+        self.models.close()
         with self.proc_lock:
-            active = list(self.processes.items())
+            active = list(self.processes.items()) + list(self.policy_processes.items())
         for run_id, process in active:
             self.store.update(run_id, status="failed", finished_at=now(), error="服务停止，运行中断")
             self.terminate(process)
@@ -351,11 +456,20 @@ class Manager:
             raise HTTPException(422, "该 benchmark 不支持所选物理后端")
         if not backend["available"]:
             raise HTTPException(409, backend.get("reason") or "该运行时尚未就绪")
-        if spec.policy_id not in {p["id"] for p in benchmark["policies"]}:
+        evaluation = spec.purpose == "model_evaluation"
+        if evaluation:
+            expected = {key: PROTOCOL[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}
+            if any(getattr(spec, key) != value for key, value in expected.items()) or spec.policy_id != "registered_model" or not spec.model_id:
+                raise HTTPException(422, "模型评测必须使用固定案例、种子、时长与注册模型")
+        elif spec.model_id is not None:
+            raise HTTPException(422, "环境检查不接受模型身份")
+        elif spec.policy_id not in {p["id"] for p in benchmark["policies"]}:
             raise HTTPException(422, "所选策略尚未注册")
         if key is not None and not 1 <= len(key) <= 128:
             raise HTTPException(422, "幂等键长度应为 1–128")
         binding = freeze_execution_binding(spec.model_dump(), backend)
+        if evaluation:
+            binding["policy"] = self.models.evaluation_binding(spec.model_id)
         run, created = self.store.create(spec.model_dump(), self.config(), key, binding)
         if created:
             self.store.log(run["id"], "运行已入队。单工作进程依次执行，配置及随机种子已冻结。")
@@ -371,8 +485,11 @@ class Manager:
         self.store.log(run_id, "用户请求取消，停止当前进程组并保留已有日志。", "warning")
         with self.proc_lock:
             process = self.processes.get(run_id)
+            policy_process = self.policy_processes.get(run_id)
         if process:
             self.terminate(process)
+        if policy_process:
+            self.terminate(policy_process)
         return run
 
     def dispatch(self):
@@ -386,7 +503,55 @@ class Manager:
                 self.store.log(run_id, str(exc), "error")
                 self.store.update(run_id, status="failed", finished_at=now(), error=str(exc))
 
+    @contextmanager
+    def policy_session(self, run_id):
+        run = self.store.get(run_id, private=True)
+        if run["status"] != "queued" or run.get("purpose") != "model_evaluation":
+            yield None
+            return
+        output = self.directory / "runs" / run_id
+        output.mkdir(parents=True, exist_ok=True)
+        config = self.models.policy_config(run)
+        atomic_json(output / "policy-private.json", config)
+        ready = output / "policy-ready-private.json"
+        with (output / "policy.log").open("w") as log:
+            with self.proc_lock:
+                if self.store.get(run_id)["status"] != "queued" or self.stop.is_set():
+                    yield None
+                    return
+                process = subprocess.Popen([run["execution_binding"]["policy"]["runtime"]["python"], "-u", "-m",
+                    "local_platform.policy_runtime", "--config", str(output / "policy-private.json"), "--ready-file", str(ready)],
+                    cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                self.policy_processes[run_id] = process
+            try:
+                self.store.log(run_id, "加载已冻结的真实检查点，等待独立策略进程就绪。")
+                deadline = time.monotonic() + 30
+                while not ready.exists():
+                    if process.poll() is not None:
+                        raise RuntimeError("策略进程启动失败：" + (output / "policy.log").read_text()[-2000:])
+                    if self.store.get(run_id)["status"] != "queued" or self.stop.is_set():
+                        raise RuntimeError("等待策略就绪期间运行已停止")
+                    if time.monotonic() > deadline:
+                        raise RuntimeError("独立策略进程启动超时")
+                    time.sleep(.05)
+                identity = bounded_json(ready)
+                if identity["manifest_sha256"] != run["execution_binding"]["policy"]["model_manifest_sha256"]:
+                    raise RuntimeError("就绪策略进程的模型身份不一致")
+                client_config = {key: config[key] for key in ("scope", "binding", "token")}
+                client_config.update(endpoint=identity["endpoint"], model_identity=run["execution_binding"]["policy"])
+                path = output / "policy-client-private.json"
+                atomic_json(path, client_config)
+                yield path
+            finally:
+                self.terminate(process)
+                with self.proc_lock:
+                    self.policy_processes.pop(run_id, None)
+
     def execute(self, run_id: str):
+        with self.policy_session(run_id) as policy_config:
+            self.execute_environment(run_id, policy_config)
+
+    def execute_environment(self, run_id: str, policy_config=None):
         run = self.store.get(run_id, private=True)
         if run["status"] != "queued":
             return
@@ -398,6 +563,8 @@ class Manager:
         if not binding or not run.get("_command_prefix") or not run.get("_expected_versions"):
             raise RuntimeError("历史运行缺少冻结执行身份，请新建运行")
         argv = run["_command_prefix"] + ["--spec", str(output / "spec.json"), "--output-dir", str(output)]
+        if policy_config:
+            argv += ["--policy-config", str(policy_config)]
         env = os.environ.copy()
         env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
         env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
@@ -472,7 +639,7 @@ class Manager:
             if not result_path.is_file() or result_path.stat().st_size > 32 * 1024 * 1024:
                 raise RuntimeError("执行器未生成有效结果文件")
             result = json.loads(result_path.read_text())
-            validate_worker_result(result, spec, binding)
+            validate_worker_result(result, {**spec, "_policy_epoch": run.get("_policy_epoch")}, binding)
             if spec["capture_mode"] != "none":
                 read_manifest(output, {**spec, "status": "running"}, require_complete=True)
             self.store.update(run_id, status="succeeded", finished_at=now(), progress=1,
@@ -494,7 +661,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         yield
         manager.close()
 
-    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.8.0-local", lifespan=lifespan)
+    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.9.0-local", lifespan=lifespan)
     app.state.manager = manager
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
 
@@ -512,7 +679,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "0.8.0-local", "mode": "local", "data_dir": str(manager.directory)}
+        return {"status": "ok", "version": "0.9.0-local", "mode": "local", "data_dir": str(manager.directory)}
 
     @app.get("/api/overview")
     def overview():
@@ -534,6 +701,64 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.get("/api/runs")
     def runs():
         return {"items": manager.store.list()}
+
+    @app.get("/api/models")
+    def models():
+        return {"items": manager.models.list(), "protocols": [PROTOCOL]}
+
+    @app.post("/api/models", status_code=201)
+    def register_model(spec: ModelCreate):
+        try:
+            weights = base64.b64decode(spec.weights_base64, validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise HTTPException(422, "权重不是有效的 Base64 文件内容") from exc
+        return manager.models.register(spec.name, weights)
+
+    @app.get("/api/models/{model_id}")
+    def model(model_id: str):
+        return manager.models.model(model_id)
+
+    @app.get("/api/models/{model_id}/artifacts/{name}")
+    def model_artifact(model_id: str, name: str):
+        registered = manager.models.model(model_id)
+        if registered["status"] != "READY" or name not in {"weights.safetensors", "manifest.json", "validation.json"}:
+            raise HTTPException(404, "已验证模型产物不存在")
+        folder = manager.directory / "models" / model_id
+        try:
+            if folder.is_symlink() or folder.resolve().parent != (manager.directory / "models").resolve():
+                raise ValueError("模型目录无效")
+            path = artifact_path(folder, name)
+        except ValueError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        if not path.is_file() or path.stat().st_size > 1024 * 1024:
+            raise HTTPException(409, "模型产物缺失或超出大小限制")
+        if name == "weights.safetensors" and hashlib.sha256(path.read_bytes()).hexdigest() != registered["weights_sha256"]:
+            raise HTTPException(409, "模型权重与注册摘要不一致")
+        if name == "manifest.json" and digest(bounded_json(path)) != registered["manifest_sha256"]:
+            raise HTTPException(409, "模型清单与注册摘要不一致")
+        return FileResponse(path, media_type="application/octet-stream" if name.endswith(".safetensors") else "application/json",
+                            filename=f"{model_id}-{name}")
+
+    @app.post("/api/evaluations", status_code=202)
+    def evaluate(spec: EvaluationCreate, idempotency_key: str | None = Header(default=None)):
+        values = {key: PROTOCOL[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}
+        return manager.submit(RunCreate(**values, model_id=spec.model_id, policy_id="registered_model", purpose="model_evaluation", capture_mode=spec.capture_mode), idempotency_key)
+
+    @app.get("/api/training/jobs")
+    def training_jobs():
+        return {"items": manager.models.list("training_jobs")}
+
+    @app.post("/api/training/jobs", status_code=202)
+    def train(spec: TrainingCreate):
+        return manager.models.submit_training(spec.model_dump())
+
+    @app.get("/api/training/jobs/{job_id}")
+    def training_job(job_id: str):
+        return manager.models.training(job_id)
+
+    @app.post("/api/training/jobs/{job_id}/cancel")
+    def cancel_training(job_id: str):
+        return manager.models.cancel(job_id)
 
     @app.post("/api/runs", status_code=202)
     def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):
@@ -588,7 +813,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                                     content_disposition_type="inline", headers={"Cache-Control": "private, max-age=31536000, immutable"})
             except (ValueError, OSError) as exc:
                 raise HTTPException(404, str(exc)) from exc
-        if name not in {"result.json", "spec.json", "worker.log"}:
+        if name not in {"result.json", "spec.json", "worker.log", "policy.log"}:
             raise HTTPException(404, "产物不存在")
         try:
             path = artifact_path(directory, name)

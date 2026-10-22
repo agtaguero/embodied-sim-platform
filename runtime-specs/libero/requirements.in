@@ -1,0 +1,19 @@
+# LIBERO environment execution only; training dependencies are intentionally absent.
+# Source commit 8f1084e3132a39270c3a13ebe37270a43ece2a01; CPython 3.10.
+# Install torch==2.2.2+cpu from https://download.pytorch.org/whl/cpu first.
+numpy==1.22.4
+robosuite==1.4.0
+mujoco==2.3.7
+bddl==1.0.1
+gym==0.25.2
+numba==0.59.1
+scipy==1.13.1
+matplotlib==3.7.5
+cloudpickle==2.1.0
+easydict==1.9
+pyyaml==6.0.3
+opencv-python==4.6.0.66
+imageio==2.37.0
+pillow==11.3.0
+termcolor==2.4.0
+future==0.18.2

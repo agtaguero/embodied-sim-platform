@@ -1,0 +1,150 @@
+{
+  "validation_date": "2026-10-22",
+  "validation_kind": "environment_smoke_test",
+  "learned_policy_evaluation": false,
+  "runtime_python": "3.10.12",
+  "source_revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+  "versions": {
+    "libero": "0.1.0",
+    "robosuite": "1.4.0",
+    "mujoco": "2.3.7",
+    "numpy": "1.22.4",
+    "torch": "2.2.2+cpu",
+    "bddl": "1.0.1",
+    "gym": "0.25.2"
+  },
+  "tasks": [
+    {
+      "task_id": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "native_task_index": 0,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket",
+      "native_task_index": 1,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it",
+      "native_task_index": 2,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it",
+      "native_task_index": 3,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate",
+      "native_task_index": 4,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy",
+      "native_task_index": 5,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
+      "native_task_index": 6,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket",
+      "native_task_index": 7,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove",
+      "native_task_index": 8,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    },
+    {
+      "task_id": "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it",
+      "native_task_index": 9,
+      "episodes": 1,
+      "seed": 7,
+      "init_state_index": 0,
+      "warmup_control_steps": 5,
+      "control_steps": 5,
+      "reference_state_count": 50,
+      "passed_finite_reset_and_step": true
+    }
+  ],
+  "native_video": {
+    "task_id": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+    "camera": "agentview",
+    "control_steps": 60,
+    "frame_count": 61,
+    "fps": 20,
+    "physical_seconds": 3.0,
+    "codec": "h264",
+    "decode_passed": true,
+    "capture_vs_none_first_six_trajectory_points_equal": true
+  },
+  "fixed_init_protocol": {
+    "init_state_index": 49,
+    "episodes": 2,
+    "seeds": [
+      7,
+      8
+    ],
+    "same_reference_state_sha256": true,
+    "repeat_run_warmup_hashes_equal": true,
+    "different_reset_seeds_have_distinct_native_warmup_state_hashes": true
+  }
+}

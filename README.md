@@ -1,6 +1,6 @@
 # 具身仿真平台 · 本地开发
 
-本项目先实现本地运行的仿真工作台：React 前端、FastAPI 服务、SQLite 持久化和独立仿真子进程。目录可以容纳多个 benchmark；有实际适配器且依赖满足的组合可执行环境检查，检查结果再用于记录真实可用性。
+本项目是本地运行的具身仿真工作台：React 前端、FastAPI 服务、SQLite 持久化和独立仿真子进程。`0.9.0-local` 已接入真实模型注册、外部 CEM 训练和独立 gRPC 策略评测，同时保留多 benchmark 环境检查、原生画面预览和逐回合录像。
 
 ## 启动
 
@@ -11,25 +11,30 @@
 ./scripts/run_local.sh
 ```
 
-打开 [本地工作台](http://127.0.0.1:8080)。平台工具环境使用根目录 `.venv`；SQLite、日志和结果保存在 `.local-data/`，服务重启后保留。安装和运行说明见 [本地开发说明](docs/local-development.md)。原生仿真器使用独立环境，不把其依赖混装进控制面环境。
+打开 [本地工作台](http://127.0.0.1:8080)。工具环境使用根目录 `.venv`；SQLite、日志、模型和结果保存在 `.local-data/`，服务重启后保留。兼容的 CPU 任务使用根 Python 环境，存在依赖冲突的原生仿真器使用独立环境；控制面不导入原生引擎或加载模型权重。安装和运行说明见 [本地开发说明](docs/local-development.md)。
 
 本次真实执行和浏览器联调证据见 [本地验收记录](docs/validation-local.md)。
 
 现支持真实画面预览、逐回合视频录制与回放，操作方法和新验收证据见 [可视化说明](docs/visualization.md)。
 
-当前本地目录包括 Classic Control、MuJoCo Locomotion、robosuite、ManiSkill 和 Physics Lab；LIBERO保留明确标识的待接入入口。ManiSkill的PickCube/PushCube已在独立环境完成真实SAPIEN CPU物理及GPU图像检查。工作台根据实际依赖与适配状态决定可运行项。当前执行用途是环境检查，正式模型评分属于后续L4验收。
+当前目录包括 Classic Control、MuJoCo Locomotion、robosuite、ManiSkill、Physics Lab、原生 LIBERO-10 和 Isaac Lab。LIBERO 提供 10 个任务、官方初始状态索引 `0–49`，可运行随机/零动作环境检查及真实相机录像；安装入口为 `./scripts/setup_libero.sh`。Isaac Lab 原生 Cartpole 已在独立 Sim 6.2 环境完成 PhysX / Newton 两后端与 RTX 录像验收；安装入口为 `./scripts/setup_isaaclab.sh`。工作台根据实际依赖与适配状态决定可运行项。
+
+在“模型与训练”页面可以启动真实 MuJoCo `InvertedPendulum-v5` 训练、导入 `safetensors` 权重，随后执行固定 **10 回合 × 200 步、seeds 100000–100009** 的平台评测协议，并下载权重、manifest 和验证报告。训练回报与正式评测成绩分别展示，详见 [模型训练与评测](docs/model-training.md)。这是线性连续控制基线，不代表 VLA 能力，也不代表所有 benchmark 都支持模型评分。
 
 ## 运行边界
 
 - 原生 benchmark 使用固定原生绑定：LIBERO→MuJoCo、ManiSkill→SAPIEN、Isaac Lab→登记的 Isaac Sim 组合；选择 benchmark 不代表可以任意改换引擎。
 - 正式可移植任务只发布已验证的绑定，每次运行固定一个组合；Physics Lab用于分别验证物理后端，不宣称已通过机器人任务基准。未安装、版本不匹配或尚无适配器的组合显示原因，不返回虚构成功结果。
-- Isaac Sim 新接入目标固定 **6.2.0**，PhysX 与 Newton 是分别登记的物理后端。发现旧版本不表示 6.2 可用，也不覆盖已有运行环境。
+- Isaac Sim 固定 **6.2.0**，PhysX 与 Newton 是分别登记的物理后端；本机 Physics Lab 已保存真实执行与画面证据。发现旧版本不表示 6.2 可用，也不覆盖已有运行环境。
 - 随机/脚本策略用于环境检查；正式模型评分需要独立策略运行时、真实检查点和固定评测协议，两类结果必须分开。
+- 当前是单机、单控制面部署，环境、训练器和策略通过独立子进程运行。完整集群 V1、机器人可移植任务、合成数据流水线尚未完成。
 
 ## 设计和历史材料
 
 [主设计](embodied_platform_v0_6_1/docs/engineering_design.md) 的“00.1 本地开发阶段决定”定义当前实现范围。`embodied_platform_v0_6_1/` 保留机器契约、历史 CPU Mock、数据库参考和集群发布门；本地开发不要求先部署 Kubernetes 或 PostgreSQL。
 
-本地服务版本为 `0.8.0-local`，接口前缀 `/api`，可查看[本地API文档](http://127.0.0.1:8080/docs)。它暂不实现完整的0.6.1项目管理、模型注册与训练RPC协议。
+本地服务版本为 `0.9.0-local`，接口前缀 `/api`，可查看[本地 API 文档](http://127.0.0.1:8080/docs)。本地注册与训练使用持久化控制面、真实四 RPC 训练环境和独立策略 RPC；这不等于完整实现 0.6.1 的项目管理、发布资源和集群协议。
+
+模型链路实测摘要见 [validation-models.json](docs/validation-models.json)，原生参考对照见 [validation-model-reference.json](docs/validation-model-reference.json)。2026-10-22 在宿主环境执行 `.venv/bin/python -m pytest -q tests_local`：**137 passed**，覆盖取消、身份冻结、权重来源、正式评分验收和原生训练。原始 HTTP 证据与后续边界修复测试分别记录，不把历史结果改写为新运行。
 
 原始 `validation/` 和 `SHA256SUMS.txt` 是 0.6.1 交付时的历史证据。源码/文档已经继续修订，因此原校验和不再描述当前工作树；旧报告中的 198 项通过不能代替本次改动验证。该目录的 `make mock` 是另一套合同联调替身，默认也使用8080端口，不能和本地工作台同时占用该端口。

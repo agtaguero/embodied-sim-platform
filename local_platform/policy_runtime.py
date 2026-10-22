@@ -1,0 +1,314 @@
+"""Dedicated loopback gRPC inference process for a real linear-tanh baseline.
+
+The local process transport does not claim production TLS/workload isolation.
+Each launch owns one immutable model/scope and a private bearer credential.
+"""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import signal
+import threading
+import time
+import uuid
+
+import grpc
+import numpy as np
+
+from .policy_adapter import IO_PROFILE, LinearTanhPolicy
+from .rpc import policy_pb2 as p
+from .rpc import policy_pb2_grpc as service
+
+MAX_MESSAGE_BYTES = 32 * 1024 * 1024
+
+
+class Rejected(Exception):
+    def __init__(self, code, detail, accepted=False, recovery="FIX_REQUEST"):
+        self.error = p.Error(code=code, detail=detail, command_accepted=accepted, recovery_action=recovery)
+
+
+@dataclass
+class Episode:
+    context_id: str
+    env_id: str
+    episode_id: str
+    seed: int
+    next_seq: int = 1
+    ledger: dict = field(default_factory=dict)
+    pending: p.Pending | None = None
+    cached: p.ActResponse | None = None
+    cached_seq: int = 0
+    language: tuple | None = None
+    closed: bool = False
+    failed: bool = False
+
+
+def _fingerprint(request):
+    # Same canonical wire rule as PolicyClient; request_id is tracing only.
+    canonical = p.ActRequest()
+    canonical.CopyFrom(request)
+    canonical.header.request_id = ""
+    observations = sorted(canonical.observations, key=lambda tensor: tensor.name)
+    del canonical.observations[:]
+    canonical.observations.extend(observations)
+    return hashlib.sha256(canonical.SerializeToString(deterministic=True)).hexdigest()
+
+
+class PolicyCore:
+    def __init__(self, config: dict):
+        self.scope, self.binding = p.Scope(**config["scope"]), p.Binding(**config["binding"])
+        for message in (self.scope, self.binding):
+            if any(not getattr(message, item.name) or len(getattr(message, item.name)) > 128 for item in message.DESCRIPTOR.fields):
+                raise ValueError("Every scope/binding field must contain 1..128 characters")
+        self.token = config["token"]
+        if not isinstance(self.token, str) or len(self.token) < 16:
+            raise ValueError("Policy token must contain at least 16 characters")
+        self.budgets = {}
+        for name, default, maximum in (
+            ("max_contexts", 8, 128), ("max_episodes", 10000, 100000),
+            ("max_episode_commands", 100000, 100000), ("max_prediction_compute_ms", 1000, 60000),
+            ("rpc_wait_timeout_ms", 5000, 60000), ("recovery_deadline_ms", 60000, 600000),
+            ("startup_timeout_seconds", 60, 600),
+        ):
+            value = config.get(name, default)
+            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
+                raise ValueError(f"Invalid {name}")
+            self.budgets[name] = value
+        self.adapter = LinearTanhPolicy(config["weights_path"], config["manifest_path"])
+        if (self.binding.model_id != self.adapter.manifest["id"]
+                or self.binding.model_manifest_sha256 != self.adapter.manifest_sha256
+                or self.binding.io_profile_id != IO_PROFILE):
+            raise ValueError("Frozen model/manifest/IO binding does not match loaded artifacts")
+        # Fixed independent warmup only; no evaluation cases or hidden state.
+        self.validation = self.adapter.validation_report()
+        self.lock = threading.Lock()
+        self.contexts: dict[str, Episode] = {}
+        self.keys: dict[tuple, str] = {}
+        self.prediction_calls = 0
+        self.prediction_compute_ns = 0
+
+    def check(self, request):
+        if request.header.scope != self.scope:
+            raise Rejected("POLICY_SCOPE_MISMATCH", "Scope or policy epoch is stale", recovery="ABORT_EPISODE")
+        if request.ByteSize() > MAX_MESSAGE_BYTES:
+            raise Rejected("MESSAGE_TOO_LARGE", "Entire message exceeds 32 MiB")
+
+    def _episode(self, request):
+        episode = self.contexts.get(request.context_id)
+        if episode is None or (episode.env_id, episode.episode_id) != (request.episode.env_id, request.episode.episode_id):
+            raise Rejected("EPISODE_MISMATCH", "Unknown context or episode identity", recovery="ABORT_EPISODE")
+        return episode
+
+    def describe(self, request):
+        self.check(request)
+        return p.DescribeResponse(descriptor=p.Descriptor(protocol_version="1.0.0", scope=self.scope,
+            binding=self.binding, max_contexts=self.budgets["max_contexts"], max_request_bytes=MAX_MESSAGE_BYTES,
+            max_response_bytes=MAX_MESSAGE_BYTES, prediction_horizon=1, execution_horizon=1,
+            action_space="ENVIRONMENT_COMMAND"))
+
+    def open(self, request):
+        self.check(request)
+        key = (request.episode.env_id, request.episode.episode_id)
+        if any(not value or len(value) > 128 for value in key):
+            raise Rejected("INVALID_EPISODE", "Episode identifiers must contain 1..128 characters")
+        with self.lock:
+            if key in self.keys:
+                episode = self.contexts[self.keys[key]]
+                if episode.closed:
+                    raise Rejected("EPISODE_CLOSED", "A closed episode cannot be reopened", recovery="ABORT_EPISODE")
+                if episode.seed != request.policy_seed:
+                    raise Rejected("EPISODE_SEED_CONFLICT", "The episode already has a different seed")
+            else:
+                if len(self.contexts) >= self.budgets["max_episodes"]:
+                    raise Rejected("EPISODE_BUDGET", "Epoch episode budget exhausted", recovery="ABORT_EPISODE")
+                if sum(not item.closed for item in self.contexts.values()) >= self.budgets["max_contexts"]:
+                    raise Rejected("CONTEXT_LIMIT", "Maximum active contexts reached")
+                episode = Episode(uuid.uuid4().hex, *key, request.policy_seed)
+                self.contexts[episode.context_id] = episode
+                self.keys[key] = episode.context_id
+            return p.OpenEpisodeResponse(opened=p.Opened(context_id=episode.context_id,
+                episode=request.episode, next_inference_seq=episode.next_seq))
+
+    def act(self, request):
+        self.check(request)
+        with self.lock:
+            episode = self._episode(request)
+            if episode.closed:
+                raise Rejected("EPISODE_CLOSED", "Episode is closed", recovery="ABORT_EPISODE")
+            names = [value.name for value in request.observations]
+            if len(set(names)) != len(names):
+                raise Rejected("INVALID_TENSOR", "Duplicate observation names")
+            digest, seq = _fingerprint(request), request.inference_seq
+            if seq in episode.ledger:
+                if episode.ledger[seq] != digest:
+                    raise Rejected("INFERENCE_SEQUENCE_CONFLICT", "Same sequence has a different payload")
+                if episode.pending and episode.pending.inference_seq == seq:
+                    return p.ActResponse(pending=episode.pending)
+                if episode.cached_seq == seq and episode.cached is not None:
+                    return p.ActResponse.FromString(episode.cached.SerializeToString())
+                raise Rejected("INFERENCE_RESULT_EXPIRED", "Accepted response is no longer cached", True, "ABORT_EPISODE")
+            if episode.failed:
+                raise Rejected("EPISODE_FAILED", "An accepted inference failed; close the episode", recovery="ABORT_EPISODE")
+            if episode.pending:
+                raise Rejected("BUSY", "Only one Act may be in flight per context", recovery="QUERY_RESULT")
+            if seq != episode.next_seq or request.control_step + 1 != seq:
+                raise Rejected("OUT_OF_ORDER", "Expected next sequence and control_step=sequence-1")
+            if seq > self.budgets["max_episode_commands"]:
+                raise Rejected("COMMAND_BUDGET", "Episode command budget exhausted", recovery="ABORT_EPISODE")
+            if names != ["proprio"]:
+                raise Rejected("INVALID_TENSOR", "Only registered proprio observations are permitted")
+            tensor = request.observations[0]
+            if tensor.dtype != p.FLOAT32 or list(tensor.shape) != [4] or len(tensor.data) != 16:
+                raise Rejected("INVALID_TENSOR", "proprio requires FLOAT32 shape [4] and 16 bytes")
+            observation = np.frombuffer(tensor.data, dtype="<f4").copy()
+            if not np.isfinite(observation).all():
+                raise Rejected("INVALID_TENSOR", "Non-finite observations are forbidden")
+            task = request.task_context
+            language = (task.instruction_id, task.instruction_text, task.locale, task.context_version)
+            if episode.language and language[:3] != episode.language[:3] and language[3] == episode.language[3]:
+                raise Rejected("LANGUAGE_VERSION_CONFLICT", "Changed task text requires a new context version")
+            if len(task.instruction_text.encode()) > 65536:
+                raise Rejected("INVALID_CONTEXT", "Task text exceeds registered limit")
+            episode.language = language
+            episode.ledger[seq] = digest
+            episode.next_seq += 1
+            episode.cached, episode.cached_seq = None, 0
+            episode.pending = p.Pending(inference_seq=seq, payload_sha256=digest)
+
+        # Accepted computation survives RPC cancellation. Duplicates observe pending
+        # or this cached completion and never execute another forward pass.
+        started = time.monotonic_ns()
+        try:
+            value = self.adapter.predict(observation)
+            compute_ns = time.monotonic_ns() - started
+            if compute_ns > self.budgets["max_prediction_compute_ms"] * 1_000_000:
+                raise TimeoutError("Completed prediction exceeded its compute budget")
+            response = p.ActResponse(action=p.Action(context_id=episode.context_id, episode=request.episode,
+                inference_seq=seq, control_step=request.control_step,
+                environment_action=p.Tensor(name="command", dtype=p.FLOAT32, shape=[1], data=value.tobytes()),
+                binding=self.binding, payload_sha256=digest, next_inference_seq=seq + 1,
+                chunk_id=f"{episode.context_id}:{seq}", chunk_offset=0, prediction_compute_ns=compute_ns))
+        except Exception as exc:
+            compute_ns = time.monotonic_ns() - started
+            response = p.ActResponse(error=p.Error(code="POLICY_ERROR", detail=str(exc),
+                command_accepted=True, recovery_action="ABORT_EPISODE"))
+        with self.lock:
+            self.prediction_calls += 1
+            self.prediction_compute_ns += compute_ns
+            episode.pending = None
+            episode.cached, episode.cached_seq = response, seq
+            episode.failed = response.WhichOneof("outcome") == "error"
+        return response
+
+    def query(self, request):
+        self.check(request)
+        with self.lock:
+            episode = self._episode(request)
+            seq = request.inference_seq
+            if seq < 1:
+                raise Rejected("INVALID_SEQUENCE", "Inference sequence starts at one")
+            if episode.closed:
+                return p.GetActionResultResponse(cache=p.CachedResult(status=p.EXPIRED))
+            if episode.pending and episode.pending.inference_seq == seq:
+                cache = p.CachedResult(status=p.IN_PROGRESS, pending=episode.pending)
+            elif episode.cached_seq == seq and episode.cached is not None:
+                cache = p.CachedResult(status=p.COMPLETED)
+                if episode.cached.WhichOneof("outcome") == "error":
+                    cache.failure.CopyFrom(episode.cached.error)
+                else:
+                    cache.action.CopyFrom(episode.cached.action)
+            else:
+                cache = p.CachedResult(status=p.EXPIRED if seq in episode.ledger else p.NOT_SEEN)
+            return p.GetActionResultResponse(cache=cache)
+
+    def close(self, request):
+        self.check(request)
+        with self.lock:
+            episode = self._episode(request)
+            if episode.pending:
+                raise Rejected("BUSY", "An accepted inference is still in progress", recovery="QUERY_RESULT")
+            already_closed = episode.closed
+            episode.closed = True
+            episode.ledger.clear()
+            episode.cached = None
+            episode.language = None
+            return p.CloseEpisodeResponse(closed=p.Closed(context_id=episode.context_id, already_closed=already_closed))
+
+
+class PolicyService(service.PolicyInferenceServicer):
+    def __init__(self, core):
+        self.core = core
+
+    def _call(self, handler, request, context, response_type):
+        values = [item.value for item in context.invocation_metadata() if item.key == "authorization"]
+        if len(values) != 1 or not hmac.compare_digest(values[0], "Bearer " + self.core.token):
+            context.abort(grpc.StatusCode.UNAUTHENTICATED, "Invalid policy credential")
+        try:
+            return handler(request)
+        except Rejected as exc:
+            return response_type(error=exc.error)
+
+    def Describe(self, request, context):
+        return self._call(self.core.describe, request, context, p.DescribeResponse)
+
+    def OpenEpisode(self, request, context):
+        return self._call(self.core.open, request, context, p.OpenEpisodeResponse)
+
+    def Act(self, request, context):
+        return self._call(self.core.act, request, context, p.ActResponse)
+
+    def GetActionResult(self, request, context):
+        return self._call(self.core.query, request, context, p.GetActionResultResponse)
+
+    def CloseEpisode(self, request, context):
+        return self._call(self.core.close, request, context, p.CloseEpisodeResponse)
+
+
+def main():
+    # A control-plane crash must also stop its independently spawned policy.
+    import ctypes
+    import sys
+    parent = os.getppid()
+    if sys.platform == "linux":
+        if ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGTERM, 0, 0, 0) != 0 or os.getppid() != parent:
+            raise RuntimeError("Cannot bind policy lifecycle to its parent process")
+    parser = argparse.ArgumentParser(description="Isolated continuous-control policy gRPC runtime")
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--ready-file", required=True)
+    args = parser.parse_args()
+    started = time.monotonic()
+    config = json.loads(Path(args.config).read_text())
+    core = PolicyCore(config)
+    if time.monotonic() - started > core.budgets["startup_timeout_seconds"]:
+        raise TimeoutError("Policy loading and warmup exceeded startup budget")
+    server = grpc.server(ThreadPoolExecutor(max_workers=16), options=[
+        ("grpc.max_send_message_length", MAX_MESSAGE_BYTES), ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
+    ])
+    service.add_PolicyInferenceServicer_to_server(PolicyService(core), server)
+    port = server.add_insecure_port("127.0.0.1:0")
+    if port == 0:
+        raise RuntimeError("Cannot bind private policy endpoint")
+    stopped = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stopped.set())
+    server.start()
+    ready = {"endpoint": f"127.0.0.1:{port}", "pid": os.getpid(), "manifest_sha256": core.adapter.manifest_sha256,
+        "weights_sha256": core.adapter.weights_sha256, "model_kind": "continuous_control_baseline",
+        "protocol_version": "1.0.0", "budgets": core.budgets, "startup_seconds": time.monotonic() - started}
+    path = Path(args.ready_file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(ready, sort_keys=True, indent=2))
+    temporary.replace(path)
+    stopped.wait()
+    server.stop(1).wait(2)
+
+
+if __name__ == "__main__":
+    main()

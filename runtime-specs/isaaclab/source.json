@@ -1,0 +1,41 @@
+{
+  "repository": "https://github.com/isaac-sim/IsaacLab.git",
+  "revision": "4b081ff69eee56bb65137b762f2d265eb92ec36e",
+  "branch": "release/3.0.0",
+  "compatibility_reference": "https://build.nvidia.com/playbooks/isaac/instructions",
+  "isaacsim": "6.2.0.0",
+  "newton": "1.6.1",
+  "warp-lang": "1.17.0",
+  "assets": [
+    {
+      "path": "Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/Materials/Textures/default_ground_plane_albedo.png",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/Materials/Textures/default_ground_plane_albedo.png",
+      "sha256": "77e892ff1af1b2495b85d62b4db2666fc3f890db0810a528b4f5deb789cc8d33",
+      "bytes": 2129
+    },
+    {
+      "path": "Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/Materials/Textures/default_ground_plane_roughness.png",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/Materials/Textures/default_ground_plane_roughness.png",
+      "sha256": "05174665e989af098f6e0a3d38ebfe09d3e8ce71a7bc2c3e65bbebe74b113a27",
+      "bytes": 1386
+    },
+    {
+      "path": "Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/default_ground_plane.usda",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/default_ground_plane.usda",
+      "sha256": "8d86d2473acd68f6e4f3763c52347eee283b521303c56d29b8bd733c72811636",
+      "bytes": 3369
+    },
+    {
+      "path": "Isaac/IsaacLab/Robots/Classic/Cartpole/Props/instanceable_meshes.usd",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Robots/Classic/Cartpole/Props/instanceable_meshes.usd",
+      "sha256": "27976d05b7ee47d7674ab540b8b692113c0052b36f76a5fe9deb01aadc392aa1",
+      "bytes": 13022
+    },
+    {
+      "path": "Isaac/IsaacLab/Robots/Classic/Cartpole/cartpole.usd",
+      "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Robots/Classic/Cartpole/cartpole.usd",
+      "sha256": "c98ce5dbb174876998052d486036fb79e07f52320851526a4ff61c60ed2db043",
+      "bytes": 3067
+    }
+  ]
+}

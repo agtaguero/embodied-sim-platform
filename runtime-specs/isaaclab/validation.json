@@ -1,0 +1,352 @@
+{
+  "validated_at_utc": "2026-10-22T05:48:45.934207+00:00",
+  "validation_kind": "environment_smoke_test",
+  "eligible_for_benchmark": false,
+  "source_revision": "4b081ff69eee56bb65137b762f2d265eb92ec36e",
+  "runtime_python": "/home/byd/Projects/sim-platform/.runtimes/isaaclab/bin/python",
+  "device": "NVIDIA GeForce RTX 4090",
+  "driver": "595.99.02",
+  "runtime_core_versions": {
+    "isaacsim": "6.2.0.0",
+    "isaaclab": "27.2.0",
+    "isaaclab-tasks": "25.1.0",
+    "isaaclab-newton": "9.1.4",
+    "isaaclab-physx": "7.3.4",
+    "newton": "1.6.1",
+    "warp-lang": "1.17.0",
+    "torch": "2.11.0",
+    "gymnasium": "1.2.3",
+    "numpy": "2.3.1"
+  },
+  "cases": [
+    {
+      "backend": "physx",
+      "case": "none",
+      "exit_code": 0,
+      "result_file": "validation-local/isaaclab/physx-none/result.json",
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 7,
+          "reward": -2.61757128238969,
+          "steps": 60,
+          "success": null,
+          "terminated": false,
+          "truncated": true,
+          "native_time_limit_reached": false,
+          "simulation_duration_seconds": 1.0,
+          "physics_steps_observed": 120,
+          "physics_manager_step_calls": 120,
+          "physics_calls_before_episode": 0,
+          "render_generations_observed": 0,
+          "render_capture_calls": 0,
+          "terminal_frame_omitted_due_to_native_autoreset": false
+        }
+      ],
+      "media": {
+        "mode": "none",
+        "status": "disabled",
+        "frame_count": 0,
+        "clips": [],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      }
+    },
+    {
+      "backend": "physx",
+      "case": "video",
+      "exit_code": 0,
+      "result_file": "validation-local/isaaclab/physx-video/result.json",
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 7,
+          "reward": -2.61757128238969,
+          "steps": 60,
+          "success": null,
+          "terminated": false,
+          "truncated": true,
+          "native_time_limit_reached": false,
+          "simulation_duration_seconds": 1.0,
+          "physics_steps_observed": 120,
+          "physics_manager_step_calls": 120,
+          "physics_calls_before_episode": 0,
+          "render_generations_observed": 60,
+          "render_capture_calls": 21,
+          "terminal_frame_omitted_due_to_native_autoreset": false
+        }
+      ],
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 21,
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 21,
+            "fps": 20,
+            "duration_seconds": 1.05,
+            "simulation_duration_seconds": 1.0,
+            "width": 640,
+            "height": 480
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 60,
+          "sequence": 21,
+          "simulation_time": 1.0
+        }
+      },
+      "trajectory_exactly_matches_no_capture": true,
+      "native_preview_visually_inspected": true,
+      "h264_full_decode_passed": true,
+      "video_sha256": "bc94b3f2b3d4243223cbd312234d0d65b255f6e504ec4cf89a8a02963684dc60"
+    },
+    {
+      "backend": "physx",
+      "case": "random-horizon",
+      "exit_code": 0,
+      "result_file": "validation-local/isaaclab/physx-random-horizon/result.json",
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 7,
+          "reward": -22.18155204395589,
+          "steps": 300,
+          "success": true,
+          "terminated": false,
+          "truncated": true,
+          "native_time_limit_reached": true,
+          "simulation_duration_seconds": 5.0,
+          "physics_steps_observed": 600,
+          "physics_manager_step_calls": 600,
+          "physics_calls_before_episode": 0,
+          "render_generations_before_episode": 0,
+          "render_generations_observed": 300,
+          "render_capture_calls": 100,
+          "terminal_frame_omitted_due_to_native_autoreset": true
+        },
+        {
+          "episode": 2,
+          "seed": 8,
+          "reward": -20.02983650578608,
+          "steps": 300,
+          "success": true,
+          "terminated": false,
+          "truncated": true,
+          "native_time_limit_reached": true,
+          "simulation_duration_seconds": 5.0,
+          "physics_steps_observed": 600,
+          "physics_manager_step_calls": 600,
+          "physics_calls_before_episode": 600,
+          "render_generations_before_episode": 300,
+          "render_generations_observed": 300,
+          "render_capture_calls": 100,
+          "terminal_frame_omitted_due_to_native_autoreset": true
+        }
+      ],
+      "media": {
+        "mode": "preview",
+        "status": "complete",
+        "frame_count": 200,
+        "clips": [],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 2,
+          "step": 297,
+          "sequence": 200,
+          "simulation_time": 4.95
+        }
+      }
+    },
+    {
+      "backend": "newton",
+      "case": "none",
+      "exit_code": 0,
+      "result_file": "validation-local/isaaclab/newton-none/result.json",
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 7,
+          "reward": -2.628127508898615,
+          "steps": 60,
+          "success": null,
+          "terminated": false,
+          "truncated": true,
+          "native_time_limit_reached": false,
+          "simulation_duration_seconds": 1.0,
+          "physics_steps_observed": 120,
+          "physics_manager_step_calls": 120,
+          "physics_calls_before_episode": 0,
+          "render_generations_observed": 0,
+          "render_capture_calls": 0,
+          "terminal_frame_omitted_due_to_native_autoreset": false
+        }
+      ],
+      "media": {
+        "mode": "none",
+        "status": "disabled",
+        "frame_count": 0,
+        "clips": [],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      }
+    },
+    {
+      "backend": "newton",
+      "case": "video",
+      "exit_code": 0,
+      "result_file": "validation-local/isaaclab/newton-video/result.json",
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 7,
+          "reward": -2.628127508898615,
+          "steps": 60,
+          "success": null,
+          "terminated": false,
+          "truncated": true,
+          "native_time_limit_reached": false,
+          "simulation_duration_seconds": 1.0,
+          "physics_steps_observed": 120,
+          "physics_manager_step_calls": 120,
+          "physics_calls_before_episode": 0,
+          "render_generations_before_episode": 0,
+          "render_generations_observed": 60,
+          "render_capture_calls": 21,
+          "terminal_frame_omitted_due_to_native_autoreset": false
+        }
+      ],
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 21,
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 21,
+            "fps": 20,
+            "duration_seconds": 1.05,
+            "simulation_duration_seconds": 1.0,
+            "width": 640,
+            "height": 480
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 60,
+          "sequence": 21,
+          "simulation_time": 1.0
+        }
+      },
+      "trajectory_exactly_matches_no_capture": true,
+      "native_preview_visually_inspected": true,
+      "h264_full_decode_passed": true,
+      "video_sha256": "704741f8eb3a55bd4f7edda1ff4a3e3b16d0ece0af5499d5ab140525a9da51ad"
+    },
+    {
+      "backend": "newton",
+      "case": "random-horizon",
+      "exit_code": 0,
+      "result_file": "validation-local/isaaclab/newton-random-horizon/result.json",
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 7,
+          "reward": -11.296587693195505,
+          "steps": 300,
+          "success": true,
+          "terminated": false,
+          "truncated": true,
+          "native_time_limit_reached": true,
+          "simulation_duration_seconds": 5.0,
+          "physics_steps_observed": 600,
+          "physics_manager_step_calls": 600,
+          "physics_calls_before_episode": 0,
+          "render_generations_before_episode": 0,
+          "render_generations_observed": 300,
+          "render_capture_calls": 100,
+          "terminal_frame_omitted_due_to_native_autoreset": true
+        },
+        {
+          "episode": 2,
+          "seed": 8,
+          "reward": -17.72726533075911,
+          "steps": 300,
+          "success": true,
+          "terminated": false,
+          "truncated": true,
+          "native_time_limit_reached": true,
+          "simulation_duration_seconds": 5.0,
+          "physics_steps_observed": 600,
+          "physics_manager_step_calls": 600,
+          "physics_calls_before_episode": 600,
+          "render_generations_before_episode": 300,
+          "render_generations_observed": 300,
+          "render_capture_calls": 100,
+          "terminal_frame_omitted_due_to_native_autoreset": true
+        }
+      ],
+      "media": {
+        "mode": "preview",
+        "status": "complete",
+        "frame_count": 200,
+        "clips": [],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 2,
+          "step": 297,
+          "sequence": 200,
+          "simulation_time": 4.95
+        }
+      }
+    }
+  ],
+  "limits": [
+    "Only Isaac-Cartpole-Direct and its explicitly authored isaacsim_physx/newton_mjwarp presets are validated.",
+    "Random and zero actions are environment checks; no model training/evaluation is claimed.",
+    "Rendering attaches an auxiliary native RTX camera without changing native state observations or task reward.",
+    "Native same-step autoreset means terminal preview is omitted; final_obs is preserved in trajectory.",
+    "Full Isaac Lab training/development dependency workspace is not installed."
+  ],
+  "setup_script_repeat_exit_code": 0,
+  "pip_check_packages": 211,
+  "pip_check_passed": true
+}

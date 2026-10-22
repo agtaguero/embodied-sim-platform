@@ -10,16 +10,19 @@ import shutil
 import subprocess
 import sys
 import time
+from .runners.libero import TASKS as LIBERO_TASKS
+from .runners.isaaclab import TASKS as ISAACLAB_TASKS
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("numpy", "gymnasium", "mujoco", "robosuite", "libero", "mani-skill", "sapien", "isaacsim", "newton", "warp-lang", "torch")
+PACKAGES = ("numpy", "gymnasium", "mujoco", "robosuite", "libero", "bddl", "gym", "mani-skill", "sapien", "isaacsim", "newton", "warp-lang", "torch", "isaaclab", "isaaclab-tasks", "isaaclab-newton", "isaaclab-physx")
 TASKS = {
     "classic-control": [("CartPole-v1", "CartPole"), ("Pendulum-v1", "Pendulum"), ("MountainCarContinuous-v0", "Mountain Car Continuous")],
     "mujoco": [("HalfCheetah-v5", "Half Cheetah"), ("Ant-v5", "Ant"), ("Hopper-v5", "Hopper"), ("Walker2d-v5", "Walker 2D"), ("Reacher-v5", "Reacher"), ("InvertedPendulum-v5", "Inverted Pendulum")],
     "robosuite": [("Lift", "Panda · Lift"), ("Stack", "Panda · Stack"), ("Door", "Panda · Door"), ("NutAssembly", "Panda · Nut Assembly")],
     "physics-lab": [("cube-drop", "Cube drop · gravity & contact")],
-    "libero": [("libero_10", "LIBERO-10 · task 0")],
+    "libero": LIBERO_TASKS,
     "maniskill": [("PickCube-v1", "Pick Cube"), ("PushCube-v1", "Push Cube")],
+    "isaaclab": ISAACLAB_TASKS,
 }
 
 
@@ -33,6 +36,7 @@ def _paths(config: dict) -> dict[str, str]:
         "mujoco": str(conda / "alpha-seed-mujoco/bin/python"),
         "robosuite": str(conda / "robocasa/bin/python"),
         "isaacsim-6.2": str(ROOT / ".runtimes/isaacsim-6.2/bin/python"),
+        "isaaclab": str(ROOT / ".runtimes/isaaclab/bin/python"),
         "isaacsim-existing": str(conda / "alpha-seed-isaacsim/bin/python"),
         "libero": str(ROOT / ".runtimes/libero/bin/python"),
         "maniskill": str(ROOT / ".runtimes/maniskill/bin/python"),
@@ -113,16 +117,49 @@ def _select(inventory: list[dict], required: tuple[str, ...], preferred: tuple[s
     return next((item for item in ordered if item["available"] and all(name in item["packages"] for name in required)), None)
 
 
+@functools.lru_cache(maxsize=16)
+def _source_reason(benchmark: str, freshness: int) -> str:
+    """Validate pinned assets with stdlib only; workers repeat this at startup."""
+    try:
+        if benchmark == "libero":
+            from .runners.libero import source_identity
+        elif benchmark == "isaaclab":
+            from .runners.isaaclab import source_identity
+        else:
+            raise ValueError("Unknown source bundle")
+        source_identity()
+        return ""
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+        return f"固定源码或资产校验失败：{str(exc)[:350]}"
+
+
 def get_catalog(config: dict) -> list[dict]:
     inventory = _inventory(config)
     gym = _select(inventory, ("gymnasium", "numpy"), ("local", "cpu-private", "mujoco"))
     mj = _select(inventory, ("gymnasium", "mujoco"), ("local", "cpu-private", "mujoco"))
     raw_mj = _select(inventory, ("mujoco", "numpy"), ("local", "cpu-private", "mujoco"))
     robo = _select(inventory, ("robosuite", "mujoco"), ("robosuite-private", "robosuite"))
-    libero = _select(inventory, ("libero",), ("libero",))
+    libero = _select(inventory, ("libero", "robosuite", "mujoco"), ("libero",))
+    libero_reason = "" if (ROOT / ".runtimes/libero-source/libero/libero/init_files").is_dir() else "需要安装固定 LIBERO 源码与初态资产：scripts/setup_libero.sh"
+    if libero and (libero["packages"].get("robosuite") != "1.4.0" or libero["packages"].get("mujoco") != "2.3.7"):
+        libero_reason = "LIBERO 需要独立的 robosuite 1.4.0 / MuJoCo 2.3.7 运行时"
+    if libero and not libero_reason:
+        libero_reason = _source_reason("libero", int(time.time() / 15))
     mani = _select(inventory, ("mani-skill", "sapien", "torch", "gymnasium"), ("maniskill",))
     isaacs = [item for item in inventory if item["packages"].get("isaacsim", "").startswith("6.2.")]
     isaac = next(iter(isaacs), None)
+    lab = next((item for item in inventory if item["id"] == "isaaclab" and item["available"]), None)
+    lab_reason = ""
+    if lab and any(lab["packages"].get(name) != version for name, version in
+                   {"isaacsim": "6.2.0.0", "newton": "1.6.1", "warp-lang": "1.17.0",
+                    "isaaclab": "27.2.0", "isaaclab-tasks": "25.1.0"}.items()):
+        lab_reason = "需要固定的 Isaac Lab / Sim 6.2 / Newton 1.6.1 / Warp 1.17 组合"
+    if not (ROOT / ".runtimes/isaaclab-source/source/isaaclab").is_dir() or not (ROOT / ".runtimes/isaaclab-assets").is_dir():
+        lab_reason = "需要安装固定 Isaac Lab 源码与官方资产：scripts/setup_isaaclab.sh"
+    if lab and not all(lab["packages"].get(name) for name in ("isaaclab-newton", "isaaclab-physx")):
+        lab_reason = "Isaac Lab 物理后端插件缺失，请修复隔离运行时"
+    if lab and not lab_reason:
+        lab_reason = _source_reason("isaaclab", int(time.time() / 15))
     gpu = _gpu(int(time.time() / 15))
 
     def backend(key: str, name: str, runtime: dict | None, reason: str = "", needs_gpu: bool = False, expected_runtime: str = "local") -> dict:
@@ -144,8 +181,9 @@ def get_catalog(config: dict) -> list[dict]:
         ("mujoco", "MuJoCo Locomotion", "Gymnasium 原生 MuJoCo 任务，随机或零动作环境验收。", "locomotion", [backend("mujoco", "MuJoCo", mj)], mj, ["MuJoCo", "CPU"]),
         ("robosuite", "robosuite", "Panda 机械臂操作任务；使用原生任务成功判定，不加载评测模型。", "manipulation", [backend("mujoco", "MuJoCo", robo, expected_runtime="robosuite-private")], robo, ["Panda", "Manipulation"]),
         ("physics-lab", "Physics Lab · Isaac Sim 6.2", "同一米制落体与接触验收场景，显式选择 MuJoCo、PhysX 或 Newton。非机器人策略基准。", "physics", [backend("mujoco", "MuJoCo", raw_mj), backend("physx", "Isaac Sim 6.2 / PhysX", isaac, isaac_reason, True, "isaacsim-6.2"), backend("newton", "Isaac Sim 6.2 / Newton", isaac, isaac_reason, True, "isaacsim-6.2")], isaac or raw_mj, ["Multi-backend", "Isaac Sim 6.2"]),
-        ("libero", "LIBERO", "原生 LIBERO-10 接入入口。须安装隔离依赖和本地 BDDL/初态资产。", "manipulation", [backend("mujoco", "MuJoCo / LIBERO", libero, "LIBERO 适配器与固定案例资产尚未验收", expected_runtime="libero")], libero, ["LIBERO-10", "Setup required"]),
+        ("libero", "LIBERO", "原生 LIBERO-10 的 10 个任务；固定初态与 5 步预热，支持真实相机录像。", "manipulation", [backend("mujoco", "MuJoCo / LIBERO", libero, libero_reason, expected_runtime="libero")], libero, ["LIBERO-10", "Fixed init", "Panda"]),
         ("maniskill", "ManiSkill", "Panda 原生 PickCube / PushCube；SAPIEN PhysX CPU 物理，支持原生 GPU 画面预览与录像。", "manipulation", [backend("sapien", "SAPIEN / PhysX CPU", mani, expected_runtime="maniskill")], mani, ["SAPIEN", "Panda", "CPU"]),
+        ("isaaclab", "Isaac Lab · Sim 6.2", "固定上游版本的原生 Cartpole；独立环境，分别选择 PhysX 或 Newton，支持原生相机录像。", "control", [backend("physx", "Isaac Lab / PhysX", lab, lab_reason, True, "isaaclab"), backend("newton", "Isaac Lab / Newton", lab, lab_reason, True, "isaaclab")], lab, ["Isaac Sim 6.2", "Native Cartpole", "GPU"]),
     ]
     catalog = []
     for key, name, description, category, backends, runtime, tags in definitions:
@@ -155,7 +193,7 @@ def get_catalog(config: dict) -> list[dict]:
         if key == "physics-lab":
             policies = [{"id": "passive", "name": "Passive gravity · 物理验收"}]
         versions = runtime["packages"] if runtime else {}
-        package = {"classic-control": "gymnasium", "mujoco": "mujoco", "robosuite": "robosuite", "physics-lab": "isaacsim", "libero": "libero", "maniskill": "mani-skill"}[key]
+        package = {"classic-control": "gymnasium", "mujoco": "mujoco", "robosuite": "robosuite", "physics-lab": "isaacsim", "libero": "libero", "maniskill": "mani-skill", "isaaclab": "isaaclab"}[key]
         catalog.append({"id": key, "name": name, "description": description, "version": "cube-drop.v1" if key == "physics-lab" else versions.get(package, "not installed"),
                         "category": category, "tasks": [{"id": task, "name": title} for task, title in TASKS[key]],
                         "backends": backends, "policies": policies, "tags": tags, "validation_kind": "environment_smoke_test"})

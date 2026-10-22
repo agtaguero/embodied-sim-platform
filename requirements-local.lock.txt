@@ -11,6 +11,8 @@ farama-notifications==0.0.6
 fastapi==0.159.1
 fsspec==2026.9.0
 glfw==2.11.0
+grpcio==1.84.0
+grpcio-tools==1.84.0
 gymnasium==1.4.0
 h11==0.16.0
 httpcore==1.0.9
@@ -26,12 +28,15 @@ opentelemetry-api==1.45.1
 packaging==26.3
 pillow==12.3.0
 pluggy==1.7.0
+protobuf==7.36.2
 pydantic==2.14.1
 pydantic-core==2.50.1
-pygments==2.21.0
 pygame==2.6.1
+pygments==2.21.0
 pyopengl==3.1.10
 pytest==9.1.1
+safetensors==0.8.0
+setuptools==84.2.1
 starlette==1.7.0
 tomli==2.5.0
 typing-extensions==4.16.0

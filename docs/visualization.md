@@ -20,6 +20,8 @@
 | MuJoCo Locomotion / Physics Lab | MuJoCo 原生离屏渲染 / EGL |
 | robosuite | 原生 MuJoCo `frontview` 相机 |
 | ManiSkill | SAPIEN GPU/Vulkan 相机，原生 Color 图像读回 CPU；物理仍为 CPU |
+| LIBERO-10 | 官方 agentview 相机，按参考方向翻转 |
+| Isaac Lab Cartpole PhysX / Newton | 辅助原生 RTX 相机，保持任务原始状态观测与物理步进 |
 | Isaac Sim 6.2 PhysX / Newton | 原生 RTX 相机、USD 光照与材质、Replicator RGB |
 
 输出为 640×480、20 FPS、H.264 / yuv420p MP4，按模拟时间采样，低频控制间隔保持上一帧。一个完整片段包含初始画面，时长相对最终采样模拟时间可能多一帧（50 ms）。非 4:3 原始画面等比例缩放并留黑边，不拉伸。
@@ -48,3 +50,9 @@ Isaac 捕获使用 `delta_time=0` 且保持时间线回调，每次采集核对�
 ```
 
 该录像是环境检查的真实过程，并不表示随机策略完成了机器人任务，也不构成正式模型分数。
+
+## v0.9 补充验证
+
+LIBERO 的官方初态索引49已从前端提交并得到61帧真实机器人录像；倒立摆模型从前端训练、注册、评测后生成10个可回放片段。Isaac Lab 两个后端均经实际 HTTP 提交完成41帧录像、JPEG读取、完整H.264解码及Range拖动检查。最新回归为137项通过；v0.8的原始验收记录保持不变。
+
+![LIBERO 原生机器人录像回放](assets/workbench-video.png)

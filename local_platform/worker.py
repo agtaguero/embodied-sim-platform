@@ -321,6 +321,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--spec", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--policy-config", type=Path)
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("NUMBA_CACHE_DIR", str(args.output_dir / "numba-cache"))
@@ -333,8 +334,15 @@ def main():
         spec = settings(json.loads(args.spec.read_text()))
         from local_platform.media import MediaRecorder
         media = MediaRecorder(args.output_dir, spec["capture_mode"])
-        emit("log", level="info", message=f"Real local runtime: {spec['benchmark']} / {spec['task']} / {spec['backend']}. Environment smoke test, not model benchmark scoring.")
-        if spec["benchmark"] in ("classic-control", "mujoco"):
+        evaluation = spec.get("purpose") == "model_evaluation"
+        kind = "model_evaluation" if evaluation else "environment_smoke_test"
+        emit("log", level="info", message=f"Real local runtime: {spec['benchmark']} / {spec['task']} / {spec['backend']}. Purpose: {kind}.")
+        if evaluation:
+            if not args.policy_config:
+                raise ValueError("Model evaluation requires an isolated remote policy process")
+            from local_platform.runners.evaluation import run
+            episodes, trajectory, versions, details = run(spec, emit, record, json.loads(args.policy_config.read_text()), media)
+        elif spec["benchmark"] in ("classic-control", "mujoco"):
             expected = "cpu" if spec["benchmark"] == "classic-control" else "mujoco"
             if spec["backend"] != expected:
                 raise ValueError("Wrong backend for native Gymnasium task")
@@ -343,6 +351,12 @@ def main():
             episodes, trajectory, versions, details = run_robosuite(spec, media)
         elif spec["benchmark"] == "maniskill" and spec["backend"] == "sapien":
             episodes, trajectory, versions, details = run_maniskill(spec, media)
+        elif spec["benchmark"] == "libero" and spec["backend"] == "mujoco":
+            from local_platform.runners.libero import run
+            episodes, trajectory, versions, details = run(spec, emit, record, media=media, output_dir=args.output_dir)
+        elif spec["benchmark"] == "isaaclab":
+            from local_platform.runners.isaaclab import run
+            episodes, trajectory, versions, details = run(spec, emit, record, shutdown_callbacks.append, media=media)
         elif spec["benchmark"] == "physics-lab" and spec["backend"] == "mujoco":
             episodes, trajectory, versions, details = run_mujoco_physics(spec, media)
         elif spec["benchmark"] == "physics-lab" and spec["backend"] in ("physx", "newton"):
@@ -356,17 +370,17 @@ def main():
         details.update(capture_mode=spec["capture_mode"], media_time_basis="simulation")
         known = [item["success"] for item in episodes if item["success"] is not None]
         result = {
-            "validation_kind": "environment_smoke_test", "episodes": episodes, "trajectory": trajectory,
+            "validation_kind": kind, "episodes": episodes, "trajectory": trajectory,
             "summary": {"episodes": len(episodes), "completed_episodes": len(episodes), "mean_reward": sum(item["reward"] for item in episodes) / len(episodes),
                         "mean_steps": sum(item["steps"] for item in episodes) / len(episodes), "total_steps": sum(item["steps"] for item in episodes),
                         "success_rate": sum(known) / len(known) if known else None, "duration_seconds": time.time() - started},
             "provenance": {"benchmark": spec["benchmark"], "task": spec["task"], "backend": spec["backend"], "policy": spec["policy"], "seed": spec["seed"], "versions": versions,
-                           "python": sys.version.split()[0], "executable": sys.executable, "is_mock": False, "eligible_for_comparison": False, **details},
+                           "python": sys.version.split()[0], "executable": sys.executable, "is_mock": False, "eligible_for_comparison": evaluation, **details},
         }
         temp = args.output_dir / "result.json.tmp"
         temp.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
         temp.replace(args.output_dir / "result.json")
-        emit("result", result_path=str(args.output_dir / "result.json"), summary=result["summary"], validation_kind="environment_smoke_test")
+        emit("result", result_path=str(args.output_dir / "result.json"), summary=result["summary"], validation_kind=kind)
         exit_code = 0
         return 0
     except Exception as exc:

@@ -7,3 +7,7 @@ gymnasium[mujoco,classic-control]>=1.0,<2
 mujoco>=3.3,<4
 pillow>=12,<13
 imageio-ffmpeg>=0.6,<1
+grpcio>=1.84,<2
+grpcio-tools>=1.84,<2
+protobuf>=7.36,<8
+safetensors>=0.8,<1
