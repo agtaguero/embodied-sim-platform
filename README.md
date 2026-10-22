@@ -13,13 +13,15 @@
 
 打开 [本地工作台](http://127.0.0.1:8080)。工具环境使用根目录 `.venv`；SQLite、日志、模型和结果保存在 `.local-data/`，服务重启后保留。兼容的 CPU 任务使用根 Python 环境，存在依赖冲突的原生仿真器使用独立环境；控制面不导入原生引擎或加载模型权重。安装和运行说明见 [本地开发说明](docs/local-development.md)。
 
-本次真实执行和浏览器联调证据见 [本地验收记录](docs/validation-local.md)。
+早期状态模式的真实执行和浏览器联调见 [历史本地验收记录](docs/validation-local.md)；后续原生 LIBERO、Isaac Lab 与模型链路见 [v0.9 验收](docs/validation-v0.9.json)，当前公开模型状态见 [VLA 集成说明](docs/vla-models.md)。
 
 现支持真实画面预览、逐回合视频录制与回放，操作方法和新验收证据见 [可视化说明](docs/visualization.md)。
 
 当前目录包括 Classic Control、MuJoCo Locomotion、robosuite、ManiSkill、Physics Lab、原生 LIBERO-10 和 Isaac Lab。LIBERO 提供 10 个任务、官方初始状态索引 `0–49`，可运行随机/零动作环境检查及真实相机录像；安装入口为 `./scripts/setup_libero.sh`。Isaac Lab 原生 Cartpole 已在独立 Sim 6.2 环境完成 PhysX / Newton 两后端与 RTX 录像验收；安装入口为 `./scripts/setup_isaaclab.sh`。工作台根据实际依赖与适配状态决定可运行项。
 
 在“模型与训练”页面可以启动真实 MuJoCo `InvertedPendulum-v5` 训练、导入 `safetensors` 权重，随后执行固定 **10 回合 × 200 步、seeds 100000–100009** 的平台评测协议，并下载权重、manifest 和验证报告。训练回报与正式评测成绩分别展示，详见 [模型训练与评测](docs/model-training.md)。这是线性连续控制基线，不代表 VLA 能力，也不代表所有 benchmark 都支持模型评分。
+
+π0.5 已通过真实 GPU 前向，可在前端选择 LIBERO-10 任务评测、观看实时画面、回放录像并下载逐步动作。当前实测覆盖三项任务的七个指定案例，六成功、一例在步数上限内未完成；这不是完整 LIBERO-10 成绩。GR00T N1.7 和 OpenVLA-OFT 的完整本机验收仍在推进，不能仅按适配器数量算作已可用模型。
 
 ## 运行边界
 
@@ -35,6 +37,6 @@
 
 本地服务版本为 `0.10.0-dev`，接口前缀 `/api`，可查看[本地 API 文档](http://127.0.0.1:8080/docs)。本地注册与训练使用持久化控制面、真实四 RPC 训练环境和独立策略 RPC；这不等于完整实现 0.6.1 的项目管理、发布资源和集群协议。
 
-模型链路实测摘要见 [validation-models.json](docs/validation-models.json)，原生参考对照见 [validation-model-reference.json](docs/validation-model-reference.json)。2026-10-22 在宿主环境执行 `.venv/bin/python -m pytest -q tests_local`：**137 passed**，覆盖取消、身份冻结、权重来源、正式评分验收和原生训练。原始 HTTP 证据与后续边界修复测试分别记录，不把历史结果改写为新运行。
+控制基线实测摘要见 [validation-models.json](docs/validation-models.json)，对应原生参考对照见 [validation-model-reference.json](docs/validation-model-reference.json)。最新宿主回归 `.venv/bin/python -m pytest tests_local -q` 为 **233 passed，22.73 秒**，详见 [VLA 集成验证](docs/validation-vla-integration.json)。实际模型闭环、前端录像和实时画面的证据分别见 [π0.5 验收](docs/validation-vla-pi05.json) 与 [任务切换及实时预览](docs/validation-vla-pi05-live.json)。原始 HTTP 证据与后续修复测试分别记录，不把历史结果改写为新运行。
 
 原始 `validation/` 和 `SHA256SUMS.txt` 是 0.6.1 交付时的历史证据。源码/文档已经继续修订，因此原校验和不再描述当前工作树；旧报告中的 198 项通过不能代替本次改动验证。该目录的 `make mock` 是另一套合同联调替身，默认也使用8080端口，不能和本地工作台同时占用该端口。
