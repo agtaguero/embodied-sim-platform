@@ -1,0 +1,4 @@
+# Linux x86_64 / CPython 3.11 wheel, identical to the official OpenPI uv.lock.
+# OpenPI's no-dev inference installation does not select this optional package;
+# the platform adds it solely for the isolated policy gRPC transport.
+grpcio==1.73.0 --hash=sha256:859f70c8e435e8e1fa060e04297c6818ffc81ca9ebd4940e180490958229a45a

@@ -1,0 +1,23 @@
+{
+  "action_horizon": 10,
+  "devices": [
+    "TFRT_CPU_0"
+  ],
+  "model_inference_validated": false,
+  "source_revision": "215abfb217dbac7d5f1273282331b9b1866c0479",
+  "status": "runtime_imports_verified",
+  "versions": {
+    "flax": "0.10.2",
+    "grpcio": "1.73.0",
+    "jax": "0.5.3",
+    "jaxlib": "0.5.3",
+    "ml-dtypes": "0.4.1",
+    "numpy": "1.26.4",
+    "orbax-checkpoint": "0.11.13",
+    "protobuf": "4.25.8",
+    "tensorstore": "0.1.74",
+    "torch": "2.7.1",
+    "transformers": "4.53.2"
+  },
+  "weights_loaded": false
+}

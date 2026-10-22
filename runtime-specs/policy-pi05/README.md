@@ -9,6 +9,18 @@ Python source file plus the official project, lock and LIBERO reference files.
 Dependencies use that commit's complete `uv.lock`; no existing environment or
 shared Transformers installation is modified. Inference uses native JAX 0.5.3,
 Flax 0.10.2 and Orbax 0.11.13, not a third-party converted model.
+The platform additionally selects the same official lock's gRPC 1.73.0 wheel
+using its exact SHA-256 from `transport-requirements.txt`; the optional package
+is absent from upstream's `--no-dev` selection. Protobuf remains at the official
+4.25.8 version and uses the platform's compatible generated wire code.
+Before publishing the installation manifest, `verify_runtime.py` checks the
+source hashes, pinned package versions, official policy/config imports and the
+platform gRPC wire imports on CPU. It does not load weights or claim GPU inference.
+
+The local CPU check on 2026-10-22 passed with Python 3.11.16 and 203 compatible
+installed distributions. `runtime-validation.json` records the official policy,
+configuration and shared wire imports; `installed-packages.json` records actual
+versions and lock hashes. No checkpoint was loaded in this check.
 
 `checkpoint.json` fixes all 16 official `gs://openpi-assets/checkpoints/pi05_libero`
 objects and the public PaliGemma tokenizer by GCS generation, size and CRC32C
