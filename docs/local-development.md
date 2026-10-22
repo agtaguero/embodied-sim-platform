@@ -36,7 +36,7 @@ ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7
 
 `embodied_platform_v0_6_1/` 的 `make mock` 只用于历史合同联调，与根目录本地平台不同。两者默认都占8080，不同时启动。SQLite实现可验证本地记录持久化，但不覆盖PostgreSQL并发事务或K8s协调器验收。
 
-本地API版本为 `0.7.0-local`、前缀 `/api`，包括health、benchmarks、system、runs、logs、cancel和settings，完整字段见[服务生成的OpenAPI](http://127.0.0.1:8080/docs)。这是本地阶段接口，不是0.6.1 `/v1/projects/{project_id}` 的兼容实现；模型注册、数据生成/导入和训练gRPC等仍按旧合同推进后续工程。
+本地API版本为 `0.8.0-local`、前缀 `/api`，包括health、benchmarks、system、runs、logs、cancel和settings，完整字段见[服务生成的OpenAPI](http://127.0.0.1:8080/docs)。这是本地阶段接口，不是0.6.1 `/v1/projects/{project_id}` 的兼容实现；模型注册、数据生成/导入和训练gRPC等仍按旧合同推进后续工程。
 
 ## Benchmark、运行时和物理后端
 
@@ -82,3 +82,7 @@ Isaac Sim目标固定6.2.0；PhysX和Newton分别登记，不因其中之一能�
 ## 修订证据
 
 `embodied_platform_v0_6_1/validation/`与`SHA256SUMS.txt`保留历史内容。此次修改的代码和文档须记录新的测试结果；不回填旧报告，不重新生成旧摘要来掩盖版本变化。PostgreSQL参考迁移按001→002→003→004执行，004补充验证/导入作业生命周期并升级发布不可变性保护；这些SQL尚需真实PostgreSQL验收。
+
+## 画面与录像
+
+新增 `capture_mode=none|preview|video`。前端默认 video，API默认 none 兼容旧客户端；详细原生画面、模拟时间、预算、取消和验收规则见[可视化说明](visualization.md)。上述最初状态模式的历史验收记录仍保留；现在 ManiSkill 可通过 SAPIEN GPU 相机读回 RGB，CPU PyTorch 环境无需变更。

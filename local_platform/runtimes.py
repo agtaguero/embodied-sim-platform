@@ -145,7 +145,7 @@ def get_catalog(config: dict) -> list[dict]:
         ("robosuite", "robosuite", "Panda 机械臂操作任务；使用原生任务成功判定，不加载评测模型。", "manipulation", [backend("mujoco", "MuJoCo", robo, expected_runtime="robosuite-private")], robo, ["Panda", "Manipulation"]),
         ("physics-lab", "Physics Lab · Isaac Sim 6.2", "同一米制落体与接触验收场景，显式选择 MuJoCo、PhysX 或 Newton。非机器人策略基准。", "physics", [backend("mujoco", "MuJoCo", raw_mj), backend("physx", "Isaac Sim 6.2 / PhysX", isaac, isaac_reason, True, "isaacsim-6.2"), backend("newton", "Isaac Sim 6.2 / Newton", isaac, isaac_reason, True, "isaacsim-6.2")], isaac or raw_mj, ["Multi-backend", "Isaac Sim 6.2"]),
         ("libero", "LIBERO", "原生 LIBERO-10 接入入口。须安装隔离依赖和本地 BDDL/初态资产。", "manipulation", [backend("mujoco", "MuJoCo / LIBERO", libero, "LIBERO 适配器与固定案例资产尚未验收", expected_runtime="libero")], libero, ["LIBERO-10", "Setup required"]),
-        ("maniskill", "ManiSkill", "Panda 原生 PickCube / PushCube；SAPIEN PhysX CPU 状态观测，不启用渲染。", "manipulation", [backend("sapien", "SAPIEN / PhysX CPU", mani, expected_runtime="maniskill")], mani, ["SAPIEN", "Panda", "CPU"]),
+        ("maniskill", "ManiSkill", "Panda 原生 PickCube / PushCube；SAPIEN PhysX CPU 物理，支持原生 GPU 画面预览与录像。", "manipulation", [backend("sapien", "SAPIEN / PhysX CPU", mani, expected_runtime="maniskill")], mani, ["SAPIEN", "Panda", "CPU"]),
     ]
     catalog = []
     for key, name, description, category, backends, runtime, tags in definitions:

@@ -18,12 +18,13 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import runtimes
+from .media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER_SCRIPT = ROOT / "local_platform" / "worker.py"
@@ -48,6 +49,7 @@ class RunCreate(BaseModel):
     max_steps: int = Field(default=200, ge=1, le=2000)
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
     max_wall_seconds: int = Field(default=600, ge=10, le=7200)
+    capture_mode: Literal["none", "preview", "video"] = "none"
 
 
 class RuntimeSetting(BaseModel):
@@ -399,6 +401,9 @@ class Manager:
         env = os.environ.copy()
         env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
         env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        if spec["capture_mode"] == "video":
+            import imageio_ffmpeg
+            env["SIM_PLATFORM_FFMPEG"] = imageio_ffmpeg.get_ffmpeg_exe()
         verify_execution_binding(binding, run["_expected_versions"], env)
         self.store.log(run_id, "启动冻结的独立本地执行器：" + " ".join(argv))
         with self.proc_lock:
@@ -468,6 +473,8 @@ class Manager:
                 raise RuntimeError("执行器未生成有效结果文件")
             result = json.loads(result_path.read_text())
             validate_worker_result(result, spec, binding)
+            if spec["capture_mode"] != "none":
+                read_manifest(output, {**spec, "status": "running"}, require_complete=True)
             self.store.update(run_id, status="succeeded", finished_at=now(), progress=1,
                               completed_episodes=spec["episodes"], result=result)
             self.store.log(run_id, "真实环境验证完成，结果及来源信息已写入本地存储。")
@@ -487,7 +494,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         yield
         manager.close()
 
-    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.7.0-local", lifespan=lifespan)
+    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.8.0-local", lifespan=lifespan)
     app.state.manager = manager
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
 
@@ -505,7 +512,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "0.7.0-local", "mode": "local", "data_dir": str(manager.directory)}
+        return {"status": "ok", "version": "0.8.0-local", "mode": "local", "data_dir": str(manager.directory)}
 
     @app.get("/api/overview")
     def overview():
@@ -544,12 +551,49 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     def cancel(run_id: str):
         return manager.cancel(run_id)
 
+    @app.get("/api/runs/{run_id}/media")
+    def media(run_id: str):
+        run = manager.store.get(run_id)
+        try:
+            data = read_manifest(manager.directory / "runs" / run_id, run)
+        except (ValueError, OSError) as exc:
+            data = {"mode": run.get("capture_mode", "none"), "status": "error",
+                    "frame_count": 0, "clips": [], "error": f"媒体记录不可用：{exc}"}
+        return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
     @app.get("/api/runs/{run_id}/artifacts/{name}")
     def artifact(run_id: str, name: str):
-        manager.store.get(run_id)
+        run = manager.store.get(run_id)
+        directory = manager.directory / "runs" / run_id
+        if name in {"preview.jpg", "media.json"} or VIDEO_NAME.fullmatch(name):
+            try:
+                manifest = read_manifest(directory, run)
+                allowed = {clip["file"] for clip in manifest["clips"]}
+                if manifest.get("latest_frame"):
+                    allowed.add("preview.jpg")
+                if name != "media.json" and name not in allowed:
+                    raise ValueError("画面尚未生成或视频未完成")
+                path = artifact_path(directory, name)
+                if not path.is_file():
+                    raise ValueError("产物尚未生成")
+                if name == "preview.jpg":
+                    with path.open("rb") as stream:
+                        frame = stream.read(MAX_PREVIEW_BYTES + 1)
+                    if len(frame) > MAX_PREVIEW_BYTES:
+                        raise ValueError("预览文件超出上限")
+                    return Response(frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+                if name == "media.json":
+                    return JSONResponse(manifest, headers={"Cache-Control": "no-store"})
+                return FileResponse(path, media_type="video/mp4", filename=f"{run_id}-{name}",
+                                    content_disposition_type="inline", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+            except (ValueError, OSError) as exc:
+                raise HTTPException(404, str(exc)) from exc
         if name not in {"result.json", "spec.json", "worker.log"}:
             raise HTTPException(404, "产物不存在")
-        path = manager.directory / "runs" / run_id / name
+        try:
+            path = artifact_path(directory, name)
+        except ValueError as exc:
+            raise HTTPException(404, str(exc)) from exc
         if not path.is_file():
             raise HTTPException(404, "产物尚未生成")
         return FileResponse(path, filename=f"{run_id}-{name}")
