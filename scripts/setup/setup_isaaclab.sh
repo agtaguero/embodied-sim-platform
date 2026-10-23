@@ -54,7 +54,7 @@ from pathlib import Path
 root=Path.cwd()
 manifest=json.loads((root/'config/runtime-specs/isaaclab/source.json').read_text())
 for entry in manifest['assets']:
-    path=root/'.runtimes/isaaclab-assets'/entry['path']
+    path=root/'.runtimes/assets/isaaclab'/entry['path']
     if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == entry['sha256']:
         continue
     path.parent.mkdir(parents=True,exist_ok=True)

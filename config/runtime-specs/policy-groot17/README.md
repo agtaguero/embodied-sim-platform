@@ -24,6 +24,8 @@ Paths relative to the project root:
 - Official source: `.runtimes/groot17-source`
 - Checkpoint: `.models/groot17-libero10/libero_10`
 - Backbone cache: `checkpoint/dependencies/huggingface` (owned regular files)
+- Download staging: `.cache/downloads/groot17` and
+  `.cache/downloads/groot17-cosmos/<revision>`
 - Installation artifact: `checkpoint/installation.json` (SHA256 and size for
   every inference file, plus exact dependency revision and hashes when present)
 
@@ -39,7 +41,8 @@ builds are `torch==2.9.0+cu128` and `torchvision==0.24.0+cu128`. Flash Attention
 uses NVIDIA's documented upstream 2.8.3 wheel for Python 3.12 and torch 2.9.
 `prepare_environment.py` obtains these three wheels from the pinned official
 `uv.lock`, verifies every full-file SHA256, and can reuse verified wheels in
-`.cache/groot17-wheelhouse`. Missing wheels use at most eight HTTPS connections.
+`.cache/wheels/groot17`, with incomplete wheel downloads under
+`.cache/downloads/groot17-wheels`. Missing wheels use at most eight HTTPS connections.
 Their exact URL/hash identities are recorded in `pinned-wheels.json`; the
 resolved installed package list is recorded separately. The final import check
 requires the full CUDA build versions above and does not load a model or allocate

@@ -30,7 +30,7 @@ def source_identity():
     if git("status", "--porcelain", "--untracked-files=no"):
         raise RuntimeError("Isaac Lab source has unversioned tracked modifications")
     manifest = json.loads((ROOT / "config/runtime-specs/isaaclab/source.json").read_text())
-    assets = ROOT / ".runtimes/isaaclab-assets"
+    assets = ROOT / ".runtimes/assets/isaaclab"
     for entry in manifest["assets"]:
         path = assets / entry["path"]
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:

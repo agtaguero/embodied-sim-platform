@@ -18,7 +18,9 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG_PATH = ROOT / "config/runtime-specs/maniskill/tasks.json"
-ASSET_ROOT = ROOT / ".cache/maniskill"
+ASSET_ROOT = ROOT / ".runtimes/assets/maniskill"
+DOWNLOAD_ROOT = ROOT / ".cache/downloads/maniskill"
+HF_CACHE_ROOT = ROOT / ".cache/huggingface/maniskill"
 VERSION = "3.0.1"
 
 
@@ -401,7 +403,7 @@ def install_assets(selection):
     # its CAS endpoint is inaccessible; users may explicitly re-enable it.
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
     os.environ.setdefault("HF_XET_HIGH_PERFORMANCE", "1")
-    os.environ.setdefault("HF_XET_CACHE", str(Path(os.environ["MS_ASSET_DIR"]) / "huggingface/xet"))
+    os.environ.setdefault("HF_XET_CACHE", str(HF_CACHE_ROOT / "xet"))
     import mani_skill.envs  # noqa: F401
     from mani_skill.utils import assets, download_asset
     from collections import Counter
@@ -441,7 +443,7 @@ def install_assets(selection):
             # Preserve native checksum/extraction while adding resumable ranges.
             # Leave the unavailable UCSD host on its bounded native retry path.
             if source.url and host in {"huggingface.co", "github.com"}:
-                archive = Path(os.environ["MS_ASSET_DIR"]) / "downloads" / (asset_id.replace("/", "_") + ".zip")
+                archive = DOWNLOAD_ROOT / (asset_id.replace("/", "_") + ".zip")
                 _download_cached_archive(source.url, archive, source.checksum)
                 source = replace(source, url=archive.absolute().as_uri())
             download_asset.download(source, verbose=False)
@@ -473,7 +475,7 @@ def install_assets(selection):
 
 
 def install_gpu_libraries():
-    """Install SAPIEN's pinned PhysX GPU library into the project cache."""
+    """Install SAPIEN's pinned PhysX library separately from its download cache."""
     import platform
     import zipfile
     import sapien.physx as physx
@@ -485,7 +487,7 @@ def install_gpu_libraries():
     if library.is_file():
         return
     url = f"https://github.com/sapien-sim/physx-precompiled/releases/download/{physx.version()}/linux-so.zip"
-    archive = directory / "download.zip"
+    archive = DOWNLOAD_ROOT / "physx" / physx.version() / "linux-so.zip"
     print(f"Downloading native PhysX GPU library: {url}", flush=True)
     _download_cached_archive(url, archive)
     with zipfile.ZipFile(archive) as zipped:
@@ -493,7 +495,6 @@ def install_gpu_libraries():
             if not (directory / member.filename).resolve().is_relative_to(directory.resolve()):
                 raise RuntimeError("Unsafe path in PhysX archive")
         zipped.extractall(directory)
-    archive.unlink()
     if not library.is_file():
         raise RuntimeError("PhysX GPU archive did not contain the required native library")
 

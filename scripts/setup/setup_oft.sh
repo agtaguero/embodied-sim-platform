@@ -41,7 +41,7 @@ fi
 "$UV" pip check --python "$RUNTIME/bin/python"
 if command -v aria2c >/dev/null 2>&1; then
   "$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT" \
-    --download-mode aria2 --temporary-dir "$ROOT/.runtimes/oft-downloads"
+    --download-mode aria2 --temporary-dir "$ROOT/.cache/downloads/oft"
 else
   "$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT"
 fi

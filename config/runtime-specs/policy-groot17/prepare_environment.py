@@ -41,8 +41,8 @@ def main():
     if lock_bytes != committed_lock:
         raise ValueError("Official wheel lock has local modifications")
     lock = tomllib.loads(lock_bytes.decode("utf-8"))
-    wheelhouse = project / ".cache/groot17-wheelhouse"
-    stage = project / ".runtimes/groot17-wheel-downloads"
+    wheelhouse = project / ".cache/wheels/groot17"
+    stage = project / ".cache/downloads/groot17-wheels"
     wheelhouse.mkdir(parents=True, exist_ok=True)
     stage.mkdir(parents=True, exist_ok=True)
     selected = []

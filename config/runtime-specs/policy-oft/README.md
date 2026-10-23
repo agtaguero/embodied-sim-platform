@@ -25,7 +25,7 @@ Budget about 16 GB for public inference weights, 7 GB for dependencies, plus
 download cache. No training dataset, optimizer state or redundant LoRA adapter is
 downloaded. When `aria2c` is available, the script uses official HTTPS URLs with
 up to two files and eight connections per file, resuming segments under
-`.runtimes/oft-downloads`. Only files whose published LFS SHA256 or Git blob
+`.cache/downloads/oft`. Only files whose published LFS SHA256 or Git blob
 identity matches are moved into the checkpoint directory. Otherwise the script
 uses the Hugging Face HTTPS downloader with Xet disabled. Temporary sparse files
 are not reported as completed installation bytes.

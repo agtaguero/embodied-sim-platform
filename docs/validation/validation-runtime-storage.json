@@ -1,0 +1,813 @@
+{
+  "schema": "sim-platform.runtime-storage-validation.v1",
+  "status": "passed",
+  "validated_at": "2026-10-23T14:24:35.767879+08:00",
+  "git": {
+    "branch": "codex/runtime-cache-layout",
+    "base_commit": "599657d",
+    "before_checkpoint": "checkpoint/2026-10-23-before-runtime-storage",
+    "after_checkpoint": "checkpoint/2026-10-23-runtime-storage",
+    "remote_configured": false
+  },
+  "cleanup": {
+    "confirmed_unused_only": true,
+    "build_caches_deleted": false,
+    "totals": {
+      "removal_roots": 49,
+      "regular_files": 329,
+      "symlinks": 4,
+      "directories": 46,
+      "logical_nondirectory_bytes": 53430270,
+      "allocated_bytes_including_directories": 54804480
+    },
+    "roots": [
+      {
+        "path": ".cache/groot17-cached-gpu.txt",
+        "category": "download_manifest"
+      },
+      {
+        "path": ".cache/groot17-wheelhouse-matches.json",
+        "category": "download_manifest"
+      },
+      {
+        "path": ".cache/huggingface/xet/logs/xet_20261022T135617527+0800_3949901.log",
+        "category": "stale_log"
+      },
+      {
+        "path": ".cache/maniskill/downloads/unitree_h1.zip",
+        "category": "truncated_zip"
+      },
+      {
+        "path": ".cache/maniskill/huggingface/datasets--haosulab--ManiSkill2/blobs/1551724fd1ac7bad9807ebcf46dd4a788caed5c9499c1225b9bfa080ffbefcb3.e77dedaa.incomplete",
+        "category": "partial_download"
+      },
+      {
+        "path": ".cache/maniskill/huggingface/datasets--haosulab--ManiSkill_bridge_v2_real2sim/blobs/618512a205b4528cafecdad14b1788ed1130879f3064deb406516ed5b9c5ba92.855d9870.incomplete",
+        "category": "partial_download"
+      },
+      {
+        "path": ".cache/maniskill/huggingface/datasets--haosulab--ManiSkill_bridge_v2_real2sim/blobs/618512a205b4528cafecdad14b1788ed1130879f3064deb406516ed5b9c5ba92.d65bcf9b.incomplete",
+        "category": "partial_download"
+      },
+      {
+        "path": ".cache/maniskill/huggingface/datasets--haosulab--OakInk-v2/blobs/c9759e5873f59a0b415a2dc2778a64466b08d6f43cb8139926d4fba325973ce8.e265cc85.incomplete",
+        "category": "partial_download"
+      },
+      {
+        "path": ".cache/maniskill/huggingface/datasets--haosulab--OakInk-v2/blobs/c9759e5873f59a0b415a2dc2778a64466b08d6f43cb8139926d4fba325973ce8.ffe2c549.incomplete",
+        "category": "partial_download"
+      },
+      {
+        "path": ".cache/pi05-aria-input.txt",
+        "category": "download_manifest"
+      },
+      {
+        "path": ".cache/pi05-pyarrow-retry.txt",
+        "category": "download_manifest"
+      },
+      {
+        "path": ".cache/pi05-wheels-aria-input.txt",
+        "category": "download_manifest"
+      },
+      {
+        "path": ".runtimes/robotwin-python310-incomplete",
+        "category": "failed_environment"
+      },
+      {
+        "path": ".runtimes/groot17-downloads",
+        "category": "completed_model_download_staging"
+      },
+      {
+        "path": ".runtimes/groot17-downloads-parallel",
+        "category": "completed_model_download_staging"
+      },
+      {
+        "path": ".runtimes/oft-downloads",
+        "category": "completed_model_download_staging"
+      },
+      {
+        "path": ".runtimes/oft-xet-comparison",
+        "category": "obsolete_download_experiment"
+      },
+      {
+        "path": ".runtimes/robotwin-source/assets/__MACOSX",
+        "category": "untracked_macos_archive_metadata"
+      },
+      {
+        "path": ".runtimes/robotwin-assets.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-curobo-clone.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/simpler-wheels-remaining.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/simpler-setuptools.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-curobo-checkout.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-lock.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-metadata.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-install-verified.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-acceptance.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-assets-parallel.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-acceptance.pid",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-cached-torch-install.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-repack-remaining.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/simpler-setup.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-final-deps.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/simpler-lock.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-wheels.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-final-lock.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-curobo-build.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/simpler-wheels.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-native-status.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-offline.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-scipy-download.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-cached-torch.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-setup.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robocasa-setup.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-locked-install.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-repack.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-wheels-remaining.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-build-deps.log",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      },
+      {
+        "path": ".runtimes/robotwin-assets.pid",
+        "category": "stopped_setup_logs_and_expired_pid_files"
+      }
+    ],
+    "conditional_robocasa_environment_preserved": true
+  },
+  "migration": {
+    "applied": true,
+    "moves": [
+      {
+        "old": ".cache/groot17-wheelhouse",
+        "new": ".cache/wheels/groot17",
+        "state": "pending"
+      },
+      {
+        "old": ".cache/pi05-wheelhouse",
+        "new": ".cache/wheels/pi05",
+        "state": "pending"
+      },
+      {
+        "old": ".cache/pi05-extra-wheelhouse",
+        "new": ".cache/wheels/pi05-extra",
+        "state": "pending"
+      },
+      {
+        "old": ".runtimes/robotwin-wheels",
+        "new": ".cache/wheels/robotwin",
+        "state": "pending"
+      },
+      {
+        "old": ".runtimes/simpler-wheels",
+        "new": ".cache/wheels/simpler",
+        "state": "pending"
+      },
+      {
+        "old": ".runtimes/robotwin-verified-wheels",
+        "new": ".cache/wheels/robotwin-verified",
+        "state": "pending"
+      },
+      {
+        "old": ".runtimes/oft-wheel-downloads",
+        "new": ".cache/downloads/oft-wheels",
+        "state": "pending"
+      },
+      {
+        "old": ".runtimes/groot17-wheel-downloads",
+        "new": ".cache/downloads/groot17-wheels",
+        "state": "pending"
+      },
+      {
+        "old": ".runtimes/groot17-downloads",
+        "new": ".cache/downloads/groot17",
+        "state": "absent"
+      },
+      {
+        "old": ".runtimes/groot17-downloads-parallel",
+        "new": ".cache/downloads/groot17-parallel",
+        "state": "absent"
+      },
+      {
+        "old": ".runtimes/groot17-cosmos-downloads",
+        "new": ".cache/downloads/groot17-cosmos",
+        "state": "absent"
+      },
+      {
+        "old": ".runtimes/oft-downloads",
+        "new": ".cache/downloads/oft",
+        "state": "absent"
+      },
+      {
+        "old": ".runtimes/isaaclab-assets",
+        "new": ".runtimes/assets/isaaclab",
+        "state": "pending"
+      },
+      {
+        "old": ".cache/maniskill/data",
+        "new": ".runtimes/assets/maniskill/data",
+        "state": "pending"
+      },
+      {
+        "old": ".cache/maniskill/physx",
+        "new": ".runtimes/assets/maniskill/physx",
+        "state": "pending"
+      },
+      {
+        "old": ".cache/maniskill/downloads",
+        "new": ".cache/downloads/maniskill",
+        "state": "pending"
+      },
+      {
+        "old": ".cache/maniskill/huggingface",
+        "new": ".cache/huggingface/maniskill",
+        "state": "pending"
+      },
+      {
+        "old": ".cache/maniskill/unitree_h1_metadata",
+        "new": ".cache/downloads/maniskill/metadata",
+        "state": "pending"
+      },
+      {
+        "old": ".runtimes/simpler-package-args.txt",
+        "new": ".local-data/logs/setup/simpler-package-args.txt",
+        "state": "pending"
+      },
+      {
+        "old": ".runtimes/robotwin-native-status.json",
+        "new": ".local-data/logs/setup/robotwin-native-status.json",
+        "state": "pending"
+      }
+    ],
+    "pending_moves": 16,
+    "regular_files": 2014,
+    "existing_links": 51,
+    "regular_files_unchanged": true,
+    "retargeted_links": 50
+  },
+  "preservation": {
+    "runtime_environments_and_pinned_sources_kept_in_place": true,
+    "model_identity_comparison": true,
+    "historical_manifest_comparison": true,
+    "installation_comparison": true,
+    "build_tree_comparison": true,
+    "build_trees": {
+      ".cache/robocasa": {
+        "exists": true,
+        "entries": 17,
+        "counts": {
+          "directory": 3,
+          "file": 14
+        },
+        "metadata_sha256": "6ac0bc2e41b58d440ae1a605d7d5137105e8f7930ba97cdd213c66e8fe67a2d1",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      },
+      ".cache/robotwin": {
+        "exists": true,
+        "entries": 20,
+        "counts": {
+          "directory": 7,
+          "file": 13
+        },
+        "metadata_sha256": "dd587afc5183e66aaaf8d724f8627213eb51df39b42337770ce204c08105bc95",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      },
+      ".cache/uv": {
+        "exists": true,
+        "entries": 326614,
+        "counts": {
+          "directory": 39870,
+          "file": 286081,
+          "symlink": 663
+        },
+        "metadata_sha256": "b47a831f3fa888312753e4eec385cf66690cd4166bb1b9641b0100c7e386ec56",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      },
+      ".cache/uv-groot17-offline": {
+        "exists": true,
+        "entries": 758,
+        "counts": {
+          "directory": 189,
+          "file": 553,
+          "symlink": 16
+        },
+        "metadata_sha256": "b533ec24bd158d0a41839bb761aedbd99dcbe31088a53014c6275a66061debfc",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      },
+      ".cache/uv-protobuf": {
+        "exists": true,
+        "entries": 615,
+        "counts": {
+          "directory": 104,
+          "file": 507,
+          "symlink": 4
+        },
+        "metadata_sha256": "4173707de2445ad966ff008d58048eaa820d0f73328b031b452eb5e6ddec0a8a",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      },
+      ".cache/uv-robotwin": {
+        "exists": true,
+        "entries": 47052,
+        "counts": {
+          "directory": 5143,
+          "file": 41728,
+          "symlink": 181
+        },
+        "metadata_sha256": "7f24e97eabb6e32a083ea740380ad39c78f8e347d2c5f07ee1655a7c00513150",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      },
+      ".cache/uv-simpler": {
+        "exists": true,
+        "entries": 5556,
+        "counts": {
+          "directory": 665,
+          "file": 4854,
+          "symlink": 37
+        },
+        "metadata_sha256": "ea65270498c7e92c09967c8fd944f539dbb97351d774300553d251b1b4d365ff",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      },
+      ".runtimes/oft-converter-extra": {
+        "exists": true,
+        "entries": 26,
+        "counts": {
+          "directory": 6,
+          "file": 20
+        },
+        "metadata_sha256": "9ca4c025a74906f1b81159be9a6ec3d199b7835532d8761499472097988d3d11",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      },
+      ".runtimes/protobuf-build": {
+        "exists": true,
+        "entries": 663,
+        "counts": {
+          "directory": 101,
+          "symlink": 4,
+          "file": 558
+        },
+        "metadata_sha256": "a9604797962da51ec53ce631540a15981c99f509de0908358a721a75002f044b",
+        "fields": [
+          "relative_path",
+          "inode",
+          "size",
+          "mtime_ns",
+          "mode",
+          "symlink_target",
+          "nlink"
+        ]
+      }
+    },
+    "historical_manifest_sha256": {
+      ".local-data/models/1902350acf3240fa/manifest.json": "05bb71aa34360dbd1660929f346bb02033e77de795173422a6d96e3763274eba",
+      ".local-data/models/19cd6b88dd5c4e74/manifest.json": "8017fcad4a4b9309549e8b2ba4ca981a642c07d49558f329a97960c7c5957d3a",
+      ".local-data/models/1bd6f9a94d524513/manifest.json": "21822eb2e7cea01466fa902fc0e60e3cae1bd834e696b8f8ea1d1868f287ec77",
+      ".local-data/models/2ba995cef8884a37/manifest.json": "19a3b94c2be00b154312d1d629432d23381a7c4836e0ce1c61319e5a9b5821af",
+      ".local-data/models/32c34f10d4d24b70/manifest.json": "5dff5c052420705e1b1044008eb9f6a08762d63efe79038f36de3ab5b99a54b3",
+      ".local-data/models/76a181814a4446d7/manifest.json": "d04fe5f4e24238ce1546365705180a06db25907a256b78d19810b4bebfd01edf",
+      ".local-data/models/8a2ec42762c246ae/manifest.json": "ad6cae954ebf001b86045e1782fde2b6c0f9eb891868dac49fb6a6069e9de869",
+      ".local-data/models/a64d3e76bb354517/manifest.json": "45b0b7e62070ab3b0c42b5d0fb58e448ccd63937cea287c37e5c22b7cb76e1ec",
+      ".local-data/models/d0f16fc10ae64e5f/manifest.json": "19e901436ec718ee1da1b4838098bf11ad82694055057fc6bf2cf490b009e686",
+      ".local-data/models/d3b138a8f06d4ea8/manifest.json": "e7da521f9e7406cb5c04386193e04fd12dc929f151272631faeda257fdfd271f",
+      ".local-data/models/e5b4c27bee2546b7/manifest.json": "eade67880e7fe1d2e23f7d2be6299de67ee581b917ad372fd606cee587727948",
+      ".local-data/models/f0d800bf10f94a10/manifest.json": "7ceefc6c5236c98f6d085a706589249f9de81d430323baafd436bee4b5dc2966"
+    },
+    "installation_sha256": {
+      "groot17-libero10": "a320f7ecc5fc83f3f6dc97abf60ef364f971244ff24ef20c583d7862bf287dac",
+      "oft-libero10": "a6402013765f12be2013521684c516467cce7f8873118ae55b0ede2569e2cfd9",
+      "pi05-libero": "6c1230333ad26e19eb607aa75cfac171002973b2284b41a2bc805f6cca25bf2b"
+    },
+    "no_legacy_compatibility_links_created": true,
+    "final_comparison_after_native_tests": {
+      "runtime_identities": true,
+      "model_manifest_sha256": true,
+      "installation_sha256": true,
+      "preserved_tree_metadata": true,
+      "tree_changes": []
+    }
+  },
+  "platform_tests": {
+    "passed": 507,
+    "warnings": 2,
+    "duration_seconds": 33.88,
+    "command": ".venv/bin/python -B -m pytest -q -p no:cacheprovider"
+  },
+  "service": {
+    "health": {
+      "status": "ok",
+      "version": "0.11.0-dev",
+      "mode": "local",
+      "data_dir": "/home/byd/Projects/sim-platform/.local-data"
+    },
+    "models": [
+      {
+        "key": "groot17-libero10",
+        "model_id": "1bd6f9a94d524513",
+        "status": "READY",
+        "runtime_code_sha256": "0c1a08ba23e8374fced8112368a14da43711671a418c16ba54ace95df002dcc0"
+      },
+      {
+        "key": "pi05-libero",
+        "model_id": "d3b138a8f06d4ea8",
+        "status": "READY",
+        "runtime_code_sha256": "67abde32657fed116ad4f0269dc38ad75f6070e14772681d45b7df57977329d1"
+      },
+      {
+        "key": "oft-libero10",
+        "model_id": "76a181814a4446d7",
+        "status": "READY",
+        "runtime_code_sha256": "64ec7321f53da42113b1317fcc5e768e4d5f7a5e923eab20e5aad363bad8f6d4"
+      }
+    ],
+    "benchmark_availability_unchanged": true,
+    "benchmarks": [
+      {
+        "id": "robocasa",
+        "tasks": 365,
+        "available_tasks": 365,
+        "backends": [
+          {
+            "id": "mujoco",
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      {
+        "id": "libero",
+        "tasks": 130,
+        "available_tasks": 130,
+        "backends": [
+          {
+            "id": "mujoco",
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      {
+        "id": "robotwin",
+        "tasks": 50,
+        "available_tasks": 50,
+        "backends": [
+          {
+            "id": "sapien",
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      {
+        "id": "maniskill",
+        "tasks": 53,
+        "available_tasks": 48,
+        "backends": [
+          {
+            "id": "sapien",
+            "available": true,
+            "reason": ""
+          }
+        ]
+      },
+      {
+        "id": "simpler",
+        "tasks": 72,
+        "available_tasks": 72,
+        "backends": [
+          {
+            "id": "sapien",
+            "available": true,
+            "reason": ""
+          }
+        ]
+      }
+    ]
+  },
+  "native_maniskill": [
+    {
+      "result_sha256": "ce48ce38405fe1620427f81610fca25f663322e8dd3bd2c4a3447d7cbf743f98",
+      "provenance": {
+        "benchmark": "maniskill",
+        "task": "PickSingleYCB-v1",
+        "backend": "sapien",
+        "policy": "zero",
+        "seed": 0,
+        "versions": {
+          "mani-skill": "3.0.1",
+          "sapien": "3.0.3",
+          "torch": "2.9.0+cu128",
+          "gymnasium": "1.4.0"
+        },
+        "python": "3.12.14",
+        "executable": "/home/byd/Projects/sim-platform/.runtimes/maniskill/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "suite": "tabletop",
+        "native_task_id": "PickSingleYCB-v1",
+        "robot": "panda_wristcam",
+        "controller": "pd_joint_delta_pos",
+        "sim_backend": "physx_cpu",
+        "render_backend": "none",
+        "observation_mode": "state",
+        "reward_mode": "normalized_dense",
+        "native_max_episode_steps": 50,
+        "effective_max_episode_steps": 2,
+        "catalog_version": "3.0.1",
+        "task_source_sha256": "ad80a240570b79f9afee7661f74096e2bcc6ef271b53f88e121ec7a9a154d0fa",
+        "render_readback": null,
+        "success_definition": "success_once: native info.success at any executed step; success_at_end: native info.success at the final executed step. Success alone does not end evaluation before its horizon.",
+        "evaluation_scope": "Native task execution with random/zero baseline; not a trained-model benchmark score.",
+        "capture_mode": "none",
+        "media_time_basis": "simulation",
+        "task_manifest_sha256": "1318a67d14d7bc49baac382c18f7c52baeb12e1d9a1db5092a8418042016293a"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.02964411210268736,
+        "mean_steps": 2.0,
+        "total_steps": 2,
+        "success_rate": 0.0,
+        "duration_seconds": 2.402446985244751
+      },
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 0,
+          "reward": 0.02964411210268736,
+          "steps": 2,
+          "success": false,
+          "success_once": false,
+          "success_at_end": false,
+          "terminated": false,
+          "truncated": true
+        }
+      ]
+    },
+    {
+      "result_sha256": "2d29a0fcb613fe0001e2d8e36485a04fe9949da8b69a2d452f36ac3cc132906a",
+      "provenance": {
+        "benchmark": "maniskill",
+        "task": "PickSingleYCB-v1",
+        "backend": "sapien",
+        "policy": "zero",
+        "seed": 0,
+        "versions": {
+          "mani-skill": "3.0.1",
+          "sapien": "3.0.3",
+          "torch": "2.9.0+cu128",
+          "gymnasium": "1.4.0"
+        },
+        "python": "3.12.14",
+        "executable": "/home/byd/Projects/sim-platform/.runtimes/maniskill/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "suite": "tabletop",
+        "native_task_id": "PickSingleYCB-v1",
+        "robot": "panda_wristcam",
+        "controller": "pd_joint_delta_pos",
+        "sim_backend": "physx_cuda",
+        "render_backend": "none",
+        "observation_mode": "state",
+        "reward_mode": "normalized_dense",
+        "native_max_episode_steps": 50,
+        "effective_max_episode_steps": 2,
+        "catalog_version": "3.0.1",
+        "task_source_sha256": "ad80a240570b79f9afee7661f74096e2bcc6ef271b53f88e121ec7a9a154d0fa",
+        "render_readback": null,
+        "success_definition": "success_once: native info.success at any executed step; success_at_end: native info.success at the final executed step. Success alone does not end evaluation before its horizon.",
+        "evaluation_scope": "Native task execution with random/zero baseline; not a trained-model benchmark score.",
+        "capture_mode": "none",
+        "media_time_basis": "simulation",
+        "task_manifest_sha256": "1318a67d14d7bc49baac382c18f7c52baeb12e1d9a1db5092a8418042016293a"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.031002601608633995,
+        "mean_steps": 2.0,
+        "total_steps": 2,
+        "success_rate": 0.0,
+        "duration_seconds": 3.130420446395874
+      },
+      "episodes": [
+        {
+          "episode": 1,
+          "seed": 0,
+          "reward": 0.031002601608633995,
+          "steps": 2,
+          "success": false,
+          "success_once": false,
+          "success_at_end": false,
+          "terminated": false,
+          "truncated": true
+        }
+      ]
+    }
+  ],
+  "isaaclab_assets": {
+    "repository": "https://github.com/isaac-sim/IsaacLab.git",
+    "revision": "4b081ff69eee56bb65137b762f2d265eb92ec36e",
+    "source_path": "/home/byd/Projects/sim-platform/.runtimes/isaaclab-source",
+    "tracked_source_clean": true,
+    "assets_root": "/home/byd/Projects/sim-platform/.runtimes/assets/isaaclab",
+    "assets": [
+      {
+        "path": "Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/Materials/Textures/default_ground_plane_albedo.png",
+        "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/Materials/Textures/default_ground_plane_albedo.png",
+        "sha256": "77e892ff1af1b2495b85d62b4db2666fc3f890db0810a528b4f5deb789cc8d33",
+        "bytes": 2129
+      },
+      {
+        "path": "Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/Materials/Textures/default_ground_plane_roughness.png",
+        "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/Materials/Textures/default_ground_plane_roughness.png",
+        "sha256": "05174665e989af098f6e0a3d38ebfe09d3e8ce71a7bc2c3e65bbebe74b113a27",
+        "bytes": 1386
+      },
+      {
+        "path": "Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/default_ground_plane.usda",
+        "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Environments/Grid/default_ground_plane_checker_v1/default_ground_plane.usda",
+        "sha256": "8d86d2473acd68f6e4f3763c52347eee283b521303c56d29b8bd733c72811636",
+        "bytes": 3369
+      },
+      {
+        "path": "Isaac/IsaacLab/Robots/Classic/Cartpole/Props/instanceable_meshes.usd",
+        "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Robots/Classic/Cartpole/Props/instanceable_meshes.usd",
+        "sha256": "27976d05b7ee47d7674ab540b8b692113c0052b36f76a5fe9deb01aadc392aa1",
+        "bytes": 13022
+      },
+      {
+        "path": "Isaac/IsaacLab/Robots/Classic/Cartpole/cartpole.usd",
+        "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/IsaacLab/Robots/Classic/Cartpole/cartpole.usd",
+        "sha256": "c98ce5dbb174876998052d486036fb79e07f52320851526a4ff61c60ed2db043",
+        "bytes": 3067
+      }
+    ]
+  },
+  "limits": [
+    "Native tests cover one YCB task with two CPU and two GPU transitions; they are environment checks, not full benchmark scores.",
+    "IsaacLab assets were hash-verified against pinned specifications; no new full IsaacLab simulation was run.",
+    "The five previously unavailable ManiSkill tasks remain unavailable; no asset download was performed.",
+    "Git records the code, migration tool and validation evidence, not ignored caches, weights or databases."
+  ],
+  "migration_repeat": {
+    "applied": true,
+    "pending_moves": 0,
+    "regular_files": 0,
+    "existing_links": 51,
+    "regular_files_unchanged": true,
+    "retargeted_links": 0
+  },
+  "migration_recovery_tests": {
+    "passed": 9,
+    "covers_interrupted_directory_moves_and_link_repair": true
+  }
+}

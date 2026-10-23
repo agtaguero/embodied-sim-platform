@@ -36,16 +36,48 @@ sim-platform/
 
 ## 本机环境和数据
 
-以下目录不随本次整理迁移或清理。虚拟环境的 shebang、editable 安装、第三方源码及执行记录中存在绝对路径，不能仅通过更改目录名称搬迁。
+本机存储按运行环境、运行资产、安装缓存、下载暂存和记录分工。虚拟环境的 shebang、editable 安装及固定源码存在绝对路径，因此环境和源码继续保持原位置；可独立迁移的资产和安装材料使用下述目录。
 
 | 目录 | 用途 | 约定 |
 |---|---|---|
 | `.venv/` | 控制面 Python 环境 | 启动入口继续使用 |
-| `.runtimes/` | 各独立环境、固定版本源码、部分资产和安装包 | 保持路径与硬链接关系；不按名称批量清理 |
+| `.runtimes/<名称>/`、`.runtimes/*-source/` | 独立环境、固定版本源码和工具环境 | 保持原路径；源码自带的资产继续跟随源码 |
+| `.runtimes/assets/` | 独立运行资产 | `maniskill/data`、`maniskill/physx` 与 `isaaclab`；缺失标记也是有效状态数据 |
 | `.models/` | 三套预训练模型和安装元数据 | 保持权重与安装摘要 |
 | `.local-data/` | 数据库、模型注册、运行产物、日志、媒体和 fixture | 保持用户记录；普通启动检查使用临时数据目录 |
-| `.cache/` | 安装缓存与部分实际运行资产 | `maniskill/` 含场景与 PhysX 库，不能整体当缓存删除 |
+| `.cache/uv*`、`.cache/robotwin`、`.cache/robocasa` | 包安装与原生/JIT 构建缓存 | 原位保留，不能按体积直接认定为重复垃圾 |
+| `.cache/wheels/` | 按模型或基准分类的 wheel 安装包 | 保留原文件及硬链接；`robotwin-verified` 使用指向兄弟目录的相对安装链接 |
+| `.cache/downloads/` | 归档下载、模型与 wheel 下载暂存 | 与实际运行资产分开；已下载的有效安装归档继续保留 |
+| `.cache/huggingface/` | Hugging Face/Xet 缓存 | ManiSkill 缓存位于 `maniskill/` 子目录；不与运行资产混放 |
 | `validation-local/` | 本机历史验收产物 | 保留证据 |
+
+安装诊断资料放在 `.local-data/logs/setup/`。实际 RoboCasa 环境当前由本机设置指向外部 Conda 环境，项目内的固定源码继续使用；不能把整个工程文件夹视为可随意搬动的完整 Python 安装。
+
+### 本机存储迁移
+
+| 原位置 | 当前位置 |
+|---|---|
+| `.cache/{groot17,pi05,pi05-extra}-wheelhouse` | `.cache/wheels/{groot17,pi05,pi05-extra}` |
+| `.runtimes/{robotwin,simpler}-wheels` | `.cache/wheels/{robotwin,simpler}` |
+| `.runtimes/robotwin-verified-wheels` | `.cache/wheels/robotwin-verified` |
+| `.runtimes/{groot17,oft}-wheel-downloads` | `.cache/downloads/{groot17,oft}-wheels` |
+| 模型下载暂存 `.runtimes/*-downloads` | `.cache/downloads/{groot17,groot17-parallel,groot17-cosmos,oft}` |
+| `.cache/maniskill/{data,physx}` | `.runtimes/assets/maniskill/{data,physx}` |
+| `.runtimes/isaaclab-assets` | `.runtimes/assets/isaaclab` |
+| `.cache/maniskill/downloads` | `.cache/downloads/maniskill` |
+| `.cache/maniskill/huggingface` | `.cache/huggingface/maniskill` |
+| `.cache/maniskill/unitree_h1_metadata` | `.cache/downloads/maniskill/metadata` |
+
+`scripts/dev/migrate_runtime_storage.py` 默认仅预览。应用前先停止工作台、评测、训练和安装/下载进程，再执行：
+
+```bash
+.venv/bin/python scripts/dev/migrate_runtime_storage.py
+.venv/bin/python scripts/dev/migrate_runtime_storage.py --apply --report /tmp/runtime-storage-migration.json
+```
+
+工具拒绝源/目标冲突、路径穿越符号链接和跨文件系统复制；通过原地重命名保留普通文件 inode、权限、mtime 和硬链接关系。再次运行会检查已迁移位置的安装链接，能够补齐目录已移动但链接尚未修复的中断状态。它不执行垃圾清理，也不创建旧路径兼容入口。旧版本实例切换到新代码前需要完成迁移；Git 回退代码本身不会自动恢复被忽略的本机目录。
+
+此次清理仅包含已核验的损坏/未完成下载、重复下载暂存、失败的 Python 3.10 环境、无用归档元数据和停用日志/PID。有效构建缓存、安装包、模型权重和历史评测记录保留。验证结果见[本机存储整理记录](validation/validation-runtime-storage.json)。
 
 ## 路径迁移表
 
@@ -69,7 +101,7 @@ sim-platform/
 
 ## 模型身份与验证
 
-平台严格校验已注册模型的后端代码和运行身份。路径引用更新也会改变代码摘要，因此已有记录必须通过正式的“重新验证”流程创建新验证记录，复用已校验的本地权重。历史 manifest、模型记录和评测产物保留原样，不批量改写摘要，也不放宽身份校验。
+平台严格校验已注册模型的后端代码和运行身份。调整被身份校验覆盖的代码、协议、模型规格或模型路径时，必须通过正式的“重新验证”流程创建新记录，复用已校验的本地权重。本机存储整理保持这些输入不变，并比较三模型身份前后完全一致；环境资产另外做就绪与原生运行检查。历史 manifest、模型记录和评测产物保留原样，不批量改写摘要，也不放宽身份校验。
 
 [前一阶段结构验证](validation/validation-project-layout.json)记录的是保留过渡链接时的检查结果，继续作为该阶段的历史快照。[本轮规范路径验证](validation/validation-canonical-layout.json)记录 48 个过渡链接全部撤除、492 项平台测试与 198 项历史合同测试通过、三模型正式前向验证恢复 READY，以及网页和五套基准接口检查通过。旧模型 manifest、权重和历史验收 JSON 保持原样。
 

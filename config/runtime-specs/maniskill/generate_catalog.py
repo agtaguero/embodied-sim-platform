@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 
 ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / ".sim-platform-root").is_file())
-os.environ.setdefault('MS_ASSET_DIR', str(ROOT / '.cache/maniskill'))
+os.environ.setdefault('MS_ASSET_DIR', str(ROOT / '.runtimes/assets/maniskill'))
 os.environ.setdefault('MPLCONFIGDIR', str(ROOT / '.cache/matplotlib'))
 
 import mani_skill

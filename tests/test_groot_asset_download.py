@@ -27,7 +27,7 @@ def setup(tmp_path):
                             lfs=SimpleNamespace(sha256=hashlib.sha256(CONTENT).hexdigest()))
     snapshot = (tmp_path / ".models/groot17-libero10/libero_10/dependencies/huggingface"
                 / "models--nvidia--Cosmos-Reason2-2B/snapshots" / REVISION)
-    stage = tmp_path / ".runtimes/groot17-cosmos-downloads" / REVISION
+    stage = tmp_path / ".cache/downloads/groot17-cosmos" / REVISION
     return SimpleNamespace(project=tmp_path, snapshot=snapshot, stage=stage, entry=entry,
                            final=snapshot / entry.rfilename, partial=stage / entry.rfilename,
                            sidecar=stage / (entry.rfilename + ".aria2"),

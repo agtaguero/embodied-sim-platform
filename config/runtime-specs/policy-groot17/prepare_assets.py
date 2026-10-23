@@ -45,9 +45,11 @@ def download_public_tensor(project: Path, root: Path, repository: str, revision:
         return
     if type(connections) is not int or not 1 <= connections <= 16:
         raise ValueError("Public download connections must be 1..16")
-    if staging_name not in ("groot17-downloads", "groot17-downloads-parallel"):
+    staging_directories = {"groot17-downloads": "groot17",
+                           "groot17-downloads-parallel": "groot17-parallel"}
+    if staging_name not in staging_directories:
         raise ValueError("Unknown task-owned staging directory")
-    staging = project / ".runtimes" / staging_name
+    staging = project / ".cache/downloads" / staging_directories[staging_name]
     staging.mkdir(parents=True, exist_ok=True)
     partial = staging / Path(entry.rfilename).name
     if not partial.exists():
@@ -171,7 +173,7 @@ def download_cosmos_tensor(project: Path, snapshot: Path, repository: str, revis
     destination = owned_path(project, snapshot / entry.rfilename)
     if destination.is_file() and destination.stat().st_size == entry.size and sha256(destination) == expected:
         return
-    staging = project / ".runtimes/groot17-cosmos-downloads" / revision
+    staging = project / ".cache/downloads/groot17-cosmos" / revision
     owned_path(project, staging, directory=True).mkdir(parents=True, exist_ok=True)
     partial = owned_path(project, staging / entry.rfilename)
     sidecar = owned_path(project, staging / (entry.rfilename + ".aria2"))

@@ -182,7 +182,7 @@ def _benchmark_status(key: str, python: str, source: str, freshness: int) -> dic
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     env.setdefault("MUJOCO_GL", "egl")
-    env.setdefault("MS_ASSET_DIR", str(ROOT / ".cache/maniskill"))
+    env.setdefault("MS_ASSET_DIR", str(ROOT / ".runtimes/assets/maniskill"))
     try:
         result = subprocess.run([python, "-c", script, source], cwd=ROOT, env=env, text=True, capture_output=True, timeout=45)
         if result.returncode:

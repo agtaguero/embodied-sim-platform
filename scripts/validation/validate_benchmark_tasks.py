@@ -79,7 +79,7 @@ def main():
         (directory / 'spec.json').write_text(json.dumps(spec))
         env = dict(os.environ, PYTHONPATH=str(ROOT), OMP_NUM_THREADS='1', MKL_NUM_THREADS='1',
                    MUJOCO_GL='egl', MPLCONFIGDIR=str(ROOT / '.cache/matplotlib'),
-                   MS_ASSET_DIR=str(ROOT / '.cache/maniskill'),
+                   MS_ASSET_DIR=str(ROOT / '.runtimes/assets/maniskill'),
                    TORCH_EXTENSIONS_DIR=str(ROOT / '.cache/robotwin/torch-extensions'))
         tick = time.monotonic()
         error = None

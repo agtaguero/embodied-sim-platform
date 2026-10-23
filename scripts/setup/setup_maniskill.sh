@@ -38,7 +38,7 @@ if [[ "$assets_only" -eq 0 ]]; then
   if [[ "$torch_variant" == cu128 ]]; then
     # Reuse an existing project wheelhouse when available. This installs into
     # ManiSkill's own venv and does not alter or import a model runtime.
-    cached_wheels="$project_dir/.cache/groot17-wheelhouse"
+    cached_wheels="$project_dir/.cache/wheels/groot17"
     if [[ -f "$cached_wheels/torch-2.9.0+cu128-cp312-cp312-manylinux_2_28_x86_64.whl" ]]; then
       if ! "$uv_bin" pip install --python "$runtime_dir/bin/python" --offline --find-links "$cached_wheels" 'torch==2.9.0+cu128'; then
         "$uv_bin" pip install --python "$runtime_dir/bin/python" --find-links "$cached_wheels" 'torch==2.9.0+cu128'
@@ -52,7 +52,7 @@ if [[ "$assets_only" -eq 0 ]]; then
   "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$requirements_tmp" 'svgpathtools==1.6.1'
 fi
 [[ -x "$runtime_dir/bin/python" ]] || { echo 'Install the private ManiSkill runtime first.' >&2; exit 1; }
-export MS_ASSET_DIR="$project_dir/.cache/maniskill"
+export MS_ASSET_DIR="$project_dir/.runtimes/assets/maniskill"
 export MPLCONFIGDIR="$project_dir/.cache/matplotlib"
 export PYTHONPATH="$project_dir${PYTHONPATH:+:$PYTHONPATH}"
 if [[ "$torch_variant" == cu128 && "$assets_only" -eq 0 ]]; then

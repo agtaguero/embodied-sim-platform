@@ -18,7 +18,7 @@ scripts/setup/setup_isaaclab.sh
 ```
 
 The second command creates `.runtimes/isaaclab-source`, `.runtimes/isaaclab`,
-and `.runtimes/isaaclab-assets` in this project. It independently copies the
+and `.runtimes/assets/isaaclab` in this project. It independently copies the
 existing 23 GB Isaac Sim site-packages tree (copy-on-write when supported),
 then adds exact tested dependencies. No hardlinks or shared system-site-packages
 are used. The existing `.runtimes/isaacsim-6.2` environment remains unchanged.
@@ -34,7 +34,7 @@ unsafe-best-match index mode.
 
 `source.json` freezes the source revision and five official Isaac Sim 6.2 USD/
 texture assets by URL and SHA-256. The runtime checks these before each run,
-sets `ISAACSIM_ASSET_ROOT` to the project-local cache before task imports,
+sets `ISAACSIM_ASSET_ROOT` to this project-local asset directory before task imports,
 and rejects tracked source modifications or hash mismatches. Upstream native
 MDL materials come from the installed Isaac Sim renderer.
 
