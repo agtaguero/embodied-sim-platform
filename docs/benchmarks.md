@@ -37,6 +37,10 @@ Simpler 的便捷预设与底层变体分组展示，另从固定源码的 21 �
 
 2026-10-23 资产更新后，本机 RoboTwin 对象、背景、机器人包均已完整，clean/randomized 各 50/50 项通过资产准入。已有原生短检查分别完成 46/50、44/50，其余是固定种子的初始物体不稳定，不是缺文件；模型真实短闭环复查及具体限制见[资产更新验收](validation/validation-model-benchmark-assets-refresh.json)。资产到齐不保证每个随机初态都能成功初始化。模型评测页面可点击“刷新模型评测”立即重探测，新建计划会使用当前资产状态，旧计划不会自动扩容。
 
+2026-10-23 从 [CenterGrasp 备份](https://github.com/robot-learning-freiburg/CenterGrasp)补齐 PickClutterYCB 配置（与官方 SHA-256 一致），从 [THU-VCLab 研究项目备份](https://github.com/THU-VCLab/Part-Guided-3D-RL-for-Sim2Real-Articulated-Object-Manipulation)补齐 57 个柜体、60 个水龙头模型，ManiSkill 资产准入提升为 **52/53**。全部 117 个模型的 127 个任务/模型组合均通过原生两步检查；PartNet 官方未提供校验值，不能保证备用包与 UCSD 原包逐字节一致。来源、校验值及验收范围见[镜像资产验收记录](validation/validation-maniskill-asset-mirrors.json)。资产保存在 `.runtimes/assets/maniskill/data/`，下载包保存在 `.cache/downloads/maniskill/mirrors/`，现有运行环境和构建缓存保持不变。
+
+柜门、抽屉任务初始化需要把手的渲染网格。现有执行器在 `state` 观测且 `capture_mode=none` 时关闭渲染器，会触发原生 `generate_mesh(...)[0]` 错误；运行这两项时使用现有 `capture_mode=preview` 或 `video`，其中 preview 已验证通过。本轮只补资产，未修改执行器或环境。唯一仍缺少资源的任务是 AssemblingKits，尚未找到可核验的镜像；上游恢复后可用 `PYTHONDONTWRITEBYTECODE=1 ./scripts/setup/setup_maniskill.sh --assets-only --assets AssemblingKits-v1` 重试，`--assets-only` 保证跳过依赖安装。
+
 单项脚本也可直接调用，具体参数见脚本与其 `config/runtime-specs/`。例如：
 
 ```bash

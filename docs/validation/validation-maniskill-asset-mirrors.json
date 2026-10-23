@@ -1,0 +1,390 @@
+{
+  "verified_at": "2026-10-23T07:52:11.601470+00:00",
+  "benchmark_id": "maniskill",
+  "version": "3.0.1",
+  "scope": "补齐缺失资产；未安装、升级或修改 Python 环境、依赖、执行器或任务清单。原始运行日志与下载包保存在 Git 忽略目录。",
+  "manifest_sha256": "1318a67d14d7bc49baac382c18f7c52baeb12e1d9a1db5092a8418042016293a",
+  "readiness": {
+    "asset_ready_tasks_before": 48,
+    "asset_ready_tasks_after": 52,
+    "total_catalog_tasks": 53,
+    "missing_unique_assets_before": 119,
+    "installed_unique_assets": 118,
+    "missing_unique_assets_after": 1,
+    "local_api_available_task_count": 52,
+    "asset_readiness_is_not_rollout_success": true
+  },
+  "sources": {
+    "pick_clutter_ycb_configs": {
+      "archive_url": "https://centergrasp.cs.uni-freiburg.de/download/maniskill_ycb.tar.gz",
+      "archive_bytes": 43528012,
+      "archive_sha256": "fdddd43f17c4e51d3e9458d1229e56c8b47aa7be339c66bdcf36118c4f038bfa",
+      "member": "maniskill_ycb/pick_clutter/ycb_train_5k.json.gz",
+      "sha256": "70ec176c7036f326ea7813b77f8c03bea9db5960198498957a49b2895a9ec338",
+      "official_checksum_match": true,
+      "episodes": 5000,
+      "source_repository": "https://github.com/robot-learning-freiburg/CenterGrasp",
+      "installed_path": ".runtimes/assets/maniskill/data/tasks/pick_clutter/ycb_train_5k.json.gz"
+    },
+    "partnet_mobility": {
+      "source_repository": "https://github.com/THU-VCLab/Part-Guided-3D-RL-for-Sim2Real-Articulated-Object-Manipulation",
+      "public_download_page": "https://drive.google.com/file/d/1BdTjw70BSFVnWqxkZuQigyDM58TDffkK/view",
+      "archive": ".cache/downloads/maniskill/mirrors/thu-vclab/partnet_mobility_dataset.zip",
+      "archive_bytes": 847352193,
+      "archive_sha256": "3bde36f8285548531a32341619ee74c1b1766123c7f2123b2cebeb309ffbf9b7",
+      "model_count": 117,
+      "files": 23781,
+      "uncompressed_bytes": 614928446,
+      "selected_files_crc_verified": true,
+      "urdf_mesh_and_texture_references_verified": true,
+      "obj_mtl_and_texture_references_verified": true,
+      "semantics_links_verified": true,
+      "content_manifest_sha256": "405d32087e0286253007044dc4e11933b781d47ef4a81e85513c1d4fabd8bf49",
+      "installed_directory": ".runtimes/assets/maniskill/data/partnet_mobility/dataset",
+      "installed_model_ids": [
+        "1000",
+        "1001",
+        "1002",
+        "1004",
+        "1005",
+        "1006",
+        "1007",
+        "1013",
+        "1014",
+        "1016",
+        "1017",
+        "1018",
+        "1021",
+        "1024",
+        "1025",
+        "1026",
+        "1027",
+        "1028",
+        "1030",
+        "1031",
+        "1032",
+        "1033",
+        "1034",
+        "1035",
+        "1036",
+        "1038",
+        "1039",
+        "1040",
+        "1041",
+        "1042",
+        "1044",
+        "1045",
+        "1046",
+        "1047",
+        "1049",
+        "1051",
+        "1052",
+        "1054",
+        "1056",
+        "1057",
+        "1060",
+        "1061",
+        "1062",
+        "1063",
+        "1064",
+        "1065",
+        "1066",
+        "1067",
+        "1068",
+        "1073",
+        "1075",
+        "1076",
+        "1077",
+        "1078",
+        "1079",
+        "1081",
+        "1082",
+        "5000",
+        "5001",
+        "5002",
+        "5004",
+        "5005",
+        "5006",
+        "5007",
+        "5010",
+        "5011",
+        "5012",
+        "5014",
+        "5015",
+        "5016",
+        "5018",
+        "5020",
+        "5021",
+        "5023",
+        "5024",
+        "5025",
+        "5027",
+        "5028",
+        "5029",
+        "5030",
+        "5033",
+        "5034",
+        "5035",
+        "5037",
+        "5038",
+        "5039",
+        "5040",
+        "5041",
+        "5043",
+        "5044",
+        "5045",
+        "5046",
+        "5047",
+        "5048",
+        "5049",
+        "5050",
+        "5051",
+        "5052",
+        "5053",
+        "5055",
+        "5056",
+        "5057",
+        "5058",
+        "5060",
+        "5061",
+        "5062",
+        "5063",
+        "5064",
+        "5065",
+        "5067",
+        "5068",
+        "5069",
+        "5070",
+        "5072",
+        "5073",
+        "5075",
+        "5076"
+      ],
+      "official_checksum_available": false,
+      "limitation": "UCSD 原包不可访问且官方模型条目未给校验值，不能证明与 UCSD 包逐字节一致。采用公开研究项目处理后的 mobility_cvx.urdf，已校验依赖、原生任务元数据并逐模型运行。",
+      "installation": "仅提取缺失的 117 个模型；ZIP 所选文件读取完成并验证 CRC，拒绝符号链接及路径越界。逐目录安装，完成后才移走相应未完成标记。未覆盖已有有效资产。"
+    }
+  },
+  "static_compatibility": {
+    "summary": {
+      "status": "passed",
+      "unique_models": 117,
+      "task_model_combinations": 127,
+      "target_joint_instances": 196,
+      "issues": []
+    },
+    "task_results": [
+      {
+        "task": "OpenCabinetDoor-v1",
+        "metadata_key": "cabinet_door",
+        "model_count": 42,
+        "target_joint_count": 66,
+        "model_target_count_matches_metadata": 42,
+        "target_joint_types_in_urdf": [
+          "revolute"
+        ],
+        "target_joint_types_accepted_by_native_task": [
+          "revolute",
+          "revolute_unwrapped"
+        ],
+        "target_links_with_handle_named_visuals": 66,
+        "target_joints_with_finite_ordered_limits": 66,
+        "semantics_txt_comparison": "not_used_for_target_selection_by_native_task",
+        "status": "passed"
+      },
+      {
+        "task": "OpenCabinetDrawer-v1",
+        "metadata_key": "cabinet_drawer",
+        "model_count": 25,
+        "target_joint_count": 49,
+        "model_target_count_matches_metadata": 25,
+        "target_joint_types_in_urdf": [
+          "prismatic"
+        ],
+        "target_joint_types_accepted_by_native_task": [
+          "prismatic"
+        ],
+        "target_links_with_handle_named_visuals": 49,
+        "target_joints_with_finite_ordered_limits": 49,
+        "semantics_txt_comparison": "not_used_for_target_selection_by_native_task",
+        "status": "passed"
+      },
+      {
+        "task": "TurnFaucet-v1",
+        "metadata_key": "faucet",
+        "model_count": 60,
+        "target_joint_count": 81,
+        "semantics_txt_exact_matches_runtime_metadata": 60,
+        "target_switch_links_present": 81,
+        "target_switch_joints_with_expected_types": 81,
+        "target_joint_types_in_urdf": [
+          "revolute",
+          "continuous"
+        ],
+        "status": "passed"
+      }
+    ],
+    "joint_type_counts": {
+      "revolute": 127,
+      "prismatic": 49,
+      "continuous": 20
+    },
+    "checks_performed": [
+      "Read mobility_cvx.urdf for every model referenced by all three native runtime metadata files.",
+      "For cabinet tasks, compare selected joint count with num_target_links in current runtime metadata.",
+      "For every cabinet target link, require at least one visual whose name contains handle.",
+      "For every cabinet target joint, require finite lower and upper limits with upper greater than lower.",
+      "For every faucet model, compare whitespace-tokenized semantics.txt line by line with runtime metadata semantics.",
+      "For every faucet switch semantic, require the corresponding URDF link and revolute or continuous child joint.",
+      "Confirm all required model directories contain mobility_cvx.urdf, semantics.txt and cvx_objs/*.obj."
+    ],
+    "model_metadata": {
+      "cabinet_door": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/maniskill/lib/python3.12/site-packages/mani_skill/assets/partnet_mobility/meta/info_cabinet_door_train.json",
+        "sha256": "4cfa3763bdd2dd397afe202c9c1fabaef32194714c384fde28104c000153e1e2",
+        "model_count": 42
+      },
+      "cabinet_drawer": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/maniskill/lib/python3.12/site-packages/mani_skill/assets/partnet_mobility/meta/info_cabinet_drawer_train.json",
+        "sha256": "8a98abae0ffa0e919069795d36a618148be94e739215c98d08d6639626ec560b",
+        "model_count": 25
+      },
+      "faucet": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/maniskill/lib/python3.12/site-packages/mani_skill/assets/partnet_mobility/meta/info_faucet_train.json",
+        "sha256": "0755b037e7c5df45a9584a9ec9de4de449786de8dfd34c37208e026372ef152b",
+        "model_count": 60
+      }
+    }
+  },
+  "native_validation": {
+    "scope": "原生 reset/step 与渲染冒烟检查，不是训练模型评测或任务成功率。",
+    "pick_clutter": {
+      "task_id": "PickClutterYCB-v1",
+      "status": "passed",
+      "steps": 2,
+      "official_config_episodes": 5000
+    },
+    "partnet_all_models": {
+      "scope": "Native single-model asset compatibility smoke checks; CPU physics, GPU renderer, state observations, sparse reward, seed 0, two zero-action steps; not trained-model evaluation",
+      "model_selection": "每个任务保留原生元数据；在诊断进程内将 all_model_ids 设为单个原生 ID，reset(seed=0, options={reconfigure: true}) 后执行两次零动作。未持久化修改包或任务。",
+      "unique_models": 117,
+      "task_model_combinations": 127,
+      "passed": 127,
+      "failed": 0,
+      "tasks": [
+        {
+          "task_id": "OpenCabinetDoor-v1",
+          "planned_models": 42,
+          "passed": 42,
+          "failed": 0
+        },
+        {
+          "task_id": "OpenCabinetDrawer-v1",
+          "planned_models": 25,
+          "passed": 25,
+          "failed": 0
+        },
+        {
+          "task_id": "TurnFaucet-v1",
+          "planned_models": 60,
+          "passed": 60,
+          "failed": 0
+        }
+      ]
+    },
+    "cabinet_preview": {
+      "capture_mode": "preview",
+      "scope": "Native reset, 2 zero-action steps and RGB preview; not model evaluation",
+      "tasks": [
+        {
+          "task_id": "OpenCabinetDoor-v1",
+          "exit_code": 0,
+          "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/benchmark-validation/maniskill-mirror-cabinet-preview-20261023/0000",
+          "status": "passed",
+          "steps": 2,
+          "frame_count": 3
+        },
+        {
+          "task_id": "OpenCabinetDrawer-v1",
+          "exit_code": 0,
+          "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/benchmark-validation/maniskill-mirror-cabinet-preview-20261023/0001",
+          "status": "passed",
+          "steps": 2,
+          "frame_count": 3
+        }
+      ]
+    },
+    "known_default_no_capture_failure": {
+      "tasks": [
+        "OpenCabinetDoor-v1",
+        "OpenCabinetDrawer-v1"
+      ],
+      "capture_mode": "none",
+      "observation_mode": "state",
+      "render_backend": "none",
+      "error": "IndexError in open_cabinet_drawer.py: link.generate_mesh(...)[0]",
+      "cause": "当前执行器关闭 renderer 后不创建 RenderBodyComponent；原生柜体任务依赖把手 visual mesh 计算目标位置。该问题与本次资产是否齐全无关。",
+      "verified_workaround": "使用现有 capture_mode=preview（或 video）启用渲染；preview 已完成 reset、2 步和 3 帧。直接原生运行用 render_backend=gpu。",
+      "environment_or_code_changed": false
+    },
+    "evidence": [
+      {
+        "path": ".local-data/benchmark-validation/maniskill-mirror-pickclutter-20261023/report.json",
+        "sha256": "31654519ad04de211c8d9f62a37742a1831dcc9abba9b9a8f4bc2ce4ebf7a56f"
+      },
+      {
+        "path": ".local-data/benchmark-validation/maniskill-mirror-partnet-20261023/report.json",
+        "sha256": "efb8de4022df7f8640007123dcad7ebb4d43e29e07a8c422f95226b359e65259"
+      },
+      {
+        "path": ".local-data/benchmark-validation/maniskill-mirror-cabinet-preview-20261023/report.json",
+        "sha256": "b42b03143ac3cc610d5f86c4663fa6238d25ee8ddda21a4f1bddecd61a0b0a1b"
+      },
+      {
+        "path": ".local-data/benchmark-validation/maniskill-mirror-all-partnet-models-20261023/report.json",
+        "sha256": "1ffb0a73b48305601fac58157203d630aebe0f683a4ac0575d2b2d4258c3af5c"
+      }
+    ]
+  },
+  "remaining": {
+    "task_id": "AssemblingKits-v1",
+    "asset_id": "assembling_kits",
+    "official_url": "https://storage1.ucsd.edu/datasets/ManiSkill2022-assets/assembling_kits_v1.zip",
+    "expected_sha256": "e3371f17a07a012edaa3a0b3604fb1577f3fb921876c3d5ed59733dd75a6b4a0",
+    "status": "UCSD TLS 连接失败；未找到可验证的备用资产包。保留缺失状态。",
+    "search_scope": [
+      "Hugging Face 数据仓库文件树",
+      "公开研究项目及其 Google Drive 备份",
+      "GitHub 代码与发行包",
+      "ModelScope 候选资源包",
+      "百度网盘公开链接",
+      "SourceForge 源码镜像",
+      "UCSD 备用域名"
+    ],
+    "upstream_issue": "https://github.com/mani-skill/ManiSkill/issues/1489",
+    "retry_without_changing_environment": "PYTHONDONTWRITEBYTECODE=1 ./scripts/setup/setup_maniskill.sh --assets-only --assets AssemblingKits-v1"
+  },
+  "environment_preservation": {
+    "runtime_metadata_before": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/maniskill",
+      "entries": 36407,
+      "metadata_sha256": "97dfde33e81be5deb5500c808758c13ef96683b70d300736592a67b40fbdd2b6"
+    },
+    "runtime_metadata_after": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/maniskill",
+      "entries": 36407,
+      "metadata_sha256": "97dfde33e81be5deb5500c808758c13ef96683b70d300736592a67b40fbdd2b6"
+    },
+    "equal": true,
+    "snapshot_definition": "递归排序记录相对路径、设备号、inode、模式，文件大小与 mtime_ns，以及符号链接目标；忽略目录 mtime；不是包内容逐字节摘要。",
+    "package_versions": {
+      "mani-skill": "3.0.1",
+      "sapien": "3.0.3",
+      "torch": "2.9.0+cu128",
+      "gymnasium": "1.4.0"
+    },
+    "dependency_install_commands_run": false,
+    "build_caches_removed": false
+  },
+  "git_scope": "Git 只保存本次来源与验收记录及使用说明；资产和下载包仍被忽略，提交不能恢复这些二进制文件。"
+}
