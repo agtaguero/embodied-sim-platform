@@ -290,20 +290,23 @@ def install_routes(app, manager):
                        CASE WHEN r.status='succeeded' THEN json_extract(r.payload, '$.result.episodes') END AS episodes
                 FROM json_each(?) selected JOIN runs r ON r.id=selected.value ORDER BY selected.key
             """, (json.dumps(value["run_ids"]),)).fetchall()
-        if len(rows) != value["planned_tasks"]:
+        deleted = value.get("deleted_tasks", 0)
+        if len(rows) != len(value["run_ids"]) or len(rows) + deleted != value["planned_tasks"]:
             raise HTTPException(409, "批次运行记录不完整")
         runs = [store.public(json.loads(row["run"])) for row in rows]
         counts = {status: sum(run["status"] == status for run in runs) for status in ("queued", "running", "succeeded", "failed", "cancelled")}
         complete = sum(counts[key] for key in ("succeeded", "failed", "cancelled")) == len(runs)
-        status = ("cancelled" if counts["cancelled"] else "failed" if counts["failed"] else "succeeded") if complete else (
+        status = ("failed" if deleted else "cancelled" if counts["cancelled"] else "failed" if counts["failed"] else "succeeded") if complete else (
             "running" if any(counts[key] for key in ("running", "succeeded", "failed", "cancelled")) else "queued")
         episodes = [episode for row in rows for episode in json.loads(row["episodes"] or "[]")]
-        covered = counts["succeeded"] == len(runs)
+        covered = counts["succeeded"] == value["planned_tasks"]
         score = (sum(e["success"] for e in episodes) / len(episodes)
                  if covered and episodes and all(type(e.get("success")) is bool for e in episodes) else None)
         return dict(value, status=status, runs=runs, completed_tasks=counts["succeeded"], failed_tasks=counts["failed"],
                     cancelled_tasks=counts["cancelled"], running_tasks=counts["running"], queued_tasks=counts["queued"],
-                    coverage=counts["succeeded"] / len(runs), requested_coverage=counts["succeeded"] / value["requested_tasks"],
+                    deleted_tasks=deleted, results_complete=not deleted,
+                    finished_tasks=sum(counts[key] for key in ("succeeded", "failed", "cancelled")) + deleted,
+                    coverage=counts["succeeded"] / value["planned_tasks"], requested_coverage=counts["succeeded"] / value["requested_tasks"],
                     completed_episodes=len(episodes), success_rate=score,
                     validation_kind="model_evaluation", comparison_scope="experimental_transfer",
                     eligible_for_comparison=covered, full_requested_scope=covered and value["planned_tasks"] == value["requested_tasks"])
@@ -374,5 +377,9 @@ def install_routes(app, manager):
     @app.post("/api/evaluation-batches/{batch_id}/cancel")
     def cancel(batch_id: str):
         for run_id in snapshot(batch_id)["run_ids"]:
-            manager.cancel(run_id)
+            try:
+                manager.cancel(run_id)
+            except HTTPException as exc:
+                if exc.status_code != 404:
+                    raise
         return snapshot(batch_id)

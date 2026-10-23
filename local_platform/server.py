@@ -6,6 +6,7 @@ import json
 import math
 import os
 import queue
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -17,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -363,6 +364,7 @@ class Store:
                 time TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS logs_run ON logs(run_id, cursor);
+            CREATE INDEX IF NOT EXISTS runs_created ON runs(created_at DESC, id DESC);
             CREATE TABLE IF NOT EXISTS idempotency (
                 key TEXT PRIMARY KEY, digest TEXT NOT NULL, run_id TEXT NOT NULL REFERENCES runs(id)
             );
@@ -381,10 +383,66 @@ class Store:
         value = json.loads(row[0])
         return value if private else self.public(value)
 
-    def list(self) -> list[dict]:
+    def list(self, limit=200) -> list[dict]:
         with self.lock:
-            rows = self.db.execute("SELECT payload FROM runs ORDER BY created_at DESC LIMIT 200").fetchall()
+            rows = self.db.execute("SELECT payload FROM runs ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
         return [self.public(json.loads(row[0])) for row in rows]
+
+    def page(self, page: int, page_size: int, status: str, query: str) -> dict:
+        clauses, values = [], []
+        if status != "all":
+            clauses.append("status=?")
+            values.append(status)
+        if query.strip():
+            # instr treats %, _ and quotes as ordinary search text, not SQL patterns.
+            clauses.append("instr(lower(id || ' ' || json_extract(payload, '$.benchmark_id') || ' ' || json_extract(payload, '$.task_id')), lower(?)) > 0")
+            values.append(query.strip())
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self.lock:
+            total = self.db.execute("SELECT COUNT(*) FROM runs" + where, values).fetchone()[0]
+            total_pages = max(1, (total + page_size - 1) // page_size)
+            page = min(page, total_pages)
+            rows = self.db.execute("SELECT payload FROM runs" + where + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                                   [*values, page_size, (page - 1) * page_size]).fetchall()
+        return {"items": [self.public(json.loads(row[0])) for row in rows], "total": total,
+                "page": page, "page_size": page_size, "total_pages": total_pages}
+
+    def delete(self, run_id: str):
+        """Called with the manager's execution barrier held, after workers exit."""
+        with self.lock:
+            run = self.get(run_id)
+            if run["status"] not in TERMINAL:
+                raise HTTPException(409, "只能删除已结束的运行，请先停止运行")
+            root = self.directory / "runs"
+            folder = root / run_id
+            if (run_id in {".", ".."} or Path(run_id).name != run_id or root.is_symlink()
+                    or folder.is_symlink() or folder.resolve().parent != root.resolve()):
+                raise HTTPException(409, "运行数据目录无效，无法删除")
+            # Retain each batch's original denominator and idempotency identity.
+            # Removed members must never make a partial evaluation look complete.
+            batches = []
+            for table in ("benchmark_batches", "evaluation_batches"):
+                if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                    continue
+                rows = self.db.execute(f"SELECT id,payload FROM {table} WHERE EXISTS (SELECT 1 FROM json_each({table}.payload, '$.run_ids') WHERE value=?)", (run_id,)).fetchall()
+                for row in rows:
+                    batch = json.loads(row["payload"])
+                    batch["run_ids"].remove(run_id)
+                    batch["deleted_tasks"] = batch.get("deleted_tasks", 0) + 1
+                    batches.append((table, row["id"], encode(batch)))
+            try:
+                with self.db:
+                    for table, identifier, payload in batches:
+                        self.db.execute(f"UPDATE {table} SET payload=? WHERE id=?", (payload, identifier))
+                    self.db.execute("DELETE FROM logs WHERE run_id=?", (run_id,))
+                    self.db.execute("DELETE FROM idempotency WHERE run_id=?", (run_id,))
+                    self.db.execute("DELETE FROM runs WHERE id=?", (run_id,))
+                    if folder.exists():
+                        shutil.rmtree(folder)
+            except OSError as exc:
+                # Roll back all database changes so failed cleanup remains visible
+                # and can be retried even if some files were already removed.
+                raise HTTPException(409, "本地运行数据未能完全删除，运行记录已保留，请检查文件权限后重试") from exc
 
     def summary(self) -> dict[str, int]:
         with self.lock:
@@ -452,6 +510,7 @@ class Manager:
         self.proc_lock = threading.RLock()
         self.processes: dict[str, subprocess.Popen] = {}
         self.policy_processes: dict[str, subprocess.Popen] = {}
+        self.executing: set[str] = set()
         self.cache_lock = threading.RLock()
         self.cached: tuple[float, list, dict] | None = None
         self.thread: threading.Thread | None = None
@@ -610,13 +669,13 @@ class Manager:
         return run
 
     def cancel(self, run_id: str) -> dict:
-        run = self.store.get(run_id)
-        if run["status"] in TERMINAL:
-            return run
-        # Establish the cancellation barrier before stopping the process.
-        run = self.store.update(run_id, status="cancelled", finished_at=now())
-        self.store.log(run_id, "用户请求取消，停止当前进程组并保留已有日志。", "warning")
         with self.proc_lock:
+            run = self.store.get(run_id)
+            if run["status"] in TERMINAL:
+                return run
+            # Establish the cancellation barrier before stopping the process.
+            run = self.store.update(run_id, status="cancelled", finished_at=now())
+            self.store.log(run_id, "用户请求取消，停止当前进程组并保留已有日志。", "warning")
             process = self.processes.get(run_id)
             policy_process = self.policy_processes.get(run_id)
         if process:
@@ -625,16 +684,37 @@ class Manager:
             self.terminate(policy_process)
         return run
 
+    def delete(self, run_id: str) -> dict:
+        with self.proc_lock:
+            self.store.get(run_id)
+            if run_id in self.executing or run_id in self.processes or run_id in self.policy_processes:
+                raise HTTPException(409, "运行进程仍在执行或清理中，请稍后重试")
+            self.store.delete(run_id)
+        return {"id": run_id, "deleted": True}
+
     def dispatch(self):
         while not self.stop.is_set():
             run_id = self.queue.get()
             if run_id is None:
                 break
+            with self.proc_lock:
+                try:
+                    run = self.store.get(run_id)
+                except HTTPException as exc:
+                    if exc.status_code == 404:
+                        continue  # A cancelled queued run may have been deleted.
+                    raise
+                if run["status"] in TERMINAL:
+                    continue
+                self.executing.add(run_id)
             try:
                 self.execute(run_id)
             except Exception as exc:
                 self.store.log(run_id, str(exc), "error")
                 self.store.update(run_id, status="failed", finished_at=now(), error=str(exc))
+            finally:
+                with self.proc_lock:
+                    self.executing.discard(run_id)
 
     @contextmanager
     def policy_session(self, run_id):
@@ -843,7 +923,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.get("/api/overview")
     def overview():
         catalog, system = manager.inspect()
-        runs = manager.store.list()
+        runs = manager.store.list(limit=5)
         return {"system": system, "benchmarks": catalog, "runs": runs,
                 "summary": {**manager.store.summary(),
                             "available_benchmarks": sum(any(b["available"] for b in x["backends"]) for x in catalog)}}
@@ -857,8 +937,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return manager.inspect(refresh)[1]
 
     @app.get("/api/runs")
-    def runs():
-        return {"items": manager.store.list()}
+    def runs(page: int = Query(default=1, ge=1), page_size: int = Query(default=200, ge=1, le=200),
+             status: Literal["all", "queued", "running", "succeeded", "failed", "cancelled"] = "all",
+             query: str = Query(default="", max_length=300)):
+        return manager.store.page(page, page_size, status, query)
 
     @app.get("/api/models")
     def models():
@@ -942,6 +1024,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.get("/api/runs/{run_id}")
     def run(run_id: str):
         return manager.store.get(run_id)
+
+    @app.delete("/api/runs/{run_id}")
+    def delete_run(run_id: str):
+        return manager.delete(run_id)
 
     @app.get("/api/runs/{run_id}/logs")
     def logs(run_id: str, cursor: int = 0):

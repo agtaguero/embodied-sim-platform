@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BrainCircuit, ChevronRight, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square, XCircle } from 'lucide-react'
 import { api } from './api'
+import Pagination from './Pagination'
 import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, EvaluationBatch, EvaluationPlan, EvaluationReadiness, Model, ModelCompatibility, PretrainedModel, Run } from './api'
 
 const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过'}
@@ -140,6 +141,7 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
   const [busy, setBusy] = useState<'planning'|'starting'|null>(null)
   const [batchId, setBatchId] = useState(() => savedBatch(model.id))
   const [batch, setBatch] = useState<EvaluationBatch | null>(null)
+  const [batchPagination, setBatchPagination] = useState({id: '', page: 1})
   const [batchError, setBatchError] = useState('')
   const [cancelling, setCancelling] = useState(false)
   const busyRef = useRef(false)
@@ -162,6 +164,19 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
   const plan = planState?.body === body && planState.refreshKey === compatibilityRefreshKey ? planState.value : null
   const canPlan = !!benchmark && tasks.length > 0 && validInputs && !busy && !compatibilityLoading && !compatibilityError
   const canStartSingle = canPlan && !!selectedCompatibility && runnable(selectedCompatibility)
+  const batchRunCount = batch?.runs.length || 0
+  const batchPage = batchPagination.id === batch?.id ? Math.min(batchPagination.page, Math.max(1, Math.ceil(batchRunCount / 10))) : 1
+  const batchRuns = batch?.runs.slice((batchPage - 1) * 10, batchPage * 10) || []
+  const batchFinishedTasks = batch ? batch.completed_tasks + batch.failed_tasks + batch.cancelled_tasks + (batch.deleted_tasks || 0) : 0
+  const batchCleaned = !!batch?.deleted_tasks && !['queued', 'running'].includes(batch.status)
+
+  useEffect(() => {
+    setBatchPagination(previous => {
+      const id = batch?.id || ''
+      const page = previous.id === id ? Math.min(previous.page, Math.max(1, Math.ceil(batchRunCount / 10))) : 1
+      return previous.id === id && previous.page === page ? previous : {id, page}
+    })
+  }, [batch?.id, batchRunCount])
 
   useEffect(() => {
     let disposed = false
@@ -253,6 +268,15 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
     {!validInputs && <p className="evaluation-blocked" role="alert">每任务需 1–50 回合，种子为有效非负整数，步数为 1–20000。{initialStates && 'LIBERO 初态编号与回合数之和不能超过 50。'}</p>}
     <div className="evaluation-submit"><button className="button primary" disabled={scope === 'single' ? !canStartSingle : !canPlan} onClick={() => void prepare()}>{busy ? <LoaderCircle size={15} className="spin"/> : scope === 'single' ? <Play size={15}/> : <FileCheck2 size={15}/>} {busy === 'planning' ? '正在生成计划…' : busy === 'starting' ? '正在提交…' : scope === 'single' ? '启动模型评测' : '生成整套评测计划'}<ArrowUpRight size={14}/></button>{scope === 'suite' && <span>自动纳入可运行的实验适配任务</span>}</div>
     {plan && <div className="evaluation-plan"><div className="evaluation-plan-heading"><div><strong>评测计划</strong><p>请求 {plan.requested_tasks} 项 · 可运行 {plan.runnable_tasks} 项 · 暂不运行 {plan.excluded.length} 项</p></div>{scope === 'suite' && <button className="button primary" disabled={!!busy || !plan.runnable_tasks || batch?.plan_id === plan.id} onClick={() => void startPrepared()}>{busy === 'starting' ? <LoaderCircle size={14} className="spin"/> : <Play size={14}/>}{batch?.plan_id === plan.id ? '已提交此计划' : `启动 ${plan.runnable_tasks} 项评测`}</button>}</div>{!plan.runnable_tasks && <p className="evaluation-blocked">所选任务当前均无法运行，可查看下方具体原因。</p>}<details className="evaluation-plan-items" open={plan.runnable_tasks === 0}><summary>查看全部任务与适配方式</summary><div>{plan.items.map(item => <div className="evaluation-plan-row" key={item.task_id}><div><strong>{benchmark?.tasks.find(task => task.id === item.task_id)?.name || item.task_id}</strong><CompatibilityBadge item={item}/></div>{[...(item.notes || []), ...(item.reasons || [])].map((note, index) => <p key={index}>{note}</p>)}</div>)}</div></details></div>}
-    {(batch || batchId) && <div className="evaluation-batch"><div className="evaluation-plan-heading"><div><strong>最近模型评测批次</strong><p>{batch?.benchmark_id || batch?.runs[0]?.benchmark_id || ''} · {batchId}</p></div>{batch && <span className={`badge status-${batch.status}`}>{runNames[batch.status]}</span>}{batch && ['queued', 'running'].includes(batch.status) && <button className="text-button" disabled={cancelling} onClick={() => void cancelBatch()}><Square size={12}/>{cancelling ? '正在停止…' : '停止批次'}</button>}</div>{batchError && <p className="model-error" role="alert">{batchError}</p>}{batch ? <><div className="compatibility-counts"><span>已完成 <strong>{batch.completed_tasks} / {batch.planned_tasks}</strong></span><span>执行失败 <strong>{batch.failed_tasks}</strong></span><span>已取消 <strong>{batch.cancelled_tasks}</strong></span><span>请求任务 <strong>{batch.requested_tasks}</strong></span></div><div className="progress-track" role="progressbar" aria-label="模型评测批次进度" aria-valuenow={batch.completed_tasks + batch.failed_tasks + batch.cancelled_tasks} aria-valuemin={0} aria-valuemax={batch.planned_tasks}><div style={{width: `${batch.planned_tasks ? Math.min(100, (batch.completed_tasks + batch.failed_tasks + batch.cancelled_tasks) / batch.planned_tasks * 100) : 0}%`}}/></div><p className="batch-note">任务是否成功由各回合原生判据决定，可进入运行详情查看。{batch.requested_tasks > batch.planned_tasks && ` 本计划另有 ${batch.requested_tasks - batch.planned_tasks} 项未纳入执行。`}</p><div className="batch-run-list">{batch.runs.map(run => <button key={run.id} onClick={() => onSelectRun(run)}><span>{benchmarks.find(item => item.id === run.benchmark_id)?.tasks.find(task => task.id === run.task_id)?.name || run.task_id}{run.error && <small>{run.error}</small>}</span><span>{run.completed_episodes ?? 0} / {run.episodes} 回合</span><span className={`badge status-${run.status}`}>{runNames[run.status]}</span><ArrowUpRight size={14}/></button>)}</div></> : <div className="compatibility-loading"><LoaderCircle size={15} className="spin"/>正在恢复批次进度…</div>}</div>}
+    {(batch || batchId) && <div className="evaluation-batch">
+      <div className="evaluation-plan-heading"><div><strong>最近模型评测批次</strong><p>{batch?.benchmark_id || batch?.runs[0]?.benchmark_id || ''} · {batchId}</p></div>{batch && <span className={`badge status-${batchCleaned ? 'cleaned' : batch.status}`}>{batchCleaned ? '数据已清理' : runNames[batch.status]}</span>}{batch && ['queued', 'running'].includes(batch.status) && <button className="text-button" disabled={cancelling} onClick={() => void cancelBatch()}><Square size={12}/>{cancelling ? '正在停止…' : '停止批次'}</button>}</div>
+      {batchError && <p className="model-error" role="alert">{batchError}</p>}
+      {batch ? <>
+        <div className="compatibility-counts"><span>已完成 <strong>{batch.completed_tasks} / {batch.planned_tasks}</strong></span><span>执行失败 <strong>{batch.failed_tasks}</strong></span><span>已取消 <strong>{batch.cancelled_tasks}</strong></span>{!!batch.deleted_tasks && <span>已删除 <strong>{batch.deleted_tasks}</strong></span>}<span>请求任务 <strong>{batch.requested_tasks}</strong></span></div>
+        <div className="progress-track" role="progressbar" aria-label="模型评测批次进度" aria-valuenow={Math.min(batchFinishedTasks, batch.planned_tasks)} aria-valuemin={0} aria-valuemax={batch.planned_tasks}><div style={{width: `${batch.planned_tasks ? Math.min(100, batchFinishedTasks / batch.planned_tasks * 100) : 0}%`}}/></div>
+        <p className="batch-note">任务是否成功由各回合原生判据决定，可进入运行详情查看。{batch.requested_tasks > batch.planned_tasks && ` 本计划另有 ${batch.requested_tasks - batch.planned_tasks} 项未纳入执行。`}{!!batch.deleted_tasks && ` 已删除 ${batch.deleted_tasks} 项运行数据，批次结果不完整，不生成汇总成功率。`}</p>
+        {batchRuns.length ? <><div className="batch-run-list">{batchRuns.map(run => <button key={run.id} onClick={() => onSelectRun(run)}><span>{benchmarks.find(item => item.id === run.benchmark_id)?.tasks.find(task => task.id === run.task_id)?.name || run.task_id}{run.error && <small>{run.error}</small>}</span><span>{run.completed_episodes ?? 0} / {run.episodes} 回合</span><span className={`badge status-${run.status}`}>{runNames[run.status]}</span><ArrowUpRight size={14}/></button>)}</div><Pagination page={batchPage} total={batchRunCount} pageSize={10} onPageChange={page => setBatchPagination({id: batch.id, page})}/></> : <p className="batch-note">本批次运行数据已全部删除。</p>}
+      </> : <div className="compatibility-loading"><LoaderCircle size={15} className="spin"/>正在恢复批次进度…</div>}
+    </div>}
   </div>
 }

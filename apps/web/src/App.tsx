@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Box, BrainCircuit, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Cpu, Database, FlaskConical, Gauge, HardDrive, Layers3, LayoutDashboard, LoaderCircle, Menu, Play, Plus, RefreshCw, Save, Search, Settings2, ShieldCheck, Square, Terminal, Video, Workflow, X, XCircle } from 'lucide-react'
+import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Box, BrainCircuit, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Cpu, Database, FlaskConical, Gauge, HardDrive, Layers3, LayoutDashboard, LoaderCircle, Menu, Play, Plus, RefreshCw, Save, Search, Settings2, ShieldCheck, Square, Terminal, Trash2, Video, Workflow, X, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { api } from './api'
 import RunMedia from './RunMedia'
+import Pagination from './Pagination'
 import ModelCenter from './ModelCenter'
-import type { Batch, Benchmark, BenchmarkTask, CaptureMode, CreateBatch, CreateRun, LogLine, NativeOptions, Overview, Run, RunResult, Settings, SystemInfo } from './api'
+import type { Batch, Benchmark, BenchmarkTask, CaptureMode, CreateBatch, CreateRun, LogLine, NativeOptions, Overview, Run, RunPage, RunResult, Settings, SystemInfo } from './api'
 
 type Tab = 'overview' | 'benchmarks' | 'models' | 'runs' | 'system'
 const tabs: {id: Tab; name: string; icon: LucideIcon; subtitle: string}[] = [
@@ -36,7 +37,10 @@ export default function App() {
   const [logError, setLogError] = useState('')
   const [mobileNav, setMobileNav] = useState(false)
   const [search, setSearch] = useState('')
-  const [runFilter, setRunFilter] = useState('all')
+  const [runsRefreshToken, setRunsRefreshToken] = useState(0)
+  const [deleteCandidate, setDeleteCandidate] = useState<Run | null>(null)
+  const deletedRunIds = useRef(new Set<string>())
+  const overviewRequest = useRef(0)
   const [refreshing, setRefreshing] = useState(false)
   const [modelsRefreshToken, setModelsRefreshToken] = useState(0)
   const [batchesRefreshToken, setBatchesRefreshToken] = useState(0)
@@ -46,9 +50,10 @@ export default function App() {
   const system = overview?.system || {}
   const showNotice = useCallback((message: string, error = false) => setNotice({message, error}), [])
   const refresh = useCallback(async () => {
-    try { const data = await api<Overview>('/overview'); setOverview(data); setConnectionError('') }
-    catch (error) { setConnectionError(error instanceof Error ? error.message : '无法连接本地服务') }
-    finally { setLoading(false) }
+    const request = ++overviewRequest.current
+    try { const data = await api<Overview>('/overview'); if (request === overviewRequest.current) { setOverview(data); setConnectionError('') } }
+    catch (error) { if (request === overviewRequest.current) setConnectionError(error instanceof Error ? error.message : '无法连接本地服务') }
+    finally { if (request === overviewRequest.current) setLoading(false) }
   }, [])
   useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 5000); return () => window.clearInterval(timer) }, [refresh])
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(null), 6500); return () => window.clearTimeout(timer) }, [notice])
@@ -63,7 +68,7 @@ export default function App() {
       polling = true
       const results = await Promise.allSettled([api<Run>(`/runs/${selectedId}`), api<{lines: LogLine[]; cursor: number}>(`/runs/${selectedId}/logs?cursor=${cursor}`)])
       polling = false
-      if (disposed) return
+      if (disposed || deletedRunIds.current.has(selectedId)) return
       if (results[0].status === 'fulfilled') setSelectedRun(results[0].value)
       if (results[1].status === 'fulfilled') { const incoming = results[1].value; cursor = incoming.cursor || cursor; setLogs(current => [...current, ...(incoming.lines || [])].slice(-1000)); setLogError('') }
       else setLogError(results[1].reason instanceof Error ? results[1].reason.message : '日志暂时不可用')
@@ -74,17 +79,28 @@ export default function App() {
 
   const navigate = (next: Tab) => { setTab(next); setMobileNav(false); setSearch('') }
   const selectRun = (run: Run) => { setSelectedRun(run); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80) }
-  const manualRefresh = async () => { setModelsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); setRefreshing(true); await refresh(); setRefreshing(false) }
+  const manualRefresh = async () => { setRunsRefreshToken(value => value + 1); setModelsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); setRefreshing(true); await refresh(); setRefreshing(false) }
   const createFromBenchmark = (b: Benchmark) => { setSelectedBenchmark(b.id); navigate('overview'); window.setTimeout(() => document.getElementById('create-run')?.scrollIntoView({behavior: 'smooth', block: 'center'}), 80) }
-  const onBatchCreated = async (batch: Batch) => { setBatchesRefreshToken(value => value + 1); navigate('runs'); await refresh(); showNotice(`已提交整套环境检查：${batch.planned_tasks} 个任务`) }
-  const onCreated = async (run: Run) => { setSelectedRun(run); if (isModelEvaluation(run)) navigate('runs'); await refresh(); showNotice(isModelEvaluation(run) ? '固定协议模型评测已提交，可查看真实画面与结果' : '运行已提交，可在下方查看实时日志'); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80) }
-  const cancel = async (run: Run) => { try { await api(`/runs/${run.id}/cancel`, {method: 'POST'}); await refresh(); const updated = await api<Run>(`/runs/${run.id}`); setSelectedRun(updated); showNotice('已请求停止运行') } catch (error) { showNotice(error instanceof Error ? error.message : '停止失败', true) } }
+  const onBatchCreated = async (batch: Batch) => { setRunsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); navigate('runs'); await refresh(); showNotice(`已提交整套环境检查：${batch.planned_tasks} 个任务`) }
+  const onCreated = async (run: Run) => { setRunsRefreshToken(value => value + 1); setSelectedRun(run); if (isModelEvaluation(run)) navigate('runs'); await refresh(); showNotice(isModelEvaluation(run) ? '固定协议模型评测已提交，可查看真实画面与结果' : '运行已提交，可在下方查看实时日志'); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80) }
+  const cancel = async (run: Run) => { try { await api(`/runs/${run.id}/cancel`, {method: 'POST'}); setRunsRefreshToken(value => value + 1); await refresh(); const updated = await api<Run>(`/runs/${run.id}`); setSelectedRun(updated); showNotice('已请求停止运行') } catch (error) { showNotice(error instanceof Error ? error.message : '停止失败', true) } }
   const available = benchmarks.filter(b => b.backends.some(x => x.available) && b.tasks.some(task => task.available !== false)).length
   const active = overview?.summary?.active_runs ?? runs.filter(isActive).length
   const completed = overview?.summary?.completed_runs ?? runs.filter(r => r.status === 'succeeded').length
   const totalRuns = overview?.summary?.total_runs ?? runs.length
   const filteredBenchmarks = benchmarks.filter(b => `${b.name} ${b.description} ${b.tags?.join(' ')}`.toLowerCase().includes(search.toLowerCase()))
-  const filteredRuns = runs.filter(r => (runFilter === 'all' || r.status === runFilter) && `${r.id} ${r.benchmark_id} ${r.task_id}`.toLowerCase().includes(search.toLowerCase()))
+  const deleteRun = async (run: Run) => {
+    await api(`/runs/${encodeURIComponent(run.id)}`, {method: 'DELETE'})
+    deletedRunIds.current.add(run.id)
+    setSelectedRun(current => current?.id === run.id ? null : current)
+    setDeleteCandidate(null)
+    setRunsRefreshToken(value => value + 1)
+    setBatchesRefreshToken(value => value + 1)
+    setModelsRefreshToken(value => value + 1)
+    setOverview(current => current ? {...current, runs: current.runs.filter(item => item.id !== run.id)} : current)
+    await refresh()
+    showNotice('已删除运行记录及本地日志、录像和结果数据')
+  }
 
   return <div className="app-shell">
     {mobileNav && <button className="nav-scrim" aria-label="收起导航" onClick={() => setMobileNav(false)}/>}
@@ -120,22 +136,88 @@ export default function App() {
           {tab === 'benchmarks' && <section className="section-panel directory-panel"><div className="section-heading"><div><h2>已注册 Benchmark <span className="count-badge">{benchmarks.length}</span></h2><p>仅已具备本地依赖的后端可提交运行</p></div><SearchInput value={search} onChange={setSearch} placeholder="搜索 Benchmark…"/></div><div className="benchmark-grid directory-grid">{filteredBenchmarks.map(b => <BenchmarkCard key={b.id} benchmark={b} onSelect={() => createFromBenchmark(b)}/>)}</div>{!filteredBenchmarks.length && <Empty icon={Search} title="没有匹配的 Benchmark" text="尝试其他名称，或检查后端目录配置。"/>}</section>}
 
           {tab === 'runs' && <BatchPanel benchmarks={benchmarks} refreshToken={batchesRefreshToken} onSelect={selectRun} showNotice={showNotice}/>}
-          {tab === 'runs' && <section className="section-panel"><div className="section-heading runs-heading"><div><h2>最近运行 <span className="count-badge">{runs.length}</span></h2><p>共 {totalRuns} 条记录，显示最近 {runs.length} 条；整套任务可从上方批次查看</p></div><div className="table-filters"><label className="sr-only" htmlFor="run-status-filter">按运行状态筛选</label><select id="run-status-filter" value={runFilter} onChange={e => setRunFilter(e.target.value)}><option value="all">全部状态</option>{Object.entries(statusLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select><SearchInput value={search} onChange={setSearch} placeholder="搜索运行 / 任务…"/></div></div><RunTable runs={filteredRuns} benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun}/></section>}
+          {tab === 'runs' && <RunHistory benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun} onDelete={setDeleteCandidate} refreshToken={runsRefreshToken}/>}
 
           {tab === 'models' && <ModelCenter onSelectRun={run => { navigate('runs'); selectRun(run) }} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/>}
 
           {tab === 'system' && <SystemPanel system={system} benchmarks={benchmarks} refresh={refresh} showNotice={showNotice}/>}
 
-          {selectedRun && (tab === 'overview' || tab === 'runs') && <section ref={detailRef} className="section-panel run-detail"><RunDetail run={selectedRun} logs={logs} logError={logError} benchmarks={benchmarks} onCancel={() => void cancel(selectedRun)} onClose={() => setSelectedRun(null)}/></section>}
+          {selectedRun && (tab === 'overview' || tab === 'runs') && <section ref={detailRef} className="section-panel run-detail"><RunDetail run={selectedRun} logs={logs} logError={logError} benchmarks={benchmarks} onCancel={() => void cancel(selectedRun)} onDelete={() => setDeleteCandidate(selectedRun)} onClose={() => setSelectedRun(null)}/></section>}
           <footer className="page-footer"><span><Box size={13}/> SIMLAB 本地仿真工作台</span><span>真实环境 · 可复现配置 · 可追溯结果</span></footer>
         </>}
       </main>
     </div>
+    {deleteCandidate && <DeleteRunDialog key={deleteCandidate.id} run={deleteCandidate} onClose={() => setDeleteCandidate(null)} onConfirm={() => deleteRun(deleteCandidate)}/>}
     {notice && <div className={`toast ${notice.error ? 'toast-error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.error ? <XCircle size={19}/> : <CheckCircle2 size={19}/>}<span>{notice.message}</span><button className="icon-button" aria-label="关闭提示" onClick={() => setNotice(null)}><X size={16}/></button></div>}
   </div>
 }
 
 function SearchInput({value, onChange, placeholder}: {value: string; onChange: (value: string) => void; placeholder: string}) { return <label className="search-input"><Search size={16}/><input aria-label={placeholder} placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)}/></label> }
+
+function RunHistory({benchmarks, selectedId, onSelect, onDelete, refreshToken}: {
+  benchmarks: Benchmark[]; selectedId?: string; onSelect: (run: Run) => void; onDelete: (run: Run) => void; refreshToken: number
+}) {
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [status, setStatus] = useState('all')
+  const [query, setQuery] = useState('')
+  const [data, setData] = useState<RunPage | null>(null)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let disposed = false, timer = 0
+    const controller = new AbortController()
+    setData(null); setError('')
+    const poll = async () => {
+      try {
+        const params = new URLSearchParams({page: String(page), page_size: String(pageSize), status, query})
+        const result = await api<RunPage>(`/runs?${params}`, {signal: controller.signal})
+        if (disposed) return
+        setData(result); setError('')
+        if (result.page !== page) setPage(result.page)
+      } catch (failure) {
+        if (!disposed) setError(failure instanceof Error ? failure.message : '运行记录暂时不可用')
+      }
+      if (!disposed) timer = window.setTimeout(() => void poll(), 5000)
+    }
+    void poll()
+    return () => { disposed = true; controller.abort(); window.clearTimeout(timer) }
+  }, [page, pageSize, status, query, refreshToken, retry])
+  return <section className="section-panel run-history" aria-label="运行记录列表">
+    <div className="section-heading runs-heading"><div><h2>运行记录 {data && <span className="count-badge">{data.total}</span>}</h2><p>按创建时间倒序排列；删除已结束的运行会同时清理本地数据。</p></div>
+      <div className="table-filters"><label className="sr-only" htmlFor="run-status-filter">按运行状态筛选</label><select id="run-status-filter" value={status} onChange={event => {setStatus(event.target.value); setPage(1)}}><option value="all">全部状态</option>{Object.entries(statusLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select><SearchInput value={query} onChange={value => {setQuery(value); setPage(1)}} placeholder="搜索运行 / 任务…"/></div>
+    </div>
+    {error && <div className="batch-error" role="alert">{error}<button className="text-button" onClick={() => setRetry(value => value + 1)}>重试</button></div>}
+    {!data && !error && <div className="history-loading" role="status"><LoaderCircle size={18} className="spin"/>正在加载运行记录…</div>}
+    {data && <>{data.items.length ? <RunTable runs={data.items} benchmarks={benchmarks} selectedId={selectedId} onSelect={onSelect} onDelete={onDelete}/> : status !== 'all' || query.trim() ? <Empty icon={Search} title="没有匹配的运行记录" text="尝试其他关键词或运行状态。搜索范围包含全部历史记录。"/> : <Empty icon={Workflow} title="还没有运行记录" text="创建环境检查或模型评测后，可在这里查看和管理运行数据。"/>}
+      <Pagination page={data.page} total={data.total} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={size => {setPageSize(size); setPage(1)}}/>
+    </>}
+  </section>
+}
+
+function DeleteRunDialog({run, onClose, onConfirm}: {run: Run; onClose: () => void; onConfirm: () => Promise<void>}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => element?.close()
+  }, [])
+  const confirm = async () => {
+    if (busy) return
+    setBusy(true); setError('')
+    try { await onConfirm() }
+    catch (failure) { setError(failure instanceof Error ? failure.message : '删除失败，请重试'); setBusy(false) }
+  }
+  return <dialog ref={dialog} className="delete-run-dialog" aria-labelledby="delete-run-title" aria-describedby="delete-run-description" onCancel={event => {event.preventDefault(); if (!busy) onClose()}}>
+    <h2 id="delete-run-title"><Trash2 size={19}/>删除运行及本地数据</h2>
+    <p className="delete-run-task">{run.task_id}<small>{formatTime(run.created_at)} · {run.id}</small></p>
+    <p id="delete-run-description">将永久删除这条运行记录，以及对应的日志、录像、预览和结果文件，无法恢复。所属批次会标记数据已清理，不再生成完整汇总成绩。</p>
+    {error && <p className="delete-run-error" role="alert">{error}</p>}
+    <div className="delete-run-actions"><button className="button secondary" autoFocus disabled={busy} onClick={onClose}>取消</button><button className="button danger" disabled={busy} onClick={() => void confirm()}>{busy ? <LoaderCircle size={14} className="spin"/> : <Trash2 size={14}/>} {busy ? '正在删除…' : '确认删除'}</button></div>
+  </dialog>
+}
 
 function BenchmarkCard({benchmark: b, selected, onSelect}: {benchmark: Benchmark; selected?: boolean; onSelect: () => void}) {
   const readyTasks = b.backends.some(x => x.available) ? b.tasks.filter(task => task.available !== false).length : 0
@@ -273,6 +355,11 @@ function BatchPanel({benchmarks, refreshToken, onSelect, showNotice}: {benchmark
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [refreshIndex, setRefreshIndex] = useState(0)
+  const [page, setPage] = useState(1)
+  const runCount = detail?.run_ids.length || 0
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(runCount / 10)))
+  useEffect(() => { setPage(1) }, [selectedId])
+  useEffect(() => { setPage(currentPage) }, [currentPage])
   useEffect(() => {
     let disposed = false, timer = 0
     const controller = new AbortController()
@@ -305,33 +392,36 @@ function BatchPanel({benchmarks, refreshToken, onSelect, showNotice}: {benchmark
     try { onSelect(await api<Run>(`/runs/${encodeURIComponent(id)}`)) }
     catch (failure) { showNotice(failure instanceof Error ? failure.message : '读取运行失败', true) }
   }
-  const finished = detail ? detail.finished_tasks ?? detail.completed_tasks + detail.failed_tasks + detail.cancelled_tasks : 0
+  const finished = detail ? detail.finished_tasks ?? detail.completed_tasks + detail.failed_tasks + detail.cancelled_tasks + (detail.deleted_tasks || 0) : 0
   return <section className="section-panel batch-panel"><div className="section-heading"><div><h2><Layers3 size={18}/>整套环境运行 <span className="count-badge">{items.length}</span></h2><p>查看任务覆盖、原生环境结果与中断情况</p></div></div>
     {error && <div className="batch-error" role="alert">{error}</div>}
     {!items.length ? <div className="batch-empty">在总览选择 Benchmark 与套件后，可提交整套环境检查。</div> : <div className="batch-body"><label className="field">运行批次<select value={selectedId} onChange={event => {setSelectedId(event.target.value); setDetail(null)}}>{items.map(item => <option key={item.id} value={item.id}>{benchmarks.find(b => b.id === item.benchmark_id)?.name || item.benchmark_id} · {item.suite || '全部任务'} · {item.id.slice(-8)}</option>)}</select></label>
-      {detail && detail.id === selectedId && <><div className="batch-status"><Status status={detail.status}/><span>{detail.planned_tasks} 个计划任务</span>{isActive(detail) && <button className="text-button" disabled={busy} onClick={() => void cancel()}><Square size={13}/>{busy ? '正在停止…' : '停止整套运行'}</button>}</div>
+      {detail && detail.id === selectedId && <><div className="batch-status">{!isActive(detail) && !!detail.deleted_tasks ? <span className="badge status-cleaned"><span className="status-dot"/>数据已清理</span> : <Status status={detail.status}/>}<span>{detail.planned_tasks} 个计划任务</span>{isActive(detail) && <button className="text-button" disabled={busy} onClick={() => void cancel()}><Square size={13}/>{busy ? '正在停止…' : '停止整套运行'}</button>}</div>
         <div className="run-progress"><span>已结束 {finished} / {detail.planned_tasks}</span><div className="progress-track"><div style={{width: `${Math.min(100, finished / Math.max(1, detail.planned_tasks) * 100)}%`}}/></div></div>
-        <div className="batch-metrics"><span>完成 <strong>{detail.completed_tasks}</strong></span><span>失败 <strong>{detail.failed_tasks}</strong></span><span>取消 <strong>{detail.cancelled_tasks}</strong></span><span>结果覆盖率 <strong>{number(detail.coverage * 100)}%</strong></span><span>环境检查原生成功率 <strong>{typeof detail.environment_success_rate === 'number' ? `${number(detail.environment_success_rate * 100)}%` : '未生成'}</strong></span></div>
+        <div className="batch-metrics"><span>完成 <strong>{detail.completed_tasks}</strong></span><span>失败 <strong>{detail.failed_tasks}</strong></span><span>取消 <strong>{detail.cancelled_tasks}</strong></span>{!!detail.deleted_tasks && <span>已删除 <strong>{detail.deleted_tasks}</strong></span>}<span>结果覆盖率 <strong>{number(detail.coverage * 100)}%</strong></span><span>环境检查原生成功率 <strong>{typeof detail.environment_success_rate === 'number' ? `${number(detail.environment_success_rate * 100)}%` : '未生成'}</strong></span></div>
         <p className="batch-note">全部任务成功执行且每回合都有原生成功标记后才生成汇总成功率。环境检查统计不作为模型成绩。选择任务可查看详情。</p>
-        <div className="batch-run-list">{detail.run_ids.map(id => {const run = detail.runs?.find(item => item.id === id); return <button key={id} onClick={() => void chooseRun(id)}><span>{run?.task_id || id}</span>{run && <Status status={run.status}/>}<ArrowUpRight size={14}/></button>})}</div>
+        {!!detail.deleted_tasks && <p className="deleted-runs-note">已删除 {detail.deleted_tasks} 项运行数据，批次结果不完整，不生成汇总成功率。</p>}
+        {!runCount && <p className="batch-note">本批次运行数据已全部删除。</p>}
+        <div className="batch-run-list">{detail.run_ids.slice((currentPage - 1) * 10, currentPage * 10).map(id => {const run = detail.runs?.find(item => item.id === id); return <button key={id} onClick={() => void chooseRun(id)}><span>{run?.task_id || id}</span>{run && <Status status={run.status}/>}<ArrowUpRight size={14}/></button>})}</div>
+        {runCount > 0 && <Pagination page={currentPage} total={runCount} pageSize={10} onPageChange={setPage}/>}
       </>}
     </div>}
   </section>
 }
 
-function RunTable({runs, benchmarks, selectedId, onSelect}: {runs: Run[]; benchmarks: Benchmark[]; selectedId?: string; onSelect: (run: Run) => void}) {
+function RunTable({runs, benchmarks, selectedId, onSelect, onDelete}: {runs: Run[]; benchmarks: Benchmark[]; selectedId?: string; onSelect: (run: Run) => void; onDelete?: (run: Run) => void}) {
   if (!runs.length) return <Empty icon={Workflow} title="还没有运行记录" text="选择一个已就绪的 Benchmark，创建环境检查，或到模型中心发起固定协议评测。"/>
-  return <div className="table-scroll"><table className="run-table"><thead><tr><th>任务 / 运行</th><th>状态</th><th>回合</th><th>创建时间</th><th><span className="sr-only">操作</span></th></tr></thead><tbody>{runs.map(run => <tr key={run.id} className={selectedId === run.id ? 'selected-row' : ''}><td><button className="run-name" onClick={() => onSelect(run)}>{benchmarks.find(b => b.id === run.benchmark_id)?.name || run.benchmark_id}<small>{isModelEvaluation(run) ? '模型评测' : '环境检查'} · {run.task_id} <span>· {run.id.slice(-8)}</span></small></button></td><td><Status status={run.status}/></td><td className="mono">{run.completed_episodes ?? run.result?.episodes?.length ?? 0}<span className="muted"> / {run.episodes}</span></td><td className="table-time">{formatTime(run.created_at)}</td><td><button className="icon-button" aria-label={`查看运行 ${run.id}`} onClick={() => onSelect(run)}><ArrowUpRight size={17}/></button></td></tr>)}</tbody></table></div>
+  return <div className="table-scroll"><table className="run-table"><thead><tr><th>任务 / 运行</th><th>状态</th><th>回合</th><th>创建时间</th><th><span className="sr-only">操作</span></th></tr></thead><tbody>{runs.map(run => <tr key={run.id} className={selectedId === run.id ? 'selected-row' : ''}><td><button className="run-name" onClick={() => onSelect(run)}>{benchmarks.find(b => b.id === run.benchmark_id)?.name || run.benchmark_id}<small>{isModelEvaluation(run) ? '模型评测' : '环境检查'} · {run.task_id} <span>· {run.id.slice(-8)}</span></small></button></td><td><Status status={run.status}/></td><td className="mono">{run.completed_episodes ?? run.result?.episodes?.length ?? 0}<span className="muted"> / {run.episodes}</span></td><td className="table-time">{formatTime(run.created_at)}</td><td><div className="run-row-actions"><button className="icon-button" aria-label={`查看运行 ${run.id}`} onClick={() => onSelect(run)}><ArrowUpRight size={17}/></button>{onDelete && <button className="icon-button delete-run-button" disabled={isActive(run)} title={isActive(run) ? '运行结束后可删除' : '删除运行及本地数据'} aria-label={`删除运行 ${run.id}`} onClick={() => onDelete(run)}><Trash2 size={15}/></button>}</div></td></tr>)}</tbody></table></div>
 }
 
-function RunDetail({run, logs, logError, benchmarks, onCancel, onClose}: {run: Run; logs: LogLine[]; logError: string; benchmarks: Benchmark[]; onCancel: () => void; onClose: () => void}) {
+function RunDetail({run, logs, logError, benchmarks, onCancel, onDelete, onClose}: {run: Run; logs: LogLine[]; logError: string; benchmarks: Benchmark[]; onCancel: () => void; onDelete: () => void; onClose: () => void}) {
   const [view, setView] = useState<'media'|'logs'|'results'|'trajectory'>(run.capture_mode && run.capture_mode !== 'none' ? 'media' : 'logs')
   const [stopping, setStopping] = useState(false)
   useEffect(() => { setView(run.capture_mode && run.capture_mode !== 'none' ? 'media' : 'logs'); setStopping(false) }, [run.id])
   const completed = run.completed_episodes ?? run.result?.episodes?.length ?? 0
   const progress = Math.min(100, Math.max(0, run.episodes ? completed / run.episodes * 100 : 0))
   const download = () => { const blob = new Blob([JSON.stringify(run, null, 2)], {type: 'application/json'}); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${run.id}.json`; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
-  return <><div className="section-heading detail-heading"><div><div className="detail-kicker">{isModelEvaluation(run) ? 'MODEL EVALUATION' : 'ENVIRONMENT CHECK'} <span className="mono">{run.id}</span></div><h2>{benchmarks.find(b => b.id === run.benchmark_id)?.name || run.benchmark_id}<ChevronRight size={16}/><span>{run.task_id}</span><Status status={run.status}/></h2></div><div className="detail-actions">{isActive(run) && <button className="button danger-outline" disabled={stopping} onClick={() => {setStopping(true); onCancel(); window.setTimeout(() => setStopping(false), 2000)}}><Square size={13}/>{stopping ? '正在停止…' : '停止'}</button>}<button className="button secondary" onClick={download}><ArrowDownToLine size={14}/>导出记录</button><button className="icon-button" aria-label="关闭运行详情" onClick={onClose}><X size={18}/></button></div></div><div className="run-config-strip"><span>后端 <b>{run.backend_id}</b></span><span>{isModelEvaluation(run) ? '模型' : '策略'} <b>{run.model_id || run.policy_id}</b></span><span>Seed <b>{run.seed}</b></span>{run.benchmark_id === 'libero' && <span>官方初始状态 <b>{run.init_state_index ?? 0}</b></span>}<span>步数上限 <b>{run.max_steps}</b></span><span>开始 <b>{formatTime(run.started_at)}</b></span><span>结束 <b>{formatTime(run.finished_at)}</b></span></div><div className="run-progress"><span>回合进度</span><div className="progress-track"><div style={{width: `${progress}%`}}/></div><span className="mono">{completed} / {run.episodes}</span></div>{run.error && <div className="run-error" role="alert"><XCircle size={16}/><span>{run.error}</span></div>}
+  return <><div className="section-heading detail-heading"><div><div className="detail-kicker">{isModelEvaluation(run) ? 'MODEL EVALUATION' : 'ENVIRONMENT CHECK'} <span className="mono">{run.id}</span></div><h2>{benchmarks.find(b => b.id === run.benchmark_id)?.name || run.benchmark_id}<ChevronRight size={16}/><span>{run.task_id}</span><Status status={run.status}/></h2></div><div className="detail-actions">{isActive(run) && <button className="button danger-outline" disabled={stopping} onClick={() => {setStopping(true); onCancel(); window.setTimeout(() => setStopping(false), 2000)}}><Square size={13}/>{stopping ? '正在停止…' : '停止'}</button>}{!isActive(run) && <button className="button danger-outline" onClick={onDelete}><Trash2 size={14}/>删除数据</button>}<button className="button secondary" onClick={download}><ArrowDownToLine size={14}/>导出记录</button><button className="icon-button" aria-label="关闭运行详情" onClick={onClose}><X size={18}/></button></div></div><div className="run-config-strip"><span>后端 <b>{run.backend_id}</b></span><span>{isModelEvaluation(run) ? '模型' : '策略'} <b>{run.model_id || run.policy_id}</b></span><span>Seed <b>{run.seed}</b></span>{run.benchmark_id === 'libero' && <span>官方初始状态 <b>{run.init_state_index ?? 0}</b></span>}<span>步数上限 <b>{run.max_steps}</b></span><span>开始 <b>{formatTime(run.started_at)}</b></span><span>结束 <b>{formatTime(run.finished_at)}</b></span></div><div className="run-progress"><span>回合进度</span><div className="progress-track"><div style={{width: `${progress}%`}}/></div><span className="mono">{completed} / {run.episodes}</span></div>{run.error && <div className="run-error" role="alert"><XCircle size={16}/><span>{run.error}</span></div>}
     <div className="detail-tabs" role="tablist" aria-label="运行详情视图">{[{id: 'media', name: '画面与回放', icon: Video}, {id: 'logs', name: '运行日志', icon: Terminal}, {id: 'results', name: '回合结果', icon: Database}, {id: 'trajectory', name: '观测轨迹', icon: Activity}].map(item => <button key={item.id} role="tab" aria-selected={view === item.id} onClick={() => setView(item.id as typeof view)} className={view === item.id ? 'active' : ''}><item.icon size={15}/>{item.name}{item.id === 'logs' && isActive(run) && <span className="live-dot"/>}</button>)}<span className="detail-disclaimer">{isModelEvaluation(run) ? ['libero', 'maniskill', 'simpler', 'robocasa', 'robotwin'].includes(run.benchmark_id) ? 'VLA 模型评测 · 原生任务判定' : '固定协议评测 · 连续控制基线' : '环境验证 · 非模型评分'}</span></div>
     <div className="detail-body" role="tabpanel">{view === 'logs' && <div className="log-terminal"><div className="terminal-top"><span><span/><span/><span/></span><small>worker / stdout & stderr</small><span className="terminal-live">{isActive(run) ? 'LIVE' : 'LOG'}</span></div>{logError ? <div className="terminal-empty">日志读取失败：{logError}</div> : !logs.length ? <div className="terminal-empty">{isActive(run) ? '正在等待 Worker 输出日志…' : '本次运行没有日志输出。'}</div> : <div className="log-lines" tabIndex={0} aria-label="运行日志内容">{logs.slice(-300).map((line, i) => <div className={`log-line level-${line.level?.toLowerCase()}`} key={`${i}-${line.time}`}><time>{line.time ? line.time.includes('T') ? new Date(line.time).toLocaleTimeString('zh-CN', {hour12: false}) : line.time : '—'}</time><span className="log-level">{line.level || 'INFO'}</span><span>{line.message}</span></div>)}</div>}</div>}
       {view === 'media' && <RunMedia key={run.id} run={run}/>} {view === 'results' && <Results run={run}/>} {view === 'trajectory' && <Trajectory result={run.result}/>}

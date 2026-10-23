@@ -159,7 +159,7 @@ def test_overview_counts_entire_large_batch_beyond_recent_history_limit(client):
     batch = response.json()
     overview = client.get("/api/overview").json()
     assert batch["planned_tasks"] == 365
-    assert len(overview["runs"]) == 200
+    assert len(overview["runs"]) == 5
     assert overview["summary"]["total_runs"] == overview["summary"]["active_runs"] == 365
     assert overview["summary"]["completed_runs"] == 0
     outside_recent = [identifier for identifier in batch["run_ids"]

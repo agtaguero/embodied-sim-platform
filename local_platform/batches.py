@@ -41,17 +41,19 @@ def install_routes(app, manager):
         runs = [store.public(json.loads(row["public_payload"])) for row in rows]
         counts = {status: sum(run["status"] == status for run in runs)
                   for status in ("queued", "running", "succeeded", "failed", "cancelled")}
+        deleted = batch.get("deleted_tasks", 0)
         complete = counts["succeeded"] + counts["failed"] + counts["cancelled"] == len(runs)
-        status = ("cancelled" if counts["cancelled"] else "failed" if counts["failed"] else "succeeded") if complete else (
+        status = ("failed" if deleted else "cancelled" if counts["cancelled"] else "failed" if counts["failed"] else "succeeded") if complete else (
             "running" if counts["running"] or counts["succeeded"] or counts["failed"] else "queued")
-        coverage = counts["succeeded"] / len(runs)
+        coverage = counts["succeeded"] / batch["planned_tasks"]
         episodes = ([episode for row in rows for episode in json.loads(row["episodes"] or "[]")]
                     if coverage == 1 else [])
         score = (sum(episode["success"] for episode in episodes) / len(episodes)
                  if coverage == 1 and episodes and all(isinstance(episode.get("success"), bool) for episode in episodes) else None)
         return dict(batch, status=status, completed_tasks=counts["succeeded"], failed_tasks=counts["failed"],
                     cancelled_tasks=counts["cancelled"], running_tasks=counts["running"], queued_tasks=counts["queued"],
-                    finished_tasks=sum(counts[k] for k in ("succeeded", "failed", "cancelled")),
+                    finished_tasks=sum(counts[k] for k in ("succeeded", "failed", "cancelled")) + deleted,
+                    deleted_tasks=deleted, results_complete=not deleted,
                     coverage=coverage, environment_success_rate=score, eligible_for_comparison=False,
                     validation_kind="environment_smoke_test", runs=runs)
 
@@ -133,5 +135,9 @@ def install_routes(app, manager):
     def cancel_batch(batch_id: str):
         value = snapshot(batch_id)
         for run_id in value["run_ids"]:
-            manager.cancel(run_id)
+            try:
+                manager.cancel(run_id)
+            except HTTPException as exc:
+                if exc.status_code != 404:
+                    raise
         return snapshot(batch_id)
