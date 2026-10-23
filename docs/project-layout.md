@@ -42,13 +42,14 @@ sim-platform/
 |---|---|---|
 | `.venv/` | 控制面 Python 环境 | 启动入口继续使用 |
 | `.runtimes/<名称>/`、`.runtimes/*-source/` | 独立环境、固定版本源码和工具环境 | 保持原路径；源码自带的资产继续跟随源码 |
-| `.runtimes/assets/` | 独立运行资产 | `maniskill/data`、`maniskill/physx` 与 `isaaclab`；缺失标记也是有效状态数据 |
+| `.runtimes/assets/` | 独立运行资产 | 当前保留 `maniskill/data`、`maniskill/physx`；缺失标记也是有效状态数据 |
 | `.models/` | 三套预训练模型和安装元数据 | 保持权重与安装摘要 |
 | `.local-data/` | 数据库、模型注册、运行产物、日志、媒体和 fixture | 保持用户记录；普通启动检查使用临时数据目录 |
 | `.cache/uv*`、`.cache/robotwin`、`.cache/robocasa` | 包安装与原生/JIT 构建缓存 | 原位保留，不能按体积直接认定为重复垃圾 |
 | `.cache/wheels/` | 按模型或基准分类的 wheel 安装包 | 保留原文件及硬链接；`robotwin-verified` 使用指向兄弟目录的相对安装链接 |
 | `.cache/downloads/` | 归档下载、模型与 wheel 下载暂存 | 与实际运行资产分开；已下载的有效安装归档继续保留 |
 | `.cache/huggingface/` | Hugging Face/Xet 缓存 | ManiSkill 缓存位于 `maniskill/` 子目录；不与运行资产混放 |
+| `.cache/isaacsim-6.2/` | 退役环境保留的构建和着色器缓存 | 按原 `site-packages` 相对路径保存，文件 inode 不变 |
 | `validation-local/` | 本机历史验收产物 | 保留证据 |
 
 安装诊断资料放在 `.local-data/logs/setup/`。实际 RoboCasa 环境当前由本机设置指向外部 Conda 环境，项目内的固定源码继续使用；不能把整个工程文件夹视为可随意搬动的完整 Python 安装。
@@ -77,7 +78,22 @@ sim-platform/
 
 工具拒绝源/目标冲突、路径穿越符号链接和跨文件系统复制；通过原地重命名保留普通文件 inode、权限、mtime 和硬链接关系。再次运行会检查已迁移位置的安装链接，能够补齐目录已移动但链接尚未修复的中断状态。它不执行垃圾清理，也不创建旧路径兼容入口。旧版本实例切换到新代码前需要完成迁移；Git 回退代码本身不会自动恢复被忽略的本机目录。
 
-此次清理仅包含已核验的损坏/未完成下载、重复下载暂存、失败的 Python 3.10 环境、无用归档元数据和停用日志/PID。有效构建缓存、安装包、模型权重和历史评测记录保留。验证结果见[本机存储整理记录](validation/validation-runtime-storage.json)。
+存储迁移阶段的清理仅包含已核验的损坏/未完成下载、重复下载暂存、失败的 Python 3.10 环境、无用归档元数据和停用日志/PID。有效构建缓存、安装包、模型权重和历史评测记录保留。该阶段验证结果见[本机存储整理记录](validation/validation-runtime-storage.json)。
+
+### 退役功能文件清理
+
+2026-10-23 撤除 `.runtimes/assets/isaaclab` 的五份旧 Cartpole 资产，以及独立的 `.runtimes/isaacsim-6.2` 旧环境。当前五套基准和三个模型均不使用这两处安装内容。迁移表中的 IsaacLab 资产行仍记录此前路径变化，不表示该目录现在仍存在。
+
+旧环境中的 `isaacsim/kit/cache` 和两个扩展内的预编译 shader `cache` 已移至 `.cache/isaacsim-6.2/`，沿用原 `site-packages` 下的相对层级；全部构建缓存和既有安装缓存保留。旧 Kit 日志和许可接受记录保存在 `.local-data/logs/retired-isaacsim-6.2/`，详见[清理与验证记录](validation/validation-retired-runtime-cleanup.json)。共享 Omniverse Hub 未停止，已打开日志通过原 inode 继续访问。
+
+以下内容仍有当前依赖，继续保留：
+
+- `.runtimes/isaaclab`：OFT 安装工具借用其 Torch 进行 CPU 权重转换；它的解释器和安装文件独立于已撤除的 Isaac Sim 环境。
+- `.runtimes/isaaclab-source`：上述保留环境中的 editable 包指向此源码；保留完整环境，避免失效引用。
+- `local_platform/runners/isaaclab.py`、`isaac62.py`：虽已退役，仍被当前评测计划的适配代码身份摘要覆盖；删除会使冻结计划失效。
+- IsaacLab/IsaacSim 的安装脚本和规格：保留依赖重建入口及来源摘要。历史运行、模型 manifest 和验收证据保持原样。
+
+需要恢复旧实验时，可依次运行 `scripts/setup/setup_runtimes.sh isaacsim-6.2` 和 `scripts/setup/setup_isaaclab.sh`。安装命令不会自动搬回保存的运行缓存；需要复用时，在恢复同版本环境后按清理记录的原位置与新位置映射恢复缓存。恢复安装不会重新开放已退役的 HTTP 运行入口。Git 仅记录本次文档、清单和验证结果，切换提交不会自动恢复被忽略的环境或资产。
 
 ## 路径迁移表
 

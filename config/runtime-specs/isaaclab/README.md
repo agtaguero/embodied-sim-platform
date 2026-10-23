@@ -1,5 +1,14 @@
 # Native Isaac Lab Cartpole runtime
 
+Historical runtime: Cartpole is retired from the active catalog. On 2026-10-23,
+the local Cartpole assets and separate `.runtimes/isaacsim-6.2` installation
+were removed; their build/shader caches and logs were retained. The existing
+`.runtimes/isaaclab` environment and editable source remain because OFT borrows
+its modern Torch interpreter for CPU weight conversion. The specifications and
+commands below are retained for rebuilding that environment and old experiments;
+they do not indicate current benchmark support. See the
+[cleanup record](../../../docs/validation/validation-retired-runtime-cleanup.json).
+
 This is a scoped runtime for `Isaac-Cartpole-Direct`, using the upstream task's
 authored `isaacsim_physx` and `newton_mjwarp` presets. It is not a complete
 Isaac Lab training environment and does not enable untested tasks or solvers.

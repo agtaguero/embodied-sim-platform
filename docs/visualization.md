@@ -2,6 +2,8 @@
 
 2026-10-22，版本 `0.8.0-local`。
 
+本文的环境列表与实际验收结果属于历史版本。当前仅开放[五套机器人基准](benchmarks.md)；旧 Classic Control、Physics Lab、Isaac Cartpole 等不再接受新运行，原有录像仍可回放。旧 Isaac 安装和资产已按[退役文件清理说明](project-layout.md#退役功能文件清理)撤除，构建缓存保留。
+
 ## 使用方式
 
 创建运行时选择“画面采集”：
@@ -42,11 +44,11 @@ Isaac 捕获使用 `delta_time=0` 且保持时间线回调，每次采集核对�
 - HTTP 全链路：7 个引擎/环境组合均完成提交、原生执行、JPEG、完整 MP4 解码、帧数与首尾画面变化、Range 请求检查。
 - 浏览器：H.264 成功解码（640×480），实际播放与 0.25 倍速通过，机器人画面可见。
 
-紧凑证据见 [validation/validation-media.json](validation/validation-media.json)。可重跑：
+紧凑证据见 [validation/validation-media.json](validation/validation-media.json)。当前可执行平台测试，并显式选择仍启用的基准检查媒体；旧脚本默认用例和 `--cpu-only` 包含退役任务，不用于当前目录验收：
 
 ```bash
 .venv/bin/python -m pytest tests -q
-.venv/bin/python scripts/validation/validate_media_http.py
+.venv/bin/python scripts/validation/validate_media_http.py --benchmark libero --benchmark maniskill
 ```
 
 该录像是环境检查的真实过程，并不表示随机策略完成了机器人任务，也不构成正式模型分数。

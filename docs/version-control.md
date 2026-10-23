@@ -1,6 +1,6 @@
 # Git 版本管理
 
-本地当前工作分支为 `codex/runtime-cache-layout`，从已验证的 `codex/project-layout` 分支继续，尚未配置远程仓库。提交保存在本机 Git 历史中，不等于已经推送或建立远程备份。
+本地当前工作分支为 `codex/retired-runtime-cleanup`，从已验证的 `codex/runtime-cache-layout` 分支继续，尚未配置远程仓库。提交保存在本机 Git 历史中，不等于已经推送或建立远程备份。
 
 ## 提交边界
 
@@ -12,12 +12,15 @@
 | `ba35e7d` | 工程目录分区与过渡入口 |
 | `599657d` | 移除过渡入口，统一代码和文档的规范路径，并记录该轮验证 |
 | `refactor: separate runtime assets from installation caches` | 保持环境与构建缓存，整理运行资产、安装包和下载暂存，提供迁移工具与测试 |
+| `chore: retire unused Isaac runtime files while preserving caches` | 清理退役环境与 Cartpole 资产，保留 OFT 转换环境、构建缓存和冻结执行身份，记录清理与验证结果 |
 
 最终本地检查点使用注释标签 `checkpoint/2026-10-23-canonical-layout`。该标签标记这次已验证的工程状态，不是完整基准成绩或生产发布声明；验证范围见[规范路径验证记录](validation/validation-canonical-layout.json)。
 
 本机存储整理前的代码检查点是 `checkpoint/2026-10-23-before-runtime-storage`，完成后的检查点是 `checkpoint/2026-10-23-runtime-storage`。Git 保存迁移工具、测试、文档和精简验证报告；被忽略的缓存及资产文件不会进入提交。对这些目录的移动、已确认垃圾的删除不能通过切换 Git 分支自动撤销，恢复旧代码前应先按[迁移表](project-layout.md)核对其需要的物理路径。
 
 后续功能使用 `codex/<主题>` 分支。功能修改、结构调整与验证证据尽量分成职责明确的提交；不要将未完成的改动混入已验证的版本，也不要改写已经共享的历史。
+
+退役文件清理前后的检查点分别为 `checkpoint/2026-10-23-before-retired-cleanup` 和 `checkpoint/2026-10-23-retired-cleanup`，验证范围见[退役文件清理记录](validation/validation-retired-runtime-cleanup.json)。本次保留代码与模型身份，仅删除已不被活动功能使用的本机安装内容；恢复环境需要按安装规格重建，Git 标签不会包含这些被忽略的文件。
 
 ## 提交前检查
 

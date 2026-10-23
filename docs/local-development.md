@@ -2,8 +2,9 @@
 
 当前工程分区见[工程目录与路径约定](project-layout.md)。前端位于 `apps/web/`，测试位于 `tests/`，运行规格位于 `config/runtime-specs/`；旧入口已撤销。本文的命令按当前路径展示，历史测试结果和原始 JSON 证据保持原样。
 
-> 历史说明：0.11 已收敛为五套机器人基准，前期控制任务与倒立摆训练入口已移除。当前安装及目录以[五套基准接入说明](benchmarks.md)为准；下文保留早期实现和验收证据。
-## 当前阶段
+> 历史说明：0.11 已收敛为五套机器人基准，前期控制任务与倒立摆训练入口已移除。当前安装及目录以[五套基准接入说明](benchmarks.md)为准；下文的 0.10 实现、旧安装命令和验收描述属于历史资料。2026-10-23 已撤除旧 Isaac Sim 安装和 Cartpole 资产，OFT 使用的 IsaacLab Python 环境及构建缓存继续保留，见[退役功能文件清理](project-layout.md#退役功能文件清理)。
+
+## 0.10 阶段实现记录
 
 当前 `0.10.0-dev` 在单台开发机提供 React 工作台、FastAPI 管理 API、SQLite 运行/模型记录，以及受控 subprocess 仿真、训练和策略进程。已有真实模型注册、CEM 训练和独立 gRPC 评测链路，详见[模型训练与评测](model-training.md)。三种公开 VLA 的安装、原生 LIBERO 评测入口和当前验收边界见[公开模型集成](vla-models.md)。Kubernetes、PostgreSQL、生产 OIDC、集群资源配额是后续集群阶段工作，不作为本地启动前置。控制面不导入原生仿真器或加载模型权重，用户不能提交任意代码、命令或 import 路径。
 
@@ -22,7 +23,7 @@ setup脚本需要Python3和Node.js 22或更新版本；优先用已安装uv准�
 
 模型与训练索引位于 `.local-data/models.sqlite3`；检查点在 `.local-data/models/<model_id>/`，训练配置、采样报告和日志在 `.local-data/training/<job_id>/`。默认根 `.venv` 安装固定的 Gymnasium/MuJoCo、NumPy、gRPC、Protobuf 与 safetensors 依赖，支持本地连续控制训练；使用独立子进程隔离其执行。私有 RPC 配置中的 token 和 endpoint 不属于可下载模型产物。
 
-可选隔离运行时安装入口如下；只按需要安装对应环境，Isaac Sim不是工作台启动前置：
+以下是历史隔离运行时的安装入口；当前五套基准使用[基准安装说明](benchmarks.md)中的命令。仅复原旧实验或重建共享依赖时才需要旧安装入口：
 
 ```bash
 ./scripts/setup/setup_runtimes.sh cpu

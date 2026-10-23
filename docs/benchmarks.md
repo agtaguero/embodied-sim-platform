@@ -93,4 +93,4 @@ RoboTwin 可加 `--robotwin-task-config clean` 或 `--robotwin-task-config rando
 
 已有三种公开 VLA 检查点继续按 LIBERO-10 固定协议评测。环境清单扩展不自动把这些权重标成兼容其他机器人或任务套件；不同输入、控制频率和动作空间需要相应的模型适配及验证。
 
-Classic Control、MuJoCo Locomotion、独立 robosuite 四任务、Physics Lab、Isaac Cartpole 均不再接收新运行。旧倒立摆训练与模型上传返回 HTTP 410。历史运行、录像、模型下载和训练记录保留；不删除 `.local-data`、旧环境或历史验收文件。
+Classic Control、MuJoCo Locomotion、独立 robosuite 四任务、Physics Lab、Isaac Cartpole 均不再接收新运行。旧倒立摆训练与模型上传返回 HTTP 410。历史运行、录像、模型下载和训练记录保留。2026-10-23 按当前依赖清理了旧 Isaac Sim 环境及 Cartpole 资产，保留 OFT 需要的 IsaacLab 环境、全部构建缓存和历史验收文件，详见[退役功能文件清理](project-layout.md#退役功能文件清理)。
