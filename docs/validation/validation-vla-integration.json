@@ -1,0 +1,255 @@
+{
+  "recorded_at": "2026-10-22T06:36:36.762379+00:00",
+  "version": "0.10.0-dev",
+  "scope": "Three actual public VLA checkpoints with native GPU forward, same-case LIBERO evaluation and video acceptance",
+  "tests": {
+    "command": ".venv/bin/python -m pytest tests_local -q",
+    "passed": 228,
+    "seconds": 22.32,
+    "host_execution": true
+  },
+  "frontend": {
+    "build": "TypeScript and Vite passed",
+    "url": "http://127.0.0.1:8080/",
+    "visible_pretrained_models": 3,
+    "all_public_models_unready": false,
+    "ui_evidence": "docs/assets/workbench-three-vla-ready.png",
+    "browser_console_errors": [],
+    "ready_public_models": [
+      "groot17-libero10",
+      "pi05-libero",
+      "oft-libero10"
+    ],
+    "initial_catalog_evidence": "docs/assets/workbench-public-models.png"
+  },
+  "native_libero_rpc": {
+    "source_evidence": ".local-data/vla-validation/libero-runner-failure",
+    "validation_kind": "native_path_admission_with_explicit_policy_failure_not_model_score",
+    "environment_pid": 3961395,
+    "policy_test_pid": 3961396,
+    "elapsed_seconds": 8.197808741009794,
+    "no_model_loaded": true,
+    "episode": {
+      "episode": 1,
+      "case_id": "case-LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket-init-0-seed-42",
+      "seed": 42,
+      "init_state_index": 0,
+      "reward": 0.0,
+      "steps": 0,
+      "success": false,
+      "native_success": false,
+      "terminated": false,
+      "truncated": false,
+      "outcome": "POLICY_ERROR",
+      "policy_error": "POLICY_ERROR: EXPLICIT TEST FAILURE; no model loaded; native path admission only",
+      "reference_state_sha256": "747b653b2ca1feeae8f3bd994880ce743730993ea5ce4bd003623e877f26b3bd",
+      "warmup_control_steps": 10,
+      "warmup_simulation_time_seconds": 0.5000000000000003,
+      "state_after_warmup_sha256": "2d25de861e6deeabd12dc1e1506776f96be53849db1fd175099ef8c68256a162",
+      "success_after_warmup": false,
+      "simulation_duration_seconds": 0.0
+    },
+    "versions": {
+      "libero": "0.1.0",
+      "gym": "0.25.2",
+      "robosuite": "1.4.0",
+      "mujoco": "2.3.7",
+      "numpy": "1.22.4"
+    },
+    "tensors": [
+      {
+        "name": "agentview_image",
+        "dtype": "UINT8",
+        "shape": [
+          256,
+          256,
+          3
+        ],
+        "bytes": 196608,
+        "sha256": "5c5bddde4d6b539de567d865aa3f1ad4d29f739b7555404f712db8bc99703e8b"
+      },
+      {
+        "name": "robot0_eye_in_hand_image",
+        "dtype": "UINT8",
+        "shape": [
+          256,
+          256,
+          3
+        ],
+        "bytes": 196608,
+        "sha256": "c9bcf8d32da0f61f8126fe2db9f6b7d2612f242bc41341e8fcf40f19b1799449"
+      },
+      {
+        "name": "robot0_eef_pos",
+        "dtype": "FLOAT32",
+        "shape": [
+          3
+        ],
+        "bytes": 12,
+        "sha256": "663ca5f578d1f73a5120d73f36380046f1846dfb0143a8146bcadd7ccca0bbe1"
+      },
+      {
+        "name": "robot0_eef_quat",
+        "dtype": "FLOAT32",
+        "shape": [
+          4
+        ],
+        "bytes": 16,
+        "sha256": "8830299c3a948da8af2e53047562f289c62adb3edbae2beac0995bc20733f8f9"
+      },
+      {
+        "name": "robot0_gripper_qpos",
+        "dtype": "FLOAT32",
+        "shape": [
+          2
+        ],
+        "bytes": 8,
+        "sha256": "8bf4a86a37d46cc1c879375effb380bad35c760c7eaa4a8cb7e7d83ba3206bfa"
+      }
+    ],
+    "all_tensors_equal_native_fixture": true,
+    "fixture_sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+    "instruction": "put both the alphabet soup and the tomato sauce in the basket",
+    "task_context_version": "libero-bddl.v1"
+  },
+  "wire_compatibility": {
+    "generator": "grpcio-tools==1.62.3",
+    "old_runtime": "protobuf==4.25.8;grpcio==1.62.3",
+    "current_runtime": "protobuf==7.36.2;grpcio==1.84.0",
+    "serialized_descriptors_unchanged": {
+      "policy.proto": "f9d3627dd012d219592eff8fe4d469dc2cec01fbd2baf618c70d3743ea154089",
+      "simulation.proto": "5bbe05c6a3cb893399c61979f39d0fb3912d3abed93ebef350d1d86260c71521"
+    }
+  },
+  "remaining": [
+    "Independent pi05 full reference trajectories differ numerically despite exact first-input equality; specific inference runtime cause not proven. See scripts/QA/README.md.",
+    "Published full-suite scores have not been reproduced; current acceptance is local fixed-case functionality."
+  ],
+  "baseline_regression": {
+    "run_id": "e4de472969d448ac",
+    "model_id": "e5b4c27bee2546b7",
+    "summary": {
+      "episodes": 10,
+      "completed_episodes": 10,
+      "mean_reward": 200.0,
+      "mean_steps": 200.0,
+      "total_steps": 2000,
+      "success_rate": 1.0,
+      "duration_seconds": 4.39755654335022
+    },
+    "actual_model_kind": "continuous_control_baseline_not_vla",
+    "completed_videos": 10,
+    "first_clip_full_decode": "passed",
+    "browser_video": {
+      "width": 640,
+      "height": 480,
+      "duration": 8.05,
+      "ready_state": 4,
+      "error": null
+    },
+    "ui_evidence": "docs/assets/workbench-vla-baseline-regression.png"
+  },
+  "native_video_helper": {
+    "run_id": "9fe77ddcf8eb462d",
+    "validation_kind": "existing_real_libero_environment_recording_not_vla_score",
+    "script": "scripts/validate_vla_http.py",
+    "bytes": 96586,
+    "decoded_frames": 61,
+    "range_seek_verified": true,
+    "first_last_mean_pixel_difference": 6.183465711805556
+  },
+  "executed_action_trace": {
+    "schema": "libero-executed-actions.v1",
+    "scope": "bounded executed native commands only; no warmup or unexecuted predictions",
+    "validation": "Actual pi05 acceptance: all 766 executed actions covered across three cases; sizes, hashes, case identity, sequence, 20 Hz simulation time and native command range verified",
+    "frontend_build": "passed",
+    "full_regression": {
+      "command": ".venv/bin/python -m pytest tests_local -q",
+      "passed": 229,
+      "seconds": 22.89,
+      "host_execution": true
+    }
+  },
+  "isolated_gpu_kernel_checks": {
+    "all_three_runtimes_passed": true,
+    "evidence": "docs/validation-vla-gpu-kernels.json",
+    "scope": "small BF16 matrix or flash-attention operations; no actual checkpoint/model forward"
+  },
+  "complete_artifact_admission": {
+    "fixed_release_identity": true,
+    "all_inference_files_required": true,
+    "groot_public_files_alone_are_not_installed": true,
+    "full_regression": {
+      "passed": 233,
+      "seconds": 22.73,
+      "host_execution": true
+    }
+  },
+  "pi05_actual_acceptance": {
+    "evidence": "docs/validation-vla-pi05.json",
+    "model_id": "d0f16fc10ae64e5f",
+    "run_ids": [
+      "fb8b1c35d24f472a",
+      "feda9606d7dd4a1b"
+    ],
+    "native_successful_cases": 3,
+    "total_executed_actions": 766,
+    "complete_decoded_videos": 3,
+    "not_a_full_suite_score": true
+  },
+  "pi05_live_and_task_switch": {
+    "evidence": "docs/validation-vla-pi05-live.json",
+    "native_tasks_covered": 3,
+    "cumulative_cases": 7,
+    "native_successes": 6,
+    "native_task_failures": 1,
+    "cumulative_actions": 2006,
+    "complete_decoded_videos": 7,
+    "live_frames_observed_while_running": true,
+    "not_a_full_suite_score": true
+  },
+  "oft_actual_acceptance": {
+    "evidence": "docs/validation-vla-oft.json",
+    "model_id": "19cd6b88dd5c4e74",
+    "run_id": "30188eed90ab4765",
+    "native_successful_cases": 1,
+    "total_executed_actions": 255,
+    "complete_decoded_videos": 1,
+    "not_a_full_suite_score": true
+  },
+  "same_case_comparison": {
+    "evidence": "docs/validation-vla-same-case.json",
+    "models": 3,
+    "all_native_success": true,
+    "not_a_full_suite_score": true
+  },
+  "updated_at": "2026-10-22T08:50:26.946219+00:00",
+  "groot_actual_acceptance": {
+    "evidence": "docs/validation-vla-groot.json",
+    "model_id": "f0d800bf10f94a10",
+    "run_id": "8a207dfa23674ebe",
+    "native_successful_cases": 1,
+    "total_executed_actions": 294,
+    "complete_decoded_videos": 1,
+    "not_a_full_suite_score": true,
+    "offline_processor_fix": "runtime-specs/policy-groot17/offline-processor-validation.json"
+  },
+  "final_regression": {
+    "command": ".venv/bin/python -m pytest tests_local -q",
+    "passed": 297,
+    "seconds": 27.37,
+    "host_execution": true
+  },
+  "independent_pi05_reference": {
+    "evidence": "scripts/QA/evidence/pi05-reference-with-input-result.json",
+    "within_tolerance": false,
+    "baseline_steps": 256,
+    "reference_steps": [
+      278,
+      268
+    ],
+    "first_input_exact_match": true,
+    "fixed_fixture_repeat_forward_exact_match": true,
+    "root_cause_proven": false
+  }
+}

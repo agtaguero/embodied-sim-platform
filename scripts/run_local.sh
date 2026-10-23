@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/lib/project_root.sh"
+root="$(sim_platform_root "${BASH_SOURCE[0]}")"
 cd "$root"
 if [ ! -x .venv/bin/python ] || [ ! -f web/dist/index.html ]; then
   echo '请先运行 ./scripts/setup_local.sh'; exit 1

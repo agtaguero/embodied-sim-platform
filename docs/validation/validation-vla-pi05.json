@@ -1,0 +1,575 @@
+{
+  "recorded_at": "2026-10-22T07:47:40.508232+00:00",
+  "model_key": "pi05-libero",
+  "model_id": "d0f16fc10ae64e5f",
+  "scope": "real native checkpoint GPU forward and three task-0 cases; not a full LIBERO-10 score",
+  "not_a_full_suite_score": true,
+  "actual_forward_validation": {
+    "actual_forward_action_chunk": [
+      [
+        0.0912172794342041,
+        -0.2106565684080124,
+        0.01515306904911995,
+        -0.01148264855146408,
+        0.0227444376796484,
+        -0.003988930489867926,
+        -1.0
+      ],
+      [
+        0.09415178745985031,
+        -0.22828002274036407,
+        0.014841659925878048,
+        -0.009567011147737503,
+        0.027532415464520454,
+        -0.003109531942754984,
+        -1.0
+      ],
+      [
+        0.09275516867637634,
+        -0.2518478035926819,
+        0.014106322079896927,
+        -0.007338890340179205,
+        0.032061073929071426,
+        -0.003152649849653244,
+        -0.9995620250701904
+      ],
+      [
+        0.08982130885124207,
+        -0.27555230259895325,
+        0.011960312724113464,
+        -0.005474902223795652,
+        0.03431529179215431,
+        -0.003228464163839817,
+        -0.999434232711792
+      ],
+      [
+        0.09180634468793869,
+        -0.30456268787384033,
+        0.01612227037549019,
+        -0.0036927340552210808,
+        0.03576156869530678,
+        -0.0038333202246576548,
+        -1.0
+      ],
+      [
+        0.09044837951660156,
+        -0.3393367826938629,
+        0.012096407823264599,
+        -0.0021440829150378704,
+        0.03623199835419655,
+        -0.004510612227022648,
+        -1.0
+      ],
+      [
+        0.08976507931947708,
+        -0.39474186301231384,
+        0.011692591942846775,
+        -0.001043985947035253,
+        0.03845484182238579,
+        -0.003434446407482028,
+        -1.0
+      ],
+      [
+        0.08923690766096115,
+        -0.45890289545059204,
+        0.008961642161011696,
+        -0.0007230484043247998,
+        0.04136423394083977,
+        -0.0045929416082799435,
+        -1.0
+      ],
+      [
+        0.08487766236066818,
+        -0.5309380292892456,
+        0.00416368106380105,
+        0.0004230362537782639,
+        0.04447280615568161,
+        -0.0037298162933439016,
+        -1.0
+      ],
+      [
+        0.08430776745080948,
+        -0.5756503939628601,
+        -0.0013981109950691462,
+        0.0022410594392567873,
+        0.043241336941719055,
+        -0.0026023131795227528,
+        -1.0
+      ]
+    ],
+    "adapter_metadata": {
+      "action_preprocessing": "official checkpoint unnormalization and first seven dimensions; no extra delta transform; environment-equivalent clip [-1,1]",
+      "checkpoint": "gs://openpi-assets/checkpoints/pi05_libero",
+      "compute_dtype": "bfloat16",
+      "device": "cuda:0",
+      "execution_horizon": 5,
+      "framework": "jax",
+      "gripper_transform": "identity; official pi05 LIBERO reference sends native gripper command without inversion or binarization",
+      "image_preprocessing": "two raw 256x256 RGB cameras; rotate 180 degrees; official PIL bilinear resize_with_pad to 224",
+      "model_family": "pi0.5",
+      "prediction_horizon": 10,
+      "reference_libero10_max_steps": 520,
+      "reference_warmup_steps": 10,
+      "source_repository": "https://github.com/Physical-Intelligence/openpi.git",
+      "source_revision": "215abfb217dbac7d5f1273282331b9b1866c0479",
+      "state_preprocessing": "eef_pos(3) + xyzw quaternion to axis-angle(3) + gripper_qpos(2); official quantile normalization",
+      "versions": {
+        "flax": "0.10.2",
+        "jax": "0.5.3",
+        "jaxlib": "0.5.3",
+        "numpy": "1.26.4",
+        "orbax-checkpoint": "0.11.13",
+        "transformers": "4.53.2"
+      }
+    },
+    "duration_seconds": 23.013125824043527,
+    "execution_horizon": 5,
+    "fixture_metadata_sha256": "c001c18e93e6e728aa96287ab758e23ebf69b4279bc126de920d4078b10e5d40",
+    "manifest_sha256": "19e901436ec718ee1da1b4838098bf11ad82694055057fc6bf2cf490b009e686",
+    "model_kind": "vision_language_action",
+    "observation_fixture_sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+    "prediction_horizon": 10,
+    "valid": true,
+    "validation_scope": "Real native observation and checkpoint forward pass; not a benchmark score",
+    "validator_pid": 3983129,
+    "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79"
+  },
+  "same_case_acceptance": {
+    "run_id": "fb8b1c35d24f472a",
+    "video_validation": {
+      "file": ".local-data/vla-validation/public-comparison-20261022-complete-assets/pi05-libero/episode-0001.mp4",
+      "bytes": 223110,
+      "decoded_frames": 257,
+      "range_seek_verified": true,
+      "first_last_mean_pixel_difference": 8.246215277777777
+    },
+    "action_trace_validation": {
+      "file": ".local-data/vla-validation/public-comparison-20261022-complete-assets/pi05-libero/policy-actions.jsonl",
+      "sha256": "3f8c5556be91501e9cf88c462fbf00eb7fe92386cb0b368b563890586ee7a0e1",
+      "executed_actions": 256,
+      "all_native_steps_covered": true,
+      "excludes_warmup": true
+    },
+    "episodes": [
+      {
+        "episode": 1,
+        "case_id": "case-LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket-init-0-seed-42",
+        "seed": 42,
+        "init_state_index": 0,
+        "reward": 1.0,
+        "steps": 256,
+        "success": true,
+        "native_success": true,
+        "terminated": true,
+        "truncated": false,
+        "outcome": "SUCCESS",
+        "policy_error": null,
+        "reference_state_sha256": "747b653b2ca1feeae8f3bd994880ce743730993ea5ce4bd003623e877f26b3bd",
+        "warmup_control_steps": 10,
+        "warmup_simulation_time_seconds": 0.5000000000000003,
+        "state_after_warmup_sha256": "2d25de861e6deeabd12dc1e1506776f96be53849db1fd175099ef8c68256a162",
+        "success_after_warmup": false,
+        "simulation_duration_seconds": 12.800000000001111
+      }
+    ],
+    "summary": {
+      "episodes": 1,
+      "completed_episodes": 1,
+      "mean_reward": 1.0,
+      "mean_steps": 256.0,
+      "total_steps": 256,
+      "success_rate": 1.0,
+      "duration_seconds": 15.485945224761963
+    }
+  },
+  "ui_evaluation": {
+    "run_id": "feda9606d7dd4a1b",
+    "created_through_browser": true,
+    "task_id": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+    "episodes": [
+      {
+        "episode": 1,
+        "case_id": "case-LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket-init-1-seed-42",
+        "seed": 42,
+        "init_state_index": 1,
+        "reward": 1.0,
+        "steps": 275,
+        "success": true,
+        "native_success": true,
+        "terminated": true,
+        "truncated": false,
+        "outcome": "SUCCESS",
+        "policy_error": null,
+        "reference_state_sha256": "cf85ed132ae09bfad8798a3126b14879071228e0e2e7bd17c3e9d20e519cdb5a",
+        "warmup_control_steps": 10,
+        "warmup_simulation_time_seconds": 0.5000000000000003,
+        "state_after_warmup_sha256": "b0c286f71874a73ffdfa7af579c2c4969f6b0452467d5ecd17a222aa5983e011",
+        "success_after_warmup": false,
+        "simulation_duration_seconds": 13.750000000001428
+      },
+      {
+        "episode": 2,
+        "case_id": "case-LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket-init-2-seed-43",
+        "seed": 43,
+        "init_state_index": 2,
+        "reward": 1.0,
+        "steps": 235,
+        "success": true,
+        "native_success": true,
+        "terminated": true,
+        "truncated": false,
+        "outcome": "SUCCESS",
+        "policy_error": null,
+        "reference_state_sha256": "be0c23f82748baf99eea1ecc4ff28eb82163945bc0bfffb509eeef0decced138",
+        "warmup_control_steps": 10,
+        "warmup_simulation_time_seconds": 0.5000000000000003,
+        "state_after_warmup_sha256": "04a9b54162faaee72a5d8828e3f501abf06f57cc761021f6af16e14f76985c6a",
+        "success_after_warmup": false,
+        "simulation_duration_seconds": 11.75000000000076
+      }
+    ],
+    "summary": {
+      "episodes": 2,
+      "completed_episodes": 2,
+      "mean_reward": 1.0,
+      "mean_steps": 255.0,
+      "total_steps": 510,
+      "success_rate": 1.0,
+      "duration_seconds": 26.211777925491333
+    },
+    "videos": [
+      {
+        "file": ".local-data/vla-validation/pi05-ui-two-cases/episode-0001/episode-0001.mp4",
+        "bytes": 245600,
+        "decoded_frames": 276,
+        "range_seek_verified": true,
+        "first_last_mean_pixel_difference": 12.887088758680555
+      },
+      {
+        "file": ".local-data/vla-validation/pi05-ui-two-cases/episode-0002/episode-0002.mp4",
+        "bytes": 202617,
+        "decoded_frames": 236,
+        "range_seek_verified": true,
+        "first_last_mean_pixel_difference": 10.554427083333334
+      }
+    ],
+    "actions": {
+      "file": ".local-data/vla-validation/pi05-ui-two-cases/policy-actions.jsonl",
+      "sha256": "5e22f2086085f9ce4cd592886c2823768faedf2edc7459aee3a037ca213e8bd0",
+      "executed_actions": 510,
+      "all_native_steps_covered": true,
+      "excludes_warmup": true
+    },
+    "provenance": {
+      "benchmark": "libero",
+      "task": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "backend": "mujoco",
+      "policy": "registered_model",
+      "seed": 42,
+      "versions": {
+        "libero": "0.1.0",
+        "gym": "0.25.2",
+        "robosuite": "1.4.0",
+        "mujoco": "2.3.7",
+        "numpy": "1.22.4"
+      },
+      "python": "3.10.12",
+      "executable": "/home/byd/Projects/sim-platform/.runtimes/libero/bin/python",
+      "is_mock": false,
+      "eligible_for_comparison": true,
+      "model_id": "d0f16fc10ae64e5f",
+      "model_manifest_sha256": "19e901436ec718ee1da1b4838098bf11ad82694055057fc6bf2cf490b009e686",
+      "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79",
+      "protocol_sha256": "d09de6bef722a8b8a23492133428896945cdc37a9f528c0ef9df04b4c42294af",
+      "evaluation_protocol": {
+        "backend_id": "mujoco",
+        "benchmark_id": "libero",
+        "control_frequency_hz": 20,
+        "episodes": 2,
+        "id": "libero10-local-comparison.v1",
+        "image_convention": "raw_opengl",
+        "init_state_index": 1,
+        "initial_state_indices": [
+          1,
+          2
+        ],
+        "io_profile_id": "libero-raw-two-camera-v1",
+        "kind": "NATIVE_PLATFORM_PROTOCOL",
+        "max_steps": 520,
+        "metric": "native_bddl_success",
+        "note": "Shared platform case protocol; not a reproduction of each model's published full-suite score.",
+        "seed": 42,
+        "source_revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+        "success_definition": "Native LIBERO BDDL task success within 520 control steps",
+        "suite": "libero_10",
+        "task_id": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+        "warmup_action": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "warmup_steps": 10
+      },
+      "policy_epoch": "ad0f8a5a7f7e4d1bb02d61539445beb1",
+      "policy_binding": {
+        "execution_profile_id": "libero10-local-comparison.v1",
+        "io_profile_id": "libero-raw-two-camera-v1",
+        "model_id": "d0f16fc10ae64e5f",
+        "model_manifest_sha256": "19e901436ec718ee1da1b4838098bf11ad82694055057fc6bf2cf490b009e686",
+        "policy_adapter_release_id": "pi05-libero",
+        "policy_runtime_release_id": "local-vla-policy.v1"
+      },
+      "inference_mode": "REMOTE_GRPC",
+      "policy_validation": {
+        "actual_forward_action_chunk": [
+          [
+            0.0914229080080986,
+            -0.2106565684080124,
+            0.014695396646857262,
+            -0.011474834755063057,
+            0.0227444376796484,
+            -0.0041124774143099785,
+            -1.0
+          ],
+          [
+            0.09456304460763931,
+            -0.2286842316389084,
+            0.015299332328140736,
+            -0.009441995993256569,
+            0.02736128866672516,
+            -0.0029859847854822874,
+            -1.0
+          ],
+          [
+            0.09275516867637634,
+            -0.2514435946941376,
+            0.013705858960747719,
+            -0.0073467036709189415,
+            0.032061073929071426,
+            -0.003121763002127409,
+            -0.9985857009887695
+          ],
+          [
+            0.08989842236042023,
+            -0.27595651149749756,
+            0.011960312724113464,
+            -0.005599916912615299,
+            0.03431529179215431,
+            -0.003228464163839817,
+            -1.0
+          ],
+          [
+            0.09130512923002243,
+            -0.30496689677238464,
+            0.013376236893236637,
+            -0.0038021141663193703,
+            0.03563857078552246,
+            -0.0037097730673849583,
+            -1.0
+          ],
+          [
+            0.09008853137493134,
+            -0.3397409915924072,
+            0.012554080225527287,
+            -0.0021440829150378704,
+            0.03615178167819977,
+            -0.004263517912477255,
+            -1.0
+          ],
+          [
+            0.08976507931947708,
+            -0.39474186301231384,
+            0.011807010509073734,
+            -0.001043985947035253,
+            0.03843478485941887,
+            -0.003187352092936635,
+            -1.0
+          ],
+          [
+            0.08923690766096115,
+            -0.45890289545059204,
+            0.008961642161011696,
+            -0.0008480630349367857,
+            0.041385624557733536,
+            -0.0045929416082799435,
+            -1.0
+          ],
+          [
+            0.08528891950845718,
+            -0.5321506261825562,
+            0.005079025402665138,
+            0.00029802159406244755,
+            0.0448150597512722,
+            -0.003791589755564928,
+            -1.0
+          ],
+          [
+            0.08430776745080948,
+            -0.5756503939628601,
+            -0.0013981109950691462,
+            0.0023035667836666107,
+            0.0434124618768692,
+            -0.0023552190978080034,
+            -1.0
+          ]
+        ],
+        "adapter_metadata": {
+          "action_preprocessing": "official checkpoint unnormalization and first seven dimensions; no extra delta transform; environment-equivalent clip [-1,1]",
+          "checkpoint": "gs://openpi-assets/checkpoints/pi05_libero",
+          "compute_dtype": "bfloat16",
+          "device": "cuda:0",
+          "execution_horizon": 5,
+          "framework": "jax",
+          "gripper_transform": "identity; official pi05 LIBERO reference sends native gripper command without inversion or binarization",
+          "image_preprocessing": "two raw 256x256 RGB cameras; rotate 180 degrees; official PIL bilinear resize_with_pad to 224",
+          "model_family": "pi0.5",
+          "prediction_horizon": 10,
+          "reference_libero10_max_steps": 520,
+          "reference_warmup_steps": 10,
+          "source_repository": "https://github.com/Physical-Intelligence/openpi.git",
+          "source_revision": "215abfb217dbac7d5f1273282331b9b1866c0479",
+          "state_preprocessing": "eef_pos(3) + xyzw quaternion to axis-angle(3) + gripper_qpos(2); official quantile normalization",
+          "versions": {
+            "flax": "0.10.2",
+            "jax": "0.5.3",
+            "jaxlib": "0.5.3",
+            "numpy": "1.26.4",
+            "orbax-checkpoint": "0.11.13",
+            "transformers": "4.53.2"
+          }
+        },
+        "execution_horizon": 5,
+        "fixture_metadata_sha256": "c001c18e93e6e728aa96287ab758e23ebf69b4279bc126de920d4078b10e5d40",
+        "manifest_sha256": "19e901436ec718ee1da1b4838098bf11ad82694055057fc6bf2cf490b009e686",
+        "model_kind": "vision_language_action",
+        "observation_fixture_sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+        "prediction_horizon": 10,
+        "valid": true,
+        "validation_scope": "Real native observation and checkpoint forward pass; not a benchmark score",
+        "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79"
+      },
+      "policy_process_separation": true,
+      "environment_pid": 3986447,
+      "prediction_compute_ns_total": 7445511269,
+      "action_trace": {
+        "file": "policy-actions.jsonl",
+        "schema": "libero-executed-actions.v1",
+        "rows": 510,
+        "size_bytes": 429826,
+        "sha256": "5e22f2086085f9ce4cd592886c2823768faedf2edc7459aee3a037ca213e8bd0",
+        "state_fields": [
+          "eef_x",
+          "eef_y",
+          "eef_z",
+          "eef_qx",
+          "eef_qy",
+          "eef_qz",
+          "eef_qw",
+          "gripper_qpos_0",
+          "gripper_qpos_1"
+        ],
+        "scope": "Executed policy commands and resulting state; excludes warmup and unexecuted predictions"
+      },
+      "policy_error_cases": 0,
+      "success_definition": "Native LIBERO BDDL task success within 520 control steps",
+      "case_coverage": 1.0,
+      "suite": "libero_10",
+      "native_task_index": 0,
+      "native_task_name": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "language_instruction": "put both the alphabet soup and the tomato sauce in the basket",
+      "source": {
+        "repository": "https://github.com/Lifelong-Robot-Learning/LIBERO.git",
+        "revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+        "clone_origin": "/home/byd/Projects/Isaac-GR00T/external_dependencies/LIBERO",
+        "source_path": "/home/byd/Projects/sim-platform/.runtimes/libero-source",
+        "tracked_source_clean": true,
+        "assets": {
+          "sha256": "ac6d9c70ae4de9b8e4781d0b85958b0bf6f5e5378bdcf74846e79c3dba9b5b37",
+          "files": 585,
+          "bytes": 422313213,
+          "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+        },
+        "bddl_files": {
+          "sha256": "bf6aa482668c65d1a67a6a34752c2c5cd3e3ea8e6ee63696745461609108085e",
+          "files": 135,
+          "bytes": 314073,
+          "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+        },
+        "init_files": {
+          "sha256": "692744748190dec0621397eca31ea8c8d7e6d20fc665f9f0c7523378886c5b6f",
+          "files": 250,
+          "bytes": 12612134,
+          "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
+        }
+      },
+      "reference_initial_state_count": 50,
+      "bddl_file": "/home/byd/Projects/sim-platform/.runtimes/libero-source/libero/libero/bddl_files/libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket.bddl",
+      "bddl_sha256": "2e661058917f683a25bce480015197f0a2c1911bcbc2b9dd9d947199069c9618",
+      "init_state_file": "/home/byd/Projects/sim-platform/.runtimes/libero-source/libero/libero/init_files/libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket.pruned_init",
+      "init_state_file_sha256": "1899fe54c51e24a41d5f9e32254730d6777f4894ab68e0e873f1fa7ae2062030",
+      "robot": "Panda",
+      "controller": "OSC_POSE",
+      "control_frequency_hz": 20,
+      "physics_time_step_seconds": 0.002,
+      "warmup_control_steps": 10,
+      "warmup_action": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "cameras": [
+        "agentview",
+        "robot0_eye_in_hand"
+      ],
+      "camera_height": 256,
+      "camera_width": 256,
+      "render_backend": "MuJoCo EGL",
+      "policy_image_convention": "unmodified raw OpenGL RGB rows; each official model adapter owns preprocessing",
+      "video_image_convention": "vertical flip matching native LIBERO VideoWriter",
+      "time_origin": "After ten open-gripper warmup steps; only subsequent native rewards and actions are scored.",
+      "trajectory_fields": [
+        "eef_x",
+        "eef_y",
+        "eef_z",
+        "eef_qx",
+        "eef_qy",
+        "eef_qz",
+        "eef_qw",
+        "gripper_qpos_0"
+      ],
+      "capture_mode": "video",
+      "media_time_basis": "simulation"
+    },
+    "screenshots": [
+      "docs/assets/workbench-pi05-results.png",
+      "docs/assets/workbench-pi05-video.png"
+    ],
+    "browser_video": {
+      "first_clip": {
+        "width": 640,
+        "height": 480,
+        "duration": 13.8,
+        "ready_state": 4,
+        "native_play_button_verified": true,
+        "playback_rate": 2,
+        "played_to_end": true,
+        "error": null
+      },
+      "second_clip": {
+        "width": 640,
+        "height": 480,
+        "duration": 11.8,
+        "clip_switch_verified": true,
+        "error": null
+      }
+    }
+  }
+}

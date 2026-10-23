@@ -1,0 +1,19 @@
+# 文档导航
+
+## 当前工作台
+
+- [工程目录与兼容约定](project-layout.md)：文件放置、旧路径兼容和本机数据边界。
+- [五套基准接入](benchmarks.md)：当前任务范围、依赖、源码和资产要求。
+- [模型与 Benchmark 接入](algorithm-benchmark-integration.md)：评测协议、接口和兼容性。
+- [本地开发](local-development.md)：启动、配置及历史开发说明；注意各节的版本适用范围。
+- [公开 VLA 模型](vla-models.md)：权重、验证和原模型对照协议。
+- [模型训练](model-training.md)、[可视化](visualization.md)：包含前期阶段记录，支持范围以项目 README 为准。
+
+## 验收与历史材料
+
+- [JSON 验收报告](validation/)：集中保存已有验证结果，报告内容保持原样。
+- [早期本地验证说明](validation-local.md)。
+- [历史工程](../archive/embodied_platform_v0_6_1/)：早期设计、SDK、部署与合同联调。
+- [协议文件](../contracts/)：原有 RPC 和历史合同描述。
+
+截图在 `assets/`；本机完整日志、录像和执行产物仍在 `.local-data/` 与 `validation-local/`。

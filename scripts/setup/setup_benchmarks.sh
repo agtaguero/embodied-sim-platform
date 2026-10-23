@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Isolated native benchmarks; runtime assets only, no demonstration datasets.
+set -euo pipefail
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
+project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
+selection="${1:-all}"
+case "$selection" in
+  all) benchmarks=(libero simpler maniskill robocasa robotwin) ;;
+  robocasa|libero|robotwin|maniskill|simpler) benchmarks=("$selection") ;;
+  *) echo 'Usage: setup_benchmarks.sh [all|robocasa|libero|robotwin|maniskill|simpler]' >&2; exit 2 ;;
+esac
+failed=()
+for benchmark in "${benchmarks[@]}"; do
+  case "$benchmark" in
+    robocasa|robotwin) install_command=("$project_dir/scripts/setup_$benchmark.sh" assets) ;;
+    maniskill) install_command=("$project_dir/scripts/setup_maniskill.sh" --cuda --assets all) ;;
+    *) install_command=("$project_dir/scripts/setup_$benchmark.sh") ;;
+  esac
+  if ! "${install_command[@]}"; then
+    failed+=("$benchmark")
+    echo "$benchmark installation incomplete; continuing independent benchmarks." >&2
+  fi
+done
+if ((${#failed[@]})); then
+  echo "Incomplete benchmark installations: ${failed[*]}" >&2
+  exit 1
+fi

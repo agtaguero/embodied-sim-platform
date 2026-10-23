@@ -2,7 +2,21 @@
 
 当前版本 **0.11.0-dev**。平台统一管理 **RoboCasa、LIBERO、RoboTwin、ManiSkill、SimplerEnv** 的原生任务、独立运行环境、执行记录、预览和录像。
 
-## 当前目录
+## 工程结构
+
+| 位置 | 内容 |
+|---|---|
+| `local_platform/` | 当前后端、调度、仿真与模型适配器 |
+| `apps/web/` | React 工作台 |
+| `config/requirements/`、`config/runtime-specs/` | Python 依赖、基准与模型版本及任务清单 |
+| `contracts/`、`tests/` | 接口协议与平台回归测试 |
+| `scripts/setup/`、`scripts/validation/`、`scripts/dev/` | 安装、验收与开发工具 |
+| `docs/`、`docs/validation/` | 说明文档与 JSON 验收报告 |
+| `archive/embodied_platform_v0_6_1/` | 历史设计、SDK 和集群参考 |
+
+原 `web`、`tests_local`、`runtime-specs` 和旧脚本入口保留为兼容符号链接。`.venv/`、`.runtimes/`、`.models/`、`.cache/`、`.local-data/` 与本机验收产物原位保留；没有清理、复制或重装这些内容。后端代码位置和已有模型身份保持不变。详细约定见[工程目录](docs/project-layout.md)，文档入口见[文档导航](docs/README.md)。
+
+## 当前基准目录
 
 | Benchmark | 固定接入范围 |
 |---|---|
@@ -12,14 +26,14 @@
 | ManiSkill 3.0.1 | 53 个正式任务；排除 21 个控制测试、空环境及无成功判据的场景模板 |
 | SimplerEnv | 25 个官方便捷预设及 47 个底层原生场景条目，另支持 437 个官方环境参数预设；不能把这些入口相加称为独立任务数 |
 
-完整任务名称、套件、原生 ID、时长及上游身份记录在 `runtime-specs/<benchmark>/tasks.json`。ManiSkill 2 软体任务不属于 ManiSkill 3.0.1 的这份发布清单。
+完整任务名称、套件、原生 ID、时长及上游身份记录在 `config/runtime-specs/<benchmark>/tasks.json`。ManiSkill 2 软体任务不属于 ManiSkill 3.0.1 的这份发布清单。
 
 Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab、Isaac Cartpole 已从活动目录和新运行入口移除；倒立摆 CEM 训练及线性权重导入入口同步关闭。旧运行、模型产物及验收记录保留，不删除用户数据。
 
 ## 启动与安装
 
 ```bash
-./scripts/setup_local.sh
+./scripts/setup/setup_local.sh
 ./scripts/run_local.sh
 ```
 
@@ -28,7 +42,7 @@ Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab�
 安装全部目标基准的独立环境和运行资产（不下载训练示范数据）：
 
 ```bash
-./scripts/setup_benchmarks.sh all
+./scripts/setup/setup_benchmarks.sh all
 ```
 
 也可以将 `all` 替换为 `robocasa`、`libero`、`robotwin`、`maniskill` 或 `simpler` 单独安装。各基准的源码、依赖和资产要求不同；安装失败会明确保留错误，不以目录存在代替执行通过。已有源码版本不同的 checkout 不会被静默重置。详情见 [五套基准接入说明](docs/benchmarks.md)。
@@ -47,18 +61,18 @@ Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab�
 
 ## 验证与历史证据
 
-逐项原生检查已覆盖 [RoboCasa365 全量](docs/validation-benchmarks-robocasa.json)、[LIBERO130 全量](docs/validation-benchmarks-libero.json)及 [SimplerEnv 72 个入口](docs/validation-benchmarks-simpler.json)。[ManiSkill 验收](docs/validation-benchmarks-maniskill.json)记录 48/53 个任务及真实 CUDA 物理/视觉执行证据，另 5 个任务的官方资产源故障。[RoboTwin 验收](docs/validation-benchmarks-robotwin.json)记录 5 个 clean 几何任务，余下任务仍需完整物体及背景资产。[HTTP 验收](docs/validation-benchmarks-http.json)覆盖五套基准各一个原生任务、真实预览和完整批次提交。短步运行只验证接入可执行性，不是机器人任务完成成绩。
+逐项原生检查已覆盖 [RoboCasa365 全量](docs/validation/validation-benchmarks-robocasa.json)、[LIBERO130 全量](docs/validation/validation-benchmarks-libero.json)及 [SimplerEnv 72 个入口](docs/validation/validation-benchmarks-simpler.json)。[ManiSkill 验收](docs/validation/validation-benchmarks-maniskill.json)记录 48/53 个任务及真实 CUDA 物理/视觉执行证据，另 5 个任务的官方资产源故障。[RoboTwin 验收](docs/validation/validation-benchmarks-robotwin.json)记录 5 个 clean 几何任务，余下任务仍需完整物体及背景资产。[HTTP 验收](docs/validation/validation-benchmarks-http.json)覆盖五套基准各一个原生任务、真实预览和完整批次提交。短步运行只验证接入可执行性，不是机器人任务完成成绩。
 
 ```bash
-.venv/bin/python -m pytest tests_local -q
-cd web
+.venv/bin/python -m pytest -q
+cd apps/web
 npm run build
 ```
 
-[原公开 VLA 验收](docs/vla-models.md)、[三个模型同案例证据](docs/validation-vla-same-case.json)保留原始身份和结果。完整模型与任务兼容性以相应协议及真实运行证据为准。
+[原公开 VLA 验收](docs/vla-models.md)、[三个模型同案例证据](docs/validation/validation-vla-same-case.json)保留原始身份和结果。完整模型与任务兼容性以相应协议及真实运行证据为准。
 
-[新跨基准真实模型验收](docs/validation-model-benchmark-integration.json)记录三套原权重重新验证，以及 π0.5 在五套基准、OFT 在 ManiSkill、GR00T 在 Simpler 的七次真实短闭环。每项仅执行两条原生命令，校验动作证据和视频完成状态；这是接入验收，不是任务能力或全套件成绩。
+[新跨基准真实模型验收](docs/validation/validation-model-benchmark-integration.json)记录三套原权重重新验证，以及 π0.5 在五套基准、OFT 在 ManiSkill、GR00T 在 Simpler 的七次真实短闭环。每项仅执行两条原生命令，校验动作证据和视频完成状态；这是接入验收，不是任务能力或全套件成绩。
 
-[资产更新后的复查](docs/validation-model-benchmark-assets-refresh.json)：RoboTwin clean/randomized 各 50 项已通过资产准入，三套模型完成新资产下的三次真实短闭环；固定种子初始化失败单独保留。ManiSkill 仍有 5 项缺资产。评测页显式刷新会立即重新检测，兼容显示与实际运行条件保持一致。
+[资产更新后的复查](docs/validation/validation-model-benchmark-assets-refresh.json)：RoboTwin clean/randomized 各 50 项已通过资产准入，三套模型完成新资产下的三次真实短闭环；固定种子初始化失败单独保留。ManiSkill 仍有 5 项缺资产。评测页显式刷新会立即重新检测，兼容显示与实际运行条件保持一致。
 
-`embodied_platform_v0_6_1/` 是早期设计、合同联调和集群参考；旧基线训练、控制任务及物理测试文档是历史证据，不代表当前活动目录。
+`archive/embodied_platform_v0_6_1/` 是早期设计、合同联调和集群参考；旧基线训练、控制任务及物理测试文档是历史证据，不代表当前活动目录。

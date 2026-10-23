@@ -1,0 +1,626 @@
+{
+  "date": "2026-10-22",
+  "version": "0.8.0-local",
+  "automated_tests_passed": 46,
+  "native_http_checks": [
+    {
+      "run_id": "0af5e6e757e24521",
+      "spec": {
+        "benchmark_id": "classic-control",
+        "task_id": "CartPole-v1",
+        "backend_id": "cpu",
+        "policy_id": "controller",
+        "episodes": 1,
+        "max_steps": 100,
+        "seed": 42,
+        "capture_mode": "video",
+        "max_wall_seconds": 600
+      },
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 41,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 100,
+          "sequence": 41,
+          "simulation_time": 2.0
+        },
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 41,
+            "fps": 20.0,
+            "duration_seconds": 2.05,
+            "width": 640,
+            "height": 480,
+            "simulation_duration_seconds": 2.0
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      },
+      "preview_sequences_observed": [
+        20
+      ],
+      "range_seek_verified": true,
+      "decoded_frames": 41,
+      "first_last_mean_pixel_difference": 0.7719813368055556,
+      "provenance": {
+        "benchmark": "classic-control",
+        "task": "CartPole-v1",
+        "backend": "cpu",
+        "policy": "controller",
+        "seed": 42,
+        "versions": {
+          "gymnasium": "1.4.0",
+          "mujoco": "3.16.0"
+        },
+        "python": "3.10.12",
+        "executable": "/home/byd/Projects/sim-platform/.venv/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "success_definition": "Native success flag when supplied; otherwise unknown. Reward is not a benchmark score.",
+        "capture_mode": "video",
+        "media_time_basis": "simulation"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 100.0,
+        "mean_steps": 100.0,
+        "total_steps": 100,
+        "success_rate": null,
+        "duration_seconds": 0.23450851440429688
+      }
+    },
+    {
+      "run_id": "4382424ba14a44f2",
+      "spec": {
+        "benchmark_id": "mujoco",
+        "task_id": "HalfCheetah-v5",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 60,
+        "seed": 42,
+        "capture_mode": "video",
+        "max_wall_seconds": 600
+      },
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 61,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 60,
+          "sequence": 61,
+          "simulation_time": 3.0
+        },
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 61,
+            "fps": 20.0,
+            "duration_seconds": 3.05,
+            "width": 640,
+            "height": 480,
+            "simulation_duration_seconds": 3.0
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      },
+      "preview_sequences_observed": [],
+      "range_seek_verified": true,
+      "decoded_frames": 61,
+      "first_last_mean_pixel_difference": 4.812523871527778,
+      "provenance": {
+        "benchmark": "mujoco",
+        "task": "HalfCheetah-v5",
+        "backend": "mujoco",
+        "policy": "random",
+        "seed": 42,
+        "versions": {
+          "gymnasium": "1.4.0",
+          "mujoco": "3.16.0"
+        },
+        "python": "3.10.12",
+        "executable": "/home/byd/Projects/sim-platform/.venv/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "success_definition": "Native success flag when supplied; otherwise unknown. Reward is not a benchmark score.",
+        "capture_mode": "video",
+        "media_time_basis": "simulation"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": -38.20661963257029,
+        "mean_steps": 60.0,
+        "total_steps": 60,
+        "success_rate": null,
+        "duration_seconds": 0.3115968704223633
+      }
+    },
+    {
+      "run_id": "ce436493acd84e73",
+      "spec": {
+        "benchmark_id": "robosuite",
+        "task_id": "Lift",
+        "backend_id": "mujoco",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 40,
+        "seed": 42,
+        "capture_mode": "video",
+        "max_wall_seconds": 600
+      },
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 41,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 40,
+          "sequence": 41,
+          "simulation_time": 2.0
+        },
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 41,
+            "fps": 20.0,
+            "duration_seconds": 2.05,
+            "width": 640,
+            "height": 480,
+            "simulation_duration_seconds": 2.0
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      },
+      "preview_sequences_observed": [
+        1,
+        29,
+        41
+      ],
+      "range_seek_verified": true,
+      "decoded_frames": 41,
+      "first_last_mean_pixel_difference": 49.33362738715278,
+      "provenance": {
+        "benchmark": "robosuite",
+        "task": "Lift",
+        "backend": "mujoco",
+        "policy": "random",
+        "seed": 42,
+        "versions": {
+          "robosuite": "1.5.2",
+          "mujoco": "3.3.1"
+        },
+        "python": "3.11.15",
+        "executable": "/home/byd/miniconda3/envs/robocasa/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "robot": "Panda",
+        "controller": "BASIC",
+        "render_camera": "frontview",
+        "success_definition": "Native task _check_success observed at any step; random/zero-action smoke test only.",
+        "capture_mode": "video",
+        "media_time_basis": "simulation"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.0,
+        "mean_steps": 40.0,
+        "total_steps": 40,
+        "success_rate": 0.0,
+        "duration_seconds": 4.123833179473877
+      }
+    },
+    {
+      "run_id": "d61d8204bbc548f0",
+      "spec": {
+        "benchmark_id": "maniskill",
+        "task_id": "PickCube-v1",
+        "backend_id": "sapien",
+        "policy_id": "random",
+        "episodes": 1,
+        "max_steps": 40,
+        "seed": 42,
+        "capture_mode": "video",
+        "max_wall_seconds": 600
+      },
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 41,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 40,
+          "sequence": 41,
+          "simulation_time": 2.0
+        },
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 41,
+            "fps": 20.0,
+            "duration_seconds": 2.05,
+            "width": 640,
+            "height": 480,
+            "simulation_duration_seconds": 2.0
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      },
+      "preview_sequences_observed": [
+        21,
+        41
+      ],
+      "range_seek_verified": true,
+      "decoded_frames": 41,
+      "first_last_mean_pixel_difference": 3.1189735243055554,
+      "provenance": {
+        "benchmark": "maniskill",
+        "task": "PickCube-v1",
+        "backend": "sapien",
+        "policy": "random",
+        "seed": 42,
+        "versions": {
+          "mani-skill": "3.0.1",
+          "sapien": "3.0.3",
+          "torch": "2.7.1+cpu",
+          "gymnasium": "1.4.0"
+        },
+        "python": "3.12.14",
+        "executable": "/home/byd/Projects/sim-platform/.runtimes/maniskill/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "robot": "panda",
+        "controller": "pd_joint_delta_pos",
+        "sim_backend": "physx_cpu",
+        "render_backend": "sapien_cuda",
+        "observation_mode": "state",
+        "render_readback": "sapien_get_picture_cpu",
+        "success_definition": "Native ManiSkill info.success observed at any step; random/zero-action smoke test only.",
+        "capture_mode": "video",
+        "media_time_basis": "simulation"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 1.2650599963963032,
+        "mean_steps": 40.0,
+        "total_steps": 40,
+        "success_rate": 0.0,
+        "duration_seconds": 2.1215267181396484
+      }
+    },
+    {
+      "run_id": "17b9c19007a34871",
+      "spec": {
+        "benchmark_id": "physics-lab",
+        "task_id": "cube-drop",
+        "backend_id": "mujoco",
+        "policy_id": "passive",
+        "episodes": 1,
+        "max_steps": 120,
+        "seed": 42,
+        "capture_mode": "video",
+        "max_wall_seconds": 600
+      },
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 41,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 120,
+          "sequence": 41,
+          "simulation_time": 1.9999999999999978
+        },
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 41,
+            "fps": 20.0,
+            "duration_seconds": 2.05,
+            "width": 640,
+            "height": 480,
+            "simulation_duration_seconds": 1.9999999999999978
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      },
+      "preview_sequences_observed": [
+        11
+      ],
+      "range_seek_verified": true,
+      "decoded_frames": 41,
+      "first_last_mean_pixel_difference": 3.9732541232638887,
+      "provenance": {
+        "benchmark": "physics-lab",
+        "task": "cube-drop",
+        "backend": "mujoco",
+        "policy": "passive",
+        "seed": 42,
+        "versions": {
+          "mujoco": "3.16.0"
+        },
+        "python": "3.10.12",
+        "executable": "/home/byd/Projects/sim-platform/.venv/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "success_definition": "Physics check: final cube center within 0.04 m of 0.25 m, vertical speed below 0.1 m/s.",
+        "time_step_seconds": 0.016666666666666666,
+        "initial_height_m": 2.0,
+        "cube_size_m": 0.5,
+        "mass_kg": 1.0,
+        "solver_settings": "MuJoCo defaults; results are not asserted numerically equal to Isaac backends.",
+        "capture_mode": "video",
+        "media_time_basis": "simulation"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.0,
+        "mean_steps": 120.0,
+        "total_steps": 120,
+        "success_rate": 1.0,
+        "duration_seconds": 0.2118842601776123
+      }
+    },
+    {
+      "run_id": "c06f053ae6b24510",
+      "spec": {
+        "benchmark_id": "physics-lab",
+        "task_id": "cube-drop",
+        "backend_id": "physx",
+        "policy_id": "passive",
+        "episodes": 1,
+        "max_steps": 120,
+        "seed": 42,
+        "capture_mode": "video",
+        "max_wall_seconds": 600
+      },
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 41,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 120,
+          "sequence": 41,
+          "simulation_time": 1.9999999999999998
+        },
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 41,
+            "fps": 20.0,
+            "duration_seconds": 2.05,
+            "width": 640,
+            "height": 480,
+            "simulation_duration_seconds": 1.9999999999999998
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      },
+      "preview_sequences_observed": [
+        3,
+        10,
+        15,
+        21,
+        27,
+        34,
+        41
+      ],
+      "range_seek_verified": true,
+      "decoded_frames": 41,
+      "first_last_mean_pixel_difference": 8.587885199652778,
+      "provenance": {
+        "benchmark": "physics-lab",
+        "task": "cube-drop",
+        "backend": "physx",
+        "policy": "passive",
+        "seed": 42,
+        "versions": {
+          "isaacsim": "6.2.0.0"
+        },
+        "python": "3.12.14",
+        "executable": "/home/byd/Projects/sim-platform/.runtimes/isaacsim-6.2/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "active_physics_engine": "physx",
+        "time_step_seconds": 0.016666666666666666,
+        "simulation_device": "cpu",
+        "rendering": {
+          "capture_mode": "video",
+          "renderer": "RaytracedLighting",
+          "camera_prim": "/World/Camera",
+          "render_device": "GPU 0 (RTX/Vulkan)",
+          "native_rgb_source": "omni.replicator.core rgb annotator",
+          "resolution": [
+            640,
+            480
+          ],
+          "render_capture_calls": 41,
+          "render_subframes_requested": 84,
+          "physics_steps_during_capture": 0,
+          "capture_delta_time_seconds": 0.0,
+          "time_origin": "First observed state after native physics initialization; warmup recorded per episode."
+        },
+        "configured_initial_height_m": 2.0,
+        "cube_size_m": 0.5,
+        "mass_kg": 1.0,
+        "success_definition": "Physics check: final cube center within 0.04 m of 0.25 m, vertical speed below 0.1 m/s.",
+        "solver_settings": "Engine defaults; physical parameters shared, bitwise trajectory equality not asserted.",
+        "capture_mode": "video",
+        "media_time_basis": "simulation"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.0,
+        "mean_steps": 120.0,
+        "total_steps": 120,
+        "success_rate": 1.0,
+        "duration_seconds": 6.624069929122925
+      }
+    },
+    {
+      "run_id": "70cbcb494ec24af5",
+      "spec": {
+        "benchmark_id": "physics-lab",
+        "task_id": "cube-drop",
+        "backend_id": "newton",
+        "policy_id": "passive",
+        "episodes": 1,
+        "max_steps": 120,
+        "seed": 42,
+        "capture_mode": "video",
+        "max_wall_seconds": 600
+      },
+      "media": {
+        "mode": "video",
+        "status": "complete",
+        "frame_count": 41,
+        "latest_frame": {
+          "file": "preview.jpg",
+          "episode": 1,
+          "step": 120,
+          "sequence": 41,
+          "simulation_time": 1.9999999999999998
+        },
+        "clips": [
+          {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 41,
+            "fps": 20.0,
+            "duration_seconds": 2.05,
+            "width": 640,
+            "height": 480,
+            "simulation_duration_seconds": 1.9999999999999998
+          }
+        ],
+        "fps": 20,
+        "width": 640,
+        "height": 480,
+        "time_basis": "simulation",
+        "max_frames": 12000,
+        "max_total_bytes": 268435456
+      },
+      "preview_sequences_observed": [
+        5,
+        11,
+        15,
+        20,
+        25,
+        31,
+        36,
+        41
+      ],
+      "range_seek_verified": true,
+      "decoded_frames": 41,
+      "first_last_mean_pixel_difference": 10.158501519097221,
+      "provenance": {
+        "benchmark": "physics-lab",
+        "task": "cube-drop",
+        "backend": "newton",
+        "policy": "passive",
+        "seed": 42,
+        "versions": {
+          "isaacsim": "6.2.0.0"
+        },
+        "python": "3.12.14",
+        "executable": "/home/byd/Projects/sim-platform/.runtimes/isaacsim-6.2/bin/python",
+        "is_mock": false,
+        "eligible_for_comparison": false,
+        "active_physics_engine": "newton",
+        "time_step_seconds": 0.016666666666666666,
+        "simulation_device": "cuda:0",
+        "rendering": {
+          "capture_mode": "video",
+          "renderer": "RaytracedLighting",
+          "camera_prim": "/World/Camera",
+          "render_device": "GPU 0 (RTX/Vulkan)",
+          "native_rgb_source": "omni.replicator.core rgb annotator",
+          "resolution": [
+            640,
+            480
+          ],
+          "render_capture_calls": 41,
+          "render_subframes_requested": 84,
+          "physics_steps_during_capture": 0,
+          "capture_delta_time_seconds": 0.0,
+          "time_origin": "First observed state after native physics initialization; warmup recorded per episode."
+        },
+        "configured_initial_height_m": 2.0,
+        "cube_size_m": 0.5,
+        "mass_kg": 1.0,
+        "success_definition": "Physics check: final cube center within 0.04 m of 0.25 m, vertical speed below 0.1 m/s.",
+        "solver_settings": "Engine defaults; physical parameters shared, bitwise trajectory equality not asserted.",
+        "capture_mode": "video",
+        "media_time_basis": "simulation"
+      },
+      "summary": {
+        "episodes": 1,
+        "completed_episodes": 1,
+        "mean_reward": 0.0,
+        "mean_steps": 120.0,
+        "total_steps": 120,
+        "success_rate": 0.0,
+        "duration_seconds": 9.529738903045654
+      }
+    }
+  ],
+  "browser": {
+    "h264_decoded": true,
+    "width": 640,
+    "height": 480,
+    "playback_rate_verified": 0.25,
+    "playback_started": true
+  }
+}
