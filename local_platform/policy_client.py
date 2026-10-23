@@ -44,6 +44,7 @@ class PolicyStep:
     chunk_offset: int = 0
     prediction_horizon: int = 1
     execution_horizon: int = 1
+    action_profile: str = "environment-command"
 
 
 class PolicyClient:
@@ -237,3 +238,85 @@ class PolicyClient:
 
     def close(self):
         self.channel.close()
+
+
+class PolicyClientV2(PolicyClient):
+    """Bound source-action client. Callers must apply the frozen action bridge.
+
+The checked replay loop is shared with v1, while every wire message uses the
+separate v2 service and explicitly identifies the source-controller profile.
+    """
+    def __init__(self, endpoint, scope, binding, token, integration_plan):
+        from .integration import INPUT_PROFILE, validate_binding
+        from .rpc import policy_v2_pb2_grpc as service_v2
+        self.integration_plan = validate_binding(integration_plan)
+        if binding.get("io_profile_id") != INPUT_PROFILE or binding.get("model_id") != integration_plan["model_id"]:
+            raise ValueError("Policy binding differs from the integration plan")
+        super().__init__(endpoint, scope, binding, token)
+        self.is_vla, self.action_dim, self.action_limit = True, 7, 1.
+        self.stub = service_v2.PolicyInferenceV2Stub(self.channel)
+
+    def _source_action(self, action):
+        if (action.binding_plan_sha256 != self.integration_plan["sha256"]
+                or action.output_profile_id != self.integration_plan["output_profile"]):
+            raise RuntimeError("Policy source action differs from the frozen integration profile")
+        # Internal validation representation only. This is never exposed as a
+        # v1 wire/environment command; PolicyStep carries its source profile.
+        return p.Action(context_id=action.context_id, episode=action.episode,
+            inference_seq=action.inference_seq, control_step=action.control_step,
+            environment_action=action.source_action, binding=action.binding,
+            payload_sha256=action.payload_sha256, next_inference_seq=action.next_inference_seq,
+            chunk_id=action.chunk_id, chunk_offset=action.chunk_offset,
+            prediction_compute_ns=action.prediction_compute_ns)
+
+    def _call(self, method, request, timeout):
+        from .rpc import policy_v2_pb2 as v2
+        wire = v2.ActRequest(input=request, binding_plan_sha256=self.integration_plan["sha256"]) if method == "Act" else request
+        response = getattr(self.stub, method)(wire, timeout=timeout, metadata=self.metadata)
+        if response.WhichOneof("outcome") == "error":
+            raise PolicyError(response.error)
+        if method == "Act":
+            if response.WhichOneof("outcome") == "action":
+                return p.ActResponse(action=self._source_action(response.action))
+            if response.WhichOneof("outcome") == "pending":
+                return p.ActResponse(pending=response.pending)
+            raise RuntimeError("Policy returned an empty v2 Act response")
+        if method == "GetActionResult":
+            if response.WhichOneof("outcome") != "cache":
+                raise RuntimeError("Policy returned an empty v2 inference cache")
+            source = response.cache
+            cache = p.CachedResult(status=source.status)
+            result = source.WhichOneof("result")
+            if result == "action":
+                cache.action.CopyFrom(self._source_action(source.action))
+            elif result is not None:
+                getattr(cache, result).CopyFrom(getattr(source, result))
+            return p.GetActionResultResponse(cache=cache)
+        return response
+
+    def describe(self, timeout=5.):
+        descriptor = self._call("Describe", p.DescribeRequest(header=self._header()), timeout).descriptor
+        plan = self.integration_plan
+        if (descriptor.scope != self.scope or descriptor.binding != self.binding
+                or descriptor.protocol_version != "2.0.0" or descriptor.binding_plan_sha256 != plan["sha256"]
+                or descriptor.input_profile_id != plan["input_profile"]
+                or descriptor.output_profile_id != plan["output_profile"]
+                or descriptor.prediction_horizon != plan["prediction_horizon"]
+                or descriptor.execution_horizon != plan["execution_horizon"]
+                or descriptor.chunk_owner != "policy_runtime"):
+            raise RuntimeError("Policy v2 descriptor differs from the frozen binding")
+        self.prediction_horizon, self.execution_horizon = descriptor.prediction_horizon, descriptor.execution_horizon
+        self._described = True
+        return descriptor
+
+    def _validate_action(self, action, request):
+        from dataclasses import replace
+        result = super()._validate_action(action, request)
+        return replace(result, action_profile=self.integration_plan["output_profile"])
+
+    def act_observation(self, context_id, env_id, episode_id, inference_seq, observation, *,
+                        instruction, task_id, rpc_timeout=5., recovery_timeout=60.):
+        return self.act(context_id, env_id, episode_id, inference_seq, observation,
+            task_context={"instruction_id": task_id, "instruction_text": instruction,
+                          "locale": "en", "context_version": "bound-benchmark-instruction.v1"},
+            rpc_timeout=rpc_timeout, recovery_timeout=recovery_timeout)

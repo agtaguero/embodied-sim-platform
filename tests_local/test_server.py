@@ -14,12 +14,14 @@ from local_platform import runtimes, server
 from local_platform.server import Manager, Store, create_app
 
 
-SPEC = dict(benchmark_id="classic-control", task_id="CartPole-v1", backend_id="cpu", policy_id="random", episodes=2, max_steps=30, seed=42)
+SPEC = dict(benchmark_id="libero", task_id="synthetic-control-plane-task", backend_id="cpu", policy_id="random", episodes=2, max_steps=30, seed=42)
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(runtimes, "get_catalog", lambda config: [{"id": "classic-control", "tasks": [{"id": "CartPole-v1"}], "backends": [{"id": "cpu", "runtime_id": "local", "available": True, "python": sys.executable, "python_version": sys.version.split()[0], "versions": {"gymnasium": importlib.metadata.version("gymnasium")}}], "policies": [{"id": "random"}]}])
+    # Control-plane contract fixture; actual native dependencies are tested separately.
+    monkeypatch.setattr(server, "result_packages", lambda spec: ("gymnasium",))
+    monkeypatch.setattr(runtimes, "get_catalog", lambda config: [{"id": "libero", "tasks": [{"id": "synthetic-control-plane-task"}], "backends": [{"id": "cpu", "runtime_id": "local", "available": True, "python": sys.executable, "python_version": sys.version.split()[0], "versions": {"gymnasium": importlib.metadata.version("gymnasium")}}], "policies": [{"id": "random"}]}])
     monkeypatch.setattr(runtimes, "probe_system", lambda config: {"cpu_count": 1})
     worker = tmp_path / "worker.py"
     worker.write_text('''import argparse,importlib.metadata,json,sys,time

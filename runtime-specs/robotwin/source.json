@@ -1,0 +1,15 @@
+{
+  "repository": "https://github.com/RoboTwin-Platform/RoboTwin.git",
+  "revision": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+  "registry_sha256": "948931440aef34ba856c67a957aabfd75b798363bc6577af92353b602922507f",
+  "step_limits_sha256": "41c62bd26184977bae45aee555edd0cc21de5cddf560c2595921fc23a1e3b551",
+  "curobo": {
+    "repository": "https://github.com/NVlabs/curobo.git",
+    "revision": "d64c4b005459db10c5dd867d8b30a87d5bda9bdb",
+    "tag": "v0.7.8"
+  },
+  "runtime_assets": {
+    "repository": "https://huggingface.co/datasets/TianxingChen/RoboTwin2.0",
+    "revision": "3dc3b798668feb99ac61cc9086d84cbcc3d79186"
+  }
+}

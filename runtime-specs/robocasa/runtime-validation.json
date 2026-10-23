@@ -1,0 +1,97 @@
+{
+  "validation_kind": "environment_smoke_test",
+  "spec": {
+    "benchmark": "robocasa",
+    "task": "OpenDrawer",
+    "backend": "mujoco",
+    "policy": "zero",
+    "episodes": 1,
+    "max_steps": 2,
+    "seed": 0,
+    "dataset_split": "target"
+  },
+  "episodes": [
+    {
+      "episode": 1,
+      "seed": 0,
+      "reward": 0.0,
+      "steps": 2,
+      "success": false,
+      "terminated": false,
+      "truncated": true,
+      "success_at_end": false
+    }
+  ],
+  "trajectory": [
+    {
+      "step": 0,
+      "values": [
+        0.010626824899426486,
+        -1.0346165000195182,
+        -0.0027436933330625933,
+        -2.246880027920732,
+        0.06264510947615048,
+        1.4682866699318786,
+        0.7220881478986757,
+        0.9999435358276536
+      ]
+    },
+    {
+      "step": 1,
+      "values": [
+        0.010626577761256143,
+        -1.0346088260926392,
+        -0.0027498429099197786,
+        -2.2468802847884564,
+        0.0626393329417094,
+        1.4682872921860073,
+        0.7220870742678213,
+        0.9999435384538677
+      ]
+    },
+    {
+      "step": 2,
+      "values": [
+        0.010626397174510898,
+        -1.0346087871414213,
+        -0.0027498239982482503,
+        -2.246880280170992,
+        0.06263937998223168,
+        1.468287285444087,
+        0.7220869796920594,
+        0.9999435403728344
+      ]
+    }
+  ],
+  "versions": {
+    "robocasa": "1.0.1",
+    "robosuite": "1.5.2",
+    "mujoco": "3.3.1",
+    "numpy": "2.2.5"
+  },
+  "details": {
+    "source": {
+      "repository": "https://github.com/robocasa/robocasa.git",
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "registry_sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+      "registration_sha256": "5be2bcb2be1639d30747ff6382e23611e6e3038721bca7d20ea97fa69d4e36f8",
+      "source_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
+      "tracked_source_clean": true,
+      "asset_samples": {
+        "textures": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/textures/red-wood.png",
+        "fixtures": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window029/visuals/Clear.obj",
+        "objects/objaverse": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/objaverse/wine/wine_9/model.xml",
+        "objects/aigen_objs": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/aigen_objs/wine/wine_5/model.xml",
+        "objects/lightwheel": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paprika/Paprika005/model.xml"
+      }
+    },
+    "robot": "PandaOmron",
+    "dataset_split": "target",
+    "suite": "atomic",
+    "official_horizon": 750,
+    "success_definition": "Native _check_success at any action step; random/zero environment check only.",
+    "eligible_for_comparison": false,
+    "protocol_available": true
+  },
+  "interpreter": "/home/byd/miniconda3/envs/robocasa/bin/python"
+}

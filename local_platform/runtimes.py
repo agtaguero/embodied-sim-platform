@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -10,42 +11,32 @@ import shutil
 import subprocess
 import sys
 import time
-from .runners.libero import TASKS as LIBERO_TASKS
-from .runners.isaaclab import TASKS as ISAACLAB_TASKS
+from .benchmark_catalog import ACTIVE_BENCHMARKS, manifest, manifest_digest, protocol_presets
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("numpy", "gymnasium", "mujoco", "robosuite", "libero", "bddl", "gym", "mani-skill", "sapien", "isaacsim", "newton", "warp-lang", "torch", "isaaclab", "isaaclab-tasks", "isaaclab-newton", "isaaclab-physx", "grpcio", "protobuf")
-TASKS = {
-    "classic-control": [("CartPole-v1", "CartPole"), ("Pendulum-v1", "Pendulum"), ("MountainCarContinuous-v0", "Mountain Car Continuous")],
-    "mujoco": [("HalfCheetah-v5", "Half Cheetah"), ("Ant-v5", "Ant"), ("Hopper-v5", "Hopper"), ("Walker2d-v5", "Walker 2D"), ("Reacher-v5", "Reacher"), ("InvertedPendulum-v5", "Inverted Pendulum")],
-    "robosuite": [("Lift", "Panda · Lift"), ("Stack", "Panda · Stack"), ("Door", "Panda · Door"), ("NutAssembly", "Panda · Nut Assembly")],
-    "physics-lab": [("cube-drop", "Cube drop · gravity & contact")],
-    "libero": LIBERO_TASKS,
-    "maniskill": [("PickCube-v1", "Pick Cube"), ("PushCube-v1", "Push Cube")],
-    "isaaclab": ISAACLAB_TASKS,
+PACKAGES = ("numpy", "gymnasium", "mujoco", "robosuite", "robocasa", "libero", "bddl", "gym", "mani-skill", "mani-skill2", "mani-skill2-real2sim", "simpler-env", "sapien", "torch", "mplib", "nvidia-curobo", "toppra", "grpcio", "protobuf")
+DEFINITIONS = {
+    "robocasa": ("RoboCasa365", "厨房原子与复合任务，按官方版本、场景及物体划分运行。", "mujoco", "MuJoCo / RoboCasa", ("robocasa", "robosuite", "mujoco")),
+    "libero": ("LIBERO", "Spatial、Object、Goal、90、10 全套原生任务与官方初始状态。", "mujoco", "MuJoCo / LIBERO", ("libero", "robosuite", "mujoco")),
+    "robotwin": ("RoboTwin 2.0", "双臂操作任务，支持标准与随机化场景配置。", "sapien", "SAPIEN / RoboTwin", ("sapien", "torch", "mplib", "nvidia-curobo")),
+    "maniskill": ("ManiSkill", "原生正式任务目录；按任务选择机器人、观测与控制模式。", "sapien", "SAPIEN / ManiSkill", ("mani-skill", "sapien", "torch", "gymnasium")),
+    "simpler": ("SimplerEnv", "Google Robot / WidowX：25 个官方别名与 47 个原生场景入口，覆盖有重叠；另可选官方环境参数预设。", "sapien", "SAPIEN / SimplerEnv", ("sapien", "gymnasium")),
 }
 
 
 def _paths(config: dict) -> dict[str, str]:
-    home = Path.home()
-    conda = home / "miniconda3/envs"
-    defaults = {
-        "local": str(ROOT / ".venv/bin/python"),
-        "cpu-private": str(ROOT / ".runtimes/cpu/bin/python"),
-        "robosuite-private": str(ROOT / ".runtimes/robosuite/bin/python"),
-        "mujoco": str(conda / "alpha-seed-mujoco/bin/python"),
-        "robosuite": str(conda / "robocasa/bin/python"),
-        "isaacsim-6.2": str(ROOT / ".runtimes/isaacsim-6.2/bin/python"),
-        "isaaclab": str(ROOT / ".runtimes/isaaclab/bin/python"),
-        "isaacsim-existing": str(conda / "alpha-seed-isaacsim/bin/python"),
-        "libero": str(ROOT / ".runtimes/libero/bin/python"),
-        "maniskill": str(ROOT / ".runtimes/maniskill/bin/python"),
-    }
-    # This is local administrator configuration, never copied from a run request.
+    defaults = {name: str(ROOT / ".runtimes" / name / "bin/python") for name in ACTIVE_BENCHMARKS}
     for key, value in config.get("runtimes", {}).items():
-        defaults[key] = str(value.get("python", "")) if isinstance(value, dict) else str(value)
-    defaults.setdefault("current", sys.executable)
+        if key in defaults:
+            defaults[key] = str(value.get("python", "")) if isinstance(value, dict) else str(value)
     return defaults
+
+
+def source_path(benchmark_id: str, config: dict) -> str:
+    value = config.get("runtimes", {}).get(benchmark_id, {})
+    if not isinstance(value, dict):
+        value = {}
+    return str(value.get("source_path") or ROOT / ".runtimes" / f"{benchmark_id}-source")
 
 
 @functools.lru_cache(maxsize=64)
@@ -112,92 +103,108 @@ def probe_system(config: dict) -> dict:
     }
 
 
-def _select(inventory: list[dict], required: tuple[str, ...], preferred: tuple[str, ...]) -> dict | None:
-    ordered = sorted(inventory, key=lambda item: preferred.index(item["id"]) if item["id"] in preferred else len(preferred))
-    return next((item for item in ordered if item["available"] and all(name in item["packages"] for name in required)), None)
-
-
-@functools.lru_cache(maxsize=16)
-def _source_reason(benchmark: str, freshness: int) -> str:
-    """Validate pinned assets with stdlib only; workers repeat this at startup."""
-    try:
-        if benchmark == "libero":
-            from .runners.libero import source_identity
-        elif benchmark == "isaaclab":
-            from .runners.isaaclab import source_identity
-        else:
-            raise ValueError("Unknown source bundle")
-        source_identity()
-        return ""
-    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
-        return f"固定源码或资产校验失败：{str(exc)[:350]}"
-
-
 def get_catalog(config: dict) -> list[dict]:
-    inventory = _inventory(config)
-    gym = _select(inventory, ("gymnasium", "numpy"), ("local", "cpu-private", "mujoco"))
-    mj = _select(inventory, ("gymnasium", "mujoco"), ("local", "cpu-private", "mujoco"))
-    raw_mj = _select(inventory, ("mujoco", "numpy"), ("local", "cpu-private", "mujoco"))
-    robo = _select(inventory, ("robosuite", "mujoco"), ("robosuite-private", "robosuite"))
-    libero = _select(inventory, ("libero", "robosuite", "mujoco"), ("libero",))
-    libero_reason = "" if (ROOT / ".runtimes/libero-source/libero/libero/init_files").is_dir() else "需要安装固定 LIBERO 源码与初态资产：scripts/setup_libero.sh"
-    if libero and (libero["packages"].get("robosuite") != "1.4.0" or libero["packages"].get("mujoco") != "2.3.7"):
-        libero_reason = "LIBERO 需要独立的 robosuite 1.4.0 / MuJoCo 2.3.7 运行时"
-    if libero and not libero_reason:
-        libero_reason = _source_reason("libero", int(time.time() / 15))
-    mani = _select(inventory, ("mani-skill", "sapien", "torch", "gymnasium"), ("maniskill",))
-    isaacs = [item for item in inventory if item["packages"].get("isaacsim", "").startswith("6.2.")]
-    isaac = next(iter(isaacs), None)
-    lab = next((item for item in inventory if item["id"] == "isaaclab" and item["available"]), None)
-    lab_reason = ""
-    if lab and any(lab["packages"].get(name) != version for name, version in
-                   {"isaacsim": "6.2.0.0", "newton": "1.6.1", "warp-lang": "1.17.0",
-                    "isaaclab": "27.2.0", "isaaclab-tasks": "25.1.0"}.items()):
-        lab_reason = "需要固定的 Isaac Lab / Sim 6.2 / Newton 1.6.1 / Warp 1.17 组合"
-    if not (ROOT / ".runtimes/isaaclab-source/source/isaaclab").is_dir() or not (ROOT / ".runtimes/isaaclab-assets").is_dir():
-        lab_reason = "需要安装固定 Isaac Lab 源码与官方资产：scripts/setup_isaaclab.sh"
-    if lab and not all(lab["packages"].get(name) for name in ("isaaclab-newton", "isaaclab-physx")):
-        lab_reason = "Isaac Lab 物理后端插件缺失，请修复隔离运行时"
-    if lab and not lab_reason:
-        lab_reason = _source_reason("isaaclab", int(time.time() / 15))
-    gpu = _gpu(int(time.time() / 15))
+    inventory = {item["id"]: item for item in _inventory(config)}
+    def build_entry(key):
+        name, description, backend_id, backend_name, required = DEFINITIONS[key]
+        runtime = inventory.get(key, {})
+        versions = runtime.get("packages", {})
+        reason = runtime.get("reason", "") if not runtime.get("available") else ""
+        missing = [package for package in required if not versions.get(package)]
+        if missing:
+            reason = "缺少依赖：" + ", ".join(missing)
+        if key == "libero" and not reason and (versions.get("robosuite") != "1.4.0" or versions.get("mujoco") != "2.3.7"):
+            reason = "LIBERO 需要固定的 robosuite 1.4.0 / MuJoCo 2.3.7"
+        try:
+            data = manifest(key)
+            entries = [dict(task) for task in data["tasks"]]
+            manifest_sha = manifest_digest(key)
+        except (OSError, ValueError, KeyError) as exc:
+            data, entries, manifest_sha = {}, [], None
+            reason = f"任务清单不可用：{exc}"
+        source = source_path(key, config)
+        status = {}
+        if not reason:
+            status = _benchmark_status(key, runtime["python"], source, int(time.time() / 30))
+            reason = status.get("reason", "")
+            if status.get("available") is False and not reason:
+                reason = "运行时尚未通过依赖与资产检查"
+        available = bool(runtime.get("available")) and not reason
+        task_states = status.get("tasks", {})
+        presets = protocol_presets() if key == "simpler" else []
+        for task in entries:
+            state = task_states.get(task["id"], {})
+            task["available"] = available and state.get("available", True)
+            task["reason"] = reason or state.get("reason", "")
+            task["validation_status"] = state.get("validation_status", "dependencies_checked" if task["available"] else "unavailable")
+            if "task_config_availability" in state:
+                task["task_config_availability"] = state["task_config_availability"]
+            if presets:
+                task["protocol_presets"] = [{field: preset[field] for field in ("id", "name", "suite", "max_episode_steps")}
+                                            for preset in presets if preset["native_id"] == task["native_id"]]
+        backend = {"id": backend_id, "name": backend_name, "runtime_id": key,
+                   "available": available, "reason": reason, "versions": versions,
+                   "python": runtime.get("python"), "python_version": runtime.get("python_version"),
+                   "source_path": source, "manifest_sha256": manifest_sha,
+                   "runtime_version": versions.get("mujoco" if backend_id == "mujoco" else "sapien")}
+        if key == "maniskill":
+            backend["capabilities"] = {name: status.get(name, False) for name in
+                                       ("cuda_available", "render_device_available", "gpu_physics_available")}
+        suites = list(dict.fromkeys(task.get("suite", "default") for task in entries))
+        return {"id": key, "name": name, "description": description,
+                        "version": data.get("version") or data.get("source", {}).get("version") or versions.get(required[0], "未安装"),
+                        "category": "机器人操作", "tasks": entries, "task_count": len(entries),
+                        "available_task_count": sum(task["available"] for task in entries),
+                        "suites": suites, "source": data.get("source", {}), "manifest_sha256": manifest_sha,
+                        "excluded_tasks": data.get("excluded_tasks", []), "unsupported_scope": data.get("unsupported_scope", []),
+                        "backends": [backend], "policies": [{"id": "random", "name": "随机动作 · 环境检查"}, {"id": "zero", "name": "零动作 · 环境检查"}],
+                        "tags": [backend_name.split(" /")[0], f"{len(entries)} entries" if key == "simpler" else f"{len(entries)} tasks"],
+                        "setup_command": f"./scripts/setup_{key}.sh",
+                        "validation_kind": "environment_smoke_test"}
+    # Each probe owns its isolated interpreter; one slow native dependency must
+    # not serialize every other benchmark's readiness check.
+    with ThreadPoolExecutor(max_workers=len(ACTIVE_BENCHMARKS)) as pool:
+        return list(pool.map(build_entry, ACTIVE_BENCHMARKS))
 
-    def backend(key: str, name: str, runtime: dict | None, reason: str = "", needs_gpu: bool = False, expected_runtime: str = "local") -> dict:
-        available = bool(runtime) and not reason
-        if needs_gpu and not gpu["available"]:
-            available = False
-            reason = (reason + "；" if reason else "") + "GPU 访问不可用：" + gpu["reason"]
-        return {"id": key, "name": name, "runtime_id": runtime["id"] if runtime else expected_runtime, "available": available,
-                "reason": reason or ("" if runtime else "需要安装相应的隔离运行时"),
-                "versions": runtime["packages"] if runtime else {},
-                "runtime_version": runtime["packages"].get("isaacsim" if key in ("physx", "newton") else "gymnasium" if key == "cpu" else "mujoco" if key == "mujoco" else "sapien") if runtime else None,
-                "python": runtime["python"] if runtime else None,
-                "python_version": runtime.get("python_version") if runtime else None}
 
-    existing_isaac = next((item["packages"]["isaacsim"] for item in inventory if "isaacsim" in item["packages"]), None)
-    isaac_reason = "" if isaac else (f"需要 Isaac Sim 6.2；检测到 {existing_isaac}" if existing_isaac else "需要安装 Isaac Sim 6.2")
-    definitions = [
-        ("classic-control", "Classic Control", "Gymnasium 经典控制任务；真实状态推进和回合记录。", "control", [backend("cpu", "CPU", gym)], gym, ["CPU", "Gymnasium"]),
-        ("mujoco", "MuJoCo Locomotion", "Gymnasium 原生 MuJoCo 任务，随机或零动作环境验收。", "locomotion", [backend("mujoco", "MuJoCo", mj)], mj, ["MuJoCo", "CPU"]),
-        ("robosuite", "robosuite", "Panda 机械臂操作任务；使用原生任务成功判定，不加载评测模型。", "manipulation", [backend("mujoco", "MuJoCo", robo, expected_runtime="robosuite-private")], robo, ["Panda", "Manipulation"]),
-        ("physics-lab", "Physics Lab · Isaac Sim 6.2", "同一米制落体与接触验收场景，显式选择 MuJoCo、PhysX 或 Newton。非机器人策略基准。", "physics", [backend("mujoco", "MuJoCo", raw_mj), backend("physx", "Isaac Sim 6.2 / PhysX", isaac, isaac_reason, True, "isaacsim-6.2"), backend("newton", "Isaac Sim 6.2 / Newton", isaac, isaac_reason, True, "isaacsim-6.2")], isaac or raw_mj, ["Multi-backend", "Isaac Sim 6.2"]),
-        ("libero", "LIBERO", "原生 LIBERO-10 的 10 个任务；固定初态与 5 步预热，支持真实相机录像。", "manipulation", [backend("mujoco", "MuJoCo / LIBERO", libero, libero_reason, expected_runtime="libero")], libero, ["LIBERO-10", "Fixed init", "Panda"]),
-        ("maniskill", "ManiSkill", "Panda 原生 PickCube / PushCube；SAPIEN PhysX CPU 物理，支持原生 GPU 画面预览与录像。", "manipulation", [backend("sapien", "SAPIEN / PhysX CPU", mani, expected_runtime="maniskill")], mani, ["SAPIEN", "Panda", "CPU"]),
-        ("isaaclab", "Isaac Lab · Sim 6.2", "固定上游版本的原生 Cartpole；独立环境，分别选择 PhysX 或 Newton，支持原生相机录像。", "control", [backend("physx", "Isaac Lab / PhysX", lab, lab_reason, True, "isaaclab"), backend("newton", "Isaac Lab / Newton", lab, lab_reason, True, "isaaclab")], lab, ["Isaac Sim 6.2", "Native Cartpole", "GPU"]),
-    ]
-    catalog = []
-    for key, name, description, category, backends, runtime, tags in definitions:
-        policies = [{"id": "random", "name": "Seeded random · 环境验收"}, {"id": "zero", "name": "Zero action · 环境验收"}]
-        if key == "classic-control":
-            policies.append({"id": "controller", "name": "Handcrafted controller · 环境验收"})
-        if key == "physics-lab":
-            policies = [{"id": "passive", "name": "Passive gravity · 物理验收"}]
-        versions = runtime["packages"] if runtime else {}
-        package = {"classic-control": "gymnasium", "mujoco": "mujoco", "robosuite": "robosuite", "physics-lab": "isaacsim", "libero": "libero", "maniskill": "mani-skill", "isaaclab": "isaaclab"}[key]
-        catalog.append({"id": key, "name": name, "description": description, "version": "cube-drop.v1" if key == "physics-lab" else versions.get(package, "not installed"),
-                        "category": category, "tasks": [{"id": task, "name": title} for task, title in TASKS[key]],
-                        "backends": backends, "policies": policies, "tags": tags, "validation_kind": "environment_smoke_test"})
-    return catalog
+@functools.lru_cache(maxsize=32)
+def _benchmark_status(key: str, python: str, source: str, freshness: int) -> dict:
+    """Run admission checks in the isolated interpreter, never in the API process."""
+    if key == "libero":
+        try:
+            from .runners.libero import source_identity
+            source_identity(source)
+            return {"reason": ""}
+        except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+            return {"reason": f"LIBERO 固定源码或资产校验失败：{exc}"}
+    module = {"maniskill": "maniskill", "robocasa": "robocasa", "robotwin": "robotwin", "simpler": "simpler"}[key]
+    script = "from local_platform.runners import " + module + " as runner; import json,sys; print(json.dumps(runner.runtime_status(sys.executable, sys.argv[1])))"
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    env.setdefault("MUJOCO_GL", "egl")
+    env.setdefault("MS_ASSET_DIR", str(ROOT / ".cache/maniskill"))
+    try:
+        result = subprocess.run([python, "-c", script, source], cwd=ROOT, env=env, text=True, capture_output=True, timeout=45)
+        if result.returncode:
+            return {"reason": "运行环境检查失败：" + (result.stderr[-1200:] or result.stdout[-1200:])}
+        status = json.loads(result.stdout.strip().splitlines()[-1])
+        if not isinstance(status, dict):
+            raise ValueError("Invalid runtime status")
+        return status
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        return {"reason": f"运行环境检查未完成：{exc}"}
+
+
+def invalidate_probe_cache() -> None:
+    """Forget all readiness snapshots after an explicit user refresh.
+
+    The time buckets normally bound probe cost. Clearing the API's catalog
+    alone would reuse an old bucket after assets or runtime packages change.
+    This only invalidates memory; the next catalog read performs fresh probes.
+    """
+    _probe_python.cache_clear()
+    _benchmark_status.cache_clear()
+    _gpu.cache_clear()
 
 
 def build_command(spec: dict, output_dir: Path, config: dict) -> list[str]:
@@ -208,6 +215,9 @@ def build_command(spec: dict, output_dir: Path, config: dict) -> list[str]:
     item = next((item for item in get_catalog(config) if item["id"] == benchmark), None)
     if not item or task not in {task["id"] for task in item["tasks"]}:
         raise ValueError("未知 benchmark 或任务")
+    task_info = next(entry for entry in item["tasks"] if entry["id"] == task)
+    if task_info.get("available") is False:
+        raise ValueError(task_info.get("reason") or "任务尚未就绪")
     backend = next((entry for entry in item["backends"] if entry["id"] == selected_backend), None)
     if not backend or not backend["available"]:
         raise ValueError(backend["reason"] if backend else "该任务不支持所选物理后端")

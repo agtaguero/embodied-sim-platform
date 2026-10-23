@@ -1,0 +1,740 @@
+{
+  "benchmark_id": "simpler",
+  "source": {
+    "repository": "https://github.com/simpler-env/SimplerEnv.git",
+    "revision": "eddb5690749a1e34267807c0f7b5eede323918d7",
+    "native_revision": "ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682",
+    "registry_sha256": "ed5079f2aa8d9c85938f86440195ecdf90c4ee3afebb96b778375aad7cccac25"
+  },
+  "counting_note": "25 official prepackaged aliases plus native scene registrations; aliases share native tasks. Not a count of independent benchmark tasks.",
+  "tasks": [
+    {
+      "id": "google_robot_pick_coke_can",
+      "name": "google robot pick coke can",
+      "native_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "google_robot_pick_horizontal_coke_can",
+      "name": "google robot pick horizontal coke can",
+      "native_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {
+        "lr_switch": true
+      },
+      "prepackaged_config": true,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "google_robot_pick_vertical_coke_can",
+      "name": "google robot pick vertical coke can",
+      "native_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {
+        "laid_vertically": true
+      },
+      "prepackaged_config": true,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "google_robot_pick_standing_coke_can",
+      "name": "google robot pick standing coke can",
+      "native_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {
+        "upright": true
+      },
+      "prepackaged_config": true,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "google_robot_pick_object",
+      "name": "google robot pick object",
+      "native_id": "GraspSingleRandomObjectInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "google_robot_move_near_v0",
+      "name": "google robot move near v0",
+      "native_id": "MoveNearGoogleBakedTexInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/move_near_in_scene.py"
+    },
+    {
+      "id": "google_robot_move_near_v1",
+      "name": "google robot move near v1",
+      "native_id": "MoveNearGoogleBakedTexInScene-v1",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/move_near_in_scene.py"
+    },
+    {
+      "id": "google_robot_move_near",
+      "name": "google robot move near",
+      "native_id": "MoveNearGoogleBakedTexInScene-v1",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/move_near_in_scene.py"
+    },
+    {
+      "id": "google_robot_open_drawer",
+      "name": "google robot open drawer",
+      "native_id": "OpenDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_open_top_drawer",
+      "name": "google robot open top drawer",
+      "native_id": "OpenTopDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_open_middle_drawer",
+      "name": "google robot open middle drawer",
+      "native_id": "OpenMiddleDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_open_bottom_drawer",
+      "name": "google robot open bottom drawer",
+      "native_id": "OpenBottomDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_close_drawer",
+      "name": "google robot close drawer",
+      "native_id": "CloseDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_close_top_drawer",
+      "name": "google robot close top drawer",
+      "native_id": "CloseTopDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_close_middle_drawer",
+      "name": "google robot close middle drawer",
+      "native_id": "CloseMiddleDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_close_bottom_drawer",
+      "name": "google robot close bottom drawer",
+      "native_id": "CloseBottomDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_place_in_closed_drawer",
+      "name": "google robot place in closed drawer",
+      "native_id": "PlaceIntoClosedDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_place_in_closed_top_drawer",
+      "name": "google robot place in closed top drawer",
+      "native_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_place_in_closed_middle_drawer",
+      "name": "google robot place in closed middle drawer",
+      "native_id": "PlaceIntoClosedMiddleDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_place_in_closed_bottom_drawer",
+      "name": "google robot place in closed bottom drawer",
+      "native_id": "PlaceIntoClosedBottomDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "google_robot_place_apple_in_closed_top_drawer",
+      "name": "google robot place apple in closed top drawer",
+      "native_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "suite": "visual_matching_google_robot",
+      "env_kwargs": {
+        "model_ids": "baked_apple_v2"
+      },
+      "prepackaged_config": true,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "widowx_spoon_on_towel",
+      "name": "widowx spoon on towel",
+      "native_id": "PutSpoonOnTableClothInScene-v0",
+      "suite": "visual_matching_widowx",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 60,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    },
+    {
+      "id": "widowx_carrot_on_plate",
+      "name": "widowx carrot on plate",
+      "native_id": "PutCarrotOnPlateInScene-v0",
+      "suite": "visual_matching_widowx",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 60,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    },
+    {
+      "id": "widowx_stack_cube",
+      "name": "widowx stack cube",
+      "native_id": "StackGreenCubeOnYellowCubeBakedTexInScene-v0",
+      "suite": "visual_matching_widowx",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 60,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    },
+    {
+      "id": "widowx_put_eggplant_in_basket",
+      "name": "widowx put eggplant in basket",
+      "native_id": "PutEggplantInBasketScene-v0",
+      "suite": "visual_matching_widowx",
+      "env_kwargs": {},
+      "prepackaged_config": true,
+      "max_episode_steps": 120,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    },
+    {
+      "id": "GraspSingleCustomInScene-v0",
+      "name": "GraspSingleCustomInScene-v0",
+      "native_id": "GraspSingleCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleCustomOrientationInScene-v0",
+      "name": "GraspSingleCustomOrientationInScene-v0",
+      "native_id": "GraspSingleCustomOrientationInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleRandomObjectInScene-v0",
+      "name": "GraspSingleRandomObjectInScene-v0",
+      "native_id": "GraspSingleRandomObjectInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleCokeCanInScene-v0",
+      "name": "GraspSingleCokeCanInScene-v0",
+      "native_id": "GraspSingleCokeCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpenedCokeCanInScene-v0",
+      "name": "GraspSingleOpenedCokeCanInScene-v0",
+      "native_id": "GraspSingleOpenedCokeCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleAltDensityOpenedCokeCanInScene-v0",
+      "name": "GraspSingleAltDensityOpenedCokeCanInScene-v0",
+      "native_id": "GraspSingleAltDensityOpenedCokeCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleDummy-v0",
+      "name": "GraspSingleDummy-v0",
+      "native_id": "GraspSingleDummy-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpenedCokeCanAltGoogleCameraInScene-v0",
+      "name": "GraspSingleOpenedCokeCanAltGoogleCameraInScene-v0",
+      "native_id": "GraspSingleOpenedCokeCanAltGoogleCameraInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpenedCokeCanAltGoogleCamera2InScene-v0",
+      "name": "GraspSingleOpenedCokeCanAltGoogleCamera2InScene-v0",
+      "native_id": "GraspSingleOpenedCokeCanAltGoogleCamera2InScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpenedCokeCanDistractorInScene-v0",
+      "name": "GraspSingleOpenedCokeCanDistractorInScene-v0",
+      "native_id": "GraspSingleOpenedCokeCanDistractorInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSinglePepsiCanInScene-v0",
+      "name": "GraspSinglePepsiCanInScene-v0",
+      "native_id": "GraspSinglePepsiCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpenedPepsiCanInScene-v0",
+      "name": "GraspSingleOpenedPepsiCanInScene-v0",
+      "native_id": "GraspSingleOpenedPepsiCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingle7upCanInScene-v0",
+      "name": "GraspSingle7upCanInScene-v0",
+      "native_id": "GraspSingle7upCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpened7upCanInScene-v0",
+      "name": "GraspSingleOpened7upCanInScene-v0",
+      "native_id": "GraspSingleOpened7upCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleSpriteCanInScene-v0",
+      "name": "GraspSingleSpriteCanInScene-v0",
+      "native_id": "GraspSingleSpriteCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpenedSpriteCanInScene-v0",
+      "name": "GraspSingleOpenedSpriteCanInScene-v0",
+      "native_id": "GraspSingleOpenedSpriteCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleFantaCanInScene-v0",
+      "name": "GraspSingleFantaCanInScene-v0",
+      "native_id": "GraspSingleFantaCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpenedFantaCanInScene-v0",
+      "name": "GraspSingleOpenedFantaCanInScene-v0",
+      "native_id": "GraspSingleOpenedFantaCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleRedBullCanInScene-v0",
+      "name": "GraspSingleRedBullCanInScene-v0",
+      "native_id": "GraspSingleRedBullCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOpenedRedBullCanInScene-v0",
+      "name": "GraspSingleOpenedRedBullCanInScene-v0",
+      "native_id": "GraspSingleOpenedRedBullCanInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleBluePlasticBottleInScene-v0",
+      "name": "GraspSingleBluePlasticBottleInScene-v0",
+      "native_id": "GraspSingleBluePlasticBottleInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleAppleInScene-v0",
+      "name": "GraspSingleAppleInScene-v0",
+      "native_id": "GraspSingleAppleInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleOrangeInScene-v0",
+      "name": "GraspSingleOrangeInScene-v0",
+      "native_id": "GraspSingleOrangeInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleSpongeInScene-v0",
+      "name": "GraspSingleSpongeInScene-v0",
+      "native_id": "GraspSingleSpongeInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "GraspSingleBridgeSpoonInScene-v0",
+      "name": "GraspSingleBridgeSpoonInScene-v0",
+      "native_id": "GraspSingleBridgeSpoonInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/grasp_single_in_scene.py"
+    },
+    {
+      "id": "MoveNearGoogleInScene-v0",
+      "name": "MoveNearGoogleInScene-v0",
+      "native_id": "MoveNearGoogleInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/move_near_in_scene.py"
+    },
+    {
+      "id": "MoveNearGoogleBakedTexInScene-v0",
+      "name": "MoveNearGoogleBakedTexInScene-v0",
+      "native_id": "MoveNearGoogleBakedTexInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/move_near_in_scene.py"
+    },
+    {
+      "id": "MoveNearGoogleBakedTexInScene-v1",
+      "name": "MoveNearGoogleBakedTexInScene-v1",
+      "native_id": "MoveNearGoogleBakedTexInScene-v1",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/move_near_in_scene.py"
+    },
+    {
+      "id": "MoveNearAltGoogleCameraInScene-v0",
+      "name": "MoveNearAltGoogleCameraInScene-v0",
+      "native_id": "MoveNearAltGoogleCameraInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/move_near_in_scene.py"
+    },
+    {
+      "id": "MoveNearAltGoogleCamera2InScene-v0",
+      "name": "MoveNearAltGoogleCamera2InScene-v0",
+      "native_id": "MoveNearAltGoogleCamera2InScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 80,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/move_near_in_scene.py"
+    },
+    {
+      "id": "OpenDrawerCustomInScene-v0",
+      "name": "OpenDrawerCustomInScene-v0",
+      "native_id": "OpenDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "OpenTopDrawerCustomInScene-v0",
+      "name": "OpenTopDrawerCustomInScene-v0",
+      "native_id": "OpenTopDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "OpenMiddleDrawerCustomInScene-v0",
+      "name": "OpenMiddleDrawerCustomInScene-v0",
+      "native_id": "OpenMiddleDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "OpenBottomDrawerCustomInScene-v0",
+      "name": "OpenBottomDrawerCustomInScene-v0",
+      "native_id": "OpenBottomDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "CloseDrawerCustomInScene-v0",
+      "name": "CloseDrawerCustomInScene-v0",
+      "native_id": "CloseDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "CloseTopDrawerCustomInScene-v0",
+      "name": "CloseTopDrawerCustomInScene-v0",
+      "native_id": "CloseTopDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "CloseMiddleDrawerCustomInScene-v0",
+      "name": "CloseMiddleDrawerCustomInScene-v0",
+      "native_id": "CloseMiddleDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "CloseBottomDrawerCustomInScene-v0",
+      "name": "CloseBottomDrawerCustomInScene-v0",
+      "native_id": "CloseBottomDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 113,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/open_drawer_in_scene.py"
+    },
+    {
+      "id": "PlaceIntoClosedDrawerCustomInScene-v0",
+      "name": "PlaceIntoClosedDrawerCustomInScene-v0",
+      "native_id": "PlaceIntoClosedDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "name": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "native_id": "PlaceIntoClosedTopDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "PlaceIntoClosedMiddleDrawerCustomInScene-v0",
+      "name": "PlaceIntoClosedMiddleDrawerCustomInScene-v0",
+      "native_id": "PlaceIntoClosedMiddleDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "PlaceIntoClosedBottomDrawerCustomInScene-v0",
+      "name": "PlaceIntoClosedBottomDrawerCustomInScene-v0",
+      "native_id": "PlaceIntoClosedBottomDrawerCustomInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 200,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/place_in_closed_drawer_in_scene.py"
+    },
+    {
+      "id": "PutSpoonOnTableClothInScene-v0",
+      "name": "PutSpoonOnTableClothInScene-v0",
+      "native_id": "PutSpoonOnTableClothInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 60,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    },
+    {
+      "id": "PutCarrotOnPlateInScene-v0",
+      "name": "PutCarrotOnPlateInScene-v0",
+      "native_id": "PutCarrotOnPlateInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 60,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    },
+    {
+      "id": "StackGreenCubeOnYellowCubeInScene-v0",
+      "name": "StackGreenCubeOnYellowCubeInScene-v0",
+      "native_id": "StackGreenCubeOnYellowCubeInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 60,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    },
+    {
+      "id": "StackGreenCubeOnYellowCubeBakedTexInScene-v0",
+      "name": "StackGreenCubeOnYellowCubeBakedTexInScene-v0",
+      "native_id": "StackGreenCubeOnYellowCubeBakedTexInScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 60,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    },
+    {
+      "id": "PutEggplantInBasketScene-v0",
+      "name": "PutEggplantInBasketScene-v0",
+      "native_id": "PutEggplantInBasketScene-v0",
+      "suite": "native_scene_variants",
+      "env_kwargs": {},
+      "prepackaged_config": false,
+      "max_episode_steps": 120,
+      "source_file": "ManiSkill2_real2sim/mani_skill2_real2sim/envs/custom_scenes/put_on_in_scene.py"
+    }
+  ]
+}

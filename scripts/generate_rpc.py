@@ -17,7 +17,7 @@ source = ROOT / "embodied_platform_v0_6_1/contracts"
 output = ROOT / "local_platform/rpc"
 subprocess.run([sys.executable, "-m", "grpc_tools.protoc", "-I", str(source),
     "--python_out=" + str(output), "--grpc_python_out=" + str(output),
-    str(source / "policy.proto"), str(source / "simulation.proto")], check=True)
-for name in ("policy", "simulation"):
+    *[str(source / f"{name}.proto") for name in ("policy", "policy_v2", "simulation")]], check=True)
+for name in ("policy", "policy_v2", "simulation"):
     path = output / f"{name}_pb2_grpc.py"
     path.write_text(path.read_text().replace(f"import {name}_pb2 as", f"from . import {name}_pb2 as"))

@@ -26,8 +26,11 @@ def runtime_identity(key):
         raise ValueError("策略环境尚未完成 numpy / grpcio / protobuf 安装")
     files = [ROOT / "local_platform" / name for name in (
         "policy_runtime.py", "policy_client.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
+        "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py",
         "vla/policy.py", "vla/artifacts.py", "vla/profile.py", "vla/catalog.py", "vla/validate.py",
         "vla/" + MODELS[key]["module"] + ".py")]
+    files.extend(sorted((ROOT / "local_platform/integration").rglob("*.py")))
+    files.append(ROOT / "embodied_platform_v0_6_1/contracts/policy_v2.proto")
     spec_dir = ROOT / "runtime-specs" / MODELS[key]["runtime"]
     files.extend(path for path in (spec_dir / "source.json", spec_dir / "checkpoint.json",
                                   spec_dir / "upstream-model-metadata.json") if path.is_file())

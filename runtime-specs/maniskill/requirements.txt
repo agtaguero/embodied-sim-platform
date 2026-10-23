@@ -1,6 +1,9 @@
 # Tested on Linux x86_64, CPython 3.12.14.
 # CPU torch is installed from the official PyTorch index before this file.
 # Actual PickCube-v1 and PushCube-v1 reset/step verification: 2026-10-22.
+# Policy RPC transport only; no algorithm/model packages.
+grpcio==1.62.3
+protobuf==4.25.8
 absl-py==2.5.1
 anyio==4.15.1
 arm-pytorch-utilities==0.5.0

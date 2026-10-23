@@ -1,4 +1,4 @@
-"""Native LIBERO-10 smoke tests, pinned source and fixed reference initial states.
+"""Native LIBERO suite smoke tests, pinned source and reference initial states.
 
 Control-plane imports are deliberately standard-library only. The upstream
 reference evaluator uses five zero-action settling steps after set_init_state:
@@ -21,19 +21,89 @@ SOURCE_REVISION = "8f1084e3132a39270c3a13ebe37270a43ece2a01"
 SOURCE_REPOSITORY = "https://github.com/Lifelong-Robot-Learning/LIBERO.git"
 WARMUP_STEPS = 5
 CONTROL_FREQUENCY = 20
-TASK_IDS = (
-    "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
-    "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket",
-    "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it",
-    "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it",
-    "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate",
-    "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy",
-    "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
-    "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket",
-    "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove",
-    "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it",
-)
-TASKS = [(name, f"{index + 1:02d} · {name.replace('_', ' ')}") for index, name in enumerate(TASK_IDS)]
+SUITE_COUNTS = {"libero_10": 10, "libero_spatial": 10, "libero_object": 10,
+                "libero_goal": 10, "libero_90": 90}
+
+
+def _load_tasks():
+    """Load the committed task snapshot without importing the native runtime."""
+    manifest = json.loads((ROOT / "runtime-specs/libero/tasks.json").read_text())
+    if (manifest.get("benchmark_id") != "libero"
+            or manifest.get("source", {}).get("repository") != SOURCE_REPOSITORY
+            or manifest.get("source", {}).get("revision") != SOURCE_REVISION):
+        raise RuntimeError("LIBERO task catalog differs from the pinned source")
+    entries = manifest["tasks"]
+    seen = set()
+    for entry in entries:
+        suite, native_id = entry["suite"], entry["native_id"]
+        expected_id = native_id if suite == "libero_10" else f"{suite}/{native_id}"
+        if (suite not in SUITE_COUNTS or entry["id"] != expected_id or entry["id"] in seen
+                or not native_id or "/" in native_id or "\\" in native_id
+                or entry["task_order_index"] != 0 or entry["reference_initial_state_count"] != 50
+                or entry["bddl_file"] != f"bddl_files/{suite}/{native_id}.bddl"
+                or entry["init_state_file"] != f"init_files/{suite}/{native_id}.pruned_init"):
+            raise RuntimeError("Malformed or duplicate LIBERO task catalog entry")
+        seen.add(entry["id"])
+    for suite, count in SUITE_COUNTS.items():
+        selected = [entry for entry in entries if entry["suite"] == suite]
+        if len(selected) != count or [entry["native_index"] for entry in selected] != list(range(count)):
+            raise RuntimeError(f"LIBERO task catalog is incomplete or reordered: {suite}")
+    return tuple(entries)
+
+
+TASK_ENTRIES = _load_tasks()
+SUITE_TASK_IDS = {suite: tuple(entry["native_id"] for entry in TASK_ENTRIES if entry["suite"] == suite)
+                  for suite in SUITE_COUNTS}
+# The original constant remains LIBERO-10-only: existing validated VLA protocols
+# depend on it and must not silently acquire permission to evaluate other suites.
+TASK_IDS = SUITE_TASK_IDS["libero_10"]
+TASKS = [(entry["id"], entry["name"]) for entry in TASK_ENTRIES]
+_TASK_BY_ID = {entry["id"]: entry for entry in TASK_ENTRIES}
+
+
+def resolve_task(task_id):
+    """Return a copy of a registered task; only LIBERO-10 retains raw IDs."""
+    if not isinstance(task_id, str) or task_id not in _TASK_BY_ID:
+        raise ValueError("Unknown registered LIBERO task")
+    return dict(_TASK_BY_ID[task_id])
+
+
+def native_task(benchmark, entry):
+    """Select the suite and reject native catalog/asset identity drift."""
+    factory = benchmark.get_benchmark_dict().get(entry["suite"])
+    if factory is None:
+        raise RuntimeError(f"Native LIBERO suite is missing: {entry['suite']}")
+    suite = factory(task_order_index=entry["task_order_index"])
+    if tuple(suite.get_task_names()) != SUITE_TASK_IDS[entry["suite"]]:
+        raise RuntimeError("Native LIBERO task order differs from the frozen catalog")
+    index = entry["native_index"]
+    task = suite.get_task(index)
+    if (task.name != entry["native_id"] or task.problem_folder != entry["suite"]
+            or task.bddl_file != f"{entry['native_id']}.bddl"
+            or task.init_states_file != f"{entry['native_id']}.pruned_init"
+            or not task.language.strip()):
+        raise RuntimeError("Native LIBERO task identity or language instruction is invalid")
+    return suite, index, task
+
+
+def task_files(identity, suite, task_index, entry):
+    package = Path(identity["source_path"]) / "libero/libero"
+    bddl_file = package / entry["bddl_file"]
+    init_file = package / entry["init_state_file"]
+    if (Path(suite.get_task_bddl_file_path(task_index)).resolve() != bddl_file.resolve()
+            or _sha256(bddl_file) != entry["bddl_sha256"]
+            or _sha256(init_file) != entry["init_state_sha256"]):
+        raise RuntimeError("Native LIBERO task assets differ from the frozen catalog")
+    return bddl_file, init_file
+
+
+def reference_states(suite, task_index, entry):
+    # This upstream loader uses pickle. Call only after source_identity verifies
+    # the pinned source and complete initial-state tree, and task_files its file.
+    states = suite.get_task_init_states(task_index)
+    if len(states) != entry["reference_initial_state_count"]:
+        raise RuntimeError("Native LIBERO reference state count differs from the frozen catalog")
+    return states
 
 
 def _sha256(path):
@@ -108,18 +178,19 @@ def _configure_source(output_dir, source_path):
 def run(spec, emit, record, *, media=None, output_dir, source_path=None):
     """Return episodes, trajectory, installed versions and native provenance.
 
-    ``task`` is an exact upstream task.name. ``init_state_index`` defaults to 0
+    ``task`` is a registered ID resolved to its suite. ``init_state_index`` defaults to 0
     and remains fixed for every episode; ``seed + episode`` changes the policy
     RNG and reset RNG only. This runner provides random/zero environment checks,
     not a learned-policy LIBERO score or a full reference evaluation sweep.
     """
-    if spec["task"] not in TASK_IDS or spec["backend"] != "mujoco":
-        raise ValueError("Expected a registered native LIBERO-10 task and MuJoCo backend")
+    entry = resolve_task(spec["task"])
+    if spec["backend"] != "mujoco":
+        raise ValueError("Expected a registered native LIBERO task and MuJoCo backend")
     if spec["policy"] not in {"random", "zero"}:
         raise ValueError("LIBERO smoke checks support only random and zero actions")
     init_index = spec.get("init_state_index", 0)
-    if isinstance(init_index, bool) or not isinstance(init_index, int) or init_index < 0:
-        raise ValueError("init_state_index must be a nonnegative integer")
+    if type(init_index) is not int or not 0 <= init_index < entry["reference_initial_state_count"]:
+        raise ValueError("init_state_index must select an official reference state (0–49)")
     identity = source_identity(source_path)
     output_dir = Path(output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -134,18 +205,9 @@ def run(spec, emit, record, *, media=None, output_dir, source_path=None):
         raise RuntimeError("Imported LIBERO package does not match the verified source checkout")
     if Path(native_libero.config_file).resolve() != config_file:
         raise RuntimeError("LIBERO was imported before the isolated run configuration was installed")
-    suite = benchmark.get_benchmark_dict()["libero_10"](task_order_index=0)
-    if tuple(suite.get_task_names()) != TASK_IDS:
-        raise RuntimeError("Native LIBERO-10 task order does not match the frozen task catalog")
-    task_index = TASK_IDS.index(spec["task"])
-    task = suite.get_task(task_index)
-    bddl_file = Path(suite.get_task_bddl_file_path(task_index))
-    init_file = Path(identity["source_path"]) / "libero/libero/init_files" / task.problem_folder / task.init_states_file
-    # This native loader reads trusted upstream pickle state only after checking
-    # the pinned Git source and all reference initialization file hashes above.
-    init_states = suite.get_task_init_states(task_index)
-    if init_index >= len(init_states):
-        raise ValueError(f"init_state_index={init_index} exceeds the {len(init_states)} reference states")
+    suite, task_index, task = native_task(benchmark, entry)
+    bddl_file, init_file = task_files(identity, suite, task_index, entry)
+    init_states = reference_states(suite, task_index, entry)
     initial_state = np.asarray(init_states[init_index], dtype=np.float64)
     if initial_state.ndim != 1 or not np.isfinite(initial_state).all():
         raise RuntimeError("Native LIBERO reference state is malformed or non-finite")
@@ -172,7 +234,7 @@ def run(spec, emit, record, *, media=None, output_dir, source_path=None):
         low, high = np.asarray(low), np.asarray(high)
         if low.shape != (7,) or high.shape != (7,):
             raise RuntimeError("Unexpected native Panda OSC_POSE action dimensions")
-        emit("log", level="info", message=f"Native LIBERO-10 task {task_index}: {task.language}; fixed reference init {init_index}; five settling steps excluded from policy metrics")
+        emit("log", level="info", message=f"Native {entry['suite']} task {task_index}: {task.language}; fixed reference init {init_index}; five settling steps excluded from policy metrics")
         for episode in range(spec["episodes"]):
             seed = spec["seed"] + episode
             random.seed(seed)
@@ -230,7 +292,8 @@ def run(spec, emit, record, *, media=None, output_dir, source_path=None):
         env.close()
     versions = {name: importlib.metadata.version(name) for name in
                 ("libero", "robosuite", "mujoco", "numpy", "torch", "bddl", "gym")}
-    details = {"suite": "libero_10", "task_order_index": 0, "native_task_index": task_index,
+    details = {"suite": entry["suite"], "registered_task_id": entry["id"],
+        "task_order_index": entry["task_order_index"], "native_task_index": task_index,
         "native_task_name": task.name, "language_instruction": task.language,
         "init_state_index": init_index, "reference_initial_state_count": len(init_states),
         "reference_state_sha256": reference_state_hash, "source": identity,

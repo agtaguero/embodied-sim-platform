@@ -11,9 +11,8 @@ from local_platform.server import create_app
 def test_validated_weight_export_rejects_changed_files_and_unlisted_paths(tmp_path):
     weights = save({"W": np.zeros((1, 4), dtype=np.float32), "b": np.zeros(1, dtype=np.float32)})
     with TestClient(create_app(tmp_path)) as client:
-        response = client.post("/api/models", json={"name": "Export regression", "weights_base64": base64.b64encode(weights).decode()})
-        assert response.status_code == 201
-        model = response.json()
+        # Historical baseline artifacts remain downloadable after creation is retired.
+        model = client.app.state.manager.models.register("Historical export regression", weights)
         assert model["status"] == "READY"
         prefix = f"/api/models/{model['id']}/artifacts/"
         downloaded = client.get(prefix + "weights.safetensors")
@@ -32,7 +31,7 @@ def test_validated_weight_export_rejects_changed_files_and_unlisted_paths(tmp_pa
 
 def test_rejected_model_cannot_export_or_evaluate(tmp_path):
     with TestClient(create_app(tmp_path)) as client:
-        model = client.post("/api/models", json={"name": "Malformed", "weights_base64": base64.b64encode(b"not weights").decode()}).json()
+        model = client.app.state.manager.models.register("Historical malformed", b"not weights")
         assert model["status"] == "REJECTED"
         assert client.get(f"/api/models/{model['id']}/artifacts/weights.safetensors").status_code == 404
         # The registry enforces this before any policy process can load weights.

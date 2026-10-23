@@ -138,8 +138,8 @@ def test_missing_native_frame_is_an_error(tmp_path):
 def test_worker_finalizes_video_before_native_process_exit(tmp_path, ffmpeg):
     spec = tmp_path / "spec.json"
     output = tmp_path / "output"
-    spec.write_text(json.dumps({"benchmark_id": "physics-lab", "task_id": "cube-drop",
-                               "backend_id": "physx", "policy_id": "passive", "episodes": 1,
+    spec.write_text(json.dumps({"benchmark_id": "robocasa", "task_id": "synthetic-task",
+                               "backend_id": "mujoco", "policy_id": "zero", "episodes": 1,
                                "max_steps": 1, "seed": 42, "capture_mode": "video"}))
     program = '''
 import json, os, sys, types
@@ -155,19 +155,18 @@ def close(*, exit_code):
     assert (directory / media["clips"][0]["file"]).is_file()
     assert (directory / "result.json").is_file()
     os._exit(exit_code)
-def run(spec, emit, record, register_shutdown, *, media):
-    register_shutdown(close)
+def run(spec, emit, record, *, media):
     media.start_episode(1)
     media.capture(np.full((48, 64, 3), 100, dtype=np.uint8), step=0, simulation_time=0)
     # Deliberately leave the encoder open: worker owns final shutdown ordering.
     return ([{"episode": 1, "seed": 42, "reward": 0, "steps": 1, "success": True,
               "terminated": False, "truncated": True}], [], {"isaacsim": "6.2.0"}, {})
-runner = types.ModuleType("local_platform.runners.isaac62")
+runner = types.ModuleType("local_platform.runners.robocasa")
 runner.run = run
 sys.modules[runner.__name__] = runner
 sys.argv = ["worker", "--spec", spec, "--output-dir", output]
-worker.main()
-raise AssertionError("Native close unexpectedly returned")
+exit_code = worker.main()
+close(exit_code=exit_code)
 '''
     result = subprocess.run([sys.executable, "-c", program, str(spec), str(output)],
                             cwd=Path(__file__).resolve().parents[1],

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+source_dir="$project_dir/.runtimes/simpler-source"
+runtime_dir="$project_dir/.runtimes/simpler"
+revision="eddb5690749a1e34267807c0f7b5eede323918d7"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
+if [[ ! -d "$source_dir/.git" ]]; then
+  git clone --no-checkout https://github.com/simpler-env/SimplerEnv.git "$source_dir"
+  git -C "$source_dir" checkout --detach "$revision"
+fi
+[[ "$(git -C "$source_dir" rev-parse HEAD)" == "$revision" ]] || { echo 'Simpler source revision mismatch; refusing to overwrite.' >&2; exit 1; }
+git -C "$source_dir" submodule update --init --depth 1
+[[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python "${SIMPLER_PYTHON:-3.10}" "$runtime_dir"
+"$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/runtime-specs/simpler/requirements.txt"
+"$uv_bin" pip install --python "$runtime_dir/bin/python" --no-deps --editable "$source_dir/ManiSkill2_real2sim" --editable "$source_dir"
+cd "$project_dir"
+"$runtime_dir/bin/python" runtime-specs/simpler/generate_catalog.py "$source_dir" "$runtime_dir/tasks.generated.json"
+cmp runtime-specs/simpler/tasks.json "$runtime_dir/tasks.generated.json"
+"$runtime_dir/bin/python" runtime-specs/simpler/generate_protocols.py "$source_dir" "$runtime_dir/protocols.generated.json"
+cmp runtime-specs/simpler/protocol-presets.json "$runtime_dir/protocols.generated.json"
+"$runtime_dir/bin/python" - <<'PY'
+import json, sys
+from local_platform.runners.simpler import runtime_status
+status = runtime_status(sys.executable)
+print(json.dumps(status, indent=2))
+if status['reason']:
+    raise SystemExit(1)
+PY
+echo 'SimplerEnv runtime installed; actual task rollouts must be validated separately.'

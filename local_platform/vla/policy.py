@@ -34,6 +34,16 @@ class VLAPolicy:
         self.native = adapter(locations["checkpoint_dir"], locations["source_path"], device="cuda:0")
         self.prediction_horizon = self.native.prediction_horizon
         self.execution_horizon = self.native.execution_horizon
+        if config.get("integration_plan") is not None:
+            from local_platform.integration import INPUT_PROFILE, validate_binding
+            plan = validate_binding(config["integration_plan"])
+            if plan["model_id"] != self.manifest["id"] or plan["algorithm"] != key:
+                raise ValueError("Integration plan differs from the loaded model")
+            self.io_profile = INPUT_PROFILE
+            # A new observation triggers inference after each target step on
+            # cross-controller bindings. Do not consume an old 20 Hz chunk as
+            # though a variable-duration trajectory were a source control tick.
+            self.execution_horizon = plan["execution_horizon"]
         if not 1 <= self.execution_horizon <= self.prediction_horizon <= 100:
             raise ValueError("Unbounded or invalid model chunk horizons")
 

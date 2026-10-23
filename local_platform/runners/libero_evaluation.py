@@ -19,6 +19,9 @@ def _canonical(value):
 
 
 def _validate_protocol(spec, policy_config):
+    entry = native.resolve_task(spec.get("task"))
+    if entry["suite"] != "libero_10":
+        raise ValueError("Registered VLA checkpoints are validated only for LIBERO-10")
     fixed = policy_config["model_identity"]
     protocol = fixed["protocol"]
     for key in ("episodes", "max_steps", "seed", "init_state_index"):
@@ -74,18 +77,12 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
         raise RuntimeError("Imported LIBERO package differs from the frozen source")
     if Path(native_libero.config_file).resolve() != config_file:
         raise RuntimeError("LIBERO was imported before its isolated run configuration")
-    suite = benchmark.get_benchmark_dict()["libero_10"](task_order_index=0)
-    if tuple(suite.get_task_names()) != native.TASK_IDS:
-        raise RuntimeError("Native LIBERO task order differs from the frozen catalog")
-    task_index = native.TASK_IDS.index(spec["task"])
-    task = suite.get_task(task_index)
-    if task.name != spec["task"] or not task.language.strip():
-        raise RuntimeError("Native task identity or language instruction is invalid")
-    bddl_file = Path(suite.get_task_bddl_file_path(task_index))
-    init_file = Path(identity["source_path"]) / "libero/libero/init_files" / task.problem_folder / task.init_states_file
+    entry = native.resolve_task(spec["task"])
+    suite, task_index, task = native.native_task(benchmark, entry)
+    bddl_file, init_file = native.task_files(identity, suite, task_index, entry)
     # Upstream's loader uses pickle for reference states. source_identity above
     # verifies the complete pinned upstream init_files tree before that loader.
-    initial_states = suite.get_task_init_states(task_index)
+    initial_states = native.reference_states(suite, task_index, entry)
     if len(initial_states) != 50 or max(protocol["initial_state_indices"]) >= len(initial_states):
         raise RuntimeError("Native LIBERO reference state catalog differs from the 50 frozen cases")
     rendering = media is not None and media.enabled

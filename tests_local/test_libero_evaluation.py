@@ -47,7 +47,8 @@ def harness(monkeypatch, tmp_path):
     native_package = ModuleType("libero.libero")
     native_package.__file__ = str(package / "__init__.py")
     native_package.config_file = str(config_file)
-    task = SimpleNamespace(name=runner.native.TASK_IDS[0], language="native instruction", problem_folder="test", init_states_file="states.pt")
+    task = SimpleNamespace(name=runner.native.TASK_IDS[0], language="native instruction", problem_folder="libero_10",
+        bddl_file=runner.native.TASK_IDS[0] + ".bddl", init_states_file=runner.native.TASK_IDS[0] + ".pruned_init")
     suite = SimpleNamespace(get_task_names=lambda: runner.native.TASK_IDS,
         get_task=lambda index: task, get_task_bddl_file_path=lambda index: str(bddl_file),
         get_task_init_states=lambda index: [np.array([i, .5]) for i in range(50)])
@@ -93,6 +94,7 @@ def harness(monkeypatch, tmp_path):
         monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.setattr(runner.native, "source_identity", lambda source_path: {"source_path": str(source), "revision": runner.native.SOURCE_REVISION})
     monkeypatch.setattr(runner.native, "_configure_source", lambda output, source: config_file)
+    monkeypatch.setattr(runner.native, "task_files", lambda *args: (bddl_file, init_file))
     monkeypatch.setattr(runner.importlib.metadata, "version", lambda name: "test-version")
 
     class Client:

@@ -1,7 +1,6 @@
 {
   "repository": "https://github.com/Lifelong-Robot-Learning/LIBERO.git",
   "revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
-  "suite": "libero_10",
   "task_order_index": 0,
   "reference_warmup_control_steps": 5,
   "reference_warmup_source": "libero/lifelong/metric.py:119-122",
@@ -24,5 +23,12 @@
     "files": 250,
     "bytes": 12612134,
     "algorithm": "sha256(sorted relative_path + NUL + file_sha256_hex + LF)"
-  }
+  },
+  "suites": [
+    "libero_spatial",
+    "libero_object",
+    "libero_goal",
+    "libero_90",
+    "libero_10"
+  ]
 }

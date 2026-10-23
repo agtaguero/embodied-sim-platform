@@ -4,13 +4,13 @@ import type { LucideIcon } from 'lucide-react'
 import { api } from './api'
 import RunMedia from './RunMedia'
 import ModelCenter from './ModelCenter'
-import type { Benchmark, CaptureMode, CreateRun, LogLine, Overview, Run, RunResult, Settings, SystemInfo } from './api'
+import type { Batch, Benchmark, BenchmarkTask, CaptureMode, CreateBatch, CreateRun, LogLine, NativeOptions, Overview, Run, RunResult, Settings, SystemInfo } from './api'
 
 type Tab = 'overview' | 'benchmarks' | 'models' | 'runs' | 'system'
 const tabs: {id: Tab; name: string; icon: LucideIcon; subtitle: string}[] = [
   {id: 'overview', name: '总览', icon: LayoutDashboard, subtitle: '工作台'},
   {id: 'benchmarks', name: 'Benchmark', icon: Layers3, subtitle: '基准目录'},
-  {id: 'models', name: '模型与训练', icon: BrainCircuit, subtitle: '真实模型链路'},
+  {id: 'models', name: '模型评测', icon: BrainCircuit, subtitle: 'VLA 多基准评测'},
   {id: 'runs', name: '运行记录', icon: Activity, subtitle: '实验与结果'},
   {id: 'system', name: '本机环境', icon: Cpu, subtitle: '运行时配置'},
 ]
@@ -18,7 +18,7 @@ const statusLabels: Record<Run['status'], string> = {queued: '排队中', runnin
 const formatTime = (value?: string) => value && Number.isFinite(new Date(value).getTime()) ? new Date(value).toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}) : '—'
 const number = (value?: number, digits = 1) => typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: digits}) : '—'
 const isModelEvaluation = (run: Run) => run.purpose === 'model_evaluation' || run.result?.validation_kind === 'model_evaluation'
-const isActive = (run: Run) => run.status === 'running' || run.status === 'queued'
+const isActive = (run: Pick<Run, 'status'>) => run.status === 'running' || run.status === 'queued'
 
 function Status({status}: {status: Run['status']}) { return <span className={`badge status-${status}`}><span className="status-dot" />{statusLabels[status] || status}</span> }
 function Empty({icon: Icon = Box, title, text}: {icon?: LucideIcon; title: string; text: string}) { return <div className="empty-state"><span className="empty-icon"><Icon size={25}/></span><strong>{title}</strong><p>{text}</p></div> }
@@ -39,6 +39,7 @@ export default function App() {
   const [runFilter, setRunFilter] = useState('all')
   const [refreshing, setRefreshing] = useState(false)
   const [modelsRefreshToken, setModelsRefreshToken] = useState(0)
+  const [batchesRefreshToken, setBatchesRefreshToken] = useState(0)
   const detailRef = useRef<HTMLElement>(null)
   const benchmarks = overview?.benchmarks || []
   const runs = overview?.runs || []
@@ -51,7 +52,7 @@ export default function App() {
   }, [])
   useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 5000); return () => window.clearInterval(timer) }, [refresh])
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(null), 6500); return () => window.clearTimeout(timer) }, [notice])
-  useEffect(() => { if (benchmarks.length && !benchmarks.some(b => b.id === selectedBenchmark)) setSelectedBenchmark((benchmarks.find(b => b.backends.some(x => x.available)) || benchmarks[0]).id) }, [benchmarks, selectedBenchmark])
+  useEffect(() => { if (benchmarks.length && !benchmarks.some(b => b.id === selectedBenchmark)) setSelectedBenchmark((benchmarks.find(b => b.backends.some(x => x.available) && b.tasks.some(task => task.available !== false)) || benchmarks[0]).id) }, [benchmarks, selectedBenchmark])
   const selectedId = selectedRun?.id
   useEffect(() => {
     if (!selectedId) return
@@ -73,13 +74,15 @@ export default function App() {
 
   const navigate = (next: Tab) => { setTab(next); setMobileNav(false); setSearch('') }
   const selectRun = (run: Run) => { setSelectedRun(run); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80) }
-  const manualRefresh = async () => { setModelsRefreshToken(value => value + 1); setRefreshing(true); await refresh(); setRefreshing(false) }
-  const createFromBenchmark = (b: Benchmark) => { setSelectedBenchmark(b.id); navigate(b.backends.some(x => x.available) ? 'overview' : 'system'); if (b.backends.some(x => x.available)) window.setTimeout(() => document.getElementById('create-run')?.scrollIntoView({behavior: 'smooth', block: 'center'}), 80) }
+  const manualRefresh = async () => { setModelsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); setRefreshing(true); await refresh(); setRefreshing(false) }
+  const createFromBenchmark = (b: Benchmark) => { setSelectedBenchmark(b.id); navigate('overview'); window.setTimeout(() => document.getElementById('create-run')?.scrollIntoView({behavior: 'smooth', block: 'center'}), 80) }
+  const onBatchCreated = async (batch: Batch) => { setBatchesRefreshToken(value => value + 1); navigate('runs'); await refresh(); showNotice(`已提交整套环境检查：${batch.planned_tasks} 个任务`) }
   const onCreated = async (run: Run) => { setSelectedRun(run); if (isModelEvaluation(run)) navigate('runs'); await refresh(); showNotice(isModelEvaluation(run) ? '固定协议模型评测已提交，可查看真实画面与结果' : '运行已提交，可在下方查看实时日志'); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80) }
   const cancel = async (run: Run) => { try { await api(`/runs/${run.id}/cancel`, {method: 'POST'}); await refresh(); const updated = await api<Run>(`/runs/${run.id}`); setSelectedRun(updated); showNotice('已请求停止运行') } catch (error) { showNotice(error instanceof Error ? error.message : '停止失败', true) } }
-  const available = benchmarks.filter(b => b.backends.some(x => x.available)).length
-  const active = runs.filter(isActive).length
-  const completed = runs.filter(r => r.status === 'succeeded').length
+  const available = benchmarks.filter(b => b.backends.some(x => x.available) && b.tasks.some(task => task.available !== false)).length
+  const active = overview?.summary?.active_runs ?? runs.filter(isActive).length
+  const completed = overview?.summary?.completed_runs ?? runs.filter(r => r.status === 'succeeded').length
+  const totalRuns = overview?.summary?.total_runs ?? runs.length
   const filteredBenchmarks = benchmarks.filter(b => `${b.name} ${b.description} ${b.tags?.join(' ')}`.toLowerCase().includes(search.toLowerCase()))
   const filteredRuns = runs.filter(r => (runFilter === 'all' || r.status === runFilter) && `${r.id} ${r.benchmark_id} ${r.task_id}`.toLowerCase().includes(search.toLowerCase()))
 
@@ -91,13 +94,13 @@ export default function App() {
       <div className="nav-caption">WORKSPACE</div>
       <nav aria-label="主导航">{tabs.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? 'active' : ''}`} onClick={() => navigate(item.id)} aria-current={tab === item.id ? 'page' : undefined}><item.icon size={19}/><span>{item.name}</span>{item.id === 'runs' && active > 0 ? <span className="nav-count">{active}</span> : tab === item.id && <span className="nav-active-dot"/>}</button>)}</nav>
       <div className="sidebar-lab"><FlaskConical size={21}/><strong>让每次实验可追溯</strong><p>固定任务、后端与随机种子，<br/>保留真实运行过程与结果。</p><span>LOCAL EXECUTION <ArrowUpRight size={12}/></span></div>
-      <div className="sidebar-footer"><span className={`connection-dot ${connectionError ? 'offline' : ''}`}/><span>{connectionError ? '本地服务连接异常' : loading ? '正在连接本地服务' : '本地执行服务已连接'}</span><small>v0.10.0-dev</small></div>
+      <div className="sidebar-footer"><span className={`connection-dot ${connectionError ? 'offline' : ''}`}/><span>{connectionError ? '本地服务连接异常' : loading ? '正在连接本地服务' : '本地执行服务已连接'}</span><small>v0.11.0-dev</small></div>
     </aside>
 
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="打开导航" onClick={() => setMobileNav(true)}><Menu size={21}/></button><span>工作空间</span><ChevronRight size={14}/><strong>{tabs.find(t => t.id === tab)?.name}</strong></div><div className="topbar-right"><span className="local-badge"><span/> 本机运行</span><span className="topbar-divider"/><span className="user-avatar">L</span></div></header>
       <main>
-        <div className="page-heading"><div><div className="eyebrow">SIMULATION WORKSPACE</div><h1>{tab === 'overview' ? '仿真实验，从这里开始' : tab === 'benchmarks' ? 'Benchmark 目录' : tab === 'models' ? '模型与训练' : tab === 'runs' ? '运行记录' : '本机运行环境'}</h1><p>{tab === 'overview' ? '选择环境，发起验证，让每一次运行都有迹可循。' : tab === 'benchmarks' ? '发现可运行的任务，了解每个 Benchmark 的引擎与环境要求。' : tab === 'models' ? '安装公开 VLA 或训练控制基线，验证权重，并在固定用例上评估表现。' : tab === 'runs' ? '查看环境检查与模型评测的进度、录像和真实结果。' : '检查硬件能力，并配置独立的 Python 环境与 Benchmark 源码。'}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
+        <div className="page-heading"><div><div className="eyebrow">SIMULATION WORKSPACE</div><h1>{tab === 'overview' ? '仿真实验，从这里开始' : tab === 'benchmarks' ? 'Benchmark 目录' : tab === 'models' ? '模型评测' : tab === 'runs' ? '运行记录' : '本机运行环境'}</h1><p>{tab === 'overview' ? '选择环境，发起验证，让每一次运行都有迹可循。' : tab === 'benchmarks' ? '发现可运行的任务，了解每个 Benchmark 的引擎与环境要求。' : tab === 'models' ? '复用本地 VLA 权重，选择 Benchmark 与任务，通过自动适配完成真实闭环评测。' : tab === 'runs' ? '查看环境检查与模型评测的进度、录像和真实结果。' : '检查硬件能力，并配置独立的 Python 环境与 Benchmark 源码。'}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
 
         {connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
         <div className="notice-banner"><ShieldCheck size={17}/><span><strong>两类运行证据</strong><span className="banner-separator">·</span>环境检查验证引擎链路；模型评测使用固定检查点与案例协议。</span><span className="banner-tag">TRACEABLE RUNS</span></div>
@@ -106,19 +109,20 @@ export default function App() {
           {(tab === 'overview' || tab === 'system') && <div className="metrics-grid">
             <Metric icon={Layers3} label="可运行 Benchmark" value={available} suffix={`/ ${benchmarks.length}`} note="已通过本机依赖检测" color="purple"/>
             <Metric icon={Activity} label="正在执行" value={active} suffix="个运行" note={active ? '运行日志持续更新中' : '执行队列空闲，等待新实验'} color="blue"/>
-            <Metric icon={CheckCircle2} label="已完成运行" value={completed} suffix="次" note={`共记录 ${runs.length} 次检查与评测`} color="green"/>
+            <Metric icon={CheckCircle2} label="已完成运行" value={completed} suffix="次" note={`共记录 ${totalRuns} 次检查与评测`} color="green"/>
             <Metric icon={Cpu} label="本机算力" value={system.cpu_count ?? '—'} suffix="CPU 线程" note={system.gpu_available ? `${system.gpus?.length || 0} 块 GPU 已检测` : '当前未检测到可用 GPU'} color="orange"/>
           </div>}
 
-          {tab === 'overview' && <div className="workbench-grid"><div className="workbench-main"><section className="section-panel benchmark-panel"><div className="section-heading"><div><h2><Layers3 size={18}/>选择 Benchmark</h2><p>同一工作台，连接不同仿真环境</p></div><button className="text-button" onClick={() => navigate('benchmarks')}>查看全部 <ArrowRight size={14}/></button></div><div className="benchmark-grid">{benchmarks.slice(0, 4).map(b => <BenchmarkCard key={b.id} benchmark={b} selected={selectedBenchmark === b.id} onSelect={() => createFromBenchmark(b)}/>)}</div>{!benchmarks.length && <Empty title="暂无 Benchmark" text="服务尚未返回 Benchmark 目录，请检查后端配置。"/>}</section>
+          {tab === 'overview' && <div className="workbench-grid"><div className="workbench-main"><section className="section-panel benchmark-panel"><div className="section-heading"><div><h2><Layers3 size={18}/>选择 Benchmark</h2><p>同一工作台，连接不同仿真环境</p></div><button className="text-button" onClick={() => navigate('benchmarks')}>查看全部 <ArrowRight size={14}/></button></div><div className="benchmark-grid">{benchmarks.map(b => <BenchmarkCard key={b.id} benchmark={b} selected={selectedBenchmark === b.id} onSelect={() => createFromBenchmark(b)}/>)}</div>{!benchmarks.length && <Empty title="暂无 Benchmark" text="服务尚未返回 Benchmark 目录，请检查后端配置。"/>}</section>
             <section className="section-panel recent-panel"><div className="section-heading"><div><h2><Clock3 size={18}/>最近运行</h2><p>真实进度与结果，自动同步</p></div><button className="text-button" onClick={() => navigate('runs')}>全部记录 <ArrowRight size={14}/></button></div><RunTable runs={runs.slice(0, 5)} benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun}/></section>
-          </div><CreateRunPanel benchmarks={benchmarks} selected={selectedBenchmark} setSelected={setSelectedBenchmark} onCreated={onCreated} showNotice={showNotice} disabled={!!connectionError}/></div>}
+          </div><CreateRunPanel benchmarks={benchmarks} selected={selectedBenchmark} setSelected={setSelectedBenchmark} onCreated={onCreated} onBatchCreated={onBatchCreated} showNotice={showNotice} disabled={!!connectionError}/></div>}
 
           {tab === 'benchmarks' && <section className="section-panel directory-panel"><div className="section-heading"><div><h2>已注册 Benchmark <span className="count-badge">{benchmarks.length}</span></h2><p>仅已具备本地依赖的后端可提交运行</p></div><SearchInput value={search} onChange={setSearch} placeholder="搜索 Benchmark…"/></div><div className="benchmark-grid directory-grid">{filteredBenchmarks.map(b => <BenchmarkCard key={b.id} benchmark={b} onSelect={() => createFromBenchmark(b)}/>)}</div>{!filteredBenchmarks.length && <Empty icon={Search} title="没有匹配的 Benchmark" text="尝试其他名称，或检查后端目录配置。"/>}</section>}
 
-          {tab === 'runs' && <section className="section-panel"><div className="section-heading runs-heading"><div><h2>全部运行 <span className="count-badge">{runs.length}</span></h2><p>选择一条记录，查看日志、轨迹和每回合结果</p></div><div className="table-filters"><label className="sr-only" htmlFor="run-status-filter">按运行状态筛选</label><select id="run-status-filter" value={runFilter} onChange={e => setRunFilter(e.target.value)}><option value="all">全部状态</option>{Object.entries(statusLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select><SearchInput value={search} onChange={setSearch} placeholder="搜索运行 / 任务…"/></div></div><RunTable runs={filteredRuns} benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun}/></section>}
+          {tab === 'runs' && <BatchPanel benchmarks={benchmarks} refreshToken={batchesRefreshToken} onSelect={selectRun} showNotice={showNotice}/>}
+          {tab === 'runs' && <section className="section-panel"><div className="section-heading runs-heading"><div><h2>最近运行 <span className="count-badge">{runs.length}</span></h2><p>共 {totalRuns} 条记录，显示最近 {runs.length} 条；整套任务可从上方批次查看</p></div><div className="table-filters"><label className="sr-only" htmlFor="run-status-filter">按运行状态筛选</label><select id="run-status-filter" value={runFilter} onChange={e => setRunFilter(e.target.value)}><option value="all">全部状态</option>{Object.entries(statusLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select><SearchInput value={search} onChange={setSearch} placeholder="搜索运行 / 任务…"/></div></div><RunTable runs={filteredRuns} benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun}/></section>}
 
-          {tab === 'models' && <ModelCenter onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/>}
+          {tab === 'models' && <ModelCenter onSelectRun={run => { navigate('runs'); selectRun(run) }} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/>}
 
           {tab === 'system' && <SystemPanel system={system} benchmarks={benchmarks} refresh={refresh} showNotice={showNotice}/>}
 
@@ -134,38 +138,185 @@ export default function App() {
 function SearchInput({value, onChange, placeholder}: {value: string; onChange: (value: string) => void; placeholder: string}) { return <label className="search-input"><Search size={16}/><input aria-label={placeholder} placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)}/></label> }
 
 function BenchmarkCard({benchmark: b, selected, onSelect}: {benchmark: Benchmark; selected?: boolean; onSelect: () => void}) {
-  const available = b.backends.some(x => x.available)
+  const readyTasks = b.backends.some(x => x.available) ? b.tasks.filter(task => task.available !== false).length : 0
+  const available = readyTasks > 0
   const palette = /mujoco|gym|classic/i.test(b.id) ? 'blue' : /isaac/i.test(b.id) ? 'green' : /maniskill|sapien/i.test(b.id) ? 'orange' : 'purple'
-  return <article className={`benchmark-card ${selected ? 'selected' : ''}`}><div className="benchmark-card-top"><span className={`benchmark-symbol ${palette}`}><Box size={23} strokeWidth={1.6}/></span><span className={`availability ${available ? 'available' : ''}`}><span/>{available ? '可运行' : '待配置'}</span></div><div className="benchmark-title"><h3>{b.name}</h3>{b.version && <span>{b.version}</span>}</div><p className="benchmark-description">{b.description || '连接本机环境，执行任务验证。'}</p><div className="benchmark-tags">{b.backends.map(backend => <span key={backend.id} title={backend.reason || backend.name}><span className={`engine-dot ${backend.available ? 'ready' : ''}`}/>{backend.name}</span>)}</div><div className="benchmark-card-bottom"><span>{b.tasks.length} 个任务 <span className="tiny-separator">/</span> {b.category || '环境验证'}</span><button onClick={onSelect} className={available ? 'card-action' : 'card-action muted'} aria-label={`${available ? '选择' : '配置'} ${b.name}`}>{available ? '创建运行' : '配置环境'}<ArrowUpRight size={14}/></button></div></article>
+  return <article className={`benchmark-card ${selected ? 'selected' : ''}`}><div className="benchmark-card-top"><span className={`benchmark-symbol ${palette}`}><Box size={23} strokeWidth={1.6}/></span><span className={`availability ${available ? 'available' : ''}`}><span/>{available ? '可运行' : '待配置'}</span></div><div className="benchmark-title"><h3>{b.name}</h3>{b.version && <span>{b.version}</span>}</div><p className="benchmark-description">{b.description || '连接本机环境，执行任务验证。'}</p><div className="benchmark-tags">{b.backends.map(backend => <span key={backend.id} title={backend.reason || backend.name}><span className={`engine-dot ${backend.available ? 'ready' : ''}`}/>{backend.name}</span>)}</div><div className="benchmark-card-bottom"><span>{readyTasks} / {b.tasks.length} 个{b.id === 'simpler' ? '入口' : '任务'}可提交 <span className="tiny-separator">·</span> {b.category || '环境验证'}</span><button onClick={onSelect} className={available ? 'card-action' : 'card-action muted'} aria-label={`查看 ${b.name}`}>{available ? '创建运行' : '查看任务'}<ArrowUpRight size={14}/></button></div></article>
 }
 
-function CreateRunPanel({benchmarks, selected, setSelected, onCreated, showNotice, disabled}: {benchmarks: Benchmark[]; selected: string; setSelected: (id: string) => void; onCreated: (run: Run) => Promise<void>; showNotice: (message: string, error?: boolean) => void; disabled: boolean}) {
-  const benchmark = benchmarks.find(b => b.id === selected)
+function CreateRunPanel({benchmarks, selected, setSelected, onCreated, onBatchCreated, showNotice, disabled}: {benchmarks: Benchmark[]; selected: string; setSelected: (id: string) => void; onCreated: (run: Run) => Promise<void>; onBatchCreated: (batch: Batch) => Promise<void>; showNotice: (message: string, error?: boolean) => void; disabled: boolean}) {
+  const benchmark = benchmarks.find(item => item.id === selected)
+  const [suite, setSuite] = useState('')
+  const [taskSearch, setTaskSearch] = useState('')
   const [task, setTask] = useState('')
   const [backend, setBackend] = useState('')
   const [policy, setPolicy] = useState('')
   const [episodes, setEpisodes] = useState(1)
   const [steps, setSteps] = useState(200)
+  const [batchStepOverride, setBatchStepOverride] = useState(false)
   const [seed, setSeed] = useState(42)
   const [initStateIndex, setInitStateIndex] = useState(0)
-  const [captureMode, setCaptureMode] = useState<CaptureMode>('video')
-  const [submitting, setSubmitting] = useState(false)
+  const [captureMode, setCaptureMode] = useState<CaptureMode>('none')
+  const [robot, setRobot] = useState('')
+  const [controlMode, setControlMode] = useState('')
+  const [observationMode, setObservationMode] = useState('')
+  const [simulationBackend, setSimulationBackend] = useState<''|'physx_cpu'|'physx_cuda'>('')
+  const [robotwinConfig, setRobotwinConfig] = useState<'clean'|'randomized'>('clean')
+  const [datasetSplit, setDatasetSplit] = useState<'target'|'pretrain'>('target')
+  const [simplerPreset, setSimplerPreset] = useState('')
+  const [submitting, setSubmitting] = useState<'single'|'batch'|null>(null)
   const submissionRef = useRef<{body: string; key: string} | null>(null)
-  useEffect(() => { setTask(benchmark?.tasks[0]?.id || ''); setBackend((benchmark?.backends.find(b => b.available) || benchmark?.backends[0])?.id || ''); setPolicy(benchmark?.policies[0]?.id || '') }, [selected, benchmark?.id])
-  const selectedBackend = benchmark?.backends.find(b => b.id === backend)
-  const ready = selectedBackend?.available && task && policy && !disabled
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); if (!ready || submitting) return
-    const body: CreateRun = {benchmark_id: selected, task_id: task, backend_id: backend, policy_id: policy, episodes, max_steps: steps, seed, capture_mode: captureMode, ...(selected === 'libero' ? {init_state_index: initStateIndex} : {})}
-    const serialized = JSON.stringify(body)
-    if (submissionRef.current?.body !== serialized) submissionRef.current = {body: serialized, key: crypto.randomUUID()}
-    setSubmitting(true)
-    try { const run = await api<Run>('/runs', {method: 'POST', body: serialized, headers: {'Idempotency-Key': submissionRef.current.key}}); submissionRef.current = null; await onCreated(run) }
-    catch (error) { showNotice(error instanceof Error ? error.message : '创建运行失败', true) }
-    finally { setSubmitting(false) }
+  const batchSubmissionRef = useRef<{body: string; key: string} | null>(null)
+  const suites = [...new Set(benchmark?.tasks.map(item => item.suite).filter((item): item is string => !!item))]
+  const suiteTasks = benchmark?.tasks.filter(item => !suite || item.suite === suite) || []
+  const filteredTasks = suiteTasks.filter(item => `${item.id} ${item.name}`.toLowerCase().includes(taskSearch.toLowerCase()))
+  const selectedTask = filteredTasks.find(item => item.id === task) || filteredTasks[0]
+  const defaultRobot = selectedTask?.default_robot
+  const defaultRobotLabel = Array.isArray(defaultRobot)
+    ? defaultRobot.length === 2 && defaultRobot.every(value => value === 'panda_wristcam') ? '双 Panda（腕部相机）' : defaultRobot.join(' + ')
+    : defaultRobot
+  const taskAvailability = (item: BenchmarkTask) => selected === 'robotwin' ? item.task_config_availability?.[robotwinConfig] || item : item
+  const selectedTaskAvailability = selectedTask ? taskAvailability(selectedTask) : undefined
+  const blockedSuiteTasks = suiteTasks.filter(item => taskAvailability(item).available === false)
+  const selectedPreset = selectedTask?.protocol_presets?.find(item => item.id === simplerPreset)
+  const selectedBackend = benchmark?.backends.find(item => item.id === backend)
+  const capabilities = selectedBackend?.capabilities
+  const gpuPhysicsUnavailable = selected === 'maniskill' && capabilities?.gpu_physics_available === false
+  const rendererUnavailable = selected === 'maniskill' && capabilities?.render_device_available === false
+  const observationModes = [...new Set(selectedTask?.supported_observation_modes?.flatMap(mode => mode === 'any_textures' ? ['rgb', 'rgbd', 'rgb+segmentation'] : [mode]) || [])]
+  const visualObservation = (mode: string) => !['state', 'state_dict', 'none'].includes(mode)
+  const hardwareIssue = selected === 'maniskill' && simulationBackend === 'physx_cuda' && gpuPhysicsUnavailable ? 'CUDA 物理依赖尚未就绪，请选择 PhysX CPU 或安装 CUDA 物理依赖。' : rendererUnavailable && captureMode !== 'none' ? 'SAPIEN 渲染设备不可用，请关闭画面采集或配置 GPU。' : ''
+  const selectedObservation = observationMode || selectedTask?.default_observation_mode || 'state'
+  const observationIssue = selected === 'maniskill' && visualObservation(selectedObservation) && (capabilities?.cuda_available === false || rendererUnavailable) ? '此视觉观测需要 CUDA PyTorch 与可用的 SAPIEN GPU 渲染设备。' : ''
+  useEffect(() => {
+    setSuite(''); setTaskSearch(''); setTask('')
+    setBackend((benchmark?.backends.find(item => item.available) || benchmark?.backends[0])?.id || '')
+    setPolicy(benchmark?.policies[0]?.id || '')
+  }, [selected, benchmark?.id])
+  useEffect(() => {
+    setRobot(''); setControlMode(''); setObservationMode(''); setSimplerPreset('')
+  }, [selectedTask?.id, selectedTask?.max_episode_steps])
+  useEffect(() => {
+    setSteps(selectedPreset?.max_episode_steps || selectedTask?.max_episode_steps || 200)
+  }, [selectedTask?.id, selectedTask?.max_episode_steps, selectedPreset?.id, selectedPreset?.max_episode_steps])
+  const validCommon = Number.isInteger(episodes) && episodes >= 1 && episodes <= 50 && Number.isInteger(seed) && seed >= 0 && seed + episodes - 1 <= 2147483647 && (selected !== 'libero' || Number.isInteger(initStateIndex) && initStateIndex >= 0 && initStateIndex < 50)
+  const ready = !!selectedBackend?.available && !!selectedTask && selectedTaskAvailability?.available !== false && !!policy && !disabled && !hardwareIssue && !observationIssue && validCommon && Number.isInteger(steps) && steps >= 1 && steps <= 20000
+  const batchReady = !!selectedBackend?.available && suiteTasks.length > 0 && !blockedSuiteTasks.length && !!policy && !disabled && !hardwareIssue && validCommon && (!batchStepOverride || Number.isInteger(steps) && steps >= 1 && steps <= 20000)
+  const nativeOptions = (batch: boolean): NativeOptions => ({
+    ...(selected === 'libero' ? {init_state_index: initStateIndex} : {}),
+    ...(selected === 'robotwin' ? {robotwin_task_config: robotwinConfig} : {}),
+    ...(selected === 'robocasa' ? {dataset_split: datasetSplit} : {}),
+    ...(selected === 'simpler' && !batch && selectedPreset ? {simpler_preset: selectedPreset.id} : {}),
+    ...(selected === 'maniskill' ? {...(simulationBackend ? {simulation_backend: simulationBackend} : {}),
+      ...(!batch && robot ? {robot_id: robot} : {}), ...(!batch && controlMode.trim() ? {control_mode: controlMode.trim()} : {}),
+      ...(!batch && observationMode ? {observation_mode: observationMode} : {})} : {}),
+  })
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const batch = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'batch'
+    if (submitting || (batch ? !batchReady : !ready)) return
+    setSubmitting(batch ? 'batch' : 'single')
+    try {
+      if (batch) {
+        const body: CreateBatch = {benchmark_id: selected, ...(suite ? {suite} : {}), ...(batchStepOverride ? {max_steps: steps} : {}), episodes, seed, policy_id: policy, capture_mode: captureMode, ...nativeOptions(true)}
+        const serialized = JSON.stringify(body)
+        if (batchSubmissionRef.current?.body !== serialized) batchSubmissionRef.current = {body: serialized, key: crypto.randomUUID()}
+        const result = await api<Batch>('/batches', {method: 'POST', body: serialized, headers: {'Idempotency-Key': batchSubmissionRef.current.key}})
+        batchSubmissionRef.current = null
+        await onBatchCreated(result)
+      } else {
+        if (!selectedTask) return
+        const body: CreateRun = {benchmark_id: selected, task_id: selectedTask.id, backend_id: backend, policy_id: policy, episodes, max_steps: steps, seed, capture_mode: captureMode, ...nativeOptions(false)}
+        const serialized = JSON.stringify(body)
+        if (submissionRef.current?.body !== serialized) submissionRef.current = {body: serialized, key: crypto.randomUUID()}
+        const run = await api<Run>('/runs', {method: 'POST', body: serialized, headers: {'Idempotency-Key': submissionRef.current.key}})
+        submissionRef.current = null
+        await onCreated(run)
+      }
+    } catch (error) { showNotice(error instanceof Error ? error.message : '创建运行失败', true) }
+    finally { setSubmitting(null) }
   }
-  return <aside className="create-panel section-panel" id="create-run"><div className="create-heading"><span className="create-icon"><Plus size={20}/></span><div><h2>创建新运行</h2><p>配置一个可复现的环境实验</p></div></div><form onSubmit={e => void submit(e)}><div className="form-section-label"><span>01</span> 环境与任务</div><label className="field">Benchmark<select value={selected} onChange={e => setSelected(e.target.value)} required disabled={!benchmarks.length}>{!benchmarks.length && <option value="">暂无可用目录</option>}{benchmarks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label className="field">任务<select value={task} onChange={e => setTask(e.target.value)} required>{!benchmark?.tasks.length && <option value="">暂无任务</option>}{benchmark?.tasks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label className="field">物理后端<select value={backend} onChange={e => setBackend(e.target.value)} required>{!benchmark?.backends.length && <option value="">暂无后端</option>}{benchmark?.backends.map(b => <option key={b.id} value={b.id} disabled={!b.available}>{b.name}{b.available ? '' : ' · 待配置'}</option>)}</select></label>{selectedBackend && <div className={`backend-hint ${selectedBackend.available ? '' : 'warning'}`}><span className="status-dot"/>{selectedBackend.available ? '本机环境就绪，可执行真实任务' : selectedBackend.reason || '请先完成本机运行环境配置'}</div>}
-      <div className="form-divider"/><div className="form-section-label"><span>02</span> 运行参数</div><label className="field">策略<select value={policy} onChange={e => setPolicy(e.target.value)} required>{!benchmark?.policies.length && <option value="">暂无策略</option>}{benchmark?.policies.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label><div className="form-row"><label className="field">回合数<input type="number" min={1} max={50} value={episodes} onChange={e => setEpisodes(Number(e.target.value))} required/></label><label className="field">每回合步数<input type="number" min={1} max={2000} value={steps} onChange={e => setSteps(Number(e.target.value))} required/></label></div><label className="field">随机种子 <span className="field-extra">Seed</span><input type="number" min={0} max={2147483647} value={seed} onChange={e => setSeed(Number(e.target.value))} required/></label>{selected === 'libero' && <label className="field capture-field">官方初始状态索引<select value={initStateIndex} onChange={e => setInitStateIndex(Number(e.target.value))} required>{Array.from({length: 50}, (_, index) => <option key={index} value={index}>索引 {index}</option>)}</select><small>LIBERO 官方参考初始状态，范围 0–49；每个回合均使用所选索引。</small></label>}<label className="field capture-field">画面采集<select value={captureMode} onChange={e => setCaptureMode(e.target.value as CaptureMode)}><option value="video">视频录制＋实时预览</option><option value="preview">仅实时预览</option><option value="none">不采集画面</option></select><small>{captureMode === 'video' ? '原生渲染，按回合保存可回放的视频。' : captureMode === 'preview' ? '显示引擎最新画面，不录制视频。' : '仅执行环境与记录数值结果。'}</small></label><div className="form-info"><CircleHelp size={15}/><span>固定种子和配置便于复现实验；不同引擎的结果不能直接等同。</span></div><button className="button primary launch-button" type="submit" disabled={!ready || submitting}>{submitting ? <LoaderCircle size={16} className="spin"/> : <Play size={16} fill="currentColor"/>}{submitting ? '正在创建…' : '启动环境验证'}{!submitting && <span>↗</span>}</button><p className="launch-caption"><ShieldCheck size={12}/> 在本机独立进程中执行</p></form></aside>
+  return <aside className="create-panel section-panel" id="create-run"><div className="create-heading"><span className="create-icon"><Plus size={20}/></span><div><h2>创建环境运行</h2><p>选择单个任务或完整套件</p></div></div><form onSubmit={event => void submit(event)}>
+    <div className="form-section-label"><span>01</span> 环境与任务</div>
+    <label className="field">Benchmark<select value={selected} onChange={event => setSelected(event.target.value)} required disabled={!benchmarks.length}>{!benchmarks.length && <option value="">暂无目录</option>}{benchmarks.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label className="field">套件 / 任务分类<select value={suite} onChange={event => {setSuite(event.target.value); setTask(''); setTaskSearch('')}}><option value="">全部任务（{benchmark?.tasks.length || 0}）</option>{suites.map(name => <option key={name} value={name}>{name}（{benchmark?.tasks.filter(item => item.suite === name).length}）</option>)}</select></label>
+    <label className="field">搜索任务<input type="search" placeholder="任务名称或 ID" value={taskSearch} onChange={event => setTaskSearch(event.target.value)}/></label>
+    <label className="field">任务（{filteredTasks.length}）<select value={selectedTask?.id || ''} onChange={event => setTask(event.target.value)} required>{!filteredTasks.length && <option value="">没有匹配任务</option>}{filteredTasks.map(item => <option key={item.id} value={item.id}>{item.name}{taskAvailability(item).available === false ? ' · 待配置' : ''}</option>)}</select></label>
+    {selectedTask && <div className={`backend-hint ${selectedTaskAvailability?.available === false ? 'warning' : ''}`}><span className="status-dot"/>{selectedTaskAvailability?.available === false ? selectedTaskAvailability.reason || '任务资产尚未准备完成' : `任务已就绪 · 默认时长 ${selectedPreset?.max_episode_steps || selectedTask.max_episode_steps || 200} 步`}</div>}
+    <label className="field">物理后端<select value={backend} onChange={event => setBackend(event.target.value)} required>{!benchmark?.backends.length && <option value="">暂无后端</option>}{benchmark?.backends.map(item => <option key={item.id} value={item.id}>{item.name}{item.available ? '' : ' · 待配置'}</option>)}</select></label>
+    {selectedBackend && !selectedBackend.available && <div className="backend-hint warning"><span className="status-dot"/>{selectedBackend.reason || '运行时尚未就绪'}</div>}
+    {selected === 'robotwin' && <label className="field">RoboTwin 场景配置<select value={robotwinConfig} onChange={event => setRobotwinConfig(event.target.value as typeof robotwinConfig)}><option value="clean">Clean</option><option value="randomized">Randomized</option></select></label>}
+    {selected === 'robocasa' && <label className="field">RoboCasa 数据划分<select value={datasetSplit} onChange={event => setDatasetSplit(event.target.value as typeof datasetSplit)}><option value="target">Target</option><option value="pretrain">Pretrain</option></select></label>}
+    {selected === 'simpler' && <label className="field">官方协议预设<select value={selectedPreset?.id || ''} onChange={event => setSimplerPreset(event.target.value)}><option value="">原生便捷预设</option>{selectedTask?.protocol_presets?.map(item => <option key={item.id} value={item.id}>{item.name} · {item.max_episode_steps} 步</option>)}</select></label>}
+    {selected === 'maniskill' && <details className="native-options"><summary>原生机器人与控制选项</summary>
+      <label className="field">机器人<select value={robot} onChange={event => setRobot(event.target.value)}><option value="">任务原生默认{defaultRobotLabel ? ` · ${defaultRobotLabel}` : ''}</option>{selectedTask?.supported_robots?.filter((value): value is string => typeof value === 'string').map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      <label className="field">控制模式<input value={controlMode} placeholder="留空使用机器人原生默认" onChange={event => setControlMode(event.target.value)} list="native-control-modes"/><datalist id="native-control-modes">{selectedTask?.supported_control_modes?.map(value => <option key={value} value={value}/>)}</datalist></label>
+      <label className="field">观测模式<select value={observationMode} onChange={event => setObservationMode(event.target.value)}><option value="">任务原生默认</option>{observationModes.map(value => <option key={value} value={value} disabled={visualObservation(value) && (capabilities?.cuda_available === false || rendererUnavailable)}>{value}</option>)}</select></label>
+      <label className="field">物理设备<select value={simulationBackend} onChange={event => setSimulationBackend(event.target.value as typeof simulationBackend)}><option value="">任务原生默认</option><option value="physx_cpu">PhysX CPU</option><option value="physx_cuda" disabled={gpuPhysicsUnavailable}>PhysX CUDA{gpuPhysicsUnavailable ? ' · 未就绪' : ''}</option></select></label>
+    </details>}
+    <div className="form-divider"/><div className="form-section-label"><span>02</span> 运行参数</div>
+    <label className="field">环境检查策略<select value={policy} onChange={event => setPolicy(event.target.value)} required>{!benchmark?.policies.length && <option value="">暂无策略</option>}{benchmark?.policies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <div className="form-row"><label className="field">每任务回合数<input type="number" min={1} max={50} step={1} value={episodes} onChange={event => setEpisodes(Number(event.target.value))} required/></label><label className="field">单任务步数上限<input type="number" min={1} max={20000} step={1} value={steps} onChange={event => setSteps(Number(event.target.value))} required/></label></div>
+    <label className="field">随机种子<input type="number" min={0} max={2147483647 - episodes + 1} step={1} value={seed} onChange={event => setSeed(Number(event.target.value))} required/></label>
+    {selected === 'libero' && <label className="field">官方初态索引<input type="number" min={0} max={49} step={1} value={initStateIndex} onChange={event => setInitStateIndex(Number(event.target.value))} required/><small>每个环境检查回合使用同一官方初态。</small></label>}
+    <label className="field capture-field">画面采集<select value={captureMode} onChange={event => setCaptureMode(event.target.value as CaptureMode)}><option value="none">不采集画面</option><option value="video" disabled={rendererUnavailable}>视频录制＋实时预览</option><option value="preview" disabled={rendererUnavailable}>仅实时预览</option></select></label>
+    {(hardwareIssue || observationIssue) && <div className="backend-hint warning"><span className="status-dot"/>{hardwareIssue || observationIssue}</div>}
+    <button className="button primary launch-button" type="submit" value="single" disabled={!ready || !!submitting}>{submitting === 'single' ? <LoaderCircle size={16} className="spin"/> : <Play size={16}/>}启动单任务环境检查</button>
+    <div className="batch-launch"><label className="batch-horizon-override"><input type="checkbox" checked={batchStepOverride} onChange={event => setBatchStepOverride(event.target.checked)}/>整套统一使用上方步数上限</label><button className="button secondary" type="submit" value="batch" formNoValidate disabled={!batchReady || !!submitting}>{submitting === 'batch' ? <LoaderCircle size={16} className="spin"/> : <Layers3 size={16}/>}运行{suite ? '所选套件' : '全部任务'} · {suiteTasks.length} 个{selected === 'simpler' ? '入口' : '任务'}</button><p>{batchStepOverride ? `整套每回合最多 ${steps} 步` : '整套使用各任务原生步数上限'}，机器人与控制模式使用各任务默认值，任务搜索不改变整套范围。{selected === 'simpler' && 'SimplerEnv 整套使用原生默认预设，别名与场景入口可能覆盖同一任务。'}单机依次运行，结果属于环境检查。</p>{!batchReady && blockedSuiteTasks.length > 0 && <p className="batch-blocked">所选范围有 {blockedSuiteTasks.length} 个任务未就绪，需全部就绪后提交。</p>}</div>
+  </form></aside>
+}
+
+function BatchPanel({benchmarks, refreshToken, onSelect, showNotice}: {benchmarks: Benchmark[]; refreshToken: number; onSelect: (run: Run) => void; showNotice: (message: string, error?: boolean) => void}) {
+  const [items, setItems] = useState<Batch[]>([])
+  const [selectedId, setSelectedId] = useState('')
+  const [detail, setDetail] = useState<Batch | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [refreshIndex, setRefreshIndex] = useState(0)
+  useEffect(() => {
+    let disposed = false, timer = 0
+    const controller = new AbortController()
+    const poll = async () => {
+      try {
+        const data = await api<{items: Batch[]}>('/batches', {signal: controller.signal})
+        if (disposed) return
+        setItems(data.items)
+        const id = data.items.some(item => item.id === selectedId) ? selectedId : data.items[0]?.id || ''
+        setSelectedId(id)
+        if (id) {
+          const value = await api<Batch>(`/batches/${encodeURIComponent(id)}`, {signal: controller.signal})
+          if (!disposed) setDetail(value)
+        } else setDetail(null)
+        if (!disposed) setError('')
+      } catch (failure) { if (!disposed) setError(failure instanceof Error ? failure.message : '批次暂时不可用') }
+      if (!disposed) timer = window.setTimeout(() => void poll(), 3000)
+    }
+    void poll()
+    return () => { disposed = true; controller.abort(); window.clearTimeout(timer) }
+  }, [selectedId, refreshToken, refreshIndex])
+  const cancel = async () => {
+    if (!detail || busy) return
+    setBusy(true)
+    try { setDetail(await api<Batch>(`/batches/${encodeURIComponent(detail.id)}/cancel`, {method: 'POST'})); setRefreshIndex(value => value + 1); showNotice('已请求停止整套环境运行') }
+    catch (failure) { showNotice(failure instanceof Error ? failure.message : '取消失败', true) }
+    finally { setBusy(false) }
+  }
+  const chooseRun = async (id: string) => {
+    try { onSelect(await api<Run>(`/runs/${encodeURIComponent(id)}`)) }
+    catch (failure) { showNotice(failure instanceof Error ? failure.message : '读取运行失败', true) }
+  }
+  const finished = detail ? detail.finished_tasks ?? detail.completed_tasks + detail.failed_tasks + detail.cancelled_tasks : 0
+  return <section className="section-panel batch-panel"><div className="section-heading"><div><h2><Layers3 size={18}/>整套环境运行 <span className="count-badge">{items.length}</span></h2><p>查看任务覆盖、原生环境结果与中断情况</p></div></div>
+    {error && <div className="batch-error" role="alert">{error}</div>}
+    {!items.length ? <div className="batch-empty">在总览选择 Benchmark 与套件后，可提交整套环境检查。</div> : <div className="batch-body"><label className="field">运行批次<select value={selectedId} onChange={event => {setSelectedId(event.target.value); setDetail(null)}}>{items.map(item => <option key={item.id} value={item.id}>{benchmarks.find(b => b.id === item.benchmark_id)?.name || item.benchmark_id} · {item.suite || '全部任务'} · {item.id.slice(-8)}</option>)}</select></label>
+      {detail && detail.id === selectedId && <><div className="batch-status"><Status status={detail.status}/><span>{detail.planned_tasks} 个计划任务</span>{isActive(detail) && <button className="text-button" disabled={busy} onClick={() => void cancel()}><Square size={13}/>{busy ? '正在停止…' : '停止整套运行'}</button>}</div>
+        <div className="run-progress"><span>已结束 {finished} / {detail.planned_tasks}</span><div className="progress-track"><div style={{width: `${Math.min(100, finished / Math.max(1, detail.planned_tasks) * 100)}%`}}/></div></div>
+        <div className="batch-metrics"><span>完成 <strong>{detail.completed_tasks}</strong></span><span>失败 <strong>{detail.failed_tasks}</strong></span><span>取消 <strong>{detail.cancelled_tasks}</strong></span><span>结果覆盖率 <strong>{number(detail.coverage * 100)}%</strong></span><span>环境检查原生成功率 <strong>{typeof detail.environment_success_rate === 'number' ? `${number(detail.environment_success_rate * 100)}%` : '未生成'}</strong></span></div>
+        <p className="batch-note">全部任务成功执行且每回合都有原生成功标记后才生成汇总成功率。环境检查统计不作为模型成绩。选择任务可查看详情。</p>
+        <div className="batch-run-list">{detail.run_ids.map(id => {const run = detail.runs?.find(item => item.id === id); return <button key={id} onClick={() => void chooseRun(id)}><span>{run?.task_id || id}</span>{run && <Status status={run.status}/>}<ArrowUpRight size={14}/></button>})}</div>
+      </>}
+    </div>}
+  </section>
 }
 
 function RunTable({runs, benchmarks, selectedId, onSelect}: {runs: Run[]; benchmarks: Benchmark[]; selectedId?: string; onSelect: (run: Run) => void}) {
@@ -181,7 +332,7 @@ function RunDetail({run, logs, logError, benchmarks, onCancel, onClose}: {run: R
   const progress = Math.min(100, Math.max(0, run.episodes ? completed / run.episodes * 100 : 0))
   const download = () => { const blob = new Blob([JSON.stringify(run, null, 2)], {type: 'application/json'}); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${run.id}.json`; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
   return <><div className="section-heading detail-heading"><div><div className="detail-kicker">{isModelEvaluation(run) ? 'MODEL EVALUATION' : 'ENVIRONMENT CHECK'} <span className="mono">{run.id}</span></div><h2>{benchmarks.find(b => b.id === run.benchmark_id)?.name || run.benchmark_id}<ChevronRight size={16}/><span>{run.task_id}</span><Status status={run.status}/></h2></div><div className="detail-actions">{isActive(run) && <button className="button danger-outline" disabled={stopping} onClick={() => {setStopping(true); onCancel(); window.setTimeout(() => setStopping(false), 2000)}}><Square size={13}/>{stopping ? '正在停止…' : '停止'}</button>}<button className="button secondary" onClick={download}><ArrowDownToLine size={14}/>导出记录</button><button className="icon-button" aria-label="关闭运行详情" onClick={onClose}><X size={18}/></button></div></div><div className="run-config-strip"><span>后端 <b>{run.backend_id}</b></span><span>{isModelEvaluation(run) ? '模型' : '策略'} <b>{run.model_id || run.policy_id}</b></span><span>Seed <b>{run.seed}</b></span>{run.benchmark_id === 'libero' && <span>官方初始状态 <b>{run.init_state_index ?? 0}</b></span>}<span>步数上限 <b>{run.max_steps}</b></span><span>开始 <b>{formatTime(run.started_at)}</b></span><span>结束 <b>{formatTime(run.finished_at)}</b></span></div><div className="run-progress"><span>回合进度</span><div className="progress-track"><div style={{width: `${progress}%`}}/></div><span className="mono">{completed} / {run.episodes}</span></div>{run.error && <div className="run-error" role="alert"><XCircle size={16}/><span>{run.error}</span></div>}
-    <div className="detail-tabs" role="tablist" aria-label="运行详情视图">{[{id: 'media', name: '画面与回放', icon: Video}, {id: 'logs', name: '运行日志', icon: Terminal}, {id: 'results', name: '回合结果', icon: Database}, {id: 'trajectory', name: '观测轨迹', icon: Activity}].map(item => <button key={item.id} role="tab" aria-selected={view === item.id} onClick={() => setView(item.id as typeof view)} className={view === item.id ? 'active' : ''}><item.icon size={15}/>{item.name}{item.id === 'logs' && isActive(run) && <span className="live-dot"/>}</button>)}<span className="detail-disclaimer">{isModelEvaluation(run) ? run.benchmark_id === 'libero' ? '固定初态评测 · LIBERO-10 VLA' : '固定协议评测 · 连续控制基线' : '环境验证 · 非模型评分'}</span></div>
+    <div className="detail-tabs" role="tablist" aria-label="运行详情视图">{[{id: 'media', name: '画面与回放', icon: Video}, {id: 'logs', name: '运行日志', icon: Terminal}, {id: 'results', name: '回合结果', icon: Database}, {id: 'trajectory', name: '观测轨迹', icon: Activity}].map(item => <button key={item.id} role="tab" aria-selected={view === item.id} onClick={() => setView(item.id as typeof view)} className={view === item.id ? 'active' : ''}><item.icon size={15}/>{item.name}{item.id === 'logs' && isActive(run) && <span className="live-dot"/>}</button>)}<span className="detail-disclaimer">{isModelEvaluation(run) ? ['libero', 'maniskill', 'simpler', 'robocasa', 'robotwin'].includes(run.benchmark_id) ? 'VLA 模型评测 · 原生任务判定' : '固定协议评测 · 连续控制基线' : '环境验证 · 非模型评分'}</span></div>
     <div className="detail-body" role="tabpanel">{view === 'logs' && <div className="log-terminal"><div className="terminal-top"><span><span/><span/><span/></span><small>worker / stdout & stderr</small><span className="terminal-live">{isActive(run) ? 'LIVE' : 'LOG'}</span></div>{logError ? <div className="terminal-empty">日志读取失败：{logError}</div> : !logs.length ? <div className="terminal-empty">{isActive(run) ? '正在等待 Worker 输出日志…' : '本次运行没有日志输出。'}</div> : <div className="log-lines" tabIndex={0} aria-label="运行日志内容">{logs.slice(-300).map((line, i) => <div className={`log-line level-${line.level?.toLowerCase()}`} key={`${i}-${line.time}`}><time>{line.time ? line.time.includes('T') ? new Date(line.time).toLocaleTimeString('zh-CN', {hour12: false}) : line.time : '—'}</time><span className="log-level">{line.level || 'INFO'}</span><span>{line.message}</span></div>)}</div>}</div>}
       {view === 'media' && <RunMedia key={run.id} run={run}/>} {view === 'results' && <Results run={run}/>} {view === 'trajectory' && <Trajectory result={run.result}/>}
     </div></>
@@ -194,12 +345,12 @@ function Results({run}: {run: Run}) {
   const totalSteps = episodes.reduce((sum, episode) => sum + episode.steps, 0)
   const meanReward = episodes.reduce((sum, episode) => sum + episode.reward, 0) / episodes.length
   const evaluation = isModelEvaluation(run)
-  const vlaEvaluation = evaluation && run.benchmark_id === 'libero'
+  const vlaEvaluation = evaluation && ['libero', 'maniskill', 'simpler', 'robocasa', 'robotwin'].includes(run.benchmark_id)
   const coverage = run.episodes ? episodes.length / run.episodes : 0
   const successes = episodes.filter(episode => episode.success === true).length
   const successDefined = episodes.every(episode => typeof episode.success === 'boolean')
   return <div className="results-view">
-    {evaluation && <div className="evaluation-result-context"><ShieldCheck size={19}/><div><strong>{vlaEvaluation ? '固定初态模型评测 · LIBERO-10 VLA' : '固定协议模型评测 · 连续控制基线'}</strong><p>{vlaEvaluation ? `任务成功由原生 LIBERO 条件判定；最多 ${run.max_steps} 个策略动作步。结果仅覆盖所选任务与初态，不等同于完整 LIBERO-10 成绩。` : `成功定义为存活至 ${run.max_steps} 个控制步；采用平台协议，不等同于官方 success 指标。`}</p><code>模型 {run.model_id || String(result.model_identity?.model_id || '身份见来源记录')} · {run.task_id}</code></div><span className={`coverage-badge ${coverage >= 1 ? 'complete' : ''}`}>{coverage >= 1 ? '用例已覆盖' : '部分结果'}</span></div>}
+    {evaluation && <div className="evaluation-result-context"><ShieldCheck size={19}/><div><strong>{vlaEvaluation ? `VLA 模型评测 · ${run.benchmark_id}` : '固定协议模型评测 · 连续控制基线'}</strong><p>{vlaEvaluation ? `成功由原生任务条件判定；最多 ${run.max_steps} 次控制命令。结果覆盖当前任务与案例，适配模式和实际模拟时长见执行来源。` : `成功定义为存活至 ${run.max_steps} 个控制步；采用平台协议，不等同于官方 success 指标。`}</p><code>模型 {run.model_id || String(result.model_identity?.model_id || '身份见来源记录')} · {run.task_id}</code></div><span className={`coverage-badge ${coverage >= 1 ? 'complete' : ''}`}>{coverage >= 1 ? '用例已覆盖' : '部分结果'}</span></div>}
     <div className="result-summary"><div><span>{evaluation ? '用例覆盖率' : '已记录回合'}</span><strong>{evaluation ? `${number(coverage * 100, 0)}%` : episodes.length}</strong>{evaluation && <small>{episodes.length} / {run.episodes} 回合</small>}</div><div><span>{evaluation ? '已记录回合协议成功率' : '累计控制步'}</span><strong>{evaluation ? successDefined ? `${number(successes / episodes.length * 100, 1)}%` : '—' : number(totalSteps, 0)}</strong>{evaluation && <small>{successDefined ? `${successes} / ${episodes.length} 回合${vlaEvaluation ? '完成任务' : '存活至上限'}` : '成功字段未完整提供'}</small>}</div><div><span>平均回合奖励</span><strong>{number(meanReward, 3)}</strong></div><div><span>{evaluation ? '累计控制步' : '验证类型'}</span><strong className={evaluation ? '' : 'summary-text'}>{evaluation ? number(totalSteps, 0) : '环境冒烟测试'}</strong></div></div>
     {evaluation && coverage < 1 && <p className="partial-evaluation-note">当前仅覆盖部分计划用例，上述成功率仅描述已记录回合，不能作为完整评测成绩。</p>}
     {vlaEvaluation && run.status === 'succeeded' && !!result.provenance?.action_trace && <p><a className="button secondary" href={`/api/runs/${encodeURIComponent(run.id)}/artifacts/policy-actions.jsonl`} download><ArrowDownToLine size={14}/>下载逐步动作记录</a></p>}

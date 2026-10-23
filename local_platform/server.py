@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import base64
-import binascii
 import json
 import math
 import os
@@ -26,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import runtimes
+from .benchmark_catalog import ACTIVE_BENCHMARKS, RETIRED_BENCHMARKS, manifest_digest
 from .media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
 from .model_control import ModelControl, PROTOCOL, atomic_json, bounded_json, digest
 
@@ -45,17 +44,45 @@ def encode(value: Any) -> str:
 class RunCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     benchmark_id: str = Field(min_length=1, max_length=100)
-    task_id: str = Field(min_length=1, max_length=200)
+    task_id: str = Field(min_length=1, max_length=240)
     backend_id: str = Field(min_length=1, max_length=100)
     policy_id: str = "random"
     episodes: int = Field(default=3, ge=1, le=50)
-    max_steps: int = Field(default=200, ge=1, le=2000)
+    max_steps: int = Field(default=200, ge=1, le=20000)
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
     max_wall_seconds: int = Field(default=600, ge=10, le=7200)
     capture_mode: Literal["none", "preview", "video"] = "none"
     purpose: Literal["environment_smoke_test", "model_evaluation"] = "environment_smoke_test"
     model_id: str | None = None
     init_state_index: int = Field(default=0, ge=0, le=49)
+    robot_id: str | None = Field(default=None, max_length=100)
+    control_mode: str | None = Field(default=None, max_length=100)
+    observation_mode: str | None = Field(default=None, max_length=100)
+    simulation_backend: Literal["physx_cpu", "physx_cuda"] = "physx_cpu"
+    robotwin_task_config: Literal["clean", "randomized"] = "clean"
+    dataset_split: Literal["pretrain", "target"] = "target"
+    simpler_preset: str | None = Field(default=None, min_length=1, max_length=240)
+
+
+class BatchCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    benchmark_id: str = Field(min_length=1, max_length=100)
+    suite: str | None = Field(default=None, max_length=100)
+    task_ids: list[str] | None = Field(default=None, min_length=1, max_length=1000)
+    episodes: int = Field(default=1, ge=1, le=50)
+    max_steps: int | None = Field(default=None, ge=1, le=20000)
+    seed: int = Field(default=42, ge=0, le=2**31 - 1)
+    policy_id: Literal["random", "zero"] = "random"
+    capture_mode: Literal["none", "preview", "video"] = "none"
+    max_wall_seconds: int = Field(default=600, ge=10, le=7200)
+    init_state_index: int = Field(default=0, ge=0, le=49)
+    robot_id: str | None = Field(default=None, max_length=100)
+    control_mode: str | None = Field(default=None, max_length=100)
+    observation_mode: str | None = Field(default=None, max_length=100)
+    simulation_backend: Literal["physx_cpu", "physx_cuda"] = "physx_cpu"
+    robotwin_task_config: Literal["clean", "randomized"] = "clean"
+    dataset_split: Literal["pretrain", "target"] = "target"
+    simpler_preset: str | None = Field(default=None, min_length=1, max_length=240)
 
 
 class ModelCreate(BaseModel):
@@ -68,7 +95,7 @@ class EvaluationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model_id: str = Field(min_length=1, max_length=100)
     capture_mode: Literal["none", "preview", "video"] = "video"
-    task_id: str | None = Field(default=None, max_length=200)
+    task_id: str | None = Field(default=None, max_length=240)
     init_state_index: int = Field(default=0, ge=0, le=49)
     episodes: int = Field(default=1, ge=1, le=10)
 
@@ -138,6 +165,9 @@ def result_packages(spec: dict) -> tuple[str, ...]:
         "robosuite": ("robosuite", "mujoco"),
         "maniskill": ("mani-skill", "sapien", "torch", "gymnasium"),
         "libero": ("libero", "mujoco"),
+        "robocasa": ("robocasa", "robosuite", "mujoco"),
+        "robotwin": ("sapien", "torch", "mplib", "nvidia-curobo"),
+        "simpler": ("sapien", "gymnasium"),
         "isaaclab": ("isaacsim", "isaaclab", "isaaclab-tasks", "isaaclab-newton", "isaaclab-physx", "newton", "warp-lang"),
     }[spec["benchmark_id"]]
 
@@ -157,11 +187,24 @@ def freeze_execution_binding(spec: dict, backend: dict) -> dict:
     return {
         "runtime_id": backend["runtime_id"], "python": executable,
         "python_version": backend["python_version"], "versions": dict(versions),
+        **({"source_path": backend["source_path"]} if backend.get("source_path") else {}),
+        **({"task_manifest_sha256": backend["manifest_sha256"]} if backend.get("manifest_sha256") else {}),
     }
+
+
+def integration_runner_identity() -> str:
+    """Freeze the local observation/control bridge alongside the native runtime."""
+    paths = [ROOT / "local_platform" / name for name in ("worker.py", "media.py", "evaluation_limits.py", "benchmark_rpc.py")]
+    for folder in ("benchmarks", "runners", "integration"):
+        paths.extend(sorted((ROOT / "local_platform" / folder).rglob("*.py")))
+    return hashlib.sha256(encode({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+                                  for path in paths}).encode()).hexdigest()
 
 
 def verify_execution_binding(binding: dict, expected_versions: dict, env: dict) -> None:
     """Inspect metadata in the frozen interpreter; never select another runtime."""
+    if binding.get("integration_runner_sha256") and binding["integration_runner_sha256"] != integration_runner_identity():
+        raise RuntimeError("冻结的环境适配代码已改变，请重新创建评测计划")
     script = """import importlib.metadata as m,json,sys
 versions={}
 for package in json.loads(sys.argv[1]):
@@ -195,6 +238,8 @@ def validate_worker_result(result: dict, spec: dict, binding: dict) -> None:
         raise RuntimeError("结果随机种子与冻结计划不一致")
     if provenance.executable != binding["python"] or provenance.python != binding["python_version"]:
         raise RuntimeError("结果解释器身份与冻结运行时不一致")
+    if binding.get("task_manifest_sha256") and result["provenance"].get("task_manifest_sha256") != binding["task_manifest_sha256"]:
+        raise RuntimeError("结果任务清单身份与冻结计划不一致")
     evaluation = spec.get("purpose") == "model_evaluation"
     if result["validation_kind"] != ("model_evaluation" if evaluation else "environment_smoke_test"):
         raise RuntimeError("结果用途与冻结计划不一致")
@@ -231,6 +276,11 @@ def validate_worker_result(result: dict, spec: dict, binding: dict) -> None:
 
 def validate_evaluation_score(result: dict, spec: dict, binding: dict) -> None:
     """Accept only a complete, internally consistent fixed-protocol case set."""
+    if binding.get("policy", {}).get("integration_plan"):
+        from .evaluation_results import validate_integrated_score
+        validate_integrated_score(result, spec, binding)
+        validate_score_summary(result)
+        return
     if spec["benchmark_id"] == "libero":
         from .vla.scoring import validate_cases
         validate_cases(result, spec, binding)
@@ -336,6 +386,12 @@ class Store:
             rows = self.db.execute("SELECT payload FROM runs ORDER BY created_at DESC LIMIT 200").fetchall()
         return [self.public(json.loads(row[0])) for row in rows]
 
+    def summary(self) -> dict[str, int]:
+        with self.lock:
+            counts = dict(self.db.execute("SELECT status, COUNT(*) FROM runs GROUP BY status").fetchall())
+        return {"total_runs": sum(counts.values()), "completed_runs": counts.get("succeeded", 0),
+                "active_runs": counts.get("queued", 0) + counts.get("running", 0)}
+
     def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None) -> tuple[dict, bool]:
         digest = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
         with self.lock:
@@ -408,6 +464,8 @@ class Manager:
 
     def inspect(self, refresh=False) -> tuple[list, dict]:
         with self.cache_lock:
+            if refresh:
+                runtimes.invalidate_probe_cache()
             if refresh or self.cached is None or time.monotonic() - self.cached[0] > 30:
                 config = self.config()
                 catalog = runtimes.get_catalog(config)
@@ -457,23 +515,65 @@ class Manager:
         if self.thread:
             self.thread.join(timeout=10)
 
-    def submit(self, spec: RunCreate, key=None) -> dict:
+    def prepare(self, spec: RunCreate, *, policy_binding=None) -> dict:
+        if spec.benchmark_id in RETIRED_BENCHMARKS:
+            raise HTTPException(410, "此前期测试任务已移除，请选择 RoboCasa、LIBERO、RoboTwin、ManiSkill 或 SimplerEnv")
         catalog, _ = self.inspect()
         benchmark = next((b for b in catalog if b["id"] == spec.benchmark_id), None)
         if benchmark is None:
             raise HTTPException(422, "未知 benchmark")
-        if spec.task_id not in {task["id"] for task in benchmark["tasks"]}:
+        task = next((task for task in benchmark["tasks"] if task["id"] == spec.task_id), None)
+        if task is None:
             raise HTTPException(422, "任务不属于所选 benchmark")
+        if task.get("available") is False:
+            raise HTTPException(409, task.get("reason") or "任务资产或运行配置尚未就绪")
+        if spec.benchmark_id == "robotwin":
+            state = task.get("task_config_availability", {}).get(spec.robotwin_task_config, {})
+            if state.get("available") is False:
+                raise HTTPException(409, state.get("reason") or "RoboTwin 所选场景配置的资产尚未就绪")
+        if spec.seed + spec.episodes - 1 > 2**31 - 1:
+            raise HTTPException(422, "递增的回合种子超出范围")
+        robots = task.get("supported_robots", [])
+        if spec.robot_id and robots and spec.robot_id not in robots:
+            raise HTTPException(422, "此任务不支持所选机器人")
         backend = next((b for b in benchmark["backends"] if b["id"] == spec.backend_id), None)
         if backend is None:
             raise HTTPException(422, "该 benchmark 不支持所选物理后端")
         if not backend["available"]:
             raise HTTPException(409, backend.get("reason") or "该运行时尚未就绪")
+        if spec.benchmark_id == "maniskill":
+            capabilities = backend.get("capabilities", {})
+            if spec.simulation_backend == "physx_cuda" and capabilities.get("gpu_physics_available") is False:
+                raise HTTPException(409, "ManiSkill CUDA 物理依赖尚未就绪，请运行 scripts/setup_maniskill.sh --cuda")
+            observation = spec.observation_mode or task.get("default_observation_mode")
+            modes = task.get("supported_observation_modes", [])
+            texture_mode = "any_textures" in modes and observation in {"rgb", "rgbd", "rgb+segmentation"}
+            if spec.observation_mode and (observation == "any_textures" or observation not in modes and not texture_mode):
+                raise HTTPException(422, "此任务不支持所选观测模式")
+            visual = observation not in {None, "state", "state_dict", "none"}
+            if visual and capabilities.get("cuda_available") is False:
+                raise HTTPException(409, "ManiSkill 视觉观测需要 CUDA PyTorch 与可访问的 GPU")
+            needs_renderer = visual or task.get("requires_renderer") or spec.capture_mode != "none" or spec.purpose == "model_evaluation"
+            if needs_renderer and capabilities.get("render_device_available") is False:
+                raise HTTPException(409, "ManiSkill 当前无法使用 SAPIEN GPU 渲染设备")
+        if spec.benchmark_id != "maniskill" and spec.simulation_backend != "physx_cpu":
+            raise HTTPException(422, "此 benchmark 的原生物理后端固定，不接受 simulation_backend 覆盖")
+        if spec.benchmark_id == "libero" and any((spec.robot_id, spec.control_mode, spec.observation_mode)):
+            raise HTTPException(422, "LIBERO 使用原生固定机器人、控制器和观测约定")
+        if spec.benchmark_id in {"robocasa", "robotwin"} and spec.observation_mode:
+            raise HTTPException(422, "此 benchmark 使用原生观测格式")
+        if spec.benchmark_id == "simpler" and spec.observation_mode not in {None, "rgbd"}:
+            raise HTTPException(422, "SimplerEnv 使用原生 rgbd 观测")
+        if spec.simpler_preset and (spec.benchmark_id != "simpler" or
+                spec.simpler_preset not in {preset["id"] for preset in task.get("protocol_presets", [])}):
+            raise HTTPException(422, "SimplerEnv 预设不属于所选原生任务")
         evaluation = spec.purpose == "model_evaluation"
         if evaluation:
             if not spec.model_id:
                 raise HTTPException(422, "模型评测需要已注册模型")
-            policy_binding = self.models.evaluation_binding(spec.model_id, spec.task_id, spec.init_state_index, spec.episodes)
+            policy_binding = policy_binding or self.models.evaluation_binding(spec.model_id, spec.task_id, spec.init_state_index, spec.episodes)
+            if policy_binding.get("model_id") != spec.model_id:
+                raise HTTPException(422, "评测模型与冻结身份不一致")
             protocol = policy_binding["protocol"]
             expected = {key: protocol[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}
             if "init_state_index" in protocol:
@@ -484,11 +584,25 @@ class Manager:
             raise HTTPException(422, "环境检查不接受模型身份")
         elif spec.policy_id not in {p["id"] for p in benchmark["policies"]}:
             raise HTTPException(422, "所选策略尚未注册")
-        if key is not None and not 1 <= len(key) <= 128:
-            raise HTTPException(422, "幂等键长度应为 1–128")
         binding = freeze_execution_binding(spec.model_dump(), backend)
         if evaluation:
             binding["policy"] = policy_binding
+            if policy_binding.get("integration_plan"):
+                binding["integration_runner_sha256"] = integration_runner_identity()
+                from .benchmark_rpc import freeze_rpc_overlay
+                try:
+                    overlay = freeze_rpc_overlay(spec.benchmark_id, binding["python_version"])
+                except ValueError as exc:
+                    raise HTTPException(409, str(exc)) from exc
+                if overlay:
+                    binding["rpc_overlay"] = overlay
+                    binding["versions"].update(overlay["versions"])
+        return binding
+
+    def submit(self, spec: RunCreate, key=None) -> dict:
+        if key is not None and not 1 <= len(key) <= 128:
+            raise HTTPException(422, "幂等键长度应为 1–128")
+        binding = self.prepare(spec)
         run, created = self.store.create(spec.model_dump(), self.config(), key, binding)
         if created:
             self.store.log(run["id"], "运行已入队。单工作进程依次执行，配置及随机种子已冻结。")
@@ -556,8 +670,14 @@ class Manager:
                 identity = bounded_json(ready)
                 if identity["manifest_sha256"] != run["execution_binding"]["policy"]["model_manifest_sha256"]:
                     raise RuntimeError("就绪策略进程的模型身份不一致")
+                integration = config.get("integration_plan")
+                if integration and (identity.get("protocol_version") != "2.0.0"
+                                    or identity.get("integration_plan_sha256") != integration["sha256"]):
+                    raise RuntimeError("就绪策略进程的适配协议或冻结计划不一致")
                 client_config = {key: config[key] for key in ("scope", "binding", "token")}
                 client_config.update(endpoint=identity["endpoint"], model_identity=run["execution_binding"]["policy"])
+                if integration:
+                    client_config["integration_plan"] = integration
                 client_config["validation"] = identity.get("validation")
                 path = output / "policy-client-private.json"
                 atomic_json(path, client_config)
@@ -584,9 +704,15 @@ class Manager:
             return
         output = self.directory / "runs" / run_id
         output.mkdir(parents=True, exist_ok=True)
-        spec = {name: run[name] for name in RunCreate.model_fields}
-        (output / "spec.json").write_text(encode(spec), encoding="utf-8")
+        spec = RunCreate.model_validate({name: run[name] for name in RunCreate.model_fields if name in run}).model_dump()
         binding = run.get("execution_binding")
+        if binding and binding.get("task_manifest_sha256"):
+            if manifest_digest(spec["benchmark_id"]) != binding["task_manifest_sha256"]:
+                raise RuntimeError("任务清单在排队期间已改变，请重新提交")
+            spec["task_manifest_sha256"] = binding["task_manifest_sha256"]
+        if binding and binding.get("source_path"):
+            spec["source_path"] = binding["source_path"]
+        (output / "spec.json").write_text(encode(spec), encoding="utf-8")
         if not binding or not run.get("_command_prefix") or not run.get("_expected_versions"):
             raise RuntimeError("历史运行缺少冻结执行身份，请新建运行")
         argv = run["_command_prefix"] + ["--spec", str(output / "spec.json"), "--output-dir", str(output)]
@@ -595,6 +721,9 @@ class Manager:
         env = os.environ.copy()
         env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4")
         env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        if binding.get("rpc_overlay"):
+            from .benchmark_rpc import configure_rpc_overlay
+            configure_rpc_overlay(binding["rpc_overlay"], env)
         if spec["capture_mode"] == "video":
             import imageio_ffmpeg
             env["SIM_PLATFORM_FFMPEG"] = imageio_ffmpeg.get_ffmpeg_exe()
@@ -667,6 +796,9 @@ class Manager:
                 raise RuntimeError("执行器未生成有效结果文件")
             result = json.loads(result_path.read_text())
             validate_worker_result(result, {**spec, "_policy_epoch": run.get("_policy_epoch")}, binding)
+            if binding.get("policy", {}).get("integration_plan"):
+                from .evaluation_results import verify_integrated_trace
+                verify_integrated_trace(output / "policy-actions.jsonl", result)
             if spec["capture_mode"] != "none":
                 read_manifest(output, {**spec, "status": "running"}, require_complete=True)
             self.store.update(run_id, status="succeeded", finished_at=now(), progress=1,
@@ -688,7 +820,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         yield
         manager.close()
 
-    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.10.0-dev", lifespan=lifespan)
+    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)
     app.state.manager = manager
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
 
@@ -706,15 +838,14 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": "0.10.0-dev", "mode": "local", "data_dir": str(manager.directory)}
+        return {"status": "ok", "version": "0.11.0-dev", "mode": "local", "data_dir": str(manager.directory)}
 
     @app.get("/api/overview")
     def overview():
         catalog, system = manager.inspect()
         runs = manager.store.list()
         return {"system": system, "benchmarks": catalog, "runs": runs,
-                "summary": {"total_runs": len(runs), "completed_runs": sum(r["status"] == "succeeded" for r in runs),
-                            "active_runs": sum(r["status"] in {"queued", "running"} for r in runs),
+                "summary": {**manager.store.summary(),
                             "available_benchmarks": sum(any(b["available"] for b in x["backends"]) for x in catalog)}}
 
     @app.get("/api/benchmarks")
@@ -731,15 +862,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/models")
     def models():
-        return {"items": manager.models.list(), "protocols": [PROTOCOL]}
+        return {"items": [model for model in manager.models.list() if model.get("model_kind") == "vision_language_action"], "protocols": []}
 
-    @app.post("/api/models", status_code=201)
+    @app.post("/api/models", status_code=201, deprecated=True)
     def register_model(spec: ModelCreate):
-        try:
-            weights = base64.b64decode(spec.weights_base64, validate=True)
-        except (ValueError, binascii.Error) as exc:
-            raise HTTPException(422, "权重不是有效的 Base64 文件内容") from exc
-        return manager.models.register(spec.name, weights)
+        raise HTTPException(410, "倒立摆测试模型导入已移除；请使用已支持的机器人模型适配器")
 
     @app.get("/api/models/pretrained")
     def pretrained_models():
@@ -796,9 +923,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     def training_jobs():
         return {"items": manager.models.list("training_jobs")}
 
-    @app.post("/api/training/jobs", status_code=202)
+    @app.post("/api/training/jobs", status_code=202, deprecated=True)
     def train(spec: TrainingCreate):
-        return manager.models.submit_training(spec.model_dump())
+        raise HTTPException(410, "前期倒立摆 CEM 训练入口已移除")
 
     @app.get("/api/training/jobs/{job_id}")
     def training_job(job_id: str):
@@ -839,15 +966,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         run = manager.store.get(run_id)
         directory = manager.directory / "runs" / run_id
         if name == "policy-actions.jsonl":
+            from .evaluation_limits import MAX_ACTION_TRACE_BYTES
             trace = ((run.get("result") or {}).get("provenance") or {}).get("action_trace")
             if (run["status"] != "succeeded" or not isinstance(trace, dict)
-                    or trace.get("file") != name or trace.get("schema") != "libero-executed-actions.v1"):
+                    or trace.get("file") != name or trace.get("schema") not in {"libero-executed-actions.v1", "model-executed-actions.v2"}):
                 raise HTTPException(404, "完整动作记录尚未生成")
             try:
                 path = artifact_path(directory, name)
                 with path.open("rb") as stream:
-                    content = stream.read(16 * 1024**2 + 1)
-                if (len(content) > 16 * 1024**2 or len(content) != trace.get("size_bytes")
+                    content = stream.read(MAX_ACTION_TRACE_BYTES + 1)
+                if (len(content) > MAX_ACTION_TRACE_BYTES or len(content) != trace.get("size_bytes")
                         or hashlib.sha256(content).hexdigest() != trace.get("sha256")):
                     raise ValueError("动作记录与完成报告不一致")
                 return Response(content, media_type="application/x-ndjson", headers={
@@ -894,7 +1022,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.put("/api/settings")
     def update_settings(settings: SettingsUpdate):
-        allowed = {backend["runtime_id"] for benchmark in manager.inspect()[0] for backend in benchmark["backends"]}
+        allowed = set(ACTIVE_BENCHMARKS)
         for name, setting in settings.runtimes.items():
             if name not in allowed:
                 raise HTTPException(422, f"未知运行时：{name}")
@@ -902,8 +1030,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 executable = Path(setting.python).expanduser()
                 if not executable.is_absolute() or not executable.is_file() or not executable.name.startswith("python") or not os.access(executable, os.X_OK):
                     raise HTTPException(422, f"{name} 需要存在且可执行的 Python 绝对路径")
-            if setting.source_path and not Path(setting.source_path).expanduser().is_dir():
-                raise HTTPException(422, f"{name} 源码目录不存在")
+                setting.python = str(executable.absolute())
+            if setting.source_path:
+                source = Path(setting.source_path).expanduser()
+                if not source.is_dir():
+                    raise HTTPException(422, f"{name} 源码目录不存在")
+                setting.source_path = str(source.absolute())
         path = manager.directory / "settings.json"
         temp = path.with_suffix(".tmp")
         temp.write_text(encode(settings.model_dump()), encoding="utf-8")
@@ -911,6 +1043,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         with manager.cache_lock:
             manager.cached = None
         return manager.config()
+
+    from .batches import install_routes
+    install_routes(app, manager)
+    from .evaluation_plans import install_routes as install_evaluation_routes
+    install_evaluation_routes(app, manager)
 
     dist = ROOT / "web" / "dist"
     if (dist / "assets").is_dir():

@@ -14,8 +14,8 @@ def run_worker_with_native_exit(tmp_path, *, fail):
     spec_path = tmp_path / "spec.json"
     output = tmp_path / "output"
     spec_path.write_text(json.dumps({
-        "benchmark_id": "physics-lab", "task_id": "cube-drop",
-        "backend_id": "physx", "policy_id": "passive",
+        "benchmark_id": "robocasa", "task_id": "synthetic-task",
+        "backend_id": "mujoco", "policy_id": "zero",
         "episodes": 1, "max_steps": 1, "seed": 42,
     }))
     program = '''
@@ -40,20 +40,19 @@ def native_shutdown(*, exit_code):
     (output / "shutdown.json").write_text(json.dumps(evidence))
     os._exit(exit_code)
 
-def run(spec, emit, record, register_shutdown):
-    register_shutdown(native_shutdown)
+def run(spec, emit, record, *, media=None):
     if failure == "1":
         raise RuntimeError("injected native step failure")
     return ([{"episode": 1, "seed": 42, "reward": 0.0, "steps": 1,
               "success": True, "terminated": False, "truncated": True}],
-            [], {"isaacsim": "6.2.0"}, {"active_physics_engine": "physx"})
+            [], {"isaacsim": "6.2.0"}, {"active_physics_engine": "mujoco"})
 
-runner = types.ModuleType("local_platform.runners.isaac62")
+runner = types.ModuleType("local_platform.runners.robocasa")
 runner.run = run
 sys.modules[runner.__name__] = runner
 sys.argv = ["worker", "--spec", spec_path, "--output-dir", output_path]
-worker.main()
-raise AssertionError("Native shutdown unexpectedly returned")
+exit_code = worker.main()
+native_shutdown(exit_code=exit_code)
 '''
     process = subprocess.run(
         [sys.executable, "-c", program, str(spec_path), str(output), str(int(fail))],
@@ -73,7 +72,7 @@ def test_result_is_persisted_and_flushed_before_native_success_exit(tmp_path):
     result = json.loads((output / "result.json").read_text())
     assert shutdown["result"] == result
     assert result["summary"]["completed_episodes"] == 1
-    assert result["provenance"]["active_physics_engine"] == "physx"
+    assert result["provenance"]["active_physics_engine"] == "mujoco"
     assert result["provenance"]["is_mock"] is False
     assert result["provenance"]["eligible_for_comparison"] is False
     result_events = [event for event in events if event["type"] == "result"]

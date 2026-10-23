@@ -319,6 +319,90 @@ class PolicyService(service.PolicyInferenceServicer):
         return self._call(self.core.close, request, context, p.CloseEpisodeResponse)
 
 
+class PolicyServiceV2:
+    """Explicit source-action transport backed by the same replay-safe core.
+
+Core computation and its immutable ledger are reused, but no v1 endpoint is
+registered for a bound v2 process and no source command is presented on the
+wire as an executable environment command.
+    """
+    def __init__(self, core, plan):
+        from .integration import validate_binding
+        self.core, self.plan = core, validate_binding(plan)
+        if (core.binding.model_id != plan["model_id"] or core.binding.io_profile_id != plan["input_profile"]
+                or core.execution_horizon != plan["execution_horizon"] or core.prediction_horizon != plan["prediction_horizon"]):
+            raise ValueError("Policy runtime differs from its frozen v2 descriptor")
+
+    def _call(self, handler, request, context, response_type):
+        values = [item.value for item in context.invocation_metadata() if item.key == "authorization"]
+        if len(values) != 1 or not hmac.compare_digest(values[0], "Bearer " + self.core.token):
+            context.abort(grpc.StatusCode.UNAUTHENTICATED, "Invalid policy credential")
+        try:
+            return handler(request)
+        except Rejected as exc:
+            return response_type(error=exc.error)
+
+    def _action(self, action):
+        from .rpc import policy_v2_pb2 as v2
+        return v2.Action(context_id=action.context_id, episode=action.episode,
+            inference_seq=action.inference_seq, control_step=action.control_step,
+            source_action=action.environment_action, binding=action.binding,
+            payload_sha256=action.payload_sha256, next_inference_seq=action.next_inference_seq,
+            chunk_id=action.chunk_id, chunk_offset=action.chunk_offset,
+            prediction_compute_ns=action.prediction_compute_ns,
+            binding_plan_sha256=self.plan["sha256"], output_profile_id=self.plan["output_profile"])
+
+    def _describe(self, request):
+        from .rpc import policy_v2_pb2 as v2
+        self.core.check(request)
+        return v2.DescribeResponse(descriptor=v2.Descriptor(protocol_version="2.0.0",
+            scope=self.core.scope, binding=self.core.binding, binding_plan_sha256=self.plan["sha256"],
+            input_profile_id=self.plan["input_profile"], output_profile_id=self.plan["output_profile"],
+            prediction_horizon=self.core.prediction_horizon, execution_horizon=self.core.execution_horizon,
+            chunk_owner="policy_runtime"))
+
+    def _act(self, request):
+        from .rpc import policy_v2_pb2 as v2
+        if request.binding_plan_sha256 != self.plan["sha256"]:
+            raise Rejected("BINDING_PLAN_MISMATCH", "Request integration plan differs from the frozen model session")
+        if request.ByteSize() > MAX_MESSAGE_BYTES:
+            raise Rejected("MESSAGE_TOO_LARGE", "Entire v2 message exceeds 32 MiB")
+        result = self.core.act(request.input)
+        outcome = result.WhichOneof("outcome")
+        if outcome == "action":
+            return v2.ActResponse(action=self._action(result.action))
+        return v2.ActResponse(**{outcome: getattr(result, outcome)})
+
+    def _query(self, request):
+        from .rpc import policy_v2_pb2 as v2
+        result = self.core.query(request).cache
+        cache = v2.CachedResult(status=result.status)
+        outcome = result.WhichOneof("result")
+        if outcome == "action":
+            cache.action.CopyFrom(self._action(result.action))
+        elif outcome is not None:
+            getattr(cache, outcome).CopyFrom(getattr(result, outcome))
+        return v2.GetActionResultResponse(cache=cache)
+
+    def Describe(self, request, context):
+        from .rpc import policy_v2_pb2 as v2
+        return self._call(self._describe, request, context, v2.DescribeResponse)
+
+    def OpenEpisode(self, request, context):
+        return self._call(self.core.open, request, context, p.OpenEpisodeResponse)
+
+    def Act(self, request, context):
+        from .rpc import policy_v2_pb2 as v2
+        return self._call(self._act, request, context, v2.ActResponse)
+
+    def GetActionResult(self, request, context):
+        from .rpc import policy_v2_pb2 as v2
+        return self._call(self._query, request, context, v2.GetActionResultResponse)
+
+    def CloseEpisode(self, request, context):
+        return self._call(self.core.close, request, context, p.CloseEpisodeResponse)
+
+
 def main():
     # A control-plane crash must also stop its independently spawned policy.
     import ctypes
@@ -341,7 +425,11 @@ def main():
     server = grpc.server(ThreadPoolExecutor(max_workers=16), options=[
         ("grpc.max_send_message_length", MAX_MESSAGE_BYTES), ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
     ])
-    service.add_PolicyInferenceServicer_to_server(PolicyService(core), server)
+    if config.get("integration_plan") is not None:
+        from .rpc import policy_v2_pb2_grpc as service_v2
+        service_v2.add_PolicyInferenceV2Servicer_to_server(PolicyServiceV2(core, config["integration_plan"]), server)
+    else:
+        service.add_PolicyInferenceServicer_to_server(PolicyService(core), server)
     port = server.add_insecure_port("127.0.0.1:0")
     if port == 0:
         raise RuntimeError("Cannot bind private policy endpoint")
@@ -351,8 +439,10 @@ def main():
     server.start()
     ready = {"endpoint": f"127.0.0.1:{port}", "pid": os.getpid(), "manifest_sha256": core.adapter.manifest_sha256,
         "weights_sha256": core.adapter.weights_sha256, "model_kind": getattr(core.adapter, "model_kind", "continuous_control_baseline"),
-        "protocol_version": "1.0.0", "budgets": core.budgets, "startup_seconds": time.monotonic() - started,
+        "protocol_version": "2.0.0" if config.get("integration_plan") is not None else "1.0.0", "budgets": core.budgets, "startup_seconds": time.monotonic() - started,
         "validation": core.validation}
+    if config.get("integration_plan") is not None:
+        ready["integration_plan_sha256"] = config["integration_plan"]["sha256"]
     path = Path(args.ready_file)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")

@@ -1,44 +1,64 @@
-# 具身仿真平台 · 本地开发
+# 具身仿真平台 · 本地工作台
 
-本项目是本地运行的具身仿真工作台：React 前端、FastAPI 服务、SQLite 持久化和独立仿真子进程。已完成的 `v0.9.0-local` 包含真实模型注册、CEM 训练、独立 gRPC 评测、多 benchmark、原生预览和逐回合录像。当前开发版本 `0.10.0-dev` 已接入并完成三种公开 VLA 的本机案例验收；安装和验收状态见[公开模型集成](docs/vla-models.md)。
+当前版本 **0.11.0-dev**。平台统一管理 **RoboCasa、LIBERO、RoboTwin、ManiSkill、SimplerEnv** 的原生任务、独立运行环境、执行记录、预览和录像。
 
-## 启动
+## 当前目录
 
-在项目根目录执行：
+| Benchmark | 固定接入范围 |
+|---|---|
+| RoboCasa365 | 365 个官方注册任务，原子与复合任务；pretrain / target 划分 |
+| LIBERO | Spatial、Object、Goal、90、10，共 130 个任务；官方初始状态 |
+| RoboTwin 2.0 | 50 个双臂任务；clean / randomized 配置 |
+| ManiSkill 3.0.1 | 53 个正式任务；排除 21 个控制测试、空环境及无成功判据的场景模板 |
+| SimplerEnv | 25 个官方便捷预设及 47 个底层原生场景条目，另支持 437 个官方环境参数预设；不能把这些入口相加称为独立任务数 |
+
+完整任务名称、套件、原生 ID、时长及上游身份记录在 `runtime-specs/<benchmark>/tasks.json`。ManiSkill 2 软体任务不属于 ManiSkill 3.0.1 的这份发布清单。
+
+Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab、Isaac Cartpole 已从活动目录和新运行入口移除；倒立摆 CEM 训练及线性权重导入入口同步关闭。旧运行、模型产物及验收记录保留，不删除用户数据。
+
+## 启动与安装
 
 ```bash
 ./scripts/setup_local.sh
 ./scripts/run_local.sh
 ```
 
-打开 [本地工作台](http://127.0.0.1:8080)。工具环境使用根目录 `.venv`；SQLite、日志、模型和结果保存在 `.local-data/`，服务重启后保留。兼容的 CPU 任务使用根 Python 环境，存在依赖冲突的原生仿真器使用独立环境；控制面不导入原生引擎或加载模型权重。安装和运行说明见 [本地开发说明](docs/local-development.md)。
+打开 [本地工作台](http://127.0.0.1:8080)。控制面使用 React、FastAPI、SQLite；原生仿真在各自独立 Python 进程运行。运行结果、日志和媒体保存在 `.local-data/`。
 
-早期状态模式的真实执行和浏览器联调见 [历史本地验收记录](docs/validation-local.md)；后续原生 LIBERO、Isaac Lab 与模型链路见 [v0.9 验收](docs/validation-v0.9.json)，当前公开模型状态见 [VLA 集成说明](docs/vla-models.md)。
+安装全部目标基准的独立环境和运行资产（不下载训练示范数据）：
 
-现支持真实画面预览、逐回合视频录制与回放，操作方法和新验收证据见 [可视化说明](docs/visualization.md)。
+```bash
+./scripts/setup_benchmarks.sh all
+```
 
-当前目录包括 Classic Control、MuJoCo Locomotion、robosuite、ManiSkill、Physics Lab、原生 LIBERO-10 和 Isaac Lab。LIBERO 提供 10 个任务、官方初始状态索引 `0–49`，可运行随机/零动作环境检查及真实相机录像；安装入口为 `./scripts/setup_libero.sh`。Isaac Lab 原生 Cartpole 已在独立 Sim 6.2 环境完成 PhysX / Newton 两后端与 RTX 录像验收；安装入口为 `./scripts/setup_isaaclab.sh`。工作台根据实际依赖与适配状态决定可运行项。
+也可以将 `all` 替换为 `robocasa`、`libero`、`robotwin`、`maniskill` 或 `simpler` 单独安装。各基准的源码、依赖和资产要求不同；安装失败会明确保留错误，不以目录存在代替执行通过。已有源码版本不同的 checkout 不会被静默重置。详情见 [五套基准接入说明](docs/benchmarks.md)。
 
-在“模型与训练”页面可以启动真实 MuJoCo `InvertedPendulum-v5` 训练、导入 `safetensors` 权重，随后执行固定 **10 回合 × 200 步、seeds 100000–100009** 的平台评测协议，并下载权重、manifest 和验证报告。训练回报与正式评测成绩分别展示，详见 [模型训练与评测](docs/model-training.md)。这是线性连续控制基线，不代表 VLA 能力，也不代表所有 benchmark 都支持模型评分。
+## 使用
 
-GR00T N1.7、π0.5 和 OpenVLA-OFT **三个公开 VLA 均已通过真实 GPU 前向并可在前端评测**。同一 LIBERO-10 任务、初态和种子下，三者分别在 294、256、255 步达到原生成功条件，录像全部解码并在浏览器播放通过，实际动作可下载；这是一组固定案例的功能验收，不是完整套件成绩或模型排名。π0.5 另有任务切换和实时预览实测，累计七个指定案例六成功、一失败。详见[三个模型同案例证据](docs/validation-vla-same-case.json)。
+- **Benchmark**：查看固定版本的完整任务清单、套件、依赖与资产状态。
+- **创建运行**：按套件筛选和搜索任务，使用任务原生默认配置，设置回合、步数、种子与画面采集。
+- **整套运行**：一次冻结所选套件的全部任务，按各任务默认时长排队；可查询、取消并查看每项结果。任何选定任务未就绪时整套拒绝，不静默跳过。
+- **画面与结果**：原生预览、逐回合 MP4、回放、下载、日志、配置和执行身份。
+- **模型评测**：复用 GR00T N1.7、π0.5、OpenVLA-OFT 的本地权重，通过独立模型进程与观测/控制转换接入五个 Benchmark。支持单任务和套件计划、兼容状态、批次进度与取消；缺资产项保留排除原因，已就绪任务可先执行。仅显示每种算法最新的 READY 注册模型。
 
-独立官方 π0.5 对照已确认首帧输入和预处理逐位一致，同一固定输入的两次前向也与平台一致；完整独立运行的预测动作仍有数值差异，成功步数为 278 / 268，平台为 256。逐步一致性尚未通过，具体推理运行原因仍待定位，原始差异完整保留在[独立 QA 记录](scripts/QA/README.md)。
+任务的“可提交”表示通过当前依赖、源码及资产准入检查；全量原生执行证据与模型成绩分别记录。随机/零动作运行和套件批次是环境检查，不能作为模型排行榜成绩。RoboCasa 固定上游版本中 48 个注册任务没有公开的对应评测 horizon 映射，目录标记 `protocol_available=false`。
 
-## 运行边界
+本地 API 前缀 `/api`，可查看 [API 文档](http://127.0.0.1:8080/docs)。`/api/batches` 提供环境套件检查；`/api/evaluation-plans` 与 `/api/evaluation-batches` 提供独立的模型评测计划及批次。接口及当前控制器覆盖见[算法与 Benchmark 接入](docs/algorithm-benchmark-integration.md#12-已落地接口2026-10-23)。运行时仍采用本机执行队列；未实现多节点调度或断点续跑。
 
-- 原生 benchmark 使用固定原生绑定：LIBERO→MuJoCo、ManiSkill→SAPIEN、Isaac Lab→登记的 Isaac Sim 组合；选择 benchmark 不代表可以任意改换引擎。
-- 正式可移植任务只发布已验证的绑定，每次运行固定一个组合；Physics Lab用于分别验证物理后端，不宣称已通过机器人任务基准。未安装、版本不匹配或尚无适配器的组合显示原因，不返回虚构成功结果。
-- Isaac Sim 固定 **6.2.0**，PhysX 与 Newton 是分别登记的物理后端；本机 Physics Lab 已保存真实执行与画面证据。发现旧版本不表示 6.2 可用，也不覆盖已有运行环境。
-- 随机/脚本策略用于环境检查；正式模型评分需要独立策略运行时、真实检查点和固定评测协议，两类结果必须分开。
-- 当前是单机、单控制面部署，环境、训练器和策略通过独立子进程运行。完整集群 V1、机器人可移植任务、合成数据流水线尚未完成。
+## 验证与历史证据
 
-## 设计和历史材料
+逐项原生检查已覆盖 [RoboCasa365 全量](docs/validation-benchmarks-robocasa.json)、[LIBERO130 全量](docs/validation-benchmarks-libero.json)及 [SimplerEnv 72 个入口](docs/validation-benchmarks-simpler.json)。[ManiSkill 验收](docs/validation-benchmarks-maniskill.json)记录 48/53 个任务及真实 CUDA 物理/视觉执行证据，另 5 个任务的官方资产源故障。[RoboTwin 验收](docs/validation-benchmarks-robotwin.json)记录 5 个 clean 几何任务，余下任务仍需完整物体及背景资产。[HTTP 验收](docs/validation-benchmarks-http.json)覆盖五套基准各一个原生任务、真实预览和完整批次提交。短步运行只验证接入可执行性，不是机器人任务完成成绩。
 
-[主设计](embodied_platform_v0_6_1/docs/engineering_design.md) 的“00.1 本地开发阶段决定”定义当前实现范围。`embodied_platform_v0_6_1/` 保留机器契约、历史 CPU Mock、数据库参考和集群发布门；本地开发不要求先部署 Kubernetes 或 PostgreSQL。
+```bash
+.venv/bin/python -m pytest tests_local -q
+cd web
+npm run build
+```
 
-本地服务版本为 `0.10.0-dev`，接口前缀 `/api`，可查看[本地 API 文档](http://127.0.0.1:8080/docs)。本地注册与训练使用持久化控制面、真实四 RPC 训练环境和独立策略 RPC；这不等于完整实现 0.6.1 的项目管理、发布资源和集群协议。
+[原公开 VLA 验收](docs/vla-models.md)、[三个模型同案例证据](docs/validation-vla-same-case.json)保留原始身份和结果。完整模型与任务兼容性以相应协议及真实运行证据为准。
 
-控制基线实测摘要见 [validation-models.json](docs/validation-models.json)，对应原生参考对照见 [validation-model-reference.json](docs/validation-model-reference.json)。最新宿主回归 `.venv/bin/python -m pytest tests_local -q` 为 **297 passed，27.37 秒**，详见 [VLA 集成验证](docs/validation-vla-integration.json)。实际模型闭环、前端录像和实时画面的证据见 [π0.5 验收](docs/validation-vla-pi05.json)、[任务切换及实时预览](docs/validation-vla-pi05-live.json)、[OFT 验收](docs/validation-vla-oft.json) 和 [GR00T 验收](docs/validation-vla-groot.json)。原始 HTTP 证据与后续修复测试分别记录，不把历史结果改写为新运行。
+[新跨基准真实模型验收](docs/validation-model-benchmark-integration.json)记录三套原权重重新验证，以及 π0.5 在五套基准、OFT 在 ManiSkill、GR00T 在 Simpler 的七次真实短闭环。每项仅执行两条原生命令，校验动作证据和视频完成状态；这是接入验收，不是任务能力或全套件成绩。
 
-原始 `validation/` 和 `SHA256SUMS.txt` 是 0.6.1 交付时的历史证据。源码/文档已经继续修订，因此原校验和不再描述当前工作树；旧报告中的 198 项通过不能代替本次改动验证。该目录的 `make mock` 是另一套合同联调替身，默认也使用8080端口，不能和本地工作台同时占用该端口。
+[资产更新后的复查](docs/validation-model-benchmark-assets-refresh.json)：RoboTwin clean/randomized 各 50 项已通过资产准入，三套模型完成新资产下的三次真实短闭环；固定种子初始化失败单独保留。ManiSkill 仍有 5 项缺资产。评测页显式刷新会立即重新检测，兼容显示与实际运行条件保持一致。
+
+`embodied_platform_v0_6_1/` 是早期设计、合同联调和集群参考；旧基线训练、控制任务及物理测试文档是历史证据，不代表当前活动目录。

@@ -1,0 +1,50 @@
+// Bound policy inference v2. Source controller commands require a frozen,
+// explicit environment-side conversion; these are NOT v1 environment_action.
+syntax = "proto3";
+package embodiedpolicy.v2;
+import "policy.proto";
+
+message Descriptor {
+  string protocol_version=1;
+  embodiedpolicy.v1.Scope scope=2;
+  embodiedpolicy.v1.Binding binding=3;
+  string binding_plan_sha256=4;
+  string input_profile_id=5;
+  string output_profile_id=6;
+  uint32 prediction_horizon=7;
+  uint32 execution_horizon=8;
+  string chunk_owner=9;
+}
+message DescribeResponse { oneof outcome { Descriptor descriptor=1; embodiedpolicy.v1.Error error=2; } }
+message ActRequest {
+  embodiedpolicy.v1.ActRequest input=1;
+  string binding_plan_sha256=2;
+}
+message Action {
+  string context_id=1;
+  embodiedpolicy.v1.EpisodeKey episode=2;
+  uint64 inference_seq=3;
+  uint64 control_step=4;
+  embodiedpolicy.v1.Tensor source_action=5;
+  embodiedpolicy.v1.Binding binding=6;
+  string payload_sha256=7;
+  uint64 next_inference_seq=8;
+  string chunk_id=9;
+  uint32 chunk_offset=10;
+  uint64 prediction_compute_ns=11;
+  string binding_plan_sha256=12;
+  string output_profile_id=13;
+}
+message ActResponse { oneof outcome { Action action=1; embodiedpolicy.v1.Pending pending=2; embodiedpolicy.v1.Error error=3; } }
+message CachedResult {
+  embodiedpolicy.v1.CacheStatus status=1;
+  oneof result { Action action=2; embodiedpolicy.v1.Pending pending=3; embodiedpolicy.v1.Error failure=4; }
+}
+message GetActionResultResponse { oneof outcome { CachedResult cache=1; embodiedpolicy.v1.Error error=2; } }
+service PolicyInferenceV2 {
+  rpc Describe(embodiedpolicy.v1.DescribeRequest) returns (DescribeResponse);
+  rpc OpenEpisode(embodiedpolicy.v1.OpenEpisodeRequest) returns (embodiedpolicy.v1.OpenEpisodeResponse);
+  rpc Act(ActRequest) returns (ActResponse);
+  rpc GetActionResult(embodiedpolicy.v1.GetActionResultRequest) returns (GetActionResultResponse);
+  rpc CloseEpisode(embodiedpolicy.v1.CloseEpisodeRequest) returns (embodiedpolicy.v1.CloseEpisodeResponse);
+}
