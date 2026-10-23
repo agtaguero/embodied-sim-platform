@@ -13,6 +13,7 @@
 ## 验收与历史材料
 
 - [JSON 验收报告](validation/)：集中保存已有验证结果，报告内容保持原样。
+- [运行记录管理验证](validation/validation-run-history.json)：分页、联删、完整回归与本地服务重启检查。
 - [早期本地验证说明](validation-local.md)。
 - [历史工程](../archive/embodied_platform_v0_6_1/)：早期设计、SDK、部署与合同联调。
 - [协议文件](../contracts/)：原有 RPC 和历史合同描述。
