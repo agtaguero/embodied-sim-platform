@@ -21,18 +21,18 @@ if [[ ! -d "$suite_dir/.git" ]]; then
 fi
 [[ "$(git -C "$suite_dir" rev-parse HEAD)" == "$suite_revision" ]] || { echo 'robosuite source revision mismatch.' >&2; exit 1; }
 [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python "${ROBOCASA_PYTHON:-3.11}" "$runtime_dir"
-"$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/runtime-specs/robocasa/requirements.txt"
+"$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/robocasa/requirements.txt"
 "$uv_bin" pip install --python "$runtime_dir/bin/python" --no-deps --editable "$suite_dir" --editable "$source_dir"
-bash "$project_dir/scripts/setup_benchmark_rpc.sh" "$runtime_dir/bin/python"
+bash "$project_dir/scripts/setup/setup_benchmark_rpc.sh" "$runtime_dir/bin/python"
 if [[ -n "${ROBOCASA_ASSET_SOURCE:-}" ]]; then
-  "$runtime_dir/bin/python" "$project_dir/runtime-specs/robocasa/link_assets.py" "$ROBOCASA_ASSET_SOURCE" "$source_dir/robocasa/models/assets"
+  "$runtime_dir/bin/python" "$project_dir/config/runtime-specs/robocasa/link_assets.py" "$ROBOCASA_ASSET_SOURCE" "$source_dir/robocasa/models/assets"
 elif [[ "${1:-}" == assets ]]; then
   cd "$source_dir"
   printf 'y\n' | "$runtime_dir/bin/python" -m robocasa.scripts.download_kitchen_assets --types all
 fi
 cd "$project_dir"
-"$runtime_dir/bin/python" runtime-specs/robocasa/generate_catalog.py "$source_dir" "$runtime_dir/tasks.generated.json"
-cmp runtime-specs/robocasa/tasks.json "$runtime_dir/tasks.generated.json"
+"$runtime_dir/bin/python" config/runtime-specs/robocasa/generate_catalog.py "$source_dir" "$runtime_dir/tasks.generated.json"
+cmp config/runtime-specs/robocasa/tasks.json "$runtime_dir/tasks.generated.json"
 "$runtime_dir/bin/python" - <<'PY'
 import json, sys
 from local_platform.runners.robocasa import runtime_status

@@ -1,1 +1,0 @@
-setup/setup_simpler.sh

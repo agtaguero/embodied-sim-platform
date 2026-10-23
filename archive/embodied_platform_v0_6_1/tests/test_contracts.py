@@ -12,10 +12,10 @@ from embodied_mock.control import create_app
 ROOT=Path(__file__).resolve().parents[1]
 
 def test_schemas_wellformed():
-    for file in (ROOT/'contracts/schemas').glob('*.json'):jsonschema.Draft202012Validator.check_schema(json.loads(file.read_text()))
+    for file in (ROOT.parents[1]/'contracts/schemas').glob('*.json'):jsonschema.Draft202012Validator.check_schema(json.loads(file.read_text()))
 
 def test_openapi_refs_and_operation_ids():
-    doc=yaml.safe_load((ROOT/'contracts/control-plane.openapi.yaml').read_text());ops=[]
+    doc=yaml.safe_load((ROOT.parents[1]/'contracts/control-plane.openapi.yaml').read_text());ops=[]
     def walk(x):
         if isinstance(x,dict):
             if '$ref' in x:
@@ -28,14 +28,14 @@ def test_openapi_refs_and_operation_ids():
     walk(doc);assert len(ops)==len(set(ops)) and len(ops)>=30
 
 def test_openapi_matches_generated_source():
-    exported=yaml.safe_load((ROOT/'contracts/control-plane.openapi.yaml').read_text())
+    exported=yaml.safe_load((ROOT.parents[1]/'contracts/control-plane.openapi.yaml').read_text())
     assert exported['paths']==create_app().openapi()['paths']
 
 def test_model_schema_against_example():
-    schema=json.loads((ROOT/'contracts/schemas/ModelCreate.schema.json').read_text());example=json.loads((ROOT/'examples/model.create.json').read_text());jsonschema.validate(example,schema)
+    schema=json.loads((ROOT.parents[1]/'contracts/schemas/ModelCreate.schema.json').read_text());example=json.loads((ROOT/'examples/model.create.json').read_text());jsonschema.validate(example,schema)
 
 def test_descriptor_roundtrip():
-    data=(ROOT/'contracts/simulation.desc').read_bytes();fds=descriptor_pb2.FileDescriptorSet.FromString(data);pool=descriptor_pool.DescriptorPool()
+    data=(ROOT.parents[1]/'contracts/simulation.desc').read_bytes();fds=descriptor_pb2.FileDescriptorSet.FromString(data);pool=descriptor_pool.DescriptorPool()
     file=pool.AddSerializedFile(fds.file[0].SerializeToString());assert len(file.services_by_name['SimulationDataPlane'].methods)==4
     assert file.message_types_by_name['ResetTarget'].fields_by_name['case_id'].number==5
 

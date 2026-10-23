@@ -29,7 +29,7 @@ def source_identity():
         raise RuntimeError("Isaac Lab source does not match the supported pinned revision")
     if git("status", "--porcelain", "--untracked-files=no"):
         raise RuntimeError("Isaac Lab source has unversioned tracked modifications")
-    manifest = json.loads((ROOT / "runtime-specs/isaaclab/source.json").read_text())
+    manifest = json.loads((ROOT / "config/runtime-specs/isaaclab/source.json").read_text())
     assets = ROOT / ".runtimes/isaaclab-assets"
     for entry in manifest["assets"]:
         path = assets / entry["path"]

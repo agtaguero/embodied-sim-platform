@@ -42,11 +42,11 @@ Isaac 捕获使用 `delta_time=0` 且保持时间线回调，每次采集核对�
 - HTTP 全链路：7 个引擎/环境组合均完成提交、原生执行、JPEG、完整 MP4 解码、帧数与首尾画面变化、Range 请求检查。
 - 浏览器：H.264 成功解码（640×480），实际播放与 0.25 倍速通过，机器人画面可见。
 
-紧凑证据见 [validation-media.json](validation-media.json)。可重跑：
+紧凑证据见 [validation/validation-media.json](validation/validation-media.json)。可重跑：
 
 ```bash
-.venv/bin/python -m pytest tests_local -q
-.venv/bin/python scripts/validate_media_http.py
+.venv/bin/python -m pytest tests -q
+.venv/bin/python scripts/validation/validate_media_http.py
 ```
 
 该录像是环境检查的真实过程，并不表示随机策略完成了机器人任务，也不构成正式模型分数。

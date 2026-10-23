@@ -32,7 +32,7 @@ def main():
     project = args.project_dir.resolve()
     runtime = project / ".runtimes/policy-groot17/bin/python"
     source = project / ".runtimes/groot17-source"
-    spec = json.loads((project / "runtime-specs/policy-groot17/source.json").read_text())
+    spec = json.loads((project / "config/runtime-specs/policy-groot17/source.json").read_text())
     revision = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
     if revision != spec["source_revision"]:
         raise ValueError("Official source differs from the pinned wheel lock")
@@ -93,7 +93,7 @@ def main():
     for name, version in PINNED.items():
         if importlib.metadata.version(name) != version:
             raise ValueError(f"Installed {name} differs from its exact official build")
-    (project / "runtime-specs/policy-groot17/pinned-wheels.json").write_text(json.dumps(selected, indent=2) + "\n")
+    (project / "config/runtime-specs/policy-groot17/pinned-wheels.json").write_text(json.dumps(selected, indent=2) + "\n")
     print("Exact official CUDA wheels installed; no models loaded or GPU context allocated.", flush=True)
 
 

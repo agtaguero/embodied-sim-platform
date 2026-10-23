@@ -544,7 +544,7 @@ class Manager:
         if spec.benchmark_id == "maniskill":
             capabilities = backend.get("capabilities", {})
             if spec.simulation_backend == "physx_cuda" and capabilities.get("gpu_physics_available") is False:
-                raise HTTPException(409, "ManiSkill CUDA 物理依赖尚未就绪，请运行 scripts/setup_maniskill.sh --cuda")
+                raise HTTPException(409, "ManiSkill CUDA 物理依赖尚未就绪，请运行 scripts/setup/setup_maniskill.sh --cuda")
             observation = spec.observation_mode or task.get("default_observation_mode")
             modes = task.get("supported_observation_modes", [])
             texture_mode = "any_textures" in modes and observation in {"rgb", "rgbd", "rgb+segmentation"}
@@ -1049,7 +1049,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .evaluation_plans import install_routes as install_evaluation_routes
     install_evaluation_routes(app, manager)
 
-    dist = ROOT / "web" / "dist"
+    dist = ROOT / "apps/web" / "dist"
     if (dist / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
@@ -1058,7 +1058,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         if path.startswith("api/"):
             raise HTTPException(404, "接口不存在")
         if not (dist / "index.html").exists():
-            return JSONResponse({"detail": "前端尚未构建，请执行 scripts/setup_local.sh", "api_docs": "/docs"}, status_code=503)
+            return JSONResponse({"detail": "前端尚未构建，请执行 scripts/setup/setup_local.sh", "api_docs": "/docs"}, status_code=503)
         return FileResponse(dist / "index.html")
 
     return app

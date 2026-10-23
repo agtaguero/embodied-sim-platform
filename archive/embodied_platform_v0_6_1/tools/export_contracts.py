@@ -10,10 +10,10 @@ app=create_app();spec=app.openapi()
 spec['servers']=[{'url':'http://127.0.0.1:8080','description':'development mock; production uses HTTPS'}]
 spec['components']['securitySchemes']={'BearerAuth':{'type':'http','scheme':'bearer'}}
 spec['security']=[{'BearerAuth':[]}]
-(ROOT/'contracts/control-plane.openapi.yaml').write_text(yaml.safe_dump(spec,allow_unicode=True,sort_keys=False),encoding='utf-8')
+(ROOT.parents[1]/'contracts/control-plane.openapi.yaml').write_text(yaml.safe_dump(spec,allow_unicode=True,sort_keys=False),encoding='utf-8')
 for name in ['GeneratorInstallation','GeneratorBuildManifest','PolicyRuntimeRelease','EvaluationExecutionProfile','RemotePolicyBinding','PolicyWorkerSpec','PolicyResultIdentity','RunSpec','CaseManifest','EpisodeResult','DatasetManifest','ModelCreate','IOProfile','TaskRelease','RuntimeBundleRelease','CompatibilityProfile','EvaluationProtocol','BenchmarkRelease','GenerationRecipe','PolicyAdapterRelease','ResourceProfile','EpisodeShardIndex','TrainingPreset','ArtifactJobSpec','ArtifactJobReport','TaskBackendBinding','PortableTaskDefinition','BackendMapping','ExecutionProvenance','GenerationCreate','SessionCreate']:
     schema=getattr(m,name).model_json_schema();schema['$schema']='https://json-schema.org/draft/2020-12/schema'
-    (ROOT/'contracts/schemas'/f'{name}.schema.json').write_text(json.dumps(schema,ensure_ascii=False,indent=2)+'\n')
+    (ROOT.parents[1]/'contracts/schemas'/f'{name}.schema.json').write_text(json.dumps(schema,ensure_ascii=False,indent=2)+'\n')
 cat,blobs,model=seed()
 (ROOT/'fixtures/catalog.json').write_bytes(canonical([x.model_dump(mode='json') for x in cat.values()]))
 (ROOT/'examples/model.create.json').write_bytes(canonical(model))
@@ -21,7 +21,7 @@ examples={'evaluation.create.json':m.EvalCreate(benchmark_release_id='benchmark_
 for name,value in examples.items():(ROOT/'examples'/name).write_bytes(canonical(value))
 for name,(ref,blob) in blobs.items():
     (ROOT/'fixtures'/f'{name}.json').write_bytes(blob)
-print('Exported',len(spec['paths']),'HTTP paths and',len(list((ROOT/'contracts/schemas').glob('*.json'))),'schemas')
+print('Exported',len(spec['paths']),'HTTP paths and',len(list((ROOT.parents[1]/'contracts/schemas').glob('*.json'))),'schemas')
 
 # Generate schema-specific field guide; do not maintain a second manual field list.
 rows=['# HTTP 与 manifest 字段索引｜0.6.1','', '由 tools/export_contracts.py 生成。复杂语义见主文档与 portability_spec.md。','']

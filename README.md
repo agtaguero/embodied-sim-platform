@@ -14,7 +14,7 @@
 | `docs/`、`docs/validation/` | 说明文档与 JSON 验收报告 |
 | `archive/embodied_platform_v0_6_1/` | 历史设计、SDK 和集群参考 |
 
-原 `web`、`tests_local`、`runtime-specs` 和旧脚本入口保留为兼容符号链接。`.venv/`、`.runtimes/`、`.models/`、`.cache/`、`.local-data/` 与本机验收产物原位保留；没有清理、复制或重装这些内容。后端代码位置和已有模型身份保持不变。详细约定见[工程目录](docs/project-layout.md)，文档入口见[文档导航](docs/README.md)。
+工程仅使用上表中的当前路径，目录整理期间的 48 个过渡软链接已撤销。`.venv/`、`.runtimes/`、`.models/`、`.cache/`、`.local-data/` 与本机验收产物原位保留，没有清理或重装。后端路径引用更新会改变模型运行身份，须经正式重新验证产生新记录；历史记录和证据保留原样。详细约定见[工程目录](docs/project-layout.md)，日常协作见[Git 版本管理](docs/version-control.md)，文档入口见[文档导航](docs/README.md)。
 
 ## 当前基准目录
 

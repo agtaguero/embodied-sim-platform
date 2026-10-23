@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def catalog(benchmark):
-    return json.loads((ROOT / "runtime-specs" / benchmark / "tasks.json").read_text())
+    return json.loads((ROOT / "config/runtime-specs" / benchmark / "tasks.json").read_text())
 
 
 def verified_source(benchmark, source_path=None):
@@ -28,7 +28,7 @@ def verified_source(benchmark, source_path=None):
         if git("status", "--porcelain", "--untracked-files=no", "--ignore-submodules=untracked"):
             raise RuntimeError(f"{benchmark} pinned source has tracked changes or a mismatched submodule")
     except subprocess.CalledProcessError as exc:
-        raise RuntimeError(f"Missing or unreadable {benchmark} source at {source}; run scripts/setup_{benchmark}.sh") from exc
+        raise RuntimeError(f"Missing or unreadable {benchmark} source at {source}; run scripts/setup/setup_{benchmark}.sh") from exc
     return {**manifest["source"], "source_path": str(source), "tracked_source_clean": True}
 
 
@@ -86,7 +86,7 @@ def _assets(source):
         folder = assets / relative
         sample = next((p for pattern in patterns for p in folder.rglob(pattern) if p.is_file() and p.stat().st_size > 0), None)
         if sample is None:
-            raise RuntimeError(f"Missing RoboCasa runtime assets: {folder}; run scripts/setup_robocasa.sh assets")
+            raise RuntimeError(f"Missing RoboCasa runtime assets: {folder}; run scripts/setup/setup_robocasa.sh assets")
         evidence[relative] = str(sample)
     return evidence
 

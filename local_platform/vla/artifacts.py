@@ -36,7 +36,7 @@ def file_sha256(path):
 
 def expected_installation(key):
     """Freeze all files actually read by each supported native model loader."""
-    specifications = Path(__file__).resolve().parents[2] / "runtime-specs"
+    specifications = Path(__file__).resolve().parents[2] / "config/runtime-specs"
     if key == "pi05-libero":
         checkpoint = read_json(specifications / "policy-pi05/checkpoint.json")
         source = read_json(specifications / "policy-pi05/source.json")

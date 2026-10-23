@@ -23,20 +23,20 @@ case "$runtime_name" in
   isaacsim-6.2)
     runtime_dir="$project_dir/.runtimes/isaacsim-6.2"
     [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
-    UV_PROJECT_ENVIRONMENT="$runtime_dir" "$uv_bin" sync --project "$project_dir/runtime-specs/isaacsim62" --python "$runtime_dir/bin/python"
+    UV_PROJECT_ENVIRONMENT="$runtime_dir" "$uv_bin" sync --project "$project_dir/config/runtime-specs/isaacsim62" --python "$runtime_dir/bin/python"
     ;;
   maniskill)
     runtime_dir="$project_dir/.runtimes/maniskill"
     [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
     "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://download.pytorch.org/whl/cpu 'torch==2.7.1'
-    "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/runtime-specs/maniskill/requirements.txt"
+    "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/maniskill/requirements.txt"
     ;;
   libero)
-    exec "$project_dir/scripts/setup_libero.sh"
+    exec "$project_dir/scripts/setup/setup_libero.sh"
     ;;
   isaaclab)
-    exec "$project_dir/scripts/setup_isaaclab.sh"
+    exec "$project_dir/scripts/setup/setup_isaaclab.sh"
     ;;
-  *) echo 'Usage: scripts/setup_runtimes.sh [cpu|robosuite|maniskill|libero|isaaclab|isaacsim-6.2]' >&2; exit 2 ;;
+  *) echo 'Usage: scripts/setup/setup_runtimes.sh [cpu|robosuite|maniskill|libero|isaaclab|isaacsim-6.2]' >&2; exit 2 ;;
 esac
 echo "Installed into $runtime_dir. Run the system inventory to inspect it."

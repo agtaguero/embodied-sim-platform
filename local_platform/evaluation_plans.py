@@ -58,7 +58,7 @@ def runtime_admission_reason(benchmark, options):
     if benchmark["id"] == "maniskill":
         capabilities = backend.get("capabilities", {})
         if options.get("simulation_backend") == "physx_cuda" and capabilities.get("gpu_physics_available") is False:
-            return "ManiSkill CUDA 物理依赖尚未就绪，请运行 scripts/setup_maniskill.sh --cuda"
+            return "ManiSkill CUDA 物理依赖尚未就绪，请运行 scripts/setup/setup_maniskill.sh --cuda"
         if capabilities.get("render_device_available") is False:
             return "ManiSkill 当前无法使用 SAPIEN GPU 渲染设备"
     if benchmark["id"] == "robocasa":

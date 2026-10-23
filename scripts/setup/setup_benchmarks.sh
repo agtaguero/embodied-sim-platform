@@ -12,9 +12,9 @@ esac
 failed=()
 for benchmark in "${benchmarks[@]}"; do
   case "$benchmark" in
-    robocasa|robotwin) install_command=("$project_dir/scripts/setup_$benchmark.sh" assets) ;;
-    maniskill) install_command=("$project_dir/scripts/setup_maniskill.sh" --cuda --assets all) ;;
-    *) install_command=("$project_dir/scripts/setup_$benchmark.sh") ;;
+    robocasa|robotwin) install_command=("$project_dir/scripts/setup/setup_$benchmark.sh" assets) ;;
+    maniskill) install_command=("$project_dir/scripts/setup/setup_maniskill.sh" --cuda --assets all) ;;
+    *) install_command=("$project_dir/scripts/setup/setup_$benchmark.sh") ;;
   esac
   if ! "${install_command[@]}"; then
     failed+=("$benchmark")

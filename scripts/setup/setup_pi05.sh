@@ -26,8 +26,8 @@ fi
 }
 "$uv_bin" sync --frozen --no-dev --python 3.11 --project "$source_dir"
 "$uv_bin" pip install --python "$runtime_dir/bin/python" --no-deps --require-hashes \
-  -r "$project_dir/runtime-specs/policy-pi05/transport-requirements.txt"
-"$runtime_dir/bin/python" "$project_dir/runtime-specs/policy-pi05/verify_runtime.py"
-"$runtime_dir/bin/python" "$project_dir/runtime-specs/policy-pi05/download_checkpoint.py" \
+  -r "$project_dir/config/runtime-specs/policy-pi05/transport-requirements.txt"
+"$runtime_dir/bin/python" "$project_dir/config/runtime-specs/policy-pi05/verify_runtime.py"
+"$runtime_dir/bin/python" "$project_dir/config/runtime-specs/policy-pi05/download_checkpoint.py" \
   --output-dir "$project_dir/.models/pi05-libero"
 echo 'Installed official pi05_libero. This does not mark model inference or benchmark evaluation READY.'

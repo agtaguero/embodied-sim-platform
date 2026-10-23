@@ -1,0 +1,398 @@
+{
+  "date": "2026-10-23",
+  "status": "passed",
+  "change": "Remove transitional project symlinks and use canonical paths throughout code, scripts, tests and current documentation.",
+  "links": {
+    "removed": 48,
+    "all_target_files_preserved": true,
+    "versioned_symlinks_remaining": 0,
+    "runtime_internal_symlinks_modified": false
+  },
+  "git": {
+    "branch": "codex/project-layout",
+    "feature_baseline_commit": "cdbe240",
+    "transitional_layout_commit": "ba35e7d",
+    "final_checkpoint_tag": "checkpoint/2026-10-23-canonical-layout",
+    "remote_configured": false
+  },
+  "tests": {
+    "platform": {
+      "passed": 492,
+      "warnings": 2,
+      "seconds": 37.0
+    },
+    "archived_contracts": {
+      "passed": 198,
+      "warnings": 1,
+      "seconds": 6.67,
+      "dependency_mode": "Temporary overlay copied from existing local caches; no download or modification to installed environments."
+    }
+  },
+  "runtime": {
+    "existing_idle_service_restarted": true,
+    "health": {
+      "status": "ok",
+      "version": "0.11.0-dev",
+      "mode": "local",
+      "data_dir": "/home/byd/Projects/sim-platform/.local-data"
+    },
+    "historical_model_manifests_unchanged": 9,
+    "new_model_registrations": [
+      {
+        "key": "groot17-libero10",
+        "model_id": "1bd6f9a94d524513",
+        "status": "READY",
+        "runtime_code_sha256": "0c1a08ba23e8374fced8112368a14da43711671a418c16ba54ace95df002dcc0",
+        "manifest_sha256": "21822eb2e7cea01466fa902fc0e60e3cae1bd834e696b8f8ea1d1868f287ec77",
+        "weights_sha256": "926ad768b96be59bd133d6625fb627df8539fee22a26a4e8f2e248a8ea78345e",
+        "validation_report_path": ".local-data/models/1bd6f9a94d524513/validation.json",
+        "validation_report_sha256": "0404cb3f1e5033331e92bc7e75b2ef88e61ee5f03e22b342335cfa614a2d8f4f",
+        "valid": true,
+        "duration_seconds": 12.716808930039406,
+        "scope": "Real native observation and checkpoint forward pass; not a benchmark score",
+        "prediction_horizon": 16,
+        "execution_horizon": 8
+      },
+      {
+        "key": "pi05-libero",
+        "model_id": "d3b138a8f06d4ea8",
+        "status": "READY",
+        "runtime_code_sha256": "67abde32657fed116ad4f0269dc38ad75f6070e14772681d45b7df57977329d1",
+        "manifest_sha256": "e7da521f9e7406cb5c04386193e04fd12dc929f151272631faeda257fdfd271f",
+        "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79",
+        "validation_report_path": ".local-data/models/d3b138a8f06d4ea8/validation.json",
+        "validation_report_sha256": "8a403aaddbde04ea8572ac7deb4a5627dd68bc121aef5ee2817946855361e1d3",
+        "valid": true,
+        "duration_seconds": 21.33485137997195,
+        "scope": "Real native observation and checkpoint forward pass; not a benchmark score",
+        "prediction_horizon": 10,
+        "execution_horizon": 5
+      },
+      {
+        "key": "oft-libero10",
+        "model_id": "76a181814a4446d7",
+        "status": "READY",
+        "runtime_code_sha256": "64ec7321f53da42113b1317fcc5e768e4d5f7a5e923eab20e5aad363bad8f6d4",
+        "manifest_sha256": "d04fe5f4e24238ce1546365705180a06db25907a256b78d19810b4bebfd01edf",
+        "weights_sha256": "013f8c80c7177d882ce1c750ce700ab6753a954fef9a3e2355cdbb9d0cf1b01d",
+        "validation_report_path": ".local-data/models/76a181814a4446d7/validation.json",
+        "validation_report_sha256": "b9b6b4251358d4b06928b8e54e59b71674d671f857483f6c7f884609ee4766dc",
+        "valid": true,
+        "duration_seconds": 12.100639346987009,
+        "scope": "Real native observation and checkpoint forward pass; not a benchmark score",
+        "prediction_horizon": 8,
+        "execution_horizon": 8
+      }
+    ],
+    "weights_downloaded": false,
+    "identity_checks_relaxed": false
+  },
+  "http_verification": {
+    "base_url": "http://127.0.0.1:8080",
+    "read_only": true,
+    "checked_at": "2026-10-23T13:46:49+0800",
+    "models": {
+      "groot17-libero10": {
+        "id": "1bd6f9a94d524513",
+        "http_status": 200,
+        "status": "READY",
+        "stage": "complete",
+        "error": null
+      },
+      "pi05-libero": {
+        "id": "d3b138a8f06d4ea8",
+        "http_status": 200,
+        "status": "READY",
+        "stage": "complete",
+        "error": null
+      },
+      "oft-libero10": {
+        "id": "76a181814a4446d7",
+        "http_status": 200,
+        "status": "READY",
+        "stage": "complete",
+        "error": null
+      }
+    },
+    "index": {
+      "status": 200,
+      "bytes": 611
+    },
+    "javascript": [
+      {
+        "path": "/assets/index-VJdYtCZP.js",
+        "status": 200,
+        "bytes": 323898
+      }
+    ],
+    "benchmarks": {
+      "status": 200,
+      "items": [
+        {
+          "id": "robocasa",
+          "backends": [
+            {
+              "id": "mujoco",
+              "available": true,
+              "reason": ""
+            }
+          ],
+          "tasks": 365,
+          "available_tasks": 365
+        },
+        {
+          "id": "libero",
+          "backends": [
+            {
+              "id": "mujoco",
+              "available": true,
+              "reason": ""
+            }
+          ],
+          "tasks": 130,
+          "available_tasks": 130
+        },
+        {
+          "id": "robotwin",
+          "backends": [
+            {
+              "id": "sapien",
+              "available": true,
+              "reason": ""
+            }
+          ],
+          "tasks": 50,
+          "available_tasks": 50
+        },
+        {
+          "id": "maniskill",
+          "backends": [
+            {
+              "id": "sapien",
+              "available": true,
+              "reason": ""
+            }
+          ],
+          "tasks": 53,
+          "available_tasks": 48
+        },
+        {
+          "id": "simpler",
+          "backends": [
+            {
+              "id": "sapien",
+              "available": true,
+              "reason": ""
+            }
+          ],
+          "tasks": 72,
+          "available_tasks": 72
+        }
+      ]
+    },
+    "compatibility": [
+      {
+        "algorithm": "groot17-libero10",
+        "model_id": "1bd6f9a94d524513",
+        "benchmark_id": "robocasa",
+        "status": 200,
+        "runnable_tasks": 365,
+        "requested_tasks": 365,
+        "readiness_counts": {
+          "NEEDS_PROBE": 365
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "groot17-libero10",
+        "model_id": "1bd6f9a94d524513",
+        "benchmark_id": "libero",
+        "status": 200,
+        "runnable_tasks": 130,
+        "requested_tasks": 130,
+        "readiness_counts": {
+          "NEEDS_PROBE": 130
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "groot17-libero10",
+        "model_id": "1bd6f9a94d524513",
+        "benchmark_id": "robotwin",
+        "status": 200,
+        "runnable_tasks": 50,
+        "requested_tasks": 50,
+        "readiness_counts": {
+          "NEEDS_PROBE": 50
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "groot17-libero10",
+        "model_id": "1bd6f9a94d524513",
+        "benchmark_id": "maniskill",
+        "status": 200,
+        "runnable_tasks": 14,
+        "requested_tasks": 53,
+        "readiness_counts": {
+          "ADAPTER_PENDING": 34,
+          "NEEDS_PROBE": 14,
+          "MISSING_ASSETS": 5
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "groot17-libero10",
+        "model_id": "1bd6f9a94d524513",
+        "benchmark_id": "simpler",
+        "status": 200,
+        "runnable_tasks": 72,
+        "requested_tasks": 72,
+        "readiness_counts": {
+          "NEEDS_PROBE": 72
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "pi05-libero",
+        "model_id": "d3b138a8f06d4ea8",
+        "benchmark_id": "robocasa",
+        "status": 200,
+        "runnable_tasks": 365,
+        "requested_tasks": 365,
+        "readiness_counts": {
+          "NEEDS_PROBE": 365
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "pi05-libero",
+        "model_id": "d3b138a8f06d4ea8",
+        "benchmark_id": "libero",
+        "status": 200,
+        "runnable_tasks": 130,
+        "requested_tasks": 130,
+        "readiness_counts": {
+          "NEEDS_PROBE": 130
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "pi05-libero",
+        "model_id": "d3b138a8f06d4ea8",
+        "benchmark_id": "robotwin",
+        "status": 200,
+        "runnable_tasks": 50,
+        "requested_tasks": 50,
+        "readiness_counts": {
+          "NEEDS_PROBE": 50
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "pi05-libero",
+        "model_id": "d3b138a8f06d4ea8",
+        "benchmark_id": "maniskill",
+        "status": 200,
+        "runnable_tasks": 14,
+        "requested_tasks": 53,
+        "readiness_counts": {
+          "ADAPTER_PENDING": 34,
+          "NEEDS_PROBE": 14,
+          "MISSING_ASSETS": 5
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "pi05-libero",
+        "model_id": "d3b138a8f06d4ea8",
+        "benchmark_id": "simpler",
+        "status": 200,
+        "runnable_tasks": 72,
+        "requested_tasks": 72,
+        "readiness_counts": {
+          "NEEDS_PROBE": 72
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "oft-libero10",
+        "model_id": "76a181814a4446d7",
+        "benchmark_id": "robocasa",
+        "status": 200,
+        "runnable_tasks": 365,
+        "requested_tasks": 365,
+        "readiness_counts": {
+          "NEEDS_PROBE": 365
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "oft-libero10",
+        "model_id": "76a181814a4446d7",
+        "benchmark_id": "libero",
+        "status": 200,
+        "runnable_tasks": 130,
+        "requested_tasks": 130,
+        "readiness_counts": {
+          "NEEDS_PROBE": 130
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "oft-libero10",
+        "model_id": "76a181814a4446d7",
+        "benchmark_id": "robotwin",
+        "status": 200,
+        "runnable_tasks": 50,
+        "requested_tasks": 50,
+        "readiness_counts": {
+          "NEEDS_PROBE": 50
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "oft-libero10",
+        "model_id": "76a181814a4446d7",
+        "benchmark_id": "maniskill",
+        "status": 200,
+        "runnable_tasks": 14,
+        "requested_tasks": 53,
+        "readiness_counts": {
+          "ADAPTER_PENDING": 34,
+          "NEEDS_PROBE": 14,
+          "MISSING_ASSETS": 5
+        },
+        "identity_errors": []
+      },
+      {
+        "algorithm": "oft-libero10",
+        "model_id": "76a181814a4446d7",
+        "benchmark_id": "simpler",
+        "status": 200,
+        "runnable_tasks": 72,
+        "requested_tasks": 72,
+        "readiness_counts": {
+          "NEEDS_PROBE": 72
+        },
+        "identity_errors": []
+      }
+    ],
+    "complete": true,
+    "completed_at": "2026-10-23T13:47:21+0800",
+    "all_models_ready": true,
+    "identity_errors": []
+  },
+  "preservation": {
+    "runtime_environments_moved": false,
+    "model_weights_moved_or_deleted": false,
+    "user_data_cleaned": false,
+    "historical_json_evidence_rewritten": false,
+    "existing_frontend_build_preserved": true
+  },
+  "limitations": [
+    "Model validation covers a real native forward pass; no new full benchmark rollout or ranking claim.",
+    "Existing ManiSkill asset and model-task adaptation exclusions are unchanged.",
+    "Local commits do not provide remote backup; no remote is configured."
+  ]
+}

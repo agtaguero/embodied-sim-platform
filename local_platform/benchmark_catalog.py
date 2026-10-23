@@ -28,7 +28,7 @@ def _read(path: str, modified: int) -> dict:
 def manifest(benchmark_id: str) -> dict:
     if benchmark_id not in ACTIVE_BENCHMARKS:
         raise ValueError("Benchmark is not part of the active robotics catalog")
-    path = ROOT / "runtime-specs" / benchmark_id / "tasks.json"
+    path = ROOT / "config/runtime-specs" / benchmark_id / "tasks.json"
     return _read(str(path), path.stat().st_mtime_ns)
 
 
@@ -41,7 +41,7 @@ def manifest_digest(benchmark_id: str) -> str:
 
 
 def protocol_presets() -> list[dict]:
-    path = ROOT / "runtime-specs/simpler/protocol-presets.json"
+    path = ROOT / "config/runtime-specs/simpler/protocol-presets.json"
     if not path.is_file():
         return []
     data = json.loads(path.read_text())

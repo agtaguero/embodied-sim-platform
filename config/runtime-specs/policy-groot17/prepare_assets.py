@@ -255,7 +255,7 @@ def main() -> int:
     if args.cosmos_aria2 and not shutil.which("aria2c"):
         parser.error("--cosmos-aria2 requires aria2c")
     project = args.project_dir.resolve()
-    spec = json.loads((project / "runtime-specs/policy-groot17/source.json").read_text())
+    spec = json.loads((project / "config/runtime-specs/policy-groot17/source.json").read_text())
     cache = project / ".cache/hf-groot17"
     os.environ["HUGGINGFACE_HUB_CACHE"] = str(cache)
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")

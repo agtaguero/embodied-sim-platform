@@ -27,7 +27,7 @@ SUITE_COUNTS = {"libero_10": 10, "libero_spatial": 10, "libero_object": 10,
 
 def _load_tasks():
     """Load the committed task snapshot without importing the native runtime."""
-    manifest = json.loads((ROOT / "runtime-specs/libero/tasks.json").read_text())
+    manifest = json.loads((ROOT / "config/runtime-specs/libero/tasks.json").read_text())
     if (manifest.get("benchmark_id") != "libero"
             or manifest.get("source", {}).get("repository") != SOURCE_REPOSITORY
             or manifest.get("source", {}).get("revision") != SOURCE_REVISION):
@@ -146,7 +146,7 @@ def source_identity(source_path=None):
                 "tracked_source_clean": True, "assets": _tree_hash(package / "assets"),
                 "bddl_files": _tree_hash(package / "bddl_files"),
                 "init_files": _tree_hash(package / "init_files")}
-    expected_path = ROOT / "runtime-specs/libero/source.json"
+    expected_path = ROOT / "config/runtime-specs/libero/source.json"
     expected = json.loads(expected_path.read_text())
     for name in ("assets", "bddl_files", "init_files"):
         if name in expected and identity[name]["sha256"] != expected[name]["sha256"]:

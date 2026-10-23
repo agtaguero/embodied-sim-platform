@@ -159,7 +159,7 @@ def get_catalog(config: dict) -> list[dict]:
                         "excluded_tasks": data.get("excluded_tasks", []), "unsupported_scope": data.get("unsupported_scope", []),
                         "backends": [backend], "policies": [{"id": "random", "name": "随机动作 · 环境检查"}, {"id": "zero", "name": "零动作 · 环境检查"}],
                         "tags": [backend_name.split(" /")[0], f"{len(entries)} entries" if key == "simpler" else f"{len(entries)} tasks"],
-                        "setup_command": f"./scripts/setup_{key}.sh",
+                        "setup_command": f"./scripts/setup/setup_{key}.sh",
                         "validation_kind": "environment_smoke_test"}
     # Each probe owns its isolated interpreter; one slow native dependency must
     # not serialize every other benchmark's readiness check.

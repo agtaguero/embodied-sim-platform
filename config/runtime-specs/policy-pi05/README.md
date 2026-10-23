@@ -1,6 +1,6 @@
 # Official π0.5 LIBERO runtime
 
-Run `./scripts/setup_pi05.sh` from the project root. It creates an isolated Python
+Run `./scripts/setup/setup_pi05.sh` from the project root. It creates an isolated Python
 3.11 runtime at `.runtimes/policy-pi05`, pins the official OpenPI checkout at
 `.runtimes/openpi-source`, and downloads `.models/pi05-libero`.
 

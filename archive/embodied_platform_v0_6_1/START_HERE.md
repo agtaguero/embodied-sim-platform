@@ -1,5 +1,7 @@
 # 从这里开始｜0.6.1
 
+> 工程整理说明：本历史工程位于 `archive/embodied_platform_v0_6_1/`；协议已集中到项目根 `contracts/`（从本目录访问为 `../../contracts/`）。原兼容软链接已撤除，历史验收报告与 SHA256SUMS 保留原始记录。
+
 先读 `docs/engineering_design.md`，按八份 `docs/work_packages/` 指派唯一接口负责人。
 
 **本版强制独立评测策略运行时**：环境Job只负责仿真/评分/记录；策略Pod负责检查点、预处理、历史和动作序列；默认两个Pod，没有进程内fallback。每次合成/训练仍只用一个引擎，训练推理优化仍在训练平台。

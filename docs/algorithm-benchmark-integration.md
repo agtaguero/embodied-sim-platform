@@ -1,6 +1,6 @@
 # 算法与 Benchmark 多对多接入设计
 
-设计日期：2026-10-23。状态：首版五 Benchmark 接入已实现；具体控制器覆盖与尚未实现的扩展见第 12 节，真实验收见[跨基准记录](validation-model-benchmark-integration.json)。第 1–11 节保留整体设计目标，不表示其中全部扩展均已实现。
+设计日期：2026-10-23。状态：首版五 Benchmark 接入已实现；具体控制器覆盖与尚未实现的扩展见第 12 节，真实验收见[跨基准记录](validation/validation-model-benchmark-integration.json)。第 1–11 节保留整体设计目标，不表示其中全部扩展均已实现。
 
 目标是一套算法实现尽可能复用于多个 Benchmark，复用当前本地权重。是否训练过目标任务、预计成功率、是否达到公开榜单成绩，不作为接入门槛。存在可执行的观测与控制转换链就允许评测；成功率为零也可以是有效实验结果。
 
@@ -294,7 +294,7 @@ local_platform/
 | `local_platform/policy_client.py`、`policy_runtime.py` | 添加 v2 descriptor 驱动的校验和会话；保留 v1 路径 |
 | `local_platform/runners/*`、`worker.py` | 抽环境 adapter，由通用 runner 分派模型评测 |
 | `local_platform/server.py`、`batches.py` | 添加评测计划和独立模型批次；不将环境检查记录改成模型成绩 |
-| `web/src/ModelCenter.tsx` | 去掉 LIBERO-10 硬编码，按兼容结果展示所有可运行目标 |
+| `apps/web/src/ModelCenter.tsx` | 去掉 LIBERO-10 硬编码，按兼容结果展示所有可运行目标 |
 
 实施顺序：
 
@@ -311,7 +311,7 @@ LeRobot 将 policy 配置、实现、前后 processor 分开；Benchmark 用 gym
 
 XPolicyLab 使用独立模型与环境进程，Model 提供 reset/update_obs/get_action，动作块以带语义字段的字典返回；检查点、任务、机器人配置与动作类型分开。[Model 模板](https://github.com/XPolicyLab/XPolicyLab/blob/main/model_template.py)、[部署示例](https://github.com/XPolicyLab/XPolicyLab/blob/main/policy/demo_policy/deploy.py)、[格式与配置](https://github.com/XPolicyLab/XPolicyLab#standard-data-formats)。上述均为调研时的 main 文档，实现前应锁定实际采用版本。
 
-当前仓库依据：`local_platform/vla/profile.py`、`local_platform/vla/policy.py`、`local_platform/policy_client.py`、`local_platform/policy_runtime.py`、`local_platform/worker.py`、`local_platform/runners/robotwin.py`，以及 `embodied_platform_v0_6_1/contracts/policy.proto`。RoboTwin 原生 ee 路径见本地固定源码 `.runtimes/robotwin-source/envs/_base_task.py` 的 take_action，与 `.runtimes/robotwin-source/envs/robot/robot.py` 的左右臂规划/位姿接口。这里的源码存在性证据不代表本方案已完成真实闭环验收。
+当前仓库依据：`local_platform/vla/profile.py`、`local_platform/vla/policy.py`、`local_platform/policy_client.py`、`local_platform/policy_runtime.py`、`local_platform/worker.py`、`local_platform/runners/robotwin.py`，以及 `contracts/policy.proto`。RoboTwin 原生 ee 路径见本地固定源码 `.runtimes/robotwin-source/envs/_base_task.py` 的 take_action，与 `.runtimes/robotwin-source/envs/robot/robot.py` 的左右臂规划/位姿接口。这里的源码存在性证据不代表本方案已完成真实闭环验收。
 
 ## 12. 已落地接口（2026-10-23）
 
@@ -358,6 +358,6 @@ HTTP 接口：
 
 实际验收：三套本地权重内容摘要与更新前一致，均重新通过真实前向验证；π0.5 在五套 Benchmark、OFT 在 ManiSkill、GR00T 在 Simpler 的七次两步评测全部完成，动作记录与视频完成状态校验通过。最终本地回归 478 项通过。前端使用真实 API 验证了五基准切换、最新 READY 去重、已有批次恢复和 RoboTwin randomized 缺资产禁用。上述短闭环不代表完整任务或全量控制器验收。
 
-资产更新后复查：RoboTwin clean/randomized 均已通过 50/50 项资产准入；三套现有模型分别完成新增物体、随机背景、左臂控制的三步短闭环。`adjust_bottle / randomized / seed=42` 发生原生 `UnStableError`，保留为无成绩的初始化失败，seed=0 是单独的新运行。ManiSkill 仍有 5 项缺资产，模型桥接可运行范围仍为 14/53。详见[资产更新后的评测验收](validation-model-benchmark-assets-refresh.json)。
+资产更新后复查：RoboTwin clean/randomized 均已通过 50/50 项资产准入；三套现有模型分别完成新增物体、随机背景、左臂控制的三步短闭环。`adjust_bottle / randomized / seed=42` 发生原生 `UnStableError`，保留为无成绩的初始化失败，seed=0 是单独的新运行。ManiSkill 仍有 5 项缺资产，模型桥接可运行范围仍为 14/53。详见[资产更新后的评测验收](validation/validation-model-benchmark-assets-refresh.json)。
 
 显式 `GET /api/models/{id}/compatibility?...&refresh=true` 和新建评测计划会重新探测资产；普通兼容查询继续使用缓存。兼容摘要和内部绑定共用就绪状态，并在展示可运行前检查渲染/CUDA 物理条件、RoboCasa RPC 依赖及模型运行时身份。前端刷新、重试及配置变更会清除旧计划摘要；已保存计划仍保持原始冻结范围。该修复通过 486 项本地回归及前端刷新交互检查。

@@ -1,5 +1,7 @@
 # 具身仿真平台｜工程开发包 0.6.1
 
+> 工程整理说明：本历史工程位于 `archive/embodied_platform_v0_6_1/`；协议已集中到项目根 `contracts/`（从本目录访问为 `../../contracts/`）。原兼容软链接已撤除，历史验收报告与 SHA256SUMS 保留原始记录。
+
 **先读 `docs/engineering_design.md` 或随包 Word，然后给每个工作包指派负责人。**
 这是工程设计、冻结合同和可运行 Mock 的组合，不是完整生产平台。所有真实运行时/模型/集群验收项见 `docs/integration_gates.md`。
 

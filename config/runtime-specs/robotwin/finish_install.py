@@ -134,7 +134,7 @@ def main():
                 raise RuntimeError("Pinned task manifest changed while installation was pending")
             state["configs"][kind]["status"] = "running"
             save(f"validating_{kind}")
-            command = [str(interpreter), "-u", str(ROOT / "scripts/validate_benchmark_tasks.py"),
+            command = [str(interpreter), "-u", str(ROOT / "scripts/validation/validate_benchmark_tasks.py"),
                        "--benchmark", "robotwin", "--python", str(interpreter), "--source", str(source),
                        "--robotwin-task-config", kind, "--steps", "2", "--workers", "1",
                        "--timeout", str(args.task_timeout), "--output", str(output / kind)]

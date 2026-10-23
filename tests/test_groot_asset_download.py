@@ -11,7 +11,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "runtime-specs/policy-groot17/prepare_assets.py"
+SOURCE = Path(__file__).resolve().parents[1] / "config/runtime-specs/policy-groot17/prepare_assets.py"
 spec = importlib.util.spec_from_file_location("groot_asset_download", SOURCE)
 assets = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(assets)

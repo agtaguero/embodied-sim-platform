@@ -12,7 +12,7 @@ revision="4b081ff69eee56bb65137b762f2d265eb92ec36e"
 export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
 [[ -x "$uv_bin" ]] || { echo 'Install uv or set UV_BIN to its executable.' >&2; exit 1; }
 if [[ ! -x "$base_dir/bin/python" ]]; then
-  echo 'First install the pinned base with scripts/setup_runtimes.sh isaacsim-6.2.' >&2
+  echo 'First install the pinned base with scripts/setup/setup_runtimes.sh isaacsim-6.2.' >&2
   exit 1
 fi
 "$base_dir/bin/python" - <<'PY'
@@ -41,7 +41,7 @@ if [[ ! -f "$runtime_dir/.base-runtime-copied" ]]; then
   printf '%s\n' 'Independent Isaac Sim 6.2.0.0 site-packages snapshot; no system-site-packages.' > "$runtime_dir/.base-runtime-copied"
 fi
 "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://pypi.org/simple \
-  -r "$project_dir/runtime-specs/isaaclab/requirements.txt"
+  -r "$project_dir/config/runtime-specs/isaaclab/requirements.txt"
 source_packages=(isaaclab isaaclab_assets isaaclab_contrib isaaclab_newton isaaclab_ov isaaclab_physx isaaclab_rl isaaclab_tasks isaaclab_visualizers)
 source_args=()
 for package in "${source_packages[@]}"; do source_args+=(--editable "$source_dir/source/$package"); done
@@ -52,7 +52,7 @@ cd "$project_dir"
 import hashlib,json,os,urllib.request
 from pathlib import Path
 root=Path.cwd()
-manifest=json.loads((root/'runtime-specs/isaaclab/source.json').read_text())
+manifest=json.loads((root/'config/runtime-specs/isaaclab/source.json').read_text())
 for entry in manifest['assets']:
     path=root/'.runtimes/isaaclab-assets'/entry['path']
     if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == entry['sha256']:

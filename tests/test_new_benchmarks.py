@@ -26,7 +26,7 @@ def test_frozen_catalog_matches_complete_pinned_source(benchmark, count):
     source = ROOT / ".runtimes" / f"{benchmark}-source"
     if not source.exists():
         pytest.skip("Optional official source checkout unavailable")
-    generator = ROOT / "runtime-specs" / benchmark / "generate_catalog.py"
+    generator = ROOT / "config/runtime-specs" / benchmark / "generate_catalog.py"
     module_spec = importlib.util.spec_from_file_location(f"generate_{benchmark}", generator)
     module = importlib.util.module_from_spec(module_spec)
     module_spec.loader.exec_module(module)
@@ -257,7 +257,7 @@ def test_robotwin_native_import_restores_cwd_on_failure(monkeypatch, tmp_path):
 
 
 def test_simpler_protocols_preserve_official_matrix_and_binding():
-    data = json.loads((ROOT / "runtime-specs/simpler/protocol-presets.json").read_text())
+    data = json.loads((ROOT / "config/runtime-specs/simpler/protocol-presets.json").read_text())
     assert len(data["source"]["script_sha256"]) == 21
     assert len(data["presets"]) == 437
     tasks = {t["id"]: t for t in robocasa.catalog("simpler")["tasks"]}
@@ -275,7 +275,7 @@ def test_robotwin_archive_lock_serializes_verification_and_install(monkeypatch, 
     import hashlib
     from concurrent.futures import ThreadPoolExecutor
     from zipfile import ZipFile
-    path = ROOT / "runtime-specs/robotwin/download_assets.py"
+    path = ROOT / "config/runtime-specs/robotwin/download_assets.py"
     definition = importlib.util.spec_from_file_location("robotwin_asset_installer_test", path)
     module = importlib.util.module_from_spec(definition)
     definition.loader.exec_module(module)
@@ -301,7 +301,7 @@ def test_robotwin_archive_lock_serializes_verification_and_install(monkeypatch, 
 
 
 def test_robotwin_pending_acceptance_requires_exact_extracted_asset_markers(tmp_path):
-    path = ROOT / "runtime-specs/robotwin/finish_install.py"
+    path = ROOT / "config/runtime-specs/robotwin/finish_install.py"
     definition = importlib.util.spec_from_file_location("robotwin_acceptance_wait_test", path)
     module = importlib.util.module_from_spec(definition)
     definition.loader.exec_module(module)
@@ -317,7 +317,7 @@ def test_robotwin_pending_acceptance_requires_exact_extracted_asset_markers(tmp_
 
 
 def _robotwin_downloader_module():
-    path = ROOT / "runtime-specs/robotwin/download_assets.py"
+    path = ROOT / "config/runtime-specs/robotwin/download_assets.py"
     definition = importlib.util.spec_from_file_location("robotwin_download_reconnect_test", path)
     module = importlib.util.module_from_spec(definition)
     definition.loader.exec_module(module)

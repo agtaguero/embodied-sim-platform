@@ -13,8 +13,8 @@ and `isaaclab-tasks==25.1.0`; those package numbers differ from the branch name.
 Run:
 
 ```bash
-scripts/setup_runtimes.sh isaacsim-6.2
-scripts/setup_isaaclab.sh
+scripts/setup/setup_runtimes.sh isaacsim-6.2
+scripts/setup/setup_isaaclab.sh
 ```
 
 The second command creates `.runtimes/isaaclab-source`, `.runtimes/isaaclab`,

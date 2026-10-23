@@ -70,7 +70,7 @@ def _simpler_target(task, options):
     robot = "widowx_sink_camera_setup" if native_id.startswith("PutEggplant") else "widowx" if widowx else "google_robot_static"
     preset_id = options.get("simpler_preset")
     if preset_id:
-        manifest = Path(__file__).resolve().parents[2] / "runtime-specs/simpler/protocol-presets.json"
+        manifest = Path(__file__).resolve().parents[2] / "config/runtime-specs/simpler/protocol-presets.json"
         preset = next((p for p in json.loads(manifest.read_text())["presets"] if p["id"] == preset_id), None)
         if preset is None or preset["native_id"] != native_id:
             raise ValueError("Simpler preset must belong to the selected native task")

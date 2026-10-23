@@ -17,7 +17,7 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-CATALOG_PATH = ROOT / "runtime-specs/maniskill/tasks.json"
+CATALOG_PATH = ROOT / "config/runtime-specs/maniskill/tasks.json"
 ASSET_ROOT = ROOT / ".cache/maniskill"
 VERSION = "3.0.1"
 
@@ -92,11 +92,11 @@ print(json.dumps({'version':importlib.metadata.version('mani-skill'), 'physx_ver
         if not available:
             ready, reason = False, data["reason"]
         elif task["requires_cuda_observations"] and not data["cuda_available"]:
-            ready, reason = False, "Native digital-twin visual observations require CUDA-enabled PyTorch; run scripts/setup_maniskill.sh --cuda"
+            ready, reason = False, "Native digital-twin visual observations require CUDA-enabled PyTorch; run scripts/setup/setup_maniskill.sh --cuda"
         elif (task.get("requires_renderer") or task["requires_cuda_observations"]) and not data["render_device_available"]:
             ready, reason = False, "This task requires a SAPIEN GPU rendering device for its native observations or scene"
         elif "svgpathtools" in task["required_packages"] and not data["svgpathtools"]:
-            ready, reason = False, "DrawSVG requires svgpathtools; run scripts/setup_maniskill.sh"
+            ready, reason = False, "DrawSVG requires svgpathtools; run scripts/setup/setup_maniskill.sh"
         data["tasks"][task["id"]] = {"available": ready, "reason": reason or ""}
     return data
 
@@ -179,7 +179,7 @@ def _make_kwargs(task, spec, rendering, cuda_available):
         raise ValueError("ManiSkill simulation_backend must be physx_cpu or physx_cuda")
     visual = obs not in {"state", "state_dict", "none"}
     if (backend == "physx_cuda" or visual) and not cuda_available:
-        raise RuntimeError("CUDA-enabled PyTorch and a supported GPU are required for ManiSkill GPU physics or visual observations; run scripts/setup_maniskill.sh --cuda")
+        raise RuntimeError("CUDA-enabled PyTorch and a supported GPU are required for ManiSkill GPU physics or visual observations; run scripts/setup/setup_maniskill.sh --cuda")
     # Drawing tasks instantiate RenderMaterial directly while building the ink.
     # SAPIEN 3.0.3 segfaults if its renderer is disabled, even for state-only runs.
     needs_renderer = rendering or visual or task.get("requires_renderer", task["suite"] == "drawing")
@@ -230,7 +230,7 @@ def _enable_gpu_physics(asset_root):
         return
     library = Path(asset_root) / "physx" / physx.version() / "libPhysXGpu_64.so"
     if not library.is_file():
-        raise RuntimeError("Missing project-local PhysX GPU library; run scripts/setup_maniskill.sh --cuda")
+        raise RuntimeError("Missing project-local PhysX GPU library; run scripts/setup/setup_maniskill.sh --cuda")
     ctypes.CDLL("libcuda.so", ctypes.RTLD_GLOBAL)
     ctypes.CDLL(str(library), ctypes.RTLD_LOCAL)
     # Same native entry point used by SAPIEN 3.0.3's public enable_gpu(). The
@@ -252,7 +252,7 @@ def run(spec, emit, record, *, media=None):
     asset_root = Path(os.environ["MS_ASSET_DIR"])
     missing = missing_assets(task, asset_root, spec.get("robot_id"))
     if missing:
-        raise RuntimeError(f"Missing assets for {task['id']}: {', '.join(missing)}. Run scripts/setup_maniskill.sh --assets {task['id']}")
+        raise RuntimeError(f"Missing assets for {task['id']}: {', '.join(missing)}. Run scripts/setup/setup_maniskill.sh --assets {task['id']}")
     import gymnasium as gym
     import mani_skill.envs  # noqa: F401; register native tasks
     import torch
@@ -265,7 +265,7 @@ def run(spec, emit, record, *, media=None):
     _verify_native_task(task, REGISTERED_ENVS[task["native_id"]])
     for package in task.get("required_packages", []):
         if importlib.util.find_spec(package) is None:
-            raise RuntimeError(f"Missing task dependency {package}; run scripts/setup_maniskill.sh")
+            raise RuntimeError(f"Missing task dependency {package}; run scripts/setup/setup_maniskill.sh")
     torch.set_num_threads(1)
     cuda_available = torch.cuda.is_available()
     rendering = bool(media is not None and media.enabled)
@@ -275,7 +275,7 @@ def run(spec, emit, record, *, media=None):
     # An evaluation worker must never silently download assets or block on stdin.
     # Asset installation is performed only by the explicit setup command.
     def reject_download(message):
-        raise RuntimeError(f"Missing ManiSkill asset: {message}. Run scripts/setup_maniskill.sh --assets {task['id']}")
+        raise RuntimeError(f"Missing ManiSkill asset: {message}. Run scripts/setup/setup_maniskill.sh --assets {task['id']}")
     previous_prompt = download_asset.prompt_yes_no
     download_asset.prompt_yes_no = reject_download
     env = None
@@ -395,7 +395,7 @@ def _download_cached_archive(url, destination, checksum=None):
 
 
 def install_assets(selection):
-    """Explicit installation entry point used by scripts/setup_maniskill.sh."""
+    """Explicit installation entry point used by scripts/setup/setup_maniskill.sh."""
     os.environ.setdefault("MS_ASSET_DIR", str(ASSET_ROOT))
     # HTTP supports resumable partial files. Xet can stall on networks where
     # its CAS endpoint is inaccessible; users may explicitly re-enable it.

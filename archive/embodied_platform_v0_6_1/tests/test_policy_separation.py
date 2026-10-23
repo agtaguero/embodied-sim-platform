@@ -26,7 +26,7 @@ def act(c,ctx,seq=1,value=0.,ep='episode_a',env='env_0'):
 def query(c,q):return c.GetActionResult(p.GetActionResultRequest(header=q.header,context_id=q.context_id,episode=q.episode,inference_seq=q.inference_seq))
 
 def test_policy_descriptor_compiles_in_runtime():
-    fds=descriptor_pb2.FileDescriptorSet.FromString((ROOT/'contracts/policy.desc').read_bytes());d=descriptor_pool.DescriptorPool().AddSerializedFile(fds.file[0].SerializeToString())
+    fds=descriptor_pb2.FileDescriptorSet.FromString((ROOT.parents[1]/'contracts/policy.desc').read_bytes());d=descriptor_pool.DescriptorPool().AddSerializedFile(fds.file[0].SerializeToString())
     assert len(d.services_by_name['PolicyInference'].methods)==5
 
 def test_engine_spec_has_no_model_or_algorithm_install_list():

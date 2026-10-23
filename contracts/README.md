@@ -6,6 +6,6 @@
 - `simulation.proto`：仿真 RPC。
 - `schemas/`、`control-plane.openapi.yaml`、`state_machines.yaml` 和 `.desc`：历史合同、模式与描述文件；不等同于当前本地 `/api` 接口的完整定义。
 
-当前生成的 Python RPC 模块保留在 `local_platform/rpc/`。使用固定的 `.runtimes/protobuf-build/bin/python scripts/dev/generate_rpc.py` 生成；旧 `scripts/generate_rpc.py` 入口仍有效。
+当前生成的 Python RPC 模块保留在 `local_platform/rpc/`。从工程根目录使用固定的 `.runtimes/protobuf-build/bin/python scripts/dev/generate_rpc.py` 生成。
 
-历史工程的 `contracts/` 是到本目录的相对符号链接，保持原合同测试和模型身份路径兼容。
+当前平台和历史工具均直接引用本目录，不再保留历史工程内的协议软链接。后端代码或协议路径身份变化后，模型须正式重新验证；不改写历史模型 manifest 来绕过校验。

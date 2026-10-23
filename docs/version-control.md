@@ -1,0 +1,46 @@
+# Git 版本管理
+
+本地当前工作分支为 `codex/project-layout`，尚未配置远程仓库。提交保存在本机 Git 历史中，不等于已经推送或建立远程备份。
+
+## 提交边界
+
+本轮历史按用途拆分：
+
+| 提交 | 内容 |
+|---|---|
+| `cdbe240` | 五套基准与原生模型评测集成，保留原功能变更 |
+| `ba35e7d` | 工程目录分区与过渡入口 |
+| `refactor: use canonical paths and remove transitional symlinks` | 移除过渡入口，统一代码和文档的规范路径，并记录本轮验证 |
+
+最终本地检查点使用注释标签 `checkpoint/2026-10-23-canonical-layout`。该标签标记这次已验证的工程状态，不是完整基准成绩或生产发布声明；验证范围见[规范路径验证记录](validation/validation-canonical-layout.json)。
+
+后续功能使用 `codex/<主题>` 分支。功能修改、结构调整与验证证据尽量分成职责明确的提交；不要将未完成的改动混入已验证的版本，也不要改写已经共享的历史。
+
+## 提交前检查
+
+```bash
+git status --short
+git diff --check
+git diff
+.venv/bin/python -m pytest -q
+```
+
+前端改动另外在 `apps/web/` 执行构建。模型适配、协议或执行身份变化时，按正式流程重新验证模型并保存新证据，不能修改旧 manifest 来复用原验证结果。
+
+按具体文件暂存后检查提交范围：
+
+```bash
+git add <本次修改的文件或目录>
+git diff --cached --stat
+git diff --cached --check
+git diff --cached
+git commit -m "类型: 说明本次变化"
+```
+
+`.gitignore` 排除 `.venv/`、`.runtimes/`、`.models/`、`.local-data/`、`.cache/`、本机验收产物、前端依赖与构建产物等。不要使用强制添加将环境、模型权重、真实数据库或凭据纳入版本控制。历史协议 fixture、依赖锁和精简验收报告有明确用途，应继续跟踪。
+
+## 远程同步与恢复
+
+需要远程备份时，先确认目标仓库及访问权限，再配置 remote、推送分支并核对结果。当前没有 remote，不能声称已完成远程同步。
+
+查看旧版本可以使用 `git log --oneline` 和 `git show <提交>`；需要恢复历史代码时先保留当前未提交工作，再选择目标文件或新分支。不要通过清空工作区、清理未跟踪文件或重写历史来代替正常提交。Git 不保存被忽略的环境、权重和数据库，它们需要独立的备份安排。

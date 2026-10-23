@@ -1,6 +1,6 @@
 # 本地平台验证记录
 
-> 此页保留早期状态模式的验收快照。下面“尚未覆盖”描述的是当时范围，不代表当前版本。后续原生画面与录像见 [可视化说明](visualization.md)，LIBERO / Isaac Lab 见 [v0.9 验收](validation-v0.9.json)，公开模型与当前实测状态见 [VLA 集成说明](vla-models.md)。
+> 此页保留早期状态模式的验收快照。下面“尚未覆盖”描述的是当时范围，不代表当前版本。后续原生画面与录像见 [可视化说明](visualization.md)，LIBERO / Isaac Lab 见 [v0.9 验收](validation/validation-v0.9.json)，公开模型与当前实测状态见 [VLA 集成说明](vla-models.md)。
 
 验证日期：2026-10-22。所有以下仿真运行均为真实环境检查，未加载评测模型，不用于模型排行榜。
 
@@ -26,7 +26,7 @@ ManiSkill 另通过浏览器提交 PickCube 2 × 20 步，结果成功落盘；�
 
 目录中其余 11 个开放任务均通过随机策略短运行检查，累计 11 回合、104 步：Pendulum、MountainCarContinuous、Ant、Hopper、Walker2d、Reacher、InvertedPendulum、Stack、Door、NutAssembly、PushCube。InvertedPendulum 在第 4 步触发原生终止，其余完成 10 步。因此四套原生 benchmark 当前公开的 15 个任务均已有真实初始化/重置/步进证据。
 
-每次 HTTP 检查均核对冻结计划、解释器与包版本、结果来源和日志。紧凑机器记录见 [validation-local.json](validation-local.json)；本机完整记录保存在 `.local-data/runs/`，不提交 Git。
+每次 HTTP 检查均核对冻结计划、解释器与包版本、结果来源和日志。紧凑机器记录见 [validation/validation-local.json](validation/validation-local.json)；本机完整记录保存在 `.local-data/runs/`，不提交 Git。
 
 ## Isaac Sim 6.2 验证细节
 
@@ -41,8 +41,8 @@ LIBERO 的固定任务资产和适配器尚未验收，页面保留不可执行�
 ## 复查命令
 
 ```bash
-.venv/bin/python -m pytest tests_local -q
-cd web && npm run build
+.venv/bin/python -m pytest tests -q
+cd apps/web && npm run build
 ```
 
 端到端复查可在工作台选择上述任务及参数。安装和启动方式见 [本地开发说明](local-development.md)。

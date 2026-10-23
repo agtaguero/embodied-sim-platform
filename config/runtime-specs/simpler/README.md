@@ -15,7 +15,7 @@ initial-state grid. `simpler_preset` accepts only an id bound to the chosen nati
 task. Episodes select grid indices `(seed + episode) % grid_size`; running one
 episode does not evaluate the entire grid.
 
-Install with `bash scripts/setup_simpler.sh`. SAPIEN 2.2.2 uses its own Python
+Install with `bash scripts/setup/setup_simpler.sh`. SAPIEN 2.2.2 uses its own Python
 3.10 environment; it is separate from ManiSkill 3 and RoboTwin. Setuptools is
 pinned because this SAPIEN release imports `pkg_resources`. The native runtime
 probe requires a reachable NVIDIA GPU, a real SAPIEN renderer, clean pinned

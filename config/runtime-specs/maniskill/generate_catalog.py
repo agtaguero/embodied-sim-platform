@@ -1,6 +1,6 @@
 """Rebuild the benchmark catalog from the pinned, installed ManiSkill registry.
 
-Run with .runtimes/maniskill/bin/python runtime-specs/maniskill/generate_catalog.py.
+Run with .runtimes/maniskill/bin/python config/runtime-specs/maniskill/generate_catalog.py.
 No native environment is created and no task assets are downloaded.
 """
 import hashlib
@@ -103,5 +103,5 @@ data = {'benchmark_id':'maniskill','source':{'repository':'https://github.com/ma
         'scope':'All evaluable rigid-body tasks registered by ManiSkill 3.0.1. Control demos, empty environments and unevaluated scene templates are intentionally excluded.',
         'unsupported_scope':[{'id':'maniskill2_soft_body','reason':'ManiSkill 2 soft-body tasks are not integrated into ManiSkill 3.0.1 and require a separate runtime/adapter.'}],
         'tasks':sorted(tasks,key=lambda t:(t['suite'],t['id'])), 'excluded_tasks':excluded}
-(ROOT / 'runtime-specs/maniskill/tasks.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+(ROOT / 'config/runtime-specs/maniskill/tasks.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
 print('catalog:',len(tasks),'tasks;',len(excluded),'excluded')

@@ -30,8 +30,8 @@ def runtime_identity(key):
         "vla/policy.py", "vla/artifacts.py", "vla/profile.py", "vla/catalog.py", "vla/validate.py",
         "vla/" + MODELS[key]["module"] + ".py")]
     files.extend(sorted((ROOT / "local_platform/integration").rglob("*.py")))
-    files.append(ROOT / "embodied_platform_v0_6_1/contracts/policy_v2.proto")
-    spec_dir = ROOT / "runtime-specs" / MODELS[key]["runtime"]
+    files.append(ROOT / "contracts/policy_v2.proto")
+    spec_dir = ROOT / "config/runtime-specs" / MODELS[key]["runtime"]
     files.extend(path for path in (spec_dir / "source.json", spec_dir / "checkpoint.json",
                                   spec_dir / "upstream-model-metadata.json") if path.is_file())
     identity.update(deployment="local_process", code_sha256=digest({str(p.relative_to(ROOT)): file_sha256(p) for p in files}))

@@ -2,7 +2,8 @@
 
 ## 当前工作台
 
-- [工程目录与兼容约定](project-layout.md)：文件放置、旧路径兼容和本机数据边界。
+- [工程目录与路径约定](project-layout.md)：文件放置、路径迁移和本机数据边界。
+- [Git 版本管理](version-control.md)：本地分支、提交范围、验证和远程同步约定。
 - [五套基准接入](benchmarks.md)：当前任务范围、依赖、源码和资产要求。
 - [模型与 Benchmark 接入](algorithm-benchmark-integration.md)：评测协议、接口和兼容性。
 - [本地开发](local-development.md)：启动、配置及历史开发说明；注意各节的版本适用范围。

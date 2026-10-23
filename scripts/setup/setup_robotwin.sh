@@ -19,7 +19,7 @@ fi
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$revision" ]] || { echo 'RoboTwin revision mismatch; refusing to overwrite.' >&2; exit 1; }
 git -C "$source_dir" submodule update --init --depth 1
 [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python "${ROBOTWIN_PYTHON:-3.11}" "$runtime_dir"
-"$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/runtime-specs/robotwin/requirements.lock"
+"$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/robotwin/requirements.lock"
 if [[ ! -d "$curobo_dir/.git" ]]; then
   git clone --filter=blob:none --no-checkout https://github.com/NVlabs/curobo.git "$curobo_dir"
   git -C "$curobo_dir" sparse-checkout init --no-cone
@@ -34,16 +34,16 @@ fi
 [[ -x "${CUDA_HOME:-/usr/local/cuda}/bin/nvcc" ]] || { echo 'cuRobo requires a CUDA toolkit; set ROBOTWIN_CUDA_HOME.' >&2; exit 1; }
 "$uv_bin" pip install --python "$runtime_dir/bin/python" --no-deps --no-build-isolation --editable "$curobo_dir"
 if [[ "${1:-}" == assets ]]; then
-  "$runtime_dir/bin/python" "$project_dir/runtime-specs/robotwin/download_assets.py" "$source_dir/assets"
+  "$runtime_dir/bin/python" "$project_dir/config/runtime-specs/robotwin/download_assets.py" "$source_dir/assets"
 elif [[ "${1:-}" == geometry ]]; then
-  "$runtime_dir/bin/python" "$project_dir/runtime-specs/robotwin/download_assets.py" "$source_dir/assets" --geometry
+  "$runtime_dir/bin/python" "$project_dir/config/runtime-specs/robotwin/download_assets.py" "$source_dir/assets" --geometry
 fi
 if [[ -d "$source_dir/assets/embodiments" ]]; then
   (cd "$source_dir" && "$runtime_dir/bin/python" scripts/update_embodiment_config_path.py)
 fi
 cd "$project_dir"
-"$runtime_dir/bin/python" runtime-specs/robotwin/generate_catalog.py "$source_dir" "$runtime_dir/tasks.generated.json"
-cmp runtime-specs/robotwin/tasks.json "$runtime_dir/tasks.generated.json"
+"$runtime_dir/bin/python" config/runtime-specs/robotwin/generate_catalog.py "$source_dir" "$runtime_dir/tasks.generated.json"
+cmp config/runtime-specs/robotwin/tasks.json "$runtime_dir/tasks.generated.json"
 "$runtime_dir/bin/python" - <<'PY'
 import json, sys
 from local_platform.runners.robotwin import runtime_status

@@ -18,7 +18,7 @@ import numpy as np
 
 SOURCE_REVISION = "215abfb217dbac7d5f1273282331b9b1866c0479"
 ROOT = Path(__file__).resolve().parents[2]
-SPECIFICATION = ROOT / "runtime-specs/policy-pi05"
+SPECIFICATION = ROOT / "config/runtime-specs/policy-pi05"
 
 
 def _axis_angle(quaternion: np.ndarray) -> np.ndarray:

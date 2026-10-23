@@ -12,7 +12,7 @@
 | `maniskill` | ManiSkill 3.0.1，53 个正式任务 | `.runtimes/maniskill` | SAPIEN；按任务及安装能力使用 CPU / CUDA |
 | `simpler` | 25 个官方便捷别名及 47 个原生场景条目 | `.runtimes/simpler` | SAPIEN / ManiSkill2 real2sim |
 
-每份 `runtime-specs/<id>/tasks.json` 是可审查的目录：记录任务原生名称、套件、horizon、上游版本或源码 revision。清单摘要在提交时冻结，排队期间改变清单会使旧运行失败而不是换任务执行。
+每份 `config/runtime-specs/<id>/tasks.json` 是可审查的目录：记录任务原生名称、套件、horizon、上游版本或源码 revision。清单摘要在提交时冻结，排队期间改变清单会使旧运行失败而不是换任务执行。
 
 LIBERO-10 原有任务 ID 保持兼容；其他四套件使用 `suite/native_id`，避免同名任务混淆。各任务使用官方 BDDL、初态文件和原生成功判据。
 
@@ -25,25 +25,25 @@ Simpler 的便捷预设与底层变体分组展示，另从固定源码的 21 �
 ## 安装
 
 ```bash
-./scripts/setup_benchmarks.sh all
+./scripts/setup/setup_benchmarks.sh all
 # 或单独安装：
-./scripts/setup_benchmarks.sh libero
-./scripts/setup_benchmarks.sh maniskill
+./scripts/setup/setup_benchmarks.sh libero
+./scripts/setup/setup_benchmarks.sh maniskill
 ```
 
 运行资产与源码置于项目 `.runtimes/`、`.cache/`，不提交 Git。安装器不下载示范数据、不覆盖其他 conda 环境、不静默重置不同源码 revision。RoboTwin 的运动规划依赖需要兼容 CUDA toolkit；安装脚本检查实际 `nvcc`。RoboCasa 可用 `ROBOCASA_ASSET_SOURCE` 指定已有资产以只读链接复用，仍须符合目标版本运行需要。
 
 `all` 安装在某套基准失败后仍继续其他独立基准，最后汇总未完成项并返回非零状态；大型资产下载不会被标成安装成功。RoboTwin 的完整对象包与背景包分别约 3.74 GB 和 10.97 GB，缺少背景时不会开放 randomized 配置。
 
-2026-10-23 资产更新后，本机 RoboTwin 对象、背景、机器人包均已完整，clean/randomized 各 50/50 项通过资产准入。已有原生短检查分别完成 46/50、44/50，其余是固定种子的初始物体不稳定，不是缺文件；模型真实短闭环复查及具体限制见[资产更新验收](validation-model-benchmark-assets-refresh.json)。资产到齐不保证每个随机初态都能成功初始化。模型评测页面可点击“刷新模型评测”立即重探测，新建计划会使用当前资产状态，旧计划不会自动扩容。
+2026-10-23 资产更新后，本机 RoboTwin 对象、背景、机器人包均已完整，clean/randomized 各 50/50 项通过资产准入。已有原生短检查分别完成 46/50、44/50，其余是固定种子的初始物体不稳定，不是缺文件；模型真实短闭环复查及具体限制见[资产更新验收](validation/validation-model-benchmark-assets-refresh.json)。资产到齐不保证每个随机初态都能成功初始化。模型评测页面可点击“刷新模型评测”立即重探测，新建计划会使用当前资产状态，旧计划不会自动扩容。
 
-单项脚本也可直接调用，具体参数见脚本与其 `runtime-specs/`。例如：
+单项脚本也可直接调用，具体参数见脚本与其 `config/runtime-specs/`。例如：
 
 ```bash
-./scripts/setup_maniskill.sh --cuda --assets all
-./scripts/setup_robotwin.sh assets
-./scripts/setup_robocasa.sh assets
-./scripts/setup_simpler.sh
+./scripts/setup/setup_maniskill.sh --cuda --assets all
+./scripts/setup/setup_robotwin.sh assets
+./scripts/setup/setup_robocasa.sh assets
+./scripts/setup/setup_simpler.sh
 ```
 
 “本机环境”页面只配置这五套登记运行时的 Python 与源码路径。任务运行请求不能提交任意 Python 路径、模块或命令。控制面不导入仿真器；探针和任务在所选独立解释器中运行。依赖检查不代表全任务 rollout 已通过，真实验收报告独立保存。
@@ -80,7 +80,7 @@ Simpler 的便捷预设与底层变体分组展示，另从固定源码的 21 �
 可用通用原生验收脚本逐项执行并保存证据；输出目录必须不存在，避免覆盖旧报告：
 
 ```bash
-.venv/bin/python scripts/validate_benchmark_tasks.py \
+.venv/bin/python scripts/validation/validate_benchmark_tasks.py \
   --benchmark libero --steps 2 --workers 2 \
   --output .local-data/benchmark-validation/libero-new
 ```

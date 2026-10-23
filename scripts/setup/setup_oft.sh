@@ -36,14 +36,14 @@ if [[ ! -x "$RUNTIME/bin/python" ]]; then
 fi
 "$RUNTIME/bin/python" -c 'import sys; assert sys.version_info[:2] == (3,10), "OFT requires Python 3.10"'
 "$UV" pip install --python "$RUNTIME/bin/python" \
-  -r "$ROOT/runtime-specs/policy-oft/requirements.txt" --index-url https://pypi.org/simple
+  -r "$ROOT/config/runtime-specs/policy-oft/requirements.txt" --index-url https://pypi.org/simple
 "$UV" pip install --python "$RUNTIME/bin/python" --no-deps --editable "$TRANSFORMERS_SOURCE"
 "$UV" pip check --python "$RUNTIME/bin/python"
 if command -v aria2c >/dev/null 2>&1; then
-  "$RUNTIME/bin/python" "$ROOT/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT" \
+  "$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT" \
     --download-mode aria2 --temporary-dir "$ROOT/.runtimes/oft-downloads"
 else
-  "$RUNTIME/bin/python" "$ROOT/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT"
+  "$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT"
 fi
 
 # Do not load .pt with Torch 2.2. Use an existing modern Torch interpreter and
@@ -52,10 +52,10 @@ fi
 "$UV" pip install --python "$OFT_CONVERTER_PYTHON" --target "$CONVERTER_EXTRA" \
   --no-deps safetensors==0.8.0 --index-url https://pypi.org/simple
 PYTHONPATH="$CONVERTER_EXTRA" "$OFT_CONVERTER_PYTHON" \
-  "$ROOT/runtime-specs/policy-oft/convert_components.py" "$CHECKPOINT"
-"$RUNTIME/bin/python" "$ROOT/runtime-specs/policy-oft/validate_runtime.py" \
+  "$ROOT/config/runtime-specs/policy-oft/convert_components.py" "$CHECKPOINT"
+"$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/validate_runtime.py" \
   --source "$SOURCE" --checkpoint "$CHECKPOINT" \
-  --output "$ROOT/runtime-specs/policy-oft/runtime-validation.json"
-"$RUNTIME/bin/python" "$ROOT/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT" --manifest
-"$UV" pip freeze --python "$RUNTIME/bin/python" > "$ROOT/runtime-specs/policy-oft/installed-packages.txt"
+  --output "$ROOT/config/runtime-specs/policy-oft/runtime-validation.json"
+"$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT" --manifest
+"$UV" pip freeze --python "$RUNTIME/bin/python" > "$ROOT/config/runtime-specs/policy-oft/installed-packages.txt"
 echo "OFT inference files verified. Runtime registration requires a genuine policy inference test."

@@ -17,7 +17,7 @@ ROOT = next(
 )
 if importlib.metadata.version("grpcio-tools") != "1.62.3":
     raise SystemExit("Use the pinned grpcio-tools==1.62.3 build environment")
-source = ROOT / "embodied_platform_v0_6_1/contracts"
+source = ROOT / "contracts"
 output = ROOT / "local_platform/rpc"
 subprocess.run([sys.executable, "-m", "grpc_tools.protoc", "-I", str(source),
     "--python_out=" + str(output), "--grpc_python_out=" + str(output),

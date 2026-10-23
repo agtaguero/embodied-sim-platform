@@ -20,7 +20,7 @@ while (($#)); do
       asset_selection="$2"; shift 2 ;;
     --assets-only) assets_only=1; shift ;;
     -h|--help)
-      echo 'Usage: scripts/setup_maniskill.sh [--cpu|--cuda] [--assets TASK_ID|all] [--assets-only]'
+      echo 'Usage: scripts/setup/setup_maniskill.sh [--cpu|--cuda] [--assets TASK_ID|all] [--assets-only]'
       echo 'Installs ManiSkill 3.0.1. --cuda enables native GPU physics/visual observations.'
       echo 'Assets are only downloaded when requested; demonstrations are never downloaded.'
       exit 0 ;;
@@ -34,7 +34,7 @@ if [[ "$assets_only" -eq 0 ]]; then
   # silently replaced while installing the remaining pinned packages.
   requirements_tmp="$(mktemp "$project_dir/.maniskill-requirements.XXXXXX")"
   trap 'rm -f "$requirements_tmp"' EXIT
-  sed '/^torch==/d' "$project_dir/runtime-specs/maniskill/requirements.txt" > "$requirements_tmp"
+  sed '/^torch==/d' "$project_dir/config/runtime-specs/maniskill/requirements.txt" > "$requirements_tmp"
   if [[ "$torch_variant" == cu128 ]]; then
     # Reuse an existing project wheelhouse when available. This installs into
     # ManiSkill's own venv and does not alter or import a model runtime.

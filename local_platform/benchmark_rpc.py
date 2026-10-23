@@ -16,10 +16,10 @@ SCHEMA = "benchmark-policy-rpc-overlay.v1"
 def _snapshot(path):
     path = Path(path)
     if path != OVERLAY_PATH or path.resolve() != OVERLAY_PATH.absolute() or not path.is_dir():
-        raise ValueError("RoboCasa RPC overlay is absent or outside its fixed project path; run scripts/setup_benchmark_rpc.sh")
+        raise ValueError("RoboCasa RPC overlay is absent or outside its fixed project path; run scripts/setup/setup_benchmark_rpc.sh")
     for required in ("grpc/__init__.py", "google/protobuf/__init__.py", "google/protobuf/internal/builder.py"):
         if not (path / required).is_file():
-            raise ValueError("RoboCasa RPC overlay is incomplete; run scripts/setup_benchmark_rpc.sh")
+            raise ValueError("RoboCasa RPC overlay is incomplete; run scripts/setup/setup_benchmark_rpc.sh")
     versions = {dist.metadata["Name"].lower(): dist.version for dist in importlib.metadata.distributions(path=[str(path)])}
     if versions != VERSIONS:
         raise ValueError("RoboCasa RPC overlay package versions differ from the fixed transport versions")

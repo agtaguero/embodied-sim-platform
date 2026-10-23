@@ -20,8 +20,8 @@ if [[ "$mode" == --all || "$mode" == --environment-only ]]; then
   [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$revision" ]] || { echo 'Existing GR00T source has a different revision; refusing to reset it.' >&2; exit 1; }
   [[ -z "$(git -C "$source_dir" status --porcelain --untracked-files=no)" ]] || { echo 'GR00T source has tracked modifications; refusing an unversioned runtime.' >&2; exit 1; }
   [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
-  "$runtime_dir/bin/python" "$project_dir/runtime-specs/policy-groot17/prepare_environment.py" --project-dir "$project_dir" --uv "$uv_bin" --connections 8
-  "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/runtime-specs/policy-groot17/requirements.in"
+  "$runtime_dir/bin/python" "$project_dir/config/runtime-specs/policy-groot17/prepare_environment.py" --project-dir "$project_dir" --uv "$uv_bin" --connections 8
+  "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/policy-groot17/requirements.in"
   PYTHONPATH="$project_dir:$source_dir" HF_HUB_OFFLINE=1 NO_ALBUMENTATIONS_UPDATE=1 "$runtime_dir/bin/python" - <<'PY'
 from importlib.metadata import version
 import torch, torchvision, flash_attn, gr00t.model, gr00t.policy
@@ -33,11 +33,11 @@ assert torch.version.cuda == "12.8", torch.version.cuda
 assert not torch.cuda.is_initialized(), "Import check unexpectedly initialized CUDA"
 print("GR00T official imports, gRPC stubs and exact CUDA builds verified; no model or forward pass loaded")
 PY
-  "$uv_bin" pip freeze --python "$runtime_dir/bin/python" > "$project_dir/runtime-specs/policy-groot17/installed-packages.txt"
+  "$uv_bin" pip freeze --python "$runtime_dir/bin/python" > "$project_dir/config/runtime-specs/policy-groot17/installed-packages.txt"
 fi
 if [[ "$mode" != --environment-only ]]; then
   asset_python="${GROOT_ASSET_PYTHON:-$runtime_dir/bin/python}"
   args=()
   [[ "$mode" != --cosmos ]] || args+=(--cosmos)
-  "$asset_python" "$project_dir/runtime-specs/policy-groot17/prepare_assets.py" --project-dir "$project_dir" "${args[@]}"
+  "$asset_python" "$project_dir/config/runtime-specs/policy-groot17/prepare_assets.py" --project-dir "$project_dir" "${args[@]}"
 fi

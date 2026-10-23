@@ -5,7 +5,7 @@ The catalog contains all 50 tasks from the pinned official `env_cfg/eval/all_tas
 from the official source. `source.json` records the exact RoboTwin, cuRobo and
 runtime asset revisions. No demonstration datasets or policy weights are needed.
 
-Use `ROBOTWIN_CUDA_HOME=/usr/local/cuda-12.8 scripts/setup_robotwin.sh geometry`
+Use `ROBOTWIN_CUDA_HOME=/usr/local/cuda-12.8 scripts/setup/setup_robotwin.sh geometry`
 for the five clean tasks constructed from geometric primitives, or replace
 `geometry` with `assets` to download all objects and background textures.
 Installation needs a CUDA toolkit, NVIDIA GPU access, Git, uv and aria2. It creates

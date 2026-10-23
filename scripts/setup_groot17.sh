@@ -1,1 +1,0 @@
-setup/setup_groot17.sh

@@ -25,7 +25,7 @@ if [[ "$(git -C "$source_dir" rev-parse HEAD)" != "$revision" ]]; then
 fi
 [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python "${LIBERO_PYTHON:-3.10}" "$runtime_dir"
 "$uv_bin" pip install --python "$runtime_dir/bin/python" --index-url https://download.pytorch.org/whl/cpu 'torch==2.2.2+cpu'
-"$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/runtime-specs/libero/requirements.txt"
+"$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/libero/requirements.txt"
 "$uv_bin" pip install --python "$runtime_dir/bin/python" --no-deps --editable "$source_dir"
 cd "$project_dir"
 "$runtime_dir/bin/python" - <<'PY'

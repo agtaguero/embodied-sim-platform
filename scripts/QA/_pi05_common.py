@@ -95,7 +95,7 @@ def preflight(baseline_dir, *, verify_weight_bytes=False):
     source = ROOT / ".runtimes/openpi-source"
     verify_checkout(source, OPENPI_REVISION)
     verify_checkout(ROOT / ".runtimes/libero-source", LIBERO_REVISION)
-    specification = read_json(ROOT / "runtime-specs/policy-pi05/source.json")
+    specification = read_json(ROOT / "config/runtime-specs/policy-pi05/source.json")
     for name, digest in specification["files_sha256"].items():
         if sha256(source / name) != digest:
             raise ValueError("Frozen official source changed: " + name)

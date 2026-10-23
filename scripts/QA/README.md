@@ -5,7 +5,7 @@ This QA compares one native reference trajectory with platform run `fb8b1c35d24f
 CPU preparation (does not load a model or initialize CUDA):
 
 ```bash
-.venv/bin/python -m pytest tests_local/test_pi05_reference_qa.py -q
+.venv/bin/python -m pytest tests/test_pi05_reference_qa.py -q
 .venv/bin/python scripts/QA/pi05_reference.py preflight --output /tmp/pi05-qa-preflight.json
 ```
 
@@ -45,6 +45,8 @@ Comparison uses rtol 0, action atol 1e-6, state atol 1e-8, reward atol 0 and sim
 The completed independent case **did not pass per-step parity**. The reference succeeded at step 278; baseline `fb8b1c35d24f472a` succeeded at step 256. Their initial-state and post-warmup full MuJoCo-state hashes matched exactly, and there were no reference execution errors. The first action already differed by up to 0.0004576724022626877, exceeding the declared 1e-6 tolerance; the first resulting state differed by up to 2.834537324747583e-6. This single comparison does not establish whether the first difference originates in rendered inputs, GPU numerical behavior, or another boundary. No model READY status was changed.
 
 The concise result and full local artifact hashes are in [evidence/pi05-reference-result.json](evidence/pi05-reference-result.json). All 278 executed steps, 56 raw model chunks and 517 comparison discrepancies remain in `.local-data/qa/pi05-reference-task0-init0/`. CPU checks passed 20 tests; the final CPU preparation evidence is [evidence/pi05-cpu-preflight-final.json](evidence/pi05-cpu-preflight-final.json). The earlier `pi05-cpu-preflight.json` records the initial development snapshot; source hashes in each evidence file identify the exact scripts used at that stage.
+
+Current scripts read runtime specifications from `config/runtime-specs/`. Retained evidence and source snapshots describe their original executions; their recorded hashes are not rewritten for this path update.
 
 A subsequent **fresh first-input capture**, using the same official environment factory, reset and ten warmup steps, exactly matched the fixed validation fixture: both raw RGB images and all three state tensors, plus both prepared 224 RGB images and state8, had identical SHA-256, dtype and shape with zero element differences. Effective robot/controller/camera/rendering parameters matched the platform defaults and explicit arguments. See [evidence/pi05-first-input-capture.json](evidence/pi05-first-input-capture.json). This was a separate EGL-only capture with no model or scored steps. The original full reference did not retain its first raw/prepared input, so this new observation cannot retroactively prove its input identity or establish the cause of the action discrepancy.
 

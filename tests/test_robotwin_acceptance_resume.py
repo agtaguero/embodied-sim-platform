@@ -7,7 +7,7 @@ import pytest
 
 @pytest.fixture
 def acceptance(tmp_path):
-    path = Path(__file__).resolve().parents[1] / "runtime-specs/robotwin/finish_install.py"
+    path = Path(__file__).resolve().parents[1] / "config/runtime-specs/robotwin/finish_install.py"
     spec = importlib.util.spec_from_file_location("robotwin_resume_test", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Locate the project from a script's physical path, including compatibility links.
+# Locate the project from a script's physical path, independent of the caller's cwd.
 sim_platform_root() {
   local candidate
   candidate="$(dirname -- "$(readlink -f -- "$1")")" || return 1

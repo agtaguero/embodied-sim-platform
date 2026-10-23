@@ -15,7 +15,7 @@ from .robocasa import catalog, require_nvidia_gpu, selected_task, verified_sourc
 def protocol_preset(preset_id, task):
     if not preset_id:
         return None
-    path = Path(__file__).resolve().parents[2] / "runtime-specs/simpler/protocol-presets.json"
+    path = Path(__file__).resolve().parents[2] / "config/runtime-specs/simpler/protocol-presets.json"
     presets = json.loads(path.read_text())["presets"]
     preset = next((p for p in presets if p["id"] == preset_id), None)
     if preset is None:
@@ -66,7 +66,7 @@ def source_identity(source_path=None):
     for relative in required:
         path = native / relative
         if not path.is_file() or path.stat().st_size < 1000:
-            raise RuntimeError(f"Missing native Simpler scene asset: {path}; run scripts/setup_simpler.sh")
+            raise RuntimeError(f"Missing native Simpler scene asset: {path}; run scripts/setup/setup_simpler.sh")
     for relative in ("data/custom", "data/real_inpainting", "mani_skill2_real2sim/assets"):
         if not any(p.is_file() and p.stat().st_size > 1000 for p in (native / relative).rglob("*")):
             raise RuntimeError(f"Missing native Simpler object/robot/overlay assets: {relative}")

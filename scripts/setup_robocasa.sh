@@ -1,1 +1,0 @@
-setup/setup_robocasa.sh

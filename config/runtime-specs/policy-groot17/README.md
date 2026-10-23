@@ -6,10 +6,10 @@ NVIDIA source at `dac54b313160c201c450f97df0fd74ebd379c892` and the official
 `94a57dda8a41d792233ef415459864719d10691d`, subfolder `libero_10`.
 
 ```sh
-bash scripts/setup_groot17.sh --environment-only
-bash scripts/setup_groot17.sh --assets-only
+bash scripts/setup/setup_groot17.sh --environment-only
+bash scripts/setup/setup_groot17.sh --assets-only
 # After the user has obtained Cosmos access and logged in using hf auth login:
-bash scripts/setup_groot17.sh --cosmos
+bash scripts/setup/setup_groot17.sh --cosmos
 ```
 
 `--all` installs the environment and public assets; it does not accept model

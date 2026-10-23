@@ -15,7 +15,7 @@ source, without executing checkpoint Python files or loading pickle in inference
   `experiments/robot/libero/libero_utils.py`,
   `experiments/robot/openvla_utils.py` at that source commit.
 
-Run `bash scripts/setup_oft.sh` from the project. This creates `.runtimes/policy-oft`,
+Run `bash scripts/setup/setup_oft.sh` from the project. This creates `.runtimes/policy-oft`,
 `.runtimes/oft-source`, `.runtimes/oft-transformers-source` and
 `.models/oft-libero10`. Set `OFT_PYTHON` to a Python 3.10 interpreter and
 `OFT_CONVERTER_PYTHON` to an existing interpreter with Torch >= 2.6 if the default

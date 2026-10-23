@@ -17,27 +17,27 @@ def source_identity(source_path=None):
     checks = {"assets/embodiments": "*.urdf"}
     for relative, pattern in checks.items():
         if not any(p.is_file() and p.stat().st_size > 100 for p in (source / relative).rglob(pattern)):
-            raise RuntimeError(f"Missing RoboTwin runtime assets: {source / relative}; run scripts/setup_robotwin.sh assets")
+            raise RuntimeError(f"Missing RoboTwin runtime assets: {source / relative}; run scripts/setup/setup_robotwin.sh assets")
     stamp = source / "assets/embodiments.zip.revision"
     if not stamp.is_file() or stamp.read_text().strip() != "3dc3b798668feb99ac61cc9086d84cbcc3d79186":
-        raise RuntimeError("RoboTwin embodiments must come from the complete SHA256-verified official archive; run scripts/setup_robotwin.sh assets")
+        raise RuntimeError("RoboTwin embodiments must come from the complete SHA256-verified official archive; run scripts/setup/setup_robotwin.sh assets")
     default_robot = source / "assets/embodiments/aloha-agilex"
     for relative in ("config.yml", "urdf/arx5_description_isaac.urdf", "srdf/arx5_description_isaac.srdf",
                      "curobo_left.yml", "curobo_right.yml", "collision_aloha_left.yml", "collision_aloha_right.yml"):
         path = default_robot / relative
         if not path.is_file() or path.stat().st_size < 100:
-            raise RuntimeError(f"Missing default RoboTwin embodiment configuration {relative}; run scripts/setup_robotwin.sh geometry")
+            raise RuntimeError(f"Missing default RoboTwin embodiment configuration {relative}; run scripts/setup/setup_robotwin.sh geometry")
     for arm in ("left", "right"):
         template = default_robot / f"curobo_{arm}_tmp.yml"
         expected = template.read_text().replace("${ASSETS_PATH}", str(source)).replace("$ASSETS_PATH", str(source))
         if (default_robot / f"curobo_{arm}.yml").read_text() != expected:
-            raise RuntimeError("RoboTwin generated cuRobo paths differ from official templates; run scripts/setup_robotwin.sh geometry")
+            raise RuntimeError("RoboTwin generated cuRobo paths differ from official templates; run scripts/setup/setup_robotwin.sh geometry")
     metadata = {"objects/objaverse/list.json": "9c33b70f6e91788033d6cc3e1d58fe0ad09ced472679440083b31513f9c4bc6f",
                 "objects/same.json": "3bcaa1618ff9d0b50478dd22183f77ca3557d9d5406442b17e39337e68cb5edd"}
     for relative, checksum in metadata.items():
         path = source / "assets" / relative
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != checksum:
-            raise RuntimeError(f"Missing official RoboTwin import metadata {relative}; run scripts/setup_robotwin.sh assets")
+            raise RuntimeError(f"Missing official RoboTwin import metadata {relative}; run scripts/setup/setup_robotwin.sh assets")
     identity["assets"] = {"revision": "3dc3b798668feb99ac61cc9086d84cbcc3d79186",
                           "embodiments_archive_verified": True, "import_metadata_sha256": metadata}
     return identity
@@ -53,7 +53,7 @@ def asset_reason(source, task, kind):
     for name in required:
         stamp = source / "assets" / (name + ".zip.revision")
         if not stamp.is_file() or stamp.read_text().strip() != "3dc3b798668feb99ac61cc9086d84cbcc3d79186":
-            return f"Missing verified complete {name} archive for {kind}; run scripts/setup_robotwin.sh assets"
+            return f"Missing verified complete {name} archive for {kind}; run scripts/setup/setup_robotwin.sh assets"
         if not (source / "assets" / name).is_dir():
             return f"Missing extracted {name} assets for {kind}"
     return ""

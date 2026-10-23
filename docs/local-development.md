@@ -1,6 +1,6 @@
 # 本地开发与验收
 
-当前工程分区和兼容路径见[工程目录与兼容约定](project-layout.md)。前端位于 `apps/web/`，测试位于 `tests/`，运行规格位于 `config/runtime-specs/`；本文中的旧路径和命令继续通过兼容入口有效。
+当前工程分区见[工程目录与路径约定](project-layout.md)。前端位于 `apps/web/`，测试位于 `tests/`，运行规格位于 `config/runtime-specs/`；旧入口已撤销。本文的命令按当前路径展示，历史测试结果和原始 JSON 证据保持原样。
 
 > 历史说明：0.11 已收敛为五套机器人基准，前期控制任务与倒立摆训练入口已移除。当前安装及目录以[五套基准接入说明](benchmarks.md)为准；下文保留早期实现和验收证据。
 ## 当前阶段
@@ -12,7 +12,7 @@
 从项目根执行：
 
 ```bash
-./scripts/setup_local.sh
+./scripts/setup/setup_local.sh
 ./scripts/run_local.sh
 ```
 
@@ -25,30 +25,30 @@ setup脚本需要Python3和Node.js 22或更新版本；优先用已安装uv准�
 可选隔离运行时安装入口如下；只按需要安装对应环境，Isaac Sim不是工作台启动前置：
 
 ```bash
-./scripts/setup_runtimes.sh cpu
-./scripts/setup_runtimes.sh robosuite
-./scripts/setup_runtimes.sh maniskill
-./scripts/setup_runtimes.sh isaacsim-6.2
-./scripts/setup_libero.sh
+./scripts/setup/setup_runtimes.sh cpu
+./scripts/setup/setup_runtimes.sh robosuite
+./scripts/setup/setup_runtimes.sh maniskill
+./scripts/setup/setup_runtimes.sh isaacsim-6.2
+./scripts/setup/setup_libero.sh
 ```
 
 该脚本需要uv，安装目录分别为 `.runtimes/cpu/`、`.runtimes/robosuite/`、`.runtimes/maniskill/`、`.runtimes/isaacsim-6.2/`。安装结束后在设置/系统页面刷新检查；安装命令退出成功不能替代真实任务启动。设置页允许本机管理员为已登记runtime指定Python可执行文件的绝对路径，运行请求本身只接受已注册任务/后端/策略ID。
 
-LIBERO 使用独立脚本，在 `.runtimes/libero/` 安装 Python 3.10、robosuite 1.4.0、MuJoCo 2.3.7、CPU PyTorch 2.2.2；源码在 `.runtimes/libero-source/` 固定为 `8f1084e3132a39270c3a13ebe37270a43ece2a01`。脚本校验已有 checkout，不静默重置不同 revision。依赖见 `runtime-specs/libero/requirements.txt`，源码及资产摘要见 `runtime-specs/libero/source.json`。可用 `LIBERO_SOURCE_REPOSITORY` 指定同一 revision 的来源仓库。每次运行使用隔离的 LIBERO 配置目录，不修改用户已有 LIBERO 配置。
+LIBERO 使用独立脚本，在 `.runtimes/libero/` 安装 Python 3.10、robosuite 1.4.0、MuJoCo 2.3.7、CPU PyTorch 2.2.2；源码在 `.runtimes/libero-source/` 固定为 `8f1084e3132a39270c3a13ebe37270a43ece2a01`。脚本校验已有 checkout，不静默重置不同 revision。依赖见 `config/runtime-specs/libero/requirements.txt`，源码及资产摘要见 `config/runtime-specs/libero/source.json`。可用 `LIBERO_SOURCE_REPOSITORY` 指定同一 revision 的来源仓库。每次运行使用隔离的 LIBERO 配置目录，不修改用户已有 LIBERO 配置。
 
 Isaac Sim 首次启动需要接受 NVIDIA Omniverse 许可协议；新的安装环境会单独提示。安装脚本不代替使用者接受许可。确认接受后可以在运行服务的终端设置 `OMNI_KIT_ACCEPT_EULA=YES`，或在该解释器首次交互导入时按官方提示确认。
 
-ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7.1+cpu`，再按 `runtime-specs/maniskill/requirements.txt` 固定依赖版本。通过的组合为ManiSkill3.0.1、SAPIEN3.0.3、Gymnasium1.4.0；不覆盖已有conda环境。当前执行固定为Panda、`pd_joint_delta_pos`、`obs_mode=state`、`sim_backend=physx_cpu`、`render_backend=none`。此状态模式不要求GPU图像渲染；渲染或GPU并行能力须另行验收，见[官方安装说明](https://maniskill.readthedocs.io/en/latest/user_guide/getting_started/installation.html)。
+ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7.1+cpu`，再按 `config/runtime-specs/maniskill/requirements.txt` 固定依赖版本。通过的组合为ManiSkill3.0.1、SAPIEN3.0.3、Gymnasium1.4.0；不覆盖已有conda环境。当前执行固定为Panda、`pd_joint_delta_pos`、`obs_mode=state`、`sim_backend=physx_cpu`、`render_backend=none`。此状态模式不要求GPU图像渲染；渲染或GPU并行能力须另行验收，见[官方安装说明](https://maniskill.readthedocs.io/en/latest/user_guide/getting_started/installation.html)。
 
 使用工作台时先查看目录中的依赖和运行状态，再选择 benchmark、任务、运行时/物理后端和检查参数。提交后查看状态及日志；运行失败应保留原始错误和输出，取消需要停止整个执行进程组。服务重启后未完成的运行须标为中断，不根据旧PID继续显示运行中。
 
-`embodied_platform_v0_6_1/` 的 `make mock` 只用于历史合同联调，与根目录本地平台不同。两者默认都占8080，不同时启动。SQLite实现可验证本地记录持久化，但不覆盖PostgreSQL并发事务或K8s协调器验收。
+`archive/embodied_platform_v0_6_1/` 的 `make mock` 只用于历史合同联调，与根目录本地平台不同。两者默认都占8080，不同时启动。SQLite实现可验证本地记录持久化，但不覆盖PostgreSQL并发事务或K8s协调器验收。
 
 本地 API 版本为 `0.10.0-dev`、前缀 `/api`，包括 health、benchmarks、system、runs、logs、cancel、settings、models、evaluations 和 training/jobs，完整字段见[服务生成的 OpenAPI](http://127.0.0.1:8080/docs)。新增 `GET /api/models/pretrained`、`POST /api/models/pretrained/{key}/validate` 和 `POST /api/models/{id}/cancel-validation`；模型安装完整性不等于已通过前向验证。训练环境实现 `DescribeShard`、`Reset`、`Step`、`GetCommandResult` 四 RPC；固定检查点评测走独立策略服务。本地 HTTP API 不是 0.6.1 `/v1/projects/{project_id}` 的兼容实现，完整集群资源生命周期、机器人可移植任务及合成数据/导入流水线尚未完成。
 
-`0.11.0-dev` 增加 `/api/evaluation-plans`、`/api/evaluation-batches` 和每模型 `/compatibility`，支持五 Benchmark 的模型评测，详见[已落地接入接口](algorithm-benchmark-integration.md#12-已落地接口2026-10-23)。ManiSkill、Simpler、RoboTwin 安装依赖包含 `grpcio==1.62.3` 与 `protobuf==4.25.8`。RoboCasa 共享环境可能含旧 protobuf 约束，因此 `scripts/setup_benchmark_rpc.sh /绝对路径/到/robocasa/python` 将同版本通信依赖放入项目固定 overlay，仅对模型评测子进程生效；不改共享 conda 包。计划冻结 overlay 内容摘要和实际依赖版本，启动前再次核对。
+`0.11.0-dev` 增加 `/api/evaluation-plans`、`/api/evaluation-batches` 和每模型 `/compatibility`，支持五 Benchmark 的模型评测，详见[已落地接入接口](algorithm-benchmark-integration.md#12-已落地接口2026-10-23)。ManiSkill、Simpler、RoboTwin 安装依赖包含 `grpcio==1.62.3` 与 `protobuf==4.25.8`。RoboCasa 共享环境可能含旧 protobuf 约束，因此 `scripts/setup/setup_benchmark_rpc.sh /绝对路径/到/robocasa/python` 将同版本通信依赖放入项目固定 overlay，仅对模型评测子进程生效；不改共享 conda 包。计划冻结 overlay 内容摘要和实际依赖版本，启动前再次核对。
 
-短闭环验收可用 `.venv/bin/python scripts/validate_model_integration.py --model-id <READY模型ID> --output-dir .local-data/model-integration-acceptance/<新目录>`。默认每 Benchmark 只执行两条原生命令，校验完成结果、动作文件和视频，不安装资产或模型，也不代表完整任务成绩。
+短闭环验收可用 `.venv/bin/python scripts/validation/validate_model_integration.py --model-id <READY模型ID> --output-dir .local-data/model-integration-acceptance/<新目录>`。默认每 Benchmark 只执行两条原生命令，校验完成结果、动作文件和视频，不安装资产或模型，也不代表完整任务成绩。
 
 ## Benchmark、运行时和物理后端
 
@@ -71,7 +71,7 @@ Isaac Sim目标固定6.2.0；PhysX和Newton分别登记，不因其中之一能�
 
 已接入Isaac Lab，NVIDIA[安装指引](https://build.nvidia.com/playbooks/isaac/instructions)给出的6.2候选是 `release/3.0.0` 上的 `4b081ff69eee56bb65137b762f2d265eb92ec36e`；旧 `v3.0.0-EA` 针对6.1。该指引含aarch64硬件路径，本机安装需按实际架构选择，不能逐字照抄。
 
-Isaac Lab 的原生 `Isaac-Cartpole-Direct` 已完成 PhysX / Newton 单独验收，并支持原生 RTX 预览和录像。运行 `./scripts/setup_isaaclab.sh` 安装专用环境；其 Warp 固定 1.17，与 Physics Lab 的环境独立。每个后端均验证原生 300 步回合，以及录像开关前后轨迹一致。证据见 [Isaac Lab 验证](../runtime-specs/isaaclab/validation.json) 与 [v0.9 集成验证](validation-v0.9.json)。只开放已验证的 Cartpole，不把其他 Isaac Lab 任务自动纳入支持范围。
+Isaac Lab 的原生 `Isaac-Cartpole-Direct` 已完成 PhysX / Newton 单独验收，并支持原生 RTX 预览和录像。运行 `./scripts/setup/setup_isaaclab.sh` 安装专用环境；其 Warp 固定 1.17，与 Physics Lab 的环境独立。每个后端均验证原生 300 步回合，以及录像开关前后轨迹一致。证据见 [Isaac Lab 验证](../config/runtime-specs/isaaclab/validation.json) 与 [v0.9 集成验证](validation/validation-v0.9.json)。只开放已验证的 Cartpole，不把其他 Isaac Lab 任务自动纳入支持范围。
 
 目录状态至少区分“登记存在”“依赖可发现”“进程启动通过”和“任务验证通过”。有适配器且依赖满足时可以先提交标记为环境检查的运行，取得首次实测证据；未通过任务验收不得发布正式评分/生成能力。版本不符、依赖未安装、功能尚未实现时显示实际原因；Python包存在或GPU可枚举都不足以证明任务可运行。受限执行环境可能无法读取GPU设备，诊断必须区分权限限制与宿主驱动状态，不能仅凭一次受限探测失败判定驱动损坏。
 
@@ -97,15 +97,15 @@ Isaac Lab 的原生 `Isaac-Cartpole-Direct` 已完成 PhysX / Newton 单独验�
 | L3 多benchmark/后端 | 第二个原生benchmark独立运行；可选后端仅开放已验证组合；Isaac Sim6.2精确版本单独验收 |
 | L4 正式模型链路 | 真实checkpoint＋独立策略进程＋固定案例通过原生参考对照，结果含模型与运行时身份 |
 
-原生引擎未准备好不阻塞L0/L1，但L2–L4不能用Mock替代。完整集群V1继续执行[真实系统发布门](../embodied_platform_v0_6_1/docs/integration_gates.md)及P/SP/PKG门禁。
+原生引擎未准备好不阻塞L0/L1，但L2–L4不能用Mock替代。完整集群V1继续执行[真实系统发布门](../archive/embodied_platform_v0_6_1/docs/integration_gates.md)及P/SP/PKG门禁。
 
-本地 L4 已有单个连续控制模型的训练、注册、独立策略评测及原生参考对照证据，见 [validation-models.json](validation-models.json) 和 [validation-model-reference.json](validation-model-reference.json)。该范围不能推广为全部机器人任务或完整集群 V1。
+本地 L4 已有单个连续控制模型的训练、注册、独立策略评测及原生参考对照证据，见 [validation/validation-models.json](validation/validation-models.json) 和 [validation/validation-model-reference.json](validation/validation-model-reference.json)。该范围不能推广为全部机器人任务或完整集群 V1。
 
 ## 修订证据
 
-`embodied_platform_v0_6_1/validation/`与`SHA256SUMS.txt`保留历史内容。此次修改的代码和文档须记录新的测试结果；不回填旧报告，不重新生成旧摘要来掩盖版本变化。PostgreSQL参考迁移按001→002→003→004执行，004补充验证/导入作业生命周期并升级发布不可变性保护；这些SQL尚需真实PostgreSQL验收。
+`archive/embodied_platform_v0_6_1/validation/`与`SHA256SUMS.txt`保留历史内容。此次修改的代码和文档须记录新的测试结果；不回填旧报告，不重新生成旧摘要来掩盖版本变化。PostgreSQL参考迁移按001→002→003→004执行，004补充验证/导入作业生命周期并升级发布不可变性保护；这些SQL尚需真实PostgreSQL验收。
 
-2026-10-22 在宿主环境执行 `.venv/bin/python -m pytest -q tests_local`，结果 **137 passed，24.11 秒**。其中 12 项新测试覆盖真实训练注册、发布与取消的提交边界、训练产物/配置/身份不匹配和排队期间代码或包漂移；另有正式评分、模型下载、策略 RPC 和训练四 RPC 等回归；新增 40 项目录测试覆盖源码资产、GPU、精确版本与后端插件的准入。唯一 warning 是 Starlette/httpx 的迁移提示。受限沙箱内 TestClient/gRPC 可能受网络权限影响，不能将其挂起误报为宿主功能失败。该测试记录与早先 HTTP 运行证据分开保留。
+2026-10-22 在宿主环境执行 `.venv/bin/python -m pytest -q tests`，结果 **137 passed，24.11 秒**。其中 12 项新测试覆盖真实训练注册、发布与取消的提交边界、训练产物/配置/身份不匹配和排队期间代码或包漂移；另有正式评分、模型下载、策略 RPC 和训练四 RPC 等回归；新增 40 项目录测试覆盖源码资产、GPU、精确版本与后端插件的准入。唯一 warning 是 Starlette/httpx 的迁移提示。受限沙箱内 TestClient/gRPC 可能受网络权限影响，不能将其挂起误报为宿主功能失败。该测试记录与早先 HTTP 运行证据分开保留。
 
 ## 画面与录像
 
