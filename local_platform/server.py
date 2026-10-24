@@ -896,14 +896,27 @@ class Manager:
 def create_app(data_dir: Path | None = None) -> FastAPI:
     manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data"))))
 
+    from .generation.api import mount_generation_api
+    from .generation.catalog import get_catalog as generation_catalog
+    from .generation.preview import mount_preview_api
+    from .generation.service import GenerationService
+    generation = GenerationService(manager, lambda: generation_catalog(manager.config()))
+
     @asynccontextmanager
     async def lifespan(app):
         manager.start()
-        yield
-        manager.close()
+        generation.start()
+        try:
+            yield
+        finally:
+            generation.close()
+            manager.close()
 
     app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)
     app.state.manager = manager
+    app.state.generation = generation
+    mount_generation_api(app, generation)
+    mount_preview_api(app, generation)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
 
     @app.middleware("http")

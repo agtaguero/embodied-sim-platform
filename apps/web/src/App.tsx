@@ -5,13 +5,16 @@ import { api } from './api'
 import RunMedia from './RunMedia'
 import Pagination from './Pagination'
 import ModelCenter from './ModelCenter'
+import GenerationCenter from './GenerationCenter'
 import type { Batch, Benchmark, BenchmarkTask, CaptureMode, CreateBatch, CreateRun, LogLine, NativeOptions, Overview, Run, RunPage, RunResult, Settings, SystemInfo } from './api'
 
-type Tab = 'overview' | 'benchmarks' | 'models' | 'runs' | 'system'
+type Tab = 'overview' | 'benchmarks' | 'models' | 'generations' | 'datasets' | 'runs' | 'system'
 const tabs: {id: Tab; name: string; icon: LucideIcon; subtitle: string}[] = [
   {id: 'overview', name: '总览', icon: LayoutDashboard, subtitle: '工作台'},
   {id: 'benchmarks', name: 'Benchmark', icon: Layers3, subtitle: '基准目录'},
   {id: 'models', name: '模型评测', icon: BrainCircuit, subtitle: 'VLA 多基准评测'},
+  {id: 'generations', name: '数据合成', icon: FlaskConical, subtitle: '专家生成与示范扩增'},
+  {id: 'datasets', name: '数据集', icon: Database, subtitle: '版本、来源与回放'},
   {id: 'runs', name: '运行记录', icon: Activity, subtitle: '实验与结果'},
   {id: 'system', name: '本机环境', icon: Cpu, subtitle: '运行时配置'},
 ]
@@ -116,10 +119,10 @@ export default function App() {
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="打开导航" onClick={() => setMobileNav(true)}><Menu size={21}/></button><span>工作空间</span><ChevronRight size={14}/><strong>{tabs.find(t => t.id === tab)?.name}</strong></div><div className="topbar-right"><span className="local-badge"><span/> 本机运行</span><span className="topbar-divider"/><span className="user-avatar">L</span></div></header>
       <main>
-        <div className="page-heading"><div><div className="eyebrow">SIMULATION WORKSPACE</div><h1>{tab === 'overview' ? '仿真实验，从这里开始' : tab === 'benchmarks' ? 'Benchmark 目录' : tab === 'models' ? '模型评测' : tab === 'runs' ? '运行记录' : '本机运行环境'}</h1><p>{tab === 'overview' ? '选择环境，发起验证，让每一次运行都有迹可循。' : tab === 'benchmarks' ? '发现可运行的任务，了解每个 Benchmark 的引擎与环境要求。' : tab === 'models' ? '复用本地 VLA 权重，选择 Benchmark 与任务，通过自动适配完成真实闭环评测。' : tab === 'runs' ? '查看环境检查与模型评测的进度、录像和真实结果。' : '检查硬件能力，并配置独立的 Python 环境与 Benchmark 源码。'}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
+        <div className="page-heading"><div><div className="eyebrow">SIMULATION WORKSPACE</div><h1>{tab === 'overview' ? '仿真实验，从这里开始' : tab === 'benchmarks' ? 'Benchmark 目录' : tab === 'models' ? '模型评测' : tab === 'generations' ? '数据合成' : tab === 'datasets' ? '数据集' : tab === 'runs' ? '运行记录' : '本机运行环境'}</h1><p>{tab === 'overview' ? '选择环境，发起验证，让每一次运行都有迹可循。' : tab === 'benchmarks' ? '发现可运行的任务，了解每个 Benchmark 的引擎与环境要求。' : tab === 'models' ? '复用本地 VLA 权重，选择 Benchmark 与任务，通过自动适配完成真实闭环评测。' : tab === 'generations' ? '通过已验证的专家与扩增配方，在选定引擎中生成完整示范。' : tab === 'datasets' ? '查看生成数据与源示范的版本、来源、质量和真实观测。' : tab === 'runs' ? '查看环境检查与模型评测的进度、录像和真实结果。' : '检查硬件能力，并配置独立的 Python 环境与 Benchmark 源码。'}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
 
         {connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
-        <div className="notice-banner"><ShieldCheck size={17}/><span><strong>两类运行证据</strong><span className="banner-separator">·</span>环境检查验证引擎链路；模型评测使用固定检查点与案例协议。</span><span className="banner-tag">TRACEABLE RUNS</span></div>
+        {tab !== 'generations' && tab !== 'datasets' && <div className="notice-banner"><ShieldCheck size={17}/><span><strong>两类运行证据</strong><span className="banner-separator">·</span>环境检查验证引擎链路；模型评测使用固定检查点与案例协议。</span><span className="banner-tag">TRACEABLE RUNS</span></div>}
 
         {loading ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取本机环境</strong><span>加载 Benchmark 与运行记录…</span></div> : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实 Benchmark、环境能力与运行记录。"/> : <>
           {(tab === 'overview' || tab === 'system') && <div className="metrics-grid">
@@ -139,6 +142,8 @@ export default function App() {
           {tab === 'runs' && <RunHistory benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun} onDelete={setDeleteCandidate} refreshToken={runsRefreshToken}/>}
 
           {tab === 'models' && <ModelCenter onSelectRun={run => { navigate('runs'); selectRun(run) }} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/>}
+
+          {(tab === 'generations' || tab === 'datasets') && <GenerationCenter view={tab} refreshToken={modelsRefreshToken} showNotice={showNotice}/>}
 
           {tab === 'system' && <SystemPanel system={system} benchmarks={benchmarks} refresh={refresh} showNotice={showNotice}/>}
 
