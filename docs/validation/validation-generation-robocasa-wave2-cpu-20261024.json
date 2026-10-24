@@ -1,6 +1,6 @@
 {
   "schema_version": "robocasa-wave2-cpu-validation.v1",
-  "status": "cpu_configuration_passed_native_pending",
+  "status": "cpu_integration_passed_native_pending",
   "base_main": "0135655",
   "scope": "Eight additional fixed official source records; existing native provider unchanged",
   "source_episodes": 860,
@@ -118,10 +118,14 @@
   },
   "all_source_static_construction_traces": "passed for all 860; static RobotModel cache omission and in-memory temporary XML only",
   "extra_nonasset_inputs": "none for the first scene of each of eight sources; not an exhaustive extra-input trace",
-  "full_regression": "pending integration with selected-catalog optimization and expanded saved-state auditor",
+  "full_regression": "1175 passed, no skips, 73.95 s",
   "native_plan": {
-    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-native-plan-v1.json",
-    "sha256": "4c849b38d1c03e853e7d96591eecf80f2ad651253dfbd24e49ee19fcfda41e90"
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-native-plan-v2.json",
+    "sha256": "d873842578454e99b1e0bd4a1427af56b48496f6190f4d50a6fd2aa7105388ad",
+    "lanes": 2,
+    "total_coordinated_rc_reserve_bytes": 47244640256,
+    "retained_output_copies": 3,
+    "minimum_free_bytes": 236223201280
   },
   "preparation_evidence": {
     "next-eight-record-build-v1.json": {
@@ -144,5 +148,40 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-config-targeted-v1.log",
       "sha256": "a007e2671124b59653b1770d1b60d8a31beb02360bb0e65516e8ac0c701c43d1"
     }
+  },
+  "integration": {
+    "base_main": "e4456c51c19ccceaad7e0236df90fbf11d94bffd",
+    "predicate_dependency": "f9c6b8e",
+    "rebased_configuration_commit": "a557f3e",
+    "full_tests_passed": 1175,
+    "full_tests_skipped": 0,
+    "full_seconds": 73.95,
+    "frontend_build": "passed",
+    "old_three_saved_state_small_episodes_rechecked": 6,
+    "selected_eight_recipe_objects_unchanged": true,
+    "all_17_provider_digests_unchanged": true,
+    "current_worker_code_sha256": "8e9a75c6956f181789b31177dfea013d5a8a94150109a118beb9d38315b85fb5",
+    "evidence": {
+      "next-eight-full-integration-v1.log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-full-integration-v1.log",
+        "sha256": "ddb4ea802dd882435240c5b11186e4e347ab414add6c81959df26576f09637d2"
+      },
+      "next-eight-build-integration-v1.log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-build-integration-v1.log",
+        "sha256": "177cec0d3c8fb4cf61b12d418f0e4be11bef52b89538c22b48063be8dcf67b35"
+      },
+      "next-eight-rebased-selected-v1.json": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-rebased-selected-v1.json",
+        "sha256": "5ceb046474e54d88df62b05455f0f17cdeb44f348aebf3c92139cd0eaf52cc1b"
+      },
+      "next-eight-auditor-old-small-recheck-v1.json": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-auditor-old-small-recheck-v1.json",
+        "sha256": "a786df305cb73c640dd3c2d62f31ce076d246d64453645decd5b080bedb769c8"
+      }
+    }
+  },
+  "initial_unstarted_native_plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-native-plan-v1.json",
+    "sha256": "4c849b38d1c03e853e7d96591eecf80f2ad651253dfbd24e49ee19fcfda41e90"
   }
 }
