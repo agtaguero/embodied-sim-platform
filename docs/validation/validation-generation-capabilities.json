@@ -1025,6 +1025,19 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/object-salad-dressing-20/validation.json",
       "status": "passed",
       "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
+    },
+    "robocasa.PickPlaceCounterToSink.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 4142,
+      "dataset_sha256": "8023ea62e750ada50f4c958c53a68b470bd4f5f04c76d6d5aea1847a7783a8cc",
+      "generation_id": "gen-615a2e5d65ad4e7da20e",
+      "identity_sha256": "cdac828054c9b1d7a955d1358ce38d68c6fa048fe1a2c985ffe7df674c7db5c1",
+      "plan_sha256": "9274a64f399eaf00b5ccc570dc2ce580656cb079f61e13d1a25b27eccb4b1ac0",
+      "report": "docs/validation/validation-generation-robocasa-source-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "cc9c9b3b805260b27f229d691ae8cdf845c36de4396d18355c28846ab4907383",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-source/native-batch20-v2/report.json",
+      "raw_report_sha256": "89a5cfd73421b25aac8cdf81755c88f587d036d43abfe84c34256bcb0b04bc1e"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

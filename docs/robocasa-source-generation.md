@@ -4,8 +4,8 @@
 不代表 RoboCasa365 全覆盖。108 条示范共 22,410 条原始 float64 命令；
 归档 88,647,680 字节，SHA256 为
 `0d97a84e438e82fc40704e52ea52132d202387575fccd81ae1487030b8048ed5`。
-登记在 `config/generation/robocasa-sources.json`。未通过当前身份完整轨迹验收前，
-新配方保持不可用；本工作区仍为在途实现。
+登记在 `config/generation/robocasa-sources.json`。当前完整资产身份已通过 2 条小批、
+20 条正式批与独立读回审计；只开放这一项配方。
 
 源来自 RoboCasa 0.5.1、Robosuite 1.5.2、MuJoCo 3.3.1；当前运行使用固定
 RoboCasa 1.0.1 源码、固定 Robosuite 1.5.2 和 MuJoCo 3.3.1。成功由当前
@@ -31,8 +31,11 @@ time/qpos/qvel。运行时断言 Kitchen 的 `load_model_on_init=False` 且构�
 
 ## 依赖与准备
 
-440 个源数据文件和 6,754 个逻辑模型资源名均由独立审计固定；资源约 2.045 GB，
-其中既有资源软链接保留。每个计划冻结实际解析目标摘要，worker 再验全部字节。
+440 个源数据文件和 7,305 个逻辑模型资源名均由独立审计固定。除最终模型的
+6,754 个资源，还包括首次 KitchenArena 构造所读的 441 个 XML、110 个 YAML，
+共新增 5,163,840 字节；这些资源决定水槽内部区域等成功语义，不能只冻结最终网格。
+静态清单覆盖 108 个源回合的 105 个 layout/style 组合，worker 预检不构造原生场景。
+既有资源软链接保留，每个计划冻结实际解析目标摘要，worker 再验全部字节。
 原生源码必须保持固定版本且无跟踪文件修改。Mesa 软件 EGL 设备、驱动文件与环境
 一起冻结，实际 renderer 必须为 llvmpipe/Mesa；不自动改用 NVIDIA。
 
@@ -42,7 +45,7 @@ time/qpos/qvel。运行时断言 Kitchen 的 `load_model_on_init=False` 且构�
 
 ```bash
 PYTHONPATH=. .runtimes/generation-robocasa/bin/python scripts/setup/prepare_robocasa_generation_source.py \
-  --source-id robocasa-counter-to-sink-pretrain-20250819 \
+  --source-id robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2 \
   --archive .cache/downloads/robocasa/generation-sink-20250819/lerobot.tar
 ```
 
@@ -55,5 +58,11 @@ PYTHONPATH=. .runtimes/generation-robocasa/bin/python scripts/validation/validat
   <独立验收目录中的数据集> --report <新的审计报告.json>
 ```
 
-先前纯 CPU 诊断仅验证首末 RGB 和原生成功，不是正式 T+1 验收。原始资料保存在
-`.local-data/validation/generation-expansion-20261024/source-inspection/`，未覆盖任何历史报告。
+当前正式批 20／20 成功、0 拒绝，完整执行 4,142 条原始 float64 动作、103,550 个
+实际物理步，保存 4,162 个 T+1 状态和 8,324 个相机观察样本。独立工具核对源动作、
+初态、实际时钟、原生标记、RGB 和源家族；末态成功来自固定 worker 的原生谓词，
+该读回工具不独立复算末态物理。见[正式验收](validation/validation-generation-robocasa-source-20261024.json)。
+
+旧 v1 的 2 条及 20 条轨迹曾通过动作读回，但初始化语义资产闭包不完整，
+不用于当前门禁。v2 使用新安装 ID 和输出目录；旧 manifest、原始数据与报告原样保留。
+来源归档、task、episode 家族键未变，重新安装不产生新来源家族。

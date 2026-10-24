@@ -61,6 +61,7 @@
 | 固定官方示范重放 | `79d6e0a`、`e14497a`；PokeCube、RollBall、两个 LIBERO 任务各 20 条，共 80 条和 4,657 步逐值核对的原始动作；886 项完整回归、主线 96 项复核、前端构建 | 有限来源的一次初态恢复与原命令重放；不等于新场景扩增，其他任务仍待接入 |
 | 官方源多机器人扩展与旧源复验 | `fa48783`；新增 AnymalC-Reach、PushT、TwoRobotPickCube、TwoRobotStackCube，连同旧四源各 20 条；160 条成功／204 候选，7,172 步原命令；964 项完整回归、134 项合后复核及前端构建 | 7/12/16 维动作、机器人与网格/纹理依赖冻结；PushT 首批 0/6 和正式 20/51 的失败记录保留，不承诺全部官方示范都能原生成功 |
 | LIBERO 跨 suite 官方重放 | 独立 provider；goal/object/10/90 各 20 条，共 80 成功／81 候选、8,882 条原始动作；逐值与独立初态/模型/时间/RGB 审计通过 | 固定本机 Mesa llvmpipe 软件渲染；每项 50 条有限来源；其余 124 个官方文件尚未原生验收 |
+| RoboCasa 官方有限源重放 | `PickPlaceCounterToSink` 新资产身份 2／2 小批及 20／20 正式批；4,142 条原动作、103,550 个物理步、8,324 个相机观察样本；993 项完整回归及前端构建通过 | 仅 1／365 任务、固定 108 条来源；不扩增场景，源首段 0.1 秒与重放每动作 0.05 秒的时间差异明确保留 |
 
 详细证据与使用方法：
 
@@ -78,6 +79,7 @@
 - [官方示范重放](generation-source-replay.md)、[80 条源回放验收](validation/validation-generation-source-replay-20261024.json)、[源探测异常修复](validation/validation-generation-catalog-source-errors-20261024.json)。
 - [八源 160 条当前身份验收及集成复核](validation/validation-generation-source-expansion-20261024.json)。
 - [LIBERO 四个新 suite 使用方法](generation-libero-suite-replay.md)、[80 条正式验收](validation/validation-generation-libero-suites-20261024.json)。
+- [RoboCasa 官方源重放](robocasa-source-generation.md)、[20 条当前资产身份验收](validation/validation-generation-robocasa-source-20261024.json)。
 
 本地主服务已升级到 `e14497a`：123 项登记配方中 23 项当前可用，包括四项官方回放。
 升级前后 42 条运行、5 个生成作业、5 个数据集和 2 个训练记录的 ID 均保持一致。
@@ -127,7 +129,8 @@ catalog 为 130 项登记、83 项可用。旧原始报告与执行身份保持�
 2 个训练记录的 ID 与状态一致；主线 112 项合后检查通过。真实浏览器逐项确认新增
 四配方可选、显示已验收及 50 条有限来源，没有创建计划或作业。见
 [LIBERO 服务升级复核](validation/validation-generation-libero-service-20261024.json)。
-实现分支仍暂留：独立元数据研究进程以该工作树为 cwd，待正常退出后安全清理。
+该 LIBERO 实现分支和工作树现已安全清理，忽略的工作树资料已保留；记录位于
+`.local-data/validation/libero-suites-20261024-v1/worktree-cleanup-preserved/cleanup.json`。
 
 ## 在途与剩余范围
 
@@ -167,9 +170,10 @@ catalog 为 130 项登记、83 项可用。旧原始报告与执行身份保持�
   原生成功、家族与逐值动作经独立审计通过，使用实际 Mesa llvmpipe／CUDA 0，
   不占 NVIDIA。book 的一条失败保留；其余 124 文件目前仅调查元数据。
 - 其余新增单元仍在独立分支：SO100 官方专家（`37b9243`）980 项 CPU 回归通过，但原生
-  轨迹为 0；RoboCasa 最小源单元（`1e6cfff`）历史 2／2 及 20／20、4,142 条完整
-  源命令读回通过，但独立审查发现成功语义依赖的初始化 XML/YAML 未完全纳入资产
-  身份；补齐 551 个文件后将以新身份重验，当前不开放门禁。RoboTwin Isaac 适配
+  轨迹为 0。RoboCasa 最小源单元历史 v1 的 2／2 及 20／20 因初始化语义资产身份
+  不完整而保留为历史；补齐 551 个 XML/YAML 后，新安装与独立输出已完成 2／2 和
+  20／20 当前身份验收及审计。当前代码目录为 135 项登记、88 项可用；此项没有重启
+  主服务，上文 134／87 仍是最近服务快照。RoboTwin Isaac 适配
   （`4c30351`）已完成 2／2 完整轨迹及独立源/末态审计，20 条仍待完成。
 - RoboCasa、其余 LIBERO/Simpler/ManiSkill 任务仍需逐任务可用专家或真实示范来源、
   原生采集/扩增和正式验收。已有评测任务、依赖预检、接口测试均不算生成覆盖。
