@@ -191,6 +191,12 @@ def get_catalog(config=None, refresh=False):
                 execution["so100_native_assets"] = asset_identity(execution["maniskill_package_asset_root"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "SO100 原生专家资产不可用：" + str(exc)
+        if recipe["provider"] == "maniskill_ycb_geometry":
+            try:
+                from .native_ycb.assets import asset_identity
+                execution["ycb_native_assets"] = asset_identity(execution["asset_root"], execution["maniskill_package_asset_root"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "YCB 原生专家资产不可用：" + str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
         validated = (validation.get("status") == "passed" and validation.get("identity_sha256") == fingerprint
@@ -234,6 +240,11 @@ def get_catalog(config=None, refresh=False):
          "method": "SCRIPT_PLANNER", "provider": "maniskill_so100_motionplanning", "release": "1.0.0",
          "robot_id": "so100", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state",
          "description": "固定 SO100 官方专家；六维绝对关节角命令、原生成功判定与真实 RGB/T+1 状态。"}, "maniskill_replay")
+    add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
+         "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",
+         "method": "SCRIPT_PLANNER", "provider": "maniskill_ycb_geometry", "release": "1.0.0",
+         "robot_id": "panda_wristcam", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state",
+         "description": "本地几何脚本使用固定 Panda 规划原语；保留原生 YCB 物体采样、腕部相机、控制和成功条件。"}, "maniskill_replay")
     for task in manifest("robotwin")["tasks"]:
         for variant in ("clean", "randomized"):
             add({"id": f"robotwin.{task['id']}.{variant}.script.v1", "name": f"{task['name']} · {variant}",

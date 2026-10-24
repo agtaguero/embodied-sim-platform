@@ -1,0 +1,31 @@
+{
+  "schema_version": "generation-ycb-cpu-development.v1",
+  "date": "2026-10-24",
+  "status": "native_validation_pending",
+  "base_commit": "3cc8ea72dd96ba889eb907027566ab0ed0b456b7",
+  "native_episodes": 0,
+  "gate_enabled": false,
+  "asset_files": 530,
+  "asset_bytes": 159540355,
+  "targeted_tests": 11,
+  "full_tests_before_trace_logging": {
+    "passed": 987,
+    "skipped": 0,
+    "failed": 0,
+    "seconds": 73.32
+  },
+  "web_build_before_ground_closure_change": "passed; frontend unchanged",
+  "existing_recipe_identities_unchanged": 134,
+  "existing_provider_identities_unchanged": 12,
+  "independent_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/maniskill-ycb-expert-review-v1/review.json",
+    "sha256": "ba268f1efd3553272847810e2d07ceb707326aa630d00a140e539d1880a0b6eb"
+  },
+  "post_review_change": "Added per-candidate native object selection log in finally so rejected samples remain auditable; targeted tests rerun, full integration will rerun after rebase.",
+  "pending": [
+    "rebase latest main and verify identities",
+    "full regression after final rebase",
+    "GPU small2 then formal20",
+    "independent actual native predicate/action/time/two-camera audit and object-selection rejection distribution"
+  ]
+}
