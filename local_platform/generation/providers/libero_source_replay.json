@@ -8,6 +8,8 @@
     "local_platform/runners/libero.py",
     "config/runtime-specs/libero/tasks.json",
     "config/generation/official-sources.json",
-    "config/runtime-specs/libero/source.json"
+    "config/runtime-specs/libero/source.json",
+    "local_platform/generation/source_replay_maniskill_layouts.py",
+    "local_platform/generation/source_replay_assets.py"
   ]
 }

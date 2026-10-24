@@ -56,6 +56,8 @@ if versions.get('mani-skill'):
    if path.is_file(): source_hashes[str(file)]=hashlib.sha256(path.read_bytes()).hexdigest()
 result={'python_version':sys.version.split()[0], 'versions':versions}
 if source_hashes: result['native_source_sha256']=hashlib.sha256(json.dumps(source_hashes,sort_keys=True).encode()).hexdigest()
+if versions.get('mani-skill') and 'h5py' in versions:
+ result['maniskill_package_asset_root']=str(m.distribution('mani-skill').locate_file('mani_skill/assets').resolve())
 print(json.dumps(result))
 """
     try:
@@ -161,7 +163,10 @@ def get_catalog(config=None, refresh=False):
                 execution["official_source"] = replay_source_identity(recipe["official_source_id"], runtime_root())
                 if recipe["benchmark_id"] == "maniskill":
                     from .source_replay import physx_library_identity
+                    from .source_replay_maniskill_layouts import robot_asset_identity
                     execution["physx_gpu_library"] = physx_library_identity(runtime_root())
+                    execution["source_robot_assets"] = robot_asset_identity(execution["official_source"]["source"],
+                        execution["asset_root"], execution["maniskill_package_asset_root"])
                 if recipe["benchmark_id"] == "libero" and runtime[runtime_key]["available"]:
                     from local_platform.runners.libero import source_identity as libero_identity
                     execution["libero_source_identity"] = libero_identity(execution["source_path"])
@@ -174,7 +179,12 @@ def get_catalog(config=None, refresh=False):
         reason = runtime[runtime_key].get("reason", "") or port_reason or source_reason
         if not reason and recipe["benchmark_id"] == "maniskill":
             from local_platform.runners.maniskill import missing_assets, task_metadata
-            missing = missing_assets(task_metadata(recipe["task_id"]), runtime_root() / ".runtimes/assets/maniskill", recipe["robot_id"])
+            robots = [recipe["robot_id"]]
+            if recipe["method"] == "SOURCE_REPLAY":
+                from .source_replay_maniskill_layouts import native_robots
+                robots = native_robots(execution["official_source"]["source"])
+            missing = sorted({asset for robot in robots for asset in
+                              missing_assets(task_metadata(recipe["task_id"]), runtime_root() / ".runtimes/assets/maniskill", robot)})
             if missing:
                 reason = "缺少生成资产：" + ", ".join(missing)
         if not reason and recipe["benchmark_id"] == "robotwin" and recipe.get("task_variant") != "native_asset_dataset_replay.v1":

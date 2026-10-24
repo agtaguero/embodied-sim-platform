@@ -78,24 +78,16 @@ def inspect_source(source, directory):
         validate_hdf5_links(data)
         if source["benchmark_id"] == "maniskill":
             from .dataset import read_json
+            from .source_replay_maniskill_layouts import source_layout, validate_metadata, validate_trajectory
             meta = read_json(directory / "trajectory.json")
-            env = meta["env_info"]
-            if (env["env_id"] != source["task_id"] or
-                    env["env_kwargs"]["control_mode"] != source["control_mode"]):
-                raise ValueError("Source task/controller binding differs")
+            layout = source_layout(source)
+            validate_metadata(source, meta, layout)
             for item in meta["episodes"]:
-                if item["control_mode"] != source["control_mode"] or item["reset_kwargs"]:
-                    raise ValueError("Unsupported source controller or reset options")
                 name = "traj_" + str(item["episode_id"])
                 group = data[name]
-                actions = group["actions"]
-                action_dim = 8 if source["control_mode"] == "pd_joint_delta_pos" else 4
-                if actions.shape != (item["elapsed_steps"], action_dim) or "env_states" not in group:
-                    raise ValueError("Incomplete native ManiSkill source trajectory")
-                if not np.isfinite(actions[:]).all():
-                    raise ValueError("Nonfinite official source action")
+                validate_trajectory(group, item, source, layout)
                 episodes.append({"key": name, "seed": int(item["episode_seed"]),
-                                 "steps": len(actions), "source_success": bool(item["success"])})
+                                 "steps": len(group["actions"]), "source_success": bool(item["success"])})
         else:
             from local_platform.runners.libero import resolve_task
             task = resolve_task(source["task_id"])
@@ -205,6 +197,9 @@ def verify_source(spec):
     if spec["execution"].get("physx_gpu_library"):
         library = spec["execution"]["physx_gpu_library"]
         checked_file(library["path"], library, fresh=True)
+    if spec["execution"].get("source_robot_assets"):
+        from .source_replay_maniskill_layouts import verify_robot_assets
+        verify_robot_assets(source, spec["execution"]["source_robot_assets"])
     return current
 
 
