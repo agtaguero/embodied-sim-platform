@@ -1,0 +1,38 @@
+{
+  "schema_version": "native-generation-integration.v1",
+  "date": "2026-10-24",
+  "base_main_commit": "95d6ca7",
+  "native_branch_tip_before_this_change": "1bfd5e1",
+  "status": "passed",
+  "scope": "Full platform regression after integrating the native drawing adapter and matrix tooling with campaign, data management and capture changes. This is a software integration check, not new native trajectory evidence.",
+  "changes": [
+    "Treat partial generation results as terminal in the offline matrix activity preflight.",
+    "Verify both generation and run endpoints accept terminal jobs while active and unknown statuses still block execution."
+  ],
+  "compute_coordination": {
+    "checked_endpoints": ["/api/generations", "/api/runs"],
+    "capture_sessions_checked": false,
+    "cross_process_gpu_lock": false,
+    "requirement": "Exclusive GPU access must be coordinated externally. The HTTP activity snapshot is only an offline preflight and cannot prevent another process from starting later. STOP is observed between recipes."
+  },
+  "validation": {
+    "command": "PYTHONPATH=/tmp/sim-platform-generation-native timeout 240 /home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q --tb=short",
+    "passed": 796,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "warnings": 2,
+    "duration_seconds": 53.01,
+    "environment": "Main virtualenv, read-only use of installed runtime sources and the single frozen LIBERO fixture; all mutable test data remains in temporary directories. Local TestClient/RPC checks require execution outside the restricted network sandbox.",
+    "setup_corrections": [
+      "Stopped the sandbox-blocked pytest process and reran with local RPC access.",
+      "Added a worktree .venv link for training child processes after the first executable run reported a missing worktree interpreter. No source changes were made to bypass these environment limitations."
+    ]
+  },
+  "evidence_policy": {
+    "historical_maniskill_240_episode_report_unchanged": true,
+    "capability_gate_modified": false,
+    "robotwin_native_scan_completed": false,
+    "note": "Historical trajectory identities remain tied to their original execution. A later combined provider implementation requires fresh native pipeline evidence before opening its capability gate."
+  }
+}

@@ -22,6 +22,21 @@ def test_matrix_blocks_active_and_unknown_live_work_before_start(monkeypatch):
         matrix.live_idle('http://localhost:8080')
 
 
+def test_matrix_accepts_partial_terminal_jobs_and_checks_both_endpoints(monkeypatch):
+    visited = []
+
+    def response(url, **kwargs):
+        visited.append(url)
+        jobs = [{'id': 'partial-job', 'status': 'partial'},
+                {'id': 'finished-job', 'status': 'succeeded'},
+                {'id': 'failed-job', 'status': 'failed'}]
+        return io.StringIO(json.dumps({'items': jobs} if url.endswith('generations') else jobs))
+
+    monkeypatch.setattr(matrix.urllib.request, 'urlopen', response)
+    matrix.live_idle('http://localhost:8080/')
+    assert visited == ['http://localhost:8080/api/generations', 'http://localhost:8080/api/runs']
+
+
 def test_matrix_admission_keeps_asset_gate_and_requires_current_full_prerequisite(tmp_path):
     items = [{'id': 'ok', 'benchmark_id': 'maniskill', 'reason': matrix.EVIDENCE_PENDING, 'identity_sha256': 'new'},
              {'id': 'asset-missing', 'benchmark_id': 'maniskill', 'reason': 'Missing objects', 'identity_sha256': 'new'},

@@ -4,6 +4,9 @@
 The output directory is immutable between attempts. Resume skips finished recipe
 reports and checks the implementation/runtime identities before continuing. A
 stop file allows GPU handoff between recipes; running workers retain their budget.
+The live activity check is an offline coordination preflight for generations and
+runs only. It does not inspect capture sessions or acquire a cross-process GPU
+lock; exclusive GPU access must be coordinated externally before execution.
 """
 from __future__ import annotations
 
@@ -18,11 +21,12 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-TERMINAL = {"succeeded", "failed", "cancelled", "canceled", "interrupted", "completed"}
+TERMINAL = {"succeeded", "partial", "failed", "cancelled", "canceled", "interrupted", "completed"}
 EVIDENCE_PENDING = "该任务／方法／后端尚未完成当前版本的完整轨迹生成验收"
 
 
 def live_idle(base_url):
+    """Reject observed generation/run activity; this is not a global GPU lock."""
     for endpoint in ("/api/generations", "/api/runs"):
         with urllib.request.urlopen(base_url.rstrip("/") + endpoint, timeout=15) as response:
             result = json.load(response)
