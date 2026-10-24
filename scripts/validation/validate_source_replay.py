@@ -17,9 +17,12 @@ def audit(directory):
     from local_platform.generation.dataset import iter_episodes, read_manifest
     from local_platform.generation.source_replay import source_identity
     from local_platform.generation.libero_suite_sources import definitions as suite_definitions, source_identity as suite_identity
+    from local_platform.generation.libero_registry_sources import definitions as registry_definitions, source_identity as registry_identity
     manifest = read_manifest(directory)
     fixed = manifest["execution"]["official_source"]
     source_reader = suite_identity if fixed["source"]["id"] in {s["id"] for s in suite_definitions()} else source_identity
+    if fixed["source"]["id"] in {s["id"] for s in registry_definitions()}:
+        source_reader = registry_identity
     current = source_reader(fixed["source"]["id"], manifest["execution"]["runtime_root"], fresh=True)
     if current != fixed or manifest.get("native_success_verified") is not True:
         raise ValueError("Replay audit requires the exact frozen source and native-success dataset")

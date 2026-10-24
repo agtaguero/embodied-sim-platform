@@ -140,6 +140,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
     from .portable.task import task_identity
     from .source_replay import definitions as source_definitions, source_identity as replay_source_identity
     from .libero_suite_sources import definitions as suite_source_definitions, source_identity as suite_source_identity
+    from .libero_registry_sources import definitions as libero_registry_source_definitions, source_identity as registry_source_identity
     config = config or {}
     from . import catalog_identity_cache as catalog_cache
     if refresh:
@@ -212,7 +213,8 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         source_reason = ""
         if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset":
             try:
-                source_reader = suite_source_identity if recipe["provider"] == "libero_suite_source_replay" else replay_source_identity
+                source_reader = {"libero_suite_source_replay": suite_source_identity,
+                                 "libero_registry_source_replay": registry_source_identity}.get(recipe["provider"], replay_source_identity)
                 if recipe["provider"] == "robocasa_source_replay":
                     from .robocasa_sources import source_identity as source_reader
                 if recipe["provider"] == "robocasa_registry_source_replay":
@@ -221,7 +223,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     source_reader, recipe["official_source_id"], runtime_root())
                     if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"} else
                     source_reader(recipe["official_source_id"], runtime_root(), fresh=True))
-                if recipe["provider"] == "libero_suite_source_replay":
+                if recipe["provider"] in {"libero_suite_source_replay", "libero_registry_source_replay"}:
                     from .libero_software_renderer import identity as software_renderer_identity
                     execution["software_rendering"] = software_renderer_identity()
                 if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"}:
@@ -366,6 +368,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
     sources += [(source, "libero_suite_source_replay") for source in suite_source_definitions()]
     sources += [(source, "robocasa_source_replay") for source in robocasa_source_definitions()]
     sources += [(source, "robocasa_registry_source_replay") for source in registry_source_definitions()]
+    sources += [(source, "libero_registry_source_replay") for source in libero_registry_source_definitions()]
     for source, provider in sources:
         benchmark = source["benchmark_id"]
         recipe_id = f"{benchmark}.{source['task_id'].replace('/', '.')}.source_replay.v1"

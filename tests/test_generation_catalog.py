@@ -98,7 +98,7 @@ def test_robot_and_backend_scope_is_explicit(monkeypatch):
 
 @pytest.mark.parametrize("source_failure", ["missing", "not_git", "timeout"])
 def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path, source_failure):
-    from local_platform.generation import source_replay, libero_suite_sources, libero_software_renderer
+    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources, libero_software_renderer
     from local_platform.runners import libero
     native_source = tmp_path / "native-source"
     if source_failure != "missing":
@@ -109,6 +109,7 @@ def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path,
     # checkout. Missing/not_git cases use the real git identity implementation.
     monkeypatch.setattr(source_replay, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
     monkeypatch.setattr(libero_suite_sources, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
+    monkeypatch.setattr(libero_registry_sources, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
     monkeypatch.setattr(libero_software_renderer, "identity", lambda: {"required_renderer": "llvmpipe"})
     if source_failure == "timeout":
         def timed_out(source_path):
