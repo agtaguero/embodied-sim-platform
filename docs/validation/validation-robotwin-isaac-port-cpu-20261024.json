@@ -1,0 +1,41 @@
+{
+  "schema_version": "robotwin-isaac-port-cpu-validation.v1",
+  "status": "cpu_passed_native_pending",
+  "date": "2026-10-24",
+  "base_commit": "47964f9",
+  "initial_wip_commit": "92e9430",
+  "provider_code_sha256": "7fdebf053920bfc063983230a7f11a90870b643f50f1d26a0bec0f5447d21899",
+  "asset_sha256": "49f9b2972d72cb4399dfe8e33cba560c99bca3e2d12271a56fb1bbdb4ffde3cc",
+  "verification": {
+    "full_pytest": {
+      "passed": 985,
+      "skipped": 0,
+      "warnings": 2,
+      "seconds": 74.71
+    },
+    "web_build": "passed",
+    "actual_usd_authorship": "Isaac bundled USD/PhysxSchema; no SimulationApp or physics steps",
+    "body_count": 56,
+    "robot_links": 54,
+    "source_dof_count": 38,
+    "unchanged_existing_provider_identities": 11,
+    "existing_mujoco_recipe_identity": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
+    "old_mujoco_two_episode_auditor_compatibility": "passed"
+  },
+  "independent_review": {
+    "corrected": "PhysX inertia tensors are already about COM in rigid-body prim coordinates; removed duplicate COM-principal rotation",
+    "regression": "anisotropic nonidentity principal orientation accepts body-frame inertia and rejects principal-frame misinterpretation",
+    "pose_comparison": "quaternion sign-equivalent poses compare physically, without changing recorded values"
+  },
+  "native_validation": {
+    "executed": false,
+    "gate_modified": false,
+    "required": [
+      "real PhysX/RTX initialization and 30 original drives",
+      "two complete successful source replays",
+      "twenty complete successful unique source replays",
+      "independent source/timing/physics/native-predicate audit"
+    ]
+  },
+  "branch_policy": "WIP remains on isolated feature branch until all required native acceptance passes; no main merge"
+}

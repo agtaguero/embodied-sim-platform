@@ -66,7 +66,13 @@ def audit(directory, source_directory):
             raise ValueError('Reported physical steps differ from source commands and solver frequency')
         errors={}
         for key in ('obs__joint_position','obs__joint_velocity','state__object_pose_world_wxyz','state__object_velocity_world'):
-            errors[key]=float(abs(arrays[key][0]-raw[key][0]).max())
+            actual, expected = arrays[key][0], raw[key][0]
+            if key.endswith('_wxyz'):
+                quat_error = np.minimum(abs(actual[..., 3:]-expected[..., 3:]).max(axis=-1),
+                                        abs(actual[..., 3:]+expected[..., 3:]).max(axis=-1))
+                errors[key] = max(float(abs(actual[..., :3]-expected[..., :3]).max()), float(quat_error.max()))
+            else:
+                errors[key]=float(abs(actual-expected).max())
             if errors[key]>2e-6:raise ValueError('Initial native source state changed: '+key)
         poses=arrays['state__object_pose_world_wxyz'][-1]
         grip=arrays['command__gripper_normalized'][mask][-1]

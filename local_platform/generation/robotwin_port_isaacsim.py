@@ -18,6 +18,22 @@ DT = .004
 SUBSTEPS = 1
 
 
+def initial_state_errors(actual, source):
+    """Compare physical poses without changing their recorded quaternion signs."""
+    errors = {}
+    for key in ('obs__joint_position', 'obs__joint_velocity', 'state__object_pose_world_wxyz',
+                'state__object_velocity_world', 'state__robot_base_pose_wxyz'):
+        first, expected = actual[key], source[key][0]
+        if key.endswith('_wxyz'):
+            position = float(np.max(abs(first[..., :3]-expected[..., :3])))
+            quaternion = np.minimum(np.max(abs(first[..., 3:]-expected[..., 3:]), axis=-1),
+                                    np.max(abs(first[..., 3:]+expected[..., 3:]), axis=-1))
+            errors[key] = max(position, float(np.max(quaternion)))
+        else:
+            errors[key] = float(np.max(abs(first-expected)))
+    return errors
+
+
 class IsaacEngine(RenderLifecycle):
     def __init__(self, directory, metadata, arrays, expected_sha256=None, *, session, rgb=True):
         import omni.timeline
@@ -86,22 +102,27 @@ class IsaacEngine(RenderLifecycle):
         mass = self.arm.get_link_masses().numpy()[0]
         com, principal = self.arm.get_link_coms()
         com, principal = com.numpy()[0], principal.numpy()[0]
-        inertias = self.arm.get_link_inertias().numpy()[0].reshape(-1, 3, 3)
+        # PhysX tensors return column-major inertia about COM, expressed in the
+        # rigid-body prim frame. Applying the COM principal rotation again would
+        # rotate anisotropic inertias twice.
+        inertias = self.arm.get_link_inertias().numpy()[0].reshape(-1, 3, 3).transpose(0, 2, 1)
         gravity = self.arm.get_link_enabled_gravities().numpy()[0]
         expected = self.kin.model
-        actual_body_tensors, source_body_tensors = [], []
-        for index, body in enumerate(bodies):
-            actual_rotation, source_rotation = np.empty(9), np.empty(9)
-            self.kin.mj.mju_quat2Mat(actual_rotation, principal[index].astype(float))
+        source_body_tensors = []
+        for body in bodies:
+            source_rotation = np.empty(9)
             self.kin.mj.mju_quat2Mat(source_rotation, expected.body_iquat[body])
-            actual_rotation, source_rotation = actual_rotation.reshape(3, 3), source_rotation.reshape(3, 3)
-            actual_body_tensors.append(actual_rotation @ inertias[index] @ actual_rotation.T)
+            source_rotation = source_rotation.reshape(3, 3)
             source_body_tensors.append(source_rotation @ np.diag(expected.body_inertia[body]) @ source_rotation.T)
         if (len(names) != 54 or not np.all(gravity)
                 or not np.allclose(mass, expected.body_mass[bodies], atol=1e-8, rtol=2e-5)
                 or not np.allclose(com, expected.body_ipos[bodies], atol=2e-6, rtol=1e-5)
-                or not np.allclose(actual_body_tensors, source_body_tensors, atol=1e-8, rtol=2e-5)):
-            raise RuntimeError('PhysX measured links/masses/COM/inertias/gravity differ from frozen native assets')
+                or not np.allclose(inertias, source_body_tensors, atol=1e-8, rtol=2e-5)):
+            differences = {'links': len(names), 'gravity_enabled': bool(np.all(gravity)),
+                           'mass_max_abs': float(np.max(abs(mass-expected.body_mass[bodies]))),
+                           'com_max_abs': float(np.max(abs(com-expected.body_ipos[bodies]))),
+                           'body_inertia_max_abs': float(np.max(abs(inertias-np.asarray(source_body_tensors))))}
+            raise RuntimeError('PhysX measured links/masses/COM/inertias/gravity differ from frozen native assets: '+str(differences))
         self.measured_assets = {'link_order': names, 'mass_kg': mass.tolist(),
                                 'com_position_m': com.tolist(), 'com_principal_wxyz': principal.tolist(),
                                 'inertia_tensor_kg_m2': inertias.tolist(), 'gravity_enabled': gravity.tolist()}
@@ -252,9 +273,7 @@ def generate(spec, output_dir, emit):
             first = engine.frame()
             if engine.success(source['command__gripper_normalized'][0, 0]):
                 raise CandidateStop('already_successful_initial_state')
-            errors = {key: float(np.max(abs(first[key]-source[key][0]))) for key in (
-                'obs__joint_position', 'obs__joint_velocity', 'state__object_pose_world_wxyz',
-                'state__object_velocity_world', 'state__robot_base_pose_wxyz')}
+            errors = initial_state_errors(first, source)
             if max(errors.values()) > 2e-6:
                 raise CandidateStop('initial_physical_state_restoration_differs')
             buffer.reset(first)

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from local_platform.generation.robotwin_port_isaacsim import IsaacEngine, profile
+from local_platform.generation.robotwin_port_isaacsim import IsaacEngine, initial_state_errors, profile
 
 
 class Tensor:
@@ -106,3 +106,47 @@ def test_profile_distinguishes_source_evidence_and_actual_physx_force():
     assert result['command_fields']['target_passive_force']['chunk_shape'] == [15, 1, 38]
     assert 'not applied' in result['command_fields']['source_feedforward_force']['meaning']
     assert 'target_passive_force' not in source['command_fields']
+
+
+@pytest.mark.parametrize('native_frame', ['body', 'incorrect_principal'])
+def test_physx_com_inertia_is_already_in_body_frame(native_frame):
+    import mujoco
+    value = engine()
+    quaternion = np.array([np.cos(np.pi/8), 0, 0, np.sin(np.pi/8)])
+    rotation = np.empty(9)
+    mujoco.mju_quat2Mat(rotation, quaternion)
+    rotation = rotation.reshape(3, 3)
+    principal = np.array([1., 2., 3.])
+    body_tensor = rotation @ np.diag(principal) @ rotation.T
+    actual = body_tensor if native_frame == 'body' else np.diag(principal)
+    names = [f'body{i}' for i in range(54)]
+    model = SimpleNamespace(body=lambda name: SimpleNamespace(id=int(name[4:])),
+                            body_mass=np.ones(54), body_ipos=np.zeros((54, 3)),
+                            body_inertia=np.tile(principal, (54, 1)),
+                            body_iquat=np.tile(quaternion, (54, 1)))
+    value.kin = SimpleNamespace(model=model, mj=mujoco)
+    value.arm.link_names = names
+    value.arm.get_link_masses = lambda: Tensor(np.ones((1, 54)))
+    value.arm.get_link_coms = lambda: (Tensor(np.zeros((1, 54, 3))), Tensor(np.tile(quaternion, (1, 54, 1))))
+    value.arm.get_link_inertias = lambda: Tensor(np.tile(actual.ravel(order='F'), (1, 54, 1)))
+    value.arm.get_link_enabled_gravities = lambda: Tensor(np.ones((1, 54), dtype=bool))
+    if native_frame == 'body':
+        value._check_physics_assets()
+        np.testing.assert_allclose(value.measured_assets['inertia_tensor_kg_m2'][0], body_tensor)
+    else:
+        with pytest.raises(RuntimeError, match='inertias'):
+            value._check_physics_assets()
+
+
+def test_initial_pose_comparison_preserves_equivalent_quaternion_signs():
+    source = {'obs__joint_position': np.zeros((1, 38)), 'obs__joint_velocity': np.zeros((1, 38)),
+              'state__object_velocity_world': np.zeros((1, 2, 6)),
+              'state__object_pose_world_wxyz': np.array([[[.1, .2, .3, 1, 0, 0, 0], [.4, .5, .6, 1, 0, 0, 0]]]),
+              'state__robot_base_pose_wxyz': np.array([[[0, -.65, 0, .7071067811865476, 0, 0, .7071067811865476]]])}
+    actual = {key: value[0].copy() for key, value in source.items()}
+    for key in ('state__object_pose_world_wxyz', 'state__robot_base_pose_wxyz'):
+        actual[key][..., 3:] *= -1
+    assert max(initial_state_errors(actual, source).values()) == 0
+    assert actual['state__object_pose_world_wxyz'][0, 3] == -1
+    actual['state__object_pose_world_wxyz'][0, 0] += .01
+    assert initial_state_errors(actual, source)['state__object_pose_world_wxyz'] == pytest.approx(.01)
