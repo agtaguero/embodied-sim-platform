@@ -66,3 +66,14 @@ RoboTwin `ea8b21121ebb3cd201ff5b3fe361944ac94eda3f` 的 Aloha URDF、原始
 原始记录和精简结果见 [验收说明](validation/validation-robotwin-native-port-mujoco-20261024.json)。
 独立回读工具 `scripts/validation/validate_robotwin_task_port.py` 检查真实源身份、无重复、
 全部请求、初态、时间/物理步、RGB 及目标引擎末态，不能修改门禁或原始数据。
+
+## 当前身份 20 条批量
+
+冻结执行树 `9c9452c` 使用新 50 条原生扩增源，在 29 个候选内完成 20 条成功，
+共 82,560 个原始驱动、660,480 个 MuJoCo 物理子步、5,520 个控制窗口和
+5,540 帧 RGB。全部驱动数值与 dtype、初态、源选择、T+1、实际时间和最终积木
+位置判据经两次独立读回核对；9 条候选因目标引擎末态判据失败被拒绝，未调整判据。
+原生夹爪成功条件检查的是缓存请求 fraction > 0.8，与固定上游一致；测量开口另记为诊断。
+20 个源 episode 不重复，但全部来自同一个 TRAIN 家族，不代表 20 个独立原始示范。
+旧两条小批和失败候选原样保留，当前门禁更新为本次 20 条；见
+[正式批量验收](validation/validation-robotwin-native-port-mujoco-batch20-20261024.json)。

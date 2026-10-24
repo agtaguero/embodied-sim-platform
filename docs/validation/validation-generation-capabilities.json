@@ -959,15 +959,15 @@
       "worker_code_sha256": "6434f33b4703994edb23b09f9b2b1402be7e0c6fa6b2fac03d8ad0d94f01d42a"
     },
     "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1": {
-      "accepted_episodes": 2,
-      "commands": 552,
-      "dataset_sha256": "dc1af98e042a7bda6181336a4a5f5aecb0e8765f5783fde9f1cec9aed0ff881b",
-      "generation_id": "gen-ff58dddb4bb849bdb6a5",
+      "accepted_episodes": 20,
+      "commands": 5520,
+      "dataset_sha256": "b40fe8458e4fcfc46cc70ad72c50c79e86e16aa1d6977d90a3adc99919a024be",
+      "generation_id": "gen-0bc9464b76fa4c3d8076",
       "identity_sha256": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
-      "plan_sha256": "d997b8b06d4d7eee4202f6b929203d5f5b50ef229e3e8ebf68ee804487b8d56c",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-mujoco-small-v2-report.json",
+      "plan_sha256": "df673e0035e9c7537f6fdf8dab00b2dcbd6a4900d2bcd2371ef026dce20fe6ec",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-mujoco-batch20-v1/report.json",
       "status": "passed",
-      "worker_code_sha256": "079e328871bbba0db05752aa2066e7671d20d227023d6896f7505b1985272b09"
+      "worker_code_sha256": "afce8cceae33ad47a20b7df94b29223802e79075482b945a12463f4ca646d3c3"
     },
     "robotwin.stack_blocks_two.clean.script.v1": {
       "accepted_episodes": 1,
