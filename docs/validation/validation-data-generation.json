@@ -10,7 +10,7 @@
       "passed": 726,
       "warnings": 2,
       "seconds": 47.16,
-      "raw_log": "/tmp/generation-final-regression.log"
+      "raw_log": "/home/byd/Projects/sim-platform/.local-data/validation/generation-integration-20261024/generation-final-regression.log"
     },
     "frontend": {
       "command": "npm --prefix apps/web run build",
@@ -88,9 +88,9 @@
       "id": "dataset-gen-6b99ce3b19fd4b0b838c",
       "status": "READY",
       "accepted_episodes": 1,
-      "source_dataset_ids": null,
       "native_success_verified": true,
-      "format_verified": true
+      "format_verified": true,
+      "source_dataset_id": "dataset-19de701a800149378912"
     },
     "import": {
       "id": "dataset-19de701a800149378912",
@@ -130,5 +130,162 @@
     "One shared compute lock serializes GPU jobs; distributed/multi-GPU generation is not implemented",
     "No full model benchmark reevaluation was needed: existing model/protocol implementations and runtime identities were not changed"
   ],
-  "artifact_retention": "Raw outputs retained under .local-data/validation/generation-{native,portable,capability,integration}-20261024; ignored runtime/data files are not committed."
+  "artifact_retention": "Raw outputs retained under .local-data/validation/generation-{native,portable,capability,integration}-20261024; ignored runtime/data files are not committed.",
+  "postmerge": {
+    "validated_feature_commit": "c6c340d",
+    "integration": "git merge --ff-only; no merge commits",
+    "frontend_build": "passed on main",
+    "smoke_tests": {
+      "command": ".venv/bin/python -m pytest -q tests/test_server.py tests/test_generation_catalog.py tests/test_generation_service.py tests/test_generation_preview.py",
+      "passed": 53,
+      "warnings": 1,
+      "seconds": 12.31
+    },
+    "preserved_live_state": {
+      "runs": 42,
+      "registered_models": 13,
+      "runs_models_settings_exactly_unchanged": true
+    },
+    "live_service": "http://127.0.0.1:8080",
+    "available_recipes": 8,
+    "generated_datasets": 5,
+    "accepted_episodes": 10,
+    "real_main_jobs": [
+      {
+        "job": {
+          "accepted_episodes": 2,
+          "attempted_candidates": 2,
+          "created_at": "2026-10-24T04:31:46.423873+00:00",
+          "dataset_id": "dataset-gen-ff57436c17a04c5db9aa",
+          "error": null,
+          "finished_at": "2026-10-24T04:31:47.293236+00:00",
+          "id": "gen-ff57436c17a04c5db9aa",
+          "lineage_id": "gen-ff57436c17a04c5db9aa",
+          "plan_id": "gplan-d96ada23ba084d2cab5f",
+          "recipe_id": "portable.panda_push_cube.mujoco.script_planner.v1",
+          "rejected_candidates": 0,
+          "requested_episodes": 2,
+          "retry_of": null,
+          "started_at": "2026-10-24T04:31:46.465963+00:00",
+          "status": "succeeded",
+          "stopped_reason": "target_reached"
+        },
+        "dataset_id": "dataset-gen-ff57436c17a04c5db9aa",
+        "source_dataset_id": null,
+        "dataset_sha256": "8d89abed625a622199ca40b1ffc98df5334ea1ec7667fa733b408c55369ac395",
+        "transitions": 240,
+        "rgb_frame_png": "passed",
+        "native_success_verified": true
+      },
+      {
+        "job": {
+          "accepted_episodes": 2,
+          "attempted_candidates": 2,
+          "created_at": "2026-10-24T04:31:47.659397+00:00",
+          "dataset_id": "dataset-gen-2ffcc632c6234060b2a9",
+          "error": null,
+          "finished_at": "2026-10-24T04:31:48.569629+00:00",
+          "id": "gen-2ffcc632c6234060b2a9",
+          "lineage_id": "gen-2ffcc632c6234060b2a9",
+          "plan_id": "gplan-07eba3d1084145dd9254",
+          "recipe_id": "portable.panda_push_cube.mujoco.demo_augment.v1",
+          "rejected_candidates": 0,
+          "requested_episodes": 2,
+          "retry_of": null,
+          "started_at": "2026-10-24T04:31:47.740543+00:00",
+          "status": "succeeded",
+          "stopped_reason": "target_reached"
+        },
+        "dataset_id": "dataset-gen-2ffcc632c6234060b2a9",
+        "source_dataset_id": "dataset-gen-ff57436c17a04c5db9aa",
+        "dataset_sha256": "8f0aaf3dda8b914a4192b1a03810dd74a739884bc72ae2e4f0ed7fdebd5eca78",
+        "transitions": 240,
+        "rgb_frame_png": "passed",
+        "native_success_verified": true
+      },
+      {
+        "job": {
+          "accepted_episodes": 2,
+          "attempted_candidates": 2,
+          "created_at": "2026-10-24T04:31:48.824790+00:00",
+          "dataset_id": "dataset-gen-b81a22bfdf364ba08728",
+          "error": null,
+          "finished_at": "2026-10-24T04:32:07.371732+00:00",
+          "id": "gen-b81a22bfdf364ba08728",
+          "lineage_id": "gen-b81a22bfdf364ba08728",
+          "plan_id": "gplan-cb4dc211851748d98a99",
+          "recipe_id": "portable.panda_push_cube.isaacsim.script_planner.v1",
+          "rejected_candidates": 0,
+          "requested_episodes": 2,
+          "retry_of": null,
+          "started_at": "2026-10-24T04:31:48.864818+00:00",
+          "status": "succeeded",
+          "stopped_reason": "target_reached"
+        },
+        "dataset_id": "dataset-gen-b81a22bfdf364ba08728",
+        "source_dataset_id": null,
+        "dataset_sha256": "8ada0a9565658e45e075839da4c225072df963ee4d42f620a3b58be0a08e85a9",
+        "transitions": 240,
+        "rgb_frame_png": "passed",
+        "native_success_verified": true
+      },
+      {
+        "job": {
+          "accepted_episodes": 2,
+          "attempted_candidates": 2,
+          "created_at": "2026-10-24T04:32:08.158181+00:00",
+          "dataset_id": "dataset-gen-0b04b7cebcec4ca3a4d5",
+          "error": null,
+          "finished_at": "2026-10-24T04:32:27.960388+00:00",
+          "id": "gen-0b04b7cebcec4ca3a4d5",
+          "lineage_id": "gen-0b04b7cebcec4ca3a4d5",
+          "plan_id": "gplan-7ba9b7cc6d4546faa70d",
+          "recipe_id": "portable.panda_push_cube.isaacsim.demo_augment.v1",
+          "rejected_candidates": 0,
+          "requested_episodes": 2,
+          "retry_of": null,
+          "started_at": "2026-10-24T04:32:08.252318+00:00",
+          "status": "succeeded",
+          "stopped_reason": "target_reached"
+        },
+        "dataset_id": "dataset-gen-0b04b7cebcec4ca3a4d5",
+        "source_dataset_id": "dataset-gen-b81a22bfdf364ba08728",
+        "dataset_sha256": "c707cf4c3b40dddd9a4f7519e9dd6a04187787bcb944ec412ca42599c1e7cbce",
+        "transitions": 240,
+        "rgb_frame_png": "passed",
+        "native_success_verified": true
+      },
+      {
+        "job": {
+          "accepted_episodes": 2,
+          "attempted_candidates": 2,
+          "created_at": "2026-10-24T04:32:28.382632+00:00",
+          "dataset_id": "dataset-gen-3174273841b64019bb5d",
+          "error": null,
+          "finished_at": "2026-10-24T04:32:31.994456+00:00",
+          "id": "gen-3174273841b64019bb5d",
+          "lineage_id": "gen-3174273841b64019bb5d",
+          "plan_id": "gplan-179892d477fb41f5adcc",
+          "recipe_id": "maniskill.PickCube-v1.script.v1",
+          "rejected_candidates": 0,
+          "requested_episodes": 2,
+          "retry_of": null,
+          "started_at": "2026-10-24T04:32:28.426892+00:00",
+          "status": "succeeded",
+          "stopped_reason": "target_reached"
+        },
+        "dataset_id": "dataset-gen-3174273841b64019bb5d",
+        "source_dataset_id": null,
+        "dataset_sha256": "5294baf948ae82db82dc04f4ab7636719fbcff9500558c7d02e9fad68a24861c",
+        "transitions": 166,
+        "rgb_frame_png": "passed",
+        "native_success_verified": true
+      }
+    ],
+    "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-integration-20261024/main-generation-smoke.json",
+    "raw_report_sha256": "6169da1743ec56bf9ca9f3d7647ea3f67acdea4eabfe15da99fe43cf3199287f",
+    "browser": "Main dataset list shows five versions; native success label and PickCube terminal RGB frame 94/94 verified",
+    "development": "Three independent subtask worktrees used for data/jobs, native experts, portable engines; GPU execution serialized",
+    "remote": "No push or PR"
+  }
 }
