@@ -7,8 +7,31 @@ from pathlib import Path
 
 import numpy as np
 
+from .native_ports.assets import read_manifest
 
-def author(stage, kin, asset_directory):
+
+def texture_bindings(asset_directory, expected_sha256):
+    """Read only explicit, freshly verified visual texture declarations.
+
+    None means no texture, even if a same-stem PNG happens to exist beside the
+    snapshot. This map is used directly when authoring each USD material.
+    """
+    if not isinstance(expected_sha256, str) or len(expected_sha256) != 64:
+        raise ValueError("Native PhysX visuals require a frozen asset manifest")
+    manifest, _ = read_manifest(asset_directory, expected_sha256)
+    directory = Path(asset_directory).resolve(strict=True)
+    bindings = {}
+    for entry in (*manifest["robot_visuals"], *manifest["table_visuals"]):
+        name = Path(entry["mesh"]).stem
+        texture = directory / entry["texture"] if entry.get("texture") is not None else None
+        if name in bindings and bindings[name] != texture:
+            raise ValueError("Native visual material has conflicting explicit textures")
+        bindings[name] = texture
+    return bindings
+
+
+def author(stage, kin, asset_directory, expected_sha256):
+    textures = texture_bindings(asset_directory, expected_sha256)
     from pxr import Gf, PhysxSchema, Sdf, UsdGeom, UsdPhysics, UsdShade, Vt
     model, data = kin.model, kin.data
     data.qpos[:9] = 0
@@ -56,10 +79,11 @@ def author(stage, kin, asset_directory):
         shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*map(float, rgba[:3])))
         shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(.6)
         material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
-        # The prepared asset manifest names a texture after its mesh/material.
         source_name = model.material(mat_id).name if mat_id >= 0 else ""
-        texture_path = Path(asset_directory) / (source_name + ".png")
-        if source_name and texture_path.is_file():
+        if source_name and source_name not in textures:
+            raise ValueError("Native visual material is absent from the frozen manifest")
+        texture_path = textures[source_name] if source_name else None
+        if texture_path is not None:
             reader = UsdShade.Shader.Define(stage, str(material.GetPath()) + "/UV")
             reader.CreateIdAttr("UsdPrimvarReader_float2")
             reader.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")

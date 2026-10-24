@@ -29,7 +29,7 @@ class IsaacEngine(RenderLifecycle):
         self.manager.enable_fabric(rgb)
         # Parser/FK/Jacobian only: Kinematics.step is never called in this binding.
         self.kin = Kinematics(directory, settings, expected_sha256, rgb=False)
-        paths = author(self.stage, self.kin, directory)
+        paths = author(self.stage, self.kin, directory, expected_sha256)
         self.arm, self.cube = Articulation("/World/Robot"), RigidPrim("/World/Cube")
         self.links = RigidPrim([path for body_id, path in paths.items()
                                 if self.kin.model.body(body_id).name != "cube"], resolve_paths=False)
