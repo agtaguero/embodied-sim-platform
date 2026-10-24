@@ -61,7 +61,8 @@ Git 只保留代码、测试及精简验收记录。
 
 当前验收使用已有原生专家轨迹作为示范，不能据此声称真实人工、实物手柄或
 VR 操作已经采集通过；人工采集入口与设备验收范围见 [data-capture.md](data-capture.md)。
-本实现不代表其余 ManiSkill 任务或 RoboTwin 的扩增已完成。
+本实现不代表其余 ManiSkill 任务的扩增已完成。RoboTwin 使用独立的
+[逐物理步扩增适配器](robotwin-demonstration-augmentation.md)，支持范围与验收分别记录。
 
 2026-10-24 的最终注册机制下，PushCube 与 PickCube 分别完成 20/20 个新场景，
 没有拒绝候选；合计 2,886 个真实控制周期，来源/变换审计全部通过。

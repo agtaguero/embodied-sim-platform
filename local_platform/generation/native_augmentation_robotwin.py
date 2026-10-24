@@ -13,7 +13,7 @@ from .native import CandidateStop, EpisodeBuffer, array, generation_loop, isolat
 from .native_augmentation import lineage
 from .native_robotwin import (_activate, drive_command, observation_frame, RecordingScene,
                               require_unsolved_initial_state, robot_entities)
-from .robotwin_augmentation import (ADAPTER, TASK, compare_checkpoint, compare_initial, dense_commands, home_blend,
+from .robotwin_augmentation import (ADAPTER, END_CONDITION, TASK, compare_checkpoint, compare_initial, dense_commands, home_blend,
                                    load_source, scene_translation, source_segments)
 from .robotwin_augmentation_kinematics import Kinematics, pose_vector
 
@@ -180,7 +180,8 @@ def generate(spec, output_dir, emit):
                 if not legal or not bool(env.plan_success) or not bool(env.check_success()):
                     raise CandidateStop("native_task_failure" if legal else "planned_joint_limit_violation")
                 profile = copy.deepcopy(metadata["profile"])
-                profile.update(augmentation_adapter=ADAPTER, semantic_actors={"block1": block_indices[0], "block2": block_indices[1]},
+                profile.update(augmentation_adapter=ADAPTER, end_condition=END_CONDITION,
+                               semantic_actors={"block1": block_indices[0], "block2": block_indices[1]},
                                tcp_frame=kin.profile(), source_target_derivation="FK of all recorded physics-step drive requests",
                                augmentation_sampling="common block/stack-frame XY translation, orientations fixed",
                                state_restore_scope="same-seed native setup checked against recorded state; object velocities newly captured, not invented from source")

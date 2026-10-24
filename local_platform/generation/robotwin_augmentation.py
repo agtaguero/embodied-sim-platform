@@ -8,6 +8,7 @@ from .native_augmentation import validate_source_manifest
 
 ADAPTER = "robotwin-stack-blocks-two-dense-fk.v1"
 TASK = "stack_blocks_two"
+END_CONDITION = "all source physics steps retargeted; native plan/joint-limit/task-success checks pass; no task expert execution"
 FIELDS = ("joint_drive_position", "joint_drive_velocity", "feedforward_force")
 
 

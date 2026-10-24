@@ -118,6 +118,18 @@ def test_live_checkpoint_checks_hidden_state_separately_from_old_source_observat
         compare_checkpoint(before, after)
 
 
+def test_audit_rejects_inherited_expert_completion_metadata(monkeypatch):
+    from scripts.validation import validate_robotwin_augmentation as audit
+    original = {"sha256": "source-sha"}
+    metadata = {"task_id": "stack_blocks_two", "profile": {"end_condition": "native expert returns"},
+                "provenance": {"source_episode_sha256": "source-sha", "augmentation_adapter": audit.ADAPTER,
+                               "task_expert_executed": False}}
+    monkeypatch.setattr(audit, "read_manifest", lambda directory: {"status": "READY", "native_success_verified": True})
+    monkeypatch.setattr(audit, "iter_episodes", lambda directory: [(original if directory == "source" else metadata, {})])
+    with pytest.raises(ValueError, match="completion metadata"):
+        audit.check_dataset("output", "source")
+
+
 def test_apply_drive_sets_every_joint_and_force_without_substituting_measured_qpos():
     values = []
     joints = [SimpleNamespace(set_drive_target=lambda value, i=i: values.append(("p", i, value)),

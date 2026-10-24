@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np
 
 from local_platform.generation.dataset import atomic_json, iter_episodes, read_manifest
-from local_platform.generation.robotwin_augmentation import ADAPTER, dense_commands
+from local_platform.generation.robotwin_augmentation import ADAPTER, END_CONDITION, dense_commands
 
 
 def check_dataset(directory, source_directory):
@@ -28,6 +28,8 @@ def check_dataset(directory, source_directory):
         if (p.get("augmentation_adapter") != ADAPTER or p.get("task_expert_executed") is not False
                 or metadata["task_id"] != "stack_blocks_two"):
             raise ValueError("Episode did not use the registered source FK adapter")
+        if metadata["profile"].get("end_condition") != END_CONDITION:
+            raise ValueError("Augmentation completion metadata must describe source retargeting, not expert execution")
         if (metadata["source_family_id"] != original["source_family_id"] or metadata["split"] != original["split"]
                 or p["source_dataset_sha256"] != source_manifest["sha256"]):
             raise ValueError("Source lineage/split was not inherited")
@@ -82,7 +84,8 @@ def check_dataset(directory, source_directory):
         episodes.append({"candidate_id": metadata["candidate_id"], "sha256": metadata["sha256"],
                          "source_episode_sha256": original["sha256"], "source_family_id": metadata["source_family_id"],
                          "split": metadata["split"], "scene_translation_m": delta.tolist(),
-                         "physics_steps": len(indices), "steps": metadata["T"], "max_joint_command_change_rad": difference,
+                         "physics_steps": len(indices), "steps": metadata["T"], "final_window_valid_substeps": int(mask[-1].sum()),
+                         "end_condition": metadata["profile"]["end_condition"], "max_joint_command_change_rad": difference,
                          "fk_native_tcp_max_error": p["fk_native_tcp_max_error"], "ik_max_pose_error": p["ik_max_pose_error"],
                          "source_initial_state_errors": p["source_initial_state_errors"],
                          "checkpoint_restoration_errors": p["checkpoint_restoration_errors"]})
