@@ -45,6 +45,8 @@ sim-platform/
 | `.runtimes/assets/` | 独立运行资产 | 当前保留 `maniskill/data`、`maniskill/physx`；缺失标记也是有效状态数据 |
 | `.models/` | 三套预训练模型和安装元数据 | 保持权重与安装摘要 |
 | `.local-data/` | 数据库、模型注册、运行产物、日志、媒体和 fixture | 保持用户记录；普通启动检查使用临时数据目录 |
+| `.local-data/generation/`、`.local-data/datasets/` | 冻结生成计划、候选账本与独立发布的数据集 | 不随评测记录删除；不提交原始轨迹 |
+| `.runtimes/generation-maniskill/` | 专用 NumPy / SciPy 规划运行环境 | 只读复用原 ManiSkill 其余依赖，不改变评测环境 |
 | `.cache/uv*`、`.cache/robotwin`、`.cache/robocasa` | 包安装与原生/JIT 构建缓存 | 原位保留，不能按体积直接认定为重复垃圾 |
 | `.cache/wheels/` | 按模型或基准分类的 wheel 安装包 | 保留原文件及硬链接；`robotwin-verified` 使用指向兄弟目录的相对安装链接 |
 | `.cache/downloads/` | 归档下载、模型与 wheel 下载暂存 | 与实际运行资产分开；已下载的有效安装归档继续保留 |

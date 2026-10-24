@@ -1,0 +1,357 @@
+{
+  "schema": "sim-platform.native-generation-validation.v1",
+  "date": "2026-10-24",
+  "scope": "Real native expert execution, lossless RGB/proprioception and separate native state, actual commands, T+1/T dataset serialization and strict reader verification. Service publish/capability registration is validated separately.",
+  "provider_commit": "8ed65b5",
+  "provider_dependencies": [
+    "5bea5d4",
+    "8ffc927"
+  ],
+  "cpu_checks": {
+    "command": "PYTHONPATH=/tmp/sim-platform-generation-native /home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q tests/test_generation_native.py",
+    "result": "12 passed",
+    "git_diff_check": "PASS"
+  },
+  "runs": [
+    {
+      "benchmark": "maniskill",
+      "task": "PickCube-v1",
+      "status": "PASS_FOR_REQUESTED_SAMPLE",
+      "identity_scope": "current_provider",
+      "provider_commit": "8ed65b5",
+      "raw_evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/generation-native-20261024/maniskill-pickcube-v2",
+      "evidence_files": {
+        "spec.json": "5aaa86b2c0c8ab99f0d535033a05a4f956a5b7d4271309a6e2370cc5e6ebfdc6",
+        "report.json": "21bb8adb2f4544731b56059a09bcf0b52faac8bb32d776b5a8fb8642f19104a3",
+        "arrays-verification.json": "348e22451938edcd000d817a8acb23e546106cd57762da2f40e6dd51a6a18d0c"
+      },
+      "spec_sha256": "c9ebd660ae2eb9ed323772cfd5395b1c750d6dcc0a094eb41e2d681b2fbe1465",
+      "budgets": {
+        "target_episodes": 20,
+        "max_candidates": 100,
+        "max_steps": 500,
+        "max_wall_seconds": 360,
+        "max_bytes": 536870912,
+        "seed": 0
+      },
+      "candidate_count": 21,
+      "accepted_episodes": 20,
+      "rejections": [
+        {
+          "candidate_id": "candidate-000014",
+          "index": 14,
+          "seed": 3764994125,
+          "reason": "initial_state_success"
+        }
+      ],
+      "stopped_reason": "target_reached",
+      "elapsed_seconds": 16.326696082018316,
+      "episode_bytes": 47433320,
+      "transition_range": [
+        59,
+        94
+      ],
+      "profile_summary": {
+        "robot_id": "panda",
+        "control_mode": "pd_joint_pos",
+        "control_frequency_hz": 20.0,
+        "physics_frequency_hz": 100.0,
+        "camera_resolution": [
+          128,
+          128
+        ],
+        "command_fields": {
+          "environment_action": {
+            "mode": "absolute_joint_position",
+            "units": [
+              "normalized_-1_1",
+              "rad"
+            ],
+            "shape": [
+              8
+            ]
+          }
+        }
+      },
+      "recipe_id": "maniskill.PickCube-v1.script.v1",
+      "interpreter": "/home/byd/Projects/sim-platform/.runtimes/generation-maniskill/bin/python",
+      "runtime_versions": {
+        "numpy": "1.26.4",
+        "scipy": "1.15.3",
+        "mplib": "0.1.1",
+        "sapien": "3.0.3",
+        "torch": "2.9.0+cu128",
+        "mani-skill": "3.0.1"
+      },
+      "array_checks": "PASS: strict reader, T+1/T, terminal-last-only, increasing sim_time_ns, actual commands differ from measurements"
+    },
+    {
+      "benchmark": "maniskill",
+      "task": "PushCube-v1",
+      "status": "PASS_FOR_REQUESTED_SAMPLE",
+      "identity_scope": "current_provider",
+      "provider_commit": "8ed65b5",
+      "raw_evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/generation-native-20261024/maniskill-pushcube",
+      "evidence_files": {
+        "spec.json": "b1284389819bb9eaf3147eec116fd20fc28092b7e55b69ebdabea7ba82ca4cfc",
+        "report.json": "c87321db67a58fb82345a6a11103b2832f96bf792f51ec5ed28c01c3cdbba91e",
+        "arrays-verification.json": "fd29a5956bdac101748c44aa7381d257b27a18f55e0df6efaed364dfe4570b87"
+      },
+      "spec_sha256": "1247af46f6589e741666cd3f6c86b814fe464d601f8604b457e0939a7653f201",
+      "budgets": {
+        "target_episodes": 20,
+        "max_candidates": 100,
+        "max_steps": 500,
+        "max_wall_seconds": 360,
+        "max_bytes": 536870912,
+        "seed": 0
+      },
+      "candidate_count": 21,
+      "accepted_episodes": 20,
+      "rejections": [
+        {
+          "candidate_id": "candidate-000011",
+          "index": 11,
+          "seed": 1503292107,
+          "reason": "native_task_failure"
+        }
+      ],
+      "stopped_reason": "target_reached",
+      "elapsed_seconds": 15.283253683941439,
+      "episode_bytes": 37838322,
+      "transition_range": [
+        57,
+        69
+      ],
+      "profile_summary": {
+        "robot_id": "panda",
+        "control_mode": "pd_joint_pos",
+        "control_frequency_hz": 20.0,
+        "physics_frequency_hz": 100.0,
+        "camera_resolution": [
+          128,
+          128
+        ],
+        "command_fields": {
+          "environment_action": {
+            "mode": "absolute_joint_position",
+            "units": [
+              "normalized_-1_1",
+              "rad"
+            ],
+            "shape": [
+              8
+            ]
+          }
+        }
+      },
+      "recipe_id": "maniskill.PushCube-v1.script.v1",
+      "interpreter": "/home/byd/Projects/sim-platform/.runtimes/generation-maniskill/bin/python",
+      "runtime_versions": {
+        "numpy": "1.26.4",
+        "scipy": "1.15.3",
+        "mplib": "0.1.1",
+        "sapien": "3.0.3",
+        "torch": "2.9.0+cu128",
+        "mani-skill": "3.0.1"
+      },
+      "array_checks": "PASS: strict reader, T+1/T, terminal-last-only, increasing sim_time_ns, actual commands differ from measurements"
+    },
+    {
+      "benchmark": "maniskill",
+      "task": "StackCube-v1",
+      "status": "PASS_FOR_REQUESTED_SAMPLE",
+      "identity_scope": "current_provider",
+      "provider_commit": "8ed65b5",
+      "raw_evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/generation-native-20261024/maniskill-stackcube",
+      "evidence_files": {
+        "spec.json": "a5242b3bb1d6390cbd9238a4e9a943fb46c52860c06d6b11afdc2061f816bdaf",
+        "report.json": "1c42c5a2908ff06a40f3d5723f0b26165162ba18032b02ca435c7ae7ca712738",
+        "arrays-verification.json": "a3bc51051b53b9ffa5f197665f2df3d672cf8816ffb03746f257998a687c1da6"
+      },
+      "spec_sha256": "6e86d2e4eae0a9224113523bb7a0b895550d611dc2c7ca7a45e36625375b8224",
+      "budgets": {
+        "target_episodes": 2,
+        "max_candidates": 10,
+        "max_steps": 700,
+        "max_wall_seconds": 180,
+        "max_bytes": 536870912,
+        "seed": 0
+      },
+      "candidate_count": 2,
+      "accepted_episodes": 2,
+      "rejections": [],
+      "stopped_reason": "target_reached",
+      "elapsed_seconds": 3.1371918239165097,
+      "episode_bytes": 12636525,
+      "transition_range": [
+        80,
+        109
+      ],
+      "profile_summary": {
+        "robot_id": "panda_wristcam",
+        "control_mode": "pd_joint_pos",
+        "control_frequency_hz": 20.0,
+        "physics_frequency_hz": 100.0,
+        "camera_resolution": [
+          128,
+          128
+        ],
+        "command_fields": {
+          "environment_action": {
+            "mode": "absolute_joint_position",
+            "units": [
+              "normalized_-1_1",
+              "rad"
+            ],
+            "shape": [
+              8
+            ]
+          }
+        }
+      },
+      "recipe_id": "maniskill.StackCube-v1.script.v1",
+      "interpreter": "/home/byd/Projects/sim-platform/.runtimes/generation-maniskill/bin/python",
+      "runtime_versions": {
+        "numpy": "1.26.4",
+        "scipy": "1.15.3",
+        "mplib": "0.1.1",
+        "sapien": "3.0.3",
+        "torch": "2.9.0+cu128",
+        "mani-skill": "3.0.1"
+      },
+      "array_checks": "PASS: strict reader, T+1/T, terminal-last-only, increasing sim_time_ns, actual commands differ from measurements"
+    },
+    {
+      "benchmark": "robotwin",
+      "task": "stack_blocks_two",
+      "status": "PASS_FOR_REQUESTED_SAMPLE",
+      "identity_scope": "historical_provider_before_memory_clamp_and_initial_success_gate",
+      "provider_commit": "5bea5d4",
+      "raw_evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/generation-native-20261024/robotwin-stack-blocks-two",
+      "evidence_files": {
+        "spec.json": "186c62a7394b8f6393478634f2d6f9baf1be7b955c0b659519d86adc78d59833",
+        "report.json": "4c3081ff24b57c58ed77b0e1ba8cc65005808e03e70155cde02e846ae9396dce",
+        "arrays-verification.json": "e363615fd9e644e8b93d8f08969474f9051815515ff51d07c215da34747a91e6"
+      },
+      "spec_sha256": "616ef914dfa8eeea1a0f4b60ce19a67130889107e461fcf18813120bc6808bb0",
+      "budgets": {
+        "target_episodes": 20,
+        "max_candidates": 100,
+        "max_steps": 600,
+        "max_wall_seconds": 1200,
+        "max_bytes": 536870912,
+        "seed": 0
+      },
+      "candidate_count": 20,
+      "accepted_episodes": 20,
+      "rejections": [],
+      "stopped_reason": "target_reached",
+      "elapsed_seconds": 515.4431914369343,
+      "episode_bytes": 286101866,
+      "transition_range": [
+        244,
+        291
+      ],
+      "profile_summary": {
+        "robot_id": "aloha-agilex",
+        "control_mode": "native_dense_joint_position_velocity",
+        "control_frequency_hz": 16.666665875042515,
+        "physics_frequency_hz": 249.99998812563774,
+        "reward_available": false,
+        "timing_mode": "dense_physics_commands_in_observation_windows",
+        "final_window": "may have fewer than 15 physics commands; use valid_substeps and sim_time_ns",
+        "state_pose_convention": "native world xyz metres + quaternion wxyz",
+        "command_fields": {
+          "feedforward_force": {
+            "mode": "native_feedforward_force",
+            "units": [
+              "N",
+              "N*m"
+            ],
+            "shape": [
+              15,
+              38
+            ]
+          },
+          "joint_drive_position": {
+            "mode": "absolute_native_drive_target",
+            "units": [
+              "m",
+              "rad"
+            ],
+            "shape": [
+              15,
+              38
+            ]
+          },
+          "joint_drive_velocity": {
+            "mode": "absolute_native_drive_target",
+            "units": [
+              "m/s",
+              "rad/s"
+            ],
+            "shape": [
+              15,
+              38
+            ]
+          },
+          "valid_substeps": {
+            "mode": "valid_prefix_mask",
+            "units": "bool",
+            "shape": [
+              15
+            ]
+          }
+        }
+      },
+      "recipe_id": "robotwin.stack_blocks_two.clean.script.v1",
+      "interpreter": "/home/byd/Projects/sim-platform/.runtimes/robotwin/bin/python",
+      "array_checks": "PASS: strict reader, T+1/T, terminal-last-only, increasing sim_time_ns, actual commands differ from measurements",
+      "physics_steps_total": 82226
+    }
+  ],
+  "runtime_repair": {
+    "issue": "Existing evaluation ManiSkill runtime NumPy 2.5.4 with mplib 0.1.1 segfaulted during CPU Planner construction. A separate generation environment was prepared; the evaluation environment was not modified.",
+    "generation_python": "/home/byd/Projects/sim-platform/.runtimes/generation-maniskill/bin/python",
+    "versions": {
+      "numpy": "1.26.4",
+      "scipy": "1.15.3",
+      "mplib": "0.1.1",
+      "mani-skill": "3.0.1"
+    },
+    "ownership": "Runtime setup handled by main integration agent."
+  },
+  "superseded_evidence": [
+    {
+      "directory": "/home/byd/Projects/sim-platform/.local-data/validation/generation-native-20261024/maniskill-pickcube",
+      "reason": "First batch contained candidate-000014 whose initial cube was already within native success threshold (distance 0.021826353 m). Added initial_state_success rejection and reran in maniskill-pickcube-v2; do not register old batch as final evidence."
+    }
+  ],
+  "limitations": [
+    "Only PickCube-v1 and PushCube-v1 reached 20 accepted episodes on final provider; StackCube-v1 is a two-episode smoke sample, not a 20-episode acceptance.",
+    "RoboTwin stack_blocks_two clean reached 20 accepted episodes on 5bea5d4. It is historical evidence; current provider requires a fresh service smoke for exact identity registration.",
+    "Other nine official ManiSkill solver recipes are implemented/configurable but have not been executed in this acceptance. RoboTwin other tasks, handover_block and randomized preset are not claimed validated.",
+    "RoboTwin records actual dense drive targets/velocities/feedforward forces at every physics step; measured joint_action is never treated as command. It has no native reward; zeros are explicitly marked reward_available=false.",
+    "ManiSkill mplib 0.1.1 exposes no global planner seed API here. Environment/Python/NumPy/torch seeds are isolated; bit-identical planner trajectories are not guaranteed.",
+    "Raw evidence is ignored local runtime data and is intentionally excluded from Git."
+  ],
+  "provider_identities": {
+    "8ed65b5": {
+      "source_sha256": {
+        "local_platform/generation/native.py": "e260e686831927afaad9b36881ab9c4225f8740b798f40e6cf18eecb704ed85d",
+        "local_platform/generation/native_maniskill.py": "ca130f7be5bfa16cdac4be94dbbfe82abf25ee8db85d455699d430de3bddfefe",
+        "local_platform/generation/native_robotwin.py": "83a316b6112e449dbc01e47a2f15638f7f6da3c82dd76c8bd84c3f94ce252dbf"
+      },
+      "hash_origin": "frozen_in_spec"
+    },
+    "5bea5d4": {
+      "source_sha256": {
+        "local_platform/generation/native.py": "58a678b7606afb8b856cb626822fd8d9952f3e282ca588b968ca33ed7baf1389",
+        "local_platform/generation/native_maniskill.py": "c32610ec2d3886d44fd7e52979506cd4f3f71ecb8f80053afab6561ebf785a0f",
+        "local_platform/generation/native_robotwin.py": "a89c79ae25212bccbdd51fc7ef1c82b432ce5fb37e6bc62d547ec6ee79bd4489"
+      },
+      "hash_origin": "reconstructed_from_recorded_execution_commit; original_spec_did_not_embed_code_hashes"
+    }
+  }
+}

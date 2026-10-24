@@ -6,6 +6,7 @@
 - [Git 版本管理](version-control.md)：本地分支、提交范围、验证和远程同步约定。
 - [五套基准接入](benchmarks.md)：当前任务范围、依赖、源码和资产要求。
 - [模型与 Benchmark 接入](algorithm-benchmark-integration.md)：评测协议、接口和兼容性。
+- [数据合成与示范扩增](data-generation.md)：生成作业、真实轨迹合同、示范导入、MuJoCo / Isaac Sim 绑定及逐任务覆盖路线。
 - [本地开发](local-development.md)：启动、配置及历史开发说明；注意各节的版本适用范围。
 - [公开 VLA 模型](vla-models.md)：权重、验证和原模型对照协议。
 - [模型训练](model-training.md)、[可视化](visualization.md)：包含前期阶段记录，支持范围以项目 README 为准。

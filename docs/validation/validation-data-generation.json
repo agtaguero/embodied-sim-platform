@@ -1,0 +1,134 @@
+{
+  "schema_version": "data-generation-integration.v1",
+  "date": "2026-10-24",
+  "status": "passed_for_first_phase_scope",
+  "base_commit": "caa4de1",
+  "scope": "Unified generation jobs and immutable datasets, native expert adapters, and an independent same-task MuJoCo/Isaac Sim binding. Not all existing tasks or manual recording frontends are covered.",
+  "checks": {
+    "full_regression": {
+      "command": ".venv/bin/python -m pytest -q",
+      "passed": 726,
+      "warnings": 2,
+      "seconds": 47.16,
+      "raw_log": "/tmp/generation-final-regression.log"
+    },
+    "frontend": {
+      "command": "npm --prefix apps/web run build",
+      "status": "passed"
+    },
+    "diff_check": "passed"
+  },
+  "capabilities": {
+    "registered_recipe_count": 116,
+    "available_recipe_count": 8,
+    "native_tasks": {
+      "maniskill": [
+        "PickCube-v1",
+        "PushCube-v1",
+        "StackCube-v1"
+      ],
+      "robotwin": [
+        "stack_blocks_two/clean"
+      ]
+    },
+    "portable_task": "portable_panda_push_cube_v1",
+    "portable_backends": [
+      "mujoco",
+      "isaacsim"
+    ],
+    "portable_methods": [
+      "SCRIPT_PLANNER",
+      "DEMO_AUGMENT"
+    ],
+    "pipeline_accepted_episodes": 12,
+    "evidence": "validation-generation-capabilities.json",
+    "pipelines": "validation-generation-pipelines.json"
+  },
+  "native_batches": {
+    "evidence": "validation-generation-native.json",
+    "maniskill": {
+      "PickCube-v1": "20/21, one already-successful initial state rejected",
+      "PushCube-v1": "20/21, one native task failure rejected",
+      "StackCube-v1": "2/2"
+    },
+    "robotwin": "20/20 historical provider; latest provider separately passed the service/worker pipeline (1 episode). Original identities preserved."
+  },
+  "portable_batches": {
+    "evidence": "../../config/runtime-specs/generation-portable/validation.json",
+    "mujoco": {
+      "script": "20/20",
+      "augment": "5/5"
+    },
+    "isaacsim": {
+      "script": "20/20",
+      "augment": "5/5"
+    },
+    "contract": "120 controls, 1440 native physics steps, 121 observations per episode; native contact, varied RGB, new scenes, object-frame retargeting and fresh commands verified."
+  },
+  "http_acceptance": {
+    "script": {
+      "id": "gen-d6bb95c2bdfa4ba29aab",
+      "status": "succeeded",
+      "accepted_episodes": 1,
+      "attempted_candidates": 1,
+      "dataset_id": "dataset-gen-d6bb95c2bdfa4ba29aab",
+      "native_success_verified": null,
+      "format_verified": null
+    },
+    "augment": {
+      "id": "gen-6b99ce3b19fd4b0b838c",
+      "status": "succeeded",
+      "accepted_episodes": 1,
+      "attempted_candidates": 1,
+      "dataset_id": "dataset-gen-6b99ce3b19fd4b0b838c",
+      "native_success_verified": null,
+      "format_verified": null
+    },
+    "augment_dataset": {
+      "id": "dataset-gen-6b99ce3b19fd4b0b838c",
+      "status": "READY",
+      "accepted_episodes": 1,
+      "source_dataset_ids": null,
+      "native_success_verified": true,
+      "format_verified": true
+    },
+    "import": {
+      "id": "dataset-19de701a800149378912",
+      "status": "READY",
+      "accepted_episodes": 20,
+      "attempted_candidates": null,
+      "dataset_id": null,
+      "native_success_verified": false,
+      "format_verified": true
+    }
+  },
+  "browser_checks": [
+    "Dataset ZIP import: 20 real episodes, marked format-only verification",
+    "RGB frame playback advances and reaches retained terminal frame",
+    "Public freeze-plan and submit flow: MuJoCo script 1/1",
+    "Completed generation status and logs visible",
+    "All three generation runtime configuration fields are visible"
+  ],
+  "runtime_changes": {
+    "generation_maniskill": "Separate .runtimes/generation-maniskill with NumPy 1.26.4 / SciPy 1.15.3 and read-only access to remaining fixed ManiSkill packages; planner tested. Evaluation environment unchanged.",
+    "isaacsim": "Reused existing .runtimes/isaaclab; no new Isaac download",
+    "mujoco": "Reused existing control environment"
+  },
+  "resolved_issues": [
+    "Rejected already-successful initial states",
+    "Recorded RoboTwin drive targets before each physics step, separate from measured joints",
+    "Import verification kept distinct from native success verification",
+    "Preserved generation runtime settings for benchmark-only clients",
+    "Portable source reference frames and array shapes checked before scheduling",
+    "Cancellation retry waits for stdout drain, candidate ledger and dataset publication; deterministic race regression passed"
+  ],
+  "limitations": [
+    "All-task coverage is incomplete; implemented adapters do not imply every task has passed native generation acceptance",
+    "Existing native tasks currently expose script generation only; demonstration augmentation is validated on the independent portable task",
+    "Portable binding uses explicitly simplified Panda-like geometry/inertia, not an official benchmark migration or full Panda asset equivalence",
+    "Manual demonstrations can be imported under the documented data contract; keyboard/gamepad/VR/real-robot recording UI is not implemented",
+    "One shared compute lock serializes GPU jobs; distributed/multi-GPU generation is not implemented",
+    "No full model benchmark reevaluation was needed: existing model/protocol implementations and runtime identities were not changed"
+  ],
+  "artifact_retention": "Raw outputs retained under .local-data/validation/generation-{native,portable,capability,integration}-20261024; ignored runtime/data files are not committed."
+}
