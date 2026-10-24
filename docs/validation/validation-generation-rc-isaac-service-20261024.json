@@ -1,0 +1,98 @@
+{
+  "schema_version": "generation-live-service-upgrade.v1",
+  "date": "2026-10-24",
+  "status": "passed",
+  "loaded_code_commit": "4c359e3a7dfd43e2999a6be5527b7f657d96f78a",
+  "service": {
+    "status": "passed",
+    "main_commit": "4c359e3a7dfd43e2999a6be5527b7f657d96f78a",
+    "pid": 1987007,
+    "previous_pid": 1889917,
+    "health": {
+      "status": "ok",
+      "version": "0.11.0-dev",
+      "mode": "local",
+      "data_dir": "/home/byd/Projects/sim-platform/.local-data"
+    },
+    "catalog_count": 136,
+    "catalog_available": 89,
+    "records_unchanged": {
+      "runs": 42,
+      "generations": 5,
+      "datasets": 5,
+      "training/jobs": 2,
+      "capture": 0
+    },
+    "source_recipe_identities": {
+      "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
+      "robotwin.stack_blocks_two.clean.isaacsim.port_replay.v1": "31e51d75efdaafb67f1e2813de7bedbf71d9b58dd1b92a1ce55aaa8208de113e",
+      "maniskill.PokeCube-v1.source_replay.v1": "15042fc742e88c0f5355097815da526c44cfccb12d6f435614a8f54388c1bf35",
+      "maniskill.RollBall-v1.source_replay.v1": "b1edf5b36d55c5ce4730309da5fcdc22eb07130ac1839b8d79d2f981b7e3aa4c",
+      "libero.libero_spatial.pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.source_replay.v1": "09eb34f3943802f917ea44dcc7ce5604dbe180612bbaf30f40c283fef11f72e0",
+      "libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1": "49186ef7a5419f4cbe3d651c8f5c33660af0e17f54d9210888a14d9b69f7c479",
+      "maniskill.AnymalC-Reach-v1.source_replay.v1": "12ccfc02d1649d2963333e4409ba1e8760ff3b5786d632836edda6d352680d46",
+      "maniskill.PushT-v1.source_replay.v1": "1c3c1cedef6eb56fe2c961e7bb5dab1d5786bb901b9443ac6811520b2cf7e104",
+      "maniskill.TwoRobotPickCube-v1.source_replay.v1": "1b5cde62abcf38f76e02619014431ed7fdd1c1506d6ba798d9a6b0b14132445d",
+      "maniskill.TwoRobotStackCube-v1.source_replay.v1": "f67a16ddddd7854780fbe50928544f955bd81e1a2cc6d3043ba7bf97c94c4380",
+      "libero.libero_goal.turn_on_the_stove.source_replay.v1": "a287f664c0bcd9d0c9b7c9d6963d345580c2e7ccaf5b9064568c6ff8cc93a957",
+      "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1": "ff235d9fcd491ed43378c071681c1b67c299c9bdd0a26e01feba3e2b21ebe4a0",
+      "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1": "b47328bbad53c5a5ec4fb06b4ec8e83d383cc23f29711efd5a1081ace7ab253c",
+      "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1": "a39fbeeade7945694005ca95c2ff3e3a3247051a6d8c67db6fb36fd552cd95b5",
+      "robocasa.PickPlaceCounterToSink.source_replay.v1": "cdac828054c9b1d7a955d1358ce38d68c6fa048fe1a2c985ffe7df674c7db5c1"
+    },
+    "gpu_validation_workers_unmodified": true
+  },
+  "browser": {
+    "status": "passed",
+    "url": "http://127.0.0.1:8080/",
+    "actions": "Read-only UI verification; no plan or job submitted",
+    "robocasa": {
+      "selected_recipe_label": "PickPlaceCounterToSink · 官方示范重放 · mujoco",
+      "validated_visible": true,
+      "source_episodes": 108,
+      "freeze_plan_enabled": true
+    },
+    "robotwin": {
+      "mujoco_and_isaac_choices_visible": true,
+      "selected_recipe_label": "Stack blocks two · 原版资产 Isaac Sim 示范重放 · isaacsim",
+      "validated_visible": true,
+      "source_selection": "选择同任务的合格源示范…",
+      "source_count": 0,
+      "freeze_plan_enabled": false,
+      "description_declares_original_38_joint_finite_replay": true
+    }
+  },
+  "evidence": {
+    "before.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/live-rc-isaac-upgrade-v1/before.json",
+      "sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401"
+    },
+    "readback.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/live-rc-isaac-upgrade-v1/readback.json",
+      "sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401"
+    },
+    "service.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/live-rc-isaac-upgrade-v1/service.json",
+      "sha256": "7c5a2b0ff227207aebb9f5fc1b9617c24b9146979a4aa5fa79ca5ba8c2715d17"
+    },
+    "browser.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/live-rc-isaac-upgrade-v1/browser.json",
+      "sha256": "e9b57e44d39a29d1da54fb7f5207b9e8ea8f362b3c3063d314b580f4fe6238c3"
+    }
+  },
+  "integration": {
+    "isaac_full_pytest": 1025,
+    "isaac_premerge_targeted": 99,
+    "isaac_postmerge_targeted": 95,
+    "web_build": "passed",
+    "linear_main_merge": true,
+    "isaac_worktree_and_branch_cleanup": "completed after postmerge checks; test databases and build info preserved",
+    "cleanup_evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-batch20-v1/worktree-cleanup-preserved/cleanup.json",
+      "sha256": "34099e92ba98f0fc320b2156c96d42a08127be927c5dd3f040f8f39c11141267"
+    },
+    "robocasa_postmerge_targeted": 79
+  },
+  "version_control": "Small independent documentation maintenance on clean main; no overlapping edits, explicit-path commit. Native implementation and gates were already verified and fast-forward merged.",
+  "no_push": true
+}
