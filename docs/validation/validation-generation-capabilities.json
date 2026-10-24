@@ -380,6 +380,19 @@
       "status": "passed",
       "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
     },
+    "robotwin.stack_blocks_two.clean.augment.v1": {
+      "accepted_episodes": 20,
+      "commands": 5520,
+      "dataset_sha256": "9480480b07e7b68b3387838f40d9868de242a5ce169e0deb85f720f84a2dd43a",
+      "generation_id": "gen-fa2aad3150364a638dde",
+      "identity_sha256": "b0811800a0227a315d45a3d9e2fcd552e5f604dd0a35e719e60133481289b463",
+      "plan_sha256": "8a0a724138311b3abcfee990827560d70e0869269d76c9268023ab9a3c49b245",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/augmentation/robotwin-v1/final-20-v2.json",
+      "raw_report_sha256": "9b4b9ff85d3d9d26205fc6a9a43f344f3f316c4ebfe96d0b7771c4c52e3598f5",
+      "report": "docs/validation/validation-robotwin-augmentation-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "6434f33b4703994edb23b09f9b2b1402be7e0c6fa6b2fac03d8ad0d94f01d42a"
+    },
     "robotwin.stack_blocks_two.clean.script.v1": {
       "accepted_episodes": 1,
       "commands": 276,
