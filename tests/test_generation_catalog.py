@@ -1,16 +1,18 @@
 """Generation publication cannot inherit an environment-smoke-test status."""
 from copy import deepcopy
+import subprocess
 import pytest
 
 from local_platform.generation import catalog
 
 
 @pytest.fixture(autouse=True)
-def independent_assets(monkeypatch):
+def independent_assets(monkeypatch, tmp_path):
     from local_platform.runners import robotwin, maniskill
     monkeypatch.setattr(robotwin, "source_identity", lambda source: {"assets": {"revision": "fixed"}})
     monkeypatch.setattr(robotwin, "asset_reason", lambda *args: "")
     monkeypatch.setattr(maniskill, "missing_assets", lambda *args: [])
+    monkeypatch.setattr(catalog, "runtime_root", lambda: tmp_path)
 
 
 def ready_runtime(*args):
@@ -40,6 +42,19 @@ def test_exact_recipe_runtime_and_code_evidence_required(monkeypatch):
     assert not catalog.get_catalog()["items"][0]["available"]
 
 
+def test_unreadable_robotwin_checkout_does_not_abort_catalog(monkeypatch):
+    from local_platform.runners import robotwin
+    monkeypatch.setattr(catalog, "_runtime", ready_runtime)
+    monkeypatch.setattr(catalog, "_evidence", lambda: {})
+    def broken_checkout(source_path):
+        raise subprocess.CalledProcessError(128, ["git", "-C", source_path, "rev-parse", "HEAD"])
+    monkeypatch.setattr(robotwin, "source_identity", broken_checkout)
+    result = catalog.get_catalog()
+    blocked = [item for item in result["items"] if item["benchmark_id"] == "robotwin"]
+    assert blocked and all(not item["available"] and "non-zero exit status 128" in item["reason"] for item in blocked)
+    assert any(item["benchmark_id"] == "maniskill" for item in result["items"])
+
+
 def test_missing_runtime_stays_blocked_with_evidence(monkeypatch):
     monkeypatch.setattr(catalog, "_runtime", ready_runtime)
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
@@ -62,3 +77,29 @@ def test_robot_and_backend_scope_is_explicit(monkeypatch):
     assert {item["method"] for item in portable} == {"SCRIPT_PLANNER", "DEMO_AUGMENT"}
     assert all(item["source_transfer_policy"] == "SAME_BINDING" for item in portable)
     assert all(item["robot_id"] == "panda_7dof_primitive_pusher_v1" for item in portable)
+
+
+@pytest.mark.parametrize("source_failure", ["missing", "not_git", "timeout"])
+def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path, source_failure):
+    from local_platform.generation import source_replay
+    from local_platform.runners import libero
+    native_source = tmp_path / "native-source"
+    if source_failure != "missing":
+        native_source.mkdir()
+    monkeypatch.setattr(catalog, "_runtime", lambda *args: {**ready_runtime(), "source_path": str(native_source)})
+    monkeypatch.setattr(catalog, "_evidence", lambda: {})
+    # The official data are prepared, so catalog must also probe the native
+    # checkout. Missing/not_git cases use the real git identity implementation.
+    monkeypatch.setattr(source_replay, "source_identity", lambda *args: {"episodes": [{"key": "demo_0"}]})
+    if source_failure == "timeout":
+        def timed_out(source_path):
+            raise subprocess.TimeoutExpired(["git", "-C", source_path, "rev-parse", "HEAD"], 30)
+        monkeypatch.setattr(libero, "source_identity", timed_out)
+    result = catalog.get_catalog()
+    unavailable = [item for item in result["items"] if item["benchmark_id"] == "libero"]
+    assert unavailable
+    assert all(not item["available"] and str(native_source) in item["reason"] for item in unavailable)
+    working = result["items"][0]
+    monkeypatch.setattr(catalog, "_evidence", lambda: {working["id"]: {
+        "status": "passed", "identity_sha256": working["identity_sha256"], "accepted_episodes": 1}})
+    assert catalog.get_catalog()["items"][0]["available"]

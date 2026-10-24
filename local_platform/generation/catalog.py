@@ -124,7 +124,7 @@ def get_catalog(config=None, refresh=False):
         try:
             from local_platform.runners.robotwin import source_identity
             runtime["robotwin"]["asset_identity"] = source_identity(runtime["robotwin"]["source_path"])["assets"]
-        except (ValueError, RuntimeError, OSError) as exc:
+        except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
             runtime["robotwin"].update(available=False, reason=str(exc))
     evidence = _evidence()
     identities = {}
@@ -157,7 +157,7 @@ def get_catalog(config=None, refresh=False):
                 if recipe["benchmark_id"] == "libero" and runtime[runtime_key]["available"]:
                     from local_platform.runners.libero import source_identity as libero_identity
                     execution["libero_source_identity"] = libero_identity(execution["source_path"])
-            except (ValueError, OSError, KeyError, RuntimeError) as exc:
+            except (ValueError, OSError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
                 source_reason = str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
