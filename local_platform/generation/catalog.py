@@ -185,6 +185,12 @@ def get_catalog(config=None, refresh=False):
                     execution["libero_source_identity"] = libero_identity(execution["source_path"])
             except (ValueError, OSError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
                 source_reason = str(exc)
+        if recipe["provider"] == "maniskill_so100_motionplanning":
+            try:
+                from .native_so100.assets import asset_identity
+                execution["so100_native_assets"] = asset_identity(execution["maniskill_package_asset_root"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "SO100 原生专家资产不可用：" + str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
         validated = (validation.get("status") == "passed" and validation.get("identity_sha256") == fingerprint
@@ -223,6 +229,11 @@ def get_catalog(config=None, refresh=False):
              "method": "SCRIPT_PLANNER", "provider": "maniskill_motionplanning", "release": "1.0.0",
              "robot_id": task_map[task]["default_robot"], "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state",
              "description": "固定 Panda 原生规划器；采集真实 RGB、状态与每个控制周期的实际关节命令。"}, "maniskill")
+    add({"id": "maniskill.PickCubeSO100-v1.script.v1", "name": "PickCubeSO100-v1 · 原生运动规划",
+         "benchmark_id": "maniskill", "task_id": "PickCubeSO100-v1", "backend_id": "sapien",
+         "method": "SCRIPT_PLANNER", "provider": "maniskill_so100_motionplanning", "release": "1.0.0",
+         "robot_id": "so100", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state",
+         "description": "固定 SO100 官方专家；六维绝对关节角命令、原生成功判定与真实 RGB/T+1 状态。"}, "maniskill_replay")
     for task in manifest("robotwin")["tasks"]:
         for variant in ("clean", "randomized"):
             add({"id": f"robotwin.{task['id']}.{variant}.script.v1", "name": f"{task['name']} · {variant}",
