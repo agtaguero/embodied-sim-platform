@@ -64,7 +64,9 @@ def run_episode(engine, kin, targets, q, settings, *, deadline=None, max_steps=1
     count = len(commands)
     if not count:
         raise ValueError("Candidate has no transitions")
-    arrays = {("obs__" if name.startswith("joint_") else "state__") + name: value.astype(np.float32)
+    # Retain native precision: rounding a submitted drive can change subsequent
+    # contact dynamics, and a rounded state is no longer the measured value.
+    arrays = {("obs__" if name.startswith("joint_") else "state__") + name: value
               for name, value in measured.items()}
     if images:
         arrays["obs__rgb_overview"] = np.stack(images)
@@ -73,8 +75,8 @@ def run_episode(engine, kin, targets, q, settings, *, deadline=None, max_steps=1
                      and arrays["obs__rgb_overview"].std() > 1)
     result["rgb_valid"] = rgb_valid
     result["accepted"] = bool(result["accepted"] and rgb_valid)
-    arrays["command__joint_position_target_rad"] = np.stack(commands).astype(np.float32)
-    arrays["command__ee_target_world_m"] = np.stack(submitted_targets).astype(np.float32)
+    arrays["command__joint_position_target_rad"] = np.stack(commands)
+    arrays["command__ee_target_world_m"] = np.stack(submitted_targets)
     arrays["rewards"] = -np.linalg.norm(measured["cube_position_m"][1:, :2] - np.asarray(settings["goal_position_m"])[:2], axis=1).astype(np.float32)
     arrays["terminated"] = np.zeros(count, dtype=bool)
     arrays["truncated"] = np.zeros(count, dtype=bool)

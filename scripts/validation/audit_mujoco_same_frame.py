@@ -23,11 +23,18 @@ def audit(report_path):
     from local_platform.generation.dataset import iter_episodes, read_episode, read_manifest
 
     report = json.loads(report_path.read_text())
+    assert report.get('status') == 'passed', 'Audit requires a successful native validation report'
     directory = Path(report['data_directory'])
     dataset = directory / 'datasets' / report['dataset_id']
     manifest = read_manifest(dataset)
+    assert manifest['status'] == 'READY' and manifest['episodes'], 'Audit requires a nonempty READY dataset'
     spec = json.loads((directory / 'generation/outputs' / report['generation_id'] / 'spec.json').read_text())
     assert manifest['sha256'] == report['dataset_sha256']
+    assert len(manifest['episodes']) == report['accepted_episodes'] == spec['request']['target_episodes']
+    assert report['plan_sha256'] == spec['sha256']
+    assert report['identity_sha256'] == spec['recipe']['identity_sha256']
+    assert report['worker_code_sha256'] == spec['worker_code_sha256']
+    assert report['execution']['code_sha256'] == spec['execution']['code_sha256']
     provider = spec['recipe']['provider']
     assert provider in {'portable_mujoco', 'maniskill_native_port_mujoco'}
     portable = provider == 'portable_mujoco'
@@ -59,8 +66,8 @@ def audit(report_path):
             q_key, v_key = 'obs__joint_position_rad', 'obs__joint_velocity_rad_s'
             tcp_key, rgb_key = 'state__tcp_position_m', 'obs__rgb_overview'
             drives = arrays['command__joint_position_target_rad']
-            replay_tolerance = 1e-4  # Recorded portable commands were serialized to float32.
-            fk_tolerance = 2e-7
+            assert drives.dtype == np.float64 and arrays[q_key].dtype == np.float64
+            replay_tolerance = fk_tolerance = 1e-10
         else:
             from local_platform.generation.native_ports.task import model_xml
             execution = spec['execution']
@@ -134,7 +141,8 @@ def audit(report_path):
         episodes.append({'episode_sha256': metadata['sha256'], 'steps': steps, 'physics_steps': steps*substeps,
                          'rgb_frames': len(rgb), 'maximum_errors': maxima, 'native_predicate': 'passed',
                          'renderer': provenance['render_device']})
-    return {'status': 'passed', 'report_sha256': hashlib.sha256(report_path.read_bytes()).hexdigest(),
+    return {'status': 'passed', 'audit_code_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            'report_sha256': hashlib.sha256(report_path.read_bytes()).hexdigest(),
             'dataset_sha256': manifest['sha256'], 'recipe_sha256': report['identity_sha256'],
             'provider_sha256': report['execution']['code_sha256'], 'worker_sha256': report['worker_code_sha256'],
             'accepted_episodes': len(episodes), 'commands': sum(item['steps'] for item in episodes),
@@ -142,7 +150,7 @@ def audit(report_path):
             'rgb_frames': sum(item['rgb_frames'] for item in episodes), 'episodes': episodes,
             'method': 'Independent measured-joint FK and direct mj_step command replay with post-step mj_forward; no engine frame/state methods or renderer',
             'limitations': ['Model specification and installed MuJoCo are shared with the generator.',
-                            'Portable command serialization is float32; replay bound is 1e-4, separate same-frame FK bound is 2e-7 m.',
+                            'Both MuJoCo bindings retain native float64 commands/states; independent FK and command replay use a 1e-10 bound.',
                             'RGB pixels are read back and checked, not independently rerendered.']}
 
 

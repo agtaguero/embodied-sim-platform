@@ -159,3 +159,55 @@ def test_mujoco_records_post_step_fk_object_pose_and_rgb_without_advancing_time(
             assert engine.data.time == timestamp and engine.steps == steps == index * 12
     finally:
         engine.close()
+
+
+def test_episode_storage_preserves_actual_submitted_commands_and_measured_precision(monkeypatch):
+    """Small command rounding can change contact dynamics during replay."""
+    pytest.importorskip('mujoco')
+    from local_platform.generation.portable.engines import MujocoEngine
+    settings = scene(59)
+    kin = Kinematics(settings)
+    start, targets = script_targets(settings)
+    q = kin.solve(start, HOME, iterations=250)
+    engine = MujocoEngine(settings, q, rgb=False)
+    measured, submitted = [engine.state()], []
+    step = engine.step
+
+    def record_step(actual_command):
+        submitted.append(actual_command.copy())
+        step(actual_command)
+        measured.append(engine.state())
+
+    monkeypatch.setattr(engine, 'step', record_step)
+    monkeypatch.setattr(engine, 'image', lambda: np.arange(120*160*3, dtype=np.uint8).reshape(120, 160, 3))
+    try:
+        arrays, _ = run_episode(engine, kin, targets, q, settings, max_steps=8)
+        expected = np.stack(submitted)
+        assert expected.dtype == arrays['command__joint_position_target_rad'].dtype
+        np.testing.assert_array_equal(arrays['command__joint_position_target_rad'], expected)
+        np.testing.assert_array_equal(arrays['command__ee_target_world_m'], targets[:8])
+        for name in measured[0]:
+            expected = np.stack([state[name] for state in measured])
+            key = ('obs__' if name.startswith('joint_') else 'state__')+name
+            assert arrays[key].dtype == expected.dtype
+            np.testing.assert_array_equal(arrays[key], expected)
+    finally:
+        engine.close()
+
+
+@pytest.mark.parametrize('failed_report', [True, False])
+def test_same_frame_audit_cannot_pass_failed_report_or_empty_ready_dataset(tmp_path, failed_report):
+    import json
+    from scripts.validation.audit_mujoco_same_frame import audit
+    from local_platform.generation.dataset import DATASET_SCHEMA, digest
+    directory = tmp_path / 'datasets' / 'empty'
+    directory.mkdir(parents=True)
+    manifest = {'schema_version': DATASET_SCHEMA, 'status': 'READY', 'accepted_episodes': 0, 'episodes': []}
+    manifest['sha256'] = digest(manifest)
+    (directory/'manifest.json').write_text(json.dumps(manifest))
+    report = tmp_path/'report.json'
+    report.write_text(json.dumps({'status': 'failed' if failed_report else 'passed',
+                                  'data_directory': str(tmp_path), 'dataset_id': 'empty'}))
+    message = 'successful native validation' if failed_report else 'nonempty READY'
+    with pytest.raises(AssertionError, match=message):
+        audit(report)
