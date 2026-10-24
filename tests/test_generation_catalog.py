@@ -122,3 +122,70 @@ def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path,
     monkeypatch.setattr(catalog, "_evidence", lambda: {working["id"]: {
         "status": "passed", "identity_sha256": working["identity_sha256"], "accepted_episodes": 1}})
     assert catalog.get_catalog()["items"][0]["available"]
+
+
+def prepared_libero_sources(monkeypatch):
+    from local_platform.generation import source_replay, libero_suite_sources, libero_software_renderer
+    monkeypatch.setattr(catalog, "_runtime", ready_runtime)
+    monkeypatch.setattr(catalog, "_evidence", lambda: {})
+    monkeypatch.setattr(source_replay, "source_identity", lambda *args: {"episodes": [{"key": "demo_0"}]})
+    monkeypatch.setattr(libero_suite_sources, "source_identity", lambda *args: {"episodes": [{"key": "demo_0"}]})
+    monkeypatch.setattr(libero_software_renderer, "identity", lambda: {"required_renderer": "llvmpipe"})
+
+
+def test_libero_native_assets_are_read_once_per_catalog_request(monkeypatch):
+    from local_platform.runners import libero
+    prepared_libero_sources(monkeypatch)
+    calls = []
+    def current_identity(path):
+        calls.append(path)
+        return {"revision": "fixed", "assets": {"sha256": "current-" + str(len(calls))}}
+    monkeypatch.setattr(libero, "source_identity", current_identity)
+    first = [r for r in catalog.get_catalog()["items"] if r["benchmark_id"] == "libero"]
+    assert len(first) == 6 and calls == ["/fixed/source"]
+    assert all(r["execution"]["libero_source_identity"]["assets"]["sha256"] == "current-1" for r in first)
+    first[0]["execution"]["libero_source_identity"]["assets"]["sha256"] = "caller mutation"
+    assert first[1]["execution"]["libero_source_identity"]["assets"]["sha256"] == "current-1"
+    second = [r for r in catalog.get_catalog(refresh=True)["items"] if r["benchmark_id"] == "libero"]
+    assert calls == ["/fixed/source", "/fixed/source"]
+    assert all(r["execution"]["libero_source_identity"]["assets"]["sha256"] == "current-2" for r in second)
+    assert first[1]["identity_sha256"] != second[1]["identity_sha256"]
+
+
+def test_libero_request_identity_distinguishes_paths_and_runtime_bindings(monkeypatch):
+    from local_platform.runners import libero
+    calls = []
+    def current_identity(path):
+        calls.append(path)
+        return {"source_path": path, "read": len(calls)}
+    monkeypatch.setattr(libero, "source_identity", current_identity)
+    cache = {}
+    first = catalog._libero_identity_for_request(cache, "/source/a", ready_runtime())
+    assert catalog._libero_identity_for_request(cache, "/source/a", deepcopy(ready_runtime())) == first
+    other_path = catalog._libero_identity_for_request(cache, "/source/b", ready_runtime())
+    changed_runtime = {**ready_runtime(), "python": "/other/python"}
+    other_runtime = catalog._libero_identity_for_request(cache, "/source/a", changed_runtime)
+    assert [first["read"], other_path["read"], other_runtime["read"]] == [1, 2, 3]
+    assert calls == ["/source/a", "/source/b", "/source/a"]
+
+
+def test_failed_libero_request_blocks_all_tasks_and_recovers_next_request(monkeypatch):
+    from local_platform.runners import libero
+    prepared_libero_sources(monkeypatch)
+    calls = []
+    def failing_once(path):
+        calls.append(path)
+        if len(calls) == 1:
+            raise ValueError("native asset changed")
+        return {"assets": {"sha256": "repaired"}}
+    monkeypatch.setattr(libero, "source_identity", failing_once)
+    first = catalog.get_catalog()["items"]
+    blocked = [r for r in first if r["benchmark_id"] == "libero"]
+    assert len(blocked) == 6 and calls == ["/fixed/source"]
+    assert all(not r["available"] and r["reason"] == "native asset changed" for r in blocked)
+    assert any(r["benchmark_id"] != "libero" for r in first)
+    repaired = [r for r in catalog.get_catalog()["items"] if r["benchmark_id"] == "libero"]
+    assert calls == ["/fixed/source", "/fixed/source"]
+    assert all(r["execution"]["libero_source_identity"]["assets"]["sha256"] == "repaired" for r in repaired)
+    # A repaired dependency still requires separate matching execution evidence.
+    assert all(not r["available"] and r["reason"] != "native asset changed" for r in repaired)

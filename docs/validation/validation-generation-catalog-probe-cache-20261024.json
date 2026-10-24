@@ -1,0 +1,47 @@
+{
+  "schema_version": "generation-catalog-request-memo-validation.v1",
+  "base_commit": "ebf8bd2",
+  "change": "Memoize the current LIBERO native source/asset identity by source path and complete runtime binding within one get_catalog call only. Each new request revalidates; failures block all same-binding recipes in that request; returned nested identities are copied.",
+  "scope": {
+    "provider_or_worker_changes": false,
+    "cross_request_cache": false,
+    "gate_changes": false,
+    "gpu_or_native_simulation": false
+  },
+  "tests": {
+    "targeted": "15 passed",
+    "independent_peer_review": "capture agent read-only review and three added regression tests passed",
+    "full_regression": "1055 passed, no skips, 85.20 seconds; two existing dependency/source deprecation warnings",
+    "command": "PYTHONPATH=/tmp/sim-platform-generation-catalog-probe-cache /home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q -rs",
+    "frontend": "No frontend source changes; build not required for this catalog-only fix."
+  },
+  "identity_and_performance": {
+    "status": "passed",
+    "full_catalog_equal": true,
+    "recipes_unchanged": 138,
+    "provider_identities_unchanged": 16,
+    "available": 88,
+    "libero_native_reads_before": 6,
+    "libero_native_reads_after": 1,
+    "libero_read_seconds_before": 1.3278918829746544,
+    "libero_read_seconds_after": 0.22271366300992668,
+    "cold_catalog_seconds_before": 36.72769942693412,
+    "cold_catalog_seconds_after": 36.57888358202763,
+    "notes": [
+      "Only same-request duplicate native identity reads removed; cold end-to-end latency still requires separate profiling.",
+      "Worker and provider files unchanged; no prior execution evidence rewritten."
+    ],
+    "snapshots": {
+      "before-ebf8bd2.json": "a333d305f43139f9608a94d9ee46522c8042a4caeb8bbea7a647dbe8d919c119",
+      "after-request-memo.json": "602bc4101dc610e2dbb2608ae1137b32efb8d86667afb72260460580061dafc4"
+    }
+  },
+  "raw_evidence": {
+    "directory": "/home/byd/Projects/sim-platform/.local-data/validation/catalog-probe-cache-20261024",
+    "comparison_sha256": "1e98f4b8f428294bfe7661b1b3595a524d36c86f1595da67f7449838188670f1"
+  },
+  "limitations": [
+    "The change removes repeated native LIBERO hashing in the same request; it does not fix the measured approximately 36-second cold catalog latency.",
+    "Cross-request source, asset and runtime caching remains separate work requiring complete invalidation and concurrency guards."
+  ]
+}

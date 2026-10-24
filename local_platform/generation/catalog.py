@@ -7,6 +7,7 @@ evidence matching its implementation and runtime is required for admission.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 import functools
 import hashlib
 import json
@@ -105,6 +106,26 @@ def _evidence():
         return {}
 
 
+def _libero_identity_for_request(cache, source_path, runtime_binding):
+    """Reuse one current native read per binding, only within this request.
+
+    The source reader hashes three shared asset trees. Repeating that for every
+    task does not add an independent admission check. Failures also stay blocked
+    for the remainder of this request; the next request always reads again.
+    """
+    from local_platform.runners.libero import source_identity
+    key = (str(source_path), canonical_hash(runtime_binding))
+    if key not in cache:
+        try:
+            cache[key] = (source_identity(source_path), None)
+        except (ValueError, OSError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+            cache[key] = (None, exc)
+    identity, error = cache[key]
+    if error is not None:
+        raise error
+    return deepcopy(identity)
+
+
 def get_catalog(config=None, refresh=False):
     from .portable.task import task_identity
     from .source_replay import definitions as source_definitions, source_identity as replay_source_identity
@@ -132,6 +153,7 @@ def get_catalog(config=None, refresh=False):
             runtime["robotwin"].update(available=False, reason=str(exc))
     evidence = _evidence()
     identities = {}
+    libero_native_identities = {}
     items = []
 
     def add(recipe, runtime_key):
@@ -181,8 +203,8 @@ def get_catalog(config=None, refresh=False):
                     execution["source_robot_assets"] = robot_asset_identity(execution["official_source"]["source"],
                         execution["asset_root"], execution["maniskill_package_asset_root"])
                 if recipe["benchmark_id"] == "libero" and runtime[runtime_key]["available"]:
-                    from local_platform.runners.libero import source_identity as libero_identity
-                    execution["libero_source_identity"] = libero_identity(execution["source_path"])
+                    execution["libero_source_identity"] = _libero_identity_for_request(
+                        libero_native_identities, execution["source_path"], runtime[runtime_key])
             except (ValueError, OSError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
                 source_reason = str(exc)
         if recipe["provider"] == "maniskill_so100_motionplanning":
