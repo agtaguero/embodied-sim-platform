@@ -45,16 +45,19 @@
 未用模拟节点的测试结果替代实机产量。证据见
 [批量协调器验收](validation/validation-generation-campaigns-20261024.json)。
 
-截至主线 `b80297b`，以下独立单元已完成本地合入及合后复核，未推送远程：
+截至主线 `e14497a`，以下独立单元已完成本地合入及合后复核，未推送远程：
 
 | 单元 | 已完成证据 | 仍未覆盖 |
 |---|---|---|
 | 有界批量协调 | `0dd5812`；恢复、幂等追踪、取消、源家族跨节点划分检查 | 额外 GPU/节点实机吞吐与生产数量目标 |
 | 数据导出与生命周期 | `a83602e`；原生无损 HDF5、受约束 robomimic 导出、保留预览、pin、引用保护和确认删除 | 未实际训练模型；不自动批量删除数据 |
 | 原生人工采集 | `23d7aa5` 至 `95d6ca7`；Portable MuJoCo 键鼠/手柄入口、外部设备协议；真实浏览器键盘控制及释放/取消验收 | ManiSkill/RoboTwin 原生任务采集、物理 VR/真机实连 |
-| ManiSkill 12 个规划器 | `b8435fd` 至 `361d2c5`；修复绘图兼容性；正式批量 240 条成功/303 候选，36,670 控制周期、48,842 RGB 帧 | 新 provider 登记身份迁移后的当前门禁需另行复验 |
+| ManiSkill 12 个规划器 | `b8435fd` 至 `361d2c5`；修复绘图兼容性；正式批量 240 条成功/303 候选，36,670 控制周期、48,842 RGB 帧；`f497ce0` 完成当前登记身份的每项 2 条复验 | 每项更大生产规模另按数量目标验收 |
 | Provider 登记 | `f0e89c0`；固定 schema、限定模块、分层身份；834 项完整回归、主线 72 项复核；新身份 MuJoCo 1/1 | 登记本身不替代各 provider 的当前轨迹证据 |
 | ManiSkill 原生示范扩增 | `2aa5b7d`、`b80297b`；PushCube/PickCube 各 20/20、共 2,886 控制周期；源家族/划分/变换审计通过；853 项完整回归、主线 83 项复核 | 仅同任务 Panda 的 XY 平移；旋转、其他任务和跨引擎重定向尚未完成 |
+| 当前登记身份门禁 | `f497ce0`；12 项 ManiSkill 与 4 项 Portable 各 2 条，共 32 成功/39 候选、4,632 控制周期、5,929 RGB 帧 | 后续控制实现变化必须使用新身份重新验收 |
+| 原版任务 MuJoCo 适配 | `ada2b55`；原版 Panda/PushCube 资产、惯性、控制和成功语义；20/20、3,789 控制周期、3,809 RGB 帧；861 项回归和主线 79 项复核 | 任务适配而非官方跨引擎成绩；其他任务、Isaac Sim、RoboTwin 分别验收 |
+| 固定官方示范重放 | `79d6e0a`、`e14497a`；PokeCube、RollBall、两个 LIBERO 任务各 20 条，共 80 条和 4,657 步逐值核对的原始动作；886 项完整回归、主线 96 项复核、前端构建 | 有限来源的一次初态恢复与原命令重放；不等于新场景扩增，其他任务仍待接入 |
 
 详细证据与使用方法：
 
@@ -62,15 +65,27 @@
 - [ManiSkill 批量轨迹](validation/validation-generation-native-expansion-batches.json)。
 - [Provider 登记验收](validation/validation-generation-provider-registry.json)。
 - [原生示范扩增](native-demonstration-augmentation.md)、[40 条正式验收](validation/validation-native-augmentation-20261024.json)。
+- [当前登记身份复验](validation/validation-generation-registry-pipelines.json)。
+- [原版任务引擎适配](native-task-engine-ports.md)、[MuJoCo 20 条验收](validation/validation-generation-native-port-mujoco.json)。
+- [官方示范重放](generation-source-replay.md)、[80 条源回放验收](validation/validation-generation-source-replay-20261024.json)、[源探测异常修复](validation/validation-generation-catalog-source-errors-20261024.json)。
+
+本地主服务已升级到 `e14497a`：123 项登记配方中 23 项当前可用，包括四项官方回放。
+升级前后 42 条运行、5 个生成作业、5 个数据集和 2 个训练记录的 ID 均保持一致。
+记录位于 `.local-data/validation/generation-expansion-20261024/live-source-upgrade-v1/`。
+源回放分支已完成清理；其他在途功能继续保留独立工作区。
 
 ## 在途与剩余范围
 
-- 新登记身份下的 ManiSkill 12 个配方复验、Portable 两引擎及扩增复验、RoboTwin
-  100 个 clean/randomized 组合原生扫描正在推进；未更新门禁的结果不能称为当前可用。
-- 官方 ManiSkill PokeCube/RollBall 来源回放已有原生小批量成功结果，但接入分支仍在
-  验证；LIBERO 官方来源正在完整下载与校验，未经校验的下载不能安装或标记可用。
-- RoboTwin 原生示范扩增、ManiSkill 原版 Panda/PushCube 的 MuJoCo/Isaac Sim
-  任务绑定在独立分支实现；原版资产适配不能沿用简化 Portable 任务证据。
+- RoboTwin 100 个 clean/randomized 组合原生扫描已完成 7 个组合、14 条成功轨迹；
+  因独占 GPU 交接暂停在配方边界。尚未汇入新门禁的结果不能称为当前开放。
+- RoboTwin stack_blocks_two 原生示范扩增已通过小批与完整物理子步审计；轨迹终止
+  说明修正后重新按最终身份验收。旧批次取消前的 14 条完整原始轨迹保留，未冒称
+  已发布的 PARTIAL 数据集或最终 20 条通过。
+- Isaac Sim 原版 Panda/PushCube 适配已进入真实 PhysX/RTX 验证。检查中修正了
+  Portable Isaac USD 角度驱动增益单位；涉及的配方须全部重新生成当前身份证据，
+  不沿用旧门禁。尚未合入主线。
+- 人工示范采集仍需扩展到 ManiSkill/RoboTwin 原生任务，补夹爪与双臂协议、严格
+  固定控制周期和任务独立门禁；当前 Portable 证据不能替代这些原生验收。
 - RoboCasa、其余 LIBERO/Simpler/ManiSkill 任务仍需逐任务可用专家或真实示范来源、
   原生采集/扩增和正式验收。已有评测任务、依赖预检、接口测试均不算生成覆盖。
 - 物理 VR/真机、额外计算节点和生产规模目标仍待外部输入。当前可用硬件上的软件
