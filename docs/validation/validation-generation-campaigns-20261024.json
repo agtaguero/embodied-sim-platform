@@ -1,0 +1,33 @@
+{
+  "date": "2026-10-24",
+  "base_commit": "fe0b38f",
+  "scope": "Bounded, restartable generation campaigns through the normal node APIs",
+  "verification": {
+    "targeted_pytest": {"passed": 18, "failed": 0},
+    "full_pytest": {"passed": 744, "failed": 0, "skipped": 0, "warnings": 2},
+    "full_pytest_seconds": 48.52,
+    "live_read_only_preflight": "passed for portable.mujoco.script on 127.0.0.1:8080",
+    "live_jobs_submitted": 0,
+    "git_diff_check": "passed"
+  },
+  "covered": [
+    "One active campaign job per node and parallel submission across two protocol fixtures",
+    "Persisted idempotency keys and recovery after a lost submission response",
+    "Manifest verification, dataset split family checks and transient read recovery",
+    "Runtime or permission failures retain ownership of active and uncertain jobs",
+    "Cancellation never creates an uncertain job, and persists across restart",
+    "Explicit byte, candidate, seed, configuration and coordinator time limits"
+  ],
+  "environment": {
+    "python": "/home/byd/Projects/sim-platform/.venv/bin/python",
+    "worktree": "/tmp/sim-platform-generation-integration",
+    "existing_environment_and_runtime_links": "read-only references; no dependency or model modifications",
+    "initial_environment_failure": "Existing model tests needed worktree .venv and runtime/fixture paths; the complete rerun passed after scoped links were added"
+  },
+  "evidence_directory": ".local-data/validation/generation-expansion-20261024/campaign",
+  "not_claimed": [
+    "Real multi-GPU or multi-host throughput and rendering-device isolation",
+    "Automatic provisioning, authentication, data transfer or failed-batch retries",
+    "Native production success from protocol fixtures or read-only preflight"
+  ]
+}
