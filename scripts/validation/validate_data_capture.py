@@ -23,9 +23,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-    if args.data_dir.exists():
-        raise ValueError("Validation requires a new isolated data directory")
+    if args.data_dir.exists() or args.report.exists():
+        raise ValueError("Validation requires new isolated data and report paths")
     args.data_dir.mkdir(parents=True)
     class ValidationManager:
         directory = args.data_dir
@@ -43,19 +44,20 @@ def main():
     app = FastAPI()
     mount_capture_api(app, capture)
     report = {"validation_kind": "automated_external_input_native_capture", "created_at": now(),
-              "capture_code_sha256": code_identity(), "hardware_validated": [],
+              "capture_code_sha256": code_identity(), "hardware_validated": [], "seed": args.seed,
+              "passed": False, "accepted_episodes": 0,
               "limitations": ["Keyboard, gamepad and VR hardware are not exercised by this automated protocol test."]}
     try:
         with TestClient(app) as client:
             choices = capture.options()["items"]
             recipe = next(item for item in choices if item["available"] and item["capture_backend"] == "portable")
             report["identity_sha256"] = next(item for item in admitted_catalog()["items"] if item["id"] == recipe["id"])["identity_sha256"]
-            response = client.post("/api/capture-sessions", json={"recipe_id": recipe["id"], "device": "external", "seed": 42})
+            response = client.post("/api/capture-sessions", json={"recipe_id": recipe["id"], "device": "external", "seed": args.seed})
             assert response.status_code == 201, response.text
             session = response.json()
             headers = {"X-Capture-Token": session["token"]}
             route = "/api/capture-sessions/" + session["id"]
-            start, targets = script_targets(scene(42))
+            start, targets = script_targets(scene(args.seed))
             previous = start
             for index, target in enumerate(targets):
                 packet = {"protocol": "local-capture-input.v1", "sequence": index + 1, "deadman": True,
@@ -93,6 +95,9 @@ def main():
             assert response.json()["status"] == "cancelled"
             assert not manager.compute_lock.locked()
             report.update(cancellation_releases_compute=True, passed=True, accepted_episodes=1)
+    except BaseException as exc:
+        report.update(error_type=type(exc).__name__, error=str(exc)[:2000])
+        raise
     finally:
         capture.close()
         atomic_json(args.report, report)

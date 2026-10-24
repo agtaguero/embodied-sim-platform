@@ -50,6 +50,23 @@ def audit(directory):
                 assert arrays['command__'+key].shape==(t,15,38)
             order=profile['joint_order']
             commands=arrays['command__joint_drive_position']
+            limits=np.asarray(profile['drive_target_limits'])
+            assert limits.shape==(38,2)
+            assert np.all(commands>=limits[None,None,:,0]-1e-5)
+            assert np.all(commands<=limits[None,None,:,1]+1e-5)
+            # Recompute finger requests from stored normalized commands and the
+            # original native drive mapping. Negative targets are legitimate;
+            # measured qpos is deliberately not substituted for drive requests.
+            normalized=arrays['command__gripper_normalized']
+            assert normalized.shape==(t,15,2)
+            for side_index,side in enumerate(('left','right')):
+                mapping=profile['gripper_mapping'][side]
+                low,high=mapping['range']
+                finger=low+normalized[:,:,side_index]*(high-low)
+                for mimic in mapping['mimic']:
+                    index=order.index('entity0:'+mimic['joint'])
+                    expected=finger*mimic['multiplier']+mimic['offset']
+                    np.testing.assert_allclose(commands[:,:,index],expected,atol=1e-6,rtol=0)
             previous=arrays['state__drive_position'][:-1]
             for i,arm in enumerate(arrays['command__device_arm']):
                 assert arm in (1,2)
@@ -61,6 +78,7 @@ def audit(directory):
             np.testing.assert_allclose(arrays['state__drive_position'][1:],commands[:,-1],atol=1e-6,rtol=0)
         result.append({'episode_sha256':metadata['sha256'],'transitions':t,'rgb_cameras':cameras,
                        'reset_count':1,'source_family_id':metadata['source_family_id'],'passed':True})
+    assert result and len(result)==manifest['accepted_episodes']
     return {'passed':True,'dataset_id':manifest['id'],'dataset_sha256':manifest['sha256'],'episodes':result,
             'scope':'stored native capture command/timing/lineage audit; native success is recorded runtime evidence, not recomputed physics',
             'hardware_validated':[]}

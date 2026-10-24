@@ -197,3 +197,38 @@ def test_robotwin_gripper_drive_domain_differs_from_physical_qpos_limits():
     np.testing.assert_allclose(result[5],[-.035,.02])
     assert np.all(physical[2:,0]==0)  # Physical stops were not relaxed.
     assert result[2,0] <= -.01 < physical[2,0]
+
+
+def test_robotwin_packet_precomputes_fifteen_negative_gripper_targets_and_holds_other_arm(monkeypatch):
+    from types import SimpleNamespace
+    from local_platform.generation import capture_robotwin as backend
+    from local_platform.generation.capture_input import worker_packet
+    capture = backend.RoboTwinCapture.__new__(backend.RoboTwinCapture)
+    capture.joints = ['left_arm', 'right_arm', 'left_finger', 'left_mimic', 'right_finger', 'right_mimic']
+    capture.robot = SimpleNamespace(left_gripper_scale=[-.01,.045], right_gripper_scale=[-.01,.045],
+        left_gripper=[('left_finger',1.,0.),('left_mimic',1.,0.)],
+        right_gripper=[('right_finger',1.,0.),('right_mimic',1.,0.)])
+    capture.position = np.array([.1,.2,.045,.045,.045,.045])
+    capture.targets, capture.grippers = [object(), object()], [1.,1.]
+    capture.physics_dt, capture.sapien = .004, None
+    capture.bounds = backend.drive_target_limits(np.array([[-2,2],[-2,2],*[ [0,.04765] ]*4]),capture.joints,capture.robot)
+    calls = []
+    def inverse(q, targets, mask):
+        calls.append(mask)
+        return q.copy(), 0.
+    capture.kin = SimpleNamespace(inverse=inverse, arms=[{'indices':[0]},{'indices':[1]}])
+    monkeypatch.setattr(backend,'increment_pose',lambda pose,*args:pose)
+    monkeypatch.setattr(backend,'pose_vector',lambda pose:np.array([0,0,0,1,0,0,0]))
+    raw=packet();raw.update(arm='left',gripper=-1)
+    parsed=worker_packet(raw,'local-capture-input.v2')
+    for _ in range(6):
+        before=capture.position.copy()
+        rows,targets,error=capture.plan_packet(parsed)
+        assert len(rows)==15 and error==0
+        np.testing.assert_array_equal(capture.position,before)  # Planning has no execution side effects.
+        for position,velocity,grips,_ in rows:
+            np.testing.assert_array_equal(position[[1,4,5]],before[[1,4,5]])
+            assert np.max(np.abs(velocity[[2,3]])) <= .200001
+        capture.position,capture.targets,capture.grippers=rows[-1][0],targets,rows[-1][2]
+    np.testing.assert_allclose(capture.position[2:4],[-.01,-.01],atol=1e-8)
+    assert calls==[[1,0]]*90
