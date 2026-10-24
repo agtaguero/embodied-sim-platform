@@ -1,5 +1,7 @@
 # 原生示范采集
 
+本文记录 Portable v1。原生 ManiSkill / RoboTwin 的 v2 控制语义和独立采集门禁见 [原生 benchmark 示范采集](native-data-capture.md)。
+
 采集入口位于工作台侧栏“示范采集”。当前实现独立任务
 `portable_panda_push_cube_v1` 的 MuJoCo 后端，沿用原生配方的可用性、运行身份和成功判据。
 它不是 ManiSkill / RoboTwin 的多引擎迁移，也不控制真实机器人。

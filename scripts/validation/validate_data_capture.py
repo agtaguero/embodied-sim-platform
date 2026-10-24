@@ -12,6 +12,7 @@ import numpy as np
 
 from local_platform.generation.capture import CaptureService, code_identity, mount_capture_api
 from local_platform.generation.catalog import get_catalog
+from local_platform.generation.capture_catalog import get_catalog as capture_catalog
 from local_platform.generation.dataset import atomic_json, iter_episodes
 from local_platform.generation.portable.task import CONTROL_DT, scene, script_targets
 from local_platform.generation.service import GenerationService, now
@@ -32,7 +33,12 @@ def main():
         terminate = staticmethod(Manager.terminate)
     manager = ValidationManager()
     generation = GenerationService(manager, lambda: get_catalog({}))
-    capture = CaptureService(manager, generation)
+    def admitted_catalog():
+        # Offline admission only: generation prerequisites remain enforced.
+        items = capture_catalog(generation.catalog())["items"]
+        return {"items": [dict(item, available=True) if item.get("capture_backend") == "portable"
+                          and item.get("dependencies_available") else item for item in items]}
+    capture = CaptureService(manager, generation, catalog=admitted_catalog)
     capture.start()
     app = FastAPI()
     mount_capture_api(app, capture)
@@ -42,7 +48,8 @@ def main():
     try:
         with TestClient(app) as client:
             choices = capture.options()["items"]
-            recipe = next(item for item in choices if item["available"])
+            recipe = next(item for item in choices if item["available"] and item["capture_backend"] == "portable")
+            report["identity_sha256"] = next(item for item in admitted_catalog()["items"] if item["id"] == recipe["id"])["identity_sha256"]
             response = client.post("/api/capture-sessions", json={"recipe_id": recipe["id"], "device": "external", "seed": 42})
             assert response.status_code == 201, response.text
             session = response.json()
@@ -85,7 +92,7 @@ def main():
             response = client.post("/api/capture-sessions/" + second["id"] + "/cancel", headers={"X-Capture-Token": second["token"]})
             assert response.json()["status"] == "cancelled"
             assert not manager.compute_lock.locked()
-            report.update(cancellation_releases_compute=True, passed=True)
+            report.update(cancellation_releases_compute=True, passed=True, accepted_episodes=1)
     finally:
         capture.close()
         atomic_json(args.report, report)

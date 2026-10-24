@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Read-only, independent command/timing/lineage audit of captured datasets."""
+import argparse
+from pathlib import Path
+import numpy as np
+from local_platform.generation.dataset import atomic_json, iter_episodes, read_manifest
+
+
+def matrix(q):
+    w,x,y,z=q/np.linalg.norm(q)
+    return np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
+                     [2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
+                     [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])
+
+
+def audit(directory):
+    manifest=read_manifest(directory)
+    assert manifest['quality_origin']=='native_teleoperation'
+    assert manifest['native_success_verified'] is True
+    result=[]
+    for metadata,arrays in iter_episodes(directory):
+        t=metadata['T'];profile=metadata['profile'];p=metadata['provenance']
+        assert p['input_protocol']=='local-capture-input.v2' and p['reset_count']==1
+        assert p['method']=='EXTERNAL_DEVICE_INPUT' and p['task_expert_executed'] is False
+        assert metadata['quality']['accepted'] and metadata['quality']['native_success']
+        assert metadata['source_family_id'] and metadata['split']==manifest['split']
+        assert np.all(np.diff(arrays['command__device_sequence'])>0)
+        assert all(len(value)==t+1 for key,value in arrays.items() if key.startswith(('obs__','state__')))
+        assert all(len(value)==t for key,value in arrays.items() if key.startswith('command__'))
+        cameras=[key for key in arrays if key.startswith('obs__rgb_')]
+        assert cameras and all(arrays[key].dtype==np.uint8 and arrays[key].std()>1 for key in cameras)
+        dt=1/profile['control_frequency_hz']
+        np.testing.assert_allclose(np.diff(arrays['sim_time_ns']),dt*1e9,atol=2,rtol=0)
+        velocity=arrays['command__device_velocity_world_m_s']
+        angular=arrays['command__device_angular_velocity_world_rad_s']
+        assert np.max(np.abs(velocity))<=.100001 and np.max(np.linalg.norm(velocity,axis=1))<=.150001
+        assert np.max(np.abs(angular))<=.500001 and np.max(np.linalg.norm(angular,axis=1))<=.750001
+        if profile['benchmark_id']=='maniskill':
+            assert np.all(arrays['command__device_arm']==0) and np.all(angular==0)
+            roots=arrays['state__controller_root_pose_world_wxyz'][:-1,3:]
+            transformed=np.stack([matrix(q).T@v for q,v in zip(roots,velocity)])
+            expected=np.c_[transformed*dt/.1,arrays['command__device_gripper_normalized']]
+            np.testing.assert_allclose(arrays['command__environment_action'],expected,atol=2e-6,rtol=0)
+            assert arrays['command__arm_joint_position_target'].shape==(t,7)
+        else:
+            assert profile['benchmark_id']=='robotwin'
+            mask=arrays['command__valid_substeps']
+            assert mask.shape==(t,15) and mask.all()
+            for key in ('joint_drive_position','joint_drive_velocity','feedforward_force'):
+                assert arrays['command__'+key].shape==(t,15,38)
+            order=profile['joint_order']
+            commands=arrays['command__joint_drive_position']
+            previous=arrays['state__drive_position'][:-1]
+            for i,arm in enumerate(arrays['command__device_arm']):
+                assert arm in (1,2)
+                prefix='entity0:fl_joint' if arm==1 else 'entity0:fr_joint'
+                selected=[j for j,name in enumerate(order) if name.startswith(prefix)]
+                inactive=np.array([j for j in range(38) if j not in selected])
+                np.testing.assert_allclose(commands[i][:,inactive],np.broadcast_to(previous[i,inactive],(15,len(inactive))),atol=1e-6,rtol=0)
+            assert np.max(arrays['command__ik_residual'])<=2.01e-5
+            np.testing.assert_allclose(arrays['state__drive_position'][1:],commands[:,-1],atol=1e-6,rtol=0)
+        result.append({'episode_sha256':metadata['sha256'],'transitions':t,'rgb_cameras':cameras,
+                       'reset_count':1,'source_family_id':metadata['source_family_id'],'passed':True})
+    return {'passed':True,'dataset_id':manifest['id'],'dataset_sha256':manifest['sha256'],'episodes':result,
+            'scope':'stored native capture command/timing/lineage audit; native success is recorded runtime evidence, not recomputed physics',
+            'hardware_validated':[]}
+
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--dataset',required=True,type=Path);parser.add_argument('--report',required=True,type=Path)
+    args=parser.parse_args()
+    if args.report.exists():raise ValueError('Audit report already exists')
+    result=audit(args.dataset);atomic_json(args.report,result);print(result)
+if __name__=='__main__':main()

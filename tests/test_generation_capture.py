@@ -168,7 +168,7 @@ def setup(tmp_path, monkeypatch):
     recipes = [recipe()]
     manager = FakeManager()
     generation = GenerationService(manager, lambda: {"items": copy.deepcopy(recipes)})
-    service = CaptureService(manager, generation)
+    service = CaptureService(manager, generation, catalog=lambda: {"items": copy.deepcopy(recipes)})
     # The transport/process tests replace only native simulation with a clearly
     # marked fake. Production worker, command parser, lifecycle and writer run.
     worker = tmp_path / "fake_capture.py"

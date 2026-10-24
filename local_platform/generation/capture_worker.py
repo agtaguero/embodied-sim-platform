@@ -19,21 +19,17 @@ import time
 
 import numpy as np
 
-from .capture_models import CaptureInput
+from .capture_input import worker_packet, CaptureLimit
 from .dataset import read_json, write_episode
 from .portable import profile
 from .portable.task import CONTROL_DT, HOME, ROBOT_ID, TASK_ID, Kinematics, quality, scene, script_targets, task_identity
 
 
-class CaptureLimit(RuntimeError):
-    pass
-
-
 def verify_capture_runtime(spec):
-    from .capture import code_identity
+    from .capture_catalog import code_identity
     from .worker import verify_runtime
     verify_runtime(spec)
-    if spec.get("capture_code_sha256") != code_identity():
+    if spec.get("capture_code_sha256") != code_identity(spec.get("recipe", {}).get("capture_backend", "portable")):
         raise ValueError("Capture implementation changed; create a new session")
 
 
@@ -74,7 +70,7 @@ class CaptureSession:
                 "buffer_bytes": self.bytes}
 
     def step(self, raw):
-        packet = CaptureInput.model_validate(raw)
+        packet = worker_packet(raw, "local-capture-input.v1")
         velocity = np.asarray(packet.bounded_velocity())
         value = packet.model_dump(mode="json")
         if packet.sequence == self.last_sequence and value == self.last_input:
@@ -172,7 +168,18 @@ def main():
 
     try:
         verify_capture_runtime(spec)
-        capture = CaptureSession(spec)
+        backend = spec["recipe"].get("capture_backend", "portable")
+        spec["output_dir"] = str(Path(args.output_dir).resolve())
+        if backend == "portable":
+            capture = CaptureSession(spec)
+        elif backend == "maniskill":
+            from .capture_maniskill import ManiSkillCapture
+            capture = ManiSkillCapture(spec)
+        elif backend == "robotwin":
+            from .capture_robotwin import RoboTwinCapture
+            capture = RoboTwinCapture(spec)
+        else:
+            raise ValueError("Unregistered capture backend")
         reply({"ok": True, **capture.view()})
         while True:
             if not select.select([sys.stdin], [], [], 10)[0]:

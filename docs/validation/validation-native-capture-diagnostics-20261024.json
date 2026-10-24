@@ -1,0 +1,220 @@
+{
+  "schema_version": "native-capture-diagnostics.v1",
+  "status": "work_in_progress_not_capability_evidence",
+  "base_commit": "151e61f",
+  "scope": [
+    "ManiSkill PushCube-v1 Panda",
+    "ManiSkill PickCube-v1 Panda",
+    "RoboTwin stack_blocks_two.clean Aloha",
+    "Portable MuJoCo primitive Panda"
+  ],
+  "cpu_regression": {
+    "passed": 928,
+    "skipped": 0,
+    "duration_seconds": 52.43
+  },
+  "frontend_build": "passed",
+  "browser_ui": {
+    "passed": true,
+    "browser": "headless Chromium 156",
+    "scope": "real DOM keyboard/pointer events through React/HTTP to CPU fake capture worker; not native or hardware execution",
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ui-cpu-v1"
+  },
+  "hardware_validated": [],
+  "diagnostics": [
+    {
+      "passed": false,
+      "recipe_id": "maniskill.PushCube-v1.capture.v1",
+      "identity_sha256": "299085c0cc110feb3a78ef2fd1dd7db73c8a3176696eab7b8fd81585dd43061a",
+      "capture_code_sha256": "e7e7986108a7b6a77c8bdd5a5fd7c6e6909eb6e23737bd1b218520a1f0837b6e",
+      "seed": 42,
+      "mode": "smoke",
+      "accepted_episodes": 0,
+      "error_type": "AssertionError",
+      "error": "{\"detail\":\"native_worker_exited\"}",
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-smoke-v1.json",
+      "report_sha256": "2e022f221e41fe8a85c78149f637a99b7cae43283290f301637913dca31360b2"
+    },
+    {
+      "passed": true,
+      "recipe_id": "maniskill.PushCube-v1.capture.v1",
+      "identity_sha256": "98f174e7a6cba813f6619bcb92f6dde5e7cc5b2fb538d6cdc26a61de319053b0",
+      "capture_code_sha256": "130e9650ac64f8bf87f3628d58a9ba7be29a978fdff6c96573f4afe87f29198d",
+      "seed": 42,
+      "mode": "smoke",
+      "accepted_episodes": 0,
+      "steps": 3,
+      "physics_steps": 15,
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-smoke-v2.json",
+      "report_sha256": "3b732f8a07b9c650bcdb99999f904b72b41669c3af03002f392c2b8350495515"
+    },
+    {
+      "passed": true,
+      "recipe_id": "maniskill.PickCube-v1.capture.v1",
+      "identity_sha256": "8f4050797994071108464fe7c660cb6ec3ce336d7ae26f8b02741d54a928a72d",
+      "capture_code_sha256": "130e9650ac64f8bf87f3628d58a9ba7be29a978fdff6c96573f4afe87f29198d",
+      "seed": 42,
+      "mode": "smoke",
+      "accepted_episodes": 0,
+      "steps": 3,
+      "physics_steps": 15,
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-pick-smoke-v2.json",
+      "report_sha256": "dc4cf12e4c3e9ad8729c01423579420e6546c546940fa26160360e65b38e1db4"
+    },
+    {
+      "passed": true,
+      "recipe_id": "portable.panda_push_cube.mujoco.script_planner.v1",
+      "identity_sha256": "70743101649f8d0bea2daffa21091a2ce9cc43feb95209d073cdd187418c1cab",
+      "capture_code_sha256": "eec0a5801bf535fe8e2a0ca216c76f4ebd2f17b6952f78b918f72840bf4d4149",
+      "accepted_episodes": 1,
+      "transitions": 120,
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-v2.json",
+      "report_sha256": "3b435e90f7d38a1c154f8a9be882d77c68241683ea816f8d2f6660d9f412c590",
+      "quality": {
+        "accepted": true,
+        "cube_displacement_m": 0.16438641179263364,
+        "final_cube_speed_m_s": 7.254879175363978e-05,
+        "finite": true,
+        "goal_distance_m": 0.02188893600487553,
+        "native_success": true,
+        "physics_steps": 1440,
+        "render_physics_steps": 0,
+        "rgb_frames": 121,
+        "rgb_valid": true,
+        "steps": 120,
+        "success_definition": "cube XY goal distance <= 0.035 m, moved >= 0.09 m, center height 0.025 +/- 0.025 m, speed < 0.12 m/s",
+        "task_spec_sha256": "c81e338b8503b240c565d6d353ad19ad07c67d52c9280324d4d91009b8c01b2d"
+      },
+      "dataset_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-v2/datasets/dataset-cap-f44891d463484d7db4721618cfeac587"
+    },
+    {
+      "passed": false,
+      "recipe_id": "maniskill.PushCube-v1.capture.v1",
+      "identity_sha256": "98f174e7a6cba813f6619bcb92f6dde5e7cc5b2fb538d6cdc26a61de319053b0",
+      "capture_code_sha256": "130e9650ac64f8bf87f3628d58a9ba7be29a978fdff6c96573f4afe87f29198d",
+      "seed": 42,
+      "mode": "complete",
+      "accepted_episodes": 0,
+      "error_type": "AssertionError",
+      "error": "{\"detail\":\"原生环境已终止，请结束并校验保存或取消\"}",
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-complete-v2.json",
+      "report_sha256": "015b1f0753c74ed6c074854ef211412a4e752a1fa20b21cd9c221426cd91bd86",
+      "last_observed": {
+        "steps": 205,
+        "physics_steps": 1025,
+        "native_success": true,
+        "episode_complete": true
+      }
+    },
+    {
+      "passed": true,
+      "recipe_id": "maniskill.PushCube-v1.capture.v1",
+      "identity_sha256": "98f174e7a6cba813f6619bcb92f6dde5e7cc5b2fb538d6cdc26a61de319053b0",
+      "capture_code_sha256": "130e9650ac64f8bf87f3628d58a9ba7be29a978fdff6c96573f4afe87f29198d",
+      "seed": 42,
+      "mode": "complete",
+      "accepted_episodes": 1,
+      "transitions": 205,
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-complete-v3.json",
+      "report_sha256": "a8472c6568307db64f77279b4ab34683402d088402ddc9b8c0d839bb7b1699df",
+      "quality": {
+        "accepted": true,
+        "complete_episode": true,
+        "finite": true,
+        "initial_state_success": false,
+        "native_success": true,
+        "native_success_definition": "current native evaluate()[success], not a latched historical success",
+        "physics_steps": 1025,
+        "reset_count": 1,
+        "rgb_frames_per_camera": 206,
+        "rgb_valid": true,
+        "steps": 205
+      },
+      "dataset_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-complete-v3/datasets/dataset-cap-bf789ae5dcc24b63a85b5aacc3d89442",
+      "audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-push-complete-v3-audit.json",
+        "sha256": "c8d0879b3d589f7fa91662494710a6a8c5469985b8d8a74b67a255def3eadcb2",
+        "passed": true
+      }
+    },
+    {
+      "passed": true,
+      "recipe_id": "maniskill.PickCube-v1.capture.v1",
+      "identity_sha256": "8f4050797994071108464fe7c660cb6ec3ce336d7ae26f8b02741d54a928a72d",
+      "capture_code_sha256": "130e9650ac64f8bf87f3628d58a9ba7be29a978fdff6c96573f4afe87f29198d",
+      "seed": 42,
+      "mode": "complete",
+      "accepted_episodes": 1,
+      "transitions": 330,
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-pick-complete-v3.json",
+      "report_sha256": "0184010df060cd5a521da5be5ecca0a10ada0b8495fed5066b4c06b2108c9649",
+      "quality": {
+        "accepted": true,
+        "complete_episode": true,
+        "finite": true,
+        "initial_state_success": false,
+        "native_success": true,
+        "native_success_definition": "current native evaluate()[success], not a latched historical success",
+        "physics_steps": 1650,
+        "reset_count": 1,
+        "rgb_frames_per_camera": 331,
+        "rgb_valid": true,
+        "steps": 330
+      },
+      "dataset_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-pick-complete-v3/datasets/dataset-cap-9d57f870692a4fd183b07f2c7bf74c7e",
+      "audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/ms-pick-complete-v3-audit.json",
+        "sha256": "664e77e45627a44521cc53d20f0961151d6bbb41d32a7ad6ad2635da83ab31b7",
+        "passed": true
+      }
+    },
+    {
+      "passed": true,
+      "recipe_id": "robotwin.stack_blocks_two.clean.capture.v1",
+      "identity_sha256": "3fde4f81f3bfe049bd8842cba45abab1387b4378580b378eff6282ce70d76a80",
+      "capture_code_sha256": "84c239f895106099370e093da7edca98a0978d797cfb33c944d232a25290dd37",
+      "seed": 42,
+      "mode": "smoke",
+      "accepted_episodes": 0,
+      "steps": 3,
+      "physics_steps": 45,
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/rt-smoke-v2.json",
+      "report_sha256": "0ad82000c51ed17176a9f35c857efbdc82959410700e25a0098e8cd0859a9ebd"
+    },
+    {
+      "passed": false,
+      "recipe_id": "robotwin.stack_blocks_two.clean.capture.v1",
+      "identity_sha256": "3fde4f81f3bfe049bd8842cba45abab1387b4378580b378eff6282ce70d76a80",
+      "capture_code_sha256": "84c239f895106099370e093da7edca98a0978d797cfb33c944d232a25290dd37",
+      "seed": 42,
+      "mode": "complete",
+      "accepted_episodes": 0,
+      "error_type": "AssertionError",
+      "error": "{\"detail\":\"Native capture IK exceeds joint/velocity bounds\"}",
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/rt-complete-v3.json",
+      "report_sha256": "ac9d3b9a5aad161a0bf2b55e0585f1630519e9927e883aa58ef0d6ce347a6c5c",
+      "last_observed": {
+        "steps": 115,
+        "physics_steps": 1725,
+        "native_success": false,
+        "episode_complete": false
+      }
+    }
+  ],
+  "fixed_after_diagnostics": [
+    "Worker imports no longer require FastAPI/Pydantic in isolated native runtimes.",
+    "Validator stops sending after native successful termination.",
+    "RoboTwin gripper drive targets use native scale/mimic [-0.01,0.045] m; measured qpos retains physical URDF limits."
+  ],
+  "pending": [
+    "Native validation of the corrected RoboTwin gripper target domain.",
+    "Freeze final capture identities after main rebase.",
+    "Per-task 2-episode small batch then 20-episode formal batch, independent audit, and matching capture gates.",
+    "Final integration, postmerge review and worktree cleanup."
+  ],
+  "limitations": [
+    "Diagnostics are retained with their original identities and are not formal admission gates.",
+    "No physical keyboard operator, gamepad or VR hardware success claimed.",
+    "Only the three named native bindings are implemented."
+  ]
+}

@@ -16,7 +16,8 @@ import uuid
 
 from fastapi import Header, HTTPException
 
-from .capture_models import CaptureInput, CaptureRequest, PROTOCOL
+from .capture_models import CapturePacket, CaptureRequest, PROTOCOL, parse_packet
+from .capture_catalog import get_catalog as capture_catalog, code_identity as scoped_identity, controls
 from .dataset import atomic_json, canonical, digest, publish_dataset, read_episode, read_json, source_fingerprint, write_episode
 from .portable.task import TASK_ID
 from .service import now
@@ -27,15 +28,14 @@ LEASE_SECONDS = 8
 TERMINAL = {"saved", "rejected", "cancelled", "expired", "failed", "interrupted"}
 
 
-def code_identity():
-    base = Path(__file__).parent
-    return digest({name: hashlib.sha256((base / name).read_bytes()).hexdigest()
-                   for name in ("capture.py", "capture_models.py", "capture_worker.py")})
+def code_identity(recipe=None):
+    return scoped_identity((recipe or {}).get("capture_backend", "portable"))
 
 
 class CaptureService:
-    def __init__(self, manager, generation):
+    def __init__(self, manager, generation, *, catalog=None):
         self.manager, self.generation = manager, generation
+        self.catalog = catalog or (lambda: capture_catalog(generation.catalog()))
         self.root = Path(manager.directory) / "capture"
         self.root.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
@@ -65,23 +65,21 @@ class CaptureService:
             self.thread.join(timeout=2)
 
     def options(self):
-        items = [recipe for recipe in self.generation.catalog()["items"]
-                 if recipe.get("provider") == "portable_mujoco" and recipe.get("task_id") == TASK_ID
-                 and recipe.get("method") == "SCRIPT_PLANNER"]
+        items = self.catalog()["items"]
         return {"items": [{"id": r["id"], "task_id": r["task_id"], "available": r.get("available", False),
-                           "reason": r.get("reason"), "backend_id": r["backend_id"]} for r in items],
+                           "reason": r.get("reason"), "backend_id": r["backend_id"],
+                           "capture_backend": r.get("capture_backend", "portable"),
+                           "controls": r.get("controls", controls("portable"))} for r in items],
                 "protocol": PROTOCOL, "lease_seconds": LEASE_SECONDS,
                 "devices": ["keyboard_mouse", "gamepad", "external"],
-                "external_device_status": "protocol_available_hardware_not_validated",
-                "world_frame": "right-handed Z-up, robot base origin, metres",
-                "velocity_limits_m_s": {"per_axis": .1, "norm": .15}, "control_dt_seconds": .05}
+                "external_device_status": "protocol_available_hardware_not_validated"}
 
     def _recipe(self, identifier):
-        recipe = next((r for r in self.generation.catalog()["items"] if r["id"] == identifier), None)
-        if not recipe or recipe.get("provider") != "portable_mujoco" or recipe.get("task_id") != TASK_ID or recipe.get("method") != "SCRIPT_PLANNER":
-            raise HTTPException(422, "采集目前仅支持独立 Portable Panda 的 MuJoCo 配方")
+        recipe = next((r for r in self.catalog()["items"] if r["id"] == identifier), None)
+        if not recipe:
+            raise HTTPException(422, "该任务尚未登记原生采集控制适配器")
         if not recipe.get("available"):
-            raise HTTPException(409, recipe.get("reason") or "原生任务配方尚未通过当前运行身份验收")
+            raise HTTPException(409, recipe.get("reason") or "采集任务尚未通过当前运行身份验收")
         return json.loads(canonical(recipe))
 
     def create(self, request):
@@ -96,7 +94,7 @@ class CaptureService:
                       "last_contact": time.monotonic(), "started": time.monotonic(), "view": {},
                       "summary": {"id": capture_id, "created_at": now(), "status": "starting", "request": request,
                                   "token_sha256": hashlib.sha256(token.encode()).hexdigest(), "steps": 0,
-                                  "capture_code_sha256": code_identity()}}
+                                  "capture_code_sha256": code_identity(recipe)}}
             self.sessions[capture_id] = record
             try:
                 directory.mkdir()
@@ -108,7 +106,7 @@ class CaptureService:
                 atomic_json(directory / "session.json", record["summary"])
                 record["process"] = self._spawn(directory, recipe)
                 threading.Thread(target=self._read_responses, args=(record,), daemon=True).start()
-                record["view"] = self._receive(record, timeout=30)
+                record["view"] = self._receive(record, timeout=min(90, request["max_wall_seconds"]))
                 record["summary"]["status"] = "running"
                 record["last_contact"] = time.monotonic()
                 atomic_json(directory / "session.json", record["summary"])
@@ -202,8 +200,8 @@ class CaptureService:
                 self._end(record, "expired", "wall_budget")
                 raise HTTPException(409, "采集时间预算已用尽")
             if operation == "step":
-                packet = CaptureInput.model_validate(packet)
                 try:
+                    packet = parse_packet(packet)
                     packet.bounded_velocity()
                 except ValueError as exc:
                     raise HTTPException(422, str(exc)) from exc
@@ -240,7 +238,7 @@ class CaptureService:
             raise HTTPException(409, "任务运行身份已改变，采集结果不能发布")
         output = record["directory"] / "output"
         metadata, arrays = read_episode(output, path, max_bytes=spec["request"]["max_bytes"])
-        if metadata["provenance"].get("capture_code_sha256") != code_identity():
+        if metadata["provenance"].get("capture_code_sha256") != code_identity(spec["recipe"]):
             raise HTTPException(409, "采集实现身份已改变")
         fingerprint = source_fingerprint(metadata, arrays)
         generation = self.generation
@@ -255,7 +253,7 @@ class CaptureService:
             publication = output / "publication"
             path = write_episode(publication, "capture-episode", arrays, metadata, max_bytes=spec["request"]["max_bytes"])
             manifest = {"id": "dataset-" + spec["id"], "capture_id": spec["id"], "created_at": now(), "status": "READY",
-                        "task_id": TASK_ID, "recipe_id": spec["recipe"]["id"], "generation_id": None,
+                        "task_id": spec["recipe"]["task_id"], "recipe_id": spec["recipe"]["id"], "generation_id": None,
                         "target_episodes": 1, "split": split, "quality_origin": "native_teleoperation",
                         "format_verified": True, "native_success_verified": True, "device": spec["request"]["device"],
                         "capture_code_sha256": spec["capture_code_sha256"], "execution": spec["recipe"]["execution"]}
@@ -312,7 +310,7 @@ def mount_capture_api(app, service):
         return service.get(capture_id, x_capture_token)
 
     @app.post("/api/capture-sessions/{capture_id}/input")
-    def step(capture_id: str, packet: CaptureInput, x_capture_token: str | None = Header(default=None)):
+    def step(capture_id: str, packet: CapturePacket, x_capture_token: str | None = Header(default=None)):
         return service.command(capture_id, x_capture_token, "step", packet.model_dump())
 
     @app.post("/api/capture-sessions/{capture_id}/{operation}")
