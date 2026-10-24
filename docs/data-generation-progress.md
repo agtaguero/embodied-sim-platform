@@ -260,3 +260,8 @@ family、fixture、RGB 回读，以及绑定固定原生源码与来源后的独
 其余 RoboCasa 任务继续推进；下一批八源的静态准备不算作原生验收通过。
 主线集成和服务状态见[本单元验收记录](validation/validation-generation-robocasa-registry-native-20261024.json)，
 使用方法见[RoboCasa 多来源重放](robocasa-registry-generation.md)。
+
+三来源实现 `c2ffacf` 已线性合入 main，完整回归 1129 项、合后复核 110 项及前端构建通过。
+服务已更新并回读 141 项配方／91 项可用；原有 138 项配方内容和全部 17 个 provider
+身份未改变，42 条运行、5 个生成作业、5 个数据集、2 个训练作业的 ID 与状态不变。
+本次只做本地提交，未推送。
