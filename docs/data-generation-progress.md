@@ -59,6 +59,7 @@
 | 原版任务双引擎适配 | `ada2b55` 的 MuJoCo 绑定扩展至 Isaac PhysX/RTX；`1142c4d` 当前身份各 20/20，3,789/3,750 控制周期；实测增益及原始运动链审计通过；Portable 四配方另完成当前身份 80/80；集成完整回归 909 项通过 | 任务适配而非官方跨引擎成绩；其他 ManiSkill 任务及 RoboTwin 分别验收 |
 | RoboTwin 原生示范扩增 | `151e61f`；stack_blocks_two clean 当前身份 20/20、82,560 物理步、22,160 相机观测；907 项完整回归、主线 115 项复核 | 一个源家族的共同 XY 平移；其他任务/随机配置/旋转和跨绑定仍待完成 |
 | 固定官方示范重放 | `79d6e0a`、`e14497a`；PokeCube、RollBall、两个 LIBERO 任务各 20 条，共 80 条和 4,657 步逐值核对的原始动作；886 项完整回归、主线 96 项复核、前端构建 | 有限来源的一次初态恢复与原命令重放；不等于新场景扩增，其他任务仍待接入 |
+| 官方源多机器人扩展与旧源复验 | `fa48783`；新增 AnymalC-Reach、PushT、TwoRobotPickCube、TwoRobotStackCube，连同旧四源各 20 条；160 条成功／204 候选，7,172 步原命令；964 项完整回归、134 项合后复核及前端构建 | 7/12/16 维动作、机器人与网格/纹理依赖冻结；PushT 首批 0/6 和正式 20/51 的失败记录保留，不承诺全部官方示范都能原生成功 |
 
 详细证据与使用方法：
 
@@ -74,6 +75,7 @@
 - [原版任务引擎适配](native-task-engine-ports.md)、[当前双引擎与 Portable 120 条验收](validation/validation-generation-native-engine-ports-20261024.json)。
 - [RoboTwin 原生扩增](robotwin-demonstration-augmentation.md)、[20 条与密集驱动审计](validation/validation-robotwin-augmentation-20261024.json)。
 - [官方示范重放](generation-source-replay.md)、[80 条源回放验收](validation/validation-generation-source-replay-20261024.json)、[源探测异常修复](validation/validation-generation-catalog-source-errors-20261024.json)。
+- [八源 160 条当前身份验收及集成复核](validation/validation-generation-source-expansion-20261024.json)。
 
 本地主服务已升级到 `e14497a`：123 项登记配方中 23 项当前可用，包括四项官方回放。
 升级前后 42 条运行、5 个生成作业、5 个数据集和 2 个训练记录的 ID 均保持一致。

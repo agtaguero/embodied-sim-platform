@@ -1,0 +1,125 @@
+{
+  "schema_version": "generation-official-sources.v1",
+  "sources": [
+    {
+      "id": "libero-suite-goal-stove",
+      "benchmark_id": "libero",
+      "task_id": "libero_goal/turn_on_the_stove",
+      "robot_id": "Panda",
+      "control_mode": "OSC_POSE",
+      "archive": "hdf5",
+      "source_revision": "f13aa24a3da8c43c7225569f28c562979fa0e35a",
+      "url": "https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets/resolve/f13aa24a3da8c43c7225569f28c562979fa0e35a/libero_goal/turn_on_the_stove_demo.hdf5",
+      "sha256": "387fc10747696b80dea6ed8d7f2beaa162bf92ae11750b241073cbd33aac73d5",
+      "size_bytes": 447509922,
+      "files": {
+        "trajectory.h5": {
+          "sha256": "387fc10747696b80dea6ed8d7f2beaa162bf92ae11750b241073cbd33aac73d5",
+          "size_bytes": 447509922
+        }
+      },
+      "source_task_binding": {
+        "bddl_file_name": "libero/libero/bddl_files/libero_goal/turn_on_the_stove.bddl",
+        "tag": "libero-v1",
+        "problem_info": {
+          "problem_name": "libero_tabletop_manipulation",
+          "domain_name": "robosuite",
+          "language_instruction": "turn on the stove"
+        },
+        "legacy_bddl_file_name": "chiliocosm/bddl_files/libero_goal/turn_on_the_stove.bddl",
+        "native_bddl_sha256": "cbd2a0514d53226c5d09e17af40b22935d4cb6ff8fdaff0d55f555de1adecc13"
+      },
+      "reset_policy": "Native task reset; restore original model and the first complete source MuJoCo state once; replay unchanged source actions"
+    },
+    {
+      "id": "libero-suite-90-close-top-drawer",
+      "benchmark_id": "libero",
+      "task_id": "libero_90/KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet",
+      "robot_id": "Panda",
+      "control_mode": "OSC_POSE",
+      "archive": "hdf5",
+      "source_revision": "f13aa24a3da8c43c7225569f28c562979fa0e35a",
+      "url": "https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets/resolve/f13aa24a3da8c43c7225569f28c562979fa0e35a/libero_90/KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet_demo.hdf5",
+      "sha256": "504b27586d2de6b663d1ad1cfd9519bee8761b7fdb568e1444e28158ea4667fe",
+      "size_bytes": 377038880,
+      "files": {
+        "trajectory.h5": {
+          "sha256": "504b27586d2de6b663d1ad1cfd9519bee8761b7fdb568e1444e28158ea4667fe",
+          "size_bytes": 377038880
+        }
+      },
+      "source_task_binding": {
+        "bddl_file_name": "libero/libero/bddl_files/libero_90/KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.bddl",
+        "tag": "libero-v1",
+        "problem_info": {
+          "problem_name": "libero_kitchen_tabletop_manipulation",
+          "domain_name": "robosuite",
+          "language_instruction": "close the top drawer of the cabinet"
+        },
+        "legacy_bddl_file_name": "chiliocosm/bddl_files/libero_100/KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.bddl",
+        "native_bddl_sha256": "8a3a63e58724927992d314ce99b7308c4a80401d4f2bf832bbd6fb1b836b162f"
+      },
+      "reset_policy": "Native task reset; restore original model and the first complete source MuJoCo state once; replay unchanged source actions"
+    },
+    {
+      "id": "libero-suite-object-salad-dressing",
+      "benchmark_id": "libero",
+      "task_id": "libero_object/pick_up_the_salad_dressing_and_place_it_in_the_basket",
+      "robot_id": "Panda",
+      "control_mode": "OSC_POSE",
+      "archive": "hdf5",
+      "source_revision": "f13aa24a3da8c43c7225569f28c562979fa0e35a",
+      "url": "https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets/resolve/f13aa24a3da8c43c7225569f28c562979fa0e35a/libero_object/pick_up_the_salad_dressing_and_place_it_in_the_basket_demo.hdf5",
+      "sha256": "45960606a85b9c68980eb8130e0fe16bf3621539cf5d4147f35aa8139573c5ac",
+      "size_bytes": 664188039,
+      "files": {
+        "trajectory.h5": {
+          "sha256": "45960606a85b9c68980eb8130e0fe16bf3621539cf5d4147f35aa8139573c5ac",
+          "size_bytes": 664188039
+        }
+      },
+      "source_task_binding": {
+        "bddl_file_name": "libero/libero/bddl_files/libero_object/pick_up_the_salad_dressing_and_place_it_in_the_basket.bddl",
+        "tag": "libero-v1",
+        "problem_info": {
+          "problem_name": "libero_floor_manipulation",
+          "domain_name": "robosuite",
+          "language_instruction": "pick up the salad dressing and place it in the basket"
+        },
+        "legacy_bddl_file_name": "chiliocosm/bddl_files/libero_object/pick_the_salad_dressing_and_place_it_in_the_basket.bddl",
+        "native_bddl_sha256": "024978e9e8f43a49b49d0965f4f426d364ce056307f0fcf5733dc4682fac437a"
+      },
+      "reset_policy": "Native task reset; restore original model and the first complete source MuJoCo state once; replay unchanged source actions"
+    },
+    {
+      "id": "libero-suite-10-book-caddy",
+      "benchmark_id": "libero",
+      "task_id": "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy",
+      "robot_id": "Panda",
+      "control_mode": "OSC_POSE",
+      "archive": "hdf5",
+      "source_revision": "f13aa24a3da8c43c7225569f28c562979fa0e35a",
+      "url": "https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets/resolve/f13aa24a3da8c43c7225569f28c562979fa0e35a/libero_10/STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy_demo.hdf5",
+      "sha256": "2e0127d0cf73afceacc2c0854e505d5743b6d3d5aaf5572c842f84c6a1c8173b",
+      "size_bytes": 940528916,
+      "files": {
+        "trajectory.h5": {
+          "sha256": "2e0127d0cf73afceacc2c0854e505d5743b6d3d5aaf5572c842f84c6a1c8173b",
+          "size_bytes": 940528916
+        }
+      },
+      "source_task_binding": {
+        "bddl_file_name": "libero/libero/bddl_files/libero_10/STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.bddl",
+        "tag": "libero-v1",
+        "problem_info": {
+          "problem_name": "libero_study_tabletop_manipulation",
+          "domain_name": "robosuite",
+          "language_instruction": "pick up the book and place it in the back compartment of the caddy"
+        },
+        "legacy_bddl_file_name": "chiliocosm/bddl_files/libero_100_debug/STUDY_TABLETOP_SCENE1_pick_up_the_book_and_place_it_in_the_back_of_the_caddy.bddl",
+        "native_bddl_sha256": "07ca32c940d70c065e870452ef9c63e6dfa1d8506e6a86cf9b3763f652ba2d9f"
+      },
+      "reset_policy": "Native task reset; restore original model and the first complete source MuJoCo state once; replay unchanged source actions"
+    }
+  ]
+}

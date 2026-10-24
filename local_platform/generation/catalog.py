@@ -108,6 +108,7 @@ def _evidence():
 def get_catalog(config=None, refresh=False):
     from .portable.task import task_identity
     from .source_replay import definitions as source_definitions, source_identity as replay_source_identity
+    from .libero_suite_sources import definitions as suite_source_definitions, source_identity as suite_source_identity
     config = config or {}
     if refresh:
         probe.cache_clear()
@@ -160,7 +161,11 @@ def get_catalog(config=None, refresh=False):
         source_reason = ""
         if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset":
             try:
-                execution["official_source"] = replay_source_identity(recipe["official_source_id"], runtime_root())
+                source_reader = suite_source_identity if recipe["provider"] == "libero_suite_source_replay" else replay_source_identity
+                execution["official_source"] = source_reader(recipe["official_source_id"], runtime_root())
+                if recipe["provider"] == "libero_suite_source_replay":
+                    from .libero_software_renderer import identity as software_renderer_identity
+                    execution["software_rendering"] = software_renderer_identity()
                 if recipe["benchmark_id"] == "maniskill":
                     from .source_replay import physx_library_identity
                     from .source_replay_maniskill_layouts import robot_asset_identity
@@ -262,12 +267,14 @@ def get_catalog(config=None, refresh=False):
             "obs__joint_position", "obs__joint_velocity"],
          "description": "使用原版 Aloha 资产，单次恢复已验证原生扩增示范初态，重放原始 38 关节位置/速度驱动；重新记录 MuJoCo 物理状态与 RGB。源轨迹有限且不重复，不扩增场景，不等同于官方专家成绩。"}, "mujoco")
 
-    for source in source_definitions():
+    sources = [(source, source["benchmark_id"] + "_source_replay") for source in source_definitions()]
+    sources += [(source, "libero_suite_source_replay") for source in suite_source_definitions()]
+    for source, provider in sources:
         benchmark = source["benchmark_id"]
         add({"id": f"{benchmark}.{source['task_id'].replace('/', '.')}.source_replay.v1",
              "name": f"{source['task_id']} · 官方示范重放", "benchmark_id": benchmark,
              "task_id": source["task_id"], "backend_id": "sapien" if benchmark == "maniskill" else "mujoco",
-             "method": "SOURCE_REPLAY", "provider": benchmark + "_source_replay", "release": "1.0.0",
+             "method": "SOURCE_REPLAY", "provider": provider, "release": "1.0.0",
              "robot_id": source["robot_id"], "control_mode": source["control_mode"],
              "sampling_preset": "fixed_source_episode", "official_source_id": source["id"],
              "description": "固定摘要的官方示范：仅恢复初始状态一次、执行原始动作并重新记录 RGB/T+1 状态和原生成功判定；有限源重放，不是新场景扩增。"},
