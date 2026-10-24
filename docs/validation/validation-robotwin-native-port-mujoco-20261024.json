@@ -66,7 +66,8 @@
       "status": "passed"
     },
     "failure_history": "v1 small passed before stricter source drive admission, retained; no-RGB prototype14/20 not a gate; asset conversion v4/v5 failures retained",
-    "targeted": "42 initial integration checks; 29 final catalog/source checks; all passed"
+    "targeted": "42 initial integration checks; 29 final catalog/source checks; all passed",
+    "post_merge": "146 targeted tests passed on main11b64ba in 6.05 s; main clean; linear history; no push"
   },
   "remaining": [
     "minimum twenty-episode target-engine batch from fifty new native augmentation sources",
@@ -78,5 +79,6 @@
     "total_entries": 57,
     "available": 56,
     "registered": 126
-  }
+  },
+  "active_worktree": "retained for pending fifty-source/twenty-episode batch; current two-episode stage merged, larger task remains active"
 }
