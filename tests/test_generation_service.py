@@ -6,6 +6,7 @@ import sys
 import threading
 import time
 
+import numpy as np
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
@@ -214,6 +215,65 @@ def test_augmentation_requires_compatible_complete_source_fields(setup):
     augmentation["backend_id"] = "other-engine"
     response = client.post("/api/generation-plans", json={"recipe_id": "unit-augment", "source_dataset_id": generated["dataset_id"]})
     assert any("SAME_BINDING" in reason for reason in response.json()["reasons"])
+
+
+@pytest.fixture
+def portable_source(setup, tmp_path):
+    service, client, recipes = setup
+    recipe = dict(recipes[0], id="unit-portable-augment", provider="portable_mujoco", method="DEMO_AUGMENT")
+    recipes.append(recipe)
+    arrays = {"command__ee_target_world_m": np.zeros((2, 3)), "state__tcp_position_m": np.zeros((3, 3)),
+              "state__cube_position_m": np.zeros((3, 3)), "obs__joint_position_rad": np.zeros((3, 7)),
+              "rewards": np.ones(2), "terminated": np.array([False, True]), "truncated": np.zeros(2, bool),
+              "sim_time_ns": np.array([0, 10, 20], np.int64)}
+    metadata = {"task_id": recipe["task_id"], "profile": {"robot_id": recipe["robot_id"]},
+                "provenance": {"backend_id": recipe["backend_id"], "robot_id": recipe["robot_id"],
+                               "control_mode": recipe["control_mode"],
+                               "scene": {"cube_position_m": [0., 0., .1], "reference_yaw_rad": 0.}},
+                "quality": {"accepted": True, "native_success": True}, "source_family_id": "source-one"}
+    relative = write_episode(tmp_path / "source", "source-episode", arrays, metadata)
+    published = publish_dataset(tmp_path / "source", service.datasets,
+                                {"id": "portable-source", "created_at": "2026", "status": "READY", "task_id": recipe["task_id"]}, [relative])
+    metadata, arrays = read_episode(service.dataset_directory(published["id"]), relative)
+    return service, client, recipe, metadata, arrays
+
+
+def test_portable_augmentation_source_contract_can_freeze_before_execution(portable_source):
+    service, client, recipe, _, _ = portable_source
+    response = client.post("/api/generation-plans", json={"recipe_id": recipe["id"], "source_dataset_id": "portable-source"})
+    assert response.status_code == 201 and response.json()["status"] == "READY", response.text
+    assert service.list_jobs()["items"] == []
+
+
+@pytest.mark.parametrize("invalid,reason", [
+    ("profile_robot", "profile.robot_id"), ("success_false", "quality.native_success"),
+    ("success_number", "quality.native_success"), ("scene_missing", "provenance.scene"),
+    ("cube_short", "cube_position_m"), ("cube_nan", "cube_position_m"),
+    ("yaw_missing", "reference_yaw_rad"), ("yaw_infinite", "reference_yaw_rad"),
+    ("yaw_bool", "reference_yaw_rad"), ("command__ee_target_world_m", "command__ee_target_world_m"),
+    ("state__tcp_position_m", "state__tcp_position_m"), ("state__cube_position_m", "state__cube_position_m"),
+    ("obs__joint_position_rad", "obs__joint_position_rad"),
+])
+def test_portable_augmentation_blocks_incompatible_source_before_compute(portable_source, monkeypatch, invalid, reason):
+    service, client, recipe, metadata, arrays = portable_source
+    if invalid == "profile_robot": metadata["profile"]["robot_id"] = "other-robot"
+    elif invalid == "success_false": metadata["quality"]["native_success"] = False
+    elif invalid == "success_number": metadata["quality"]["native_success"] = 1
+    elif invalid == "scene_missing": metadata["provenance"].pop("scene")
+    elif invalid == "cube_short": metadata["provenance"]["scene"]["cube_position_m"] = [0., 0.]
+    elif invalid == "cube_nan": metadata["provenance"]["scene"]["cube_position_m"][0] = float("nan")
+    elif invalid == "yaw_missing": metadata["provenance"]["scene"].pop("reference_yaw_rad")
+    elif invalid == "yaw_infinite": metadata["provenance"]["scene"]["reference_yaw_rad"] = float("inf")
+    elif invalid == "yaw_bool": metadata["provenance"]["scene"]["reference_yaw_rad"] = True
+    else: arrays[invalid] = arrays[invalid][:, :-1]
+    # Isolate plan admission from the already-tested archive/array integrity reader.
+    monkeypatch.setattr(module, "iter_episodes", lambda directory: iter([(metadata, arrays)]))
+    response = client.post("/api/generation-plans", json={"recipe_id": recipe["id"], "source_dataset_id": "portable-source"})
+    assert response.status_code == 201, response.text
+    frozen = response.json()
+    assert frozen["status"] == "BLOCKED" and any(reason in entry for entry in frozen["reasons"])
+    assert submit(client, frozen).status_code == 409
+    assert service.list_jobs()["items"] == [] and not service.processes
 
 
 def test_import_subprocess_and_quality_claim_are_explicit(setup, monkeypatch):

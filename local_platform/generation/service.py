@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -32,6 +33,40 @@ def now():
 
 def identifier(prefix):
     return prefix + "-" + uuid.uuid4().hex[:20]
+
+
+def _portable_source_reasons(recipe, metadata, arrays):
+    """Check the retargeter's input contract before reserving native compute."""
+    reasons = []
+    if metadata["profile"].get("robot_id") != recipe["robot_id"]:
+        reasons.append("源示范 profile.robot_id 与 Portable 配方不一致")
+    if metadata["quality"].get("native_success") is not True:
+        reasons.append("源示范 quality.native_success 必须明确为 true；导入成功声明仍不代表本机重放验收")
+
+    def finite_number(value):
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return False
+        try:
+            return math.isfinite(value)
+        except OverflowError:
+            return False
+
+    scene = metadata["provenance"].get("scene")
+    if not isinstance(scene, dict):
+        reasons.append("源示范缺少 provenance.scene 对象参考场景")
+    else:
+        position = scene.get("cube_position_m")
+        if not isinstance(position, list) or len(position) != 3 or not all(finite_number(value) for value in position):
+            reasons.append("源示范 provenance.scene.cube_position_m 必须是 3 个有限实数")
+        if not finite_number(scene.get("reference_yaw_rad")):
+            reasons.append("源示范 provenance.scene.reference_yaw_rad 必须是有限实数")
+    steps = metadata["T"]
+    shapes = {"command__ee_target_world_m": (steps, 3), "state__tcp_position_m": (steps + 1, 3),
+              "state__cube_position_m": (steps + 1, 3), "obs__joint_position_rad": (steps + 1, 7)}
+    for name, expected in shapes.items():
+        if name not in arrays or arrays[name].shape != expected:
+            reasons.append(f"源示范 {name} 形状必须为 {expected}")
+    return reasons
 
 
 class GenerationService:
@@ -183,6 +218,8 @@ class GenerationService:
                                         reasons.append("源示范的 " + field + " 与 SAME_BINDING 配方不一致")
                             elif not recipe.get("retarget_adapter_id") or not recipe.get("retarget_validation_evidence"):
                                 reasons.append("跨绑定扩增缺少已验证的 retarget adapter 与证据")
+                            if recipe.get("provider") in {"portable_mujoco", "portable_isaacsim"}:
+                                reasons.extend(_portable_source_reasons(recipe, metadata, arrays))
                     except (ValueError, OSError, KeyError) as exc:
                         reasons.append("源示范完整性检查失败：" + str(exc))
             elif request.get("source_dataset_id"):
