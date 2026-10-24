@@ -1,0 +1,152 @@
+import json
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+from local_platform.generation import catalog, provider_registry as registry, worker
+
+
+@pytest.fixture
+def repository(tmp_path):
+    for name in (*registry.COMMON_SOURCES, "local_platform/generation/expert.py", "local_platform/helper.py"):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# installed source\n")
+    directory = tmp_path / "local_platform/generation/providers"
+    directory.mkdir()
+    value = {"schema_version": registry.SCHEMA, "id": "example", "module": "expert",
+             "sources": ["local_platform/helper.py"]}
+    (directory / "example.json").write_text(json.dumps(value))
+    return tmp_path
+
+
+def registration_path(root):
+    return root / "local_platform/generation/providers/example.json"
+
+
+@pytest.mark.parametrize("provider,module", [
+    ("maniskill_motionplanning", "native_maniskill"), ("robotwin_expert", "native_robotwin"),
+    ("portable_mujoco", "portable"), ("portable_isaacsim", "portable"),
+])
+def test_existing_registrations_preserve_dispatch_and_have_scoped_identity(provider, module):
+    assert registry.registration(provider)["module"] == module
+    assert registry.load_provider(provider).__name__ == "local_platform.generation." + module
+    assert catalog.code_identity(provider) == registry.code_identity(provider)
+
+
+@pytest.mark.parametrize("provider", ["../expert", "foo.bar", "os/path", "/tmp/expert", "", None])
+def test_request_provider_cannot_select_arbitrary_module(provider, repository, monkeypatch):
+    monkeypatch.setattr(registry, "ROOT", repository)
+    monkeypatch.setattr(registry.importlib, "import_module", lambda name: pytest.fail("Unregistered import"))
+    with pytest.raises(ValueError):
+        registry.load_provider(provider)
+    with pytest.raises(ValueError, match="not registered"):
+        registry.load_provider("unknown")
+
+
+@pytest.mark.parametrize("field,value", [
+    ("module", "os.path"), ("module", "../outside"), ("module", "/tmp/outside"),
+    ("module", "native-hyphen"), ("id", "different"), ("schema_version", "future"),
+    ("sources", "local_platform/helper.py"), ("sources", ["local_platform/helper.py"] * 2),
+    ("extra", "ignored"),
+])
+def test_registration_schema_is_strict(repository, field, value):
+    path = registration_path(repository)
+    data = json.loads(path.read_text())
+    data[field] = value
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        registry.registration("example", repository)
+
+
+@pytest.mark.parametrize("source", ["/etc/passwd", "../outside.py", "local_platform/../outside.py",
+                                     "local_platform//helper.py", "local_platform\\helper.py",
+                                     ".local-data/private.json", "local_platform/missing.py"])
+def test_source_dependencies_reject_traversal_and_missing_paths(repository, source):
+    path = registration_path(repository)
+    data = json.loads(path.read_text())
+    data["sources"] = [source]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError):
+        registry.code_identity("example", repository)
+
+
+def test_source_symlinks_and_duplicate_json_fields_are_rejected(repository, tmp_path):
+    helper = repository / "local_platform/helper.py"
+    helper.unlink()
+    helper.symlink_to(repository / "local_platform/generation/expert.py")
+    with pytest.raises(ValueError, match="symbolic links"):
+        registry.code_identity("example", repository)
+    registration_path(repository).write_text('{"id":"example","id":"example"}')
+    with pytest.raises(ValueError, match="Invalid provider registration"):
+        registry.registration("example", repository)
+
+
+def test_unrelated_registration_and_implementation_leave_existing_capability_valid(repository, monkeypatch):
+    monkeypatch.setattr(worker, "__file__", str(repository / "local_platform/generation/worker.py"))
+    before = registry.code_identity("example", repository)
+    frozen = {"execution": {"python": sys.executable, "versions": {}},
+              "worker_code_sha256": worker.code_identity()}
+    worker.verify_runtime(frozen)
+    other = {"schema_version": registry.SCHEMA, "id": "unrelated", "module": "new_expert", "sources": []}
+    directory = repository / "local_platform/generation"
+    (directory / "providers/unrelated.json").write_text(json.dumps(other))
+    # A registration-only change must invalidate a frozen worker plan too.
+    with pytest.raises(ValueError, match="implementation changed"):
+        worker.verify_runtime(frozen)
+    assert registry.code_identity("example", repository) == before
+    (directory / "new_expert.py").write_text("# unrelated provider\n")
+    assert registry.code_identity("example", repository) == before
+
+
+@pytest.mark.parametrize("source", [
+    "local_platform/generation/providers/example.json", "local_platform/generation/expert.py",
+    "local_platform/helper.py", *registry.COMMON_SOURCES,
+])
+def test_selected_registration_implementation_dependencies_and_common_code_invalidate(repository, source):
+    before = registry.code_identity("example", repository)
+    path = repository / source
+    path.write_text(path.read_text() + "\n")
+    assert registry.code_identity("example", repository) != before
+
+
+def test_package_helpers_and_assets_are_covered_but_python_cache_is_not(repository):
+    module = repository / "local_platform/generation/expert.py"
+    module.unlink()
+    package = module.with_suffix("")
+    package.mkdir()
+    (package / "__init__.py").write_text("# package\n")
+    asset = package / "robot.xml"
+    asset.write_text("<robot/>\n")
+    before = registry.code_identity("example", repository)
+    (package / "__pycache__").mkdir()
+    (package / "__pycache__/helper.pyc").write_bytes(b"cache")
+    assert registry.code_identity("example", repository) == before
+    asset.write_text("<robot changed='yes'/>\n")
+    assert registry.code_identity("example", repository) != before
+    (package / "alias.py").symlink_to(repository / "local_platform/helper.py")
+    with pytest.raises(ValueError, match="symbolic links"):
+        registry.code_identity("example", repository)
+
+
+def test_loader_checks_imported_checkout_and_fixed_generate_entrypoint(repository, monkeypatch):
+    monkeypatch.setattr(registry, "ROOT", repository)
+    module = SimpleNamespace(__file__=repository / "local_platform/generation/expert.py", generate=lambda *a: {})
+    calls = []
+
+    def imported(name):
+        calls.append(name)
+        return module
+
+    monkeypatch.setattr(registry.importlib, "import_module", imported)
+    assert registry.load_provider("example") is module
+    assert calls == ["local_platform.generation.expert"]
+    module.__file__ = repository / "other-checkout/expert.py"
+    with pytest.raises(ValueError, match="different source checkout"):
+        registry.load_provider("example")
+    module.__file__ = repository / "local_platform/generation/expert.py"
+    module.generate = None
+    with pytest.raises(ValueError, match="does not define generate"):
+        registry.load_provider("example")

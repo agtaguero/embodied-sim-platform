@@ -1,0 +1,57 @@
+{
+  "schema_version": "generation-provider-registry-validation.v1",
+  "date": "2026-10-24",
+  "base_commit": "361d2c5",
+  "status": "passed",
+  "scope": "Repository-owned fixed-schema provider registration, scoped capability identities, frozen worker identities and one real MuJoCo dispatch/publication check. This does not revalidate the other native providers or open their gates.",
+  "registered_providers": {
+    "maniskill_motionplanning": "native_maniskill",
+    "robotwin_expert": "native_robotwin",
+    "portable_mujoco": "portable",
+    "portable_isaacsim": "portable"
+  },
+  "contracts_verified": [
+    "Provider requests cannot select arbitrary modules; unknown providers and malformed registrations are rejected.",
+    "Module names are single short identifiers within local_platform.generation; source dependencies reject traversal, absolute paths, symlinks and missing sources.",
+    "The selected registration, module/package including assets, explicit sources, loader and common worker/dataset code are bound to the capability identity.",
+    "An unrelated registration or provider module does not invalidate an existing provider capability identity.",
+    "All generation Python files and provider registration JSON files are bound to the frozen worker identity; registration-only changes reject old plans.",
+    "The four existing providers retain their original module entry points."
+  ],
+  "cpu_validation": {
+    "targeted_passed": 43,
+    "full_regression_command": "PYTHONPATH=/tmp/sim-platform-generation-provider-registry timeout 240 /home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q --tb=short",
+    "passed": 834,
+    "failed": 0,
+    "skipped": 0,
+    "warnings": 2,
+    "duration_seconds": 60.69,
+    "environment": "Main virtualenv and read-only use of installed runtimes plus one frozen LIBERO fixture; temporary test data and local RPC access."
+  },
+  "native_validation": {
+    "recipe_id": "portable.panda_push_cube.mujoco.script_planner.v1",
+    "status": "passed",
+    "identity_sha256": "ebb5c4308b9193bcf35942a73e64c687f4ca494c3936018ab85fd2b398f13489",
+    "generation_id": "gen-0cbbb0f639294828a9f6",
+    "dataset_id": "dataset-gen-0cbbb0f639294828a9f6",
+    "dataset_sha256": "1b015d36b7e07f82dc9d3e01a6b9892804bda1f00b9614e33d54782fc1eceb84",
+    "plan_sha256": "e8dbb20576bb348363d7ece0091c28a7e256519b05426a6fab87ba01cf4f3e58",
+    "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+    "accepted_episodes": 1,
+    "attempted_candidates": 1,
+    "rejected_candidates": 0,
+    "commands": 120,
+    "training_reader_transitions": 120,
+    "rgb_observation_samples": 121,
+    "t_plus_one_contract": "passed",
+    "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/provider-registry-mujoco-v1/validation-portable.panda_push_cube.mujoco.script_planner.v1.json",
+    "raw_report_sha256": "54b892190840effa4906d8a556a696b7f40a2b050fde6f853aec5341c8fb7ec1",
+    "budgets": {"episodes": 1, "max_candidates": 3, "max_wall_seconds": 60, "max_steps": 1000, "seed": 42},
+    "coordination": "Exclusive GPU window granted by the coordinator; observed live generations and runs idle before execution. This preflight is not a global GPU lock."
+  },
+  "evidence_policy": {
+    "capability_gate_modified": false,
+    "historical_reports_modified": false,
+    "remaining": "Run fresh ManiSkill, RoboTwin and other portable recipe checks under the new registered identities before merging their evidence into the current gate. The historical 240 ManiSkill trajectories retain their original identities."
+  }
+}

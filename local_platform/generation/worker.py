@@ -18,7 +18,7 @@ if str(ROOT) not in sys.path:
 
 def code_identity():
     directory = Path(__file__).parent
-    paths = sorted(directory.rglob("*.py"))
+    paths = sorted({*directory.rglob("*.py"), *(directory / "providers").rglob("*.json")})
     content = {path.relative_to(directory).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
     return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
@@ -78,12 +78,8 @@ def main():
     if spec.get("sha256") != digest({k: v for k, v in spec.items() if k not in {"sha256", "resume", "runtime_job_id"}}):
         raise ValueError("Generation plan checksum differs")
     verify_runtime(spec)
-    providers = {"maniskill_motionplanning": "native_maniskill", "robotwin_expert": "native_robotwin",
-                 "portable_mujoco": "portable", "portable_isaacsim": "portable"}
-    provider = spec["recipe"]["provider"]
-    if provider not in providers:
-        raise ValueError("Generation provider is not registered")
-    module = importlib.import_module("local_platform.generation." + providers[provider])
+    from local_platform.generation.provider_registry import load_provider
+    module = load_provider(spec["recipe"]["provider"])
     args.output_dir.mkdir(parents=True, exist_ok=True)
     result = module.generate(spec, args.output_dir, emit)
     if not isinstance(result, dict) or not isinstance(result.get("candidates"), list):

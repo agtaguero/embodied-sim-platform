@@ -22,12 +22,6 @@ EVIDENCE_PATH = ROOT / "docs/validation/validation-generation-capabilities.json"
 SOLVERS = ("PickCube-v1", "PushCube-v1", "StackCube-v1", "PegInsertionSide-v1",
            "PlugCharger-v1", "PlaceSphere-v1", "PullCubeTool-v1", "LiftPegUpright-v1",
            "PullCube-v1", "DrawTriangle-v1", "DrawSVG-v1", "StackPyramid-v1")
-PROVIDER_FILES = {
-    "maniskill_motionplanning": ["native.py", "native_maniskill.py"],
-    "robotwin_expert": ["native.py", "native_robotwin.py"],
-    "portable_mujoco": ["portable.py"],
-    "portable_isaacsim": ["portable.py"],
-}
 
 
 def canonical_hash(value):
@@ -36,23 +30,8 @@ def canonical_hash(value):
 
 
 def code_identity(provider):
-    base = ROOT / "local_platform/generation"
-    names = ["dataset.py", "worker.py", *PROVIDER_FILES.get(provider, [])]
-    paths = {base / name for name in names}
-    if provider in {"maniskill_motionplanning", "robotwin_expert"}:
-        benchmark = "maniskill" if provider == "maniskill_motionplanning" else "robotwin"
-        paths.add(ROOT / "local_platform/runners" / (benchmark + ".py"))
-        paths.add(ROOT / "config/runtime-specs" / benchmark / "tasks.json")
-        if benchmark == "robotwin":
-            paths.add(ROOT / "local_platform/runners/robocasa.py")
-    # Providers may keep robot descriptions or helpers in a private subpackage.
-    for prefix in ("portable", "native_common") if provider.startswith("portable_") else ("native_common",):
-        paths.update(path for path in base.glob(prefix + "*") if path.is_file())
-        folder = base / prefix
-        if folder.is_dir():
-            paths.update(path for path in folder.rglob("*") if path.is_file() and "__pycache__" not in path.parts)
-    return canonical_hash({str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
-                           if path.is_file() else "missing" for path in sorted(paths)})
+    from .provider_registry import code_identity as provider_identity
+    return provider_identity(provider, ROOT)
 
 
 def runtime_root():
@@ -145,10 +124,12 @@ def get_catalog(config=None, refresh=False):
         except (ValueError, RuntimeError, OSError) as exc:
             runtime["robotwin"].update(available=False, reason=str(exc))
     evidence = _evidence()
-    identities = {provider: code_identity(provider) for provider in PROVIDER_FILES}
+    identities = {}
     items = []
 
     def add(recipe, runtime_key):
+        if recipe["provider"] not in identities:
+            identities[recipe["provider"]] = code_identity(recipe["provider"])
         execution = {key: value for key, value in runtime[runtime_key].items() if key not in {"available", "reason"}}
         execution.update(code_sha256=identities[recipe["provider"]], runtime_root=str(runtime_root()),
                          asset_root=str(runtime_root() / ".runtimes/assets/maniskill"),
