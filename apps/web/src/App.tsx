@@ -6,14 +6,16 @@ import RunMedia from './RunMedia'
 import Pagination from './Pagination'
 import ModelCenter from './ModelCenter'
 import GenerationCenter from './GenerationCenter'
+import CaptureCenter from './CaptureCenter'
 import type { Batch, Benchmark, BenchmarkTask, CaptureMode, CreateBatch, CreateRun, LogLine, NativeOptions, Overview, Run, RunPage, RunResult, Settings, SystemInfo } from './api'
 
-type Tab = 'overview' | 'benchmarks' | 'models' | 'generations' | 'datasets' | 'runs' | 'system'
+type Tab = 'overview' | 'benchmarks' | 'models' | 'generations' | 'capture' | 'datasets' | 'runs' | 'system'
 const tabs: {id: Tab; name: string; icon: LucideIcon; subtitle: string}[] = [
   {id: 'overview', name: '总览', icon: LayoutDashboard, subtitle: '工作台'},
   {id: 'benchmarks', name: 'Benchmark', icon: Layers3, subtitle: '基准目录'},
   {id: 'models', name: '模型评测', icon: BrainCircuit, subtitle: 'VLA 多基准评测'},
   {id: 'generations', name: '数据合成', icon: FlaskConical, subtitle: '专家生成与示范扩增'},
+  {id: 'capture', name: '示范采集', icon: Video, subtitle: '键鼠与手柄原生采集'},
   {id: 'datasets', name: '数据集', icon: Database, subtitle: '版本、来源与回放'},
   {id: 'runs', name: '运行记录', icon: Activity, subtitle: '实验与结果'},
   {id: 'system', name: '本机环境', icon: Cpu, subtitle: '运行时配置'},
@@ -145,6 +147,8 @@ export default function App() {
           {tab === 'models' && <ModelCenter onSelectRun={run => { navigate('runs'); selectRun(run) }} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/>}
 
           {(tab === 'generations' || tab === 'datasets') && <GenerationCenter view={tab} refreshToken={modelsRefreshToken} showNotice={showNotice}/>}
+
+          {tab === 'capture' && <CaptureCenter/>}
 
           {tab === 'system' && <SystemPanel system={system} benchmarks={benchmarks} refresh={refresh} showNotice={showNotice}/>}
 

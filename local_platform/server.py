@@ -900,23 +900,29 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.preview import mount_preview_api
     from .generation.service import GenerationService
+    from .generation.capture import CaptureService, mount_capture_api
     generation = GenerationService(manager, lambda: generation_catalog(manager.config()))
+    capture = CaptureService(manager, generation)
 
     @asynccontextmanager
     async def lifespan(app):
         manager.start()
         generation.start()
+        capture.start()
         try:
             yield
         finally:
+            capture.close()
             generation.close()
             manager.close()
 
     app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)
     app.state.manager = manager
     app.state.generation = generation
+    app.state.capture = capture
     mount_generation_api(app, generation)
     mount_preview_api(app, generation)
+    mount_capture_api(app, capture)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
 
     @app.middleware("http")
