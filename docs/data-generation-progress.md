@@ -66,6 +66,7 @@
 - [Provider 登记验收](validation/validation-generation-provider-registry.json)。
 - [原生示范扩增](native-demonstration-augmentation.md)、[40 条正式验收](validation/validation-native-augmentation-20261024.json)。
 - [当前登记身份复验](validation/validation-generation-registry-pipelines.json)。
+- [RoboTwin 首 7 个组合小批验收](validation/validation-generation-robotwin-first-seven-20261024.json)。
 - [原版任务引擎适配](native-task-engine-ports.md)、[MuJoCo 20 条验收](validation/validation-generation-native-port-mujoco.json)。
 - [官方示范重放](generation-source-replay.md)、[80 条源回放验收](validation/validation-generation-source-replay-20261024.json)、[源探测异常修复](validation/validation-generation-catalog-source-errors-20261024.json)。
 
@@ -74,10 +75,22 @@
 记录位于 `.local-data/validation/generation-expansion-20261024/live-source-upgrade-v1/`。
 源回放分支已完成清理；其他在途功能继续保留独立工作区。
 
+本轮在 `aedacb1` 代码基点追加 RoboTwin 首 7 个组合的当前门禁：每组合 2 条，
+共 14 条成功／16 个候选、3,357 个观察窗口、50,253 个实际物理子步、13,484 个
+RGB 相机观察样本。原始执行树冻结在 `f0e89c0`；7 份报告的完整配方及执行身份
+均与当前选定 provider 一致。逐条复核数组摘要、实际驱动命令、T+1、原生成功和
+训练读取器后，保留原 24 个门禁条目并新增 7 个，当前代码 catalog 为 123 项登记、
+30 项可用。这是代码与本机运行身份的检查结果；上文主服务快照仍为升级时的 23 项，
+本次文档更新没有重启主服务。
+
 ## 在途与剩余范围
 
-- RoboTwin 100 个 clean/randomized 组合原生扫描已完成 7 个组合、14 条成功轨迹；
-  因独占 GPU 交接暂停在配方边界。尚未汇入新门禁的结果不能称为当前开放。
+- RoboTwin 100 个 clean/randomized 组合原生扫描已完成并汇入门禁 7 个组合：
+  adjust_bottle、beat_block_hammer、blocks_ranking_rgb 各 clean/randomized，
+  blocks_ranking_size 的 clean。其余 93 个组合尚待小批验收；上述 7 个组合也都
+  尚未完成每配方最低 20 条扩验，不能把每项 2 条的小批当作批量完成。矩阵因
+  独占 GPU 交接暂停在配方边界；两个 adjust_bottle.clean 初始物体不稳定的失败
+  候选保留原始原因，未通过修改适配器绕过。
 - RoboTwin stack_blocks_two 原生示范扩增已通过小批与完整物理子步审计；轨迹终止
   说明修正后重新按最终身份验收。旧批次取消前的 14 条完整原始轨迹保留，未冒称
   已发布的 PARTIAL 数据集或最终 20 条通过。
