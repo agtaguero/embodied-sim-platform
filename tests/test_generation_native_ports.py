@@ -137,3 +137,51 @@ def test_real_asset_model_preserves_joint_frames_mass_and_finger_directions():
     assert np.any(np.abs(engine.data.qpos[7:9] - original[7:9]) > 1e-6)
     np.testing.assert_allclose(engine.data.ctrl[-2:], [-.01, -.01])
     engine.close()
+
+
+def test_native_panda_frames_match_current_joint_and_free_body_state():
+    """A frame must not combine integrated qpos with pre-integration poses."""
+    from local_platform.generation.native_ports.mujoco_engine import MujocoEngine
+    directory = Path(__file__).resolve().parents[1] / ".runtimes/assets/generation-native-ports/maniskill-panda-push-v1"
+    if not directory.is_dir():
+        pytest.skip("Run the offline original-asset preparation for native model checks")
+    engine = MujocoEngine(directory, scene(42), rgb=False)
+    reference = engine.mj.MjData(engine.model)
+    cube_joint = engine.model.body_jntadr[engine.cube]
+    cube_qpos = engine.model.jnt_qposadr[cube_joint]
+
+    class ReadOnlyRenderer:
+        def update_scene(self, data, camera):
+            assert camera == "base_camera"
+            np.testing.assert_allclose(data.xpos[engine.tcp], reference.xpos[engine.tcp], atol=1e-12, rtol=0)
+            np.testing.assert_allclose(data.xpos[engine.cube], data.qpos[cube_qpos:cube_qpos+3], atol=1e-12, rtol=0)
+
+        def render(self):
+            return np.zeros((128, 128, 3), dtype=np.uint8)
+
+        def close(self):
+            pass
+
+    engine.renderer = ReadOnlyRenderer()
+    initial_q = engine.data.qpos[:7].copy()
+    try:
+        for index in range(21):
+            if index:
+                action = np.r_[initial_q + .02*np.sin(index/5), -1.]
+                engine.step(action)
+            qpos, qvel = engine.data.qpos.copy(), engine.data.qvel.copy()
+            timestamp, steps = float(engine.data.time), engine.steps
+            reference.qpos[:] = qpos
+            reference.qvel[:] = qvel
+            engine.mj.mj_forward(engine.model, reference)
+            frame = engine.frame()
+            np.testing.assert_allclose(frame["state__tcp_position_world_m"], reference.xpos[engine.tcp], atol=1e-12, rtol=0)
+            np.testing.assert_allclose(frame["state__cube_pose_world_wxyz"], qpos[cube_qpos:cube_qpos+7], atol=1e-12, rtol=0)
+            np.testing.assert_array_equal(frame["obs__qpos"], qpos[:9])
+            np.testing.assert_array_equal(frame["obs__qvel"], qvel[:9])
+            np.testing.assert_array_equal(engine.data.qpos, qpos)
+            np.testing.assert_array_equal(engine.data.qvel, qvel)
+            assert timestamp == engine.data.time == pytest.approx(index*.05)
+            assert engine.steps == steps == index*5
+    finally:
+        engine.close()

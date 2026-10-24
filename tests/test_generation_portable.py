@@ -120,3 +120,42 @@ def test_incompatible_source_is_rejected_before_simulator_start(monkeypatch, mut
         "manifest": {"episodes": [{"path": "episode.json", "sha256": "source-sha"}]}}}
     with pytest.raises(ValueError):
         _source_episode(spec, 0)
+
+
+def test_mujoco_records_post_step_fk_object_pose_and_rgb_without_advancing_time():
+    pytest.importorskip('mujoco')
+    from local_platform.generation.portable.engines import MujocoEngine
+    settings = scene(42)
+    kin = Kinematics(settings)
+    start, targets = script_targets(settings)
+    q = kin.solve(start, HOME, iterations=250)
+    engine = MujocoEngine(settings, q, rgb=False)
+
+    class ReadOnlyRenderer:
+        def update_scene(self, data, camera):
+            np.testing.assert_allclose(data.site_xpos[engine.model.site('tcp').id],
+                                       kin.forward(data.qpos[:7]), atol=1e-12, rtol=0)
+            np.testing.assert_allclose(data.xpos[engine.model.body('cube').id], data.qpos[7:10], atol=1e-12, rtol=0)
+        def render(self):
+            return np.zeros((120, 160, 3), dtype=np.uint8)
+        def close(self):
+            pass
+
+    engine.renderer = ReadOnlyRenderer()
+    try:
+        for index in range(31):
+            if index:
+                q = kin.solve(targets[index - 1], q)
+                engine.step(q)
+            qpos, qvel = engine.data.qpos.copy(), engine.data.qvel.copy()
+            timestamp, steps = float(engine.data.time), engine.steps
+            state = engine.state()
+            np.testing.assert_allclose(state['tcp_position_m'], kin.forward(qpos[:7]), atol=1e-12, rtol=0)
+            np.testing.assert_allclose(state['cube_position_m'], qpos[7:10], atol=1e-12, rtol=0)
+            np.testing.assert_allclose(state['cube_quaternion_wxyz'], qpos[10:14], atol=1e-12, rtol=0)
+            assert engine.image().shape == (120, 160, 3)
+            np.testing.assert_array_equal(engine.data.qpos, qpos)
+            np.testing.assert_array_equal(engine.data.qvel, qvel)
+            assert engine.data.time == timestamp and engine.steps == steps == index * 12
+    finally:
+        engine.close()

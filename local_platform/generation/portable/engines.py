@@ -18,6 +18,9 @@ class MujocoEngine:
         # Only engine stepping advances physics. Renderer is read-only.
         for _ in range(120):
             mujoco.mj_step(self.model, self.data)
+        # mj_step integrates qpos/qvel after computing derived poses. Refresh
+        # once so state and RGB describe that same post-integration instant.
+        mujoco.mj_forward(self.model, self.data)
         self.origin = float(self.data.time)
         self.steps = 0
         self.renderer = mujoco.Renderer(self.model, height=height, width=width) if rgb else None
@@ -39,6 +42,7 @@ class MujocoEngine:
         self.data.ctrl[:] = target
         for _ in range(SUBSTEPS):
             self.mj.mj_step(self.model, self.data)
+        self.mj.mj_forward(self.model, self.data)
         self.steps += SUBSTEPS
         if abs(self.data.time-self.origin-self.steps*DT) > 1e-8:
             raise RuntimeError("MuJoCo clock is not owned by explicit physics steps")

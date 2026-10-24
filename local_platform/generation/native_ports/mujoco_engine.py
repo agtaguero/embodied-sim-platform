@@ -1,6 +1,8 @@
 """MuJoCo dynamics and measured RGB for the full Panda asset task port."""
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 from .task import CONTROL_DT, DT, JOINTS, SUBSTEPS, drive_targets, model_xml
@@ -20,6 +22,17 @@ class MujocoEngine:
         self.tcp = self.model.body("panda_hand_tcp").id
         self.cube = self.model.body("cube").id
         self.renderer = mujoco.Renderer(self.model, height=128, width=128) if rgb else None
+        self.render_device = None
+        if self.renderer is not None:
+            from OpenGL import GL
+            value = GL.glGetString(GL.GL_RENDERER)
+            if value is None:
+                self.renderer.close()
+                raise RuntimeError("Native port renderer did not expose its actual device")
+            self.render_device = value.decode("utf-8", errors="replace")
+            if os.environ.get("LIBGL_ALWAYS_SOFTWARE") == "1" and "llvmpipe" not in self.render_device.lower():
+                self.renderer.close()
+                raise RuntimeError("Requested software rendering selected another device")
         self.kin_data = mujoco.MjData(self.model)
         self.rotation = self.data.xmat[self.tcp].reshape(3, 3).copy()
         self.jac_position = np.zeros((3, self.model.nv))
@@ -48,6 +61,9 @@ class MujocoEngine:
         self.data.ctrl[:] = targets
         for _ in range(SUBSTEPS):
             self.mj.mj_step(self.model, self.data)
+        # Integration updates qpos/qvel after derived body poses. Expose one
+        # post-step instant to planner feedback, success checks and rendering.
+        self.mj.mj_forward(self.model, self.data)
         self.steps += SUBSTEPS
         if abs(self.data.time - self.steps * DT) > 1e-8:
             raise RuntimeError("Native port simulation time advanced outside explicit stepping")
@@ -79,6 +95,7 @@ class MujocoEngine:
         return {"engine": "mujoco", "engine_version": self.mj.__version__, "physics_owner": "mujoco.mj_step",
                 "physics_dt_seconds": DT, "control_dt_seconds": CONTROL_DT, "physics_steps": self.steps,
                 "render_physics_steps": 0, "initial_state_set": "once at reset; no state setting during transitions",
+                "render_device": self.render_device,
                 "robot_asset": "original ManiSkill panda_v2 URDF, collision meshes, inertias and SRDF exclusions",
                 "visual_assets": "original robot/table GLB geometry converted offline to OBJ with color/texture",
                 "gravity_compensation": "robot gravcomp=1, cube gravity enabled",
