@@ -2,25 +2,36 @@
   "recipes": {
     "libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1": {
       "accepted_episodes": 20,
-      "commands": 1591,
-      "dataset_sha256": "c2f3c6860d95ee4a92e33ca674542c1fb6a267cfc798e4c218fe4cc30248889f",
-      "generation_id": "gen-84121933534449859ffa",
-      "identity_sha256": "5e123bf155df3f1cfb0a612ffaa648e3a375ef2bc3d302c1c45a8d34fbacdbdd",
-      "plan_sha256": "08a1cf9336de5974928fd826d939a06f4ee9124da582db797cc45ba4ce4522e1",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-replay-final-libero-between20-20261024/validation-libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1.json",
+      "commands": 1573,
+      "dataset_sha256": "a72982095addb85cc6c2244038ffafddddba145e4ea9d19617fef7a8ea684df2",
+      "generation_id": "gen-4cd654325ce24d73a7fe",
+      "identity_sha256": "49186ef7a5419f4cbe3d651c8f5c33660af0e17f54d9210888a14d9b69f7c479",
+      "plan_sha256": "6ee001f1fe54b8dcb99e6093c4ed1ab48a947bf0ed80ca492d91ebafe1c9cc8b",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-libero-between20-20261024-v1/validation.json",
       "status": "passed",
-      "worker_code_sha256": "973c8070cf02c117efc36167fb7c61d7ba17da76ee3a0271a88a7b544738c665"
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
     },
     "libero.libero_spatial.pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.source_replay.v1": {
       "accepted_episodes": 20,
-      "commands": 1808,
-      "dataset_sha256": "7e9b2b7392cf286a70784bda60cd58a000cde3c3419afc45be71ea3c77f334bf",
-      "generation_id": "gen-b9b22bcb53894d43b890",
-      "identity_sha256": "252a2898830bcdb66b58c03239e4a70b816a575017e3c4437abc76adc19a46c5",
-      "plan_sha256": "1b5db86e1abb8db50c9bdc3abbd648f153dca38dde24603584514cf4981f5837",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-replay-final-libero-cookie20-20261024/validation-cookie20-retry.json",
+      "commands": 1697,
+      "dataset_sha256": "7cb41a30ad3b735b57d00dff184495bdd366b6245d79d91df4373698db501255",
+      "generation_id": "gen-7a03ed6391864f03be0c",
+      "identity_sha256": "09eb34f3943802f917ea44dcc7ce5604dbe180612bbaf30f40c283fef11f72e0",
+      "plan_sha256": "81664c5b8c50f68ae52ba7bcc2882076af1d54a4316d99a005b3b9f9efb484c8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-libero-cookie20-20261024-v1/validation.json",
       "status": "passed",
-      "worker_code_sha256": "973c8070cf02c117efc36167fb7c61d7ba17da76ee3a0271a88a7b544738c665"
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
+    },
+    "maniskill.AnymalC-Reach-v1.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1169,
+      "dataset_sha256": "2c4f40204b1da2eb408b48d3b607671889321faa30bedcc8dc13a3a9feee34f5",
+      "generation_id": "gen-dbc439e730c746f2b462",
+      "identity_sha256": "12ccfc02d1649d2963333e4409ba1e8760ff3b5786d632836edda6d352680d46",
+      "plan_sha256": "58853ade392b5f0380a7524b6b85dc75594ad4ae56dfe0c8df7baf8afd23cc9b",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-anymal20-20261024-v1/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
     },
     "maniskill.DrawSVG-v1.script.v1": {
       "accepted_episodes": 2,
@@ -128,14 +139,14 @@
     },
     "maniskill.PokeCube-v1.source_replay.v1": {
       "accepted_episodes": 20,
-      "commands": 369,
-      "dataset_sha256": "0124a572756f406d8d4489263c5b1fa15962224b03f34ae17fee37359ba35aba",
-      "generation_id": "gen-155b8e00df3f435ab040",
-      "identity_sha256": "e8da627a7cfba99d68987b6621f41f2cecff45c04c93632b83c6da2d61da3ed5",
-      "plan_sha256": "c0ebe8c168138342b80ce2d8fcc6cb1273e6e8f0631954f01a411a19059899b3",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-replay-final-poke20-20261024/validation-maniskill.PokeCube-v1.source_replay.v1.json",
+      "commands": 316,
+      "dataset_sha256": "48a64dcb4d37f55c9f86519f883501825e804b9891d7f2030b93ec03f8de83d4",
+      "generation_id": "gen-bc12f455f243433aae79",
+      "identity_sha256": "15042fc742e88c0f5355097815da526c44cfccb12d6f435614a8f54388c1bf35",
+      "plan_sha256": "84e5c73b4d68be2c0143e0abac081dc6622baddaf489dcb93d02c9eb26a1d4ec",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-poke20-20261024-v1/validation.json",
       "status": "passed",
-      "worker_code_sha256": "973c8070cf02c117efc36167fb7c61d7ba17da76ee3a0271a88a7b544738c665"
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
     },
     "maniskill.PullCube-v1.script.v1": {
       "accepted_episodes": 2,
@@ -215,16 +226,27 @@
       "status": "passed",
       "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
     },
+    "maniskill.PushT-v1.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 597,
+      "dataset_sha256": "d404f9a4e7e208c5f00594627309fd6af3b7e3d4eaa286de4e2cd835ca8db8fb",
+      "generation_id": "gen-4af14df74abb45daa839",
+      "identity_sha256": "1c3c1cedef6eb56fe2c961e7bb5dab1d5786bb901b9443ac6811520b2cf7e104",
+      "plan_sha256": "f45d15442c5e97ecb08f9ad518b0e5ab69cfbed6513fe3f25c847f6bdfbe9afb",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-pusht20-20261024-v1/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
+    },
     "maniskill.RollBall-v1.source_replay.v1": {
       "accepted_episodes": 20,
-      "commands": 889,
-      "dataset_sha256": "3235264b98afdb66c6aa90ce0a3e7b469a9d22c62a168815b5504a59db88b4ff",
-      "generation_id": "gen-b65d617a9ca14ae6beb4",
-      "identity_sha256": "950e91e5cb6d9a313114e8732bf5eb4fddf88a8d5ee6a38434d510e0f715eb2d",
-      "plan_sha256": "3e3d09212319889cdc0d5f74091ae3120e357331aa362fb8a2a26b2828871369",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-replay-final-roll20-20261024/validation-maniskill.RollBall-v1.source_replay.v1.json",
+      "commands": 905,
+      "dataset_sha256": "644e5567dac5ba23dbba736cb27264aa144ad14d747f85d5b2905f701412d1f2",
+      "generation_id": "gen-357bef0b6286426d9a4c",
+      "identity_sha256": "b1edf5b36d55c5ce4730309da5fcdc22eb07130ac1839b8d79d2f981b7e3aa4c",
+      "plan_sha256": "92dae9532b560d8e20a0746f63cd9afd6a4fc984bf51e2bd2c73d678599596d1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-roll20-20261024-v1/validation.json",
       "status": "passed",
-      "worker_code_sha256": "973c8070cf02c117efc36167fb7c61d7ba17da76ee3a0271a88a7b544738c665"
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
     },
     "maniskill.StackCube-v1.script.v1": {
       "accepted_episodes": 2,
@@ -251,6 +273,28 @@
       "report": "docs/validation/validation-generation-registry-pipelines.json",
       "status": "passed",
       "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+    },
+    "maniskill.TwoRobotPickCube-v1.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 578,
+      "dataset_sha256": "02bf48928239344d6879052039b36793381b7067e529a5a3975c1adc2ca4792e",
+      "generation_id": "gen-b2ff10b695974a4292a2",
+      "identity_sha256": "1b5cde62abcf38f76e02619014431ed7fdd1c1506d6ba798d9a6b0b14132445d",
+      "plan_sha256": "975720c1e2a63a22dd3ce9dde8da28ba0c36b54091ad360b78551623ed3e210a",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-dual-pick20-20261024-v1/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
+    },
+    "maniskill.TwoRobotStackCube-v1.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 337,
+      "dataset_sha256": "6ff4a79698a2d2eeb91081e298dc0495fbb2f266047071bacf9d7e0954e3995e",
+      "generation_id": "gen-8537975d7ce14e09b73e",
+      "identity_sha256": "f67a16ddddd7854780fbe50928544f955bd81e1a2cc6d3043ba7bf97c94c4380",
+      "plan_sha256": "3eb8016ef7265da006847fc7a8bcd77bfe33a5a6466d9f9f4b525852c9d03855",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-dual-stack20-20261024-v1/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
     },
     "portable.panda_push_cube.isaacsim.demo_augment.v1": {
       "accepted_episodes": 20,
@@ -661,6 +705,17 @@
       "status": "passed",
       "worker_code_sha256": "6434f33b4703994edb23b09f9b2b1402be7e0c6fa6b2fac03d8ad0d94f01d42a"
     },
+    "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1": {
+      "accepted_episodes": 2,
+      "commands": 552,
+      "dataset_sha256": "dc1af98e042a7bda6181336a4a5f5aecb0e8765f5783fde9f1cec9aed0ff881b",
+      "generation_id": "gen-ff58dddb4bb849bdb6a5",
+      "identity_sha256": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
+      "plan_sha256": "d997b8b06d4d7eee4202f6b929203d5f5b50ef229e3e8ebf68ee804487b8d56c",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-mujoco-small-v2-report.json",
+      "status": "passed",
+      "worker_code_sha256": "079e328871bbba0db05752aa2066e7671d20d227023d6896f7505b1985272b09"
+    },
     "robotwin.stack_blocks_two.clean.script.v1": {
       "accepted_episodes": 1,
       "commands": 276,
@@ -673,17 +728,6 @@
       "report": "docs/validation/validation-generation-pipelines.json",
       "status": "passed",
       "worker_code_sha256": "4693f8004c557c06502e0a4ca66ec539e9a3a58bd4b8e5f61437a335c76bca80"
-    },
-    "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1": {
-      "accepted_episodes": 2,
-      "commands": 552,
-      "dataset_sha256": "dc1af98e042a7bda6181336a4a5f5aecb0e8765f5783fde9f1cec9aed0ff881b",
-      "generation_id": "gen-ff58dddb4bb849bdb6a5",
-      "identity_sha256": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
-      "plan_sha256": "d997b8b06d4d7eee4202f6b929203d5f5b50ef229e3e8ebf68ee804487b8d56c",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-mujoco-small-v2-report.json",
-      "status": "passed",
-      "worker_code_sha256": "079e328871bbba0db05752aa2066e7671d20d227023d6896f7505b1985272b09"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
