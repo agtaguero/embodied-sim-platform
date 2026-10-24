@@ -79,9 +79,10 @@ def make_plan(source_ids, runtime_root, directory, *, max_attempts=2, max_execut
     execution_seconds = sum(r['max_wall_seconds']+120 for row in rows for r in row['requests'].values())*max_attempts
     if execution_seconds > max_execution_seconds:
         raise ValueError('Native attempt reservations exceed total execution-time budget')
-    # Every attempt can retain both candidate and published arrays; interrupted
-    # attempts also remain. Reserve all of them, not only two active workers.
-    output_bytes = sum(2*(r['max_bytes']+16*1024**2) for row in rows for r in row['requests'].values())*max_attempts
+    # Each attempt retains worker episodes, publication copies, and the final
+    # published dataset. Interrupted attempts also remain; reserve all three
+    # physical copies for every permitted attempt, not only active workers.
+    output_bytes = sum(3*(r['max_bytes']+16*1024**2) for row in rows for r in row['requests'].values())*max_attempts
     required = minimum_free_bytes+other_reserved_bytes+pending_source_bytes+output_bytes
     if shutil.disk_usage(runtime_root).free < required:
         raise ValueError('Validation output reservation violates the disk floor')
@@ -233,7 +234,7 @@ def apply_plan(plan, *, resume_interrupted=False):
                     not target <= request['max_candidates'] <= (8 if phase=='small' else 50) or not 1 <= request['max_steps'] <= 2000):
                 raise ValueError('Validation request differs from the bounded registry policy')
     required_seconds = sum(r['max_wall_seconds']+120 for row in plan['sources'] for r in row['requests'].values())*limits['max_attempts']
-    required_output = sum(2*(r['max_bytes']+16*1024**2) for row in plan['sources'] for r in row['requests'].values())*limits['max_attempts']
+    required_output = sum(3*(r['max_bytes']+16*1024**2) for row in plan['sources'] for r in row['requests'].values())*limits['max_attempts']
     if (limits['reserved_execution_seconds'] != required_seconds or required_seconds > limits['max_execution_seconds'] or
             limits['output_reserved_bytes'] != required_output):
         raise ValueError('Validation attempt reservations differ from frozen requests')

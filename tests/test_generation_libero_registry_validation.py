@@ -113,7 +113,7 @@ def test_plan_freezes_two_phases_current_source_and_all_retained_output_attempts
     assert row['requests']['formal']['max_candidates']==50 and row['requests']['formal']['max_steps']==15
     assert row['identity_sha256']==recipe['identity_sha256']
     assert plan['limits']['reserved_execution_seconds']==6480
-    assert plan['limits']['output_reserved_bytes']==4*(640+32)*1024**2
+    assert plan['limits']['output_reserved_bytes']==6*(640+32)*1024**2
 
 
 def test_plan_only_bypasses_evidence_not_source_runtime_or_asset_failure(batch_plan):
@@ -179,3 +179,20 @@ def test_libero_readback_audit_rejects_source_or_native_provenance_mismatch(tmp_
     elif tamper=='renderer':metadata['provenance']['rendering']['cuda_device_count']=1
     else:metadata['provenance']['source_model_xml_sha256']='other'
     with pytest.raises(ValueError):audit(tmp_path)
+
+
+def test_legacy_two_copy_reservation_cannot_pass_new_plan_validation(batch_plan):
+    plan,_=batch_plan
+    plan['limits']['output_reserved_bytes']=4*(640+32)*1024**2
+    plan['sha256']=digest({k:v for k,v in plan.items() if k!='sha256'})
+    with pytest.raises(ValueError,match='attempt reservations'):
+        batch.apply_plan(plan)
+
+
+def test_plan_rejects_disk_space_between_two_and_three_physical_copies(batch_plan,tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    plan,_=batch_plan
+    monkeypatch.setattr(batch.shutil,'disk_usage',lambda _:SimpleNamespace(free=5*(640+32)*1024**2))
+    with pytest.raises(ValueError,match='disk floor'):
+        batch.make_plan([plan['sources'][0]['source_id']],tmp_path,tmp_path/'too-small',
+                        minimum_free_bytes=0,other_reserved_bytes=0,pending_source_bytes=0)

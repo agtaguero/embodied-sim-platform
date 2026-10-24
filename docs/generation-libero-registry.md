@@ -81,8 +81,8 @@ provider 全部进入冻结身份，任一变化必须另行验收。
 监督工具本身也冻结代码摘要，改变恢复逻辑后需新计划。
 
 批次磁盘预览按**所有保留的尝试**计算候选输出与发布副本，而非只算两个活跃 worker。
-每小批 128 MiB、每正式批 512 MiB，加 metadata 余量、两份存储及最多两次尝试；12 项最坏
-输出预留 31.5 GiB。还要保留其他工作预留、未完成来源下载量和 100 GiB 底线。
+每小批 128 MiB、每正式批 512 MiB，加 metadata 余量、worker episodes／publication／published
+dataset 三份物理存储及最多两次尝试；12 项最坏输出预留 47.25 GiB。还要保留其他工作预留、未完成来源下载量和 100 GiB 底线。
 
 ## 证据与范围
 
@@ -100,3 +100,44 @@ provider 全部进入冻结身份，任一变化必须另行验收。
 首阶段选择 12 个跨 suite 文件，总长 8,561,190,228 字节（低于 8 GiB）；具体选择、预算、
 固定摘要及下载状态保存在 `.local-data/source-preparation/libero-registry/phase01-20261024-*`。
 本说明中的工具能力与正式任务结果分开记录，实际通过范围以对应精简验收报告和当前 gate 为准。
+
+首阶段完成后的实际 inode/占用核对发现原监督计划按两份输出估算 31.5 GiB，低估了 publication
+这一独立副本。本次纠正仅用于后续新计划；原始计划、冻结执行身份和历史报告保持不变。首阶段
+全部输出实际占用约 4.61 GiB，12 个原始 HDF5 缓存与安装副本均为同 inode 普通硬链接。后续
+阶段必须使用修正后的三份预留，并重新核对其他任务占用与当时磁盘底线。
+
+## 2026-10-24 暂停检查点：成功判据不一致，未准入
+
+冻结执行树 `5dafa48` 的首阶段已下载并完整核验上述 12 个源，完成 12 个小批（24/24）与
+12 个正式批（240/259）。正式输出包含 30,850 条原始命令、62,180 帧 RGB；现有读回审计
+通过全源 SHA、动作逐值、初态、XML、family/split、时间及 T+1 检查，但成功字段只是读取
+执行器记录，不等价于保存末态重新计算 BDDL。**这 12 项没有新增能力 gate，也没有合入 main。**
+
+新增 `scripts/validation/audit_libero_saved_predicate.py` 使用完全相同的原生解释器、包、
+provider、来源、模型 XML 与 BDDL，关闭相机及 renderer，直接恢复保存的初/末态，调用
+一次 native forward 后重算原生 BDDL；不执行动作、不独立重写几何公式。只允许实际 FREE/BALL
+四元数槽内不超过 8 个 float64 epsilon 的原生单位化舍入；其他物理状态及控制精确不变。
+forward 派生的 `qacc_warmstart` 单独记录前后摘要；后续 metadata refresh/predicate 对全部
+字段要求精确不变。原始 HDF5 初态必须经实际 native forward 精确重现记录初态，审计器不先
+归一化输入。所有旧失败诊断保留，不修改数据。
+
+四个复杂任务各 2 条试验通过后，全量保存态审计在第 4 个 dataset 发现真实读回不一致：
+`libero-official-spatial-005`，正式 `gen-cc11572c0b4946c8adcc`，`demo_8` 的第 104 帧，
+发布记录 native success=True，而 fresh forward 后原生 BDDL=False。此时完整检查通过的是
+`10-003` 小批 2 条、正式 20 条及 `spatial-005` 小批 2 条；不能声称全部 264 条通过。
+失败报告保存在主目录
+`.local-data/validation/libero-registry-20261024-v1/phase01/saved-predicate-full-v1/`：
+`libero-official-spatial-005-formal.json` 的 SHA-256 为
+`412036c27905cf4b822186383245f02dd00ff65bd7414971c3a735463ab6f9a0`。
+对应审计器 SHA-256 为 `d533332f251aae881ad70fc72a7b0669920136a3761cd1373d6ca7e07864a244`。
+
+截至 14:09 UTC，根因**尚未确定**。固定 robosuite `step` 在每个物理子步执行 forward→step，
+最后没有显式 forward；新旧 LIBERO provider 随后直接读取成功与物理状态。这是待验证的派生
+几何缓存假设，尚不能排除审计环境重建遗漏，不得将其写为已确认的缺陷。12 个新 gate 保持关闭；
+既有 6 项需要优先复核。下一步先仅在 CPU 无 renderer 下逐 goal 诊断接触、位置/阈值和保存态
+一致性，再有界收集其余 dataset 影响；若需修改 provider，必须新身份重验，不能复用旧成功报告。
+
+按用户要求暂停：下载、原生重放、保存态审计均已退出，没有后台续跑；本分支保存为 WIP。
+不开始下一阶段下载，不新增 gate，不合入尚未通过的 registry 单元。预算已纠正为三副本；
+当前其他任务预留合计 86 GiB、磁盘底线 220 GiB，12 项新阶段 47.25 GiB 输出不能承诺。
+原始数据、失败证据和官方源全部保留。恢复时先重新核对可用空间与任务预留。
