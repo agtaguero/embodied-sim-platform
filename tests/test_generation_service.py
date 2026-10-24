@@ -175,6 +175,40 @@ def test_missing_final_report_is_not_a_successful_job(setup):
     assert service.dataset(job["dataset_id"])["accepted_episodes"] == 1
 
 
+def test_cancel_retry_waits_for_pending_candidate_and_publication(setup, monkeypatch):
+    service, client, _ = setup
+    pending, release = threading.Event(), threading.Event()
+    record_candidate = service._candidate
+
+    def delayed_candidate(job_id, report):
+        if not pending.is_set():
+            pending.set()
+            assert release.wait(timeout=10)
+        return record_candidate(job_id, report)
+
+    monkeypatch.setattr(service, "_candidate", delayed_candidate)
+    first = submit(client, plan(client, target_episodes=2, seed=100)).json()
+    try:
+        assert pending.wait(timeout=5)
+        assert client.post("/api/generations/" + first["id"] + "/cancel").status_code == 200
+        rejected = client.post("/api/generations/" + first["id"] + "/retry")
+        assert rejected.status_code == 409, rejected.text
+        assert len(service.list_jobs()["items"]) == 1
+    finally:
+        release.set()
+    deadline = time.monotonic() + 10
+    while first["id"] in service.processes and time.monotonic() < deadline:
+        time.sleep(.025)
+    assert first["id"] not in service.processes
+    settled = service.job(first["id"])
+    assert settled["accepted_episodes"] == 1 and settled["dataset_id"]
+    retry = client.post("/api/generations/" + first["id"] + "/retry")
+    assert retry.status_code == 202, retry.text
+    finished = wait(service, retry.json()["id"])
+    assert finished["status"] == "succeeded" and finished["accepted_episodes"] == 2
+    assert [entry["index"] for entry in service._candidates(finished["id"])] == [0, 1]
+
+
 def test_restart_never_implicitly_repeats_job(setup):
     service, client, _ = setup
     service.manager.compute_lock.acquire()

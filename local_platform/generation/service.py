@@ -269,6 +269,8 @@ class GenerationService:
                 parent = self.job(retry_of)
                 if parent["status"] not in TERMINAL or parent["status"] == "succeeded":
                     raise HTTPException(409, "仅未完成目标的已结束生成作业可重试")
+                if retry_of in self.processes:
+                    raise HTTPException(409, "作业仍在完成取消收尾和数据发布，请稍后重试")
                 if any(v.get("retry_of") == retry_of for v in self.list_jobs()["items"]):
                     raise HTTPException(409, "此作业已创建重试，请查看已有重试作业")
             else:
