@@ -315,6 +315,28 @@
     "current_branch": "codex/generation-native-capture",
     "do_not_reuse_as_current_gate": "Older v1/v2 or interrupted native reports; physical hardware has not been validated.",
     "portable_reserved_disk_bytes": 12884901888,
-    "portable_budget_basis": "Two required batches \u00d72GiB request budget \u00d73 temporary physical copies; no additional diagnostic batch reserved."
+    "portable_budget_basis": "Two required batches ×2GiB request budget ×3 temporary physical copies; no additional diagnostic batch reserved."
+  },
+  "main_integration": {
+    "status": "passed",
+    "commit": "f1ec426fb8c7ddda1445caa9fdb09c2aa4cb48cb",
+    "method": "fast-forward only; six commits from e4456c5; no merge commits",
+    "full_regression_before_merge": {
+      "passed": 1177,
+      "skipped": 0,
+      "seconds": 74.85
+    },
+    "frontend_build": "passed before merge",
+    "postmerge_tests": {
+      "passed": 52,
+      "seconds": 4.76,
+      "command": "PYTHONPATH=. CUDA_VISIBLE_DEVICES= .venv/bin/python -m pytest -q tests/test_generation_capture.py tests/test_generation_capture_rotation.py tests/test_generation_native_capture.py --tb=short"
+    },
+    "branch_and_worktree_cleaned": true,
+    "preserved_worktree_files": ".local-data/validation/generation-expansion-20261024/native-capture/worktree-cleanup-preserved/cleanup-preparation.json",
+    "pushed": false,
+    "live_service_restarted": false,
+    "live_service_loaded_commit": "c2ffacf",
+    "live_service_upgrade_pending": true
   }
 }
