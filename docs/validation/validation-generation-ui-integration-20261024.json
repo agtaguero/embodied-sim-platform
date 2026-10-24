@@ -9,7 +9,14 @@
       "skipped": 0,
       "warnings": 2
     },
-    "frontend_build": "passed"
+    "frontend_build": "passed",
+    "default_environment_full_pytest": {
+      "passed": 788,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 52.22
+    },
+    "post_merge_fixture_correction": "Four subprocess fixture tests required an inherited PYTHONPATH. The fixture now sets the actual repository import path itself; default-command complete rerun passed. Production capture already sets its own worker import path."
   },
   "browser": {
     "browser": "Chrome headless 156",

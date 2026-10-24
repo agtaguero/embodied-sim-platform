@@ -2,6 +2,7 @@
 import copy
 import inspect
 import os
+from pathlib import Path
 import subprocess
 import sys
 import threading
@@ -176,10 +177,12 @@ def setup(tmp_path, monkeypatch):
                       "import local_platform.generation.portable.engines as e\n"
                       "c.Kinematics = FakeKin\ne.MujocoEngine = FakeEngine\nc.main()\n")
     def spawn(directory, recipe):
+        environment = os.environ.copy()
+        environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[1]) + os.pathsep + environment.get("PYTHONPATH", "")
         return subprocess.Popen([sys.executable, "-u", str(worker), "--spec", str(directory / "spec.json"),
                                  "--output-dir", str(directory / "output")], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1,
-                                start_new_session=True, env=os.environ.copy())
+                                start_new_session=True, env=environment)
     monkeypatch.setattr(service, "_spawn", spawn)
     service.start()
     app = FastAPI()
