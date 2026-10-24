@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Recompute native RoboCasa predicates from saved initial and final states.
 
+The formulae follow the fixed RoboCasa kitchen_pick_place.py / kitchen_drawer.py,
+object_utils.py, objects.py, and cabinets.py sources bound by each dataset.
 This restores states for inspection. It does not replay actions or verify that
 the recorded final state was reached by those actions.
 """
@@ -17,35 +19,206 @@ from pathlib import Path
 import sys
 import time
 
-TASKS = {'PickPlaceCabinetToCounter', 'PickPlaceStoveToCounter', 'PickPlaceCounterToStove'}
+TASKS = {
+    'PickPlaceCabinetToCounter', 'PickPlaceStoveToCounter', 'PickPlaceCounterToStove',
+    'PickPlaceCounterToCabinet', 'PickPlaceCounterToDrawer', 'PickPlaceDrawerToCounter',
+    'PickPlaceCounterToMicrowave', 'PickPlaceMicrowaveToCounter', 'PickPlaceSinkToCounter',
+    'OpenDrawer', 'CloseDrawer',
+}
+DRAWER_TASKS = {'PickPlaceCounterToDrawer', 'PickPlaceDrawerToCounter', 'OpenDrawer', 'CloseDrawer'}
 
 
-def independent_predicate(env, task):
-    """Use geometry IDs and explicit distances, without native success helpers."""
-    import numpy as np
-    if task not in TASKS:
-        raise ValueError('Unsupported saved-state predicate')
-    obj = env.objects['obj']
-    target = env.counter if task == 'PickPlaceCabinetToCounter' else env.objects['container']
-    object_geoms = {env.sim.model.geom_name2id(name) for name in obj.contact_geoms}
-    target_geoms = {env.sim.model.geom_name2id(name) for name in target.contact_geoms}
+def contact_pairs(env, first, second):
+    """Match both geom orders in current ncon, including margin contacts."""
+    first_ids = {env.sim.model.geom_name2id(name) for name in first.contact_geoms}
+    second_ids = {env.sim.model.geom_name2id(name) for name in second.contact_geoms}
     pairs = []
     for index in range(env.sim.data.ncon):
         contact = env.sim.data.contact[index]
-        first, second = int(contact.geom1), int(contact.geom2)
-        if ((first in object_geoms and second in target_geoms)
-                or (second in object_geoms and first in target_geoms)):
-            pairs.append([first, second])
+        a, b = int(contact.geom1), int(contact.geom2)
+        if (a in first_ids and b in second_ids) or (b in first_ids and a in second_ids):
+            pairs.append([a, b])
+    return pairs
+
+
+def bbox(obj):
+    import numpy as np
+    elem = obj._regions['bbox']['elem']
+    center = np.fromstring(elem.get('pos'), sep=' ')
+    halfsize = np.fromstring(elem.get('size'), sep=' ')
+    if (center.shape != (3,) or halfsize.shape != (3,)
+            or not np.all(np.isfinite(center)) or not np.all(np.isfinite(halfsize))
+            or np.any(halfsize <= 0)):
+        raise ValueError('Invalid object bounding box')
+    return center, halfsize
+
+
+def yaw_matrix(yaw):
+    import numpy as np
+    c, s = np.cos(yaw), np.sin(yaw)
+    return np.array([[c, -s, 0.], [s, c, 0.], [0., 0., 1.]])
+
+
+def object_corners(env):
+    import itertools
+    import numpy as np
+    center, halfsize = bbox(env.objects['obj'])
+    body = env.obj_body_id['obj']
+    # Fixed robosuite quat2mat uses float32 intermediates. Preserve that
+    # precision at strict projection boundaries, without calling the helper.
+    import math
+    quat = np.asarray(env.sim.data.body_xquat[body]).astype(np.float32).copy()
+    if quat.shape != (4,) or not np.all(np.isfinite(quat)):
+        raise ValueError('Invalid saved object quaternion')
+    norm_squared = float(np.dot(quat, quat))
+    if norm_squared < np.finfo(float).eps*4:
+        rotation = np.eye(3)
+    else:
+        quat *= math.sqrt(2.0/norm_squared)  # MuJoCo wxyz, float32 in-place result.
+        products = np.outer(quat, quat)
+        rotation = np.array([
+            [1.-products[2, 2]-products[3, 3], products[1, 2]-products[3, 0], products[1, 3]+products[2, 0]],
+            [products[1, 2]+products[3, 0], 1.-products[1, 1]-products[3, 3], products[2, 3]-products[1, 0]],
+            [products[1, 3]-products[2, 0], products[2, 3]+products[1, 0], 1.-products[1, 1]-products[2, 2]],
+        ])
+    return np.array([env.sim.data.body_xpos[body] + rotation @ (center+halfsize*sign)
+                     for sign in itertools.product((-1, 1), repeat=3)])
+
+
+def inside_fixture(env, fixture, *, drawer=False):
+    """Recompute OU.obj_inside_of default all-corner projection inequalities.
+
+    The 0.05 tolerance is added to unnormalised dot products, not metres.
+    Drawer geometry comes from the CURRENT reg_int geom, not cached region p0.
+    Cabinet level names and the drawer int region match the fixed native classes.
+    """
+    import numpy as np
+    corners = object_corners(env)
+    rotation = yaw_matrix(fixture.rot)
+    names = ['int'] if drawer else [f'level{i}' for i in range(fixture.num_levels)]
+    rows = []
+    for name in names:
+        region = fixture._regions.get(name)
+        if region is None:
+            continue  # Native get_int_sites also skips absent selected regions.
+        if drawer:
+            halfsize = np.fromstring(region['elem'].get('size'), sep=' ')
+            if halfsize.shape != (3,) or not np.all(np.isfinite(halfsize)) or np.any(halfsize <= 0):
+                raise ValueError('Invalid drawer interior bounding box')
+            center_world = np.asarray(env.sim.data.get_geom_xpos(f'{fixture.naming_prefix}reg_int'))
+            # Match update_state's inverse fixture transform followed by get_int_sites.
+            center = np.linalg.inv(rotation) @ (center_world-np.asarray(fixture.pos))
+            points = [center + halfsize*sign for sign in
+                      [(-1, -1, -1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)]]
+        else:
+            points = [np.asarray(region[key]) for key in ('p0', 'px', 'py', 'pz')]
+        p0, px, py, pz = [np.asarray(fixture.pos)+rotation@point for point in points]
+        margins = []
+        for axis, end in ((px-p0, px), (py-p0, py), (pz-p0, pz)):
+            values = np.array([np.dot(axis, point) for point in corners])
+            margins.append([float(np.min(values-(np.dot(axis, p0)-.05))),
+                            float(np.min(np.dot(axis, end)+.05-values))])
+        inside = all(lower >= 0 and upper >= 0 for lower, upper in margins)
+        rows.append(dict(name=name, world_points=np.array([p0, px, py, pz]).tolist(),
+                         projection_margins=margins, inside=inside))
+    return dict(inside=any(row['inside'] for row in rows), regions=rows,
+                object_bbox_world_corners=corners.tolist(), projection_tolerance=.05)
+
+
+def all_counter_contacts(env):
+    # Type membership is native metadata, not a native predicate helper. Include
+    # subclasses and every scene instance, not only the selected counter ref.
+    from robocasa.models.fixtures import Counter
+    return [dict(name=fixture.name, type=type(fixture).__name__,
+                 contact_pairs=contact_pairs(env, env.objects['obj'], fixture))
+            for fixture in env.fixtures.values() if isinstance(fixture, Counter)]
+
+
+def independent_predicate(env, task):
+    """Use saved geometry/joints and explicit formulae, without native helpers."""
+    import numpy as np
+    if task not in TASKS:
+        raise ValueError('Unsupported saved-state predicate')
+    if task in {'OpenDrawer', 'CloseDrawer'}:
+        drawer = env.drawer
+        joint = f'{drawer.name}_slidejoint'
+        qpos = float(env.sim.data.qpos[env.sim.model.get_joint_qpos_addr(joint)])
+        depth = float(drawer.size[1])
+        if not np.isfinite(qpos) or not np.isfinite(depth) or depth <= 0:
+            raise ValueError('Invalid drawer joint state or depth')
+        fraction = -qpos/(depth*.55)  # Native normalisation, deliberately unclamped.
+        success = fraction >= .95 if task == 'OpenDrawer' else fraction <= .05
+        return dict(success=success, drawer_joint=joint, drawer_qpos=qpos,
+                    drawer_depth=depth, drawer_open_fraction=fraction,
+                    drawer_threshold=.95 if task == 'OpenDrawer' else .05)
+
+    obj = env.objects['obj']
     position = env.sim.data.body_xpos[env.obj_body_id['obj']]
     gripper = env.sim.data.site_xpos[env.robots[0].eef_site_id['right']]
     distance = float(np.linalg.norm(gripper-position))
-    xy_distance = None
-    if task != 'PickPlaceCabinetToCounter':
-        container = env.sim.data.body_xpos[env.obj_body_id['container']]
-        xy_distance = float(np.linalg.norm(position[:2]-container[:2]))
-    success = bool(pairs) and distance > .25 and (xy_distance is None or xy_distance < .07)
-    return dict(success=success, object_target_contact_pairs=pairs,
-                gripper_object_distance_m=distance, object_container_xy_distance_m=xy_distance)
+    result = dict(gripper_object_distance_m=distance)
+    if task in {'PickPlaceCounterToCabinet', 'PickPlaceCounterToDrawer'}:
+        is_drawer = task == 'PickPlaceCounterToDrawer'
+        result['fixture_geometry'] = inside_fixture(env, env.drawer if is_drawer else env.cab,
+                                                    drawer=is_drawer)
+        success = result['fixture_geometry']['inside']
+        if is_drawer:
+            result['counter_contacts'] = all_counter_contacts(env)
+            success = success and not any(row['contact_pairs'] for row in result['counter_contacts'])
+    elif task == 'PickPlaceDrawerToCounter':
+        result['counter_contacts'] = all_counter_contacts(env)
+        success = any(row['contact_pairs'] for row in result['counter_contacts'])
+    else:
+        target = env.counter if task == 'PickPlaceCabinetToCounter' else env.objects['container']
+        pairs = contact_pairs(env, obj, target)
+        result.update(object_target_contact_pairs=pairs, object_container_xy_distance_m=None)
+        success = bool(pairs)
+        if task == 'PickPlaceCounterToMicrowave':
+            result['container_fixture_contact_pairs'] = contact_pairs(env, target, env.microwave)
+            success = success and bool(result['container_fixture_contact_pairs'])
+        elif task != 'PickPlaceCabinetToCounter':
+            container = env.sim.data.body_xpos[env.obj_body_id['container']]
+            xy_distance = float(np.linalg.norm(position[:2]-container[:2]))
+            if task in {'PickPlaceStoveToCounter', 'PickPlaceCounterToStove'}:
+                threshold = .07
+            else:
+                _, halfsize = bbox(target)
+                threshold = float(np.linalg.norm(halfsize[:2])*.7)
+            result.update(object_container_xy_distance_m=xy_distance,
+                          object_container_xy_threshold_m=threshold)
+            success = success and xy_distance < threshold
+            if task == 'PickPlaceSinkToCounter':
+                result['container_fixture_contact_pairs'] = contact_pairs(env, target, env.counter)
+                success = success and bool(result['container_fixture_contact_pairs'])
+    result['success'] = bool(success and distance > .25)
+    return result
+
+
+def inspect_saved_state(env, task, saved):
+    """Forward saved state, independently measure, then refresh native drawer cache.
+
+    No action/physics step is issued. Drawer.update_state only updates Python
+    interior-region metadata; reject any mutation of saved physics or controls.
+    """
+    import numpy as np
+    env.sim.set_state_from_flattened(saved)
+    env.sim.forward()
+    if not np.array_equal(env.sim.get_state().flatten(), saved):
+        raise ValueError('Forward changed saved physical state')
+    measured = independent_predicate(env, task)
+    refreshed = task in DRAWER_TASKS
+    if refreshed:
+        fields = ('qpos', 'qvel', 'act', 'ctrl', 'qacc_warmstart', 'mocap_pos', 'mocap_quat',
+                  'qfrc_applied', 'xfrc_applied', 'userdata')
+        before = {name: np.array(getattr(env.sim.data, name), copy=True)
+                  for name in fields if hasattr(env.sim.data, name)}
+        env.drawer.update_state(env)
+        if (not np.array_equal(env.sim.get_state().flatten(), saved)
+                or any(not np.array_equal(getattr(env.sim.data, name), value)
+                       for name, value in before.items())):
+            raise ValueError('Drawer region refresh changed saved physical state or controls')
+    native = bool(env._check_success())
+    return measured, native, refreshed
 
 
 def audit(directory, *, max_episodes=32, max_wall_seconds=900):
@@ -136,17 +309,13 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
             states = []
             for frame in [0, metadata['T']]:
                 saved = arrays['state__mujoco_flattened'][frame]
-                env.sim.set_state_from_flattened(saved)
-                env.sim.forward()
-                if not np.array_equal(env.sim.get_state().flatten(), saved):
-                    raise ValueError('Forward changed saved physical state')
-                measured = independent_predicate(env, task)
-                native = bool(env._check_success())
+                measured, native, drawer_refreshed = inspect_saved_state(env, task, saved)
                 recorded = bool(arrays['state__native_success'][frame])
                 if measured['success'] != native or native != recorded or native != (frame == metadata['T']):
                     raise ValueError('Independent/native/recorded predicate mismatch: '+key)
                 states.append(dict(frame=frame, native_success=native, recorded_success=recorded,
-                                   saved_state_forward_unchanged=True, **measured))
+                                   saved_state_forward_unchanged=True,
+                                   drawer_region_refreshed_without_physics_change=drawer_refreshed, **measured))
             rows.append(dict(candidate_id=metadata['candidate_id'], source_episode=key,
                              episode_sha256=metadata['sha256'], states=states))
         finally:
@@ -155,14 +324,14 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
     if not rows:
         raise ValueError('Saved-state audit found no published episodes')
     complete = len(rows) == manifest['accepted_episodes']
-    return dict(schema_version='robocasa-saved-predicate-audit.v2', status='passed' if complete else 'partial',
+    return dict(schema_version='robocasa-saved-predicate-audit.v3', status='passed' if complete else 'partial',
                 dataset_sha256=manifest['sha256'], source_manifest_sha256=source['manifest_sha256'],
                 provider_sha256=execution['code_sha256'], native_source_identity=identity,
                 task_id=task, episodes=rows,
                 interpreter=execution['python'], python_version=execution['python_version'],
                 installed_versions=execution['versions'], all_published_episodes_checked=complete,
                 seconds=time.monotonic()-started,
-                scope='Saved initial/final states only; fresh MuJoCo forward, independent geometry contact/distance checks and original native predicate; no action replay or rendering')
+                scope='Saved initial/final states only; fresh MuJoCo forward, independent geometry/contact/distance/joint checks, state-preserving drawer-region refresh and original native predicate; no action replay or rendering')
 
 
 def main():
