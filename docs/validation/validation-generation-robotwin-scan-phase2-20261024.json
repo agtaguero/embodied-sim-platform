@@ -1,0 +1,934 @@
+{
+  "schema_version": "generation-robotwin-validation-subset.v1",
+  "created_at": "2026-10-24T08:24:43.368764+00:00",
+  "status": "passed_subset_with_retry",
+  "scope": "Second frozen-run stage: 24 additional RoboTwin combinations scanned, 23 passed two episodes and one remained PARTIAL; no twenty-episode expansion yet",
+  "frozen_execution_commit": "f0e89c04674bf062df2d970ad878d34f21c65e52",
+  "evidence_base_commit": "607eb4548ba1976894cdddc87754760de5b4d3e7",
+  "provider": "robotwin_expert",
+  "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+  "previous_evidence": "validation-generation-robotwin-first-seven-20261024.json",
+  "matrix_recipe_count": 100,
+  "scanned_recipe_count": 31,
+  "validated_recipe_count": 30,
+  "unscanned_recipe_count": 69,
+  "retry_recipe_count": 1,
+  "completed_minimum_twenty_episode_recipes": 0,
+  "accepted_episodes_in_passed_recipes": 60,
+  "partial_accepted_episodes": 1,
+  "attempted_candidates": 97,
+  "rejected_candidates": 36,
+  "observation_windows_in_passed_recipes": 10877,
+  "training_reader_transitions_in_passed_recipes": 10877,
+  "physics_steps_in_passed_recipes": 162744,
+  "rgb_observation_samples_in_passed_recipes": 43748,
+  "budgets": {
+    "episodes": 2,
+    "max_bytes": 2147483648,
+    "max_candidates": 8,
+    "max_steps": 2000,
+    "max_wall_seconds": 240,
+    "seed": 42
+  },
+  "matrix_status": "stopped_between_recipes",
+  "next_recipe": "robotwin.move_stapler_pad.randomized.script.v1",
+  "stage_added_passed_recipes": 23,
+  "stage_scanned_recipes": 24,
+  "gate": {
+    "existing_entries_preserved": 33,
+    "added_entries": 23,
+    "total_entries": 56,
+    "current_available_recipes": 55,
+    "catalog_registered_recipes": 125
+  },
+  "checks": {
+    "raw_report_sha256": "recorded for each new immutable per-recipe report; previous seven remain in their original summary",
+    "frozen_plan_identity": "all 31 plan hashes, frozen full worker hashes, full recipe/execution identity verified against this evidence base",
+    "readback": "all 60 passed-recipe episodes independently checked across both stages: NPZ/JSON hashes, current native success, RGB change, T+1 and training reader; one PARTIAL episode also read back without admission",
+    "dense_commands": "full position/velocity/feedforward commands and valid-prefix masks retained at every physics substep; final partial window and native float32 timestep-derived sim_time_ns independently checked",
+    "native_exception_attribution": "lift_pot.clean AssertionError at upstream envs/utils/action.py:76 follows no valid grasp pose from _base_task.py choose_best_pose/get_grasp_pose/grasp_actor; treated as rejected native planner execution, no adapter bypass",
+    "gpu_coordination": "exclusive GPU scheduling; STOP written 08:21:03 UTC after thirty minutes, current recipe completed before release; live_idle preflight is not a global cross-process GPU lock",
+    "history": "frozen runner and prior reports unchanged; PARTIAL report excluded from capability gate",
+    "targeted_regression": "46 catalog and provider-registry tests passed; JSON/raw SHA/relative links and diff whitespace checked"
+  },
+  "failure_counts": {
+    "native_initialization_unstable": 17,
+    "native_task_failure": 5,
+    "planned_joint_limit_violation": 2,
+    "motion_plan_failed": 11,
+    "native_execution_error": 1
+  },
+  "retry_queue": [
+    {
+      "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+      "target_episodes": 2,
+      "max_candidates": 40,
+      "wall_budget": "explicit longer bounded budget to be frozen for the next attempt",
+      "output_policy": "new immutable attempt; preserve original partial dataset/report"
+    }
+  ],
+  "low_success_rate_twenty_episode_queue": [
+    {
+      "recipe_id": "robotwin.dump_bin_bigbin.clean.script.v1",
+      "accepted_episodes": 2,
+      "attempted_candidates": 8
+    },
+    {
+      "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+      "accepted_episodes": 1,
+      "attempted_candidates": 8
+    },
+    {
+      "recipe_id": "robotwin.hanging_mug.randomized.script.v1",
+      "accepted_episodes": 2,
+      "attempted_candidates": 5
+    },
+    {
+      "recipe_id": "robotwin.lift_pot.randomized.script.v1",
+      "accepted_episodes": 2,
+      "attempted_candidates": 8
+    },
+    {
+      "recipe_id": "robotwin.move_pillbottle_pad.clean.script.v1",
+      "accepted_episodes": 2,
+      "attempted_candidates": 5
+    }
+  ],
+  "partial_dataset": {
+    "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+    "dataset_id": "dataset-gen-bbda840d8207498bb16f",
+    "dataset_sha256": "49e948aefdc926a018d3bac7b8c17bbf33d334e9f13c311b34e2841fd2aa5a19",
+    "episode_sha256": "0e5949be3a54e9e692ec78133f29e700be9447d1bd33b7644b4ac6576599bf6b",
+    "status": "PARTIAL",
+    "accepted_episodes": 1,
+    "commands": 270,
+    "physics_steps": 4049,
+    "included_in_gate": false
+  },
+  "recipes": [
+    {
+      "recipe_id": "robotwin.blocks_ranking_size.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "c82d35232c1d3495c9ccfd82f78b6547f7e23074c913608aa6f23855c774424e",
+      "generation_id": "gen-58395fb8f5b948ebbd38",
+      "plan_sha256": "0da27d0bfed6fbe628506eee0278488fea1e81900a2092e32981a64a3910d5e1",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.blocks_ranking_size.randomized.script.v1.json",
+      "raw_report_sha256": "360dfba587f66231d65dacc5614c7cf7fcaee0ef64eb0f794637cd70f78acda7",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "4999b37f1e5ac67b6a16e80288e325e3443c569f143f75ed6f9b1a49c644cfc5",
+      "commands": 793,
+      "training_reader_transitions": 793,
+      "rgb_observation_samples": 3180,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 11895
+    },
+    {
+      "recipe_id": "robotwin.click_alarmclock.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "09391e9c1093719d02cf45b95aed1b2ce1b14f35735317db14f74c291b87b99e",
+      "generation_id": "gen-0c914e431dc144ab9490",
+      "plan_sha256": "8a196f83f6ae1d8188cf311a885756db06e287294f34438dbdf8a065152888f3",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.click_alarmclock.clean.script.v1.json",
+      "raw_report_sha256": "56d9305c2cf5b415d312d86811f29233352265ac244395e4eda635d155fd087f",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "2460b9eb7ed9bbf710ad23de64789feac659648b030a957ef80eac5d8b56ba44",
+      "commands": 156,
+      "training_reader_transitions": 156,
+      "rgb_observation_samples": 632,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 2323
+    },
+    {
+      "recipe_id": "robotwin.click_alarmclock.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "7fc07c16953e63a070f88772e982b5e5915836d109c18c22aa8aae9d8c7c38ce",
+      "generation_id": "gen-3a0c8e35b3554de29e73",
+      "plan_sha256": "8694bf13cba6aef52a671fe9b5188b8ae579610920fd5aa31e84c1c72e2fcb44",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.click_alarmclock.randomized.script.v1.json",
+      "raw_report_sha256": "a018161da3d42daa8869a1ca85d8fd554bc141e8f49d8867fd119d93f95c0bb1",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "7cae7274c172f9d193c127f5578f75a70774fc1ca728895129d137c4be725475",
+      "commands": 150,
+      "training_reader_transitions": 150,
+      "rgb_observation_samples": 608,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 2230
+    },
+    {
+      "recipe_id": "robotwin.click_bell.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "bc7e6a0e9dadaebf939e2e804ca476f184cb39c3b5f6b9760d8fb34ff2c0d310",
+      "generation_id": "gen-703151edb58a408fb423",
+      "plan_sha256": "d647099292fa7c65c209cf9ff978c2a15158109aee2728aa3293a4a23a229e4d",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.click_bell.clean.script.v1.json",
+      "raw_report_sha256": "32825051f36fd0f85845361b658680d37a833702e19f2aba846c5d9ad97f922c",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "16185d48b6211b5b9154f0fefe8d5fb39559a43e7e21174fd5c4b9473ccfb6fb",
+      "commands": 135,
+      "training_reader_transitions": 135,
+      "rgb_observation_samples": 548,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 2023
+    },
+    {
+      "recipe_id": "robotwin.click_bell.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "980a74029b3963701d4ae4f79bfa32f5259033edcc341afa08440d44d210d8f2",
+      "generation_id": "gen-477a0e7ca1a74261bbb5",
+      "plan_sha256": "9a3513a59966fb1debd2515b3fd3c0f8e14444cc4857d2d0918b0a9ff4e8ebfe",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 3,
+      "rejected_candidates": 1,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.click_bell.randomized.script.v1.json",
+      "raw_report_sha256": "208bdadfce54d35c4ff6e34ab80103ee77dac9e0d3ef033c0c452c9500965ca3",
+      "failure_counts": {
+        "native_initialization_unstable": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000001",
+          "detail": "Objects is unstable in seed(1930590470), unstable objects: 086_woodenblock",
+          "error_type": "UnStableError",
+          "index": 1,
+          "reason": "native_execution_error",
+          "seed": 1930590470,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "309244b4efab870b0ee085476d19acfae2d801e202dab26252f8ef42dfeaa91d",
+      "commands": 137,
+      "training_reader_transitions": 137,
+      "rgb_observation_samples": 556,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 2052
+    },
+    {
+      "recipe_id": "robotwin.dump_bin_bigbin.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "7ebc7c8e31d66d9091010e63f72f0b49f43dbc08726e6779d002b8d31fbdd9a0",
+      "generation_id": "gen-57105ff49f19437e9d69",
+      "plan_sha256": "df7d6995d68763b281e12bd876eada180568e4b72753dc506f8d0d9f65bb08ab",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 8,
+      "rejected_candidates": 6,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.dump_bin_bigbin.clean.script.v1.json",
+      "raw_report_sha256": "381f2104f8b81e13ca8a829c80b73a03b600856291ed02f8e6204f570e8a504e",
+      "failure_counts": {
+        "native_initialization_unstable": 5,
+        "native_task_failure": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000000",
+          "detail": "Objects is unstable in seed(3844042475), unstable objects: garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 0,
+          "reason": "native_execution_error",
+          "seed": 3844042475,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000001",
+          "detail": "Objects is unstable in seed(1930590470), unstable objects: garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 1,
+          "reason": "native_execution_error",
+          "seed": 1930590470,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000002",
+          "detail": "Objects is unstable in seed(2808384333), unstable objects: garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 2,
+          "reason": "native_execution_error",
+          "seed": 2808384333,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000003",
+          "index": 3,
+          "reason": "native_task_failure",
+          "seed": 2803297958,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000004",
+          "detail": "Objects is unstable in seed(1125846100), unstable objects: garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 4,
+          "reason": "native_execution_error",
+          "seed": 1125846100,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000005",
+          "detail": "Objects is unstable in seed(960195042), unstable objects: garbage, garbage, garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 5,
+          "reason": "native_execution_error",
+          "seed": 960195042,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "dfa7bf9c3ff66900ddc7599c47b2eb92c657d8166b00b1c97914e6a74e98e65f",
+      "commands": 678,
+      "training_reader_transitions": 678,
+      "rgb_observation_samples": 2720,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 10156
+    },
+    {
+      "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+      "status": "failed",
+      "identity_sha256": "2041c6ff3017c2406bda799ca3627f07230f01c425f03800bc857da73d2755fc",
+      "generation_id": "gen-bbda840d8207498bb16f",
+      "plan_sha256": "71be4aef65d3df034172aff68a6a9337b6d2c297cefa65fe4ef20a00b0149d1f",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 1,
+      "attempted_candidates": 8,
+      "rejected_candidates": 7,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.dump_bin_bigbin.randomized.script.v1.json",
+      "raw_report_sha256": "989b763f47f47b464fa77b9f0b2b26887ab5aa36fa913b3d80100780039a8066",
+      "failure_counts": {
+        "native_initialization_unstable": 6,
+        "native_task_failure": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000000",
+          "detail": "Objects is unstable in seed(3844042475), unstable objects: garbage, garbage, garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 0,
+          "reason": "native_execution_error",
+          "seed": 3844042475,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000001",
+          "detail": "Objects is unstable in seed(1930590470), unstable objects: garbage, garbage, garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 1,
+          "reason": "native_execution_error",
+          "seed": 1930590470,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000002",
+          "detail": "Objects is unstable in seed(2808384333), unstable objects: garbage, garbage, garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 2,
+          "reason": "native_execution_error",
+          "seed": 2808384333,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000003",
+          "detail": "Objects is unstable in seed(2803297958), unstable objects: garbage, garbage, garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 3,
+          "reason": "native_execution_error",
+          "seed": 2803297958,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000005",
+          "index": 5,
+          "reason": "native_task_failure",
+          "seed": 960195042,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000006",
+          "detail": "Objects is unstable in seed(191476174), unstable objects: garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 6,
+          "reason": "native_execution_error",
+          "seed": 191476174,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000007",
+          "detail": "Objects is unstable in seed(3201421887), unstable objects: garbage, garbage, garbage",
+          "error_type": "UnStableError",
+          "index": 7,
+          "reason": "native_execution_error",
+          "seed": 3201421887,
+          "status": "rejected"
+        }
+      ],
+      "error": "Generation did not meet its complete target: partial",
+      "partial_dataset": {
+        "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+        "dataset_id": "dataset-gen-bbda840d8207498bb16f",
+        "dataset_sha256": "49e948aefdc926a018d3bac7b8c17bbf33d334e9f13c311b34e2841fd2aa5a19",
+        "episode_sha256": "0e5949be3a54e9e692ec78133f29e700be9447d1bd33b7644b4ac6576599bf6b",
+        "status": "PARTIAL",
+        "accepted_episodes": 1,
+        "commands": 270,
+        "physics_steps": 4049,
+        "included_in_gate": false
+      }
+    },
+    {
+      "recipe_id": "robotwin.grab_roller.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "5c5c77f018131b3e24bab058e52c861c339b26b56c858fec377e0fe102bbcabb",
+      "generation_id": "gen-ba15c29c54c74c9d8411",
+      "plan_sha256": "4888a299100804cb1254d23dcaba6b0b057cd2cb49dc8bed8fe1cf6a26d661f8",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 3,
+      "rejected_candidates": 1,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.grab_roller.clean.script.v1.json",
+      "raw_report_sha256": "3caa7a5f7ca75ea98403ab237325fb0044a3836032812f040fb5f1ebb4323b48",
+      "failure_counts": {
+        "planned_joint_limit_violation": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "planned_joint_limit_violation",
+          "seed": 3844042475,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "1d7e546988fc61525ebaba610246462a7ce4d3ee9106316f2aa27613df8733b8",
+      "commands": 172,
+      "training_reader_transitions": 172,
+      "rgb_observation_samples": 696,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 2557
+    },
+    {
+      "recipe_id": "robotwin.grab_roller.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "db12c68492e5d8ef76d7c3b88f82672e4ab1247f3a5cc9c1b7b3f4806715b2b8",
+      "generation_id": "gen-1b1fe6c59f194ca1887e",
+      "plan_sha256": "b7b58e42ed9af71b60e7ecbef79a784b8effb92630d58fef97b561254e837b4b",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 3,
+      "rejected_candidates": 1,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.grab_roller.randomized.script.v1.json",
+      "raw_report_sha256": "f18d408a27409132aa2ed828f75f371313932431be1f19f75175f4025ad41c6a",
+      "failure_counts": {
+        "native_initialization_unstable": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000001",
+          "detail": "Objects is unstable in seed(1930590470), unstable objects: 114_bottle",
+          "error_type": "UnStableError",
+          "index": 1,
+          "reason": "native_execution_error",
+          "seed": 1930590470,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "c0194920d9176dc502334972713a1dbdae57e67b211ec5c2a619cb2d38a37242",
+      "commands": 179,
+      "training_reader_transitions": 179,
+      "rgb_observation_samples": 724,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 2676
+    },
+    {
+      "recipe_id": "robotwin.handover_block.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "e33a1d0a9c33d639154e97af5bd0618df8f88c8b27c258b521883268ff5ca908",
+      "generation_id": "gen-65a457a979724f2ab820",
+      "plan_sha256": "d8bfc9da6630b274e561854baab65ae05f22fc1274c29314db071d10eccdceb0",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.handover_block.clean.script.v1.json",
+      "raw_report_sha256": "8492e6e9a353d4a67d60556003933d4ae344b025b9a98683d32d9253fde4c526",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "a1566ae7c22cc3d9cfb1c586214dbd22baad6b48a66a43514c549b5369d0654e",
+      "commands": 507,
+      "training_reader_transitions": 507,
+      "rgb_observation_samples": 2036,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 7593
+    },
+    {
+      "recipe_id": "robotwin.handover_block.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "e6399802cc5ab98e756e6734cf89fd60cce00984dcb23402b9e6fad2660b2e9a",
+      "generation_id": "gen-8507688c0fcb4c80bf52",
+      "plan_sha256": "ae3dfb6c9be416cabdca1fe3121ca02562a1ff0e2b9830dfcf52e6b591ec2d3e",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 3,
+      "rejected_candidates": 1,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.handover_block.randomized.script.v1.json",
+      "raw_report_sha256": "0056705f4fe37b030f94de24f8ec230a77d4d68753d4a4b988567432a264bc08",
+      "failure_counts": {
+        "native_initialization_unstable": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000001",
+          "detail": "Objects is unstable in seed(1930590470), unstable objects: 066_vinegar",
+          "error_type": "UnStableError",
+          "index": 1,
+          "reason": "native_execution_error",
+          "seed": 1930590470,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "68eda7b23ee38a4a1da4e39bdd47540c7b13e39d6d3560754c3d354624d1b9da",
+      "commands": 502,
+      "training_reader_transitions": 502,
+      "rgb_observation_samples": 2016,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 7502
+    },
+    {
+      "recipe_id": "robotwin.handover_mic.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "c91b7e52d2f9a7143d0fc13b106a77fb6bbc2a4604252b9d6eebfc14c9e57483",
+      "generation_id": "gen-d217b0d99e174274b1d3",
+      "plan_sha256": "c977c4d24f86c506b3189d1e346df37384f1dea6d43569a341902f20cbc92512",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.handover_mic.clean.script.v1.json",
+      "raw_report_sha256": "91d8367eacde7a2e92abfe3aaca9a3a123d66446c8169279c70faa6f09419940",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "7f1ac64db2c93ee0b6787eb1f13682a3a3cb38598e4aedf8d37c02de72b44b47",
+      "commands": 390,
+      "training_reader_transitions": 390,
+      "rgb_observation_samples": 1568,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 5838
+    },
+    {
+      "recipe_id": "robotwin.handover_mic.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "15336e3c4d5cf9bbfdf2553ee48e55c62b7feffb90cf37f4571da047b36d1999",
+      "generation_id": "gen-8191a38ec8994369b6c3",
+      "plan_sha256": "467ecf1d2d7cd2975b036bfdf3c48500eb74186d0a55076bbf9c59c5058ba60c",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 3,
+      "rejected_candidates": 1,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.handover_mic.randomized.script.v1.json",
+      "raw_report_sha256": "39ca283869e57f586f5acb306bf9c162cb725ffd2fa61b275b5ceeab1a980f66",
+      "failure_counts": {
+        "native_task_failure": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "native_task_failure",
+          "seed": 3844042475,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "1fca32348c76e7cc7d4b285d7132d1d3e4d6575904e5907dbe9064ac71295256",
+      "commands": 395,
+      "training_reader_transitions": 395,
+      "rgb_observation_samples": 1588,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 5909
+    },
+    {
+      "recipe_id": "robotwin.hanging_mug.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "76c4ab9273ce51edce1cb39c73850d7958f5e7d82d55fb698d59d618d2590538",
+      "generation_id": "gen-b10485df5e5d46c69595",
+      "plan_sha256": "1875d75d9227916169d81fc1472f661d58ea7e17cbb76fe40608c5bf8875f77f",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 3,
+      "rejected_candidates": 1,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.hanging_mug.clean.script.v1.json",
+      "raw_report_sha256": "a44091b78e0cb0b56af8a60e7d16a0acac77cdff0e97d5f618b7b2d151f890ab",
+      "failure_counts": {
+        "motion_plan_failed": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000001",
+          "index": 1,
+          "reason": "motion_plan_failed",
+          "seed": 1930590470,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "075b0e357ec4560aa4d0dd3a7624c12f0b0f7355f63317cd3e24e54fdaa6ef2d",
+      "commands": 587,
+      "training_reader_transitions": 587,
+      "rgb_observation_samples": 2356,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 8797
+    },
+    {
+      "recipe_id": "robotwin.hanging_mug.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "5bd1bd70352d07ece62e91e3088047b9b9d7560c67f9d65c4671ffa31dd673bb",
+      "generation_id": "gen-c2918f74afbf47aeb51e",
+      "plan_sha256": "a67e61b439aa971a6cad93355d0a5511b4c05c8bf718987bcdcc40e677c2cf42",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 5,
+      "rejected_candidates": 3,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.hanging_mug.randomized.script.v1.json",
+      "raw_report_sha256": "4ec062cef05fc88daa77948a0e7667a0ad75da4a9230d5f933686edf0870776d",
+      "failure_counts": {
+        "native_task_failure": 2,
+        "motion_plan_failed": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "native_task_failure",
+          "seed": 3844042475,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000001",
+          "index": 1,
+          "reason": "native_task_failure",
+          "seed": 1930590470,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000003",
+          "index": 3,
+          "reason": "motion_plan_failed",
+          "seed": 2803297958,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "dbfbd354a6d66fbcf68f1cae22714d520c20597b1188d3f794190ccba20dead1",
+      "commands": 597,
+      "training_reader_transitions": 597,
+      "rgb_observation_samples": 2396,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 8942
+    },
+    {
+      "recipe_id": "robotwin.lift_pot.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "e06d9111111e65840d5a16fce0a0fb9b68823121522e126b3a4f67096629475d",
+      "generation_id": "gen-75838c7858374c04b80c",
+      "plan_sha256": "7e9d9934a996142928b6d717b8239748781268fdae57b347858a2f4d73084b2d",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 4,
+      "rejected_candidates": 2,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.lift_pot.clean.script.v1.json",
+      "raw_report_sha256": "bfcb351ad282fb434b3ec5a7190112986aa8a83b9102d28f102a978589c3fb38",
+      "failure_counts": {
+        "motion_plan_failed": 1,
+        "native_execution_error": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "motion_plan_failed",
+          "seed": 3844042475,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000001",
+          "detail": "target_pose cannot be None for move action.",
+          "error_type": "AssertionError",
+          "index": 1,
+          "reason": "native_execution_error",
+          "seed": 1930590470,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "d367e5cb274d68aaa87d45c9b9f026818014012dd4b9265c1c90f98721d9f755",
+      "commands": 194,
+      "training_reader_transitions": 194,
+      "rgb_observation_samples": 784,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 2895
+    },
+    {
+      "recipe_id": "robotwin.lift_pot.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "208183bd691795df8952735bef44033b6a2cfc5b21af6099ac89b7cc267ce529",
+      "generation_id": "gen-5121f2650824460b9fe9",
+      "plan_sha256": "a87bf06f1b9189ae7206849538360633f640ae6f2f04f55c2961d1c29346002b",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 8,
+      "rejected_candidates": 6,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.lift_pot.randomized.script.v1.json",
+      "raw_report_sha256": "f1283972c48ab5a933a5f5d560947d279b6e04610dcec786baf295c3fa667054",
+      "failure_counts": {
+        "motion_plan_failed": 5,
+        "native_initialization_unstable": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "motion_plan_failed",
+          "seed": 3844042475,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000001",
+          "detail": "Objects is unstable in seed(1930590470), unstable objects: 001_bottle",
+          "error_type": "UnStableError",
+          "index": 1,
+          "reason": "native_execution_error",
+          "seed": 1930590470,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000002",
+          "index": 2,
+          "reason": "motion_plan_failed",
+          "seed": 2808384333,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000003",
+          "index": 3,
+          "reason": "motion_plan_failed",
+          "seed": 2803297958,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000004",
+          "index": 4,
+          "reason": "motion_plan_failed",
+          "seed": 1125846100,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000006",
+          "index": 6,
+          "reason": "motion_plan_failed",
+          "seed": 191476174,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "2adfd2d2b8bb0e6ea4c58ed1f9e379cfbd7ffa29f6868c9a18182e99a477a7f5",
+      "commands": 202,
+      "training_reader_transitions": 202,
+      "rgb_observation_samples": 816,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 3012
+    },
+    {
+      "recipe_id": "robotwin.move_can_pot.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "891b064d89598917188b6fc4b0b3ff356b62dee7eb428b64fabf997ab377e164",
+      "generation_id": "gen-c555355ce7f54ebaacd3",
+      "plan_sha256": "8a25e1303d40a04b5572fa6f92449e2f2b83e9b3328324252112f47c32f73b15",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 3,
+      "rejected_candidates": 1,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_can_pot.clean.script.v1.json",
+      "raw_report_sha256": "c77be89d7a526e8fbfc542a226a2f40b64368454e78fcdc1e818752ff8d6097f",
+      "failure_counts": {
+        "planned_joint_limit_violation": 1
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000001",
+          "index": 1,
+          "reason": "planned_joint_limit_violation",
+          "seed": 1930590470,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "ea6292ee1a1593b37fa86733ff953643ae77e2665e9a2943e0e7ef721e68c26c",
+      "commands": 274,
+      "training_reader_transitions": 274,
+      "rgb_observation_samples": 1104,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 4101
+    },
+    {
+      "recipe_id": "robotwin.move_can_pot.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "0cc0aaa3e939fd5f9912eed6a2bd252f17573f3466a81424156fb1e5b28d9b30",
+      "generation_id": "gen-25e0827d5341489ea9c0",
+      "plan_sha256": "2e372717d1da496d0684d800f93bed01d8a709c7b7bf408544addabdaafc71c2",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_can_pot.randomized.script.v1.json",
+      "raw_report_sha256": "686732995fb68c6479c11d1fa65bdfbe256fd1ae7f5892768d6231bb102b5e52",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "a3eba918296165a9fe0fde08da8e389091abf990cb42480605684b09a3022029",
+      "commands": 258,
+      "training_reader_transitions": 258,
+      "rgb_observation_samples": 1040,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 3857
+    },
+    {
+      "recipe_id": "robotwin.move_pillbottle_pad.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "c9970f0b72eea6e8e909e7e8385dde9a4ea23a3540a5f340221f0b56276389c1",
+      "generation_id": "gen-41a500b36b004d948c07",
+      "plan_sha256": "f375eebab81633f75d559f379a1d7096346f630890b7ce95e7c9b6a4a295891a",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 5,
+      "rejected_candidates": 3,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_pillbottle_pad.clean.script.v1.json",
+      "raw_report_sha256": "e7fb3d626e992a59eab22aed4d2343aec11ca080598ff3221dbab5030fbbd4ba",
+      "failure_counts": {
+        "motion_plan_failed": 3
+      },
+      "native_failures": [
+        {
+          "candidate_id": "candidate-000000",
+          "index": 0,
+          "reason": "motion_plan_failed",
+          "seed": 3844042475,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000001",
+          "index": 1,
+          "reason": "motion_plan_failed",
+          "seed": 1930590470,
+          "status": "rejected"
+        },
+        {
+          "candidate_id": "candidate-000003",
+          "index": 3,
+          "reason": "motion_plan_failed",
+          "seed": 2803297958,
+          "status": "rejected"
+        }
+      ],
+      "dataset_sha256": "b4d1a8f62d269a3671a2d06141b449a39f98865d3c4c9657ddef43af3ba53d1b",
+      "commands": 274,
+      "training_reader_transitions": 274,
+      "rgb_observation_samples": 1104,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 4109
+    },
+    {
+      "recipe_id": "robotwin.move_pillbottle_pad.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "128ba9a7251da67de9c570c756bd41d096eb01460e00d3b4fd619a1d146de575",
+      "generation_id": "gen-de51f0296c944340a381",
+      "plan_sha256": "918d4b2375f291acba09bd6cd0b3eea6ed8f3334e2ccf16362f9735a65d94847",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_pillbottle_pad.randomized.script.v1.json",
+      "raw_report_sha256": "6c9b98e4718df6cb0e04980d954a5518526d80806e8f11ce4b6a9fc8c05683c8",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "9cd387d28beb7c43f28968ef543a6fb1026ca747c600ec2d70a8839e225b936c",
+      "commands": 259,
+      "training_reader_transitions": 259,
+      "rgb_observation_samples": 1044,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 3866
+    },
+    {
+      "recipe_id": "robotwin.move_playingcard_away.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "7a4d8e0d8fcc96d5b22142ad4690f248c63945a719f68705dd82d9e49980e38c",
+      "generation_id": "gen-ae5489ac12db420db544",
+      "plan_sha256": "234f8e370a8eef7218aa59397a04b98e005ae3e51d0234872f525f0ac5f892d9",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_playingcard_away.clean.script.v1.json",
+      "raw_report_sha256": "d6910c2eb1898d5ef461b01293cc2c75cecfe6076f6c0bfd54ffd5b73e0e91db",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "7fa408a4bbb760327e0d1cef484523fade8ca5a30b3237ee6e15629ad9ce0eaa",
+      "commands": 210,
+      "training_reader_transitions": 210,
+      "rgb_observation_samples": 848,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 3128
+    },
+    {
+      "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+      "status": "passed",
+      "identity_sha256": "d6859a80e6a2d5b3f0daa4e450e20703bf7e259edade2866ced410a1a6ba52f0",
+      "generation_id": "gen-10fb27132f5c4d4aae67",
+      "plan_sha256": "e6c434c94e971e3e9ba59a49213a039101d21746a28df2ea13bab44de49fe23c",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_playingcard_away.randomized.script.v1.json",
+      "raw_report_sha256": "5de6bb2b6685464c9af578c75b999bfb3dd8cac40b50b1b24dfe3dd414a42363",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "84308e94e748e1a4d3e2b2943ad141a52f64f9bdf7b639acdea8e8e2ab76cac0",
+      "commands": 213,
+      "training_reader_transitions": 213,
+      "rgb_observation_samples": 860,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 3174
+    },
+    {
+      "recipe_id": "robotwin.move_stapler_pad.clean.script.v1",
+      "status": "passed",
+      "identity_sha256": "5d9a7a6cf0d2b0729dfb7445191fdd3210c92860505ac0f8e7557705d70b96c5",
+      "generation_id": "gen-b7057220a01e4561a2a2",
+      "plan_sha256": "065ca33e25704cfd0a3f8e4227ba84980719e4fc70da1de28cf5655b607db498",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "accepted_episodes": 2,
+      "attempted_candidates": 2,
+      "rejected_candidates": 0,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_stapler_pad.clean.script.v1.json",
+      "raw_report_sha256": "6d7625c41125f3a30530362621eaa884f4fa8018ab9395198bf5380770f14bee",
+      "failure_counts": {},
+      "native_failures": [],
+      "dataset_sha256": "1e2776f745870d42b635c885fa3b6d5da8bc4ba278d230651f438fda84207e90",
+      "commands": 258,
+      "training_reader_transitions": 258,
+      "rgb_observation_samples": 1040,
+      "t_plus_one_contract": "passed",
+      "physics_steps": 3856
+    }
+  ]
+}
