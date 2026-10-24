@@ -47,6 +47,16 @@ def drive_target_limits(physical_limits, joints, robot):
     return bounds
 
 
+def drive_limit_profile(bounds):
+    """JSON null denotes an unbounded endpoint, never a changed drive limit."""
+    bounds = np.asarray(bounds, float)
+    if (bounds.ndim != 2 or bounds.shape[1] != 2 or np.isnan(bounds).any()
+            or np.isposinf(bounds[:, 0]).any() or np.isneginf(bounds[:, 1]).any()
+            or np.any(bounds[:, 0] > bounds[:, 1])):
+        raise ValueError('Invalid native drive target bounds')
+    return [[float(value) if np.isfinite(value) else None for value in row] for row in bounds]
+
+
 class RoboTwinCapture(NativeCaptureSession):
     success_definition = 'current native check_success() with actual object poses and commanded gripper cache'
 
@@ -116,7 +126,8 @@ class RoboTwinCapture(NativeCaptureSession):
                             'gripper_mapping': {side: {'range': list(getattr(self.robot, side + '_gripper_scale')),
                                                       'mimic': [{'joint': j.get_name(), 'multiplier': m, 'offset': o} for j, m, o in getattr(self.robot, side + '_gripper')]}
                                                 for side in ('left', 'right')},
-                            'drive_target_limits': self.bounds.tolist(),
+                            'drive_target_limits': drive_limit_profile(self.bounds),
+                            'drive_target_limit_encoding': 'null lower/upper endpoint means negative/positive infinity; continuous native joints remain unbounded',
                             'gripper_limit_semantics': 'native scale/mimic target domain; negative holding target permitted while measured joints obey physical URDF limits',
                             'reward_available': False, 'reward_definition': 'zero placeholder; task exposes success only',
                             'control_window': 'exactly 15 physical steps per deadman-enabled packet; other arm held'}

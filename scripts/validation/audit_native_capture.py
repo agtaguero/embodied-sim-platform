@@ -50,8 +50,10 @@ def audit(directory):
                 assert arrays['command__'+key].shape==(t,15,38)
             order=profile['joint_order']
             commands=arrays['command__joint_drive_position']
-            limits=np.asarray(profile['drive_target_limits'])
+            limits=np.asarray([[(-np.inf if index==0 else np.inf) if value is None else value
+                                for index,value in enumerate(row)] for row in profile['drive_target_limits']],float)
             assert limits.shape==(38,2)
+            assert not np.isnan(limits).any() and np.all(limits[:,0]<=limits[:,1])
             assert np.all(commands>=limits[None,None,:,0]-1e-5)
             assert np.all(commands<=limits[None,None,:,1]+1e-5)
             # Recompute finger requests from stored normalized commands and the
@@ -74,7 +76,10 @@ def audit(directory):
                 selected=[j for j,name in enumerate(order) if name.startswith(prefix)]
                 inactive=np.array([j for j in range(38) if j not in selected])
                 np.testing.assert_allclose(commands[i][:,inactive],np.broadcast_to(previous[i,inactive],(15,len(inactive))),atol=1e-6,rtol=0)
-            assert np.max(arrays['command__ik_residual'])<=2.01e-5
+            # Kinematics.inverse returns the maximum of the native IK residual
+            # (checked there at 2e-5) and the independent world TCP FK distance
+            # (checked there at 3e-5). The stored combined metric uses the latter.
+            assert np.max(arrays['command__ik_residual'])<=3.001e-5
             np.testing.assert_allclose(arrays['state__drive_position'][1:],commands[:,-1],atol=1e-6,rtol=0)
         result.append({'episode_sha256':metadata['sha256'],'transitions':t,'rgb_cameras':cameras,
                        'reset_count':1,'source_family_id':metadata['source_family_id'],'passed':True})

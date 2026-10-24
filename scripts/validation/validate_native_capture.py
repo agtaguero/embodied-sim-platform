@@ -8,6 +8,7 @@ independently audited before a matching capture capability gate is added.
 from __future__ import annotations
 
 import argparse
+import hashlib
 from pathlib import Path
 import threading
 import time
@@ -52,6 +53,7 @@ def main():
     report={'validation_kind':'automated_external_input_native_capture','created_at':now(),'hardware_validated':[],
             'recipe_id':recipe['id'],'identity_sha256':recipe['identity_sha256'],
             'capture_code_sha256':recipe['execution']['code_sha256'],'worker_code_sha256':code_identity(),
+            'validation_policy_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             'seed':args.seed,'mode':args.mode,'passed':False,'accepted_episodes':0}
     session=None
     try:
@@ -109,8 +111,8 @@ def main():
                     raise ValueError('External waypoint did not converge: '+str((target,tcp())))
                 if args.task=='stack_blocks_two':
                     objects=np.asarray(initial['state__object_pose_world_wxyz'])
-                    arm='left' if objects[1,0]<0 else 'right'
-                    side=0 if arm=='left' else 1
+                    home=np.asarray(initial['state__controller_tcp_target_world_wxyz'])
+                    side=0
                     def pose():return np.asarray(session['state']['state__controller_tcp_target_world_wxyz'])[side]
                     def multiply(a,b):
                         return np.r_[a[0]*b[0]-np.dot(a[1:],b[1:]),a[0]*b[1:]+b[0]*a[1:]+np.cross(a[1:],b[1:])]
@@ -120,15 +122,15 @@ def main():
                         if q[0]<0:q=-q
                         length=np.linalg.norm(q[1:])
                         return q[1:]*(2*np.arctan2(length,q[0])/length if length>1e-10 else 2)
-                    # Hand-authored top-down grasp of green block, followed by
-                    # placement on the red block; no native planner/task expert.
+                    # Hand-authored single-arm packets move the red block to a
+                    # shared central workspace before stacking green. Crossing
+                    # the whole table with one arm can exceed the native limits.
+                    # No native planner, task expert or joint-state writes.
                     top=np.array([.5,-.5,.5,.5])
-                    orientations=[multiply(multiply(objects[1,3:],np.array([np.cos(i*np.pi/4),0,0,np.sin(i*np.pi/4)])),top) for i in range(4)]
-                    target_r=min(orientations,key=lambda r:np.linalg.norm(angle_to(r,pose()[3:])))
-                    def move_rt(target,gripper=1,limit=250):
+                    def move_rt(target,orientation,gripper=1,limit=250):
                         for _ in range(limit):
                             current=pose();delta=np.asarray(target)-current[:3]
-                            angle=angle_to(target_r,current[3:])
+                            angle=angle_to(orientation,current[3:])
                             if np.linalg.norm(delta)<.001 and np.linalg.norm(angle)<.008:return
                             velocity=np.clip(delta*4,-.08,.08)
                             velocity*=min(1,.12/max(np.linalg.norm(velocity),1e-10))
@@ -136,19 +138,29 @@ def main():
                             angular*=min(1,.6/max(np.linalg.norm(angular),1e-10))
                             send(velocity,gripper,angular)
                         raise ValueError('External RoboTwin waypoint did not converge')
-                    obj=objects[1,:3]
-                    move_rt(obj+[0,0,.16]);move_rt(obj+[0,0,.002])
-                    for _ in range(20):send(gripper=-1)
-                    move_rt(obj+[0,0,.16],-1)
-                    base=np.asarray(session['state']['state__object_pose_world_wxyz'])[0,:3]
-                    actual=np.asarray(session['state']['state__tcp_pose_world_wxyz'])[side,:3]
-                    carried=np.asarray(session['state']['state__object_pose_world_wxyz'])[1,:3]
-                    bias=actual-carried
-                    move_rt(base+[0,0,.18]+bias,-1)
-                    move_rt(base+[0,0,.053]+bias,-1)
-                    for _ in range(20):send(gripper=1)
-                    move_rt(base+[0,0,.15]+bias,1)
-                    for _ in range(20):send(gripper=1)
+                    for object_index in (0,1):
+                        objects=np.asarray(session['state']['state__object_pose_world_wxyz'])
+                        obj=objects[object_index,:3]
+                        arm='left' if obj[0]<0 else 'right'
+                        side=0 if arm=='left' else 1
+                        orientations=[multiply(multiply(objects[object_index,3:],np.array([np.cos(i*np.pi/4),0,0,np.sin(i*np.pi/4)])),top) for i in range(4)]
+                        target_r=min(orientations,key=lambda r:np.linalg.norm(angle_to(r,pose()[3:])))
+                        move_rt(obj+[0,0,.11],target_r)
+                        move_rt(obj+[0,0,.002],target_r)
+                        for _ in range(15):send(gripper=-1)
+                        move_rt(obj+[0,0,.10],target_r,-1)
+                        actual=np.asarray(session['state']['state__tcp_pose_world_wxyz'])[side,:3]
+                        carried=np.asarray(session['state']['state__object_pose_world_wxyz'])[object_index,:3]
+                        bias=actual-carried
+                        destination=(np.array([0.,-.13,obj[2]+.003]) if object_index==0 else
+                                     np.asarray(session['state']['state__object_pose_world_wxyz'])[0,:3]+[0,0,.053])
+                        move_rt(destination+[0,0,.10]+bias,target_r,-1)
+                        move_rt(destination+bias,target_r,-1)
+                        for _ in range(15):send(gripper=1)
+                        move_rt(destination+[0,0,.10]+bias,target_r,1)
+                        if object_index==0:
+                            move_rt(home[side,:3],home[side,3:],1)
+                    for _ in range(15):send(gripper=1)
                 else:
                     obj=np.asarray(initial['state__object_pose_world_wxyz'])[:3]
                     goal=np.asarray(initial['state__goal_pose_world_wxyz'])[:3]

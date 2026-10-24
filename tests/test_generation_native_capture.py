@@ -74,6 +74,17 @@ def test_finish_checks_current_success_not_latched_success(tmp_path):
     assert capture.finish(tmp_path)['episode_path'] is None
 
 
+def test_continuous_drive_limits_survive_strict_episode_json(tmp_path):
+    from local_platform.generation.capture_robotwin import drive_limit_profile
+    capture=FakeNative();capture.step(packet())
+    capture.profile={'drive_target_limits':drive_limit_profile([[-np.inf,np.inf],[-2,2],[-.01,.045]])}
+    result=capture.finish(tmp_path)
+    metadata,_=read_episode(tmp_path,result['episode_path'])
+    assert metadata['profile']['drive_target_limits']==[[None,None],[-2.,2.],[-.01,.045]]
+    for invalid in ([[np.nan,1]],[[np.inf,np.inf]],[[-np.inf,-np.inf]],[[2,1]]):
+        with pytest.raises(ValueError):drive_limit_profile(invalid)
+
+
 @pytest.mark.parametrize('kind', ['memory','steps','wall','done'])
 def test_native_budgets_prevent_physics(kind):
     capture=FakeNative()
