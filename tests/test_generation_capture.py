@@ -55,6 +55,38 @@ class FakeEngine:
         return {"engine": "unit-test-fake", "physics_steps": self.steps}
 
 
+class FaultEngine(FakeEngine):
+    failure_site = None
+    trace_path = None
+
+    def step(self, q):
+        super().step(q)
+        Path(self.trace_path).write_text(str(self.steps))
+        if self.failure_site == 'step':
+            raise ValueError('injected native step failure after physics')
+
+    def state(self):
+        if self.steps and self.failure_site == 'state':
+            raise ValueError('injected state failure after physics')
+        value = super().state()
+        if self.steps and self.failure_site == 'reply':
+            value['joint_position_rad'][0] = np.nan
+        return value
+
+    def image(self):
+        if self.steps and self.failure_site == 'render':
+            raise KeyError('injected render failure after physics')
+        return super().image()
+
+
+class RetryKin(FakeKin):
+    def solve(self, target, q, **kwargs):
+        if 'iterations' not in kwargs and not getattr(self, 'rejected', False):
+            self.rejected = True
+            raise ValueError('injected pre-physics IK rejection')
+        return super().solve(target, q, **kwargs)
+
+
 def recipe():
     return {"id": "portable-mujoco-test", "provider": "portable_mujoco", "method": "SCRIPT_PLANNER",
             "task_id": TASK_ID, "backend_id": "portable_mujoco", "robot_id": ROBOT_ID,
@@ -199,7 +231,7 @@ def test_changed_capture_or_worker_code_is_rejected(field):
 
 
 @pytest.fixture
-def setup(tmp_path, monkeypatch):
+def setup(tmp_path, monkeypatch, request):
     class FakeManager:
         directory = tmp_path / "data"
         compute_lock = threading.Lock()
@@ -211,10 +243,36 @@ def setup(tmp_path, monkeypatch):
     # The transport/process tests replace only native simulation with a clearly
     # marked fake. Production worker, command parser, lifecycle and writer run.
     worker = tmp_path / "fake_capture.py"
-    worker.write_text("import numpy as np\n" + inspect.getsource(FakeKin) + "\n" + inspect.getsource(FakeEngine) + "\n"
+    fault = getattr(request, 'param', None)
+    trace = tmp_path / 'physical-steps.txt'
+    injection = ''
+    if fault:
+        injection = (inspect.getsource(FaultEngine) + '\n' + inspect.getsource(RetryKin) + '\n'
+                     + f'FaultEngine.failure_site = {fault!r}\nFaultEngine.trace_path = {str(trace)!r}\n'
+                     + 'e.MujocoEngine = FaultEngine\n')
+        if fault == 'pre_ik':
+            injection += 'c.Kinematics = RetryKin\n'
+        if fault == 'preview':
+            injection += ("original_view = c.CaptureSession.view\n"
+                          "def injected_view(self):\n"
+                          " if self.engine.steps: raise ValueError('injected preview failure after physics')\n"
+                          " return original_view(self)\n"
+                          "c.CaptureSession.view = injected_view\n")
+        if fault in {'finish_reply', 'finish_timeout'}:
+            pause = " __import__('time').sleep(30)\n" if fault == 'finish_timeout' else ""
+            injection += ("original_finish = c.CaptureSession.finish\n"
+                          "def injected_finish(self, directory):\n"
+                          " result = original_finish(self, directory)\n"
+                          " assert result['episode_path']\n"
+                          " Path(directory).parent.joinpath('finish-written.txt').write_text(result['episode_path'])\n"
+                          + pause +
+                          " result['injected_nonfinite_response'] = float('nan')\n"
+                          " return result\n"
+                          "c.CaptureSession.finish = injected_finish\n")
+    worker.write_text("import numpy as np\nfrom pathlib import Path\n" + inspect.getsource(FakeKin) + "\n" + inspect.getsource(FakeEngine) + "\n"
                       "import local_platform.generation.capture_worker as c\n"
                       "import local_platform.generation.portable.engines as e\n"
-                      "c.Kinematics = FakeKin\ne.MujocoEngine = FakeEngine\nc.main()\n")
+                      "c.Kinematics = FakeKin\ne.MujocoEngine = FakeEngine\n" + injection + "c.main()\n")
     def spawn(directory, recipe):
         environment = os.environ.copy()
         environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[1]) + os.pathsep + environment.get("PYTHONPATH", "")
@@ -270,6 +328,66 @@ def test_process_capture_publishes_independent_native_teleoperation_dataset(setu
     assert len(manifest["episodes"]) == 1
     assert not service.manager.compute_lock.locked()
     assert not (service.root / capture["id"] / "output").exists()
+
+
+@pytest.mark.parametrize('setup', ['step', 'state', 'render', 'preview', 'reply'], indirect=True)
+def test_post_physics_failure_terminates_worker_and_never_reuses_sequence(setup, tmp_path):
+    service, generation, client, _ = setup
+    capture, headers = create(client)
+    route = '/api/capture-sessions/' + capture['id']
+    assert client.post(route + '/input', headers=headers, json=packet()).status_code == 409
+    record = service.sessions[capture['id']]
+    assert record['summary']['status'] == 'failed'
+    assert record['process'].poll() is not None
+    assert not service.manager.compute_lock.locked()
+    assert client.post(route + '/input', headers=headers, json=packet()).status_code == 409
+    assert client.post(route + '/finish', headers=headers).status_code == 409
+    assert (tmp_path / 'physical-steps.txt').read_text() == '12'
+    assert generation.list_datasets()['items'] == []
+
+
+@pytest.mark.parametrize('setup', ['pre_ik'], indirect=True)
+def test_pre_physics_ik_error_keeps_sequence_retryable(setup, tmp_path):
+    service, _, client, _ = setup
+    capture, headers = create(client)
+    route = '/api/capture-sessions/' + capture['id']
+    assert client.post(route + '/input', headers=headers, json=packet()).status_code == 422
+    assert not (tmp_path / 'physical-steps.txt').exists()
+    assert service.sessions[capture['id']]['summary']['status'] == 'running'
+    assert client.post(route + '/input', headers=headers, json=packet()).json()['steps'] == 1
+    assert client.post(route + '/input', headers=headers, json=packet()).json()['steps'] == 1
+    assert (tmp_path / 'physical-steps.txt').read_text() == '12'
+    assert client.post(route + '/cancel', headers=headers).json()['status'] == 'cancelled'
+
+
+@pytest.mark.parametrize('setup', ['finish_reply', 'finish_timeout'], indirect=True)
+def test_finish_response_failure_is_terminal_and_preserves_written_episode(setup, tmp_path, monkeypatch, request):
+    service, generation, client, _ = setup
+    timeout_failure = request.node.callspec.params['setup'] == 'finish_timeout'
+    receive = service._receive
+    monkeypatch.setattr(service, '_receive', lambda record, timeout=10, *, preserve_output=False:
+                        receive(record, .5 if preserve_output else timeout, preserve_output=preserve_output))
+    capture, headers = create(client)
+    route = '/api/capture-sessions/' + capture['id']
+    assert client.post(route + '/input', headers=headers, json=packet()).status_code == 200
+    response = client.post(route + '/finish', headers=headers)
+    assert response.status_code == (504 if timeout_failure else 409)
+    record = service.sessions[capture['id']]
+    assert record['summary']['status'] == 'failed'
+    if timeout_failure:
+        assert record['summary']['reason'] == 'native_worker_timeout'
+    else:
+        assert 'JSON' in record['summary']['reason']
+    assert record['process'].poll() is not None
+    assert not service.manager.compute_lock.locked()
+    assert client.post(route + '/input', headers=headers, json=packet()).status_code == 409
+    assert client.post(route + '/finish', headers=headers).status_code == 409
+    assert (tmp_path / 'physical-steps.txt').read_text() == '12'
+    written_path = (record['directory'] / 'finish-written.txt').read_text()
+    metadata, arrays = read_episode(record['summary']['recovery_directory'], written_path)
+    assert metadata['quality']['accepted'] and metadata['T'] == 1
+    assert arrays['obs__rgb_overview'].shape[0] == 2
+    assert generation.list_datasets()['items'] == []
 
 
 def test_cancel_is_idempotent_and_lease_expiry_releases_compute(setup):

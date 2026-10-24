@@ -147,15 +147,15 @@ class CaptureService:
             except queue.Full:
                 pass
 
-    def _receive(self, record, timeout=10):
+    def _receive(self, record, timeout=10, *, preserve_output=False):
         try:
             result = record["responses"].get(timeout=timeout)
         except queue.Empty as exc:
-            self._end(record, "failed", "native_worker_timeout")
+            self._end(record, "failed", "native_worker_timeout", preserve_output=preserve_output)
             raise HTTPException(504, "原生采集进程响应超时，已停止会话") from exc
         if not result.get("ok"):
             if result.get("terminal"):
-                self._end(record, "expired" if result.get("reason") in {"wall_budget", "step_budget", "byte_budget", "device_disconnected"} else "failed", result.get("reason", "native_error"))
+                self._end(record, "expired" if result.get("reason") in {"wall_budget", "step_budget", "byte_budget", "device_disconnected"} else "failed", result.get("reason", "native_error"), preserve_output=preserve_output)
             raise HTTPException(409 if result.get("terminal") else 422, result.get("reason", "原生采集失败"))
         return {key: value for key, value in result.items() if key != "ok"}
 
@@ -210,7 +210,7 @@ class CaptureService:
             try:
                 record["process"].stdin.write(json.dumps({"operation": operation, "input": packet}) + "\n")
                 record["process"].stdin.flush()
-                result = self._receive(record)
+                result = self._receive(record, preserve_output=operation == "finish")
                 if operation == "finish":
                     if result.get("episode_path"):
                         record["summary"]["dataset_id"] = self._publish(record, result["episode_path"])["id"]

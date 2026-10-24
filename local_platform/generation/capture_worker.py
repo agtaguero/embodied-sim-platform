@@ -70,6 +70,17 @@ class CaptureSession:
                 "buffer_bytes": self.bytes}
 
     def step(self, raw):
+        self.native_execution_started = False
+        try:
+            return self._step(raw)
+        except (ValueError, KeyError) as exc:
+            if self.native_execution_started:
+                # Native stepping, observation and response preparation may
+                # fail after irreversible physics. Never retry that sequence.
+                raise RuntimeError("Native capture failed during physics execution: " + str(exc)) from exc
+            raise
+
+    def _step(self, raw):
         packet = worker_packet(raw, "local-capture-input.v1")
         velocity = np.asarray(packet.bounded_velocity())
         value = packet.model_dump(mode="json")
@@ -88,6 +99,7 @@ class CaptureSession:
             if np.any(target < [.15, -.4, .025]) or np.any(target > [.75, .4, .5]):
                 raise ValueError("目标超出采集工作空间")
             q = self.kin.solve(target, self.q)
+            self.native_execution_started = True
             self.engine.step(q)
             state, image = self.engine.state(), self.engine.image()
             if image is None or image.dtype != np.uint8 or image.shape != (120, 160, 3):
@@ -202,16 +214,20 @@ def main():
                     capture._budget()
                     result = capture.view()
                 elif operation == "finish":
-                    reply({"ok": True, **capture.finish(args.output_dir)})
-                    break
+                    result = capture.finish(args.output_dir)
                 else:
                     raise ValueError("Unknown capture operation")
-                reply({"ok": True, **result})
             except CaptureLimit as exc:
                 reply({"ok": False, "terminal": True, "reason": str(exc)})
                 break
             except (ValueError, KeyError) as exc:
                 reply({"ok": False, "reason": str(exc)})
+                continue
+            # A successful operation may already have advanced physics. JSON
+            # encoding/transport failure is terminal, never an input rejection.
+            reply({"ok": True, **result})
+            if operation == "finish":
+                break
     except Exception as exc:
         reply({"ok": False, "terminal": True, "reason": str(exc)[:1000]})
     finally:
