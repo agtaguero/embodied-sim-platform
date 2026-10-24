@@ -1,8 +1,8 @@
 # RoboTwin 原版资产跨引擎重放
 
-当前实现 `robotwin.stack_blocks_two.clean.mujoco.port_replay.v1`：使用固定
+当前实现 `robotwin.stack_blocks_two.clean.{mujoco,isaacsim}.port_replay.v1`：使用固定
 RoboTwin `ea8b21121ebb3cd201ff5b3fe361944ac94eda3f` 的 Aloha URDF、原始
-碰撞网格、视觉网格、实际原生质量/惯量和任务成功判据，在 MuJoCo 中重放
+碰撞网格、视觉网格、实际原生质量/惯量和任务成功判据，分别在 MuJoCo 与 Isaac PhysX 中重放
 已验证原生扩增数据集的全部驱动请求。它属于 `SOURCE_REPLAY`，明确声明
 `source_kind=dataset`；没有执行原生 cuRobo 专家，也不是官方 SAPIEN 成绩。
 
@@ -59,25 +59,19 @@ RoboTwin `ea8b21121ebb3cd201ff5b3fe361944ac94eda3f` 的 Aloha URDF、原始
 实际渲染器是 CPU llvmpipe，未占用原生批次的 GPU。初态最大误差低于 2e-6，源驱动
 逐值及 dtype 保留，目标仿真末态满足原生严格积木位置和夹爪请求判据。
 
-首轮无 RGB 开发诊断对旧 20 条源只有 14 条成功，该结果未作为门禁；小批通过不能
-替代每配方最低 20 条扩验。已安排独立生成 50 条新原生扩增源，再做有限源 20 条正式
-目标引擎验证。RoboTwin Isaac Sim 绑定正在独立分支实现，尚未开放门禁。
+首轮 MuJoCo 无 RGB 开发诊断对旧 20 条源只有 14 条成功，该结果未作为门禁。
+后来生成的 50 条原生扩增源分别用于下述两个目标引擎的 20 条正式验收。
 
-Isaac 当前实现复用同一冻结资产做 USD 作者转换，保留 54 个刚体、38 个有符号关节轴、
-固定 footprint 根、原生质量/COM/惯量与 kp1000/kd200/FLT_MAX 驱动；不推进解析用的
-MuJoCo。每个 250 Hz 源请求计划执行一个 PhysX 物理步，位置及速度目标原样提交，
-每步重新计算目标 PhysX 重力/Coriolis 补偿，源 SAPIEN 被动力仅作为证据保留。
-运行时要求真实固定根、关节顺序、驱动单位、质量/旋转惯量、重力标记和测量链接/FK
-一致，并检查渲染没有推进物理；初态与前 30 个真实物理驱动步已经通过上述运行断言，
-仍需完整任务轨迹验证。
+Isaac 绑定复用冻结资产做 USD 转换，保留 54 个刚体、38 个有符号关节轴、固定根、
+质量/COM/惯量与 kp1000/kd200/FLT_MAX 驱动。MuJoCo 仅用于解析和 FK，不推进其物理。
+每个原始 250 Hz 请求执行一个 PhysX 步，逐步重算目标重力/Coriolis 补偿；SAPIEN 原始
+被动力仅保留为证据。实际固定根、关节顺序、驱动单位、质量/惯量、重力和测量链接/FK
+均有运行断言。渲染不推进物理，初始化之后只恢复一次源初态，无额外 settle 或中途纠正。
+PhysX 惯量按返回的刚体坐标系读取，避免对各向异性惯量重复施加 COM 旋转。
 
-当前 985 项完整 CPU 回归和前端构建通过，包括实际 Isaac 随附 USD/PhysxSchema 的资产作者
-验证、所有关节坐标/纹理绑定、补偿力排序与物理时序。独立审查修正了 PhysX 惯量已处于刚体坐标系而不能再次旋转的问题，并新增各向异性惯量和四元数符号等价测试。此结果不是完整任务成功证据，见 [CPU 验收记录](validation/validation-robotwin-isaac-port-cpu-20261024.json)。
-初次完整小批在创建计划时发现服务层遗漏 Isaac 原版源适配器，未启动仿真。
-现已补齐计划准入与发布来源检查，并严格匹配 provider 和目标引擎；78 项相关检查、
-996 项完整回归通过。原失败报告保留，新批次使用独立目录及新冻结计划。
-待办仍为 2 条完整小批、20 条正式批与独立源/末态审计；
-完成前该分支不得作为验收通过的功能合入主线。
+历史 CPU 检查见 [开发记录](validation/validation-robotwin-isaac-port-cpu-20261024.json)。
+小批 v1 在计划阶段因服务层漏登记而失败，原报告保留；补齐严格 provider/engine 准入
+及发布来源检查后，小批 v2 的 2／2 和正式批的 20／20 均完成，见下文。
 
 原始记录和精简结果见 [验收说明](validation/validation-robotwin-native-port-mujoco-20261024.json)。
 独立回读工具 `scripts/validation/validate_robotwin_task_port.py` 检查真实源身份、无重复、
@@ -93,3 +87,16 @@ MuJoCo。每个 250 Hz 源请求计划执行一个 PhysX 物理步，位置及�
 20 个源 episode 不重复，但全部来自同一个 TRAIN 家族，不代表 20 个独立原始示范。
 旧两条小批和失败候选原样保留，当前门禁更新为本次 20 条；见
 [正式批量验收](validation/validation-robotwin-native-port-mujoco-batch20-20261024.json)。
+
+## Isaac 当前身份 20 条批量
+
+冻结执行树 `4c30351` 完成小批 2／2 和正式批 20／20，无拒绝候选。正式批包含
+82,560 个原驱动及同数 PhysX 步、5,520 个窗口和 5,540 帧真实 RTX RGB。两次独立
+读回审计逐值检查原始动作、初态、物理时间、T+1、源唯一性及最终原生积木/夹爪请求判据。
+初态记录误差为零；538 个资产文件及记录中的质量/COM/惯量/驱动也通过独立核对。
+20 条来源仍属于一个 TRAIN 家族，范围限制与 MuJoCo 相同。
+
+同步最新主线后，配方和 provider 身份不变，原有 135 个配方与 13 个 provider 身份未改；
+1,025 项完整回归和前端构建通过。新增门禁后目录为 136 项登记、89 项可用。
+本单元尚未重启常驻服务，运行中的目录版本以服务升级记录为准。
+完整证据见 [Isaac 正式批量验收](validation/validation-robotwin-native-port-isaac-batch20-20261024.json)。

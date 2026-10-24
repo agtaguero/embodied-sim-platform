@@ -1,0 +1,108 @@
+{
+  "schema_version": "robotwin-isaac-native-port-batch-validation.v1",
+  "date": "2026-10-24",
+  "status": "passed",
+  "scope": "Finite original Aloha asset task replay in Isaac PhysX/RTX; not execution of the original SAPIEN expert, scene expansion, or an official cross-engine benchmark score",
+  "frozen_execution_commit": "4c303519b15c19c228b5cc1f1528f7ec2e6cf2a4",
+  "integration_base": "0eac351dc35b9eb7ef87c3c117aa23218e9c31bb",
+  "rebased_code_commit": "6a8f526844abe0a630cc5841b280ebaeceda4c68",
+  "recipe_id": "robotwin.stack_blocks_two.clean.isaacsim.port_replay.v1",
+  "identity_sha256": "31e51d75efdaafb67f1e2813de7bedbf71d9b58dd1b92a1ce55aaa8208de113e",
+  "provider_sha256": "7fdebf053920bfc063983230a7f11a90870b643f50f1d26a0bec0f5447d21899",
+  "execution_worker_sha256": "8036468fc83a644a83823dacd0ac07d5f3f85a079b4652aa1230c62e07bc1b2d",
+  "integration_worker_sha256": "02abfe8bd419f398b41bab7f3bdb56f09ff303b7df3bf761e32147c2dbb8037a",
+  "worker_note": "Original reports retain the worker hash actually executed. Unrelated source providers change the whole-worker hash after rebase; selected provider, complete recipe identity and execution implementation remain unchanged.",
+  "generation_id": "gen-8f848fd9865942c1a9c9",
+  "plan_sha256": "8b8ca0b00e2c972ee13f355a5d20d5197390f0a947ff3b97fa2dcc1288e12a4c",
+  "dataset_sha256": "455eeb0cf306c570a7940725882a036e6768cdd96b1f60df1ad5266e99e702bf",
+  "source_dataset_sha256": "8528ddc10d7dacbe872ce9903bee327fe8754b094bc48071a14a0869106ca243",
+  "accepted_episodes": 20,
+  "attempted_candidates": 20,
+  "rejected_candidates": 0,
+  "source_drives": 82560,
+  "target_physics_steps": 82560,
+  "control_windows": 5520,
+  "rgb_frames": 5540,
+  "unique_source_episodes": 20,
+  "source_families": 1,
+  "split": "TRAIN",
+  "family_note": "All 20 different augmented episodes descend from one TRAIN family; no new independent source scenes or TRAIN/DEV split expansion.",
+  "renderer": "Isaac RTX Replicator 320x240; original head camera extrinsics and 37 degree vertical FOV",
+  "checks": {
+    "native_asset_files": 538,
+    "native_asset_manifest_sha256": "49f9b2972d72cb4399dfe8e33cba560c99bca3e2d12271a56fb1bbdb4ffde3cc",
+    "original_command_dtype_values_and_order": "passed",
+    "initial_state_max_abs_error": 0.0,
+    "state_restorations": 1,
+    "later_source_state_writes": 0,
+    "render_physics_steps": 0,
+    "full_t_plus_one_time_rgb_readback": "passed",
+    "final_native_predicate_recomputed_from_recorded_poses": "passed",
+    "physics_assets_mass_com_inertia_and_gains": "runtime assertions and independent recorded-value audit passed",
+    "native_gripper_predicate": "Cached requested fraction >0.8, matching pinned upstream; measured aperture is not substituted.",
+    "audit_limit": "Recorded runtime assertions are not fresh native measurements; independent review does not rerun simulation."
+  },
+  "small_batch": {
+    "accepted": 2,
+    "attempted": 2,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-small-v2/report.json",
+      "sha256": "2faa0ca148bcea6d9d8118c5bdf10c3829e1f48bcecfe384efb2d4b0f5e391ba"
+    },
+    "independent_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-small-v2/independent-review.json",
+      "sha256": "353cca5b0dda29e3fd86ff6bb64ed4c31767e8f649ca4a2cf5085552266e8fdb"
+    }
+  },
+  "evidence": {
+    "report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-batch20-v1/report.json",
+      "sha256": "b90af160db854ed9335f66f47fafcf1cefdc8af33681617d601770be66cb4591"
+    },
+    "evidence.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-batch20-v1/evidence.json",
+      "sha256": "48bdd014610e6c8f6ae80b53f991c70d587aa372d43d28d614a8d973451f0596"
+    },
+    "audit.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-batch20-v1/audit.json",
+      "sha256": "f4feaae697f96367d551c0c1d7ec0b1cf6c1ce1bccf97fe3ecfa9e89f9348306"
+    },
+    "independent-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-batch20-v1/independent-review.json",
+      "sha256": "5bdf515b1eae53bb419747708f6775f917c82f0d9003ffee8c0771251a1fa753"
+    },
+    "after-rebase.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-batch20-v1/after-rebase.json",
+      "sha256": "286263e5b86e21f9dc8d4367966247af5b3f03af78eac8622111e6e46d926bc3"
+    }
+  },
+  "integration_validation": {
+    "full_pytest": {
+      "passed": 1025,
+      "failed": 0,
+      "skipped": 0,
+      "warnings": 2,
+      "seconds": 71.12
+    },
+    "web_build": "passed",
+    "existing_recipes_unchanged": 135,
+    "existing_providers_unchanged": 13,
+    "catalog_after_gate": {
+      "registered": 136,
+      "available": 89
+    },
+    "gate_old_entries_unchanged": 89,
+    "gate_total_entries": 90,
+    "main_service_restarted": false,
+    "targeted_after_gate": {
+      "passed": 99,
+      "failed": 0,
+      "seconds": 14.16
+    }
+  },
+  "history_preserved": [
+    "Initial 30-drive diagnostic and failed small-v1 admission report retained.",
+    "Complete small-v2 and original formal20 output retained; no historical report or identity overwritten."
+  ],
+  "no_push": true
+}

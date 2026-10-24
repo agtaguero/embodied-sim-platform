@@ -1038,6 +1038,17 @@
       "worker_code_sha256": "cc9c9b3b805260b27f229d691ae8cdf845c36de4396d18355c28846ab4907383",
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-source/native-batch20-v2/report.json",
       "raw_report_sha256": "89a5cfd73421b25aac8cdf81755c88f587d036d43abfe84c34256bcb0b04bc1e"
+    },
+    "robotwin.stack_blocks_two.clean.isaacsim.port_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 5520,
+      "dataset_sha256": "455eeb0cf306c570a7940725882a036e6768cdd96b1f60df1ad5266e99e702bf",
+      "generation_id": "gen-8f848fd9865942c1a9c9",
+      "identity_sha256": "31e51d75efdaafb67f1e2813de7bedbf71d9b58dd1b92a1ce55aaa8208de113e",
+      "plan_sha256": "8b8ca0b00e2c972ee13f355a5d20d5197390f0a947ff3b97fa2dcc1288e12a4c",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-batch20-v1/report.json",
+      "status": "passed",
+      "worker_code_sha256": "8036468fc83a644a83823dacd0ac07d5f3f85a079b4652aa1230c62e07bc1b2d"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
