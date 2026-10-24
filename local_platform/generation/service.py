@@ -27,6 +27,8 @@ from .worker import ROOT, code_identity
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
 WORKER_SCRIPT = Path(__file__).with_name("worker.py")
+NATIVE_DATASET_PORTS = {"robotwin_native_port_mujoco": "mujoco",
+                       "robotwin_native_port_isaacsim": "isaacsim"}
 
 
 def now():
@@ -222,7 +224,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     if dataset_replay and request["max_candidates"] > len(manifest["episodes"]):
                         reasons.append(f"源数据集只有 {len(manifest['episodes'])} 条示范，重放候选不能重复")
                     try:
-                        if recipe.get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", "robotwin_native_port_mujoco"}:
+                        if recipe.get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", *NATIVE_DATASET_PORTS}:
                             from .native_augmentation import validate_source_manifest
                             validate_source_manifest(manifest)
                         required = recipe.get("source_required_fields", [])
@@ -231,7 +233,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                             if missing:
                                 reasons.append("源示范缺少扩增字段：" + ", ".join(missing))
                             if dataset_replay:
-                                if recipe.get("provider") != "robotwin_native_port_mujoco" or recipe.get("source_transfer_policy") != "REGISTERED_NATIVE_PORT":
+                                if (recipe.get("provider") not in NATIVE_DATASET_PORTS
+                                        or NATIVE_DATASET_PORTS[recipe["provider"]] != recipe.get("backend_id")
+                                        or recipe.get("source_transfer_policy") != "REGISTERED_NATIVE_PORT"):
                                     reasons.append("源数据集重放没有注册的跨引擎语义适配器")
                                 else:
                                     from .robotwin_native_ports.source import source_reasons
@@ -583,7 +587,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             if plan.get("source"):
                 sources = plan["source"]["manifest"]["episodes"]
                 family = metadata.get("source_family_id")
-                if plan["recipe"].get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", "robotwin_native_port_mujoco"}:
+                if plan["recipe"].get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", *NATIVE_DATASET_PORTS}:
                     from .native_augmentation import source_family
                     family = source_family(plan, metadata)
                 if plan["recipe"].get("source_kind") == "dataset":

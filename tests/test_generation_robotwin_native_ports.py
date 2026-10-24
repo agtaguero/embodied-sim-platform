@@ -87,10 +87,12 @@ def test_finite_selection_is_seeded_without_reusing_rejected_sources():
 
 @pytest.mark.parametrize('verified,budget,split,expected',[(True,1,'TRAIN','READY'),(False,1,'TRAIN','BLOCKED'),
                                                          (True,2,'TRAIN','BLOCKED'),(True,1,'DEV','BLOCKED')])
-def test_service_admits_only_verified_finite_same_split_source(tmp_path,verified,budget,split,expected):
+@pytest.mark.parametrize('backend',['mujoco','isaacsim'])
+def test_service_admits_only_verified_finite_same_split_source(tmp_path,verified,budget,split,expected,backend):
     from local_platform.generation.dataset import write_episode,publish_dataset
     from local_platform.generation.service import GenerationService
     recipe,meta,arrays=source_fixture()
+    recipe.update(backend_id=backend,provider='robotwin_native_port_'+backend)
     path=write_episode(tmp_path/'source','episode',arrays,meta)
     service=GenerationService(SimpleNamespace(directory=tmp_path/'data',compute_lock=threading.Lock()),lambda:[recipe])
     publish_dataset(tmp_path/'source',service.datasets,{'id':'source-dataset','task_id':recipe['task_id'],
@@ -100,6 +102,47 @@ def test_service_admits_only_verified_finite_same_split_source(tmp_path,verified
     assert plan['status']==expected,plan['reasons']
     assert plan['source']['manifest']['episodes'][0]['source_family_id']=='family-native-source'
     assert not service.list_jobs()['items']
+
+
+@pytest.mark.parametrize('backend',['unknown','mujoco'])
+def test_isaac_provider_cannot_claim_an_unregistered_engine(tmp_path,backend):
+    from local_platform.generation.dataset import write_episode,publish_dataset
+    from local_platform.generation.service import GenerationService
+    recipe,meta,arrays=source_fixture()
+    recipe.update(backend_id=backend,provider='robotwin_native_port_isaacsim')
+    path=write_episode(tmp_path/'source','episode',arrays,meta)
+    service=GenerationService(SimpleNamespace(directory=tmp_path/'data',compute_lock=threading.Lock()),lambda:[recipe])
+    publish_dataset(tmp_path/'source',service.datasets,{'id':'source-dataset','task_id':recipe['task_id'],
+                    'status':'READY','native_success_verified':True},[path])
+    plan=service.create_plan({'recipe_id':recipe['id'],'source_dataset_id':'source-dataset','max_candidates':1})
+    assert plan['status']=='BLOCKED'
+    assert any('跨引擎语义适配器' in reason for reason in plan['reasons'])
+
+
+@pytest.mark.parametrize('field',['source_dataset_id','source_dataset_sha256','source_candidate_id',
+                                  'source_family_id','source_split'])
+def test_isaac_publication_rechecks_every_frozen_source_field(tmp_path,monkeypatch,field):
+    from local_platform.generation.dataset import write_episode,publish_dataset,read_episode
+    from local_platform.generation.native_augmentation import lineage
+    from local_platform.generation.service import GenerationService
+    recipe,meta,arrays=source_fixture()
+    recipe.update(backend_id='isaacsim',provider='robotwin_native_port_isaacsim')
+    path=write_episode(tmp_path/'source','episode',arrays,meta)
+    service=GenerationService(SimpleNamespace(directory=tmp_path/'data',compute_lock=threading.Lock()),lambda:[recipe])
+    publish_dataset(tmp_path/'source',service.datasets,{'id':'source-dataset','task_id':recipe['task_id'],
+                    'status':'READY','native_success_verified':True},[path])
+    plan=service.create_plan({'recipe_id':recipe['id'],'source_dataset_id':'source-dataset','max_candidates':1})
+    assert plan['status']=='READY'
+    original,_=read_episode(tmp_path/'source',path)
+    meta['provenance']=lineage(plan,original)
+    meta['provenance'][field]='forged'
+    output=service._job_dir('gen-fixture')
+    candidate=write_episode(output,'candidate-000000',arrays,meta)
+    monkeypatch.setattr(service,'_candidates',lambda _: [dict(status='accepted',candidate_id='candidate-000000',
+                                                           index=0,episode_path=candidate)])
+    with pytest.raises(ValueError,match='source identity differs'):
+        service._publish_job('gen-fixture',plan)
+    assert not (service.datasets/'dataset-gen-fixture').exists()
 
 
 def test_missing_dataset_cannot_be_reinterpreted_as_official_archive(tmp_path):

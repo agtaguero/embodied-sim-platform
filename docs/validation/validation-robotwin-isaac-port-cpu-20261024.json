@@ -28,14 +28,39 @@
     "pose_comparison": "quaternion sign-equivalent poses compare physically, without changing recorded values"
   },
   "native_validation": {
-    "executed": false,
+    "executed": true,
     "gate_modified": false,
     "required": [
-      "real PhysX/RTX initialization and 30 original drives",
       "two complete successful source replays",
       "twenty complete successful unique source replays",
       "independent source/timing/physics/native-predicate audit"
-    ]
+    ],
+    "scope": "initial-state/30 actual physical drive diagnostic only; no completed task",
+    "initial_drive_diagnostic": {
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-initial-drive-v1/diagnostic.json",
+      "sha256": "582e2d18a0bf747b8e8851957455ee72309dec9e4461f3aad56b2958507aefb1",
+      "status": "passed",
+      "physical_steps": 30,
+      "initial_state_max_abs_error": 0,
+      "render_physics_steps": 0
+    }
   },
-  "branch_policy": "WIP remains on isolated feature branch until all required native acceptance passes; no main merge"
+  "branch_policy": "WIP remains on isolated feature branch until all required native acceptance passes; no main merge",
+  "service_adapter_fix": {
+    "original_failure": {
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-small-v1/report.json",
+      "sha256": "578946a0173105f478ddf4e90e2978192373d0d7306e4607848c26f26a73eecb",
+      "stage": "plan admission; no worker or native GPU execution"
+    },
+    "change": "Register exact Isaac provider/backend for finite source replay; retain full source identity validation at publication",
+    "targeted_tests": 78,
+    "full_pytest": {
+      "passed": 996,
+      "skipped": 0,
+      "warnings": 2,
+      "seconds": 74.09
+    },
+    "provider_code_sha256_unchanged": true,
+    "gate_modified": false
+  }
 }
