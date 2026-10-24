@@ -1,0 +1,95 @@
+{
+  "schema_version": "generation-service-upgrade-validation.v1",
+  "date": "2026-10-24",
+  "status": "passed",
+  "service": {
+    "status": "passed",
+    "main_commit": "fa487830c5ec97ee8da848a5e6fa8c83dd801dd8",
+    "pid": 1743872,
+    "previous_pid": 1585867,
+    "health": {
+      "status": "ok",
+      "version": "0.11.0-dev",
+      "mode": "local",
+      "data_dir": "/home/byd/Projects/sim-platform/.local-data"
+    },
+    "catalog_count": 130,
+    "catalog_available": 60,
+    "records_unchanged": {
+      "runs": 42,
+      "generations": 5,
+      "datasets": 5,
+      "training/jobs": 2,
+      "capture": 0
+    },
+    "source_recipe_identities": {
+      "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
+      "maniskill.PokeCube-v1.source_replay.v1": "15042fc742e88c0f5355097815da526c44cfccb12d6f435614a8f54388c1bf35",
+      "maniskill.RollBall-v1.source_replay.v1": "b1edf5b36d55c5ce4730309da5fcdc22eb07130ac1839b8d79d2f981b7e3aa4c",
+      "libero.libero_spatial.pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.source_replay.v1": "09eb34f3943802f917ea44dcc7ce5604dbe180612bbaf30f40c283fef11f72e0",
+      "libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1": "49186ef7a5419f4cbe3d651c8f5c33660af0e17f54d9210888a14d9b69f7c479",
+      "maniskill.AnymalC-Reach-v1.source_replay.v1": "12ccfc02d1649d2963333e4409ba1e8760ff3b5786d632836edda6d352680d46",
+      "maniskill.PushT-v1.source_replay.v1": "1c3c1cedef6eb56fe2c961e7bb5dab1d5786bb901b9443ac6811520b2cf7e104",
+      "maniskill.TwoRobotPickCube-v1.source_replay.v1": "1b5cde62abcf38f76e02619014431ed7fdd1c1506d6ba798d9a6b0b14132445d",
+      "maniskill.TwoRobotStackCube-v1.source_replay.v1": "f67a16ddddd7854780fbe50928544f955bd81e1a2cc6d3043ba7bf97c94c4380"
+    },
+    "gpu_validation_workers_unmodified": true
+  },
+  "browser": {
+    "status": "passed",
+    "scope": "real live service and built UI; read-only selection; no plans/jobs submitted",
+    "checked_source_recipes": [
+      "maniskill.AnymalC-Reach-v1.source_replay.v1",
+      "maniskill.PushT-v1.source_replay.v1",
+      "maniskill.TwoRobotPickCube-v1.source_replay.v1",
+      "maniskill.TwoRobotStackCube-v1.source_replay.v1"
+    ],
+    "native_port_missing_source_blocked": true,
+    "errors": [],
+    "writes": []
+  },
+  "scope": "已通过验收的八项官方源和RoboTwin原版资产MuJoCo有限重放加载到本地主服务；无新生成或训练任务",
+  "validation_before_restart": {
+    "full_pytest": {
+      "passed": 964,
+      "skipped": 0
+    },
+    "post_merge_pytest": {
+      "passed": 134
+    },
+    "web_build": "passed"
+  },
+  "raw_directory": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/live-native-source-upgrade-v1",
+  "artifacts": {
+    "before.json": {
+      "sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401",
+      "size_bytes": 4037
+    },
+    "browser.json": {
+      "sha256": "10ad73f8aa0fd869df6a6da2c8800a34b4b7d38c3550a64d4025ee02fde39d03",
+      "size_bytes": 430
+    },
+    "readback.json": {
+      "sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401",
+      "size_bytes": 4037
+    },
+    "robotwin-finite-source.png": {
+      "sha256": "d9c6bbe78476b3e37345d6e77c57c136e85ca1a8ad6a71f1d6c6ed122709c62a",
+      "size_bytes": 212517
+    },
+    "service.json": {
+      "sha256": "8932b2c806c8b7933484d126fed889a295f66d5a71bdf75b3f616e9af90e9f06",
+      "size_bytes": 1752
+    },
+    "source-four.png": {
+      "sha256": "65d77c2b56e5fdbf3016552eec83cbe78fd000aff26c79db89afb536e0c68337",
+      "size_bytes": 202982
+    }
+  },
+  "limitations": [
+    "RoboTwin MuJoCo当前门禁为2条，最低20条扩验仍在途",
+    "RoboTwin Isaac、原生人工采集与其余任务分别继续验收",
+    "GPU独立原生扩增验收未中断",
+    "未推送远程"
+  ]
+}
