@@ -60,6 +60,16 @@ ManiSkill 的 `pd_ee_delta_pos` 与 `pd_joint_delta_pos` 分别是 4 维和 8 �
 
 ## 验收边界
 
+本轮四个组合各完成 20 条原生成功轨迹，共 80 个独立源家族、4,657 步原始命令；完整回归 882 项通过。cookie-box 首批在 120 秒预算内完成 19 条，保留失败报告后通过现有重试流程仅补采一条，19 条既有轨迹的摘要保持一致。精简证据见[本轮验收记录](validation/validation-generation-source-replay-20261024.json)。这些计数只覆盖本轮冻结源与控制模式。
+
 来源成功标签、安装完成、接口注册均不会自动开放配方。每个任务／控制模式／当前代码及运行身份必须有真实成功轨迹证据才能通过 catalog 门禁。源的旧收集版本与当前安装版本不同，可能发生动力学或控制差异；这种失败不能用逐帧强制状态或改写动作掩盖。
 
 真实验收使用 `scripts/validation/validate_generation_capability.py`，独立输出报告和 evidence JSON，审核后再纳入能力门禁。开发诊断失败及后续最终验收分别保存，不修改旧报告。
+
+独立验收数据集还执行源动作逐值审计，验证命令 dtype、每个数值、规范源家族、划分和 T+1 观察。该审计使用新建的验收目录；历史导入别名需另外核对其家族账本。
+
+```bash
+.venv/bin/python scripts/validation/validate_source_replay.py \
+  /绝对路径/验收目录/datasets/dataset-gen-... \
+  --report /绝对路径/验收目录/source-audit.json
+```

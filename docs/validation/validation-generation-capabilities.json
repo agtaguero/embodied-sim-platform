@@ -1,5 +1,27 @@
 {
   "recipes": {
+    "libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1591,
+      "dataset_sha256": "c2f3c6860d95ee4a92e33ca674542c1fb6a267cfc798e4c218fe4cc30248889f",
+      "generation_id": "gen-84121933534449859ffa",
+      "identity_sha256": "5e123bf155df3f1cfb0a612ffaa648e3a375ef2bc3d302c1c45a8d34fbacdbdd",
+      "plan_sha256": "08a1cf9336de5974928fd826d939a06f4ee9124da582db797cc45ba4ce4522e1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-replay-final-libero-between20-20261024/validation-libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1.json",
+      "status": "passed",
+      "worker_code_sha256": "973c8070cf02c117efc36167fb7c61d7ba17da76ee3a0271a88a7b544738c665"
+    },
+    "libero.libero_spatial.pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1808,
+      "dataset_sha256": "7e9b2b7392cf286a70784bda60cd58a000cde3c3419afc45be71ea3c77f334bf",
+      "generation_id": "gen-b9b22bcb53894d43b890",
+      "identity_sha256": "252a2898830bcdb66b58c03239e4a70b816a575017e3c4437abc76adc19a46c5",
+      "plan_sha256": "1b5db86e1abb8db50c9bdc3abbd648f153dca38dde24603584514cf4981f5837",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-replay-final-libero-cookie20-20261024/validation-cookie20-retry.json",
+      "status": "passed",
+      "worker_code_sha256": "973c8070cf02c117efc36167fb7c61d7ba17da76ee3a0271a88a7b544738c665"
+    },
     "maniskill.DrawSVG-v1.script.v1": {
       "accepted_episodes": 2,
       "commands": 630,
@@ -104,6 +126,17 @@
       "status": "passed",
       "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
     },
+    "maniskill.PokeCube-v1.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 369,
+      "dataset_sha256": "0124a572756f406d8d4489263c5b1fa15962224b03f34ae17fee37359ba35aba",
+      "generation_id": "gen-155b8e00df3f435ab040",
+      "identity_sha256": "e8da627a7cfba99d68987b6621f41f2cecff45c04c93632b83c6da2d61da3ed5",
+      "plan_sha256": "c0ebe8c168138342b80ce2d8fcc6cb1273e6e8f0631954f01a411a19059899b3",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-replay-final-poke20-20261024/validation-maniskill.PokeCube-v1.source_replay.v1.json",
+      "status": "passed",
+      "worker_code_sha256": "973c8070cf02c117efc36167fb7c61d7ba17da76ee3a0271a88a7b544738c665"
+    },
     "maniskill.PullCube-v1.script.v1": {
       "accepted_episodes": 2,
       "commands": 113,
@@ -166,6 +199,17 @@
       "report": "docs/validation/validation-generation-registry-pipelines.json",
       "status": "passed",
       "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+    },
+    "maniskill.RollBall-v1.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 889,
+      "dataset_sha256": "3235264b98afdb66c6aa90ce0a3e7b469a9d22c62a168815b5504a59db88b4ff",
+      "generation_id": "gen-b65d617a9ca14ae6beb4",
+      "identity_sha256": "950e91e5cb6d9a313114e8732bf5eb4fddf88a8d5ee6a38434d510e0f715eb2d",
+      "plan_sha256": "3e3d09212319889cdc0d5f74091ae3120e357331aa362fb8a2a26b2828871369",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-replay-final-roll20-20261024/validation-maniskill.RollBall-v1.source_replay.v1.json",
+      "status": "passed",
+      "worker_code_sha256": "973c8070cf02c117efc36167fb7c61d7ba17da76ee3a0271a88a7b544738c665"
     },
     "maniskill.StackCube-v1.script.v1": {
       "accepted_episodes": 2,

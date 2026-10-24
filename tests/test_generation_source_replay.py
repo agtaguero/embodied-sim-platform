@@ -112,6 +112,28 @@ def test_source_rejects_arbitrary_task_controller_and_excess_budget(installed):
         module.definition("https://arbitrary.example/script.py")
 
 
+def test_independent_replay_audit_rejects_modified_published_actions(installed, monkeypatch):
+    import importlib.util
+    from local_platform.generation import dataset
+    root, _, source = installed
+    spec = make_spec(root, source)
+    location = Path(__file__).resolve().parents[1] / "scripts/validation/validate_source_replay.py"
+    loaded_spec = importlib.util.spec_from_file_location("source_replay_audit", location)
+    audit_module = importlib.util.module_from_spec(loaded_spec)
+    loaded_spec.loader.exec_module(audit_module)
+    manifest = {"execution": spec["execution"], "native_success_verified": True, "split": "TRAIN",
+                "accepted_episodes": 1, "sha256": "dataset-digest"}
+    metadata = {"provenance": {"source_episode": "traj_0", "source_sha256": source["sha256"]},
+                "source_family_id": module.source_family(spec, 0), "split": "TRAIN", "candidate_id": "candidate-000000"}
+    arrays = {"command__environment_action": np.zeros((2, 4), np.float32), "obs__qpos": np.zeros((3, 7))}
+    monkeypatch.setattr(dataset, "read_manifest", lambda path: manifest)
+    monkeypatch.setattr(dataset, "iter_episodes", lambda path, manifest: iter([(metadata, arrays)]))
+    assert audit_module.audit(root)["exact_original_commands"] == 2
+    arrays["command__environment_action"][0, 0] = .01
+    with pytest.raises(ValueError, match="commands differ"):
+        audit_module.audit(root)
+
+
 @pytest.mark.parametrize("kind", ["external", "soft", "virtual", "raw"])
 def test_hdf5_rejects_indirect_file_access(tmp_path, kind):
     with h5py.File(tmp_path / "source.h5", "w") as data:
