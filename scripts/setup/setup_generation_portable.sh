@@ -23,4 +23,5 @@ else
 fi
 "$uv_bin" pip check --python "$runtime_dir/bin/python"
 echo "Installed new isolated runtime: $runtime_dir"
+printf 'Configure settings.json: runtimes.generation-%s.python = %s\n' "$engine" "$runtime_dir/bin/python"
 echo 'Native manipulation/RGB validation remains required before enabling a recipe.'

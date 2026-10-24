@@ -30,9 +30,9 @@ def main():
     os.environ.setdefault("MUJOCO_GL", "egl")
     os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")
     from local_platform.generation.dataset import (atomic_json, digest, iter_episodes,
-                                                  publish_dataset, read_manifest)
+                                                  publish_dataset, read_episode, read_manifest)
     from local_platform.generation.portable import generate
-    from local_platform.generation.portable.task import ROBOT_ID, TASK_ID, task_identity
+    from local_platform.generation.portable.task import ROBOT_ID, TASK_ID, retarget_targets, task_identity
     method = "DEMO_AUGMENT" if args.source_directory else "SCRIPT_PLANNER"
     spec = {"request": {"seed": args.seed, "max_candidates": args.max_candidates,
         "target_episodes": args.episodes, "max_steps": 1000, "max_wall_seconds": 600,
@@ -64,7 +64,15 @@ def main():
         assert metadata["quality"]["render_physics_steps"] == 0
         assert metadata["quality"]["native_success"] is True
         if method == "DEMO_AUGMENT":
-            assert metadata["provenance"]["source_episode_sha256"]
+            import numpy as np
+            source_sha = metadata["provenance"]["source_episode_sha256"]
+            entry = next(item for item in spec["source"]["manifest"]["episodes"] if item["sha256"] == source_sha)
+            source_meta, source_arrays = read_episode(args.source_directory, entry["path"])
+            assert np.linalg.norm(arrays["state__cube_position_m"][0]-source_arrays["state__cube_position_m"][0]) > .001
+            assert not np.allclose(arrays["command__joint_position_target_rad"], source_arrays["command__joint_position_target_rad"])
+            expected = retarget_targets(source_arrays["command__ee_target_world_m"],
+                source_meta["provenance"]["scene"], metadata["provenance"]["scene"])
+            np.testing.assert_allclose(arrays["command__ee_target_world_m"], expected, atol=1e-6)
         checks.append({"candidate_id": metadata["candidate_id"], "quality": metadata["quality"],
                        "provenance": metadata["provenance"], "array_sha256": metadata["array_sha256"]})
         if len(checks) == 1:

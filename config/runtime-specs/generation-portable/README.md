@@ -58,7 +58,11 @@ OMNI_KIT_ACCEPT_EULA=YES .runtimes/isaaclab/bin/python scripts/validation/valida
 
 每次输出新的 NPZ/JSON 数据集、逐候选状态、首尾 PNG 和 `validation.json`。脚本读取并
 核对发布的数组摘要、T/T+1 对齐、原生成功、仿真步数、RGB 与零渲染物理步。安装成功
-不代表原生验收成功。平台执行需要 GPU 渲染可用，Isaac 必须使用独立 worker 进程；
+不代表原生验收成功。默认使用 GPU 渲染；MuJoCo 也已通过 Mesa EGL/llvmpipe 软件渲染
+验收，可在安装了 Mesa EGL 的主机上设置 `PYOPENGL_PLATFORM=egl`、
+`__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json` 和
+`LIBGL_ALWAYS_SOFTWARE=1`（仍保持 `MUJOCO_GL=egl`），实际 renderer 名称写入 provenance。
+Isaac 需要 NVIDIA GPU，并必须使用独立 worker 进程；
 该进程应先保存结果再关闭 Kit。
 
 上游依据：[Panda 运动链定义](https://github.com/ARISE-Initiative/robosuite/blob/master/robosuite/models/assets/robots/panda/robot.xml)、
