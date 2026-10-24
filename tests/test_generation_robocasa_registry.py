@@ -160,7 +160,7 @@ def test_catalog_expansion_preserves_every_old_recipe_identity(monkeypatch,tmp_p
     before={x['id']:x for x in catalog.get_catalog()['items']}
     monkeypatch.setattr(source,'definitions',lambda:fixed_sources)
     after={x['id']:x for x in catalog.get_catalog()['items']}
-    assert len(after)==len(before)+3
+    assert len(after)==len(before)+len(fixed_sources)
     assert all(after[key]==value for key,value in before.items())
     added=[x for key,x in after.items() if key not in before]
     assert all(x['provider']=='robocasa_registry_source_replay' and not x['available'] for x in added)

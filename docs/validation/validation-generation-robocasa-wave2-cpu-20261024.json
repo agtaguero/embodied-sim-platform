@@ -1,0 +1,148 @@
+{
+  "schema_version": "robocasa-wave2-cpu-validation.v1",
+  "status": "cpu_configuration_passed_native_pending",
+  "base_main": "0135655",
+  "scope": "Eight additional fixed official source records; existing native provider unchanged",
+  "source_episodes": 860,
+  "sources": [
+    {
+      "task_id": "PickPlaceCounterToCabinet",
+      "source_id": "robocasa-counter-to-cabinet-pretrain-20250819-registry-v1",
+      "source_episodes": 108,
+      "archive_size_bytes": 101980160,
+      "archive_sha256": "505319a18432c186f6f7d20b1e75771c84b2019a5efd7c2c5de6446f4c54fe78",
+      "bootstrap_assets_sha256": "98aa96cc7aac394fc27bbccb7034f0aabd3d0b96cef77ad4a6b70f6914659565",
+      "source_index_sha256": "cec9894f1e29d6dc36026442447a8fb5f050c52e57c58b6576a972b640f38da0",
+      "max_source_steps": 309,
+      "seed": 79,
+      "source_has_mobile_commands": true
+    },
+    {
+      "task_id": "PickPlaceCounterToDrawer",
+      "source_id": "robocasa-counter-to-drawer-pretrain-20250821-registry-v1",
+      "source_episodes": 107,
+      "archive_size_bytes": 111124480,
+      "archive_sha256": "9b89ed729bc9d37be62395898c650b1ca110cf7f86dc85ee51bcf1c998951fe2",
+      "bootstrap_assets_sha256": "d621c08a10d902289a43bc5c28c4074074486ee5a84c54b0cbe2bbe9b1f8e55d",
+      "source_index_sha256": "df1de8906ee628933232ac682f9fd0862f8bd4e654dc67d4e42bc7f124866a40",
+      "max_source_steps": 712,
+      "seed": 8,
+      "source_has_mobile_commands": true
+    },
+    {
+      "task_id": "PickPlaceDrawerToCounter",
+      "source_id": "robocasa-drawer-to-counter-pretrain-20250820-registry-v1",
+      "source_episodes": 103,
+      "archive_size_bytes": 135424000,
+      "archive_sha256": "04346aaa9030d86114d097f420240bc6df5e8e606bd01042aa81f433a86bbb49",
+      "bootstrap_assets_sha256": "5041dfbb608b0d8c2b82d32a406fde94d5520830eb0ff5771558bef470548dfa",
+      "source_index_sha256": "a11a4a9f051bdac7d9779b15b69341d9ad4c3ef26cfa0a6ed7f8346d71628273",
+      "max_source_steps": 489,
+      "seed": 0,
+      "source_has_mobile_commands": true
+    },
+    {
+      "task_id": "PickPlaceCounterToMicrowave",
+      "source_id": "robocasa-counter-to-microwave-pretrain-20250819-registry-v1",
+      "source_episodes": 110,
+      "archive_size_bytes": 191478784,
+      "archive_sha256": "095b7eda9c5bd3923bafb87b36b3e1f721a52bbf7d342554e375c9d981e8b046",
+      "bootstrap_assets_sha256": "98a5d687f825dce3e05427366f6965a8f4ebb1c2899d2773bf43dfe43d84c25a",
+      "source_index_sha256": "e94bf29c70946a547656fbdeccdc7d948bba00be3073216ec375e6285da324d1",
+      "max_source_steps": 858,
+      "seed": 4,
+      "source_has_mobile_commands": true
+    },
+    {
+      "task_id": "PickPlaceMicrowaveToCounter",
+      "source_id": "robocasa-microwave-to-counter-pretrain-20250819-registry-v1",
+      "source_episodes": 112,
+      "archive_size_bytes": 167372800,
+      "archive_sha256": "6fae292f44d39b736cb68a7d440595ae4b26e5b79f13882df62b305771e54c20",
+      "bootstrap_assets_sha256": "a7a4eff40cea426ba4c5a0c116be9ab53fd663e4fe9b276da4a68148ed77aac0",
+      "source_index_sha256": "5a247af70c57efb15c7f879e08e91d37311a0726b936e3ecb5c2f5e3ef2441f3",
+      "max_source_steps": 549,
+      "seed": 0,
+      "source_has_mobile_commands": true
+    },
+    {
+      "task_id": "PickPlaceSinkToCounter",
+      "source_id": "robocasa-sink-to-counter-pretrain-20250819-registry-v1",
+      "source_episodes": 108,
+      "archive_size_bytes": 99624960,
+      "archive_sha256": "aa209b91e822c69918199b5ed0aefe922a26c5a605493f7783c2396c9a2074d0",
+      "bootstrap_assets_sha256": "e5b43f5d51c161b1116d9bb042d04cfa8a5f84f9b1d696f9484474f8a3b13704",
+      "source_index_sha256": "41cf691de264d9503835625a32c5b137afd34dc63af047a4f3c7fa17a53c762e",
+      "max_source_steps": 368,
+      "seed": 42,
+      "source_has_mobile_commands": false
+    },
+    {
+      "task_id": "OpenDrawer",
+      "source_id": "robocasa-open-drawer-pretrain-20250819-registry-v1",
+      "source_episodes": 102,
+      "archive_size_bytes": 71343104,
+      "archive_sha256": "c2d29d888d8dbff2523f21f2a9611498968d569df395bd5e7c5ebd0b36dee633",
+      "bootstrap_assets_sha256": "33aa9b0851bbd22ca18316ccba368fee085b7e89c5b325b6e65bde6dd0f2db79",
+      "source_index_sha256": "1fd0762f32f55552d9e183ab553e292d661bfae6bf39ce8e0a29b6d8aeb4574e",
+      "max_source_steps": 250,
+      "seed": 42,
+      "source_has_mobile_commands": false
+    },
+    {
+      "task_id": "CloseDrawer",
+      "source_id": "robocasa-close-drawer-pretrain-20250819-registry-v1",
+      "source_episodes": 110,
+      "archive_size_bytes": 63846400,
+      "archive_sha256": "6905cfe14069b11a482defe0097dfd7359e5e53712f867ab5c18baff7d5018bf",
+      "bootstrap_assets_sha256": "ac8473b89855f1810880165a000d6af4a1e65b0e7f40c57fcc858dcf35609d20",
+      "source_index_sha256": "c3bd347f0411615093a633016a8fb251757aafb772285789b2511c06aee6ecfe",
+      "max_source_steps": 460,
+      "seed": 100,
+      "source_has_mobile_commands": true
+    }
+  ],
+  "native_accepted_episodes": 0,
+  "native_gates_added": 0,
+  "old_141_recipe_objects_unchanged": true,
+  "all_17_provider_digests_unchanged": true,
+  "preoptimization_worker_code_sha256": "1bd306d0ee5e98abf4cdf81ce5e12f41c96fafeb478afe3e6551c373338e7fdc",
+  "targeted_tests": {
+    "passed": 96,
+    "seconds": 1.58
+  },
+  "catalog": {
+    "recipes": 149,
+    "available": 91,
+    "seconds": 115.52608274389058
+  },
+  "all_source_static_construction_traces": "passed for all 860; static RobotModel cache omission and in-memory temporary XML only",
+  "extra_nonasset_inputs": "none for the first scene of each of eight sources; not an exhaustive extra-input trace",
+  "full_regression": "pending integration with selected-catalog optimization and expanded saved-state auditor",
+  "native_plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-native-plan-v1.json",
+    "sha256": "4c849b38d1c03e853e7d96591eecf80f2ad651253dfbd24e49ee19fcfda41e90"
+  },
+  "preparation_evidence": {
+    "next-eight-record-build-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-record-build-v1.json",
+      "sha256": "d2038f4fa4f7cdd56db5faa7240b5269d3d06cf1aae6fac4e040f26b6daf4cd7"
+    },
+    "next-eight-indexes-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-indexes-v1.json",
+      "sha256": "52544be2bf06d7e1f461e1e2808c711851f3bd1bd75790875c29fcb040936b52"
+    },
+    "next-eight-prepared-sources-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-prepared-sources-v1.json",
+      "sha256": "ecd31b4aefcb285ec5cb4f4111db67ed4aa87a27ee30c598bb6db5ea73873ea6"
+    },
+    "next-eight-catalog-before-native-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-catalog-before-native-v1.json",
+      "sha256": "76b0961db11dfe958253c1a7e754b8cf635a0122c1b988e7fda8d905371f8b3f"
+    },
+    "next-eight-config-targeted-v1.log": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/next-eight-config-targeted-v1.log",
+      "sha256": "a007e2671124b59653b1770d1b60d8a31beb02360bb0e65516e8ac0c701c43d1"
+    }
+  }
+}
