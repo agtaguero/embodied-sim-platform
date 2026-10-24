@@ -193,14 +193,16 @@ def get_catalog(config=None, refresh=False):
                 source_reader = suite_source_identity if recipe["provider"] == "libero_suite_source_replay" else replay_source_identity
                 if recipe["provider"] == "robocasa_source_replay":
                     from .robocasa_sources import source_identity as source_reader
+                if recipe["provider"] == "robocasa_registry_source_replay":
+                    from .robocasa_registry_sources import source_identity as source_reader
                 execution["official_source"] = (catalog_cache.robocasa_source_identity(
                     source_reader, recipe["official_source_id"], runtime_root())
-                    if recipe["provider"] == "robocasa_source_replay" else
+                    if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"} else
                     source_reader(recipe["official_source_id"], runtime_root(), fresh=True))
                 if recipe["provider"] == "libero_suite_source_replay":
                     from .libero_software_renderer import identity as software_renderer_identity
                     execution["software_rendering"] = software_renderer_identity()
-                if recipe["provider"] == "robocasa_source_replay":
+                if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"}:
                     from .source_replay_robocasa import runtime_identity as robocasa_identity
                     from .robocasa_software_renderer import identity as software_identity
                     execution["robocasa_source_identity"] = robocasa_identity(runtime_root())
@@ -337,12 +339,17 @@ def get_catalog(config=None, refresh=False):
              "description": f"使用原版 Aloha 资产，单次恢复已验证原生扩增示范初态，重放原始 38 关节位置/速度驱动；重新记录 {label} 物理状态与 RGB。源轨迹有限且不重复，不扩增场景，不等同于官方专家成绩。"}, backend)
 
     from .robocasa_sources import definitions as robocasa_source_definitions
+    from .robocasa_registry_sources import definitions as registry_source_definitions
     sources = [(source, source["benchmark_id"] + "_source_replay") for source in source_definitions()]
     sources += [(source, "libero_suite_source_replay") for source in suite_source_definitions()]
     sources += [(source, "robocasa_source_replay") for source in robocasa_source_definitions()]
+    sources += [(source, "robocasa_registry_source_replay") for source in registry_source_definitions()]
     for source, provider in sources:
         benchmark = source["benchmark_id"]
-        add({"id": f"{benchmark}.{source['task_id'].replace('/', '.')}.source_replay.v1",
+        recipe_id = f"{benchmark}.{source['task_id'].replace('/', '.')}.source_replay.v1"
+        if provider == "robocasa_registry_source_replay":
+            recipe_id = f"robocasa.{source['task_id']}.source_replay.registry.v1"
+        add({"id": recipe_id,
              "name": f"{source['task_id']} · 官方示范重放", "benchmark_id": benchmark,
              "task_id": source["task_id"], "backend_id": "sapien" if benchmark == "maniskill" else "mujoco",
              "method": "SOURCE_REPLAY", "provider": provider, "release": "1.0.0",

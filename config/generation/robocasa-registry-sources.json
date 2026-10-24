@@ -1,0 +1,119 @@
+{
+  "schema_version": "robocasa-source-registry.v1",
+  "sources": [
+    {
+      "id": "robocasa-cabinet-to-counter-pretrain-20250819-registry-v1",
+      "benchmark_id": "robocasa",
+      "task_id": "PickPlaceCabinetToCounter",
+      "robot_id": "PandaOmron",
+      "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+      "method": "SOURCE_REPLAY",
+      "url": "https://utexas.box.com/shared/static/u4jnblpqftlg2e3nafmh426sjm3xdo3r.tar",
+      "archive": "tar",
+      "sha256": "d6315cccc273a4381656a5f77e38409f83a1b81e3b1714125c7aeb3c668cf346",
+      "size_bytes": 87961600,
+      "source_index_sha256": "21df480f5fafecd37c57ae52fa04587befb68d7d7c03490186e3b03c64bb1df8",
+      "episode_count": 106,
+      "source_collection_versions": {
+        "mujoco_version": "3.3.1",
+        "robosuite_version": "1.5.2",
+        "robocasa_version": "0.5.1"
+      },
+      "native_action_permutation": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "reset_policy": "Restore one source model and initial time/qpos/qvel once; execute every source command once at 20 Hz; record new T+1 frames; require final current native success",
+      "dataset_meta_sha256": "26fcf4ac9064391868bb55064689d30d3c0cfb0471d3fda3825423a251d4399c",
+      "bootstrap_manifest": "robocasa-cabinet-to-counter-pretrain-20250819-registry-v1.json",
+      "bootstrap_assets_sha256": "73a196f6a3e540793e304a4f29d7f49088853f321750d7d6dd1c97141b26f403",
+      "native_success_definition": "Current native _check_success: object contacts the selected counter and gripper-to-object distance exceeds 0.25 m"
+    },
+    {
+      "id": "robocasa-stove-to-counter-pretrain-20250819-registry-v1",
+      "benchmark_id": "robocasa",
+      "task_id": "PickPlaceStoveToCounter",
+      "robot_id": "PandaOmron",
+      "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+      "method": "SOURCE_REPLAY",
+      "url": "https://utexas.box.com/shared/static/h1te73m68o9qkbqewf8vl3z1uqsuagwy.tar",
+      "archive": "tar",
+      "sha256": "f256bc1bf886599b63b497f2f6143a7f9df99d5b347404c59c454c76f746d613",
+      "size_bytes": 96645120,
+      "source_index_sha256": "ad4276372d58391f8dcb9d64e3590b7cc8ba9be254c1eec43a3f53a413d8ac1b",
+      "episode_count": 109,
+      "source_collection_versions": {
+        "mujoco_version": "3.3.1",
+        "robosuite_version": "1.5.2",
+        "robocasa_version": "0.5.1"
+      },
+      "native_action_permutation": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "reset_policy": "Restore one source model and initial time/qpos/qvel once; execute every source command once at 20 Hz; record new T+1 frames; require final current native success",
+      "dataset_meta_sha256": "699ac3e4b84a1430bd1e28c3ff415749f4acf5e4209318cdfe1b5f3725c8f332",
+      "bootstrap_manifest": "robocasa-stove-to-counter-pretrain-20250819-registry-v1.json",
+      "bootstrap_assets_sha256": "38d7cb9779fda5188c9c3fc65ae77fa9cd1951a35283d950dfee30f8c12ba573",
+      "native_success_definition": "Current native _check_success: object contacts its selected container, XY center distance is below 0.07 m, and gripper-to-object distance exceeds 0.25 m; no separate container-on-counter or heat-state predicate"
+    },
+    {
+      "id": "robocasa-counter-to-stove-pretrain-20250819-registry-v1",
+      "benchmark_id": "robocasa",
+      "task_id": "PickPlaceCounterToStove",
+      "robot_id": "PandaOmron",
+      "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+      "method": "SOURCE_REPLAY",
+      "url": "https://utexas.box.com/shared/static/ddqy3klmtxeai90ujtheqgqqydk0ngji.tar",
+      "archive": "tar",
+      "sha256": "9ca2f9e95a73382711273f885c496011e30629c2c4ee23f29168811b866ef74a",
+      "size_bytes": 101468160,
+      "source_index_sha256": "a342f866c85584895083e08e0fc600fa2585028df76be75ed023acd737bedb0c",
+      "episode_count": 108,
+      "source_collection_versions": {
+        "mujoco_version": "3.3.1",
+        "robosuite_version": "1.5.2",
+        "robocasa_version": "0.5.1"
+      },
+      "native_action_permutation": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "reset_policy": "Restore one source model and initial time/qpos/qvel once; execute every source command once at 20 Hz; record new T+1 frames; require final current native success",
+      "dataset_meta_sha256": "1a93a210cc6ae0ad26289ed47305f0181adc0bb84d717affc70fb59310bdacea",
+      "bootstrap_manifest": "robocasa-counter-to-stove-pretrain-20250819-registry-v1.json",
+      "bootstrap_assets_sha256": "059bde825b66cbf772fbfc3ca978f0ada26515c243272ed146b188926ae4d916",
+      "native_success_definition": "Current native _check_success: object contacts its selected container, XY center distance is below 0.07 m, and gripper-to-object distance exceeds 0.25 m; no separate container-on-stove or heat-state predicate"
+    }
+  ]
+}

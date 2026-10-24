@@ -1,0 +1,16 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "robocasa_registry_source_replay",
+  "module": "source_replay_robocasa_registry",
+  "sources": [
+    "local_platform/generation/robocasa_sources.py",
+    "local_platform/generation/robocasa_software_renderer.py",
+    "local_platform/generation/source_replay.py",
+    "local_platform/generation/native.py",
+    "local_platform/runners/robocasa.py",
+    "config/runtime-specs/robocasa/source.json",
+    "config/runtime-specs/robocasa/tasks.json",
+    "local_platform/generation/robocasa_registry_sources.py",
+    "local_platform/generation/source_replay_robocasa.py"
+  ]
+}
