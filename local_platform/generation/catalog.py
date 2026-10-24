@@ -131,8 +131,10 @@ def get_catalog(config=None, refresh=False):
     from .source_replay import definitions as source_definitions, source_identity as replay_source_identity
     from .libero_suite_sources import definitions as suite_source_definitions, source_identity as suite_source_identity
     config = config or {}
+    from . import catalog_identity_cache as catalog_cache
     if refresh:
         probe.cache_clear()
+        catalog_cache.CACHE.clear()
     definitions = {
         "maniskill": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib"), None),
         "maniskill_replay": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib", "h5py"), None),
@@ -168,7 +170,9 @@ def get_catalog(config=None, refresh=False):
             from .native_ports.assets import read_manifest
             asset_directory = runtime_root() / ".runtimes/assets/generation-native-ports/maniskill-panda-push-v1"
             try:
-                _, asset_sha = read_manifest(asset_directory)
+                _, asset_sha = catalog_cache.asset_identity(
+                    "maniskill-native-port", read_manifest, [asset_directory], execution,
+                    trees=[asset_directory], raw_files=[asset_directory / "manifest.json"])
                 execution.update(native_port_asset_root=str(asset_directory), native_port_asset_sha256=asset_sha)
             except (ValueError, OSError) as exc:
                 port_reason = "原生任务引擎适配资产不可用：" + str(exc)
@@ -176,7 +180,9 @@ def get_catalog(config=None, refresh=False):
             from .robotwin_native_ports.assets import read_manifest
             asset_directory = runtime_root() / ".runtimes/assets/generation-native-ports/robotwin-aloha-stack-v6"
             try:
-                _, _, asset_sha = read_manifest(asset_directory)
+                _, _, asset_sha = catalog_cache.asset_identity(
+                    "robotwin-native-port", read_manifest, [asset_directory], execution,
+                    trees=[asset_directory], raw_files=[asset_directory / "manifest.json"])
                 execution.update(native_port_asset_root=str(asset_directory), native_port_asset_sha256=asset_sha)
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 port_reason = "原生 Aloha 引擎适配资产不可用：" + str(exc)
@@ -187,7 +193,10 @@ def get_catalog(config=None, refresh=False):
                 source_reader = suite_source_identity if recipe["provider"] == "libero_suite_source_replay" else replay_source_identity
                 if recipe["provider"] == "robocasa_source_replay":
                     from .robocasa_sources import source_identity as source_reader
-                execution["official_source"] = source_reader(recipe["official_source_id"], runtime_root())
+                execution["official_source"] = (catalog_cache.robocasa_source_identity(
+                    source_reader, recipe["official_source_id"], runtime_root())
+                    if recipe["provider"] == "robocasa_source_replay" else
+                    source_reader(recipe["official_source_id"], runtime_root(), fresh=True))
                 if recipe["provider"] == "libero_suite_source_replay":
                     from .libero_software_renderer import identity as software_renderer_identity
                     execution["software_rendering"] = software_renderer_identity()
@@ -216,7 +225,14 @@ def get_catalog(config=None, refresh=False):
         if recipe["provider"] == "maniskill_ycb_geometry":
             try:
                 from .native_ycb.assets import asset_identity
-                execution["ycb_native_assets"] = asset_identity(execution["asset_root"], execution["maniskill_package_asset_root"])
+                package = Path(execution["maniskill_package_asset_root"]).resolve().parent
+                roots = [Path(execution["asset_root"]).resolve() / "data/assets/mani_skill2_ycb",
+                         package / "assets/robots/panda", package / "utils/scene_builder/table/assets",
+                         package / "utils/building/assets"]
+                execution["ycb_native_assets"] = catalog_cache.asset_identity(
+                    "maniskill-ycb", asset_identity, [execution["asset_root"], execution["maniskill_package_asset_root"]],
+                    execution, trees=roots, raw_files=[roots[0] / "info_pick_v0.json"],
+                    files=[Path(execution["maniskill_package_asset_root"]) / "robots/panda/panda_v3.urdf"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "YCB 原生专家资产不可用：" + str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})

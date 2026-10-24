@@ -107,8 +107,8 @@ def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path,
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
     # The official data are prepared, so catalog must also probe the native
     # checkout. Missing/not_git cases use the real git identity implementation.
-    monkeypatch.setattr(source_replay, "source_identity", lambda *args: {"episodes": [{"key": "demo_0"}]})
-    monkeypatch.setattr(libero_suite_sources, "source_identity", lambda *args: {"episodes": [{"key": "demo_0"}]})
+    monkeypatch.setattr(source_replay, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
+    monkeypatch.setattr(libero_suite_sources, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
     monkeypatch.setattr(libero_software_renderer, "identity", lambda: {"required_renderer": "llvmpipe"})
     if source_failure == "timeout":
         def timed_out(source_path):
@@ -128,8 +128,8 @@ def prepared_libero_sources(monkeypatch):
     from local_platform.generation import source_replay, libero_suite_sources, libero_software_renderer
     monkeypatch.setattr(catalog, "_runtime", ready_runtime)
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
-    monkeypatch.setattr(source_replay, "source_identity", lambda *args: {"episodes": [{"key": "demo_0"}]})
-    monkeypatch.setattr(libero_suite_sources, "source_identity", lambda *args: {"episodes": [{"key": "demo_0"}]})
+    monkeypatch.setattr(source_replay, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
+    monkeypatch.setattr(libero_suite_sources, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
     monkeypatch.setattr(libero_software_renderer, "identity", lambda: {"required_renderer": "llvmpipe"})
 
 
@@ -189,3 +189,23 @@ def test_failed_libero_request_blocks_all_tasks_and_recovers_next_request(monkey
     assert all(r["execution"]["libero_source_identity"]["assets"]["sha256"] == "repaired" for r in repaired)
     # A repaired dependency still requires separate matching execution evidence.
     assert all(not r["available"] and r["reason"] != "native asset changed" for r in repaired)
+
+
+def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatch):
+    from local_platform.generation import source_replay, libero_suite_sources
+    monkeypatch.setattr(catalog, '_runtime', ready_runtime)
+    monkeypatch.setattr(catalog, '_evidence', lambda: {})
+    calls = []
+    def current_bytes(source_id, root, *, fresh=False):
+        calls.append((source_id, fresh))
+        if not fresh:
+            raise AssertionError('catalog must not reuse a stat-keyed source hash')
+        raise ValueError('current source bytes differ')
+    monkeypatch.setattr(source_replay, 'source_identity', current_bytes)
+    monkeypatch.setattr(libero_suite_sources, 'source_identity', current_bytes)
+    first = catalog.get_catalog()['items']
+    selected = [v for v in first if v['method'] == 'SOURCE_REPLAY' and v['benchmark_id'] in {'maniskill', 'libero'}]
+    assert selected and all(not v['available'] and 'current source bytes differ' in v['reason'] for v in selected)
+    assert len(calls) == len(selected) and all(fresh for _, fresh in calls)
+    catalog.get_catalog()
+    assert len(calls) == 2 * len(selected) and all(fresh for _, fresh in calls)
