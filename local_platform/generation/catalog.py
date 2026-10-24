@@ -126,7 +126,17 @@ def _libero_identity_for_request(cache, source_path, runtime_binding):
     return deepcopy(identity)
 
 
-def get_catalog(config=None, refresh=False):
+def get_catalog(config=None, refresh=False, *, recipe_ids=None):
+    """Read all capabilities by default, or freshly validate a selected subset.
+
+    Filtering happens before runtime, provider and asset/source validation. The
+    same validation path and capability gate apply to every returned recipe.
+    """
+    if recipe_ids is not None:
+        if (not isinstance(recipe_ids, (list, tuple, set, frozenset))
+                or any(not isinstance(value, str) or not value for value in recipe_ids)):
+            raise ValueError("recipe_ids must be a collection of nonempty recipe IDs")
+        recipe_ids = frozenset(recipe_ids)
     from .portable.task import task_identity
     from .source_replay import definitions as source_definitions, source_identity as replay_source_identity
     from .libero_suite_sources import definitions as suite_source_definitions, source_identity as suite_source_identity
@@ -144,21 +154,33 @@ def get_catalog(config=None, refresh=False):
         "libero_replay": ("generation-libero", ("numpy", "h5py", "robosuite", "mujoco", "torch"), "libero"),
         "robocasa_replay": ("generation-robocasa", ("numpy", "pyarrow", "pyyaml", "robosuite", "robocasa", "mujoco"), "robocasa"),
     }
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        futures = {key: pool.submit(_runtime, config, *args) for key, args in definitions.items()}
-        runtime = {key: future.result() for key, future in futures.items()}
-    if runtime["robotwin"]["available"]:
-        try:
-            from local_platform.runners.robotwin import source_identity
-            runtime["robotwin"]["asset_identity"] = source_identity(runtime["robotwin"]["source_path"])["assets"]
-        except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
-            runtime["robotwin"].update(available=False, reason=str(exc))
+    def read_runtime(key):
+        value = _runtime(config, *definitions[key])
+        if key == "robotwin" and value["available"]:
+            try:
+                from local_platform.runners.robotwin import source_identity
+                value["asset_identity"] = source_identity(value["source_path"])["assets"]
+            except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+                value.update(available=False, reason=str(exc))
+        return value
+
+    runtime = {}
+    if recipe_ids is None:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futures = {key: pool.submit(read_runtime, key) for key in definitions}
+            runtime = {key: future.result() for key, future in futures.items()}
     evidence = _evidence()
     identities = {}
     libero_native_identities = {}
     items = []
+    known_recipe_ids = set()
 
     def add(recipe, runtime_key):
+        known_recipe_ids.add(recipe["id"])
+        if recipe_ids is not None and recipe["id"] not in recipe_ids:
+            return
+        if runtime_key not in runtime:
+            runtime[runtime_key] = read_runtime(runtime_key)
         if recipe["provider"] not in identities:
             identities[recipe["provider"]] = code_identity(recipe["provider"])
         execution = {key: value for key, value in runtime[runtime_key].items() if key not in {"available", "reason"}}
@@ -368,6 +390,9 @@ def get_catalog(config=None, refresh=False):
                                     "command__valid_substeps", "obs__joint_position", "obs__joint_velocity",
                                     "state__actor_pose_wxyz", "state__robot_base_pose_wxyz"],
          "description": "核对原生源初态和对象句柄，逐物理子步派生双臂 FK/IK 目标；保留全关节驱动、夹爪和源家族。"}, "robotwin")
+
+    if recipe_ids is not None and recipe_ids - known_recipe_ids:
+        raise ValueError("Unknown generation recipe: " + ", ".join(sorted(recipe_ids - known_recipe_ids)))
 
     coverage = []
     for benchmark in ACTIVE_BENCHMARKS:

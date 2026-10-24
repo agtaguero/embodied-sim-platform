@@ -45,3 +45,43 @@ def test_validation_cli_refuses_live_control_directory(tmp_path):
     with pytest.raises(SystemExit) as result:
         validation.main(["--recipe-id", "test-task", "--data-dir", str(tmp_path)])
     assert result.value.code == 2
+
+
+def test_validation_cli_unknown_recipe_is_selected_and_cannot_start_worker(tmp_path, monkeypatch):
+    import json
+    from local_platform.generation import catalog, service
+    original = catalog.get_catalog
+    calls = []
+    def selected_only(config=None, refresh=False, *, recipe_ids=None):
+        calls.append((refresh, recipe_ids))
+        assert recipe_ids == ["misspelled.recipe"]
+        return original(config, refresh=refresh, recipe_ids=recipe_ids)
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unknown recipe must fail before runtime probes or worker creation")
+    monkeypatch.setattr(catalog, "get_catalog", selected_only)
+    monkeypatch.setattr(catalog, "_runtime", forbidden)
+    monkeypatch.setattr(service, "GenerationService", forbidden)
+    report = tmp_path / "validation.json"
+    status = validation.main(["--recipe-id", "misspelled.recipe", "--data-dir", str(tmp_path / "isolated"),
+                              "--report", str(report)])
+    result = json.loads(report.read_text())
+    assert status == 1 and result["status"] == "failed"
+    assert "Unknown generation recipe: misspelled.recipe" in result["error"]
+    assert calls == [(True, ["misspelled.recipe"])]
+
+
+@pytest.mark.parametrize("reason", ["source checksum differs", "runtime is missing"])
+def test_validation_cli_keeps_selected_asset_and_runtime_failures_closed(tmp_path, monkeypatch, reason):
+    import json
+    from local_platform.generation import catalog, service
+    def selected_only(config=None, refresh=False, *, recipe_ids=None):
+        assert refresh and recipe_ids == ["selected.recipe"]
+        return {"items": [{"id": "selected.recipe", "available": False, "reason": reason}]}
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Failed native dependencies cannot start a worker")
+    monkeypatch.setattr(catalog, "get_catalog", selected_only)
+    monkeypatch.setattr(service, "GenerationService", forbidden)
+    report = tmp_path / "validation.json"
+    status = validation.main(["--recipe-id", "selected.recipe", "--data-dir", str(tmp_path / "isolated"),
+                              "--report", str(report)])
+    assert status == 1 and reason in json.loads(report.read_text())["error"]

@@ -209,3 +209,64 @@ def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatc
     assert len(calls) == len(selected) and all(fresh for _, fresh in calls)
     catalog.get_catalog()
     assert len(calls) == 2 * len(selected) and all(fresh for _, fresh in calls)
+
+
+def test_selected_recipes_match_full_objects_and_keep_catalog_order(monkeypatch):
+    monkeypatch.setattr(catalog, "_runtime", ready_runtime)
+    monkeypatch.setattr(catalog, "_evidence", lambda: {})
+    complete = catalog.get_catalog(refresh=True)
+    ids = [item["id"] for item in complete["items"]]
+    assert catalog.get_catalog(recipe_ids=list(reversed(ids)), refresh=True) == complete
+    chosen = [ids[-1], ids[0], ids[0]]
+    selected = catalog.get_catalog(recipe_ids=chosen, refresh=True)
+    assert selected["items"] == [item for item in complete["items"] if item["id"] in chosen]
+
+
+def test_selection_does_not_probe_unrelated_runtime_provider_or_source(monkeypatch):
+    from local_platform.generation import source_replay, libero_suite_sources, robocasa_sources, robocasa_registry_sources
+    from local_platform.generation.native_ycb import assets as ycb_assets
+    from local_platform.generation.native_ports import assets as port_assets
+    from local_platform.runners import robotwin
+    runtime_calls, provider_calls = [], []
+    def runtime(config, runtime_id, packages, source_benchmark):
+        runtime_calls.append(runtime_id)
+        assert runtime_id == "generation-mujoco"
+        return ready_runtime()
+    original_identity = catalog.code_identity
+    def identity(provider):
+        provider_calls.append(provider)
+        assert provider == "portable_mujoco"
+        return original_identity(provider)
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Selected portable recipe must not read another native dependency")
+    monkeypatch.setattr(catalog, "_runtime", runtime)
+    monkeypatch.setattr(catalog, "code_identity", identity)
+    monkeypatch.setattr(catalog, "_evidence", lambda: {})
+    for module in (source_replay, libero_suite_sources, robocasa_sources, robocasa_registry_sources):
+        monkeypatch.setattr(module, "source_identity", forbidden)
+    monkeypatch.setattr(robotwin, "source_identity", forbidden)
+    monkeypatch.setattr(ycb_assets, "asset_identity", forbidden)
+    monkeypatch.setattr(port_assets, "read_manifest", forbidden)
+    recipe_id = "portable.panda_push_cube.mujoco.script_planner.v1"
+    result = catalog.get_catalog(recipe_ids=[recipe_id], refresh=True)
+    assert [item["id"] for item in result["items"]] == [recipe_id]
+    assert runtime_calls == ["generation-mujoco"] and provider_calls == ["portable_mujoco"]
+    assert not result["items"][0]["available"]  # Selection is not admission.
+
+
+@pytest.mark.parametrize("selected", [[], ["missing.recipe"], ["../recipe"]])
+def test_empty_or_unknown_selection_never_probes_runtime(monkeypatch, selected):
+    def forbidden(*args):
+        raise AssertionError("No selected registered recipe needs a runtime")
+    monkeypatch.setattr(catalog, "_runtime", forbidden)
+    if selected:
+        with pytest.raises(ValueError, match="Unknown generation recipe"):
+            catalog.get_catalog(recipe_ids=selected)
+    else:
+        assert catalog.get_catalog(recipe_ids=selected)["items"] == []
+
+
+@pytest.mark.parametrize("selected", ["portable.panda_push_cube.mujoco.script_planner.v1", 1, [None], [""]])
+def test_invalid_recipe_selection_is_explicit(selected):
+    with pytest.raises(ValueError, match="recipe_ids"):
+        catalog.get_catalog(recipe_ids=selected)

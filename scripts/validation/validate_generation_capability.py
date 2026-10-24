@@ -112,7 +112,7 @@ def main(argv=None):
               "runtime_root": str(runtime_root), "gate_modified": False}
 
     def internal_catalog():
-        current = catalog.get_catalog({}, refresh=True)
+        current = catalog.get_catalog({}, refresh=True, recipe_ids=[args.recipe_id])
         selected = next((item for item in current["items"] if item["id"] == args.recipe_id), None)
         if selected is None:
             raise ValueError("Unknown generation recipe: " + args.recipe_id)

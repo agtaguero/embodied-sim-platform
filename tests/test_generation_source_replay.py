@@ -67,6 +67,35 @@ def test_source_mutation_is_not_hidden_by_hash_cache(installed):
         module.verify_source(spec)
 
 
+def test_selected_catalog_rechecks_actual_source_bytes_and_keeps_gate(installed, monkeypatch):
+    from local_platform.generation import catalog, source_replay_maniskill_layouts
+    from local_platform.runners import maniskill
+    root, directory, source = installed
+    monkeypatch.setattr(catalog, "runtime_root", lambda: root)
+    monkeypatch.setattr(catalog, "_runtime", lambda *args: {
+        "python": "/fixed/python", "available": True, "reason": "",
+        "maniskill_package_asset_root": "/fixed/assets", "versions": {"numpy": "1.26.4"}})
+    monkeypatch.setattr(module, "physx_library_identity", lambda root: {"sha256": "fixed"})
+    monkeypatch.setattr(source_replay_maniskill_layouts, "robot_asset_identity", lambda *args: {"sha256": "fixed"})
+    monkeypatch.setattr(maniskill, "task_metadata", lambda task: {})
+    monkeypatch.setattr(maniskill, "missing_assets", lambda *args: [])
+    monkeypatch.setattr(catalog, "_evidence", lambda: {})
+    recipe_id = "maniskill.Unit-v1.source_replay.v1"
+    first = catalog.get_catalog(recipe_ids=[recipe_id])["items"][0]
+    assert first["source_episode_count"] == 2 and not first["available"]
+    monkeypatch.setattr(catalog, "_evidence", lambda: {recipe_id: {
+        "status": "passed", "identity_sha256": first["identity_sha256"], "accepted_episodes": 20}})
+    assert catalog.get_catalog(recipe_ids=[recipe_id])["items"][0]["available"]
+    path = directory / "trajectory.json"
+    before = path.stat()
+    path.write_text(path.read_text().replace("Unit-v1", "Unit-v2"))
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    # Both default cached metadata and explicit refresh still hash source bytes.
+    for refresh in (False, True):
+        changed = catalog.get_catalog(recipe_ids=[recipe_id], refresh=refresh)["items"][0]
+        assert not changed["available"] and "checksum differs" in changed["reason"]
+
+
 def test_file_verification_allows_read_atime_but_rejects_content_change(installed, monkeypatch):
     _, directory, source = installed
     path = directory / "trajectory.json"
