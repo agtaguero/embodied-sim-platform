@@ -981,6 +981,50 @@
       "report": "docs/validation/validation-generation-pipelines.json",
       "status": "passed",
       "worker_code_sha256": "4693f8004c557c06502e0a4ca66ec539e9a3a58bd4b8e5f61437a335c76bca80"
+    },
+    "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 3546,
+      "dataset_sha256": "b40007631554aa6c30006d7fc01d4b74c10e23ce791b35fdc1492e73520fcca5",
+      "generation_id": "gen-2855019d746d42d2b704",
+      "identity_sha256": "a39fbeeade7945694005ca95c2ff3e3a3247051a6d8c67db6fb36fd552cd95b5",
+      "plan_sha256": "4a2ef36a7add7c5a7f4ca0ecd0af09aaef2db43fadaaf2929259cba8f32246c3",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/10-book-caddy-20/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
+    },
+    "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1262,
+      "dataset_sha256": "ce4a9ad429ebcaef89f5e44c7e4f8635cc1fa5a6d40ac3249972376580e85ffa",
+      "generation_id": "gen-3ebdcb40fec74ef99052",
+      "identity_sha256": "ff235d9fcd491ed43378c071681c1b67c299c9bdd0a26e01feba3e2b21ebe4a0",
+      "plan_sha256": "9e45fbfeb7093ae1a09062b5f25ea4141267cebe406ce073531e0500abc4d77b",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/90-close-top-drawer-20/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
+    },
+    "libero.libero_goal.turn_on_the_stove.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1570,
+      "dataset_sha256": "da81ca10b9d789c36fb6736054e10d20953d0cc21183b897b2034700fcc6b82a",
+      "generation_id": "gen-2e07546262ca4c47901e",
+      "identity_sha256": "a287f664c0bcd9d0c9b7c9d6963d345580c2e7ccaf5b9064568c6ff8cc93a957",
+      "plan_sha256": "6d7dad13084dd41d7d96e8f0198258263f10f65f5b647533dead9a902e3cc4de",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/goal-stove-20/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
+    },
+    "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 2504,
+      "dataset_sha256": "b9f7f3959b5255533c4eab3f57dd0098cbcb5c141a69cde927001ead94728e88",
+      "generation_id": "gen-0ef31fcf273c44228ede",
+      "identity_sha256": "b47328bbad53c5a5ec4fb06b4ec8e83d383cc23f29711efd5a1081ace7ab253c",
+      "plan_sha256": "25b399fd07a667ea1d3253986d315584a6060d285912e032bee90a1dcfadfaf0",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/object-salad-dressing-20/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

@@ -60,6 +60,7 @@
 | RoboTwin 原生示范扩增 | `151e61f`；stack_blocks_two clean 当前身份 20/20、82,560 物理步、22,160 相机观测；907 项完整回归、主线 115 项复核 | 一个源家族的共同 XY 平移；其他任务/随机配置/旋转和跨绑定仍待完成 |
 | 固定官方示范重放 | `79d6e0a`、`e14497a`；PokeCube、RollBall、两个 LIBERO 任务各 20 条，共 80 条和 4,657 步逐值核对的原始动作；886 项完整回归、主线 96 项复核、前端构建 | 有限来源的一次初态恢复与原命令重放；不等于新场景扩增，其他任务仍待接入 |
 | 官方源多机器人扩展与旧源复验 | `fa48783`；新增 AnymalC-Reach、PushT、TwoRobotPickCube、TwoRobotStackCube，连同旧四源各 20 条；160 条成功／204 候选，7,172 步原命令；964 项完整回归、134 项合后复核及前端构建 | 7/12/16 维动作、机器人与网格/纹理依赖冻结；PushT 首批 0/6 和正式 20/51 的失败记录保留，不承诺全部官方示范都能原生成功 |
+| LIBERO 跨 suite 官方重放 | 独立 provider；goal/object/10/90 各 20 条，共 80 成功／81 候选、8,882 条原始动作；逐值与独立初态/模型/时间/RGB 审计通过 | 固定本机 Mesa llvmpipe 软件渲染；每项 50 条有限来源；其余 124 个官方文件尚未原生验收 |
 
 详细证据与使用方法：
 
@@ -76,6 +77,7 @@
 - [RoboTwin 原生扩增](robotwin-demonstration-augmentation.md)、[20 条与密集驱动审计](validation/validation-robotwin-augmentation-20261024.json)。
 - [官方示范重放](generation-source-replay.md)、[80 条源回放验收](validation/validation-generation-source-replay-20261024.json)、[源探测异常修复](validation/validation-generation-catalog-source-errors-20261024.json)。
 - [八源 160 条当前身份验收及集成复核](validation/validation-generation-source-expansion-20261024.json)。
+- [LIBERO 四个新 suite 使用方法](generation-libero-suite-replay.md)、[80 条正式验收](validation/validation-generation-libero-suites-20261024.json)。
 
 本地主服务已升级到 `e14497a`：123 项登记配方中 23 项当前可用，包括四项官方回放。
 升级前后 42 条运行、5 个生成作业、5 个数据集和 2 个训练记录的 ID 均保持一致。
@@ -152,8 +154,10 @@ catalog 为 130 项登记、83 项可用。旧原始报告与执行身份保持�
   20 条、共 160 条成功／204 个候选，7,172 条原始命令逐值核对。PushT 的旧失败
   批次保留，未改动作或成功阈值。见
   [八项源回放验收](validation/validation-generation-source-expansion-20261024.json)。
-- 其余新增单元仍在独立分支：LIBERO 四项（`3ff6bc4`）各 2／2 小批通过，
-  20 条扩验进行中；SO100 官方专家（`37b9243`）980 项 CPU 回归通过，但原生
+- LIBERO 四项（执行树 `3ff6bc4`）正式 80／81、8,882 原动作已完成；源初态、模型、
+  原生成功、家族与逐值动作经独立审计通过，使用实际 Mesa llvmpipe／CUDA 0，
+  不占 NVIDIA。book 的一条失败保留；其余 124 文件目前仅调查元数据。
+- 其余新增单元仍在独立分支：SO100 官方专家（`37b9243`）980 项 CPU 回归通过，但原生
   轨迹为 0；RoboCasa 最小源单元（`1e6cfff`）正式 2／2 与 419 条完整源命令独立审计
   通过，20 条扩验进行中；RoboTwin Isaac 适配（`06c2984`）仅完成实际初态与 30 个
   物理驱动步检查，尚无完整轨迹。这些在途单元均未据此开放门禁。

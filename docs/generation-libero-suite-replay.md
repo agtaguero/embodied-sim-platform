@@ -68,6 +68,29 @@ renderer、版本、设备扩展与 CUDA 数量写入数据 profile 和逐条 pr
 原始记录在 `.local-data/validation/libero-suite-renderer-diagnostic-20261024-v2/`。
 此前 `CUDA_VISIBLE_DEVICES=-1` 的 v1 失败记录保留，未改上游源码规避断言。
 
-上述是正式冻结前的诊断，不作为新增配方的发布门禁。四项来源已完整校验并安装，按固定
-执行树逐项进行 2 条小批和 20 条正式重放，再独立核对动作、来源家族、划分与
-当前执行身份；尚未完成的项不计为已验收。
+上述诊断保留，不计入正式门禁。执行树 `3ff6bc4` 在完整来源清单和当前 provider
+身份下分别完成每项 2 条小批，再使用新输出目录完成每项 20 条正式重放：
+
+| 来源 | 正式成功／候选 | 原始 float64 命令 |
+|---|---:|---:|
+| goal / stove | 20 / 20 | 1,570 |
+| 90 / close top drawer | 20 / 20 | 1,262 |
+| object / salad dressing | 20 / 20 | 2,504 |
+| 10 / book into caddy | 20 / 21 | 3,546 |
+
+正式批共 80 条成功／81 个候选、8,882 条原始命令和 17,924 个 RGB 相机观测样本；
+小批的 8 条单独保留，不重复累加成独立源数。book 任务 candidate-000004 对应
+源 demo_46，在原命令耗尽时未达到当前原生成功，按
+`source_actions_exhausted_without_native_success` 拒绝；没有修改动作、阈值或中途恢复状态。
+
+逐条原动作审计核对完整源 SHA、dtype／数值、规范源家族、划分及 T+1。
+独立审查另外核对源初始物理状态（最大误差小于 1e-10）、模型 XML 摘要、20 Hz
+实际时间、两路 128×128 RGB 和每条实际 llvmpipe／CUDA 0 事实，80 条均通过。
+原始批次、候选失败账本、三类审计和冻结摘要在
+`.local-data/validation/libero-suites-20261024-v1/`，精简入口见
+[跨 suite 验收记录](validation/validation-generation-libero-suites-20261024.json)。
+
+本单元冻结前及同步主线 `79214df` 后均通过完整 CPU 回归 976 项和前端构建；
+门禁身份核对结果记录在上述 JSON。旧 130 项配方与 11 个 provider
+身份不受新增 provider 影响。新增四项通过本次真实证据开放，剩余 124 个 LIBERO
+来源的元数据研究不构成接入或验收；有限重放也不代表新场景扩增或训练收敛。
