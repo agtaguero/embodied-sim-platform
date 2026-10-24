@@ -1,0 +1,115 @@
+{
+  "schema_version": "generation-so100-native-validation.v1",
+  "date": "2026-10-24",
+  "status": "passed",
+  "recipe_id": "maniskill.PickCubeSO100-v1.script.v1",
+  "scope": "Pinned official SO100 PickCube motion planner in unchanged native SAPIEN task; generated demonstrations, not an official evaluation score or physical robot validation",
+  "frozen_execution_commit": "37b92437aeb1b2362e92f437c6e388765537b192",
+  "rebased_code_commit": "704d887de313794318016cc997dff87dd9b8f235",
+  "recipe_sha256": "afd22c5d93d2894883abfbd7bf3322fdce822811bf851d61c38e908e4f3f171d",
+  "provider_sha256": "ec268b253d4d504a6af0b6c1ab6606bf835ee95511cad2739dc39208e59e0b24",
+  "execution_worker_sha256": "081dd9b89463b8637045e8f81eb8a91f7040a8c651c7ed0a6d593cc7f460382d",
+  "integration_worker_sha256": "675cd79138207f6f27aca40e97b9be39cface720c133f2d2d637af8cfdac1f73",
+  "worker_note": "Whole-worker identity changes with unrelated integrated providers; selected provider, complete recipe and execution implementation remain byte-identical. Original native reports retain actual execution worker hash.",
+  "small_batch": {
+    "accepted": 2,
+    "attempted": 2,
+    "commands": 204,
+    "rgb_frames": 206,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-small-v1/report.json",
+      "sha256": "6232a6fadad92c6970120dfa1fc6c6b91dcf6d109ecc36c3bb1751efda07711b"
+    },
+    "independent_audit": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-small-v1/root-independent-audit.json",
+      "sha256": "faa31754875b5abb801fc4e56f94cb3472c7fd80f5e6e2e526038b0ec4ebf515"
+    }
+  },
+  "formal_batch": {
+    "accepted": 20,
+    "attempted": 23,
+    "commands": 1818,
+    "rgb_frames": 1838,
+    "generation_id": "gen-1478c3fe6773435f8199",
+    "dataset_sha256": "bc81c1c1d0baf2022dfc997871075ef1decd3520ae9bb3b2d187f038d2ab4683",
+    "plan_sha256": "1b2107324f21d7d8ea355b38b5719d30fba4f90b259adc56580a7de37956eb10",
+    "rejections": {
+      "motion_plan_failed": 2,
+      "native_task_failure": 1
+    },
+    "budget": {
+      "episodes": 20,
+      "max_candidates": 60,
+      "max_wall_seconds": 1200,
+      "max_steps": 1000,
+      "max_bytes": 2147483648,
+      "seed": 42
+    }
+  },
+  "audit": {
+    "original_asset_files_fresh_sha_verified": 54,
+    "absolute_action_order": [
+      "shoulder_pan",
+      "shoulder_lift",
+      "elbow_flex",
+      "wrist_flex",
+      "wrist_roll",
+      "gripper"
+    ],
+    "command_units": "six revolute joint positions in rad, including native gripper angle; not normalized gripper fraction",
+    "initial_and_all_preterminal_success": false,
+    "final_native_predicate": "object-goal Euclidean distance <=0.015625m AND max abs first5 joint velocities <=0.2rad/s",
+    "t_plus_one_rgb_state_and_20hz_timestamps": "passed",
+    "full_articulation_qpos_qvel_vs_recorded_observation": "exact",
+    "independent_scope": "Independent original native predicate recomputation from recorded object/goal/qvel; full arrays/hash and current asset-byte readback. No simulator/GPU execution.",
+    "limitations": [
+      "Native environment source owns five 100Hz physics steps per 20Hz command; audit checks recorded control timestamps, not an independent physics clock.",
+      "Official mplib runtime exposes no global seed hook in this build; environment/Python/NumPy/Torch seeds recorded, planner determinism not claimed."
+    ],
+    "visual_readback": "Actual initial/final native base-camera RGB inspected"
+  },
+  "evidence": {
+    "report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/report.json",
+      "sha256": "37ac117159655115ae79dfd96d09cead106bcf4bf062eacfa91b093a092a60b7"
+    },
+    "evidence.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/evidence.json",
+      "sha256": "77e72bd868eb2ac5488d6105aad4922756caa466c49b27c88b00ec85d2ca0466"
+    },
+    "root-independent-audit.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/root-independent-audit.json",
+      "sha256": "7669208178e3c9d8ecfc56c3121f7df315269e40f2437994755ee374df650b6c"
+    },
+    "after-rebase.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/after-rebase.json",
+      "sha256": "e9324cea7d87a03e28569919534485fe2936b8ae906bfc1f9c3181a75549699d"
+    }
+  },
+  "integration_validation": {
+    "full_pytest": {
+      "passed": 1041,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 70.19,
+      "warnings": 2
+    },
+    "web_build": "passed",
+    "old_recipes_unchanged": 136,
+    "old_providers_unchanged": 14,
+    "catalog_after_gate": {
+      "registered": 137,
+      "available": 87
+    },
+    "gate_old_entries_unchanged": 90,
+    "main_service_restarted": false,
+    "final_targeted_pytest": {
+      "passed": 66,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 3.47
+    }
+  },
+  "remaining": "Hardware SO100 and other robots/tasks not included. Native generation horizon follows the frozen 1000-step budget, not the separate official evaluation horizon.",
+  "no_push": true
+}

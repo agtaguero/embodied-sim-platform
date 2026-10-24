@@ -1055,6 +1055,17 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-isaac-batch20-v1/report.json",
       "status": "passed",
       "worker_code_sha256": "8036468fc83a644a83823dacd0ac07d5f3f85a079b4652aa1230c62e07bc1b2d"
+    },
+    "maniskill.PickCubeSO100-v1.script.v1": {
+      "accepted_episodes": 20,
+      "commands": 1818,
+      "dataset_sha256": "bc81c1c1d0baf2022dfc997871075ef1decd3520ae9bb3b2d187f038d2ab4683",
+      "generation_id": "gen-1478c3fe6773435f8199",
+      "identity_sha256": "afd22c5d93d2894883abfbd7bf3322fdce822811bf851d61c38e908e4f3f171d",
+      "plan_sha256": "1b2107324f21d7d8ea355b38b5719d30fba4f90b259adc56580a7de37956eb10",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/report.json",
+      "status": "passed",
+      "worker_code_sha256": "081dd9b89463b8637045e8f81eb8a91f7040a8c651c7ed0a6d593cc7f460382d"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

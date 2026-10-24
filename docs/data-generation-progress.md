@@ -210,3 +210,15 @@ MuJoCo/Isaac Sim，Isaac 显示已验收，但在常驻库缺少合格源示范�
 共享代码身份还会使四项 Isaac 配方在修复树中换身份，已纳入新验收队列；这不表示已确认
 Isaac 有同一物理时序缺陷。RoboTwin 原生采集独立树继续执行，Portable 扩验已暂停。
 详见[准入撤销记录](validation/validation-generation-mujoco-state-admission-20261024.json)。
+
+
+### SO100 官方专家原生验收
+
+SO100 PickCube 官方专家从冻结执行树 `37b9243` 完成 2／2 小批及 20／23 正式批，
+正式批 1,818 条控制、1,838 帧 RGB；2 次运动规划失败、1 次原生任务失败保留。
+独立审计重新计算每帧原生成功判据并核验 54 个资产文件、6D 绝对弧度命令、状态和时间。
+同步主线后的 1,041 项完整回归与前端构建通过，旧 136 个配方身份保持。
+新增后代码目录为 **137 项登记、87 项可用**，先前撤销的三项 MuJoCo 准入不恢复。
+常驻服务尚未加载新增 SO100，仍以上一服务快照为准。
+详见 [SO100 使用说明](maniskill-so100-generation.md) 与
+[正式验收](validation/validation-generation-so100-native-20261024.json)。
