@@ -2,7 +2,7 @@
   "schema_version": "robocasa-official-sources.v1",
   "sources": [
     {
-      "id": "robocasa-counter-to-sink-pretrain-20250819",
+      "id": "robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2",
       "benchmark_id": "robocasa",
       "task_id": "PickPlaceCounterToSink",
       "robot_id": "PandaOmron",
@@ -12,7 +12,7 @@
       "archive": "tar",
       "sha256": "0d97a84e438e82fc40704e52ea52132d202387575fccd81ae1487030b8048ed5",
       "size_bytes": 88647680,
-      "source_index_sha256": "935921f385cdcde88ad3ce1a89564fa493bc712064678cec1b0d7f212d5aaeaf",
+      "source_index_sha256": "ab92b68e34547f79299b883b408781297d9e683db5ef8eea4d55fd8899debd20",
       "episode_count": 108,
       "source_collection_versions": {
         "mujoco_version": "3.3.1",
@@ -34,7 +34,8 @@
         4
       ],
       "reset_policy": "Restore one source model and initial time/qpos/qvel once; execute every source command once at 20 Hz; record new T+1 frames; require final current native success",
-      "dataset_meta_sha256": "aaea511165702ad26adbf7a724fdee27cc3b9b3606d657c68709ff3eb373e2eb"
+      "dataset_meta_sha256": "aaea511165702ad26adbf7a724fdee27cc3b9b3606d657c68709ff3eb373e2eb",
+      "semantic_assets_sha256": "1a6ff4eaaca256d8f9a69abf3734e2310430c0c285b247a97bede11ec414ba39"
     }
   ]
 }

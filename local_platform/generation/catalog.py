@@ -119,7 +119,7 @@ def get_catalog(config=None, refresh=False):
         "mujoco": ("generation-mujoco", ("numpy", "mujoco"), None),
         "isaacsim": ("generation-isaacsim", ("numpy", "isaacsim", "mujoco"), None),
         "libero_replay": ("generation-libero", ("numpy", "h5py", "robosuite", "mujoco", "torch"), "libero"),
-        "robocasa_replay": ("generation-robocasa", ("numpy", "pyarrow", "robosuite", "robocasa", "mujoco"), "robocasa"),
+        "robocasa_replay": ("generation-robocasa", ("numpy", "pyarrow", "pyyaml", "robosuite", "robocasa", "mujoco"), "robocasa"),
     }
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {key: pool.submit(_runtime, config, *args) for key, args in definitions.items()}

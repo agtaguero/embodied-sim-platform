@@ -1,0 +1,2764 @@
+{
+  "schema_version": "robocasa-bootstrap-assets.v1",
+  "task_id": "PickPlaceCounterToSink",
+  "source_episode_count": 108,
+  "source_archive_sha256": "0d97a84e438e82fc40704e52ea52132d202387575fccd81ae1487030b8048ed5",
+  "robocasa_revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+  "resources": [
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/arenas/empty_kitchen_arena.xml",
+      "size_bytes": 957,
+      "sha256": "dcb22688f6b3e8df4b05de7049f2bbce20618aefb6dffc47257ae0fc4b44494b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/accessories/light_switches/white_wide_switch/model.xml",
+      "size_bytes": 1549,
+      "sha256": "01ac234e614f195ce5d4ff40c34a6afb739384bc056acb69c019bfd42c5322c6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_hinge.xml",
+      "size_bytes": 2397,
+      "sha256": "4ce16373d3ee24485acb4286c44d111247b0ea074ca1aee5ba40a0cf2f50ced6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_housing.xml",
+      "size_bytes": 784,
+      "sha256": "30e869be625731970adbbc9b236a07f9cbb7c9c6abcc608bc1b1b3aca69ecb7c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_open.xml",
+      "size_bytes": 909,
+      "sha256": "84e90a86f103396e71a3a508236237aab04141b2d615a55b11d45c3efe40f6e2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel001/model.xml",
+      "size_bytes": 1579,
+      "sha256": "d7433b3c28dbbbe54f93c2b47ff3b2ebe71a896b1c3b0c77f7c0bb4205d78f92"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel007/model.xml",
+      "size_bytes": 1636,
+      "sha256": "1944546b4ad7a48d7bb244ccb0f7ef520b3357790d18a4630f3b2bfab8a60987"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel008/model.xml",
+      "size_bytes": 1664,
+      "sha256": "da1a7d5b7702fdafd0b1b20f9b41def95877674f7304c67050c4614e84329a2d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel009/model.xml",
+      "size_bytes": 1611,
+      "sha256": "c71e8014932dabdecf866811a154024d1deedfb7ccab2efbd91a03adc4c88c01"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel010/model.xml",
+      "size_bytes": 1591,
+      "sha256": "7a6932169f07403d88c1f74f80efab74dd913e7d31a04a25d5b6a3e3b3ec6ea2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel011/model.xml",
+      "size_bytes": 1613,
+      "sha256": "f0c4eec19e84f5230b131aacb038714bbfdc34bbe68d468853404f2a8c04eefa"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel012/model.xml",
+      "size_bytes": 1669,
+      "sha256": "0ef635ff7adeff9d3de63ed07e625bcb1806de6e55d7298ec30646610fb664a4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel013/model.xml",
+      "size_bytes": 1573,
+      "sha256": "b28e9ea0230c5e6d7191bfca8361f1b51307cc471a47eef41f8a75b0bfd21957"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel014/model.xml",
+      "size_bytes": 1852,
+      "sha256": "243415430ee1f53aa9fdbf47147992a338e8146727a6713b788a1b9c6ed98a15"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel015/model.xml",
+      "size_bytes": 1537,
+      "sha256": "55fc04e33354be6f90b5a19d4751e8c57b932ec5454e77f59e5a1bf1d3c23c5b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel016/model.xml",
+      "size_bytes": 1627,
+      "sha256": "c9e7513119248687c65529c803da084d459d64deb8802e794628192564c6ccc0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel017/model.xml",
+      "size_bytes": 1755,
+      "sha256": "3e5be5a053ef106732d90b50f5db6cfb057385ec9b61e824b9508296395914a9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel018/model.xml",
+      "size_bytes": 1859,
+      "sha256": "43a12a6c733121e8750f0c616ffb1237b37e6c83a6bfe1b0fb907898dd6de879"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel019/model.xml",
+      "size_bytes": 1575,
+      "sha256": "f77c14ce1ec214b52a0ac574763ce49904347a9e915477b30614cf297e5d36fb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel020/model.xml",
+      "size_bytes": 1624,
+      "sha256": "f207074b6a96a00e4c1845d826c8978b17cf63d1da5225dd47724478588f3dce"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel024/model.xml",
+      "size_bytes": 1797,
+      "sha256": "1bdebc63fa6f4eb48804406ca2a30171faec8bcc640172c49c37734e4148d67b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel027/model.xml",
+      "size_bytes": 1612,
+      "sha256": "0625c51ab2fdcad01ebc66707b2ee30877fe8a2f4bc47856127941055f51f134"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel028/model.xml",
+      "size_bytes": 1616,
+      "sha256": "4f649dd6530ee77cbd35ddcfcf99eb70cede21436b10ca923d0a1eb494e3198c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel029/model.xml",
+      "size_bytes": 1570,
+      "sha256": "2d9e593b6da59e6bc4b7f4e4281674f3d9595a5ff61ff651ceed6ad32cf74d41"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel030/model.xml",
+      "size_bytes": 1637,
+      "sha256": "e0dcecbde387344b2d7945a4b9852c8131f74aa9dd436dae72ae3dd7efe2c105"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel032/model.xml",
+      "size_bytes": 1539,
+      "sha256": "0f6c5e4cf96492bc15a93fca3142e3db2cc4dcb4e060a839f7a9177c4ba67c0f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel034/model.xml",
+      "size_bytes": 1628,
+      "sha256": "ece2f931666f6a12509b5f9992f7dbfa274d255aafd4877d5cbee708e13ecd2a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel035/model.xml",
+      "size_bytes": 1856,
+      "sha256": "7f5476c94e2cc99bb070249990096e43839d5d799f34a6eeec36ae9a54add813"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel036/model.xml",
+      "size_bytes": 1664,
+      "sha256": "c3a4ca6b94e8503a819dfef80f91d63020f036f6e050a0753e0ae44190708e34"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel038/model.xml",
+      "size_bytes": 1539,
+      "sha256": "75d8082e7772786c9f94f4d416ef9ec162eb2f1e03b4b37e070f75bf19e2590c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel039/model.xml",
+      "size_bytes": 1560,
+      "sha256": "704f7c612bea49a7c5242c4d871d4bc9721ee0239749cb24469b0b88085626d7"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel040/model.xml",
+      "size_bytes": 1592,
+      "sha256": "641e5b31fde45ef8f8d748bfa98dc9e15680e1613b8abd0eafe981b5ec7f883f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel041/model.xml",
+      "size_bytes": 1871,
+      "sha256": "3ac66e87018a70a119cb161a2abeed8fde722a7d0f1aaf52bb47f9da597110ca"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel043/model.xml",
+      "size_bytes": 1865,
+      "sha256": "5a0f788a3d474ee3df43015734988e0ba4e053b2e3489bd625f373148ef37f58"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel048/model.xml",
+      "size_bytes": 1649,
+      "sha256": "898677329357169c882f6f9b0d591d3f5bc7b038afb5f4bbcc59b29920f500fe"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel049/model.xml",
+      "size_bytes": 1577,
+      "sha256": "b4f1e1db3b3f4041a06000cbac36a4820bfb03acd5f04258cd497bb1babfd38a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel050/model.xml",
+      "size_bytes": 1855,
+      "sha256": "1f6c8bc0b7b350b444210ad36e6ad92dcbd3e782ef91358df6a9b589aa770a59"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/CabinetDoorPanel051/model.xml",
+      "size_bytes": 1874,
+      "sha256": "65a5d9f3432cec60037d9cf4af8b89db93973ce2b7fb821024c487471d47e43e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/shelf.xml",
+      "size_bytes": 529,
+      "sha256": "465290d72d1cd67643e5e2020d8bb73d50748a9ae42569b6eed2d52b5ee23fb8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_panels/slab.xml",
+      "size_bytes": 586,
+      "sha256": "439456f72256fae96e4e5eea161a2d84aaa6ec83de86a0365a991c163be20a97"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/cabinet_single.xml",
+      "size_bytes": 1632,
+      "sha256": "0beeb6b6faae808af4767f3ac27a5febb20ded0f9ef0bed09506055f825521bd"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/drawer.xml",
+      "size_bytes": 2689,
+      "sha256": "4472a0e025bde3ad6650129608140a22add1f28c2e5c4d5f0cb8cb6f58565eb6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/cabinets/panel.xml",
+      "size_bytes": 632,
+      "sha256": "c598fe4e5dd82b6779d9448a469401695f3e4312ad452c5c54073274da3247c9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine038/model.xml",
+      "size_bytes": 11810,
+      "sha256": "75f6009bd1bc9d5fd0f370195edfa6e7d2f5fe9f61b55013a6ac14fa830ece4d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine044/model.xml",
+      "size_bytes": 18695,
+      "sha256": "79e1506a6e5813b76973187fefc966b3c2eddfc1f93bab63f6b56b9ba96cda61"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine046/model.xml",
+      "size_bytes": 24099,
+      "sha256": "910128204f9d763f9e51f0f6781b0658f4a838336a8c87154c0a7e8cb3698e01"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine048/model.xml",
+      "size_bytes": 16032,
+      "sha256": "4400fdf57cc031f56798b9b2cdc623c64c09c0ddaf840ef95882a60eec9a6264"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine049/model.xml",
+      "size_bytes": 14766,
+      "sha256": "ae57f58899adfd32af3e7ebcba6a59fafba5ea623f3eb1d1fb6128ec78abc754"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine053/model.xml",
+      "size_bytes": 18644,
+      "sha256": "b0cf0cf6525e81b72b5f5a709b7e498db32af9b0fe82cea2fd8318abad8d8b41"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine057/model.xml",
+      "size_bytes": 16043,
+      "sha256": "e0e1ed9578057640a66a31d1dfc6080d6d528a4ebaaab016cbdc768793e4f69a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine059/model.xml",
+      "size_bytes": 16292,
+      "sha256": "d98b6f1173263ecbb9ab2d7e6368620d749cab7c78bf6d1bb11c995eb87aa7fb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine060/model.xml",
+      "size_bytes": 13304,
+      "sha256": "333122780ca16650850a4de67da5529aa352fa48b1ecc455c07252cffe58d855"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine064/model.xml",
+      "size_bytes": 13769,
+      "sha256": "9492a3c19ff63af312f944947b8683b82de3e378fe66805d11ebe5b129c94ad5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine073/model.xml",
+      "size_bytes": 19638,
+      "sha256": "d4a0243a9e7191527445ce460120f7417846037d1ac0e4bacba0ab8ef1a82556"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine074/model.xml",
+      "size_bytes": 16436,
+      "sha256": "d6cd3cabae55b23b78d5cd44d4ab6c2bff90b97d8766628dab8c46795407d530"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine075/model.xml",
+      "size_bytes": 18646,
+      "sha256": "0232c348c2965c418abb9e8b0f1af2f0c12ba148ca6c1ec0e086fdf45175e28b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine076/model.xml",
+      "size_bytes": 16746,
+      "sha256": "6b9fe82d9abc060629e35a648ae7fc2f70e1349384412cd408af9823f00c6649"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine077/model.xml",
+      "size_bytes": 15050,
+      "sha256": "085423b6446dc3778935f079300a2b115c0055451d0595c7cdb9e81fedd19fe0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine079/model.xml",
+      "size_bytes": 15812,
+      "sha256": "1abd83db412cd0141ce33c88aa960bfceab9763224ebced35cc08dc245e87003"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine080/model.xml",
+      "size_bytes": 29634,
+      "sha256": "b4c3ee0c00453ab0f5875e53bcb4cfc760d4a841566d1c4e3ae80fd0932ad6c1"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine081/model.xml",
+      "size_bytes": 15965,
+      "sha256": "cd368f88ce597c9eaef0adba82b1d999fb16237ffd32e3ff1cb83cc0bfb0570e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine082/model.xml",
+      "size_bytes": 14654,
+      "sha256": "9e9159ae0e1e6d3d7d805b2a8f0026317fb5b86dc27b8b369285d283655364a4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine083/model.xml",
+      "size_bytes": 12681,
+      "sha256": "6b8f218b93b285790320fdc8a4f2961378de72913900d19cf92d6941ac8ba44d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine086/model.xml",
+      "size_bytes": 15843,
+      "sha256": "9f023c1d4327b2364d5fd8f039f134153cc22aa2ed7b6572eeaacdb701071a6a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine088/model.xml",
+      "size_bytes": 24536,
+      "sha256": "d8b75fced1e7e255e469d1884620792e8bc496c8bc920d28b907c90ae2184462"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine089/model.xml",
+      "size_bytes": 15728,
+      "sha256": "857f931575f1ba433a0ecf8cee662760e50c037be87a84307086d1bb53898337"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine090/model.xml",
+      "size_bytes": 14867,
+      "sha256": "018342d4a1c6295bf5dc39bd4b8e65daca562544843d2bb383d4b666625dc8a9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine091/model.xml",
+      "size_bytes": 24322,
+      "sha256": "475acc6eb3b2a589d45abb8aae84f92fd81674ccaeed8f2a572db0c98b0a34a1"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine092/model.xml",
+      "size_bytes": 19389,
+      "sha256": "70e77d2e992a15c0c3337dd676e4a5b8e70ec3d3b73fbc77786ed5560b4c8542"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine093/model.xml",
+      "size_bytes": 19132,
+      "sha256": "83f14864bfd674f66673e6009c31aecdde3755bc93f1a2c00ef74b73ac41ec7b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine095/model.xml",
+      "size_bytes": 17302,
+      "sha256": "3a16c55a4ca18b9fe277e8ad6982f43bc45f3a1de71fefeeeebbb49d9a0f2cbd"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine096/model.xml",
+      "size_bytes": 23354,
+      "sha256": "d7e67cb4d19c3e92c69145c1b9fe7f8fefc37ffae4006819ef7d75bdaaedf9cd"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine100/model.xml",
+      "size_bytes": 18506,
+      "sha256": "4517b55a257c8095828b8b6d93ad5a51315e2e9f2352ad10457e39a69849dea2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine101/model.xml",
+      "size_bytes": 19631,
+      "sha256": "7e41ffe61b018bc58efa659657536f51e5e587e892415cc4814d6ac1fb9e34ad"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/coffee_machines/CoffeeMachine103/model.xml",
+      "size_bytes": 20625,
+      "sha256": "7d39216655785b693e39126475cb72203b88efc6d095ba6ae9b4c65dbc492fbc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/counters/counter/model.xml",
+      "size_bytes": 1495,
+      "sha256": "c049cc50771af4b2202a33648b318e1fcc964bbfcba5f4137b248c3f093ad3dd"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/counters/counter_with_opening/model.xml",
+      "size_bytes": 1566,
+      "sha256": "9b8fb31d007c1696c93b7134460df3f915c8c7605fbf851f6f98e580fdb393fa"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher032/model.xml",
+      "size_bytes": 13267,
+      "sha256": "5f4e55a4efaf632160125565afb44de565a489dd706a2f8330a15e2f9245ba8b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher036/model.xml",
+      "size_bytes": 22686,
+      "sha256": "1a887a0dc94f89441a1c84ee0d2f9898017830870500e90c1d601187e0ca1786"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher038/model.xml",
+      "size_bytes": 35523,
+      "sha256": "239a750f7c819da0d93f79e604866f4d805e6c9359784a12177a6df1066a7335"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher040/model.xml",
+      "size_bytes": 13927,
+      "sha256": "f7f164979cff902c4577891e69148b80a91e932a2accefc00eb8ff52fd4bbf9b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher043/model.xml",
+      "size_bytes": 21179,
+      "sha256": "34762ef17f9dca0469b8e92663eb438c666c4b32d6f144b83a2cfb1b06a0b376"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher044/model.xml",
+      "size_bytes": 12994,
+      "sha256": "f49825c712f033fba9a459446ba1faa945c5c8dbeadfa83cf163d59f17d5d95b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher046/model.xml",
+      "size_bytes": 34507,
+      "sha256": "7e75dd2e293d4c2bcd80171fa0a662e37e87f6f02558a813d8987cbf9d37cd05"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher051/model.xml",
+      "size_bytes": 11654,
+      "sha256": "13c2339b66ae1dd4f09fc859c2ec1deba2a8c892a2ea1e93ee9528f034ab1d02"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher053/model.xml",
+      "size_bytes": 26587,
+      "sha256": "fa9e7eb56158b185dc89ac45fd84e775c96a5228aae43e19f8d01415c1ff6ccc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher054/model.xml",
+      "size_bytes": 11098,
+      "sha256": "7ac11d0ff5c657eb31070c129059ac2d87d002aca4f9ed938e93ac15deb9d31f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher055/model.xml",
+      "size_bytes": 11605,
+      "sha256": "f7413d76c62524f7e7025d57655f32c69a2f34585c5abc84600c1d89038ea00f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher058/model.xml",
+      "size_bytes": 43570,
+      "sha256": "f04f1ad0f16bb8a8cc772b0759035327ba2a418e55adf7890eee2114681ebf80"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher059/model.xml",
+      "size_bytes": 24847,
+      "sha256": "d33487e4d0a5a03aa0103c55d035836bc9e729bfbbd644b8d7d253b4ab7788f9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher060/model.xml",
+      "size_bytes": 40416,
+      "sha256": "a752d7e245b84a7562ec7c25249b4a326638fe8cb9be6b0aff9c9d0d2e6316f0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher061/model.xml",
+      "size_bytes": 12849,
+      "sha256": "0547953a30a9823024213de7f6d77f1b85dcd12106b4489a77041092c3a38c70"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher063/model.xml",
+      "size_bytes": 17224,
+      "sha256": "03ad29ea30cbf7843ab791a4f33e1a15d13e00a001acf7bb4073c7d372fb126f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/dishwashers/Dishwasher067/model.xml",
+      "size_bytes": 23546,
+      "sha256": "f357af4e9c9aafcc838541dbc1d14e81becb182f07e755f947849aae4ee48b81"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/cabinet.yaml",
+      "size_bytes": 15177,
+      "sha256": "9b8562a648c1dacf81b9f1943eb65ab801c7bd2c3587f82b5537816ce7c5d48e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/coffee_machine.yaml",
+      "size_bytes": 4973,
+      "sha256": "d937150dbfd715ba92eab2ea1077c7d957760fd03bd9683211080262333cc37a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/counter.yaml",
+      "size_bytes": 17042,
+      "sha256": "e77e6ec5df451922ab516155e4a93d01c6ff00d3692db51195d8da8e23b0bbf8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/dishwasher.yaml",
+      "size_bytes": 1546,
+      "sha256": "51701861adcd7fd1ffedfb666a5eef1e4a2c752352c2162ad4ec151545dc0ae4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/floor.yaml",
+      "size_bytes": 7462,
+      "sha256": "35765d48466feac8915df5851654e441c8e4b599f15a9ff19c4331af43d4c902"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/fridge_bottom_freezer.yaml",
+      "size_bytes": 1078,
+      "sha256": "f64811f846b7b738a50b6258a68a08c9c41f649d2000245b6324676974ee9d88"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/fridge_french_door.yaml",
+      "size_bytes": 1076,
+      "sha256": "bfd208a8b87c64e4d2ca0afc879dcf7264153879856c81d2e64d9696b61b68ad"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/fridge_side_by_side.yaml",
+      "size_bytes": 1018,
+      "sha256": "4635bd95a428dda141db95baaeb6e0beba7b23ebe731ea18447f4e71cc7be210"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/hood.yaml",
+      "size_bytes": 1293,
+      "sha256": "a62be53e47d2bb726265b2d1a8ca6b54d0238f52f5ddccff0249b28447d59227"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/knife_block.yaml",
+      "size_bytes": 1901,
+      "sha256": "d0e0e80ce01cb65d7f26d08cc4b1a3f82c42f9a147ca12f28dcc1da02f232612"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/microwave.yaml",
+      "size_bytes": 2865,
+      "sha256": "76d6871a3c317a3541238e91aa44e779d706587ea3d98f001c9690b3895c2231"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/oven.yaml",
+      "size_bytes": 1432,
+      "sha256": "a7af02f082c9031368d583305be3da068590a79c062abfdb5db286d9bab5751c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/paper_towel.yaml",
+      "size_bytes": 1299,
+      "sha256": "0a2e622b9eedf08061b0fb5bacce903f55ef282973f055d96fc2a34eedc0d663"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/plant.yaml",
+      "size_bytes": 1932,
+      "sha256": "46732a261f1a3d3b14fac05aecd7e2db97396ee245a7d4b1ddddca645811ac7a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/sink.yaml",
+      "size_bytes": 2269,
+      "sha256": "834375609490c9de0ab5659f1eed466815199b3a17d1fc61bb10684336f30fcd"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/stool.yaml",
+      "size_bytes": 1822,
+      "sha256": "3122d3566c420c0d5db28b15fb9583e06f8a905d8d21c2d4478e71c718c3aba1"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/stove.yaml",
+      "size_bytes": 863,
+      "sha256": "33cda4a01034800801f637eff40dededf0c21cdb23d37b8047f0f62ac4209755"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/stove_wide.yaml",
+      "size_bytes": 474,
+      "sha256": "568c12313a23b9957ff0c6ffb9bee732a0e3c1e853799ac1f404dd39db3c894d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/stovetop.yaml",
+      "size_bytes": 1616,
+      "sha256": "a75d3d2236340de8ef0985510107122b3a7b5611ea87d5a3867224ece3d738d6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/toaster.yaml",
+      "size_bytes": 3575,
+      "sha256": "a7fe795e32104ec742a5c4ac4cd7c306cdb1382c38b25da1f66fbf1045f7fdff"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/toaster_oven.yaml",
+      "size_bytes": 4655,
+      "sha256": "d1f0b9a0fb8b5368e46cf7c3d20ae270629224c466812982985db5cf1345d2a7"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/wall.yaml",
+      "size_bytes": 8580,
+      "sha256": "7271ed77e11a2449a69744fe319634536c11c0475d0c55f0431eb98860079760"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/wall_accessory.yaml",
+      "size_bytes": 200,
+      "sha256": "cebc01668bfdb2edcf10222510c3a312810108942a40ed995c3d166df4d98367"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fixture_registry/window.yaml",
+      "size_bytes": 2476,
+      "sha256": "868371266ce19d615713ef6046111e77f74138c59ed8471d5c3373004a5a65a9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator032/model.xml",
+      "size_bytes": 19725,
+      "sha256": "38022ca7fd5774ce6ab9055306c22bf277b57353157179297bb4fbef24aae1c5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator035/model.xml",
+      "size_bytes": 20814,
+      "sha256": "0c687dbd417d7a22a20bf1a302fd9ebfe44b68c47fa9cd9f702e0ff852659d71"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator039/model.xml",
+      "size_bytes": 33188,
+      "sha256": "ea0115c1f47c9f0bc71fafdaa5752369f21972a58cd2905a6a75b435c46e00d5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator040/model.xml",
+      "size_bytes": 26934,
+      "sha256": "952ea2ee82fcf00fa6ebfc48c5e21ca12315bb6cdc2c4ee3d791dec374f16c96"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator045/model.xml",
+      "size_bytes": 13703,
+      "sha256": "0681dd987546cf47740c5c5aa576cde8f0f0ebe9d3a272f0f09c55364a4a6fef"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator046/model.xml",
+      "size_bytes": 25233,
+      "sha256": "29d668b0a7aaf0cf62776673ac8170cffa9f8a7de77211775959ac4a485e3b6f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator047/model.xml",
+      "size_bytes": 48915,
+      "sha256": "cd010be31198a42de0fba5b36f1aed6332fb46af268c7c0e2addb567a0774a2e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator050/model.xml",
+      "size_bytes": 26950,
+      "sha256": "db30a3e7fa73f52bb04ac6625b822efcbc39c13293ba7459a39f16550d9f1b8a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator052/model.xml",
+      "size_bytes": 21961,
+      "sha256": "bb525137c519e81129bca5126d096e078f164b7cf323e80ff7a078d48f13bb44"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator053/model.xml",
+      "size_bytes": 16847,
+      "sha256": "39d6ec43306a7400fddbfe98f9596b35981195f1b189047226e8bc0f2a25ba09"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator054/model.xml",
+      "size_bytes": 19468,
+      "sha256": "84fa1036a30e975dee6c83418aebee0a63af98675927411e7da50c084825422d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator055/model.xml",
+      "size_bytes": 20181,
+      "sha256": "e233de572e5b363c1df21b02eed67675d41c6cdf8c5c026497a7889fe48d3d59"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator056/model.xml",
+      "size_bytes": 22347,
+      "sha256": "e2dbdfaea21b60b057a971520bc29c250845d72cd2244c58e4508fce68133c69"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator057/model.xml",
+      "size_bytes": 15851,
+      "sha256": "f3b5a810f060c67c8f2ac2a2cb7acbabd055318c958989156d977984724ecdfc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator059/model.xml",
+      "size_bytes": 29155,
+      "sha256": "ae2480159c8f5991dc219d69ecc2cdeb6a16aefad806e7785f01a7b97cfb4cb5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator060/model.xml",
+      "size_bytes": 18414,
+      "sha256": "c94e9e1922056242d46b234e0ed71fa4e913b04a036fadca34c0be20eb4f0f54"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator061/model.xml",
+      "size_bytes": 25892,
+      "sha256": "6957d2b41fc43e97b8d395bf12b269cf31597e4c8d8fd1cc0bd316527482e89a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator062/model.xml",
+      "size_bytes": 28254,
+      "sha256": "b314d7db0398da7550b8a289daf6c1ecd8f9dbbadc4e6dada9e8a284d064259e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator063/model.xml",
+      "size_bytes": 36000,
+      "sha256": "73541c15007577f459083046f5bd95b508f86ee9b9829efaaa58a03ee63675d3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator065/model.xml",
+      "size_bytes": 31393,
+      "sha256": "81c4081bdcb68aab907fc74e4a7627421a3f6e4a17e7b98748a4b6852ac70380"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator067/model.xml",
+      "size_bytes": 18603,
+      "sha256": "c8f963abb3fd6382da0ee9ce7b8d376bc899499ab849571be524c920f5387e05"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator077/model.xml",
+      "size_bytes": 22586,
+      "sha256": "63ae0d976f2b869e8ba175bc46fcbc646f301ac836b9f3afa9c1237a46e3121d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator078/model.xml",
+      "size_bytes": 27186,
+      "sha256": "22ead24d5d8d105030dea10d8fc9192ac75e31ba471cd0f3b877b59097b1ea85"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator079/model.xml",
+      "size_bytes": 22457,
+      "sha256": "e43c13a6fb0d41fea867f89ac59625d65bcbbbd4fdf1f107f1cd76d4d1adb188"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator080/model.xml",
+      "size_bytes": 27907,
+      "sha256": "acc4222e8d35f056ee9bac643c31cdb46049493017e4ac8e14a150140aed46df"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator082/model.xml",
+      "size_bytes": 44434,
+      "sha256": "81a586bebbf94bbab8380500eae4965f279cc684a169abc6fb8a1fdcc67cfc62"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator084/model.xml",
+      "size_bytes": 23074,
+      "sha256": "603be7c49711cc7b7e5a6110c3c212511918783547e3898f8d8b4ee77c60cbed"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator085/model.xml",
+      "size_bytes": 30536,
+      "sha256": "6f3656f28d12b577cab482322ab6e099d3408ae8514fc0eeb89dc4a1c5720081"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator086/model.xml",
+      "size_bytes": 31441,
+      "sha256": "8c0deb875e0a54e9b72df6ec1b6bc6b07ec79ea285074dc36086d52fd6eeaf62"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/fridges/Refrigerator087/model.xml",
+      "size_bytes": 39409,
+      "sha256": "63797e2552ab13cfd5298cff7388627c675f8d596c59790c8fcd12f766485d21"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle002/model.xml",
+      "size_bytes": 2599,
+      "sha256": "d2e30a480eae69d726d51ee7ddfe19858bd40a9dc09c5ef96c725399469b8791"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle004/model.xml",
+      "size_bytes": 2982,
+      "sha256": "c9a628aa0ee6c7db97069cf343b6da3e4325322436f0da9ee1a73de724e84baa"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle005/model.xml",
+      "size_bytes": 2090,
+      "sha256": "b6347f4478f9984a177bd5a4c703c00b683f6ee74491b314e6c682b48fea1637"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle007/model.xml",
+      "size_bytes": 4715,
+      "sha256": "cdae0d0cbfc4ff6e7f74ad67b70ac6ed8dc36e2698086f44473dced61ac9c00e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle008/model.xml",
+      "size_bytes": 2263,
+      "sha256": "f21d63d30fc2eb2c0a7cfa7d1313a4466ea26498a7883d386249ec31378426a4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle009/model.xml",
+      "size_bytes": 1989,
+      "sha256": "b6a805bccaec1da65712ea1d2c31147c7279c735309a866ebbecc92adfdff85a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle011/model.xml",
+      "size_bytes": 3964,
+      "sha256": "c7065ab0ed149149eb67d2786a734e47c666b49d4db6b066dc2993743494e53b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle012/model.xml",
+      "size_bytes": 1961,
+      "sha256": "8e3c243218401f2390376f1da319c07a20ede52e8c309d0b01de72b21f18371b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle016/model.xml",
+      "size_bytes": 2244,
+      "sha256": "acbce57daf424e7b7366b7b3e85707b1f8d95df409fa631d832477f7bcb2176f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle017/model.xml",
+      "size_bytes": 3862,
+      "sha256": "21bb2f931ce0c55e4670fa0710a0bb21596a62b95985843d3a8f082ab68bf9c8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle018/model.xml",
+      "size_bytes": 2417,
+      "sha256": "5b3e49a98f664838e7472470b1c6173c6f50db5a54e86b176c4876fceaaeb044"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle019/model.xml",
+      "size_bytes": 3033,
+      "sha256": "ed06e19dd1b544313f6a449e011d15fafaa6c5702b900f1ec4cbda54c277b4d0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle021/model.xml",
+      "size_bytes": 2247,
+      "sha256": "9f3d0ab00e3cb8a73f5f8f22ed580f145a8baa171076b1801e8d6a451a2359f2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle022/model.xml",
+      "size_bytes": 3236,
+      "sha256": "894a94d7b0e06ef0e271c7a1d3ad6f9fbe7aecaac3bae8a09539c059aa474b7e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle025/model.xml",
+      "size_bytes": 1983,
+      "sha256": "8786e37adbdf1baf3cec65c1d560e06b5c76bc04fef12cc45b494c436afba0e1"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle028/model.xml",
+      "size_bytes": 2014,
+      "sha256": "8dde973b93800ab9c613d38a3df6b696bfeea434eb70d4ba9acb11ad0ba514d9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle029/model.xml",
+      "size_bytes": 2490,
+      "sha256": "00ff9e15371575a7743b65fbd4209fbd9724e862cd6ee9f69d4362773d874412"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle030/model.xml",
+      "size_bytes": 2736,
+      "sha256": "ab76e5ba2130358b6d6fda7e79e31e2650e4752ed3dde39e5137233bc57828af"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle031/model.xml",
+      "size_bytes": 3671,
+      "sha256": "de65b20aada75424c017c5ef9859b162da2d61d8946847717fe9dfa510d98892"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle032/model.xml",
+      "size_bytes": 1983,
+      "sha256": "efd9e60b4c2e5f49b30c4ca39b706d568e2597e200b8b04e0015c343b3106528"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle033/model.xml",
+      "size_bytes": 2100,
+      "sha256": "636330bf8467922e56226050c1eef5f5f0e5a44e88004da16a6aeca8820dc0f6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle034/model.xml",
+      "size_bytes": 2512,
+      "sha256": "d96399bc30eb4ba7202b7cd0ddcbbda464d92ec3f2e9afb741aefb9fa7bdde8f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle035/model.xml",
+      "size_bytes": 8648,
+      "sha256": "c8f84b5619e31a92a780cdd74d58441b24a62e9cf548af46533539cea831efa4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle036/model.xml",
+      "size_bytes": 4129,
+      "sha256": "bc80af546332b135f8092a4f0979b441ce547e72910fbae92dec244a19e174c1"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle038/model.xml",
+      "size_bytes": 2051,
+      "sha256": "2f498743a46bf81ee7aecf2c3a8f4e46f839e856f2b0d3d2f2bf8f7a384e751e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle039/model.xml",
+      "size_bytes": 2041,
+      "sha256": "6bd357a050d2c762a8a1bc54a8c952265705b9823f64fec042241463b939c028"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle040/model.xml",
+      "size_bytes": 2438,
+      "sha256": "9d4677f4f849389a2a29a18284ce5f2fa1a0185e642a6ebe0ac6657c0803fb3b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle041/model.xml",
+      "size_bytes": 2030,
+      "sha256": "b2cbd0322babbd371fcef7699f97c487ba59edc6faead79c595b17729402e136"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle042/model.xml",
+      "size_bytes": 1566,
+      "sha256": "6460df58569850ed98fb7bb55e386acbda90265b2e1e50d852115f237dcd9965"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle044/model.xml",
+      "size_bytes": 2958,
+      "sha256": "f2e1b2f486b37db9fea62cac633ec2f5c97e47e4dca61a705bac89cba405026e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle045/model.xml",
+      "size_bytes": 4326,
+      "sha256": "fab1fc26b41445eb61c9af53edf73f7b388856a9a68971be53aba8a474708609"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle046/model.xml",
+      "size_bytes": 1837,
+      "sha256": "73199e24c872a50e470d8d92e758e7375d1aee413468e5452478eb5c92a97585"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle047/model.xml",
+      "size_bytes": 3679,
+      "sha256": "6e2f442d2d8612b964e58ad8dfafe0fd787701a3e3144c16722996e3de3e800e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle048/model.xml",
+      "size_bytes": 2464,
+      "sha256": "1f02670fe5a03fbb05d5f712e0c3373b7d8861241cfeb512c3bea76ee7e93e17"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle049/model.xml",
+      "size_bytes": 2269,
+      "sha256": "7bada7783e2e87cdbfc5051c1ec067f873ee8395a76ec0cac0f6b8b12aeab7ad"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle050/model.xml",
+      "size_bytes": 2275,
+      "sha256": "6b9b48bbd09bf01ed03cda1bc34ed9392a370f8fc08b8cf112a67030ad1a3536"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/CabinetHandle051/model.xml",
+      "size_bytes": 1615,
+      "sha256": "dc2fffd6cd5e377a13e7de3e2725bcfdba5904c84373df95fa20edca3afe3e83"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/handles/knob_handle.xml",
+      "size_bytes": 581,
+      "sha256": "d620064bd9effeba5d478fc8e12990b9884d327f64c5a7248ce02e06c87b81be"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood004/model.xml",
+      "size_bytes": 8716,
+      "sha256": "b3691ba4e54344e3806dd65e5f2506f2ab6b9a6d2a40269996c37b48569bb016"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood005/model.xml",
+      "size_bytes": 7053,
+      "sha256": "bc3a5c120c5642f5d434044fdfdb9198b5c1d83c1de3635db9ad6a12b8819d07"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood009/model.xml",
+      "size_bytes": 11367,
+      "sha256": "9522cfcb001f52f351eef506e55280564b11eee9e00795afc94a03cf696784d7"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood010/model.xml",
+      "size_bytes": 5796,
+      "sha256": "3651b201c88ead24e50c6c8209cb9daeaaa0a1fb40580ab0beacb0d9ac4db4bc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood014/model.xml",
+      "size_bytes": 9028,
+      "sha256": "b1f09a67bb95a1afafcefae0511a5aea9684526ec618d334a066621ef4f89841"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood015/model.xml",
+      "size_bytes": 7161,
+      "sha256": "1b367971e458d572f02bf219f987f6b7f71ded16575ac95028c247e2bd1cbc47"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood018/model.xml",
+      "size_bytes": 7901,
+      "sha256": "7cdb2ef7d38d758f5ebf8e2b6b7eb23bca8c99b40d0f4d76b6013bb65e283569"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood019/model.xml",
+      "size_bytes": 7914,
+      "sha256": "539a5d400eb82d6fbe9d41cf70122c7f6ef992d6c9b92de108453bd31e632b88"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood021/model.xml",
+      "size_bytes": 7839,
+      "sha256": "29b053cdc2fb8688a838f5e1cf560a2ff9ae2a16aacb4f688fe026c708084cc8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood022/model.xml",
+      "size_bytes": 7720,
+      "sha256": "219db8963f8455cea6fda1fda27317fdb4fb496fd933382b8eb774ef83eb35fc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood023/model.xml",
+      "size_bytes": 7615,
+      "sha256": "31b27ff2c952384f916cac5ffa4ea36c3586197da976f66b64688bda9af01ad3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood025/model.xml",
+      "size_bytes": 6934,
+      "sha256": "48dd1cabdc918de81c8047226a74cbb8eccef48bb760585a3a5cc4bf918e9044"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood026/model.xml",
+      "size_bytes": 5803,
+      "sha256": "2789e954bbb82750645d843f26e7aba8bf9c9f70394373ed2797147e3663b71e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood027/model.xml",
+      "size_bytes": 9986,
+      "sha256": "ee78e4046f97c2d04fd167557bb25bd7121e591ca330f0ffac8d4b65c8d5dc7b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood028/model.xml",
+      "size_bytes": 6996,
+      "sha256": "163267cf63c2af99d8dee33380497d8b860a89f4d7b73a0f991cad0020284544"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood029/model.xml",
+      "size_bytes": 6776,
+      "sha256": "8233174fd53ce1e97846936b7d8a0d28d37f3f2cfb6ab142d91206e284384d1b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/hoods/RangeHood030/model.xml",
+      "size_bytes": 6710,
+      "sha256": "d632149e6f6eaa0cace79a3fbcdb394c4e8ce4e5920fdba92180468a55bff5cf"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave011/model.xml",
+      "size_bytes": 7925,
+      "sha256": "f48aeb5be3c99bad33acbf32b1eb31f255ae613df7954f109529cbff791cfc94"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave031/model.xml",
+      "size_bytes": 9067,
+      "sha256": "d8fdb38fc33d828c989a1b3b16406bcc4b626ba2ba6c540f3a1cc566b2c01813"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave032/model.xml",
+      "size_bytes": 11329,
+      "sha256": "e68287a1c2fff2ad9752cfedac79c89bc681d5523e0ae9e8a80fc712e92d985e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave039/model.xml",
+      "size_bytes": 8966,
+      "sha256": "d757bda2589b827f0f23e3999a8a5e260b22f698caa8922c56009e051913ca4b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave040/model.xml",
+      "size_bytes": 10614,
+      "sha256": "9a377645f4dd55a26b35c6bf170e24a46d19dea0a1052b95cbea6375fb7ee2d6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave041/model.xml",
+      "size_bytes": 7286,
+      "sha256": "7bc13cd5448d54bac8697a632f48403ea737ae28aad97e4508706ce42aa0ccd9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave043/model.xml",
+      "size_bytes": 6633,
+      "sha256": "fa2d8b607fed3294c8b7d3e61a221133e88c9ec2ab669462e7f6494ec886dd5c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave044/model.xml",
+      "size_bytes": 7047,
+      "sha256": "4fdc479b7b6eb830a28f2fae6b6d0d5ef5322aa500352e31af2197bc06555f29"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave045/model.xml",
+      "size_bytes": 14826,
+      "sha256": "20cb0f8f820c17c939192e6817b4f728ca05ddeb10be6926afcf52959bdf68cf"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave046/model.xml",
+      "size_bytes": 10085,
+      "sha256": "6242afbab8ebb72ac7d659c0f7ca83ba42f8325de0b6005b119ee36b608a361a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave047/model.xml",
+      "size_bytes": 7747,
+      "sha256": "06d464032adcb9fd7d15ea72dcf5db516ab9b62fe4c82f25983c47e21d5c30b3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave048/model.xml",
+      "size_bytes": 9365,
+      "sha256": "2c6b290df4f809a7d8fea8bf650455795e0edb30ae75e64833606ee51cc057ab"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave049/model.xml",
+      "size_bytes": 12997,
+      "sha256": "59be546b2f2fb3a3c282ce8c3e296dfa8ed74ed9f16a0b6e4be1d1e8ca4e42ee"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave050/model.xml",
+      "size_bytes": 7073,
+      "sha256": "d61b55bdaedafab1dd6713fb93182ce1b493ee5319dce36c2356394f7f067d98"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave051/model.xml",
+      "size_bytes": 10799,
+      "sha256": "d0c7b96719286432d969828978946b25675cb162787336a210b15a21b275ed29"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave054/model.xml",
+      "size_bytes": 6856,
+      "sha256": "d5042f8c494ec999f15460568930b994de719c88f512974cb48a2f4447c6c6bb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave055/model.xml",
+      "size_bytes": 9763,
+      "sha256": "b5b7cfcf647e712450c4aa57767ec9e045b70079f014f169f02ac1946f75e5cc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave057/model.xml",
+      "size_bytes": 7208,
+      "sha256": "9d00fabb60f71f42d16530ebab23133e4a8ffd8e2aa300561afc7d646cbec88a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave058/model.xml",
+      "size_bytes": 13268,
+      "sha256": "c530e56a0a9d8f5bc9c4c0ea67be2feeaf79057cfd973c975e0b1b48f515c361"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave061/model.xml",
+      "size_bytes": 8458,
+      "sha256": "bef872c03a58af8c801490baafba3d81197e6b638685da49b6b101223e2ba11e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave062/model.xml",
+      "size_bytes": 6627,
+      "sha256": "ea6b87ec19aefcd97ca434ac1a4343f7f65d0d304f20f2707024d522859fda15"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave064/model.xml",
+      "size_bytes": 9719,
+      "sha256": "e468e41de6c269c59eb2f2469924428248b0217a90a945f1079ac32a1caac475"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave067/model.xml",
+      "size_bytes": 14934,
+      "sha256": "b4ade341eee8e2fe8248a7a1718336d7543e6c43f41230e1df4ff96a3ba54e0a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave068/model.xml",
+      "size_bytes": 9129,
+      "sha256": "b105ae4d696db64db27310fade0b1af7ec1bbabe1b3c77c2a2ba914e7d62509c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave069/model.xml",
+      "size_bytes": 8999,
+      "sha256": "12bd01b7c1be6376d5d68944f05639eb142cea5fce066eab237f08d80fda2fcb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave070/model.xml",
+      "size_bytes": 9413,
+      "sha256": "28f50f63a288d1854947a902bcf8cf505812a03d0191e7aaa1a5a3754e47cde3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave072/model.xml",
+      "size_bytes": 7547,
+      "sha256": "e97ccb0b4ce1a34d0f1753868a3beb63fadc9e7e2ef409168a3f4a7943abeb19"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave075/model.xml",
+      "size_bytes": 12838,
+      "sha256": "9072bcb78de2e4b9e3967d9b5551a033c6f0ea3f3fb4c0cfed5e146c4f30880b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave078/model.xml",
+      "size_bytes": 6796,
+      "sha256": "47469c0a0e07be336ebea3d672bf3d6f2946a9e77a08a26d6289c6480de4ea8f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave079/model.xml",
+      "size_bytes": 6494,
+      "sha256": "8499897a9d6768c985cfa9894175b73165fb86d6755112dead5f73a72fffdca9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave080/model.xml",
+      "size_bytes": 7114,
+      "sha256": "b937f2349259f2977801574de1d2bac7f8769e315ebccb59b65e8cbb8709ab03"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave081/model.xml",
+      "size_bytes": 8630,
+      "sha256": "73f2caaa42f6c597ec5569e75a61939981d3657c0b8ecf14346b96428508092f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave082/model.xml",
+      "size_bytes": 7463,
+      "sha256": "532c9ade376c631bb2d073dc12cfd0fd80c05359744bb9c55857e95dc3829582"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave085/model.xml",
+      "size_bytes": 7586,
+      "sha256": "60e4134b5bb1df520a28ba53307379c289c5fb2b8ed4bc5ed6a53a2f37521ef4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave086/model.xml",
+      "size_bytes": 9094,
+      "sha256": "0ccdfbe006414303aab3b0746030d7dad813d3f43bf3e0f50fae7c5edf2ee270"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/microwaves/Microwave087/model.xml",
+      "size_bytes": 9764,
+      "sha256": "f97a9b879e1d794bbf37e89b1bc6d881e8e23fe4ed4e31e1d3054a68caa2c7ff"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven034/model.xml",
+      "size_bytes": 13191,
+      "sha256": "73a335966c775f40353d8f97be0807ba91775d2a9c50b0d0c3025bcf60f4257a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven038/model.xml",
+      "size_bytes": 13651,
+      "sha256": "e4439a8ca8fefc33eabfa6f1b147c0261ee2d803d088d624737987e93aefb2e9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven039/model.xml",
+      "size_bytes": 11647,
+      "sha256": "0eb9d2393ac04247d5c0c34f1a57eb308125466c5106648232858fae48bc919c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven041/model.xml",
+      "size_bytes": 11198,
+      "sha256": "54621e2bd44d17ff5dd1552ef46b734587824a268bbcabf82eeb80ed8d30b145"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven042/model.xml",
+      "size_bytes": 8087,
+      "sha256": "0f9cff7060303956b1a233f340a2218f06b309ea556ab451e873832b99b824b9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven044/model.xml",
+      "size_bytes": 14154,
+      "sha256": "8b8a713d57b5fb091df7f5f4e0213390604cba1fc0aa0db1ee44864926a145d2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven045/model.xml",
+      "size_bytes": 14027,
+      "sha256": "c596d556f551782c878bd91dea10e396d553991ff911ec6f914b7c1b575a28ce"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven046/model.xml",
+      "size_bytes": 12143,
+      "sha256": "83bdc62a3aafc3429ef70bc34efa3bfe1024bb4d4d0eff6512499c08ac46f00a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven047/model.xml",
+      "size_bytes": 12586,
+      "sha256": "7c02f2d8d33e44be509e483c6a217142d55a4b205cb15fb1ed3292b2cb27fb84"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven050/model.xml",
+      "size_bytes": 18259,
+      "sha256": "074bb70b91ea0f6cc8c2b11e7f0586dc27ca363a7f5e0177395188978e913c75"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven052/model.xml",
+      "size_bytes": 12051,
+      "sha256": "35ea90a01892f6b182faca4077ab12aeaccb54c2f0d99307b719cc2fa9b6ba81"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/ovens/Oven054/model.xml",
+      "size_bytes": 15382,
+      "sha256": "34b0e04fc43cd05afddfe01184e903b0ee2fd17f00766ba2200216092517c771"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink001/model.xml",
+      "size_bytes": 10264,
+      "sha256": "23955fc9abc2b4e311d91ebc9719660951396b3f9430f2baf85193820e87cd61"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink002/model.xml",
+      "size_bytes": 8191,
+      "sha256": "135b5452ead13cc10c54d215314a94d3345ac83de7173423d12f1d38f51978fe"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink003/model.xml",
+      "size_bytes": 9150,
+      "sha256": "a909087ae22b01b291c8a03e424b3cb2b3e53920f59ddc4fa849c2deefcb4c8f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink008/model.xml",
+      "size_bytes": 6750,
+      "sha256": "594395456757976c8792550d3fb1727180864619749b77942affb0af4731b26b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink010/model.xml",
+      "size_bytes": 7351,
+      "sha256": "572602e446afc6edf3128aac0088f3f672bdbff2c3d30cfe17e6e0d2856e5d4f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink011/model.xml",
+      "size_bytes": 8132,
+      "sha256": "7cc5a48b51dee7d2e5092614a4ba513624f64ac9d432e244025d8e1f0349d635"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink013/model.xml",
+      "size_bytes": 7078,
+      "sha256": "c02b1ae0bd1847c49584250c6dc55fa1978773a3875b794d808760b8310b3aa2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink015/model.xml",
+      "size_bytes": 10231,
+      "sha256": "015db072efaff48681dbc03dfe0755fdf3bc60e15eee715b83214727c80a645b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink016/model.xml",
+      "size_bytes": 12250,
+      "sha256": "9db6cbe6223df1cd4c5ef6407ea77820269e965a37ad7303303d5ae0f3502040"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink017/model.xml",
+      "size_bytes": 8289,
+      "sha256": "39a754e54b9bebff2a1e85c6edbd807f44a79ef0259c40a70ebc51c330190142"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink019/model.xml",
+      "size_bytes": 10494,
+      "sha256": "66b34e559a18e0de60af4cadc15e3ac830ef46524ed93927205ef37a70a741db"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink021/model.xml",
+      "size_bytes": 8614,
+      "sha256": "a5c4617d8574e61d351dff040915ee5ae149a2899e886f4d59f3b3a57fed84a1"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink022/model.xml",
+      "size_bytes": 10610,
+      "sha256": "cbe234e9600118e750d4f3433b01f98cdf521d89c3506f27c7bd69dc5e99b9db"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink023/model.xml",
+      "size_bytes": 24678,
+      "sha256": "694a0561850476b93c9f7edf5abb190dffbfc590199b9f352441b5e83801b5d6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink027/model.xml",
+      "size_bytes": 6203,
+      "sha256": "9e94566cc13c826d1804132d4bcce7f48998c9e7af463c81ceac8c467384d927"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink028/model.xml",
+      "size_bytes": 6964,
+      "sha256": "5bcfa026dd590153142dd7078967ad39c295f6c90fe4dc39c8167f6e171038cc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink029/model.xml",
+      "size_bytes": 6623,
+      "sha256": "faec73700bdab839fd2dbe889f7a6d49faa15c432d86d0003129d00f6e98bc3a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink030/model.xml",
+      "size_bytes": 7302,
+      "sha256": "bf86877cfe61e186693aed41997998619900a8a8c6e2c2d8410a98c55d0fd8da"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink032/model.xml",
+      "size_bytes": 6834,
+      "sha256": "548d2482aab94021d7c05fc9bd9f3662304daa60a9a0b2bb83ef4dd2304b13e2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink033/model.xml",
+      "size_bytes": 15585,
+      "sha256": "ab00e7ff36458e1c25ff6f42ee30d5b2b2ff85d3ad6305e77f30318fbcd7730a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink037/model.xml",
+      "size_bytes": 6589,
+      "sha256": "06de45cf55c8234a1ce7bdb9117f4e77b387dbefc40f18d8b78257f173bfb6bb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink038/model.xml",
+      "size_bytes": 7028,
+      "sha256": "772bf1d0e8a3e5339fcd877f629f057dfb0b86a6438ad5e9f7d9f94c70712687"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink044/model.xml",
+      "size_bytes": 9656,
+      "sha256": "45433145f19aa04596c7eed98f07baaa0e2ed3b276e4ee7f9057e2b08036b0f6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink046/model.xml",
+      "size_bytes": 8381,
+      "sha256": "bd300f9357cfaa99e445c3a75b3ab31b33ef62d8bb40004257aa2361bc655c11"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink047/model.xml",
+      "size_bytes": 7496,
+      "sha256": "68c59d7633eeeb0964696f7ec99d216bb908776e7b26215b4e870347a4b2d362"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink048/model.xml",
+      "size_bytes": 6894,
+      "sha256": "292c732b806e0899416391f30b00b217be5f306d108a2c9d1a8cb2af771cb673"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink050/model.xml",
+      "size_bytes": 6434,
+      "sha256": "97734ed11b56bb19584ac4524a82a3e5f06bfe45bc38f058b440412ea4c33cd6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink051/model.xml",
+      "size_bytes": 8549,
+      "sha256": "29f6681250c86cab00e92b9a380b42598fac018b28d28c9108e7d137c5a8d19e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink052/model.xml",
+      "size_bytes": 11187,
+      "sha256": "97d41a018475ab91435ff10fcf918783aa06aff3c32a8bdcf74ea42c84945c12"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink054/model.xml",
+      "size_bytes": 11073,
+      "sha256": "4df1a0db23d780f67a9d40fc83c82124bfe6ff453672ec42d72240ff75bf002d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink055/model.xml",
+      "size_bytes": 10720,
+      "sha256": "26cb385ef44f4c52c2c3c9762900c1cfafcbd68c7d3fb7c54acf2acd55030258"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink056/model.xml",
+      "size_bytes": 10359,
+      "sha256": "32b0f040c9138f8edbf5f30510e126a6fa0bf244280fc837aca825d02bbca68c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink057/model.xml",
+      "size_bytes": 8319,
+      "sha256": "5198ad7e926dd491023cc42e73d2ac93afc9e73c0a3a4ac90845cec973176ace"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink058/model.xml",
+      "size_bytes": 8563,
+      "sha256": "47a0f6c16cc6fd36c10dfa8005f2a9b96445ab2bef761903f2b118faeee950ac"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink059/model.xml",
+      "size_bytes": 10027,
+      "sha256": "3e2adcf7bfcd56979d759555be12dcf349f801889b8afeeb99700b093d97892d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink060/model.xml",
+      "size_bytes": 10767,
+      "sha256": "132c32861d3c30d4e2babe7e6973b0e655256689150fcbaef4ca9842982189c8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/sinks/Sink064/model.xml",
+      "size_bytes": 8978,
+      "sha256": "e5c1594192984b078b29c777f871145f2971617e6f78f6e3d895f697151d0075"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove001/model.xml",
+      "size_bytes": 15871,
+      "sha256": "124f055e5ae2595734b351f0f0913766aac5b3b80fefd39a4923c205f567536d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove002/model.xml",
+      "size_bytes": 21992,
+      "sha256": "92ca799b01774c4133d33747e6cc7283295ec04c859029cea2f098e54cea0a76"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove003/model.xml",
+      "size_bytes": 16121,
+      "sha256": "6fd22003002b8acbc9275d106cae81d9914d58769a3fadb6fa9a35545217a655"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove027/model.xml",
+      "size_bytes": 17809,
+      "sha256": "e4bf45882d15824942974c0f4d89967e7886bc5bedbf53e630b7c4515b6cfb10"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove028/model.xml",
+      "size_bytes": 20129,
+      "sha256": "491ede5aa584d6870c81627f2c72131102015fd5c246643d6f7028ffe5c8383b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove051/model.xml",
+      "size_bytes": 22250,
+      "sha256": "60066405ca71b00269b8b97f3d8888614cbd36cf87bca37a84ac02fa565a9c63"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove054/model.xml",
+      "size_bytes": 22478,
+      "sha256": "96cceed1d2f306e2df8716345013384a45071331b3bec5093518ef30b26f02f8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove055/model.xml",
+      "size_bytes": 19393,
+      "sha256": "ceed1d7e615c144d783a82fcc89cea3d708dee58185d1d5904137faafd0e1aeb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove057/model.xml",
+      "size_bytes": 19926,
+      "sha256": "e888bd9b602d18497e17208049c9070f6deb948daf72718a3546014d1dd20010"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove060/model.xml",
+      "size_bytes": 20801,
+      "sha256": "43824d8b183dd28c069f07984929b3702621eff577fa3b808a92742182f5e4bc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove062/model.xml",
+      "size_bytes": 20421,
+      "sha256": "edd57fd8cd8b69feb05f5bc3fdefe6872f72f0e42277705f34462f43c05f34e4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove063/model.xml",
+      "size_bytes": 23493,
+      "sha256": "2bbfe9bc99ebbcbf523df67d758a202fc7455a7fe1afc1e9b609178f0cd343b3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove068/model.xml",
+      "size_bytes": 16219,
+      "sha256": "f5dcd4faa7575a791fb9d0f1e0e6c069025ea3a6152f82c49582f14dd2408e00"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove069/model.xml",
+      "size_bytes": 16053,
+      "sha256": "7131a74d3a980b89ca9941e925353173866e833073de7dfd869f495b26bb0bc2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove071/model.xml",
+      "size_bytes": 19737,
+      "sha256": "d8fea00c8b24ce9fe564e709b7dd32870a747a38bf9ae45ad58a118a23906771"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove072/model.xml",
+      "size_bytes": 17144,
+      "sha256": "ad0f795af11421e4c8fc1967641e9069f5a5f9e9eb5c852106b10212c454d661"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove073/model.xml",
+      "size_bytes": 17062,
+      "sha256": "3eff1eb51fad700ee8d32b0c4361d5fc8cd6f32db42f1cca956bf35200c04634"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove075/model.xml",
+      "size_bytes": 17079,
+      "sha256": "97fb61ce9e579dc8d5f0a683a51dbdc3cab3f9f0886dd02e612981e212503ba7"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stoves/Stove076/model.xml",
+      "size_bytes": 17212,
+      "sha256": "02fa06fd097a3a0052b19d84d008a0cd483191df80d8389c0b971c2cc05063ff"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop002/model.xml",
+      "size_bytes": 8614,
+      "sha256": "f57eb55085a831952de13bcdf559caf9d483bdc3684917f4da118eb0aaf8fc81"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop016/model.xml",
+      "size_bytes": 10507,
+      "sha256": "903f35ceaf21812339f7c012394249aa9ed08ccd5ddf2fa9838c1c967280a099"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop017/model.xml",
+      "size_bytes": 10711,
+      "sha256": "bb6b71314b1f92a02128f45ecb89e01ab89478ae0fc91991e328c592da1bb27c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop018/model.xml",
+      "size_bytes": 10205,
+      "sha256": "1546e4181695b9140b064ed9990f6538dc7a08b3319e91270bf7368f71d95c55"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop021/model.xml",
+      "size_bytes": 8580,
+      "sha256": "2a730e5d50649e975e1e36ecd20edebe3701bd466b79a2afb8767685cd38b02b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop022/model.xml",
+      "size_bytes": 8163,
+      "sha256": "39217d03ab2feab43e6634950a0c0cbff3f4dd9a5b946541344e7ec2dd201e64"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop023/model.xml",
+      "size_bytes": 8124,
+      "sha256": "f5569f5f8c0ade2bb1e5ffdca8e7e700b1db1caf53bec7cf3f42191cfee29be6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop024/model.xml",
+      "size_bytes": 9582,
+      "sha256": "0e5c2ba0ee8fad6f743ca6223449f351320d8158fcef595ba84de3cd441fe956"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop025/model.xml",
+      "size_bytes": 13571,
+      "sha256": "43286f9961b95173cb92c1e8b815ae65f6d2a379a16c7fad04daa50f0c8bbb22"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop026/model.xml",
+      "size_bytes": 10231,
+      "sha256": "d35dbde1b6f0ab1bac98fdb0aa4d4fa969eb0755488031d789aadf26686751ac"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop056/model.xml",
+      "size_bytes": 9337,
+      "sha256": "a575b485c614cfb272645ebe8d8090e0af860826dcb2b21472ec8bdc933a4cd0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/stovetops/Stovetop057/model.xml",
+      "size_bytes": 8296,
+      "sha256": "ae537a9c6b5658da16272ca975effdd93940f778168755f0c217b652558b5d41"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven009/model.xml",
+      "size_bytes": 15230,
+      "sha256": "231f8e17813ca2d2d33630659a348d207efaff33fa003c7fb6e19fb9eff4d011"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven014/model.xml",
+      "size_bytes": 11048,
+      "sha256": "49d18932fd35f3902540c360d68f1ce21b2304de8bd16d19b5d63077053acb94"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven015/model.xml",
+      "size_bytes": 10837,
+      "sha256": "8351278c6692883f6e48a7936be5126e1023a15b61299e7e3bf46b9e51850e17"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven019/model.xml",
+      "size_bytes": 12531,
+      "sha256": "adcd6a0c90e499a805bcc15496fa94dcb1f7514746428d15148376f07ba9311c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven020/model.xml",
+      "size_bytes": 13188,
+      "sha256": "07937c886d8918474d5dbdd3788da8e1087735792ec0d921a980ce38ae5fd869"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven024/model.xml",
+      "size_bytes": 14925,
+      "sha256": "483f8579a96c56879d80f0c61423c260cdaccf5484aa80b0bd1279c37f58bd7d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven025/model.xml",
+      "size_bytes": 11750,
+      "sha256": "3297f0b3596ee7666fbd4667cf58d1311be2d8c9954bd533d6b47d8c6511315d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven026/model.xml",
+      "size_bytes": 9550,
+      "sha256": "07d67d6a68e8dad9d709451414d648c2fe04f3af343109de1940556b2c5db0e7"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven027/model.xml",
+      "size_bytes": 8093,
+      "sha256": "59cae4a4018eb576ad66a8e50f8545439ac3d8fda125dcb49dc0e7c0e38c8adc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven030/model.xml",
+      "size_bytes": 13771,
+      "sha256": "436a0dd77e67e9f3a424c379ec4536b74408e47419e65087125d7a17be21a61b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven031/model.xml",
+      "size_bytes": 12258,
+      "sha256": "ef7110041052f417b2b7329d2a0fa1eb6b000a5d61659ee525b069c2b1f03141"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven032/model.xml",
+      "size_bytes": 12196,
+      "sha256": "2b67e2733073ae0993cd13f48790650377a9c0dfe51eb33775c6057cebfa66f3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven033/model.xml",
+      "size_bytes": 10727,
+      "sha256": "7edab95e80e9977c560151d442518ebfd1853674b2e79a46f3e006058bb1cbb6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven034/model.xml",
+      "size_bytes": 9901,
+      "sha256": "2c07d01d7332a8589d81b23ab1c2f0cfd687a605d5d7752624a5850f2901b38b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven035/model.xml",
+      "size_bytes": 12544,
+      "sha256": "063431d2245c71c61f75ee10ea66229725db86d4a8a35d7f2a12cef6f9809390"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven036/model.xml",
+      "size_bytes": 11158,
+      "sha256": "7f19997b92c8c76b09b47aa8e88b7ae2c6f11fdd32109ce544955b1aa10976bf"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven038/model.xml",
+      "size_bytes": 16519,
+      "sha256": "ddd7dc85e34ed2ba6e7d78d711abe1fd37c41c6b0cb37777e644b4c6f36f77a8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven039/model.xml",
+      "size_bytes": 9351,
+      "sha256": "ec7151c27a1a374287aa98fc0e5b6d06c7ad90a8a373305e3dfc9c3a26812c46"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven042/model.xml",
+      "size_bytes": 11070,
+      "sha256": "0b9692d7c31cb1693adc5ed412233429fd9f5a8b1065d9d507a0cca38663f07f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven046/model.xml",
+      "size_bytes": 11988,
+      "sha256": "bb51826bf08522436cc292aac05c12149cc1547d77bc7ddac58d8c18bf73a436"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven049/model.xml",
+      "size_bytes": 11522,
+      "sha256": "545953805fa3edd510c55351fa5f1d5c673778913ab039ea21f75fb7a7ae37a3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven051/model.xml",
+      "size_bytes": 11740,
+      "sha256": "fa3e1511842b86d7b6e89d85edbc5b5a917fa1260cfef7a189c3a9527063e482"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven052/model.xml",
+      "size_bytes": 20331,
+      "sha256": "be9d6f087b0989f18e0c8b4215a377f6ed7e63c40e2624dbc9d9c090e1e7300b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven054/model.xml",
+      "size_bytes": 12480,
+      "sha256": "afd02f7cb0dfa134c4c27464b993648c6a369f53b930b38f0d244e0137040c25"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven055/model.xml",
+      "size_bytes": 15272,
+      "sha256": "674e690f78ade7788a2b89bca516fdcaf7c8c99b08d5c00330ca75cf29044464"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven056/model.xml",
+      "size_bytes": 11138,
+      "sha256": "a83af7a55ae0f67e1cf55383f648bdfd3c9706af37fd2ef38448c5e1ee9207d9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven057/model.xml",
+      "size_bytes": 11644,
+      "sha256": "85b9a65876cae142e1813098042cf14d566052856656522a78bdb1a7fa7490a3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven059/model.xml",
+      "size_bytes": 12302,
+      "sha256": "ff82b36bed091f7fb6703b9b244046bdc85a78d84595e78f66a26347fa3b5430"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven060/model.xml",
+      "size_bytes": 12698,
+      "sha256": "267e2f98f47ca1d182e023be5cced0737dc8e60d5680d782ce5a09575068c734"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven061/model.xml",
+      "size_bytes": 17119,
+      "sha256": "31f8fb0636cecf36b7390f79b6ab6770bb59163da5fb3c72472d042088901ce0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven062/model.xml",
+      "size_bytes": 9810,
+      "sha256": "2cc0beecda82a57e96ad93495de71b2bab21cab531740fe989e729e75f8f3a15"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven063/model.xml",
+      "size_bytes": 12929,
+      "sha256": "19d89aa5d7aa1914c8247424abe1a77d52366429fecebbb70cea1760b5c5270a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster001/model.xml",
+      "size_bytes": 7778,
+      "sha256": "35a4010d168f2eaa1fe6462ed307f8e596f0efdb213ef20cb7cb77f2ba9ec5dd"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster003/model.xml",
+      "size_bytes": 9389,
+      "sha256": "1250c251b992fdbcf346f8e66f0fe6db8d2e21bb0ef72104efbbab0db1b52c5b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster004/model.xml",
+      "size_bytes": 28473,
+      "sha256": "33afe762d1fc9d33d59b7ff992b93c9dc929c3ab7a916e0fc91057899743566e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster006/model.xml",
+      "size_bytes": 13028,
+      "sha256": "fb52c4fd83f34887af0a63bd75fdc22eeb3dd2ef8e7d8489b11d1bb18649aad0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster009/model.xml",
+      "size_bytes": 8375,
+      "sha256": "bbb63606bfa850d143b91d7800c2b82eee226d7c106c462a6bc148282c2a5d57"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster010/model.xml",
+      "size_bytes": 7903,
+      "sha256": "884e4dcc3bbabbe8dc9bb5f89a206a87804bc8fc20d2e1c3587f12ac681f0a6f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster012/model.xml",
+      "size_bytes": 14198,
+      "sha256": "53573080359c18a2f7536829c71200217b33b3c8fb804fc04fa819b087933204"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster013/model.xml",
+      "size_bytes": 13020,
+      "sha256": "e6389901e2ea31cb03160f7cf0d579bbe9a5335b5eeafd1db0113155abff210e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster014/model.xml",
+      "size_bytes": 9331,
+      "sha256": "2623757b4309ec402e3ba4457ff148aaf5867c9524ccd764b861f0b9e0638289"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster016/model.xml",
+      "size_bytes": 17744,
+      "sha256": "bec54ffd283738bec5378d4e9f4799af0b24f0f3e5dcc9a0647a924684a1ea28"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster017/model.xml",
+      "size_bytes": 13241,
+      "sha256": "aa6d6543793105f205109b56b4094bc68fe1c5d187ed3cda283217cf9d1510e6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster018/model.xml",
+      "size_bytes": 14760,
+      "sha256": "2695e705bf79b63657d7670d8941d9560a27add62911f47756f0a482d73c0224"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster019/model.xml",
+      "size_bytes": 6553,
+      "sha256": "25f4c521329b90b83c8ae646f808e4da97fd178cc1899708f5dacb877fc46ed2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster026/model.xml",
+      "size_bytes": 21249,
+      "sha256": "07b75c5775cc90c3496a3c0612772c7ef97bb4438f3aaf1d5b2a908572afba86"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster028/model.xml",
+      "size_bytes": 13577,
+      "sha256": "af6beab888337560b2d70a4abb3d882eeed8f8d3e46beb2bfd8fb870d1a66791"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster029/model.xml",
+      "size_bytes": 9674,
+      "sha256": "3e1e41b9df7e06d3a74862a54566822eb1808fad563167f7f652e2086eafceda"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster031/model.xml",
+      "size_bytes": 9510,
+      "sha256": "afadfca49d750f1bd7ad2d3767049998f5e1112b4d30b40640586e4f12407979"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster032/model.xml",
+      "size_bytes": 15957,
+      "sha256": "465cbf4da46d2c4846e53bacb1dcb3ab271430861b5bc8a115e2faa1c619d8a8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster033/model.xml",
+      "size_bytes": 7308,
+      "sha256": "e8890c8121a49d18f0c8ff28712d94c993cb64f6c7693ab79b1856d3e41cb2dc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster036/model.xml",
+      "size_bytes": 12639,
+      "sha256": "175157b86855ec50f5f1ce0e8fbaf850424db4fc082d9431f0c38a7e1fce8aab"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster037/model.xml",
+      "size_bytes": 14216,
+      "sha256": "2b2d1c844a643d00ecd25357eb674d29cc66d8b3cb54e84bc5cb8eeb89d4ea06"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster039/model.xml",
+      "size_bytes": 11545,
+      "sha256": "fa03ebc5bb4aef28d4e2688fcd9a87d1ecd4086cfc17c07455cf6f84a6155f11"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster044/model.xml",
+      "size_bytes": 10306,
+      "sha256": "c8cce5dffbe53eb2ae4ac74d8ec7283d238f96b3a0159ffce66d8f3f1ed6fbfc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster047/model.xml",
+      "size_bytes": 7856,
+      "sha256": "3f11050f722fccae21f2efa58f9774fa0dca95c1ee67f3345a98f69959efdcb6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster048/model.xml",
+      "size_bytes": 8337,
+      "sha256": "244884a74993f3c3b8e241e509901f78dd97782a998c14acae7c8cfc4a326adf"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster055/model.xml",
+      "size_bytes": 9297,
+      "sha256": "b7f6462fdfd8fc069b03b99f8eeefd50d9fe00daa038c2e6b01a332fb3d0dc4e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster056/model.xml",
+      "size_bytes": 13254,
+      "sha256": "1e7a3e5aa001891449f84f3b284e68455c1d8f8993d3f737fc42000e166b7cd9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster057/model.xml",
+      "size_bytes": 16224,
+      "sha256": "3db8517af2497aff557a01540f36d02251be4ede82237a0d1833e1f6a0e43115"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster059/model.xml",
+      "size_bytes": 16803,
+      "sha256": "2b82322008c38280d62e7b9346929732f84f197fcbef1ff59b7f5f9492ef0e55"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster060/model.xml",
+      "size_bytes": 16639,
+      "sha256": "83ee5ec8f0725d9916c6294dc610bfcd318aff0ad99210c4c640964d8bd8ec33"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster061/model.xml",
+      "size_bytes": 15061,
+      "sha256": "a965ad40678e66eac366a42e48805c25901115ee2ace601c821039fd340165c2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/toasters/Toaster062/model.xml",
+      "size_bytes": 32110,
+      "sha256": "d23bddef33e772fadc87e831bbb15741d65494701d4f91ca871f1cc1a10fba36"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window001/model.xml",
+      "size_bytes": 1936,
+      "sha256": "e6e0cbdf7ac58e4acf22753ca13605db72c7c80a1eba73d77bb274c58f470ffb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window026/model.xml",
+      "size_bytes": 1899,
+      "sha256": "37fca41e3577e6b73c02925fa702b74db2dd2ad5faf1c042dc4b3d9c63d8d22b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window028/model.xml",
+      "size_bytes": 1885,
+      "sha256": "63cfe6cab907503ad349715badba1753880afa2fb4336617590a3540ea2c0b18"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window031/model.xml",
+      "size_bytes": 1970,
+      "sha256": "b79f24c706e8b915b36a7a8370545d83c8b534f4e0d749aee4c5f5cbc3fbde75"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window032/model.xml",
+      "size_bytes": 1937,
+      "sha256": "f55cf827988808f6d73e037736556692ea7779bed2105578e317bcd85115ebad"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window040/model.xml",
+      "size_bytes": 1972,
+      "sha256": "b5d33b6707dacb55f720c274af289f02189c0198a79e1599182e17ac696ed948"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window042/model.xml",
+      "size_bytes": 2001,
+      "sha256": "dd9b5743226404ea8340c515118f5fe63a88e460af7f1afd4332d99da1a4e6c0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window046/model.xml",
+      "size_bytes": 1937,
+      "sha256": "2e6b4a770625db1d4e7cf174de0b8d54624d354110a2ac6e7d393d49d0168d1e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window047/model.xml",
+      "size_bytes": 1974,
+      "sha256": "fcbe3624fca00638b001cd3d1a3f6a3454e65b8c54f7b3cb733cf6ef46f07529"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window049/model.xml",
+      "size_bytes": 1936,
+      "sha256": "7b0313cd2a1dfca6590c89d23b27347663a43cea1ab9abe8750c3a633d7575ca"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window050/model.xml",
+      "size_bytes": 1931,
+      "sha256": "a5328152cb48ab03d8b882df1b13e51d404054b6fe04d1a9f6c21115945c678b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window051/model.xml",
+      "size_bytes": 1959,
+      "sha256": "e5e7944300e55acff5b3ba319cc3eb6bb1c30d5cd5945b4c7c3d4048324b539e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window052/model.xml",
+      "size_bytes": 2009,
+      "sha256": "792cb201670c9fffb2b30fadb044aebf43f4a83aa9c2d79e842a1d4f6ac1cba2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window054/model.xml",
+      "size_bytes": 1914,
+      "sha256": "bfe30182cbc8e7f57b319f4322dc394ac93c5878a2b039d79878a2ff521a1dfb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window056/model.xml",
+      "size_bytes": 1983,
+      "sha256": "5c1437c8183be5e83f75d175bd4b4d0d1a5ebb507c8a9a6d970667e12bf1e791"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window058/model.xml",
+      "size_bytes": 1981,
+      "sha256": "46fa9fdb4178b0eb2a770b08378a1d636c327e89d477bb199059d06ea54dc0c5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window059/model.xml",
+      "size_bytes": 2006,
+      "sha256": "c19afffddb848bfd494e8d2e1fa7be5fa483dff5a5957ff5ba374de8a09a98ad"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window063/model.xml",
+      "size_bytes": 1974,
+      "sha256": "02f88a8667929458c2c36b9de9e02aa9a95a820ed288cdc8b6ef06d38d6882c8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window064/model.xml",
+      "size_bytes": 1938,
+      "sha256": "81f3d49c07a2c46f840e22d00343cc556fc2acffd1a01d2a571c85aaf1e0cede"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window065/model.xml",
+      "size_bytes": 1884,
+      "sha256": "e1c1d82db2b7d48b989267b60365b8a9d50b96cb38ded2220cfcae4f2340945d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window066/model.xml",
+      "size_bytes": 1884,
+      "sha256": "c797fc0d6c9ab90743d763b79819199cdb97b5f9853b08da342ae86137aaf7c5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window067/model.xml",
+      "size_bytes": 1954,
+      "sha256": "7c6d93071e0bb84b5543c881f855783a95b0a1ffe1e55f9d6a0cdf25041eb8fb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window068/model.xml",
+      "size_bytes": 1937,
+      "sha256": "0709ce5dbfcceaf4974e6e83280ef08e8dac017e42553a92576dac7965136f02"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/fixtures/windows/Window069/model.xml",
+      "size_bytes": 1883,
+      "sha256": "7f4006b1bf6afc1f42309fb3a0b57409f37fed3595cf7e700ecb9e982c2cf425"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock002/model.xml",
+      "size_bytes": 3728,
+      "sha256": "33270f6c9370ce8d0ae672faa794cd47b2d3630b1102943f135c32760a5f2881"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock003/model.xml",
+      "size_bytes": 4644,
+      "sha256": "5c5b4a9886323cddf3669721a2ef514e9a27ce6ac081ba8cd0041476b7a8f198"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock006/model.xml",
+      "size_bytes": 4672,
+      "sha256": "bd733015f892e6ead2e1b118e7cbbb2b24000fe30a5f803006bcec9b78ec2c93"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock009/model.xml",
+      "size_bytes": 4856,
+      "sha256": "459282d1b07b92022e0db971ef858b3df1e225ae2ea5c3d121ad2cb3fa708438"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock011/model.xml",
+      "size_bytes": 3564,
+      "sha256": "572af26daa151938ff3c71c5fe9124fc01896b237eac8cd131766e9c0f94a532"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock012/model.xml",
+      "size_bytes": 4827,
+      "sha256": "fbc94c75383bfbe1ef0dc7de3d2e76e1b0a5b8e936f9eb8befff510f08e7c639"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock014/model.xml",
+      "size_bytes": 4819,
+      "sha256": "e6c29895796590685c53a2402a861f36674521f155425c713aa30d90faf6726a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock015/model.xml",
+      "size_bytes": 4140,
+      "sha256": "e5e08a9748230e607b588a547114473d5c2a5675bf0dbb607d33783ce69e1290"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock016/model.xml",
+      "size_bytes": 3217,
+      "sha256": "a578ea51d83b208e4860a2bc933e91b171258c8144aa7651fca4a0deeafd6b8a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock017/model.xml",
+      "size_bytes": 4655,
+      "sha256": "c90f2ae4a950b6c496e2f8de30df913db7988df7f5631749301ca73e04861a74"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock018/model.xml",
+      "size_bytes": 3739,
+      "sha256": "c0a56ccfba9ba3c1af7cfcacad3a03798433958d5311caa366da94befe11caee"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock019/model.xml",
+      "size_bytes": 3201,
+      "sha256": "141be0947309636c016489c38f0c20fa053da4aa07947efee297eded3f0f6a7b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock020/model.xml",
+      "size_bytes": 4266,
+      "sha256": "9e4576bf37c152e0fddf011a284a12c81d13a61f3d77b43b0e7e14b0135a5d25"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock021/model.xml",
+      "size_bytes": 3948,
+      "sha256": "5e68496788d55ec0dd1887e828942637fa61902de52b9315b17f62c6e89df0f4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock022/model.xml",
+      "size_bytes": 3756,
+      "sha256": "06c9dcc2076c08074c6f50c356d504c0fe222b1c68982f5a664fe3268874c578"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock023/model.xml",
+      "size_bytes": 4270,
+      "sha256": "d4c2d3560c991b7cf714e5934de88da68c6300d1897ca9b7bc457955813c9097"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/knife_block/KnifeBlock024/model.xml",
+      "size_bytes": 3385,
+      "sha256": "3e40e680e00559980618c41dc3460544fe1ba35506d6937cba4c34b70f4c21f2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paper_towel_holder/PaperTowelHolder002/model.xml",
+      "size_bytes": 3731,
+      "sha256": "8488c169d280d5e182cfb7c190132734703f017dda62b9f66420399f0823cab9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paper_towel_holder/PaperTowelHolder003/model.xml",
+      "size_bytes": 5596,
+      "sha256": "ebbf0a38aea6a113e99cbca9a59d35785504ca9494e2c18bc1df3f243a414c93"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paper_towel_holder/PaperTowelHolder004/model.xml",
+      "size_bytes": 5159,
+      "sha256": "8ce841b47be7d12a65644483aa48b033f05e6abbb40352a5c52b9f916b2da363"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paper_towel_holder/PaperTowelHolder005/model.xml",
+      "size_bytes": 2990,
+      "sha256": "d546d00e2f22401ff327ba541c6e4df3b6fbcc42de569c3e2a294fcc3880fe35"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paper_towel_holder/PaperTowelHolder008/model.xml",
+      "size_bytes": 2768,
+      "sha256": "a02571bb0999cfe880f1739fcdf1c337f1b5344c78c7df3addf2e38ccb6f188a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paper_towel_holder/PaperTowelHolder009/model.xml",
+      "size_bytes": 2175,
+      "sha256": "97add1f43a98294f74506bbc29ab7404d688fc8e5554af502423ab13f4a6b53a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paper_towel_holder/PaperTowelHolder010/model.xml",
+      "size_bytes": 5145,
+      "sha256": "408e0879ca44c3c739b2c2403703e6ab866e0e5bd4784c6153fe2a0a7a4d0f02"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/paper_towel_holder/PaperTowelHolder011/model.xml",
+      "size_bytes": 5138,
+      "sha256": "9a763842a404dd7bfa6e33078e4b4cf0d1a52b70a397a4638326f246c8a02541"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant003/model.xml",
+      "size_bytes": 4088,
+      "sha256": "aab6740762312e588d772b42ed493e4b4d3657a4a8c81a09d0c31ca4fd674226"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant004/model.xml",
+      "size_bytes": 4128,
+      "sha256": "7551842476f1a70967ece6cdec09305ee5d03e4487699258abb0fb794873206f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant005/model.xml",
+      "size_bytes": 4122,
+      "sha256": "a80deb12d5cdf72184b75ec75f13295cc5c7965fab336db32bc26411ae6b4d5c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant007/model.xml",
+      "size_bytes": 4123,
+      "sha256": "03e971d71c3075377d6934baeeafed2894a01cba3991f4e2ac41c1349ac9189a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant010/model.xml",
+      "size_bytes": 4159,
+      "sha256": "5e69b6c93d60a73c5d079d011bf753f0e1486fbd27702465da8fc1816f8cc4bf"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant011/model.xml",
+      "size_bytes": 4127,
+      "sha256": "a0e8516a5da8f3ba2f4ebf95c5582237725fff38e986fed20ba513b3ddc2408d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant012/model.xml",
+      "size_bytes": 4137,
+      "sha256": "9beddf555e9cc988a22152c12018b76cdde183df1a5804811f98060485b48a3a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant013/model.xml",
+      "size_bytes": 4099,
+      "sha256": "463123eb0bc3b5873537901f8dac4f8b5ea943d80164fe75bd7ee5655f575047"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant015/model.xml",
+      "size_bytes": 4112,
+      "sha256": "62aed78e9562d18b0e7434b74216ee1118a8282673b72c5c7261e2d3f0f4a547"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant016/model.xml",
+      "size_bytes": 4119,
+      "sha256": "05939fba60e10e08ede12932d791c6ebfdb4e8ed359174775458961e8721c455"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant017/model.xml",
+      "size_bytes": 4120,
+      "sha256": "18f66c0b87a7488228f7a07b92b3582664485649eecf7d887051f0182be0fb87"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant018/model.xml",
+      "size_bytes": 4113,
+      "sha256": "6fa340e8c9ba6731f9f26ca6e9766490e9dc428fe4593e31d5c5d10b00a3d3b5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant019/model.xml",
+      "size_bytes": 4127,
+      "sha256": "23b4731732acd315ba0e24216dc32faf5e56aaa95d10f0d9bcf8ff41ab50bc19"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant020/model.xml",
+      "size_bytes": 3370,
+      "sha256": "de5efa1bc912dd254f73dc55d31d3c66f25b04bd8e04530bf5dc71105941ccf9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant021/model.xml",
+      "size_bytes": 4629,
+      "sha256": "a067c712885685e9f330ba2450e5611c7486861ddbe63edd89bda999b7af333d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant022/model.xml",
+      "size_bytes": 4109,
+      "sha256": "956606c6df7723a2e63567ba38141f0e9c48ca130cdc9d57577f3c8bd4f2679f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant024/model.xml",
+      "size_bytes": 4137,
+      "sha256": "a33b4ca1dc916c9b4c55459c829f0709f25d0860efd64c6a6e537b02380fc6f5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/plant/Plant025/model.xml",
+      "size_bytes": 4114,
+      "sha256": "e3c21f6a589abc7f34c147cf3945d09dad2c5e874617b770980adc7d160a8f1c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool004/model.xml",
+      "size_bytes": 4170,
+      "sha256": "90290840b4082fd7ff390eec26209ccb70713373a1af7aadea32cf34cfde48cf"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool010/model.xml",
+      "size_bytes": 3098,
+      "sha256": "ab48aa9855ffdc08128ca244f9eda89385081498b7adf390843dd6adbdeeb6ed"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool011/model.xml",
+      "size_bytes": 3659,
+      "sha256": "aaa822fa7548ae3044bf962788293c041a4235b5a67dd75083be699c227a8015"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool012/model.xml",
+      "size_bytes": 4127,
+      "sha256": "435893629e40a8acc512e17ad0c5bf2f1207bea93671ee32c029d1d1efd9786f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool015/model.xml",
+      "size_bytes": 4614,
+      "sha256": "e9adc91b0794b476dcdb7b33374740fe9bbd74afaded23bf3e0b28f0a494a685"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool016/model.xml",
+      "size_bytes": 4615,
+      "sha256": "796968860a675ed42a7c0b695d3ef443838f444e3a3f243cb3f9b8aa296e9b79"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool017/model.xml",
+      "size_bytes": 4151,
+      "sha256": "41ec82f0629df767ebc2680747b180f5677ae5519169cce0a83a76ee7e525a21"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool018/model.xml",
+      "size_bytes": 4605,
+      "sha256": "0e094e41bc93adb43e5ab08dc6a8bf017c1302f2b007ea257a5b8efa76b4b2df"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool019/model.xml",
+      "size_bytes": 3413,
+      "sha256": "5ab7e9c144e6d4288e5a3372a18786210cc69ee129edb38a099386044e5d243a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool020/model.xml",
+      "size_bytes": 3918,
+      "sha256": "09bc219f729d00b09ece078b6659128947a2edce4f9d0f2ed4d7c17633f418f0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool021/model.xml",
+      "size_bytes": 4625,
+      "sha256": "3fc8ed87f0a9d16f6d2d1553aa01f6e22a7313b4ec82b78d60f14e09dbf01e4a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool022/model.xml",
+      "size_bytes": 3265,
+      "sha256": "f667e564df1b5e31be2b175a5c2e25fbe13f2a9dab4fcf4ec3d752473e4d1fc8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool023/model.xml",
+      "size_bytes": 4443,
+      "sha256": "386b16f81c798922c6a0b38bd94f39bf192d450b3360b5820701d9f030ab11f6"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool024/model.xml",
+      "size_bytes": 3610,
+      "sha256": "f88cab0be0a66862a4d8eb1875ffb9e13b7b4291b5a6d4622b4a85de564d2284"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/stool/Stool025/model.xml",
+      "size_bytes": 3441,
+      "sha256": "17bfcbe23cf6c181787d0e25a3c4630f1763e0b3469baff46cf25fad77458852"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout011.yaml",
+      "size_bytes": 12160,
+      "sha256": "0fa69779ac131c92a4d17691949fb5d1864170e0901ad48b41f7f611694c5ba0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout012.yaml",
+      "size_bytes": 15541,
+      "sha256": "002afe07aef713d48d1bd1a8c0b2c8abf906666baae2ef39e4a4be100fcc7a01"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout013.yaml",
+      "size_bytes": 13087,
+      "sha256": "5ec2ca0a382ca322e3667b6d23fe5ae46f9a4a2f9dea9c7164af867022462575"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout015.yaml",
+      "size_bytes": 14488,
+      "sha256": "65466cd4225e5becad98330eee98de0e79aede6e27bc0b37a9c3f51c82988d67"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout016.yaml",
+      "size_bytes": 13249,
+      "sha256": "c8677a18101dacd314203532a2125439f72253882e15c2a5618147dfe909b148"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout017.yaml",
+      "size_bytes": 14431,
+      "sha256": "497639ae1bf4a4aa91b3a4ccc45644f36749748e0196de2f67d89beeda68550b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout018.yaml",
+      "size_bytes": 14129,
+      "sha256": "9dc4554c79766f8613c642b9ba3da553a0d19948f25829008cc32fc097eb5db4"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout019.yaml",
+      "size_bytes": 12127,
+      "sha256": "164c5528a20143b9874b66624760db084c8cda2d8549f19e4b127bb16e5d2c9b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout020.yaml",
+      "size_bytes": 17161,
+      "sha256": "86419b2ad3db01a5c62a0324f8ab02b602fe43c5111cac9edb3fa7b8a60a0109"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout021.yaml",
+      "size_bytes": 12909,
+      "sha256": "3c4068e235072c55103a06f0db22c66dceb884895f8a79f4613b4319db8a387b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout022.yaml",
+      "size_bytes": 16064,
+      "sha256": "967112de40ff815182550a155e5a83dca5bfe4b41a18c04a82a45e692309418a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout023.yaml",
+      "size_bytes": 14274,
+      "sha256": "9bcb60f497bfe6bc170ce56a863918c09a4d5d03fd3503f1f6b482acb60dfe39"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout024.yaml",
+      "size_bytes": 14615,
+      "sha256": "c12803267fd130539c1e1ab105c0a29ea1c8db398db659474f6295cbd728ab4e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout025.yaml",
+      "size_bytes": 20408,
+      "sha256": "89e2af90532589bcc93fb02727d9b13e600ffd43baa4c50d6bd77827057ca37b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout026.yaml",
+      "size_bytes": 13750,
+      "sha256": "e63a3f6ba3b668e9b5cba10a2f86a7ddbb2f813b7af81c3a3d6ec3aca5f67152"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout027.yaml",
+      "size_bytes": 13952,
+      "sha256": "fa728e4ca51dfae76f88c3fea6abd01892dfebc425974e36b5836b567f5c8eb9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout028.yaml",
+      "size_bytes": 13406,
+      "sha256": "0454391c8d39a31122c46b6e68516365b9d0d69a380cafc69361023d7836f1ef"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout029.yaml",
+      "size_bytes": 14752,
+      "sha256": "a5b5746bb41f0dfbf47c605cdcd1ea6729c22b8401369828272047cad2e2846f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout031.yaml",
+      "size_bytes": 11991,
+      "sha256": "e07ccb03bfc80619f17c5604085bbcc8c2489105a41c6670bb5434c89b94f186"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout032.yaml",
+      "size_bytes": 11450,
+      "sha256": "117c0656ff42e003fc0a0d5689a80e1cc433736a674be01c1a5a4b385f850c70"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout033.yaml",
+      "size_bytes": 12095,
+      "sha256": "57a9b5e3ea3f1dce9befd657bf8e73ea64f1c66cc3ad813f302aff8c0c4eca5c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout034.yaml",
+      "size_bytes": 9528,
+      "sha256": "7a6715d1af3dfe1b5790cf4d832d3c461ea862db66d34d704c5c91a565047ec1"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout035.yaml",
+      "size_bytes": 14426,
+      "sha256": "490559c295a2d440bb4b33a41b01ad4b5b9d6b1122edf673faeb5c761c5c684f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout036.yaml",
+      "size_bytes": 10683,
+      "sha256": "2a238361bfdf8a4d3994441c7e19814f7ee33d428142b528257dac2225348cbc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout038.yaml",
+      "size_bytes": 11969,
+      "sha256": "0d1b71c77d13c0041e1cd01a96a19cefeedb406cb277ccccd24c588be8a9fe8f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout039.yaml",
+      "size_bytes": 18138,
+      "sha256": "df67def03ba0e443945d29a75a8c4cacb82db0d75da3c138f603fecb93f81433"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout040.yaml",
+      "size_bytes": 9694,
+      "sha256": "c297cd430d8673891e6ff773ecc551dc0f5b12c32ba2747862686c1db65fa14d"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout041.yaml",
+      "size_bytes": 11578,
+      "sha256": "faee14c6dcb195240c3b77542e29a7f4632182f5cae6efb54901834c955c8ba3"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout042.yaml",
+      "size_bytes": 12971,
+      "sha256": "831a573a3fed7655b2ba5607c44a70f4ffd1b954d50c6a8c05bedbe5f76bc283"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout043.yaml",
+      "size_bytes": 14775,
+      "sha256": "815d553cb3f44db3a7173be555f59cc274d1b53e231a7eab8df4e5329566d84f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout044.yaml",
+      "size_bytes": 12119,
+      "sha256": "47fb376f4ada6199effed77d84bb5c56703dccf623a01486dc3c17828b81b07b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout045.yaml",
+      "size_bytes": 12604,
+      "sha256": "479b7f7394ef7559b84cbcb1f9b79da4f21eeb4d7e61a2d8ee5cdd4c0f2e1376"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout046.yaml",
+      "size_bytes": 14126,
+      "sha256": "75c47ad573e9f21b93ece7195639fc7d701f283c1de9f38041c02fbeb7b1bdc8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout047.yaml",
+      "size_bytes": 13326,
+      "sha256": "52ccc96938ab302e76e27fad20ec30f1b1ac4014b2b3f5229de268648e6b084f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout048.yaml",
+      "size_bytes": 13127,
+      "sha256": "91ffbdbc0d61ede20f366a884427c56c5c4b118338a4394c47c5443610a4c41c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout050.yaml",
+      "size_bytes": 13363,
+      "sha256": "09115fe46ba24dc7272fc5a89e22409761c1c6d2675f4891728fb1b2bd3dfda2"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout051.yaml",
+      "size_bytes": 13314,
+      "sha256": "6d29df146ce6642be02929baf36f6dcf0b03f0da446d5dea86dec3dd4e69d4d8"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout052.yaml",
+      "size_bytes": 10007,
+      "sha256": "5b2d7cad2518845aa1ea9b16f1d5fc1920fd4944c1f52d4910027f565900ab5c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout054.yaml",
+      "size_bytes": 12423,
+      "sha256": "688a22066f37f646114956aa8079edadf3c958d3b124d385beaa01457ab22e04"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout055.yaml",
+      "size_bytes": 10517,
+      "sha256": "1fdcd657f87cf0be0c081e043e111e57f5983d6d00a667684cef8bacabcf6e0f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout057.yaml",
+      "size_bytes": 12860,
+      "sha256": "03e8c7b87fa0ea031f40541d2628217f140edb70e10296fd6a7bdbf5a37f58fd"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout058.yaml",
+      "size_bytes": 11613,
+      "sha256": "d1829231bee8301a565e9f3e6dc3b0a84a0417c12100d1e2eec6ac76516eb6b0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout059.yaml",
+      "size_bytes": 12156,
+      "sha256": "5369743c935e35f9856274b99fe8e8a7971036e8a55d14656140b46ee05a76a5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_layouts/train/layout060.yaml",
+      "size_bytes": 12668,
+      "sha256": "2247e4f67a1e04646b02c94b296384e9c034575b055f556c9a1b14a7b6e1fec0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style012.yaml",
+      "size_bytes": 893,
+      "sha256": "7ac813b831be0647c8b0063417de9f56014043c99c2752a51327934d63c108de"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style013.yaml",
+      "size_bytes": 893,
+      "sha256": "17ce98536e2d51fac6e93b4ad06c2693a62f5fefe4dc99976b7fe09b936fa5f5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style015.yaml",
+      "size_bytes": 893,
+      "sha256": "4487ddb831caa131ee40b60d19a4eddc2d688511c2653faf59004961c59770a9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style016.yaml",
+      "size_bytes": 893,
+      "sha256": "d6948381e79571fb8683886e1a0e8772934794134278ca970b20c9627d170f46"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style017.yaml",
+      "size_bytes": 893,
+      "sha256": "b2f4bf11b93d38bf6402cba80e7bf624730a4ff3dd4c552e2a5424871a72cbfa"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style018.yaml",
+      "size_bytes": 893,
+      "sha256": "c0e6e1ee771551ba3460e12007ba62634e88a42cb74143617a16280c446c30ab"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style019.yaml",
+      "size_bytes": 893,
+      "sha256": "1375debe694cda23108a2a32c59bc49bdbb7bcdf609b7bcbf0c93427c8a16e14"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style020.yaml",
+      "size_bytes": 893,
+      "sha256": "6190304c276225f513c89da047b832e19c65179625ee5f0261dc610cb2b5f323"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style021.yaml",
+      "size_bytes": 893,
+      "sha256": "c71a0c99ab7e7a95f6d6116ec5563afd6418e029bfd3f945b0eeb524eb850086"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style022.yaml",
+      "size_bytes": 893,
+      "sha256": "7d538c74c2927b86d39b5b8f2bc46bf38749b126f1ed1b9bf0e683c34079bf21"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style023.yaml",
+      "size_bytes": 893,
+      "sha256": "d71648061d3f8cd99601574c60529e36d0e069e40db98a46ef6a435bfcbf4108"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style024.yaml",
+      "size_bytes": 893,
+      "sha256": "531922e12674880e332f7b2706fa9ff67a0f885c414d139211f17cbbbbf3f3f7"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style025.yaml",
+      "size_bytes": 893,
+      "sha256": "441c61f7baa731e72334bdfb169afb273b89980fbd8b109d31f79dae32600160"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style026.yaml",
+      "size_bytes": 893,
+      "sha256": "dbb67465ed3957b5691620e2fa80989cd7ab49ae0ca4466994c0ae34bad92564"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style027.yaml",
+      "size_bytes": 893,
+      "sha256": "f51bd5a22d3470e3f197ac39fd8dada39e71e2647b6a89dfc8cfb435100c4cd5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style028.yaml",
+      "size_bytes": 893,
+      "sha256": "c319701848d0b0f8f74f80157ffeacbb9cb19a7e77b17ab03ce65b21a7298855"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style029.yaml",
+      "size_bytes": 893,
+      "sha256": "bf862ec65b39a10ea7e3d80fbbd0219233830e666f4d7897677f95dde808241e"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style030.yaml",
+      "size_bytes": 893,
+      "sha256": "7fb4ce0fc14873c61ad9e86d60a919090011eac1fcae4aefec11bf0168dff0f1"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style032.yaml",
+      "size_bytes": 893,
+      "sha256": "13da193749bb03134aa514ed1bc1cc9527c364c534e6e2b23f702979352e257f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style033.yaml",
+      "size_bytes": 893,
+      "sha256": "8c546ab3cade04ea1634725a8498d44bd2dc30378d7c889b7bc7f5e7ceb968bb"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style034.yaml",
+      "size_bytes": 893,
+      "sha256": "0b44467c4c1a8956e3434b27486a41095e8de5e412be9d24d930451f127e8c78"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style035.yaml",
+      "size_bytes": 893,
+      "sha256": "e5047c1ed25bf4930fd7fde54eca1c7e0d5acbf0f980a5f4f7b1f5dfa2c00c28"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style036.yaml",
+      "size_bytes": 893,
+      "sha256": "2654a247fc93414f43907f705c6e1f7f235aeefc978dc1a462bcc066d1d87213"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style037.yaml",
+      "size_bytes": 893,
+      "sha256": "32b7c7244862a18b41b9e637130143506563e94f938fa15766fddc8518c0732f"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style038.yaml",
+      "size_bytes": 893,
+      "sha256": "625149f53a4d3f5988ead65a2c6a5be672e4ee0fc716c24fed1f3650f4dda524"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style039.yaml",
+      "size_bytes": 893,
+      "sha256": "a687bd3a584386058f912e1d3811898a18990087806ca2a8e568d1f07d18406c"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style040.yaml",
+      "size_bytes": 893,
+      "sha256": "1cf6de130517b7dce431c246e0ef3c20efae35dc36898d25b05e26aa3607a5b9"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style042.yaml",
+      "size_bytes": 893,
+      "sha256": "3a0d09af8197fea23864d428784a489a58efa58a707af73ac3dbef6608e2fa71"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style043.yaml",
+      "size_bytes": 893,
+      "sha256": "6842f85d51ad54a8647dd9668456041c3cd160e79f5f492ad2a98352c303f16b"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style044.yaml",
+      "size_bytes": 893,
+      "sha256": "a9cc29250e4edaf2d664a28a3ab653c8c370d8eb1eac76cc30541e811d9c63a5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style045.yaml",
+      "size_bytes": 893,
+      "sha256": "e738bcd18f7d0695345de169bf2663cc28d553429af880c2476ceb603729a562"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style046.yaml",
+      "size_bytes": 893,
+      "sha256": "ebbd6ca230a1943e0333bee649a9fe9044e76e00b9fac69a7af11e1ff2d64cb5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style047.yaml",
+      "size_bytes": 893,
+      "sha256": "4bd5b443c658223b3a125cd2154a0413c73faa648b93c2e52c589155eed29392"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style050.yaml",
+      "size_bytes": 893,
+      "sha256": "d33473c88d1fc45f6f87955250cd71e1935b799fe7a30bb26c77a16b5fe3badf"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style052.yaml",
+      "size_bytes": 893,
+      "sha256": "5c6cf2c5d823b26773657085282c80569c1a6edeb2a5599df48e6ad48b3d0e42"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style053.yaml",
+      "size_bytes": 893,
+      "sha256": "8df332a369db349a984360172e7fa6bf28e5fbe02ceeca7739fd3b93f404b52a"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style054.yaml",
+      "size_bytes": 893,
+      "sha256": "bd2b0fbc1bc5f3fa8102804f2fdc0b7f85efab827e152c3ad30374acac61f0bc"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style055.yaml",
+      "size_bytes": 893,
+      "sha256": "86830a2d32317d3c9d937fedfad1d53e83f59e7a6d5b476ffeeadf2d18a1cac5"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style056.yaml",
+      "size_bytes": 893,
+      "sha256": "8e929baf84046cf7d3f1080bff9076be55e5ab121e0e912cb04bc9344565e4b0"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style057.yaml",
+      "size_bytes": 893,
+      "sha256": "5d9ec66f6dd26da711c9bda15d0160c03774a191a6a0b9c72f0f1dd670094c85"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style059.yaml",
+      "size_bytes": 893,
+      "sha256": "0bfa94d509587b72b14f0ce3b877e3926450815d676c96743f4e82835d8de842"
+    },
+    {
+      "path": ".runtimes/robocasa-source/robocasa/models/assets/scenes/kitchen_styles/train/style060.yaml",
+      "size_bytes": 893,
+      "sha256": "78d29c85b045f34d93631af064ec6151b87f9eb375b54fe42e277de40d5578ff"
+    }
+  ]
+}

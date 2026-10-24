@@ -15,6 +15,8 @@ from .dataset import atomic_json, digest, read_json
 from .source_replay import checked_file, file_hash, selected_episode
 
 ROOT = Path(__file__).resolve().parents[2]
+SEMANTIC_ASSETS = ROOT / 'config/generation/robocasa-bootstrap-assets.json'
+ASSET_PREFIX = '.runtimes/robocasa-source/robocasa/models/assets/'
 
 
 def definitions():
@@ -74,12 +76,82 @@ def read_model(path):
     return data.decode(), tree
 
 
+def semantic_assets(runtime_root, *, fresh=False):
+    """Validate the fixed bootstrap files without constructing a native scene.
+
+    KitchenArena builds Python fixture regions before loading the recorded scene.
+    Those XML/YAML inputs affect native success even when the final model's mesh
+    and texture references are unchanged. The reviewed list covers all 108 fixed
+    source episodes; its own bytes are part of the provider and source identity.
+    """
+    raw = SEMANTIC_ASSETS.read_bytes()
+    if len(raw) > 512 * 1024:
+        raise ValueError('Bootstrap resource manifest exceeds its bounded size')
+    value = json.loads(raw)
+    if (value.get('schema_version') != 'robocasa-bootstrap-assets.v1'
+            or value.get('task_id') != 'PickPlaceCounterToSink'
+            or value.get('source_episode_count') != 108
+            or not isinstance(value.get('resources'), list)):
+        raise ValueError('Invalid fixed RoboCasa bootstrap resource manifest')
+    resources, seen = [], set()
+    for item in value['resources']:
+        if not isinstance(item, dict) or set(item) != {'path', 'size_bytes', 'sha256'}:
+            raise ValueError('Invalid bootstrap resource record')
+        name = item['path']
+        if not isinstance(name, str):
+            raise ValueError('Invalid bootstrap resource path')
+        relative = relative_path(name)
+        if (str(relative) != name or not name.startswith(ASSET_PREFIX)
+                or relative.suffix not in {'.xml', '.yaml'} or name in seen
+                or type(item['size_bytes']) is not int or not 0 < item['size_bytes'] <= 1024**2
+                or not isinstance(item['sha256'], str) or len(item['sha256']) != 64
+                or any(c not in '0123456789abcdef' for c in item['sha256'])):
+            raise ValueError('Invalid or duplicate bootstrap resource')
+        path = Path(runtime_root).joinpath(*relative.parts)
+        resolved = path.resolve(strict=True)
+        checked_file(resolved, item, fresh=fresh)
+        if fresh:
+            data = resolved.read_bytes()
+            if (hashlib.sha256(data).hexdigest() != item['sha256']
+                    or path.resolve(strict=True) != resolved):
+                raise ValueError('Bootstrap resource changed during parsing')
+            if relative.suffix == '.xml':
+                if b'<!DOCTYPE' in data or b'<!ENTITY' in data:
+                    raise ValueError('Bootstrap XML cannot contain declarations')
+                tree = ET.fromstring(data)
+                if tree.tag != 'mujoco' or tree.findall('.//include') or tree.findall('.//plugin'):
+                    raise ValueError('Bootstrap XML cannot load extra XML or plugins')
+            else:
+                # These fixed scene registries use block mappings, with no
+                # tags, anchors or aliases. Reject those syntax extensions
+                # before invoking the runtime's data-only YAML loader.
+                text = data.decode('utf-8')
+                lines = [line.strip() for line in text.splitlines()
+                         if line.strip() and not line.lstrip().startswith('#')]
+                if (not lines or lines[0].startswith(('[', '-', '{'))
+                        or any(token in text for token in ('!!', '!<', '&', '*'))):
+                    raise ValueError('Bootstrap YAML must be a plain data mapping without tags or aliases')
+                import yaml
+                try:
+                    parsed = yaml.safe_load(data)
+                except yaml.YAMLError as exc:
+                    raise ValueError('Invalid bootstrap YAML data') from exc
+                if not isinstance(parsed, dict):
+                    raise ValueError('Bootstrap YAML must be a data mapping')
+        resources.append(dict(item))
+        seen.add(name)
+    if not resources or resources != sorted(resources, key=lambda item: item['path']):
+        raise ValueError('Bootstrap resources must be a nonempty sorted fixed list')
+    return resources, hashlib.sha256(raw).hexdigest()
+
+
 def build_index(directory, runtime_root):
     """CPU structural validation with original float64 commands and finite states."""
     import numpy as np
     import pyarrow.parquet as pq
     directory, root = Path(directory), Path(runtime_root)
-    files, assets, episodes = [], {}, []
+    resources, semantic_sha256 = semantic_assets(root, fresh=True)
+    files, assets, episodes = [], {item['path']: item for item in resources}, []
     for path in sorted(directory.rglob('*')):
         if path.is_symlink():
             raise ValueError('Source archive extraction contains a symlink')
@@ -111,7 +183,8 @@ def build_index(directory, runtime_root):
                     raise ValueError('Missing reviewed native source asset: '+str(path))
                 assets[relative] = dict(path=relative, size_bytes=path.stat().st_size, sha256=file_hash(path))
         episodes.append(dict(key=ep.name, steps=len(actions), state_width=states.shape[1]))
-    return dict(schema_version='robocasa-source-index.v1', files=files,
+    return dict(schema_version='robocasa-source-index.v2', files=files,
+                semantic_assets_sha256=semantic_sha256,
                 assets=sorted(assets.values(), key=lambda item:item['path']), episodes=episodes)
 
 
@@ -122,7 +195,11 @@ def source_identity(source_id, runtime_root, *, fresh=False):
         raise ValueError('RoboCasa 官方示范尚未准备：'+source_id)
     manifest = read_json(directory/'manifest.json')
     index = manifest.get('index', {})
+    resources, semantic_sha256 = semantic_assets(root, fresh=fresh)
     if (manifest.get('source') != source or digest(index) != source['source_index_sha256']
+            or semantic_sha256 != source['semantic_assets_sha256']
+            or index.get('semantic_assets_sha256') != semantic_sha256
+            or index.get('schema_version') != 'robocasa-source-index.v2'
             or len(index.get('episodes', [])) != source['episode_count']):
         raise ValueError('RoboCasa source index differs from the reviewed fixed registry')
     for item in index['files']:
@@ -141,6 +218,7 @@ def source_identity(source_id, runtime_root, *, fresh=False):
         raise ValueError('RoboCasa source bytes, episode layout or assets changed')
     return dict(source=source, directory=str(directory), episodes=index['episodes'],
                 source_index_sha256=source['source_index_sha256'],
+                semantic_assets_sha256=semantic_sha256,
                 asset_bindings_sha256=digest(asset_bindings), manifest_sha256=file_hash(directory/'manifest.json'))
 
 

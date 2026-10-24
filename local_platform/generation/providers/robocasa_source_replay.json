@@ -10,6 +10,7 @@
     "local_platform/runners/robocasa.py",
     "config/generation/robocasa-sources.json",
     "config/runtime-specs/robocasa/source.json",
-    "config/runtime-specs/robocasa/tasks.json"
+    "config/runtime-specs/robocasa/tasks.json",
+    "config/generation/robocasa-bootstrap-assets.json"
   ]
 }

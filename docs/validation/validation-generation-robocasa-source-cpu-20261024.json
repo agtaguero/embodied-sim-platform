@@ -1,0 +1,67 @@
+{
+  "schema_version": "robocasa-source-bootstrap-cpu-validation.v1",
+  "date": "2026-10-24",
+  "status": "cpu_ready_native_pending",
+  "base_commit": "1e6cfff676332e988bb353f8250361fc3c670591",
+  "recipe_id": "robocasa.PickPlaceCounterToSink.source_replay.v1",
+  "source_id": "robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2",
+  "reason": "The initial KitchenArena builds Python fixture regions from XML/YAML before restoring the recorded model; native success depends on those resources.",
+  "bootstrap_closure": {
+    "source_episodes": 108,
+    "layout_style_pairs": 105,
+    "new_files": 551,
+    "xml_files": 441,
+    "yaml_files": 110,
+    "new_bytes": 5163840,
+    "total_index_assets": 7305,
+    "bootstrap_manifest_sha256": "1a6ff4eaaca256d8f9a69abf3734e2310430c0c285b247a97bede11ec414ba39",
+    "source_index_sha256": "ab92b68e34547f79299b883b408781297d9e683db5ef8eea4d55fd8899debd20",
+    "research_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-source/research-bootstrap-arena-v1.json",
+    "research_sha256": "27dcb0f2956fa78d4bfe80cd0ec0c8eaeaee2b27c0341967a6ebba6c81647ed9",
+    "method": "CPU XML/YAML construction tracing for all fixed layouts/styles; MjSim and MjModel construction disabled. Static path/hash list used by workers; no native scene construction in preflight."
+  },
+  "validation": {
+    "targeted_pytest": {
+      "passed": 17,
+      "failed": 0
+    },
+    "full_pytest": {
+      "passed": 981,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 64.48,
+      "command": "timeout 240 /home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q",
+      "execution": "elevated isolated worktree; RPC/TestClient local IPC requires escalation"
+    },
+    "web_build": "passed; Node v24.13.0, npm --prefix apps/web run build",
+    "source_preparation": "new directory; all 551 resources hashed and parsed, all 7305 assets validated; unchanged source file index and 108 episodes",
+    "unrelated_provider_identities": {
+      "count": 11,
+      "changed": 0
+    },
+    "native_v2_episodes": 0,
+    "gate_modified": false
+  },
+  "identity": {
+    "recipe_sha256": "cdac828054c9b1d7a955d1358ce38d68c6fa048fe1a2c985ffe7df674c7db5c1",
+    "provider_sha256": "1508fcc1b5d6cb33f794dfe9e5ffe5eda1804781b145b35b2a26e7062231ee99",
+    "worker_sha256": "cc9c9b3b805260b27f229d691ae8cdf845c36de4396d18355c28846ab4907383",
+    "source_manifest_sha256": "f5930e67d049e2460f2b512d3a4cba997cef42bdaf834081b477819146afaea8"
+  },
+  "history_preserved": {
+    "old_source_manifest_sha256": "576c66274c4cefa3ab4dca006c9f2bd78c05de2ce3881cc33f6878c7480430e4",
+    "v1_native_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-source/native-batch20-v1/report.json",
+    "v1_native_report_sha256": "0dab90497d3ea9cfe5a884b81d25ebbf929f34fe81e3788804e4ee87d6b3b726",
+    "v1_audit_sha256": "9db2a17b67a4db2ca1ee035a0ba4c5387b855095d1d04bb1f6064ccea62cc68e",
+    "v1_episodes": 20,
+    "v1_commands": 4142,
+    "valid_for_current_gate": false,
+    "source_family": "Unchanged archive SHA/task/episode keys; installing v2 does not create a new source family."
+  },
+  "audit_scope": "Independent original-command, initial-state, physical-clock, stored-native-flag, RGB and T+1 readback. Final task success is the frozen native worker predicate, not independent final-state physics recomputation.",
+  "remaining": [
+    "Freeze this implementation in a local commit.",
+    "Run new CPU MuJoCo/Mesa 2-episode and 20-episode service/worker validation plus independent readback in new output directories.",
+    "Independent review, rebase onto current main, integration checks, gate evidence and linear integration."
+  ]
+}

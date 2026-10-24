@@ -74,3 +74,99 @@ def test_early_native_done_and_extra_physics_step_are_rejected(monkeypatch):
         run(monkeypatch,Native([True,True],[True,False]))
     with pytest.raises(ValueError,match='clock differs'):
         run(monkeypatch,Native([True],dt=.1))
+
+
+def bootstrap_fixture(tmp_path, monkeypatch, data=b'<mujoco><worldbody><geom name="reg_basin" size="1 1 1"/></worldbody></mujoco>', suffix='.xml'):
+    import hashlib
+    import json
+    name = source.ASSET_PREFIX + 'fixtures/sink/model' + suffix
+    path = tmp_path/name
+    path.parent.mkdir(parents=True)
+    path.write_bytes(data)
+    item = dict(path=name, size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    manifest = tmp_path/'bootstrap.json'
+    manifest.write_text(json.dumps(dict(schema_version='robocasa-bootstrap-assets.v1',
+        task_id='PickPlaceCounterToSink', source_episode_count=108, resources=[item])))
+    monkeypatch.setattr(source, 'SEMANTIC_ASSETS', manifest)
+    return path, manifest, item
+
+
+def test_source_identity_rejects_bootstrap_fixture_geometry_change(tmp_path, monkeypatch):
+    import hashlib
+    from local_platform.generation.dataset import atomic_json, digest
+    path, manifest, item = bootstrap_fixture(tmp_path, monkeypatch)
+    semantic_sha = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    index = dict(schema_version='robocasa-source-index.v2', files=[], assets=[item],
+                 episodes=[dict(key='episode_000000', steps=1, state_width=3)],
+                 semantic_assets_sha256=semantic_sha)
+    definition = dict(id='fixture-v2', episode_count=1, source_index_sha256=digest(index),
+                      semantic_assets_sha256=semantic_sha)
+    monkeypatch.setattr(source, 'definition', lambda value: definition)
+    monkeypatch.setattr(source, 'build_index', lambda *args: index)
+    directory = tmp_path/'.local-data/source-replay/fixture-v2'
+    directory.mkdir(parents=True)
+    atomic_json(directory/'manifest.json', dict(source=definition, index=index))
+    assert source.source_identity('fixture-v2', tmp_path, fresh=True)['semantic_assets_sha256'] == semantic_sha
+    # Equal-size untracked fixture changes affect native success and must fail.
+    path.write_bytes(path.read_bytes().replace(b'1 1 1', b'9 9 9'))
+    with pytest.raises(ValueError, match='checksum differs'):
+        source.source_identity('fixture-v2', tmp_path, fresh=True)
+
+
+@pytest.mark.parametrize('data,suffix', [
+    (b'<!DOCTYPE mujoco [<!ENTITY x "region">]><mujoco/>', '.xml'),
+    (b'<mujoco><include file="outside.xml"/></mujoco>', '.xml'),
+    (b'<mujoco><extension><plugin plugin="x"/></extension></mujoco>', '.xml'),
+    (b'!!python/object/apply:os.system ["false"]', '.yaml'),
+    (b'[1, 2, 3]', '.yaml'),
+])
+def test_bootstrap_parsers_reject_executable_or_indirect_resources(tmp_path, monkeypatch, data, suffix):
+    bootstrap_fixture(tmp_path, monkeypatch, data, suffix)
+    with pytest.raises(ValueError):
+        source.semantic_assets(tmp_path, fresh=True)
+
+
+@pytest.mark.parametrize('bad', [
+    '../outside.xml', '/outside.xml', source.ASSET_PREFIX+'fixtures/../outside.xml',
+    source.ASSET_PREFIX+'fixtures//sink.xml', source.ASSET_PREFIX+'fixtures/sink.py',
+])
+def test_bootstrap_manifest_rejects_path_escape_and_wrong_file_type(tmp_path, monkeypatch, bad):
+    import json
+    _, manifest, _ = bootstrap_fixture(tmp_path, monkeypatch)
+    value = json.loads(manifest.read_text())
+    value['resources'][0]['path'] = bad
+    manifest.write_text(json.dumps(value))
+    with pytest.raises(ValueError):
+        source.semantic_assets(tmp_path, fresh=True)
+
+
+def readback_fixture():
+    rgb = np.zeros((4, 128, 128, 3), dtype=np.uint8)
+    rgb[:, 0, 0, 0] = 255
+    rgb[1:, 1, 1, 1] = 50
+    arrays = dict(state__mujoco_flattened=np.column_stack([10+np.arange(4)*.05, np.arange(4)]),
+                  state__native_success=np.array([False, True, False, True]),
+                  state__native_done=np.zeros(4, dtype=bool), sim_time_ns=np.arange(4)*50000000,
+                  obs__rgb_robot0_agentview_left=rgb.copy(), obs__rgb_robot0_eye_in_hand=rgb.copy())
+    return arrays, dict(quality=dict(first_success_step=1))
+
+
+def test_independent_readback_checks_actual_clock_flags_and_both_rgb():
+    from scripts.validation.validate_robocasa_source_replay import audit_trajectory
+    arrays, metadata = readback_fixture()
+    assert audit_trajectory(arrays, metadata, 3) == 1
+    arrays['state__mujoco_flattened'][2, 0] += .05
+    with pytest.raises(ValueError, match='physical clock'):
+        audit_trajectory(arrays, metadata, 3)
+    arrays, metadata = readback_fixture()
+    arrays['state__native_done'][2] = True
+    with pytest.raises(ValueError, match='native success/done'):
+        audit_trajectory(arrays, metadata, 3)
+    arrays, metadata = readback_fixture()
+    metadata['quality']['first_success_step'] = 3
+    with pytest.raises(ValueError, match='First native success'):
+        audit_trajectory(arrays, metadata, 3)
+    arrays, metadata = readback_fixture()
+    arrays['obs__rgb_robot0_eye_in_hand'][1:] = arrays['obs__rgb_robot0_eye_in_hand'][0]
+    with pytest.raises(ValueError, match='RGB camera'):
+        audit_trajectory(arrays, metadata, 3)
