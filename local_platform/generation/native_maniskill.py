@@ -21,6 +21,47 @@ SOLVERS = {
 }
 
 
+def drawing_planner_type(native_type):
+    """Repair the pinned 3.0.1 stick constructor inside the generation worker.
+
+    The native subclass forwards a gripper visualization parameter to the base
+    arm planner, whose signature does not accept it. Keep all planning methods
+    and limits unchanged; installed packages and evaluation remain untouched.
+    """
+    base_type = native_type.__bases__[0]
+
+    class DrawingPlanner(native_type):
+        def __init__(self, env, debug=False, vis=True, base_pose=None,
+                     visualize_target_grasp_pose=True, print_env_info=True,
+                     joint_vel_limits=.9, joint_acc_limits=.9):
+            base_type.__init__(self, env, debug=debug, vis=vis, base_pose=base_pose,
+                               print_env_info=print_env_info, joint_vel_limits=joint_vel_limits,
+                               joint_acc_limits=joint_acc_limits)
+
+    return DrawingPlanner
+
+
+def native_state_arrays(state):
+    """Keep large drawing scenes below the dataset's named-array limit.
+
+    Drawing environments have hundreds of homogeneous ink actors. Pack all
+    actor states into one matrix, preserving the lexicographic name order in
+    the episode profile rather than dropping state or relaxing the contract.
+    """
+    actors = state.get("actors", {})
+    if len(actors) <= 128:
+        return numeric_tree(state, unbatch=True)
+    packed = []
+    for name in sorted(actors):
+        value = array(actors[name])
+        if value.shape != (1, 13):
+            raise ValueError("Packed native actor state must have one 13-value world state")
+        packed.append(value[0])
+    fields = numeric_tree({key: value for key, value in state.items() if key != "actors"}, unbatch=True)
+    fields["actors_packed"] = np.stack(packed)
+    return fields
+
+
 def observation_frame(env, obs):
     """Policy observations are RGB/proprioception; native hidden state is separate."""
     native = env.unwrapped
@@ -39,7 +80,7 @@ def observation_frame(env, obs):
     frame.update({"obs__" + key: value for key, value in
                   numeric_tree(native.agent.get_proprioception(), unbatch=True).items()})
     frame.update({"state__" + key: value for key, value in
-                  numeric_tree(native.get_state_dict(), unbatch=True).items()})
+                  native_state_arrays(native.get_state_dict()).items()})
     return frame
 
 
@@ -138,6 +179,10 @@ def generate(spec, output_dir, emit):
         raise RuntimeError("Missing generation assets: " + ", ".join(absent))
     solver_module = importlib.import_module("mani_skill.examples.motionplanning.panda.solutions." + SOLVERS[task_id])
     solve = solver_module.solve
+    original_stick_planner = None
+    if task_id in {"DrawTriangle-v1", "DrawSVG-v1"}:
+        original_stick_planner = solver_module.PandaStickMotionPlanningSolver
+        solver_module.PandaStickMotionPlanningSolver = drawing_planner_type(original_stick_planner)
     import mplib.pymp as pymp
     planner_seed = getattr(pymp, "set_global_seed", None)
     # No on-demand installs/downloads inside a frozen generation run.
@@ -199,6 +244,11 @@ def generate(spec, output_dir, emit):
                                "articulations_*": "world root xyz(m), quaternion(wxyz), root linear velocity(m/s), root angular velocity(rad/s), qpos, qvel; robot joint order/units match observation_fields",
                                "static_actors": "native get_state_dict omits static actors; native reset(seed) reconstructs them"},
                            end_condition="first native success; complete terminal frame retained")
+            if "state__actors_packed" in buffer.frames[0]:
+                profile["state_actor_order"] = sorted(native.get_state_dict()["actors"])
+                profile["state_fields_layout"]["actors_packed"] = (
+                    "rows follow state_actor_order; each is world xyz(m), quaternion(wxyz), "
+                    "linear velocity(m/s), angular velocity(rad/s)")
             quality = dict(native_success=True, native_success_definition="ManiSkill evaluate/info.success",
                            steps=buffer.steps, complete_episode=True, finite=True, reward_available=True,
                            initial_state_success=False)
@@ -214,3 +264,5 @@ def generate(spec, output_dir, emit):
         return generation_loop(spec, output_dir, emit, run_candidate, torch=torch)
     finally:
         download_asset.prompt_yes_no = previous_prompt
+        if original_stick_planner is not None:
+            solver_module.PandaStickMotionPlanningSolver = original_stick_planner

@@ -12,7 +12,7 @@ import pytest
 from local_platform.generation.native import (
     CandidateStop, EpisodeBuffer, candidate_seed, generation_loop, isolated_seed,
 )
-from local_platform.generation.native_maniskill import RecordingEnv
+from local_platform.generation.native_maniskill import RecordingEnv, drawing_planner_type, native_state_arrays
 from local_platform.generation.native_robotwin import RecordingScene, drive_command, require_unsolved_initial_state
 
 
@@ -64,6 +64,50 @@ def test_maniskill_records_actual_commands_and_terminal_observation():
     assert native.steps == 2
     with pytest.raises(ValueError, match="second reset"):
         wrapped.reset(seed=42)
+
+
+def test_pinned_drawing_constructor_preserves_planner_options_without_gripper_flag():
+    class BasePlanner:
+        def __init__(self, env, debug=False, vis=True, base_pose=None,
+                     print_env_info=True, joint_vel_limits=.9, joint_acc_limits=.9):
+            self.options = (env, debug, vis, base_pose, print_env_info, joint_vel_limits, joint_acc_limits)
+
+        def plan(self):
+            return self.MOVE_GROUP
+
+    class BrokenStickPlanner(BasePlanner):
+        MOVE_GROUP = "panda_hand_tcp"
+
+        def __init__(self, env, debug=False, vis=True, base_pose=None,
+                     visualize_target_grasp_pose=True, print_env_info=True,
+                     joint_vel_limits=.9, joint_acc_limits=.9):
+            super().__init__(env, debug, vis, base_pose, visualize_target_grasp_pose,
+                             print_env_info, joint_vel_limits, joint_acc_limits)
+
+    with pytest.raises(TypeError):
+        BrokenStickPlanner("env")
+    fixed = drawing_planner_type(BrokenStickPlanner)(
+        "env", debug=True, vis=False, base_pose="pose", visualize_target_grasp_pose=False,
+        print_env_info=False, joint_vel_limits=.3, joint_acc_limits=.7)
+    assert fixed.options == ("env", True, False, "pose", False, .3, .7)
+    assert fixed.plan() == "panda_hand_tcp"
+    with pytest.raises(TypeError):
+        BrokenStickPlanner("env")  # The installed class was never patched.
+
+
+def test_drawing_scene_preserves_every_actor_in_bounded_array_contract():
+    actors = {f"dot_{index}": np.full((1, 13), index, np.float32) for index in range(301)}
+    states = native_state_arrays({"actors": actors, "articulations": {"panda": np.zeros((1, 27), np.float32)}})
+    assert set(states) == {"actors_packed", "articulations_panda"}
+    np.testing.assert_array_equal(states["actors_packed"],
+                                  np.concatenate([actors[name] for name in sorted(actors)]))
+    assert states["actors_packed"].shape == (301, 13)
+    # Ordinary manipulation tasks retain their existing field layout.
+    regular = native_state_arrays({"actors": {"cube": np.zeros((1, 13), np.float32)}})
+    assert set(regular) == {"actors_cube"}
+    actors["dot_0"] = np.zeros((2, 13), np.float32)
+    with pytest.raises(ValueError, match="one 13-value"):
+        native_state_arrays({"actors": actors})
 
 
 def test_maniskill_step_budget_never_executes_extra_action():

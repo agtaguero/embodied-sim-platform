@@ -151,7 +151,9 @@ def main(argv=None):
                 raise TimeoutError("Generation supervisor exceeded its validation deadline")
             time.sleep(.25)
         report.update(job_status=job["status"], job_sha256=digest(job), attempted_candidates=job["attempted_candidates"],
+                      accepted_episodes=job["accepted_episodes"],
                       rejected_candidates=job["rejected_candidates"], stopped_reason=job.get("stopped_reason"))
+        report["candidate_results"] = service._candidates(job_id)
         if job["status"] != "succeeded" or not job.get("dataset_id"):
             raise ValueError(job.get("error") or "Generation did not meet its complete target: " + job["status"])
         report.update(check_dataset(service.dataset_directory(job["dataset_id"])))
