@@ -69,6 +69,7 @@
 - [当前登记身份复验](validation/validation-generation-registry-pipelines.json)。
 - [RoboTwin 首 7 个组合小批验收](validation/validation-generation-robotwin-first-seven-20261024.json)。
 - [RoboTwin 第二阶段扫描与重试队列](validation/validation-generation-robotwin-scan-phase2-20261024.json)。
+- [RoboTwin 第三阶段扫描](validation/validation-generation-robotwin-scan-phase3-20261024.json)、[新增 50 条原生扩增源](validation/validation-robotwin-source50-20261024.json)。
 - [RoboTwin 原版资产 MuJoCo 重放](robotwin-native-engine-ports.md)、[两条完整小批验收](validation/validation-robotwin-native-port-mujoco-20261024.json)。
 - [原版任务引擎适配](native-task-engine-ports.md)、[当前双引擎与 Portable 120 条验收](validation/validation-generation-native-engine-ports-20261024.json)。
 - [RoboTwin 原生扩增](robotwin-demonstration-augmentation.md)、[20 条与密集驱动审计](validation/validation-robotwin-augmentation-20261024.json)。
@@ -102,16 +103,37 @@ MuJoCo/Isaac 选择，以及 RoboTwin 扩增缺少源示范时阻止提交。完
 重启服务。31 份原始报告和冻结计划均已核对当前完整身份，60 条通过轨迹和
 1 条部分结果分别回读；所有历史报告保持原样。
 
+随后在 `47964f9` 证据基点核对同一冻结执行树的第三阶段：新增扫描 24 个组合，
+23 个各通过 2 条；累计已扫描 55／100 个组合、53 个通过，保留 108 条成功轨迹／
+160 个候选（其中 2 条属于未达目标的 PARTIAL）。通过组合共 19,156 个观察窗口、
+286,584 个物理子步、77,048 个 RGB 相机观察样本。新增的
+`open_microwave.randomized` 在 240 秒预算内完成 1／6 条，未进入门禁；原有随机
+倒桶 PARTIAL 也继续保持关闭。旧 61 个门禁条目逐值不变，新增 23 个，当前代码
+catalog 为 130 项登记、83 项可用。旧原始报告与执行身份保持原样，本次没有重启服务。
+
+同轮另完成 `stack_blocks_two.clean` 原生示范扩增 50／50 条（seed 4242），
+13,800 个控制窗口、206,400 个真实物理步和 55,400 个相机观察样本。独立审计确认
+50 个平移场景唯一，与此前 20 条没有场景或轨迹重复；完整源动作索引、FK/IK、
+真实原生成功与 TRAIN 源家族均保留。它们仍来自同一个专家源家族，不能算作
+50 个独立来源。新增语料用于有限源跨引擎重放的后续单独验收；旧扩增门禁和
+20 条证据没有被替换，跨引擎成功不由本语料的原生成功代替。
+
 ## 在途与剩余范围
 
-- RoboTwin 100 个 clean/randomized 组合已扫描 31 个、通过 30 个，剩余 69 个
-  尚未扫描；`dump_bin_bigbin.randomized` 另列 40 候选的有界补验队列，使用新输出
-  保留原 PARTIAL。30 个通过组合仍均待最低 20 条扩验，不能把每项 2 条当作批量完成。
-  dump_bin_bigbin 两变体、hanging_mug.randomized、lift_pot.randomized 和
-  move_pillbottle_pad.clean 通过率较低，扩验需单独冻结较大候选/时间预算。
-  本轮拒绝包括 17 次初始物体不稳定、5 次任务失败、11 次运动规划失败、2 次规划
-  关节越限及 1 次原生空抓取位姿异常，均保留原因，未放宽检查。矩阵在约定的连续
-  30 分钟窗口后于配方边界暂停交接 GPU，下一项为 `move_stapler_pad.randomized`。
+当前主服务运行 `47964f9` 代码：130 项登记、60 项可用。升级前后 42 条运行、
+5 个生成作业、5 个数据集和 2 个训练记录的 ID 与状态全部保持一致，见
+[八项源回放服务升级](validation/validation-generation-source-service-20261024.json)。
+本轮新增 23 个门禁后的代码目录为 130／83；主服务尚未为本轮文档证据重启。
+
+- RoboTwin 100 个 clean/randomized 组合已扫描 55 个、通过 53 个，剩余 45 个
+  尚未扫描；`dump_bin_bigbin.randomized` 与 `open_microwave.randomized` 另列
+  40 候选的有界补验队列，时间预算另行冻结，使用新输出保留原 PARTIAL。
+  53 个通过组合均仍待最低 20 条扩验，不能把每项 2 条当作批量完成。
+  dump_bin_bigbin 两变体、hanging_mug.randomized、lift_pot.randomized、
+  move_pillbottle_pad.clean 与 open_microwave.randomized 扩验需单独冻结预算。
+  累计拒绝包括 23 次初始物体不稳定、5 次任务失败、15 次运动规划失败、2 次规划
+  关节越限及 7 次原生空抓取位姿异常。未放宽检查；连续 30 分钟窗口结束后在
+  配方边界暂停并交还 GPU，下一项为 `place_container_plate.randomized`。
 - RoboTwin stack_blocks_two clean 扩增已完成最终身份 20/20 并合入主线；旧批次
   取消前的 14 条完整原始轨迹及报告继续保留，未用于当前门禁。
 - Isaac Sim 原版 Panda/PushCube 及受 Portable 角度驱动单位修正影响的六个
@@ -122,9 +144,16 @@ MuJoCo/Isaac 选择，以及 RoboTwin 扩增缺少源示范时阻止提交。完
   新目录为 126 项登记、56 项可用，57 个历史门禁条目；主服务加载新配方仍需后续升级。
 - 人工示范采集仍需扩展到 ManiSkill/RoboTwin 原生任务，补夹爪与双臂协议、严格
   固定控制周期和任务独立门禁；当前 Portable 证据不能替代这些原生验收。
-- 新增 AnymalC-Reach、PushT、TwoRobotPickCube、TwoRobotStackCube 的官方源已
-  下载并通过结构预检，正在完善原始动作布局与机器人/网格/纹理依赖冻结；尚无新身份
-  原生验收，旧四个源也须随共享 provider 变化重新验证。
+- 八项官方源回放已在 `e16e7c8`、`dc7bf68`、`fa48783` 合入主线：包含新增
+  AnymalC-Reach、PushT、TwoRobotPickCube、TwoRobotStackCube 与原四项，每项
+  20 条、共 160 条成功／204 个候选，7,172 条原始命令逐值核对。PushT 的旧失败
+  批次保留，未改动作或成功阈值。见
+  [八项源回放验收](validation/validation-generation-source-expansion-20261024.json)。
+- 其余新增单元仍在独立分支：LIBERO 四项（`3ff6bc4`）各 2／2 小批通过，
+  20 条扩验进行中；SO100 官方专家（`37b9243`）980 项 CPU 回归通过，但原生
+  轨迹为 0；RoboCasa 最小源单元（`1e6cfff`）正式 2／2 通过、独立审计进行中，
+  后续再做 20 条；RoboTwin Isaac 适配（`06c2984`）仅完成实际初态与 30 个驱动
+  窗口检查，尚无完整轨迹。这些在途单元均未据此开放门禁。
 - RoboCasa、其余 LIBERO/Simpler/ManiSkill 任务仍需逐任务可用专家或真实示范来源、
   原生采集/扩增和正式验收。已有评测任务、依赖预检、接口测试均不算生成覆盖。
 - 物理 VR/真机、额外计算节点和生产规模目标仍待外部输入。当前可用硬件上的软件
