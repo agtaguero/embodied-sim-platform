@@ -604,5 +604,31 @@
     "Commands are original submitted requests, including out-of-range normalized requests; native controller clipping/scaling is separately documented.",
     "Each 4/7/8/12/16-dimensional layout has a distinct robot/control profile. Generic HDF5 export does not prove common policy-head or online training compatibility.",
     "Other LIBERO tasks, RoboCasa and Simpler source coverage are outside this unit."
-  ]
+  ],
+  "integration": {
+    "base_main_commit": "9c9452c",
+    "implementation_commit": "e16e7c8",
+    "evidence_commit": "dc7bf68",
+    "method": "ff-only",
+    "source_tree_identical_to_full_regression": true,
+    "current_native_identity_checks": "8 of 8 passed in branch and main",
+    "unrelated_gate_entries_preserved": 53,
+    "post_merge_pytest": {
+      "passed": 134,
+      "skipped": 0,
+      "warnings": 1,
+      "seconds": 5.94,
+      "test_files": [
+        "test_generation_source_replay.py",
+        "test_generation_source_replay_layouts.py",
+        "test_generation_source_replay_assets.py",
+        "test_generation_service.py",
+        "test_generation_catalog.py",
+        "test_generation_provider_registry.py"
+      ]
+    },
+    "post_merge_frontend_build": "passed",
+    "worktree_scratch_databases_preserved": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-worktree-scratch-preserved-20261024",
+    "external_sources_trajectories_and_failed_reports_preserved": true
+  }
 }
