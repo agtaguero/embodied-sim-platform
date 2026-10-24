@@ -143,6 +143,17 @@
       "status": "passed",
       "worker_code_sha256": "128e5402fe37c632c2a7a336887b244417d7d2260d6be498d18bc687975308c9"
     },
+    "maniskill.PushCube-v1.mujoco.port.v1": {
+      "accepted_episodes": 20,
+      "commands": 3789,
+      "dataset_sha256": "404b8800de14bd15104471fbbed7d36ea1a4f61aabc7aeab4db384cc67ede502",
+      "generation_id": "gen-a32adb93b3d94d9386b7",
+      "identity_sha256": "94279dd28ee991828fdde0ae64f7a8cf2b7a20d2512cfb6b76a1b2a8328cc171",
+      "plan_sha256": "1dfd2e626e374eb7cb7b4e54f86673c5521ebb0f3069ecaa1b84402f21c986cd",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/mujoco-batch20-v1/validation-maniskill.PushCube-v1.mujoco.port.v1.json",
+      "status": "passed",
+      "worker_code_sha256": "ab1aebeb72453d66b8ba4037b35c88029ab68eaf256a6c8c6920c3da29c82aae"
+    },
     "maniskill.PushCube-v1.script.v1": {
       "accepted_episodes": 2,
       "commands": 123,

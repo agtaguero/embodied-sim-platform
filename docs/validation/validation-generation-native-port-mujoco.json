@@ -1,0 +1,70 @@
+{
+  "accepted_episodes": 20,
+  "asset_snapshot": {
+    "files": 40,
+    "manifest_sha256": "cd730c660e07520774070f7ea86d5e5cc300ddaa77012e411b0e2fee4a799ded",
+    "original_source_files": 28,
+    "prevalidation_snapshot_preserved": "/home/byd/Projects/sim-platform/.runtimes/assets/generation-native-ports/maniskill-panda-push-prototype-20261024",
+    "source_version": "3.0.1"
+  },
+  "attempted_candidates": 20,
+  "base_commit": "f497ce0",
+  "commands": 3789,
+  "dataset_id": "dataset-gen-a32adb93b3d94d9386b7",
+  "dataset_sha256": "404b8800de14bd15104471fbbed7d36ea1a4f61aabc7aeab4db384cc67ede502",
+  "date": "2026-10-24",
+  "execution": {
+    "asset_root": "/home/byd/Projects/sim-platform/.runtimes/assets/maniskill",
+    "cache_root": "/home/byd/Projects/sim-platform/.cache",
+    "code_sha256": "745e9192edf92ab349f30ae669b04d6f24c49b9e4ab26e6009e52f885d13d505",
+    "native_port_asset_root": "/home/byd/Projects/sim-platform/.runtimes/assets/generation-native-ports/maniskill-panda-push-v1",
+    "native_port_asset_sha256": "cd730c660e07520774070f7ea86d5e5cc300ddaa77012e411b0e2fee4a799ded",
+    "python": "/home/byd/Projects/sim-platform/.venv/bin/python",
+    "python_version": "3.10.12",
+    "runtime_root": "/home/byd/Projects/sim-platform",
+    "source_path": "",
+    "versions": {
+      "mujoco": "3.16.0",
+      "numpy": "2.2.6"
+    }
+  },
+  "full_regression": {
+    "passed": 861,
+    "seconds": 53.51,
+    "skipped": 0,
+    "warnings": 2
+  },
+  "generation_id": "gen-a32adb93b3d94d9386b7",
+  "identity_sha256": "94279dd28ee991828fdde0ae64f7a8cf2b7a20d2512cfb6b76a1b2a8328cc171",
+  "limitations": [
+    "Only PushCube/Panda/MuJoCo binding verified",
+    "MuJoCo contact/friction mixing differs from SAPIEN",
+    "Port-local Jacobian IK/interpolation follows source expert phases",
+    "Explicit NumPy initial-state sampling preserves support but not native seed equivalence",
+    "Original base-color geometry/textures retained; engine shading differs"
+  ],
+  "physical_contract": {
+    "control_hz": 20,
+    "engine_solver_and_renderer_equivalent": false,
+    "native_srdf_exclusions": true,
+    "official_benchmark_score": false,
+    "original_inertias_and_joint_frames": true,
+    "original_mplib_expert_executed": false,
+    "original_robot_collision_and_visual_geometry": true,
+    "physics_hz": 100,
+    "source_success_predicate": "cube XY goal distance <0.1m and cube z<0.025m",
+    "state_overwrites_after_reset": 0
+  },
+  "plan_sha256": "1dfd2e626e374eb7cb7b4e54f86673c5521ebb0f3069ecaa1b84402f21c986cd",
+  "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/mujoco-batch20-v1/validation-maniskill.PushCube-v1.mujoco.port.v1.json",
+  "raw_report_sha256": "2dd0e4e924d06a6ebc0fc78d3526bfec2a14aa276e7028886a0e3f67f90fc889",
+  "recipe_id": "maniskill.PushCube-v1.mujoco.port.v1",
+  "rejected_candidates": 0,
+  "rgb_observation_samples": 3809,
+  "schema_version": "native-task-port-validation.v1",
+  "scope": "ManiSkill 3.0.1 original Panda/PushCube task assets and semantics ported to MuJoCo 3.16.0; not official benchmark evaluation; no Isaac Sim claim",
+  "status": "passed",
+  "t_plus_one_contract": "passed",
+  "training_reader_transitions": 3789,
+  "worker_code_sha256": "ab1aebeb72453d66b8ba4037b35c88029ab68eaf256a6c8c6920c3da29c82aae"
+}
