@@ -1,0 +1,63 @@
+{
+  "schema_version": "generation-libero-service-integration.v1",
+  "status": "passed",
+  "main_commit": "7ce7a20eb2d387faad16b784eedd40d9dc59f840",
+  "pid": 1889917,
+  "previous_pid": 1743872,
+  "health": {
+    "status": "ok",
+    "version": "0.11.0-dev",
+    "mode": "local",
+    "data_dir": "/home/byd/Projects/sim-platform/.local-data"
+  },
+  "catalog_count": 134,
+  "catalog_available": 87,
+  "records_unchanged": {
+    "runs": 42,
+    "generations": 5,
+    "datasets": 5,
+    "training/jobs": 2,
+    "capture": 0
+  },
+  "source_recipe_identities": {
+    "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
+    "maniskill.PokeCube-v1.source_replay.v1": "15042fc742e88c0f5355097815da526c44cfccb12d6f435614a8f54388c1bf35",
+    "maniskill.RollBall-v1.source_replay.v1": "b1edf5b36d55c5ce4730309da5fcdc22eb07130ac1839b8d79d2f981b7e3aa4c",
+    "libero.libero_spatial.pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.source_replay.v1": "09eb34f3943802f917ea44dcc7ce5604dbe180612bbaf30f40c283fef11f72e0",
+    "libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1": "49186ef7a5419f4cbe3d651c8f5c33660af0e17f54d9210888a14d9b69f7c479",
+    "maniskill.AnymalC-Reach-v1.source_replay.v1": "12ccfc02d1649d2963333e4409ba1e8760ff3b5786d632836edda6d352680d46",
+    "maniskill.PushT-v1.source_replay.v1": "1c3c1cedef6eb56fe2c961e7bb5dab1d5786bb901b9443ac6811520b2cf7e104",
+    "maniskill.TwoRobotPickCube-v1.source_replay.v1": "1b5cde62abcf38f76e02619014431ed7fdd1c1506d6ba798d9a6b0b14132445d",
+    "maniskill.TwoRobotStackCube-v1.source_replay.v1": "f67a16ddddd7854780fbe50928544f955bd81e1a2cc6d3043ba7bf97c94c4380",
+    "libero.libero_goal.turn_on_the_stove.source_replay.v1": "a287f664c0bcd9d0c9b7c9d6963d345580c2e7ccaf5b9064568c6ff8cc93a957",
+    "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1": "ff235d9fcd491ed43378c071681c1b67c299c9bdd0a26e01feba3e2b21ebe4a0",
+    "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1": "b47328bbad53c5a5ec4fb06b4ec8e83d383cc23f29711efd5a1081ace7ab253c",
+    "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1": "a39fbeeade7945694005ca95c2ff3e3a3247051a6d8c67db6fb36fd552cd95b5"
+  },
+  "gpu_validation_workers_unmodified": true,
+  "postmerge_tests": {
+    "passed": 112,
+    "skipped": 0
+  },
+  "browser": {
+    "status": "passed",
+    "browser": "Codex in-app browser",
+    "url": "http://127.0.0.1:8080/",
+    "checks": {
+      "libero_source_recipe_options": 6,
+      "new_four_selectable": true,
+      "new_four_validated_notice": true,
+      "new_four_finite_source_count": 50,
+      "new_four_plan_button_enabled": true,
+      "existing_generation_job_count": 5
+    },
+    "read_only": true,
+    "plans_created": 0,
+    "generation_jobs_created": 0
+  },
+  "raw_evidence": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/live-libero-suites-upgrade-v1",
+  "before_sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401",
+  "after_sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401",
+  "feature_branch_cleanup": "pending existing independent metadata research process cwd; no active generation workers",
+  "no_push": true
+}
