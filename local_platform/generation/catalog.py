@@ -222,12 +222,13 @@ def get_catalog(config=None, refresh=False):
                                         "state__actors_cube", "state__actors_" + goal],
              "description": "从同任务真实示范派生末端目标，按对象/目标参考系分段平移并执行原生 FK/IK；保留源家族和划分。"}, "maniskill")
 
-    add({"id": "maniskill.PushCube-v1.mujoco.port.v1", "name": "PushCube-v1 · 原版资产 MuJoCo 适配",
-         "benchmark_id": "maniskill", "task_id": "PushCube-v1", "backend_id": "mujoco",
-         "method": "SCRIPT_PLANNER", "provider": "maniskill_native_port_mujoco", "release": "1.0.0",
-         "robot_id": "panda", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state_support",
-         "task_variant": "native_asset_port.v1", "official_benchmark_score": False,
-         "description": "使用 ManiSkill 原版 Panda 资产、初始状态范围、控制语义及成功判据；MuJoCo 物理与渲染、适配规划器分别验收，不等同于官方 SAPIEN 成绩。"}, "mujoco")
+    for backend in ("mujoco", "isaacsim"):
+        add({"id": f"maniskill.PushCube-v1.{backend}.port.v1", "name": f"PushCube-v1 · 原版资产 {backend} 适配",
+             "benchmark_id": "maniskill", "task_id": "PushCube-v1", "backend_id": backend,
+             "method": "SCRIPT_PLANNER", "provider": "maniskill_native_port_" + backend, "release": "1.0.0",
+             "robot_id": "panda", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state_support",
+             "task_variant": "native_asset_port.v1", "official_benchmark_score": False,
+             "description": "使用 ManiSkill 原版 Panda 资产、初始状态范围、控制语义及成功判据；各引擎物理与渲染、适配规划器分别验收，不等同于官方 SAPIEN 成绩。"}, backend)
 
     for source in source_definitions():
         benchmark = source["benchmark_id"]

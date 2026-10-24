@@ -28,22 +28,32 @@ def profile(backend):
 
 
 def generate(spec, output_dir, emit):
+    from .mujoco_engine import MujocoEngine
+    if spec["recipe"]["backend_id"] != "mujoco":
+        raise ValueError("MuJoCo task provider requires the MuJoCo binding")
+    return generate_with_engine(spec, output_dir, emit, MujocoEngine)
+
+
+def generate_with_engine(spec, output_dir, emit, engine_factory):
+    """Trusted Python engine factory; requests never specify an import path."""
     recipe, request, execution = spec["recipe"], spec["request"], spec["execution"]
     backend = recipe["backend_id"]
     if (recipe["task_id"] != "PushCube-v1" or recipe["robot_id"] != "panda"
             or recipe["control_mode"] != "pd_joint_pos" or recipe["method"] != "SCRIPT_PLANNER"
-            or backend != "mujoco"):
+            or backend not in {"mujoco", "isaacsim"}):
         raise ValueError("Native task port binding is not implemented")
 
     def run_candidate(index, seed, deadline, remaining_bytes):
-        from .mujoco_engine import MujocoEngine
         settings = scene(seed)
         engine = None
         buffer = EpisodeBuffer(request["max_steps"], remaining_bytes, deadline)
         try:
-            engine = MujocoEngine(execution["native_port_asset_root"], settings,
-                                  execution["native_port_asset_sha256"], rgb=True)
-            buffer.reset(engine.frame())
+            engine = engine_factory(execution["native_port_asset_root"], settings,
+                                    execution["native_port_asset_sha256"], rgb=True)
+            initial_frame = engine.frame()
+            if success(initial_frame["state__cube_pose_world_wxyz"][:3], settings["goal_position_m"]):
+                raise CandidateStop("already_successful_initial_state")
+            buffer.reset(initial_frame)
             qpos = np.asarray(settings["initial_qpos"])
             initial_tcp = engine.state()["state__tcp_position_world_m"]
             cube, goal = np.asarray(settings["cube_position_m"]), np.asarray(settings["goal_position_m"])

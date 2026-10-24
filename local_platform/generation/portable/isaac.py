@@ -63,6 +63,11 @@ class IsaacEngine:
         self.arm.set_dof_velocities(np.zeros((1, 7)), dof_indices=self.indices)
         self.arm.set_dof_armatures([.05], dof_indices=self.indices)
         self.arm.set_dof_position_targets(np.asarray(initial_q)[None, :], dof_indices=self.indices)
+        stiffness, damping = self.arm.get_dof_gains(dof_indices=self.indices)
+        if not (np.allclose(stiffness.numpy(), KP, rtol=1e-5)
+                and np.allclose(damping.numpy(), KD + .1, rtol=1e-5)):
+            raise RuntimeError("Portable PhysX PD gains differ from the shared radian contract")
+        self.measured_gains = {"kp": stiffness.numpy().tolist(), "kd": damping.numpy().tolist()}
         self.manager.step(steps=120, update_fabric=session.rgb)
         self.origin = self.manager.get_simulation_time()
         self.origin_steps = self.manager.get_num_physics_steps()
@@ -179,8 +184,9 @@ class IsaacEngine:
                 joint.CreateUpperLimitAttr(float(np.rad2deg(model.jnt_range[i, 1])))
                 drive = UsdPhysics.DriveAPI.Apply(joint.GetPrim(), "angular")
                 drive.CreateTypeAttr("force")
-                drive.CreateStiffnessAttr(float(KP[i]))
-                drive.CreateDampingAttr(float(KD[i] + .1))  # MJCF actuator kv + passive joint damping
+                # USD angular drives use force/degree; PhysX tensors use force/rad.
+                drive.CreateStiffnessAttr(float(np.deg2rad(KP[i])))
+                drive.CreateDampingAttr(float(np.deg2rad(KD[i] + .1)))  # actuator kv + passive damping
                 drive.CreateMaxForceAttr(float(FORCE_LIMIT[i]))
         goal = UsdGeom.Cylinder.Define(stage, "/World/Goal")
         goal.CreateRadiusAttr(.035); goal.CreateHeightAttr(.002)
@@ -255,6 +261,7 @@ class IsaacEngine:
                 "active_physics_engine": self.manager.get_active_physics_engine(),
                 "physics_owner": "SimulationManager.step/PhysX", "physics_steps": self.steps,
                 "settle_physics_steps": 120, "initialization_physics_steps_observed": self.origin_steps,
+                "measured_physx_pd_gains": self.measured_gains,
                 "time_origin": "first recorded state after native initialization and 120 explicit settling steps",
                 "physics_dt_seconds": DT, "control_dt_seconds": CONTROL_DT,
                 "gravity_compensation": "arm rigid bodies disableGravity=true; cube gravity enabled",

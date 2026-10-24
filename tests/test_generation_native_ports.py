@@ -54,6 +54,37 @@ def test_scene_preserves_native_support_and_goal_relation_without_seed_equivalen
         assert "not native seed-equivalent" in value["sampling"]
 
 
+@pytest.mark.parametrize("backend", ["mujoco", "isaacsim"])
+def test_initial_physical_success_cannot_be_published_as_a_generated_demonstration(tmp_path, backend):
+    from local_platform.generation.native_ports import generate_with_engine
+    closed = []
+
+    class AlreadySuccessfulEngine:
+        def __init__(self, directory, settings, expected_sha256, *, rgb):
+            self.settings = settings
+
+        def frame(self):
+            goal = self.settings["goal_position_m"]
+            return {"state__cube_pose_world_wxyz": np.r_[goal[:2], .02, 1., 0., 0., 0.]}
+
+        def step(self, action):
+            raise AssertionError("An already successful reset must not advance physics")
+
+        def close(self):
+            closed.append(True)
+
+    spec = {"sha256": "test-plan", "recipe": {"backend_id": backend, "task_id": "PushCube-v1",
+            "robot_id": "panda", "control_mode": "pd_joint_pos", "method": "SCRIPT_PLANNER"},
+            "execution": {"native_port_asset_root": "/unused", "native_port_asset_sha256": "unused"},
+            "request": {"seed": 42, "max_candidates": 1, "target_episodes": 1, "max_steps": 10,
+                        "max_wall_seconds": 10, "max_bytes": 1048576}}
+    result = generate_with_engine(spec, tmp_path, lambda *args, **kwargs: None, AlreadySuccessfulEngine)
+    assert result["accepted_episodes"] == 0
+    assert result["candidates"][0]["reason"] == "already_successful_initial_state"
+    assert closed == [True]
+    assert not list(tmp_path.glob("episodes/*"))
+
+
 def test_snapshot_rejects_mutation_and_changed_frozen_manifest(snapshot):
     _, sha = read_manifest(snapshot)
     read_manifest(snapshot, sha)
