@@ -1,6 +1,6 @@
 # RoboCasa 多来源原生重放
 
-本单元在既有 CounterToSink 来源之外，接入 CabinetToCounter、StoveToCounter、CounterToStove 三个官方 pretrain/20250819 数据包。当前处于独立分支的原生验收阶段；资源检查与 CPU 回归不代表轨迹验收通过，正式门禁保持关闭。
+本单元在既有 CounterToSink 来源之外，接入 CabinetToCounter、StoveToCounter、CounterToStove 三个官方 pretrain/20250819 数据包。三项均已完成独立的 2 条小批与 20 条正式成功轨迹，正式批共 60／60 条、12,562 个原始控制命令、314,050 个物理步和 25,244 帧原生 RGB；主线集成结果见[原生验收记录](validation/validation-generation-robocasa-registry-native-20261024.json)。
 
 ## 来源与执行边界
 
@@ -33,4 +33,10 @@ PYTHONPATH=. .runtimes/generation-robocasa/bin/python scripts/setup/prepare_robo
 
 配方为 `robocasa.<Task>.source_replay.registry.v1`。分别在独立输出目录先完成 2 条小批，再完成 20 条正式成功轨迹；有限候选不重复，失败与预算超限保留原报告。平台验收使用 `scripts/validation/validate_generation_capability.py`，随后用 `scripts/validation/validate_robocasa_registry_replay.py` 独立核对完整动作、初态、时钟、源 family、fixture 引用和 RGB。该审计读取原生 worker 记录的成功标志，不宣称独立重算了最终物理成功。
 
-完成当前冻结身份的原生验收、复核与正式门禁登记后，才按版本规范线性合入 main、更新服务并清理分支。
+另用 `scripts/validation/audit_robocasa_saved_predicate.py` 重新绑定固定来源、原生源码、解释器、包版本、模型与 episode 元数据，在无渲染的新原生环境中恢复保存的初态和末态并执行 forward。它独立枚举接触几何和距离阈值，再与原生函数及记录标志比对；全部 66 条均通过。此检查不执行动作重放，不替代原始动作逐值核对；限制为部分 episode 时明确返回 `partial`。
+
+三个正式批次分别从包含移动底盘命令的来源 episode 15、24、35 开始，这三条均成功。正式批共有六条移动示范，底盘最大位移分别约 0.80、0.94、0.54、1.79、0.57、1.34 m，保留原生两种模式与全部后缀动作；小批六条没有非零底盘命令，不据此宣称小批覆盖移动控制。
+
+目录查询通过主线的固定索引字节校验辅助函数检查选中的 bootstrap 清单、全部源文件和资源，不在控制面导入 Parquet/YAML 原生解析器；worker 仍独立完成 fresh 原生格式检查。目录集成没有改变 17 个 provider 的身份；全局 worker 摘要因目录代码变化而不同，历史原生证据保留实际运行时的原值。
+
+下一批八个来源的下载和静态追踪另存于忽略的数据目录，不属于本次三个来源的验收或门禁。完整回归、主线合入、服务回读及分支清理分别记入验收记录。

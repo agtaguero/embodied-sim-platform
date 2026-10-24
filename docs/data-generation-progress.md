@@ -247,3 +247,16 @@ SO100 `5a793fa`、YCB `1a6f48d` 已线性合入主线，合后 77 项检查通�
 2 个训练作业的 ID 和状态不变。第一次冷目录扫描超过 45 秒；同一健康进程重试
 11.47 秒完成，没有再次重启。三项 MuJoCo 撤销门禁继续关闭。
 详见 [服务升级读回](validation/validation-generation-so100-ycb-service-20261024.json)。
+
+## RoboCasa 三个官方来源扩展（2026-10-24）
+
+CabinetToCounter、StoveToCounter、CounterToStove 分别完成当前冻结 provider 的
+2 条小批与 20 条正式成功轨迹。正式共 60／60 条、12,562 个原始控制命令、
+314,050 个物理步和 25,244 帧真实 RGB。全部 66 条完成源动作、初态、时钟、
+family、fixture、RGB 回读，以及绑定固定原生源码与来源后的独立初末状态
+接触／距离成功判据复核。每项正式首条均含底盘移动，两种原生模式均保留。
+
+这是有限官方示范重放，不是新场景扩增，也不是官方 benchmark 成绩。
+其余 RoboCasa 任务继续推进；下一批八源的静态准备不算作原生验收通过。
+主线集成和服务状态见[本单元验收记录](validation/validation-generation-robocasa-registry-native-20261024.json)，
+使用方法见[RoboCasa 多来源重放](robocasa-registry-generation.md)。

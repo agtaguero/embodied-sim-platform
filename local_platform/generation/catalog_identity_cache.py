@@ -254,12 +254,20 @@ def robocasa_source_identity(reader, source_id, runtime_root):
     from . import robocasa_sources as source_module
     from .dataset import digest, read_json
     from .source_replay import checked_file
+    is_registry = reader.__module__ == 'local_platform.generation.robocasa_registry_sources'
+    if is_registry:
+        from . import robocasa_registry_sources as source_module
     if reader.__module__ != source_module.__name__:
         return reader(source_id, runtime_root)  # Unknown reader: unchanged behavior.
     root = Path(runtime_root)
     directory = root / '.local-data/source-replay' / source_id
-    registry = source_module.ROOT / 'config/generation/robocasa-sources.json'
-    metadata_paths = [registry, directory / 'manifest.json', source_module.SEMANTIC_ASSETS]
+    selected_definition = source_module.definition(source_id)
+    registry = (source_module.REGISTRY if is_registry else
+                source_module.ROOT / 'config/generation/robocasa-sources.json')
+    bootstrap_path = (source_module.BOOTSTRAP_DIRECTORY / selected_definition['bootstrap_manifest']
+                      if is_registry else source_module.SEMANTIC_ASSETS)
+    semantic_key = 'bootstrap_assets_sha256' if is_registry else 'semantic_assets_sha256'
+    metadata_paths = [registry, directory / 'manifest.json', bootstrap_path]
 
     def metadata():
         values, hashes = [], []
@@ -279,8 +287,9 @@ def robocasa_source_identity(reader, source_id, runtime_root):
     if len(selected) != 1:
         raise ValueError('Unregistered or repeated RoboCasa catalog source')
     source, index = selected[0], manifest['index']
-    if (manifest.get('source') != source or digest(index) != source['source_index_sha256'] or
-            before[2] != source['semantic_assets_sha256'] or index['semantic_assets_sha256'] != before[2]):
+    if (source != selected_definition or manifest.get('source') != source
+            or digest(index) != source['source_index_sha256']
+            or before[2] != source[semantic_key] or index[semantic_key] != before[2]):
         raise ValueError('RoboCasa catalog index differs from its fixed binding')
     def source_inventory():
         expected_files = sorted(item['path'] for item in index['files'])
@@ -303,7 +312,8 @@ def robocasa_source_identity(reader, source_id, runtime_root):
         checked_file(directory / 'data' / source_module.relative_path(item['path']), item, fresh=True)
     bindings, resolved_paths = [], []
     for item in index['assets']:
-        path = source_module.asset_path(str(root / item['path']), root)
+        path = (source_module.resource_path(item['path'], root) if is_registry else
+                source_module.asset_path(str(root / item['path']), root))
         if path.relative_to(root).as_posix() != item['path']:
             raise ValueError('RoboCasa catalog asset mapping changed')
         resolved = path.resolve(strict=True)
@@ -324,7 +334,7 @@ def robocasa_source_identity(reader, source_id, runtime_root):
     if any(path.resolve(strict=True) != resolved for path, resolved in resolved_paths):
         raise ValueError('RoboCasa catalog resource link changed during complete verification')
     expected = dict(source=source, directory=str(directory), episodes=index['episodes'],
-                    source_index_sha256=digest(index), semantic_assets_sha256=before[2],
+                    source_index_sha256=digest(index), **{semantic_key: before[2]},
                     asset_bindings_sha256=digest(bindings), manifest_sha256=before[1])
     if metadata()[1] != before or actual != expected:
         raise ValueError('RoboCasa catalog identity differs from freshly verified bytes')

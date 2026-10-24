@@ -1077,6 +1077,45 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/ycb-batch20-v1/report.json",
       "status": "passed",
       "worker_code_sha256": "c5471f2fcb077b3a7475e1d3d77d94dc9a5e0624099e4e546e22f338300ddf8d"
+    },
+    "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1": {
+      "accepted_episodes": 20,
+      "commands": 3814,
+      "dataset_sha256": "42965615f49bcfe83de363ec6a2f511216a341f7806d1dab078f8399aa6798c8",
+      "generation_id": "gen-53b2dd83bcc34923bc36",
+      "identity_sha256": "03b1e460c107e54555b639ab2e4ae5bd2bff0fbf581a7ae793aa6b9d7a4a1bf9",
+      "plan_sha256": "6ade8aed24ad5b6b73c0d52b338daae747737d451c6fb2384c7865e7e8fbdcab",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceCabinetToCounter/validation.json",
+      "raw_report_sha256": "23066a94469470f5478582ccf74ef8f3bac2aa9c7bd4b175977be39091f263ca",
+      "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
+    },
+    "robocasa.PickPlaceCounterToStove.source_replay.registry.v1": {
+      "accepted_episodes": 20,
+      "commands": 4288,
+      "dataset_sha256": "6c519c8b2e0e3cdeb2ebfa66aafdf4259ea96921c5591ccc2058eac375d1d9e7",
+      "generation_id": "gen-2e8ca373fbc4453db5b7",
+      "identity_sha256": "fd3e60d1bcf1f3bf6701701ed7cfa0d481336ad443b495175c83966087539a08",
+      "plan_sha256": "2c48b19a483c8e93c731552b6f9467ccb094760319f6665e45e67a81147e495b",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceCounterToStove/validation.json",
+      "raw_report_sha256": "5f8b8ae6848b150321e1dfcb9927fe0be4079756ef554205ffab7cbc553ed3e3",
+      "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
+    },
+    "robocasa.PickPlaceStoveToCounter.source_replay.registry.v1": {
+      "accepted_episodes": 20,
+      "commands": 4460,
+      "dataset_sha256": "6256fd448b175042d33273cc541d0b93b2a2a20b3f8d94e7a8cd56d58f6330f8",
+      "generation_id": "gen-982e517c8c874f87a5c8",
+      "identity_sha256": "2f724472d13659fa1ff66382c36318758aed5043910e4c4a9b716604f5d3d56e",
+      "plan_sha256": "4ae3f395dfff55d053c71e2fe8868da3e47691b5a52767ef4537aa891ab46248",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceStoveToCounter/validation.json",
+      "raw_report_sha256": "e0805af74106e6c70f5452c56ea894ac601be330759abf4f883756258aeb8547",
+      "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

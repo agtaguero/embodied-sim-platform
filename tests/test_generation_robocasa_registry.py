@@ -164,3 +164,52 @@ def test_catalog_expansion_preserves_every_old_recipe_identity(monkeypatch,tmp_p
     assert all(after[key]==value for key,value in before.items())
     added=[x for key,x in after.items() if key not in before]
     assert all(x['provider']=='robocasa_registry_source_replay' and not x['available'] for x in added)
+
+
+def test_registry_catalog_verifies_selected_yaml_bytes_without_runtime_parsers(tmp_path, monkeypatch):
+    from local_platform.generation.catalog_identity_cache import robocasa_source_identity
+    import builtins
+    fixed, _, registry, _ = installed(tmp_path, monkeypatch, b'counter:\n  size: 1\n', '.yaml')
+    (tmp_path/'.local-data/source-replay'/fixed['id']/'data/extras/episode_000000').mkdir(parents=True)
+    expected = source.source_identity(fixed['id'], tmp_path)
+    original_import = builtins.__import__
+    def no_native_parsers(name, *args, **kwargs):
+        if name == 'yaml' or name.startswith('pyarrow'):
+            raise AssertionError('Catalog must not import native source parsers')
+        return original_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, '__import__', no_native_parsers)
+    assert robocasa_source_identity(source.source_identity, fixed['id'], tmp_path) == expected
+    extra = deepcopy(fixed)
+    extra.update(id='robocasa-unrelated-v1', task_id='PickPlaceCounterToStove',
+                 bootstrap_manifest='robocasa-unrelated-v1.json')
+    atomic_json(registry, dict(schema_version='robocasa-source-registry.v1', sources=[fixed, extra]))
+    # The unrelated bootstrap file does not exist and must never be read.
+    assert robocasa_source_identity(source.source_identity, fixed['id'], tmp_path) == expected
+
+
+def test_registry_catalog_bypasses_stale_asset_hashes(tmp_path, monkeypatch):
+    from local_platform.generation.catalog_identity_cache import robocasa_source_identity
+    fixed, asset, _, _ = installed(tmp_path, monkeypatch)
+    (tmp_path/'.local-data/source-replay'/fixed['id']/'data/extras/episode_000000').mkdir(parents=True)
+    original_sha = source.file_hash(asset)
+    monkeypatch.setattr(source_replay, '_cached_hash', lambda path, stamp: original_sha)
+    expected = source.source_identity(fixed['id'], tmp_path)
+    asset.write_bytes(asset.read_bytes().replace(b'1 1 1', b'2 1 1'))
+    assert source.source_identity(fixed['id'], tmp_path) == expected
+    with pytest.raises(ValueError, match='checksum differs'):
+        robocasa_source_identity(source.source_identity, fixed['id'], tmp_path)
+
+
+@pytest.mark.parametrize('extra', ['file', 'episode_directory'])
+def test_registry_catalog_rejects_unindexed_data(tmp_path, monkeypatch, extra):
+    from local_platform.generation.catalog_identity_cache import robocasa_source_identity
+    fixed, _, _, _ = installed(tmp_path, monkeypatch)
+    data = tmp_path/'.local-data/source-replay'/fixed['id']/'data'
+    (data/'extras/episode_000000').mkdir(parents=True)
+    robocasa_source_identity(source.source_identity, fixed['id'], tmp_path)
+    if extra == 'file':
+        (data/'unindexed.parquet').write_bytes(b'unindexed')
+    else:
+        (data/'extras/episode_999999').mkdir()
+    with pytest.raises(ValueError, match='source inventory'):
+        robocasa_source_identity(source.source_identity, fixed['id'], tmp_path)
