@@ -1,0 +1,562 @@
+"""Durable local generation jobs and independent dataset publication."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import queue
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+from fastapi import HTTPException
+
+from .dataset import (MAX_BYTES, atomic_json, canonical, digest, export_dataset, file_digest,
+                      iter_episodes, publish_dataset, read_episode, read_json, read_manifest,
+                      safe_path, source_fingerprint, write_episode)
+from .models import GenerationRequest
+from .worker import ROOT, code_identity
+
+TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
+WORKER_SCRIPT = Path(__file__).with_name("worker.py")
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def identifier(prefix):
+    return prefix + "-" + uuid.uuid4().hex[:20]
+
+
+class GenerationService:
+    def __init__(self, manager, recipe_catalog):
+        self.manager, self.recipe_catalog = manager, recipe_catalog
+        self.root = Path(manager.directory) / "generation"
+        self.datasets = Path(manager.directory) / "datasets"
+        for folder in (self.root / "plans", self.root / "jobs", self.root / "keys", self.datasets):
+            folder.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.queue = queue.Queue()
+        self.stop = threading.Event()
+        self.processes = {}
+        self.log_cursors = {}
+        self.thread = None
+
+    def catalog(self):
+        value = self.recipe_catalog()
+        return {"items": value} if isinstance(value, list) else value
+
+    def start(self):
+        with self.lock:
+            if self.thread is not None:
+                return
+            for job in self.list_jobs()["items"]:
+                if job["status"] not in TERMINAL:
+                    published = self.datasets / ("dataset-" + job["id"])
+                    if (published / "manifest.json").exists():
+                        manifest = read_manifest(published)
+                        for _ in iter_episodes(published):
+                            pass
+                        if manifest.get("generation_id") != job["id"]:
+                            raise ValueError("Published dataset belongs to another generation")
+                        self._update(job["id"], status="succeeded" if manifest["status"] == "READY" else "partial" if manifest["accepted_episodes"] else "failed",
+                                     dataset_id=manifest["id"], accepted_episodes=manifest["accepted_episodes"],
+                                     finished_at=now(), stopped_reason="recovered_atomic_publication")
+                        continue
+                    # A restart never repeats a candidate implicitly.
+                    self._update(job["id"], status="interrupted", finished_at=now(),
+                                 error="控制服务重启，候选边界已保留；请显式重试。")
+            self.stop.clear()
+            self.queue = queue.Queue()
+            self.thread = threading.Thread(target=self._dispatch, daemon=True, name="generation-dispatch")
+            self.thread.start()
+
+    def close(self):
+        self.stop.set()
+        self.queue.put(None)
+        with self.lock:
+            processes = list(self.processes.values())
+        for process in processes:
+            self.manager.terminate(process)
+        if self.thread is not None:
+            self.thread.join(timeout=15)
+        with self.lock:
+            for job in self.list_jobs()["items"]:
+                if job["status"] not in TERMINAL:
+                    self._update(job["id"], status="interrupted", finished_at=now(), error="控制服务已停止。")
+            self.thread = None
+
+    def _resource(self, kind, resource_id):
+        if not isinstance(resource_id, str) or not resource_id or Path(resource_id).name != resource_id or resource_id in {".", ".."}:
+            raise HTTPException(404, "资源不存在")
+        return safe_path(self.root / kind, resource_id + ".json")
+
+    def _job_dir(self, job_id):
+        self._resource("jobs", job_id)
+        return safe_path(self.root / "outputs", job_id)
+
+    def _load(self, kind, resource_id):
+        path = self._resource(kind, resource_id)
+        if not path.is_file():
+            raise HTTPException(404, "资源不存在")
+        return read_json(path)
+
+    def plan(self, plan_id):
+        return self._load("plans", plan_id)
+
+    def job(self, job_id):
+        return self._load("jobs", job_id)
+
+    def list_jobs(self):
+        with self.lock:
+            values = [read_json(path) for path in (self.root / "jobs").glob("*.json")]
+        return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True)}
+
+    def _update(self, job_id, **changes):
+        with self.lock:
+            value = self.job(job_id)
+            value.update(changes)
+            atomic_json(self._resource("jobs", job_id), value)
+            return value
+
+    def _idempotent(self, operation, key, request):
+        if key is None:
+            return None
+        if not 1 <= len(key) <= 128:
+            raise HTTPException(422, "幂等键长度应为 1–128")
+        path = self.root / "keys" / (hashlib.sha256((operation + ":" + key).encode()).hexdigest() + ".json")
+        if path.exists():
+            value = read_json(path)
+            if value["request_sha256"] != digest(request):
+                raise HTTPException(409, "同一幂等键不能用于不同请求")
+            return value
+        return {"path": str(path), "request_sha256": digest(request)}
+
+    def create_plan(self, request, key=None):
+        request = GenerationRequest.model_validate(request).model_dump()
+        if request["max_candidates"] < request["target_episodes"]:
+            raise HTTPException(422, "候选预算不能少于目标回合数")
+        with self.lock:
+            previous = self._idempotent("plan", key, request)
+            if previous and previous.get("id"):
+                return self.plan(previous["id"])
+            recipe = next((v for v in self.catalog()["items"] if v["id"] == request["recipe_id"]), None)
+            if recipe is None:
+                raise HTTPException(404, "生成配方不存在")
+            recipe = json.loads(canonical(recipe))
+            reasons = [] if recipe.get("available") else [recipe.get("reason") or "该配方尚未完成真实生成验收"]
+            execution = recipe.get("execution", {})
+            if not isinstance(execution.get("python"), str) or not Path(execution.get("python", "")).is_absolute():
+                reasons.append("生成运行时没有冻结的 Python 解释器")
+            source = None
+            method = str(recipe.get("method", "")).upper()
+            augmentation = method in {"DEMO_AUGMENT", "SOURCE_AUGMENTATION", "DEMO_AUGMENTATION"}
+            if augmentation:
+                if not request.get("source_dataset_id"):
+                    reasons.append("示范扩增需要选择已发布源数据集")
+                else:
+                    manifest = self.dataset(request["source_dataset_id"])
+                    if manifest["status"] != "READY" or not manifest["accepted_episodes"]:
+                        reasons.append("示范扩增只接受非空 READY 数据集")
+                    if manifest.get("task_id") != recipe["task_id"]:
+                        reasons.append("源示范任务与配方不一致")
+                    splits = {v["split"] for v in manifest["episodes"]}
+                    if splits != {request["split"]}:
+                        reasons.append("源示范及派生数据必须保持同一 TRAIN/DEV 划分，TEST 禁止扩增")
+                    source = {"dataset_id": manifest["id"], "directory": str(self.dataset_directory(manifest["id"])), "manifest": manifest}
+                    try:
+                        required = recipe.get("source_required_fields", [])
+                        for metadata, arrays in iter_episodes(source["directory"]):
+                            missing = [name for name in required if name not in arrays]
+                            if missing:
+                                reasons.append("源示范缺少扩增字段：" + ", ".join(missing))
+                            if recipe.get("source_transfer_policy", "SAME_BINDING") != "VALIDATED_RETARGET":
+                                provenance = metadata["provenance"]
+                                for field in ("backend_id", "robot_id", "control_mode", "task_spec_sha256"):
+                                    if recipe.get(field) is not None and provenance.get(field) != recipe[field]:
+                                        reasons.append("源示范的 " + field + " 与 SAME_BINDING 配方不一致")
+                            elif not recipe.get("retarget_adapter_id") or not recipe.get("retarget_validation_evidence"):
+                                reasons.append("跨绑定扩增缺少已验证的 retarget adapter 与证据")
+                    except (ValueError, OSError, KeyError) as exc:
+                        reasons.append("源示范完整性检查失败：" + str(exc))
+            elif request.get("source_dataset_id"):
+                raise HTTPException(422, "脚本生成不能指定源数据集")
+            plan = {"schema_version": "generation-plan.v1", "id": identifier("gplan"), "created_at": now(),
+                    "status": "BLOCKED" if reasons else "READY", "reasons": reasons, "request": request,
+                    "recipe": recipe, "execution": execution, "worker_code_sha256": code_identity()}
+            if source:
+                plan["source"] = source
+            plan["sha256"] = digest(plan)
+            atomic_json(self._resource("plans", plan["id"]), plan)
+            if previous:
+                atomic_json(previous["path"], dict(previous, id=plan["id"]))
+            return plan
+
+    def _verify_plan(self, plan):
+        if plan.get("sha256") != digest({k: v for k, v in plan.items() if k != "sha256"}):
+            raise HTTPException(409, "生成计划摘要无效")
+        if plan["status"] != "READY":
+            raise HTTPException(409, "生成计划被阻止：" + "；".join(plan["reasons"]))
+        current = next((v for v in self.catalog()["items"] if v["id"] == plan["recipe"]["id"]), None)
+        if not current or not current.get("available"):
+            raise HTTPException(409, "生成配方当前不可执行")
+        for key in ("identity_sha256", "execution", "provider", "release", "task_id", "method", "robot_id", "control_mode",
+                    "source_required_fields", "source_transfer_policy", "sampling", "quality", "task_spec_sha256"):
+            if current.get(key) != plan["recipe"].get(key):
+                raise HTTPException(409, "生成配方或运行身份已改变，请重新创建计划")
+        if plan["worker_code_sha256"] != code_identity():
+            raise HTTPException(409, "生成代码已改变，请重新创建计划")
+        if plan.get("source"):
+            source = self.dataset(plan["source"]["dataset_id"])
+            if source["sha256"] != plan["source"]["manifest"]["sha256"]:
+                raise HTTPException(409, "源数据集身份已改变")
+            # Validate source arrays before giving native workers any source paths.
+            for _ in iter_episodes(self.dataset_directory(source["id"])):
+                pass
+
+    def submit(self, plan_id, key=None, *, retry_of=None):
+        with self.lock:
+            request = {"plan_id": plan_id, "retry_of": retry_of}
+            previous = self._idempotent("submit", key, request)
+            if previous and previous.get("id"):
+                return self.job(previous["id"])
+            plan = self.plan(plan_id)
+            self._verify_plan(plan)
+            if retry_of:
+                parent = self.job(retry_of)
+                if parent["status"] not in TERMINAL or parent["status"] == "succeeded":
+                    raise HTTPException(409, "仅未完成目标的已结束生成作业可重试")
+                if any(v.get("retry_of") == retry_of for v in self.list_jobs()["items"]):
+                    raise HTTPException(409, "此作业已创建重试，请查看已有重试作业")
+            else:
+                parent = None
+                if any(v["plan_id"] == plan_id and not v.get("retry_of") for v in self.list_jobs()["items"]):
+                    raise HTTPException(409, "此计划已执行；请查看原作业或显式重试")
+            job_id = identifier("gen")
+            job = {"id": job_id, "plan_id": plan_id, "recipe_id": plan["recipe"]["id"], "status": "queued",
+                   "created_at": now(), "started_at": None, "finished_at": None,
+                   "requested_episodes": plan["request"]["target_episodes"], "accepted_episodes": 0,
+                   "attempted_candidates": 0, "rejected_candidates": 0, "dataset_id": None,
+                   "error": None, "stopped_reason": None, "retry_of": retry_of,
+                   "lineage_id": parent["lineage_id"] if parent else job_id}
+            directory = self._job_dir(job_id)
+            directory.mkdir(parents=True)
+            candidates = []
+            if parent:
+                candidates = self._candidates(parent["id"])
+                for candidate in candidates:
+                    if candidate["status"] == "accepted":
+                        metadata, _ = read_episode(self._job_dir(parent["id"]), candidate["episode_path"])
+                        for name in (candidate["episode_path"], metadata["array_file"]):
+                            destination = safe_path(directory, name)
+                            destination.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copyfile(safe_path(self._job_dir(parent["id"]), name), destination)
+                job.update(self._counts(candidates))
+            atomic_json(directory / "candidates.json", candidates)
+            atomic_json(self._resource("jobs", job_id), job)
+            if previous:
+                atomic_json(previous["path"], dict(previous, id=job_id))
+            self.log(job_id, "生成计划已冻结，等待本机计算资源。")
+            self.queue.put(job_id)
+            return job
+
+    @staticmethod
+    def _counts(candidates):
+        accepted = sum(v["status"] == "accepted" for v in candidates)
+        return {"accepted_episodes": accepted, "attempted_candidates": len(candidates), "rejected_candidates": len(candidates) - accepted}
+
+    def _candidates(self, job_id):
+        path = self._job_dir(job_id) / "candidates.json"
+        return read_json(path) if path.exists() else []
+
+    def _candidate(self, job_id, report):
+        with self.lock:
+            plan = self.plan(self.job(job_id)["plan_id"])
+            if type(report.get("index")) is not int or not 0 <= report["index"] < plan["request"]["max_candidates"]:
+                raise ValueError("Provider candidate index exceeds its frozen budget")
+            if report.get("candidate_id") != "candidate-" + format(report["index"], "06d"):
+                raise ValueError("Candidate identity differs from its stable index")
+            if report.get("status") not in {"accepted", "rejected"} or type(report.get("seed")) is not int:
+                raise ValueError("Provider candidate report is incomplete")
+            if report["status"] == "accepted":
+                metadata, _ = read_episode(self._job_dir(job_id), report["episode_path"], max_bytes=min(plan["request"]["max_bytes"], MAX_BYTES))
+                if metadata["candidate_id"] != report["candidate_id"] or metadata["quality"].get("accepted") is not True or metadata["quality"].get("native_success") is not True:
+                    raise ValueError("Accepted candidate lacks complete quality evidence")
+            candidates = self._candidates(job_id)
+            previous = next((v for v in candidates if v["index"] == report["index"]), None)
+            if previous:
+                if previous != report:
+                    raise ValueError("Completed candidate cannot be changed or re-published")
+                return
+            candidates.append(report)
+            candidates.sort(key=lambda v: v["index"])
+            if self._counts(candidates)["accepted_episodes"] > plan["request"]["target_episodes"]:
+                raise ValueError("Provider exceeded its accepted episode target")
+            atomic_json(self._job_dir(job_id) / "candidates.json", candidates)
+            self._update(job_id, **self._counts(candidates))
+
+    def log(self, job_id, message, level="info"):
+        with self.lock:
+            path = self._job_dir(job_id) / "logs.jsonl"
+            if path.exists() and path.stat().st_size > 32 * 1024 * 1024:
+                return  # Native diagnostics must not consume an unbounded disk budget.
+            if job_id not in self.log_cursors:
+                if path.exists():
+                    with path.open() as stream:
+                        self.log_cursors[job_id] = sum(1 for _ in stream)
+                else:
+                    self.log_cursors[job_id] = 0
+            cursor = self.log_cursors[job_id] + 1
+            record = {"cursor": cursor, "time": now(), "level": level, "message": str(message)[:16000]}
+            with path.open("a") as stream:
+                stream.write(canonical(record).decode() + "\n")
+            self.log_cursors[job_id] = cursor
+
+    def logs(self, job_id, cursor=0):
+        self.job(job_id)
+        path = self._job_dir(job_id) / "logs.jsonl"
+        with self.lock:
+            values = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        selected = [v for v in values if v["cursor"] > cursor][:2000]
+        return {"lines": selected, "cursor": selected[-1]["cursor"] if selected else cursor}
+
+    def cancel(self, job_id):
+        with self.lock:
+            job = self.job(job_id)
+            if job["status"] in TERMINAL:
+                return job
+            process = self.processes.get(job_id)
+            self._update(job_id, status="cancelled", finished_at=now(), stopped_reason="user_cancelled")
+        if process is not None:
+            self.manager.terminate(process)
+        self.log(job_id, "已取消；完整候选保留，未完成回合不会发布。")
+        return self.job(job_id)
+
+    def retry(self, job_id, key=None):
+        job = self.job(job_id)
+        return self.submit(job["plan_id"], key, retry_of=job_id)
+
+    def _dispatch(self):
+        while not self.stop.is_set():
+            job_id = self.queue.get()
+            if job_id is None:
+                return
+            try:
+                self._execute(job_id)
+            except Exception as exc:
+                self.log(job_id, str(exc), "error")
+                if self.job(job_id)["status"] not in TERMINAL:
+                    self._update(job_id, status="failed", finished_at=now(), error=str(exc))
+
+    def _execute(self, job_id):
+        while not self.stop.is_set() and self.job(job_id)["status"] == "queued":
+            if self.manager.compute_lock.acquire(timeout=.25):
+                break
+        else:
+            return
+        try:
+            with self.lock:
+                if self.stop.is_set() or self.job(job_id)["status"] != "queued":
+                    return
+                plan = self.plan(self.job(job_id)["plan_id"])
+                self._verify_plan(plan)
+                directory = self._job_dir(job_id)
+                candidates = self._candidates(job_id)
+                spec = dict(plan, runtime_job_id=job_id,
+                            resume={"completed_indices": [v["index"] for v in candidates], "accepted_episodes": self._counts(candidates)["accepted_episodes"]})
+                atomic_json(directory / "spec.json", spec)
+                env = os.environ.copy()
+                env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl", OMNI_KIT_ACCEPT_EULA="YES")
+                env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+                process = subprocess.Popen([plan["execution"]["python"], "-u", str(WORKER_SCRIPT), "--spec", str(directory / "spec.json"), "--output-dir", str(directory)],
+                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=ROOT, env=env,
+                                           text=True, encoding="utf-8", errors="replace", start_new_session=True)
+                self.processes[job_id] = process
+                self._update(job_id, status="running", started_at=now())
+            lines = queue.Queue()
+            def reader():
+                try:
+                    for line in process.stdout:
+                        lines.put(line)
+                finally:
+                    lines.put(None)
+            thread = threading.Thread(target=reader, daemon=True)
+            thread.start()
+            deadline, error = time.monotonic() + plan["request"]["max_wall_seconds"], None
+            try:
+                while True:
+                    if self.stop.is_set() or self.job(job_id)["status"] == "cancelled":
+                        self.manager.terminate(process)
+                    if time.monotonic() > deadline:
+                        error = "生成达到冻结的运行时间预算"
+                        self.manager.terminate(process)
+                    try:
+                        line = lines.get(timeout=.25)
+                    except queue.Empty:
+                        continue
+                    if line is None:
+                        break
+                    self.log(job_id, line.rstrip())
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(event, dict) and event.get("type") == "candidate":
+                        self._candidate(job_id, {k: v for k, v in event.items() if k != "type"})
+                code = process.wait(timeout=10)
+                result_path = directory / "provider-result.json"
+                result = read_json(result_path) if result_path.exists() and code == 0 else {}
+                for report in result.get("candidates", []):
+                    self._candidate(job_id, report)
+                if code and not error:
+                    error = f"生成执行器退出码 {code}；请查看日志。"
+                manifest = self._publish_job(job_id, plan)
+                job = self.job(job_id)
+                changes = {"dataset_id": manifest["id"] if manifest else None,
+                           "stopped_reason": result.get("stopped_reason") or ("wall_budget" if error else "completed")}
+                if job["status"] != "cancelled":
+                    status = "interrupted" if self.stop.is_set() else ("succeeded" if manifest and manifest["status"] == "READY" else "partial" if manifest and manifest["accepted_episodes"] else "failed")
+                    changes.update(status=status, finished_at=now(), error=error)
+                self._update(job_id, **changes)
+            finally:
+                self.manager.terminate(process)
+                if process.stdout:
+                    process.stdout.close()
+                thread.join(timeout=2)
+                with self.lock:
+                    self.processes.pop(job_id, None)
+        finally:
+            self.manager.compute_lock.release()
+
+    def _families(self):
+        path = self.root / "source-families.json"
+        return read_json(path) if path.exists() else {}
+
+    def _merge_families(self, additions):
+        """Caller holds lock; concurrent CPU imports cannot replace other families."""
+        families = self._families()
+        for family, split in additions.items():
+            if family in families and families[family] != split:
+                raise ValueError("A source family cannot cross dataset splits")
+            families[family] = split
+        return families
+
+    def _publish_job(self, job_id, plan):
+        candidates = self._candidates(job_id)
+        accepted = [v for v in candidates if v["status"] == "accepted"]
+        directory = self._job_dir(job_id)
+        publication = directory / "publication"
+        publication.mkdir(exist_ok=True)
+        paths = []
+        families = {}
+        for candidate in accepted:
+            metadata, arrays = read_episode(directory, candidate["episode_path"])
+            if plan.get("source"):
+                sources = plan["source"]["manifest"]["episodes"]
+                family = metadata.get("source_family_id")
+                if family not in {v["source_family_id"] for v in sources}:
+                    raise ValueError("Augmented episode lost its source family")
+            else:
+                family = "family-" + digest({"recipe_id": plan["recipe"]["id"], "release": plan["recipe"].get("release"),
+                                             "task_id": plan["recipe"]["task_id"], "seed": candidate["seed"]})
+            split = plan["request"]["split"]
+            if family in families and families[family] != split:
+                raise ValueError("A source family cannot cross dataset splits")
+            families[family] = split
+            families["source-" + source_fingerprint(metadata, arrays)] = split
+            metadata = {k: v for k, v in metadata.items() if k not in {"sha256", "schema_version", "array_file", "array_sha256", "size_bytes", "arrays", "T", "uncompressed_bytes", "candidate_id"}}
+            metadata.update(source_family_id=family, split=split)
+            path = "episodes/" + candidate["candidate_id"] + ".json"
+            if not (publication / path).exists():
+                path = write_episode(publication, candidate["candidate_id"], arrays, metadata)
+            paths.append(path)
+        target = plan["request"]["target_episodes"]
+        status = "READY" if len(accepted) >= target else "PARTIAL" if accepted else "REJECTED"
+        job = self.job(job_id)
+        manifest = {"id": "dataset-" + job_id, "generation_id": job_id, "lineage_id": job["lineage_id"],
+                    "parent_dataset_id": self.job(job["retry_of"]).get("dataset_id") if job.get("retry_of") else None,
+                    "created_at": now(), "status": status, "task_id": plan["recipe"]["task_id"], "recipe_id": plan["recipe"]["id"],
+                    "target_episodes": target, "split": plan["request"]["split"], "plan_sha256": plan["sha256"],
+                    "execution": plan["execution"], "source_dataset_id": plan["request"].get("source_dataset_id"),
+                    "attempted_candidates": len(candidates), "rejected_candidates": len(candidates) - len(accepted),
+                    "quality_origin": "native_generation", "format_verified": True, "native_success_verified": True}
+        with self.lock:
+            families = self._merge_families(families)
+            result = publish_dataset(publication, self.datasets, manifest, paths, max_bytes=plan["request"]["max_bytes"])
+            atomic_json(self.root / "source-families.json", families)
+        return result
+
+    def dataset_directory(self, dataset_id):
+        if not isinstance(dataset_id, str) or Path(dataset_id).name != dataset_id or dataset_id in {".", ".."}:
+            raise HTTPException(404, "数据集不存在")
+        directory = safe_path(self.datasets, dataset_id)
+        if not (directory / "manifest.json").is_file():
+            raise HTTPException(404, "数据集不存在")
+        return directory
+
+    def dataset(self, dataset_id):
+        return read_manifest(self.dataset_directory(dataset_id))
+
+    def list_datasets(self):
+        values = [read_manifest(path.parent) for path in self.datasets.glob("*/manifest.json") if not path.parent.name.startswith(".")]
+        return {"items": sorted(values, key=lambda v: v["created_at"], reverse=True)}
+
+    def download(self, dataset_id):
+        with self.lock:
+            directory = self.dataset_directory(dataset_id)
+            exports = self.root / "exports"
+            exports.mkdir(exist_ok=True)
+            path = exports / (dataset_id + ".zip")
+            return export_dataset(directory, path)
+
+    def import_archive(self, archive):
+        """Validate untrusted ZIP/NPZ in a separate bounded CPU process."""
+        import_id = identifier("import")
+        staging = self.root / "imports" / import_id
+        staging.parent.mkdir(exist_ok=True)
+        environment = os.environ.copy()
+        environment.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
+        environment["PYTHONPATH"] = str(ROOT) + os.pathsep + environment.get("PYTHONPATH", "")
+        try:
+            completed = subprocess.run([sys.executable, str(WORKER_SCRIPT), "--import-archive", str(archive), "--output-dir", str(staging), "--max-bytes", str(MAX_BYTES)],
+                                       capture_output=True, text=True, env=environment, cwd=ROOT, timeout=45)
+            if completed.returncode:
+                raise HTTPException(422, "导入文件未通过独立校验：" + completed.stdout[-1500:])
+            original = read_manifest(staging)
+            normalized = staging / "normalized"
+            normalized.mkdir()
+            paths, families = [], {}
+            splits = set()
+            for index, (metadata, arrays) in enumerate(iter_episodes(staging)):
+                family = "source-" + source_fingerprint(metadata, arrays)
+                split = metadata["split"]
+                if family in families and families[family] != split:
+                    raise HTTPException(409, "同一源示范已存在于另一数据划分")
+                families[family] = split
+                splits.add(split)
+                metadata = {k: v for k, v in metadata.items() if k not in {"sha256", "schema_version", "array_file", "array_sha256", "size_bytes", "arrays", "T", "uncompressed_bytes", "candidate_id"}}
+                metadata.update(source_family_id=family)
+                metadata["provenance"] = dict(metadata["provenance"], import_origin_sha256=file_digest(archive), external_quality_claim=True)
+                paths.append(write_episode(normalized, "candidate-" + format(index, "06d"), arrays, metadata))
+            if not paths or len(splits) != 1:
+                raise HTTPException(422, "导入必须包含非空、同一划分的完整示范")
+            manifest = {"id": identifier("dataset"), "created_at": now(), "status": "READY", "task_id": original.get("task_id"),
+                        "recipe_id": None, "generation_id": None, "target_episodes": len(paths), "split": next(iter(splits)),
+                        "quality_origin": "imported_claim_structurally_validated", "format_verified": True,
+                        "native_success_verified": False, "source_archive_sha256": file_digest(archive)}
+            with self.lock:
+                families = self._merge_families(families)
+                result = publish_dataset(normalized, self.datasets, manifest, paths)
+                atomic_json(self.root / "source-families.json", families)
+            return result
+        except subprocess.TimeoutExpired as exc:
+            raise HTTPException(422, "导入校验超过 CPU 时间预算") from exc
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging)

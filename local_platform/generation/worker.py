@@ -1,0 +1,90 @@
+"""Isolated native generation and bounded CPU import entry points."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import sys
+import traceback
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+
+def code_identity():
+    directory = Path(__file__).parent
+    paths = sorted(directory.rglob("*.py"))
+    content = {path.relative_to(directory).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+    return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def emit(kind, **fields):
+    print(json.dumps(dict(fields, type=kind), ensure_ascii=False, allow_nan=False), flush=True)
+
+
+def verify_runtime(spec):
+    fixed = spec["execution"]
+    if fixed.get("python") != sys.executable:
+        raise ValueError("Generation interpreter differs from its frozen plan")
+    if fixed.get("python_version") and fixed["python_version"] != sys.version.split()[0]:
+        raise ValueError("Generation Python version differs from its frozen plan")
+    for package, expected in fixed.get("versions", {}).items():
+        if importlib.metadata.version(package) != expected:
+            raise ValueError("Generation runtime package changed: " + package)
+    if spec.get("worker_code_sha256") != code_identity():
+        raise ValueError("Generation implementation changed; create a new plan")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--spec", type=Path)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--import-archive", type=Path)
+    parser.add_argument("--max-bytes", type=int, default=512 * 1024**2)
+    args = parser.parse_args()
+    if sys.platform == "linux":
+        import ctypes
+        import signal
+        parent = os.getppid()
+        if ctypes.CDLL(None).prctl(1, signal.SIGTERM, 0, 0, 0) != 0 or parent != os.getppid():
+            raise RuntimeError("Could not bind worker lifetime to control service")
+    from local_platform.generation.dataset import atomic_json, digest, read_json, unpack_dataset
+    if args.import_archive:
+        import resource
+        resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
+        # Include interpreter/NumPy address-space overhead plus bounded arrays.
+        limit = max(3 * 1024**3, args.max_bytes * 4)
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+        unpack_dataset(args.import_archive, args.output_dir, max_bytes=args.max_bytes)
+        emit("import_validated")
+        return
+    spec = read_json(args.spec)
+    if spec.get("sha256") != digest({k: v for k, v in spec.items() if k not in {"sha256", "resume", "runtime_job_id"}}):
+        raise ValueError("Generation plan checksum differs")
+    verify_runtime(spec)
+    providers = {"maniskill_motionplanning": "native_maniskill", "robotwin_expert": "native_robotwin",
+                 "portable_mujoco": "portable", "portable_isaacsim": "portable"}
+    provider = spec["recipe"]["provider"]
+    if provider not in providers:
+        raise ValueError("Generation provider is not registered")
+    module = importlib.import_module("local_platform.generation." + providers[provider])
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    result = module.generate(spec, args.output_dir, emit)
+    if not isinstance(result, dict) or not isinstance(result.get("candidates"), list):
+        raise ValueError("Provider did not return a candidate report")
+    atomic_json(args.output_dir / "provider-result.json", result)
+    emit("complete", candidates=len(result["candidates"]), stopped_reason=result.get("stopped_reason"))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BaseException as exc:
+        emit("error", message=str(exc))
+        traceback.print_exc()
+        raise SystemExit(1)

@@ -1,0 +1,88 @@
+"""HTTP resources for generation; simulator packages stay out of this module."""
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+import tempfile
+
+from fastapi import Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+
+from .dataset import MAX_BYTES
+from .models import GenerationRequest, GenerationSubmit
+
+
+def mount_generation_api(app, service):
+    @app.get("/api/generation-recipes")
+    def recipes():
+        return service.catalog()
+
+    @app.post("/api/generation-plans", status_code=201)
+    def create_plan(spec: GenerationRequest, idempotency_key: str | None = Header(default=None)):
+        return service.create_plan(spec.model_dump(), idempotency_key)
+
+    @app.get("/api/generation-plans/{plan_id}")
+    def plan(plan_id: str):
+        return service.plan(plan_id)
+
+    @app.post("/api/generations", status_code=202)
+    def create_generation(spec: GenerationSubmit, idempotency_key: str | None = Header(default=None)):
+        return service.submit(spec.plan_id, idempotency_key)
+
+    @app.get("/api/generations")
+    def generations():
+        return service.list_jobs()
+
+    @app.get("/api/generations/{job_id}")
+    def generation(job_id: str):
+        return service.job(job_id)
+
+    @app.post("/api/generations/{job_id}/cancel")
+    def cancel_generation(job_id: str):
+        return service.cancel(job_id)
+
+    @app.post("/api/generations/{job_id}/retry", status_code=202)
+    def retry_generation(job_id: str, idempotency_key: str | None = Header(default=None)):
+        return service.retry(job_id, idempotency_key)
+
+    @app.get("/api/generations/{job_id}/logs")
+    def logs(job_id: str, cursor: int = Query(default=0, ge=0)):
+        return service.logs(job_id, cursor)
+
+    @app.get("/api/datasets")
+    def datasets():
+        return service.list_datasets()
+
+    @app.post("/api/datasets/import", status_code=201)
+    async def import_dataset(request: Request):
+        content_type = request.headers.get("content-type", "").split(";", 1)[0]
+        if content_type not in {"application/zip", "application/octet-stream"}:
+            raise HTTPException(415, "请上传 application/zip 原始数据集文件")
+        length = request.headers.get("content-length")
+        if length and int(length) > MAX_BYTES:
+            raise HTTPException(413, "导入文件上限为 512 MiB")
+        uploads = service.root / "uploads"
+        uploads.mkdir(exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=uploads, suffix=".zip", delete=False) as stream:
+            path, total = Path(stream.name), 0
+            try:
+                async for chunk in request.stream():
+                    total += len(chunk)
+                    if total > MAX_BYTES:
+                        raise HTTPException(413, "导入文件上限为 512 MiB")
+                    stream.write(chunk)
+                stream.flush()
+                try:
+                    return await asyncio.to_thread(service.import_archive, path)
+                except (ValueError, KeyError, OSError) as exc:
+                    raise HTTPException(422, str(exc)) from exc
+            finally:
+                path.unlink(missing_ok=True)
+
+    @app.get("/api/datasets/{dataset_id}")
+    def dataset(dataset_id: str):
+        return service.dataset(dataset_id)
+
+    @app.get("/api/datasets/{dataset_id}/download")
+    def download(dataset_id: str):
+        return FileResponse(service.download(dataset_id), media_type="application/zip", filename=dataset_id + ".zip")
