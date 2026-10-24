@@ -69,6 +69,7 @@
 - [当前登记身份复验](validation/validation-generation-registry-pipelines.json)。
 - [RoboTwin 首 7 个组合小批验收](validation/validation-generation-robotwin-first-seven-20261024.json)。
 - [RoboTwin 第二阶段扫描与重试队列](validation/validation-generation-robotwin-scan-phase2-20261024.json)。
+- [RoboTwin 原版资产 MuJoCo 重放](robotwin-native-engine-ports.md)、[两条完整小批验收](validation/validation-robotwin-native-port-mujoco-20261024.json)。
 - [原版任务引擎适配](native-task-engine-ports.md)、[当前双引擎与 Portable 120 条验收](validation/validation-generation-native-engine-ports-20261024.json)。
 - [RoboTwin 原生扩增](robotwin-demonstration-augmentation.md)、[20 条与密集驱动审计](validation/validation-robotwin-augmentation-20261024.json)。
 - [官方示范重放](generation-source-replay.md)、[80 条源回放验收](validation/validation-generation-source-replay-20261024.json)、[源探测异常修复](validation/validation-generation-catalog-source-errors-20261024.json)。
@@ -114,8 +115,11 @@ MuJoCo/Isaac 选择，以及 RoboTwin 扩增缺少源示范时阻止提交。完
 - RoboTwin stack_blocks_two clean 扩增已完成最终身份 20/20 并合入主线；旧批次
   取消前的 14 条完整原始轨迹及报告继续保留，未用于当前门禁。
 - Isaac Sim 原版 Panda/PushCube 及受 Portable 角度驱动单位修正影响的六个
-  配方均完成当前身份各 20/20；该次服务升级时目录为 125 项登记、32 项可用。其余任务的
-  MuJoCo/Isaac 适配仍需逐项实现，不能外推 RoboTwin 已支持多引擎。
+  配方均完成当前身份各 20/20；该次服务升级时目录为 125 项登记、32 项可用。RoboTwin 原版
+  Aloha/stack_blocks_two clean 的 MuJoCo 有限源重放另已通过当前身份两条小批，
+  共 8,256 个源驱动、66,048 个目标物理子步、552 窗口和 554 帧 RGB；原生源码
+  专家没有跨引擎执行，RoboTwin Isaac Sim 与每项最低 20 条仍待完成。
+  新目录为 126 项登记、56 项可用，57 个历史门禁条目；主服务加载新配方仍需后续升级。
 - 人工示范采集仍需扩展到 ManiSkill/RoboTwin 原生任务，补夹爪与双臂协议、严格
   固定控制周期和任务独立门禁；当前 Portable 证据不能替代这些原生验收。
 - 新增 AnymalC-Reach、PushT、TwoRobotPickCube、TwoRobotStackCube 的官方源已

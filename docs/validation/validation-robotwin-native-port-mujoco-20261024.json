@@ -21,7 +21,7 @@
     ".local-data/validation/generation-expansion-20261024/native-ports/robotwin-port-ui-v2/report.json": "0fecedf705b99003a39bb3fd7318b5a4eeb5fb1b92057757a1a6d3694ffad743"
   },
   "checks": {
-    "full_regression": "926 passed before four added malformed-asset catalog cases; final integration rerun recorded before merge",
+    "full_regression": "930 passed, 0 skipped, 57.25 s after rebase to 622dc62 and final malformed-asset catalog coverage",
     "frontend_build": "passed",
     "browser": "Chrome 156, isolated fixture UI; source required, finite budget clamp/overrun rejection, inherited split, frozen source_dataset_id; no live write",
     "independent_audit": {
@@ -65,10 +65,18 @@
       "source_dataset_sha256": "9480480b07e7b68b3387838f40d9868de242a5ce169e0deb85f720f84a2dd43a",
       "status": "passed"
     },
-    "failure_history": "v1 small passed before stricter source drive admission, retained; no-RGB prototype14/20 not a gate; asset conversion v4/v5 failures retained"
+    "failure_history": "v1 small passed before stricter source drive admission, retained; no-RGB prototype14/20 not a gate; asset conversion v4/v5 failures retained",
+    "targeted": "42 initial integration checks; 29 final catalog/source checks; all passed"
   },
   "remaining": [
     "minimum twenty-episode target-engine batch from fifty new native augmentation sources",
     "Isaac Sim binding and separate acceptance"
-  ]
+  ],
+  "gate": {
+    "previous_entries_preserved": 56,
+    "added_entries": 1,
+    "total_entries": 57,
+    "available": 56,
+    "registered": 126
+  }
 }

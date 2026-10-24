@@ -673,6 +673,17 @@
       "report": "docs/validation/validation-generation-pipelines.json",
       "status": "passed",
       "worker_code_sha256": "4693f8004c557c06502e0a4ca66ec539e9a3a58bd4b8e5f61437a335c76bca80"
+    },
+    "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1": {
+      "accepted_episodes": 2,
+      "commands": 552,
+      "dataset_sha256": "dc1af98e042a7bda6181336a4a5f5aecb0e8765f5783fde9f1cec9aed0ff881b",
+      "generation_id": "gen-ff58dddb4bb849bdb6a5",
+      "identity_sha256": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
+      "plan_sha256": "d997b8b06d4d7eee4202f6b929203d5f5b50ef229e3e8ebf68ee804487b8d56c",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/robotwin-mujoco-small-v2-report.json",
+      "status": "passed",
+      "worker_code_sha256": "079e328871bbba0db05752aa2066e7671d20d227023d6896f7505b1985272b09"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
