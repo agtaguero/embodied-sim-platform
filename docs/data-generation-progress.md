@@ -197,3 +197,16 @@ catalog 为 130 项登记、83 项可用。旧原始报告与执行身份保持�
 浏览器实测 RoboCasa 显示 108 条有限官方来源且可检查计划；RoboTwin 原版重放能选择
 MuJoCo/Isaac Sim，Isaac 显示已验收，但在常驻库缺少合格源示范时禁用计划提交。
 未创建实际用户作业。详见[服务升级验收](validation/validation-generation-rc-isaac-service-20261024.json)。
+
+
+### MuJoCo 同帧状态审计与临时准入撤销
+
+后续独立采集审计发现 Portable MuJoCo 在 `mj_step` 后直接保存派生位姿，导致关节状态
+和 TCP/物体位姿可能相差最后一个物理步；CPU 复现最大 TCP 差约 0.335 毫米。
+原版 Panda MuJoCo 绑定存在相同遗漏。现撤销这三项 MuJoCo 配方的当前准入，
+保留旧门禁内容、原始报告和数据集作历史；修复后需新完整轨迹及同帧审计，不能复用旧通过状态。
+目录暂为 **136 项登记、86 项可用**。原版 RoboTwin MuJoCo 已有步后刷新，不受此缺陷影响。
+
+共享代码身份还会使四项 Isaac 配方在修复树中换身份，已纳入新验收队列；这不表示已确认
+Isaac 有同一物理时序缺陷。RoboTwin 原生采集独立树继续执行，Portable 扩验已暂停。
+详见[准入撤销记录](validation/validation-generation-mujoco-state-admission-20261024.json)。

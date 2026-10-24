@@ -210,8 +210,10 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/engine-final-v1/maniskill.PushCube-v1.mujoco.port.v1.json",
       "raw_report_sha256": "387263406bb76bf013758794734babb64a6a15159ba1da45df9154d9e2aed441",
       "report": "docs/validation/validation-generation-native-engine-ports-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31"
+      "status": "invalidated",
+      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31",
+      "invalidated_reason": "Post-integration qpos/qvel were recorded with pre-integration MuJoCo derived poses. Admission withheld until post-step refresh and fresh native validation.",
+      "invalidated_evidence": "docs/validation/validation-generation-mujoco-state-admission-20261024.json"
     },
     "maniskill.PushCube-v1.script.v1": {
       "accepted_episodes": 2,
@@ -332,8 +334,10 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/engine-final-v1/portable.panda_push_cube.mujoco.demo_augment.v1.json",
       "raw_report_sha256": "3d5cb8231d7e37e37f04b64d651665ee26c47233d6c6fe8f9ece9b8e6cc84f26",
       "report": "docs/validation/validation-generation-native-engine-ports-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31"
+      "status": "invalidated",
+      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31",
+      "invalidated_reason": "Post-integration qpos/qvel were recorded with pre-integration MuJoCo derived poses. Admission withheld until post-step refresh and fresh native validation.",
+      "invalidated_evidence": "docs/validation/validation-generation-mujoco-state-admission-20261024.json"
     },
     "portable.panda_push_cube.mujoco.script_planner.v1": {
       "accepted_episodes": 20,
@@ -345,8 +349,10 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/engine-final-v1/portable.panda_push_cube.mujoco.script_planner.v1.json",
       "raw_report_sha256": "fbb0bd18adca07a6c66b09d2e61198b0362ab17f9e6dae8186568f9118ae083a",
       "report": "docs/validation/validation-generation-native-engine-ports-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31"
+      "status": "invalidated",
+      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31",
+      "invalidated_reason": "Post-integration qpos/qvel were recorded with pre-integration MuJoCo derived poses. Admission withheld until post-step refresh and fresh native validation.",
+      "invalidated_evidence": "docs/validation/validation-generation-mujoco-state-admission-20261024.json"
     },
     "robotwin.adjust_bottle.clean.script.v1": {
       "accepted_episodes": 2,

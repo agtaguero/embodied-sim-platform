@@ -1,0 +1,87 @@
+{
+  "schema_version": "generation-capability-invalidation.v1",
+  "date": "2026-10-24",
+  "status": "admission_withheld",
+  "affected_recipes": [
+    "portable.panda_push_cube.mujoco.script_planner.v1",
+    "portable.panda_push_cube.mujoco.demo_augment.v1",
+    "maniskill.PushCube-v1.mujoco.port.v1"
+  ],
+  "reason": "MuJoCo mj_step integrates qpos/qvel after derived body/site poses are computed; these two bindings did not refresh at the recorded control boundary. Portable CPU reproduction confirms up to 0.0003349577307944528 m stale TCP; original Panda binding uses the same missing-refresh path.",
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-state-refresh-cpu-diagnostic-v1.json",
+      "sha256": "a1deb444ea0123973245747dc10c3c4540c5d1151713e64dc4fc36d0621ccea3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-formal2-v1-deep-audit-failed-v2.json",
+      "sha256": "1662139cc3f225265a44dbdb124415e3925338f2b17b9b6cf7f4f22823fd4598"
+    }
+  ],
+  "old_gate_entries": {
+    "portable.panda_push_cube.mujoco.script_planner.v1": {
+      "accepted_episodes": 20,
+      "commands": 2400,
+      "dataset_sha256": "af3e60b00c9102704a08e62dbce2026fcf839a819de7b8cb244604dafca5e9f2",
+      "generation_id": "gen-eb50d50871704dd7b20a",
+      "identity_sha256": "21cf8d582d6ee88a39978f6648b0297f419139e9c4a05cfd5228cf6fcd211840",
+      "plan_sha256": "3ceed4c272b43014c28890cb0b383821bbdbadd4696ea39110a4b6f98b37692b",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/engine-final-v1/portable.panda_push_cube.mujoco.script_planner.v1.json",
+      "raw_report_sha256": "fbb0bd18adca07a6c66b09d2e61198b0362ab17f9e6dae8186568f9118ae083a",
+      "report": "docs/validation/validation-generation-native-engine-ports-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31"
+    },
+    "portable.panda_push_cube.mujoco.demo_augment.v1": {
+      "accepted_episodes": 20,
+      "commands": 2400,
+      "dataset_sha256": "47ce786327c2053ef1030f834c45731f6350e095e8d7a5f339fe6631f05da735",
+      "generation_id": "gen-e99b401e431c46ff815a",
+      "identity_sha256": "8d16774e4c32c8030fbee859680bf6e55bdd856a66471d78ad158a0927e961c5",
+      "plan_sha256": "1906864c00707b5c0c22bca1f3a93dea21a70444f9f47d4a8370edeb7d6608be",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/engine-final-v1/portable.panda_push_cube.mujoco.demo_augment.v1.json",
+      "raw_report_sha256": "3d5cb8231d7e37e37f04b64d651665ee26c47233d6c6fe8f9ece9b8e6cc84f26",
+      "report": "docs/validation/validation-generation-native-engine-ports-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31"
+    },
+    "maniskill.PushCube-v1.mujoco.port.v1": {
+      "accepted_episodes": 20,
+      "commands": 3789,
+      "dataset_sha256": "d87df663eaf9fd390c4ecfbad2501653f9b4b7e09a6d909d96434f911b4cc6f7",
+      "generation_id": "gen-8006a2a86b5a460da5d6",
+      "identity_sha256": "925a95d6469edbb61e2f3e5eedbe3d0a0a477ad34173cff3ca7ff2cbd46d4c97",
+      "plan_sha256": "b488c63ed880df816db2170edcf8ef2f21a95e4009aa279f6ed307fdaeec8996",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-ports/engine-final-v1/maniskill.PushCube-v1.mujoco.port.v1.json",
+      "raw_report_sha256": "387263406bb76bf013758794734babb64a6a15159ba1da45df9154d9e2aed441",
+      "report": "docs/validation/validation-generation-native-engine-ports-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "f433439352cab6910d6881100aede34d83d4534d49d90fa4010dae6089576c31"
+    }
+  },
+  "old_raw_reports_and_datasets_preserved": true,
+  "source_identity_changed": false,
+  "repair_worktree": "/tmp/sim-platform-generation-mujoco-state-refresh",
+  "repair_status": "Portable fix CPU tested; original Panda fix and fresh per-engine native batches pending. No replacement success claim.",
+  "unaffected_physics": "Original RoboTwin MuJoCo binding already refreshes after stepping. Native SAPIEN providers and Isaac state readers are not implicated in this MuJoCo lag.",
+  "identity_dependency_note": "The forthcoming implementation fix changes shared provider code hashes, including four additional Isaac recipes. Those must obtain fresh matching evidence before new gates; original reports remain history.",
+  "expected_catalog": {
+    "registered": 136,
+    "available": 86
+  },
+  "validation": {
+    "full_pytest": {
+      "passed": 1025,
+      "skipped": 0,
+      "failed": 0,
+      "seconds": 79.35
+    },
+    "catalog": {
+      "registered": 136,
+      "available": 86
+    },
+    "changed_gate_entries": 3,
+    "unchanged_gate_entries": 87,
+    "code_and_provider_identities_unchanged": true
+  }
+}
