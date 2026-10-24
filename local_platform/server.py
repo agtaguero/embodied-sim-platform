@@ -1124,7 +1124,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.put("/api/settings")
     def update_settings(settings: SettingsUpdate):
-        allowed = set(ACTIVE_BENCHMARKS)
+        generation_runtimes = {"generation-maniskill", "generation-mujoco", "generation-isaacsim"}
+        allowed = set(ACTIVE_BENCHMARKS) | generation_runtimes
         for name, setting in settings.runtimes.items():
             if name not in allowed:
                 raise HTTPException(422, f"未知运行时：{name}")
@@ -1140,8 +1141,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 setting.source_path = str(source.absolute())
         path = manager.directory / "settings.json"
         temp = path.with_suffix(".tmp")
-        temp.write_text(encode(settings.model_dump()), encoding="utf-8")
+        updated = settings.model_dump()
+        # Older clients only edit benchmark runtimes; preserve generation paths
+        # they cannot display. Sending an explicit empty setting restores defaults.
+        for name, setting in manager.config().get("runtimes", {}).items():
+            if name in generation_runtimes and name not in updated["runtimes"]:
+                updated["runtimes"][name] = setting
+        temp.write_text(encode(updated), encoding="utf-8")
         temp.replace(path)
+        from .generation.catalog import probe as generation_probe
+        generation_probe.cache_clear()
         with manager.cache_lock:
             manager.cached = None
         return manager.config()

@@ -130,6 +130,20 @@ def test_same_origin_settings_validation_and_unknown_routes(client):
     assert client.get("/api/runs/no-such-run").status_code == 404
 
 
+def test_generation_runtime_settings_survive_benchmark_only_clients(client):
+    configured = {name: {"python": sys.executable} for name in
+                  ("generation-maniskill", "generation-mujoco", "generation-isaacsim")}
+    response = client.put("/api/settings", json={"runtimes": configured})
+    assert response.status_code == 200
+    saved = response.json()["runtimes"]
+    response = client.put("/api/settings", json={"runtimes": {"maniskill": {"python": sys.executable}}})
+    assert response.status_code == 200
+    assert all(response.json()["runtimes"][name] == value for name, value in saved.items())
+    response = client.put("/api/settings", json={"runtimes": {"generation-mujoco": {}}})
+    assert response.json()["runtimes"]["generation-mujoco"]["python"] == ""
+    assert client.put("/api/settings", json={"runtimes": {"generation-arbitrary": {"python": sys.executable}}}).status_code == 422
+
+
 def test_restart_marks_interrupted_runs_without_replay(tmp_path):
     store = Store(tmp_path)
     run, _ = store.create(SPEC, {}, None)

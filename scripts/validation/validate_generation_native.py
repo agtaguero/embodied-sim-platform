@@ -22,7 +22,8 @@ def main():
     parser.add_argument("--benchmark", choices=["maniskill", "robotwin"], required=True)
     parser.add_argument("--task", required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--runtime-root", type=Path, default=Path("/home/byd/Projects/sim-platform/.runtimes"))
+    parser.add_argument("--runtime-root", type=Path, default=ROOT / ".runtimes",
+                        help="Directory containing native runtime environments (project/.runtimes)")
     parser.add_argument("--target", type=int, default=1)
     parser.add_argument("--max-candidates", type=int, default=3)
     parser.add_argument("--max-steps", type=int, default=500)
