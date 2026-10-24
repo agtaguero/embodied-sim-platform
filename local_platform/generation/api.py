@@ -10,6 +10,8 @@ from fastapi.responses import FileResponse
 
 from .dataset import MAX_BYTES
 from .models import GenerationRequest, GenerationSubmit
+from .exports import ExportRequest
+from .lifecycle import DatasetDeleteRequest, DatasetPinRequest, RetentionRequest
 
 
 def mount_generation_api(app, service):
@@ -89,6 +91,35 @@ def mount_generation_api(app, service):
     @app.get("/api/datasets/{dataset_id}")
     def dataset(dataset_id: str):
         return service.dataset(dataset_id)
+
+    @app.post("/api/dataset-retention/preview")
+    def retention_preview(spec: RetentionRequest):
+        return service.retention_preview(spec.model_dump())
+
+    @app.get("/api/datasets/{dataset_id}/deletion-preview")
+    def deletion_preview(dataset_id: str):
+        return service.dataset_deletion_preview(dataset_id)
+
+    @app.put("/api/datasets/{dataset_id}/pin")
+    def pin_dataset(dataset_id: str, spec: DatasetPinRequest):
+        return service.pin_dataset(dataset_id, spec.pinned)
+
+    @app.delete("/api/datasets/{dataset_id}")
+    def delete_dataset(dataset_id: str, spec: DatasetDeleteRequest):
+        return service.delete_dataset(dataset_id, spec.model_dump())
+
+    @app.get("/api/datasets/{dataset_id}/export-options")
+    def export_options(dataset_id: str):
+        return service.dataset_export_options(dataset_id)
+
+    @app.post("/api/datasets/{dataset_id}/exports", status_code=201)
+    def training_export(dataset_id: str, spec: ExportRequest):
+        return service.export_training_dataset(dataset_id, spec.model_dump())
+
+    @app.get("/api/dataset-exports/{export_id}")
+    def download_training_export(export_id: str):
+        path, metadata = service.training_export(export_id)
+        return FileResponse(path, media_type="application/x-hdf5", filename=metadata["dataset_id"] + "." + metadata["format"] + ".hdf5")
 
     @app.get("/api/datasets/{dataset_id}/download")
     def download(dataset_id: str):

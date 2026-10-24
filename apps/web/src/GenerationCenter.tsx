@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, Database, Download, FlaskConical, LoaderCircle, Pause, Play, RefreshCw, Square, Upload, XCircle } from 'lucide-react'
 import { api } from './api'
+import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
 
 type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string}
@@ -106,8 +107,9 @@ export default function GenerationCenter({view, refreshToken, showNotice}: {view
     </>}
     {view === 'datasets' && <section className="section-panel generation-section"><div className="section-heading"><div><h2><Database size={18}/>数据集版本</h2><p>已发布数据独立保留；导入示范需符合平台 ZIP 数据格式。</p></div><label className="button secondary generation-upload">{importing ? <LoaderCircle size={14} className="spin"/> : <Upload size={14}/>}导入示范<input type="file" accept=".zip,application/zip" disabled={importing} onChange={event => {void importFile(event.target.files?.[0]); event.target.value = ''}}/></label></div>
       <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>任务／版本</th><th>状态</th><th>轨迹数</th><th>划分</th><th>体积</th><th>操作</th></tr></thead><tbody>{datasets.map(dataset => <tr key={dataset.id}><td><button className="generation-task" onClick={() => setDatasetId(dataset.id)}>{dataset.task_id}<small>{dataset.id}</small></button></td><td>{labels[dataset.status] || dataset.status}<small className="generation-validation">{dataset.native_success_verified ? '原生成功已验证' : '导入示范 · 仅格式已核验'}</small></td><td>{dataset.accepted_episodes}</td><td>{dataset.split}</td><td>{bytes(dataset.size_bytes)}</td><td><a className="text-button" href={`/api/datasets/${encodeURIComponent(dataset.id)}/download`}><Download size={13}/>下载</a></td></tr>)}</tbody></table>{!datasets.length && <p className="generation-empty">生成成功或导入示范后，数据集版本会显示在这里。</p>}</div>
+      <DatasetRetention key={revision} onSelect={setDatasetId}/>
     </section>}
-    {datasetId && <DatasetDetail key={datasetId} id={datasetId} onClose={() => setDatasetId('')}/>}
+    {datasetId && <DatasetDetail key={datasetId} id={datasetId} onClose={() => setDatasetId('')} onDeleted={() => {setDatasetId(''); refresh(); showNotice('已删除该已发布版本，源家族账本与作业记录继续保留')}}/>}
   </div>
 }
 
@@ -163,7 +165,7 @@ function GenerationForm({recipes, datasets, onCreated, showNotice}: {recipes: Re
   </div></section>
 }
 
-function DatasetDetail({id, onClose}: {id: string; onClose: () => void}) {
+function DatasetDetail({id, onClose, onDeleted}: {id: string; onClose: () => void; onDeleted: () => void}) {
   const [dataset, setDataset] = useState<Dataset | null>(null)
   const [episodeId, setEpisodeId] = useState('')
   const [detail, setDetail] = useState<EpisodeDetail | null>(null)
@@ -195,6 +197,7 @@ function DatasetDetail({id, onClose}: {id: string; onClose: () => void}) {
       <div className="generation-form-grid"><label>轨迹<select value={episodeId} onChange={event => setEpisodeId(event.target.value)}>{dataset.episodes.map((episode, index) => {const key = episode.id || episode.episode_id || episode.candidate_id || String(index); return <option key={key} value={key}>轨迹 {index + 1} · {key}</option>})}</select></label>{detail && <label>相机<select value={field} onChange={event => {setField(event.target.value); setError('')}}>{detail.image_keys.map(key => <option key={key}>{key}</option>)}</select></label>}</div>
       {imageUrl && <div className="generation-player"><img src={imageUrl} alt={`真实轨迹 ${episodeId} 的第 ${frame} 帧`} onError={() => {setPlaying(false); setError('图像读取失败，请检查数据完整性')}}/><div className="generation-actions"><button className="button secondary" onClick={() => {if (frame === (detail?.frames || 1) - 1) setFrame(0); setPlaying(value => !value)}}>{playing ? <Pause size={14}/> : <Play size={14}/>} {playing ? '暂停' : '播放'}</button><input aria-label="轨迹帧" type="range" min={0} max={(detail?.frames || 1) - 1} value={frame} onChange={event => {setPlaying(false); setFrame(Number(event.target.value))}}/><span>{frame + 1} / {detail?.frames}</span></div><small>逐帧查看采集的真实观测；播放速度为 10 帧／秒。</small></div>}
       {detail && <details className="generation-metadata"><summary>查看数据字段、单位与执行来源</summary><pre>{JSON.stringify({fields: detail.fields, metadata: detail.metadata}, null, 2)}</pre></details>}
+      <DatasetOperations id={id} onDeleted={onDeleted}/>
     </>}
   </div></section>
 }

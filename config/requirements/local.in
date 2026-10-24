@@ -3,6 +3,7 @@ uvicorn>=0.30,<1
 httpx>=0.28,<1
 pytest>=8,<10
 numpy>=2,<3
+h5py>=3.11,<4
 gymnasium[mujoco,classic-control]>=1.0,<2
 mujoco>=3.3,<4
 pillow>=12,<13

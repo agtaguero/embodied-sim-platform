@@ -21,6 +21,8 @@ from .dataset import (MAX_BYTES, atomic_json, canonical, digest, export_dataset,
                       iter_episodes, publish_dataset, read_episode, read_json, read_manifest,
                       safe_path, source_fingerprint, write_episode)
 from .models import GenerationRequest
+from .exports import DatasetExportMixin
+from .lifecycle import DatasetLifecycleMixin
 from .worker import ROOT, code_identity
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
@@ -69,7 +71,7 @@ def _portable_source_reasons(recipe, metadata, arrays):
     return reasons
 
 
-class GenerationService:
+class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
     def __init__(self, manager, recipe_catalog):
         self.manager, self.recipe_catalog = manager, recipe_catalog
         self.root = Path(manager.directory) / "generation"

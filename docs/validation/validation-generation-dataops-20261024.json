@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-24",
+  "base_commit": "fe0b38f",
+  "scope": [
+    "Lossless HDF5 export with original T+1/T arrays and complete metadata",
+    "Explicitly bounded single-vector action mapping to offline robomimic HDF5 layout",
+    "Read-only retention recommendations, dataset pins and reviewed single-version removal",
+    "Source family, derived version, active job and active export reference protection"
+  ],
+  "verification": {
+    "targeted_pytest": {"passed": 77, "failed": 0},
+    "full_pytest": {"passed": 747, "skipped": 6, "failed": 0},
+    "frontend_build": "passed",
+    "hdf5_reader": "h5py 3.11.0 actual array/dtype/alignment/inverse-action round-trip",
+    "git_diff_check": "passed",
+    "browser_interaction": "not performed: computer-use browser inventory empty"
+  },
+  "environment": {
+    "python": "/home/byd/Projects/sim-platform/.venv/bin/python",
+    "additional_pythonpath": "/tmp/sim-platform-generation-dataops-deps",
+    "h5py_source": "existing cached h5py-3.11.0 cp310 wheel, extracted into temporary dependency directory",
+    "main_environment_modified": false,
+    "full_suite_initial_failure": "Worktree lacked .venv path used by existing model tests; rerun passed after read-only environment symlink"
+  },
+  "safety": {
+    "user_data_deleted": false,
+    "deletion_tests": "temporary pytest datasets only",
+    "automatic_deletion": false,
+    "source_family_ledgers_preserved": true,
+    "provider_identity_files_modified": false,
+    "old_generation_plans": "New generation modules change whole-worker digest; create new plans before execution"
+  },
+  "not_claimed": [
+    "robomimic trainer or model convergence validation",
+    "Native environment rollout or control-adapter validation",
+    "RoboTwin dense command flattening into single-step actions",
+    "Background automatic deletion",
+    "Cleanup of generation candidate storage or independent exported copies"
+  ]
+}
