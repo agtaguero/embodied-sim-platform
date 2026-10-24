@@ -58,6 +58,10 @@ def check_dataset(directory, source_directory):
         velocity = arrays["command__joint_drive_velocity"][mask]
         np.testing.assert_array_equal(command[:, other_indices], dense["joint_drive_position"][:, other_indices])
         np.testing.assert_array_equal(velocity[:, other_indices], dense["joint_drive_velocity"][:, other_indices])
+        correction = command[:, arm_indices] - dense["joint_drive_position"][:, arm_indices]
+        correction_velocity = np.diff(correction, axis=0, prepend=np.zeros((1, len(arm_indices)))) * metadata["profile"]["physics_frequency_hz"]
+        np.testing.assert_allclose(velocity[:, arm_indices], dense["joint_drive_velocity"][:, arm_indices] + correction_velocity,
+                                   atol=3e-5, rtol=1e-4)
         difference = float(np.max(np.abs(command[:, arm_indices] - dense["joint_drive_position"][:, arm_indices])))
         if difference < 1e-4:
             raise ValueError("Actual joint commands were not retargeted")
