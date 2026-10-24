@@ -105,6 +105,7 @@ def _evidence():
 
 def get_catalog(config=None, refresh=False):
     from .portable.task import task_identity
+    from .source_replay import definitions as source_definitions, source_identity as replay_source_identity
     config = config or {}
     if refresh:
         probe.cache_clear()
@@ -113,6 +114,7 @@ def get_catalog(config=None, refresh=False):
         "robotwin": ("robotwin", ("numpy", "sapien", "torch", "mplib", "nvidia-curobo"), "robotwin"),
         "mujoco": ("generation-mujoco", ("numpy", "mujoco"), None),
         "isaacsim": ("generation-isaacsim", ("numpy", "isaacsim", "mujoco"), None),
+        "libero_replay": ("generation-libero", ("numpy", "h5py", "robosuite", "mujoco", "torch"), "libero"),
     }
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {key: pool.submit(_runtime, config, *args) for key, args in definitions.items()}
@@ -143,11 +145,24 @@ def get_catalog(config=None, refresh=False):
                 execution.update(native_port_asset_root=str(asset_directory), native_port_asset_sha256=asset_sha)
             except (ValueError, OSError) as exc:
                 port_reason = "原生任务引擎适配资产不可用：" + str(exc)
+
+        source_reason = ""
+        if recipe["method"] == "SOURCE_REPLAY":
+            try:
+                execution["official_source"] = replay_source_identity(recipe["official_source_id"], runtime_root())
+                if recipe["benchmark_id"] == "maniskill":
+                    from .source_replay import physx_library_identity
+                    execution["physx_gpu_library"] = physx_library_identity(runtime_root())
+                if recipe["benchmark_id"] == "libero" and runtime[runtime_key]["available"]:
+                    from local_platform.runners.libero import source_identity as libero_identity
+                    execution["libero_source_identity"] = libero_identity(execution["source_path"])
+            except (ValueError, OSError, KeyError, RuntimeError) as exc:
+                source_reason = str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
         validated = (validation.get("status") == "passed" and validation.get("identity_sha256") == fingerprint
                      and validation.get("accepted_episodes", 0) > 0)
-        reason = runtime[runtime_key].get("reason", "") or port_reason
+        reason = runtime[runtime_key].get("reason", "") or port_reason or source_reason
         if not reason and recipe["benchmark_id"] == "maniskill":
             from local_platform.runners.maniskill import missing_assets, task_metadata
             missing = missing_assets(task_metadata(recipe["task_id"]), runtime_root() / ".runtimes/assets/maniskill", recipe["robot_id"])
@@ -160,6 +175,8 @@ def get_catalog(config=None, refresh=False):
         if not reason and not validated:
             reason = "该任务／方法／后端尚未完成当前版本的完整轨迹生成验收"
         items.append({**recipe, "execution": execution, "identity_sha256": fingerprint,
+                      **({"source_episode_count": len(execution.get("official_source", {}).get("episodes", []))}
+                         if recipe["method"] == "SOURCE_REPLAY" else {}),
                       "available": not reason, "reason": reason,
                       "validation_status": "validated" if validated and not reason else
                           "dependencies_checked" if runtime[runtime_key]["available"] else "missing_runtime",
@@ -211,6 +228,17 @@ def get_catalog(config=None, refresh=False):
          "task_variant": "native_asset_port.v1", "official_benchmark_score": False,
          "description": "使用 ManiSkill 原版 Panda 资产、初始状态范围、控制语义及成功判据；MuJoCo 物理与渲染、适配规划器分别验收，不等同于官方 SAPIEN 成绩。"}, "mujoco")
 
+    for source in source_definitions():
+        benchmark = source["benchmark_id"]
+        add({"id": f"{benchmark}.{source['task_id'].replace('/', '.')}.source_replay.v1",
+             "name": f"{source['task_id']} · 官方示范重放", "benchmark_id": benchmark,
+             "task_id": source["task_id"], "backend_id": "sapien" if benchmark == "maniskill" else "mujoco",
+             "method": "SOURCE_REPLAY", "provider": benchmark + "_source_replay", "release": "1.0.0",
+             "robot_id": source["robot_id"], "control_mode": source["control_mode"],
+             "sampling_preset": "fixed_source_episode", "official_source_id": source["id"],
+             "description": "固定摘要的官方示范：仅恢复初始状态一次、执行原始动作并重新记录 RGB/T+1 状态和原生成功判定；有限源重放，不是新场景扩增。"},
+            "maniskill" if benchmark == "maniskill" else "libero_replay")
+
     coverage = []
     for benchmark in ACTIVE_BENCHMARKS:
         tasks = manifest(benchmark)["tasks"]
@@ -220,5 +248,7 @@ def get_catalog(config=None, refresh=False):
                          "implemented_script_tasks": len({item["task_id"] for item in recipes if item["method"] == "SCRIPT_PLANNER"}),
                          "validated_script_tasks": len({item["task_id"] for item in available if item["method"] == "SCRIPT_PLANNER"}),
                          "validated_augmentation_tasks": len({item["task_id"] for item in available if item["method"] == "DEMO_AUGMENT"}),
+                         "implemented_source_replay_tasks": len({item["task_id"] for item in recipes if item["method"] == "SOURCE_REPLAY"}),
+                         "validated_source_replay_tasks": len({item["task_id"] for item in available if item["method"] == "SOURCE_REPLAY"}),
                          "remaining_reason": "人工示范扩增和跨引擎绑定须逐任务实现并验收；原生任务可评测不表示可合成。"})
     return {"items": items, "coverage": coverage, "schema_version": "generation-catalog.v1"}

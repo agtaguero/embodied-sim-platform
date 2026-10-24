@@ -100,6 +100,10 @@ Portable 扩增源还需要 `command__ee_target_world_m`、`obs__joint_position_
 并提供固定保留、保留策略预览及带引用保护的单版本删除；默认不会自动删除数据。
 格式边界、动作映射与删除范围见[数据导出与保留管理](generation-data-management.md)。
 
+官方轨迹可以通过独立 `SOURCE_REPLAY` 方法在当前原生环境中重放并重新采集 T+1 观察。
+它不扩增场景，也不能用源成功标签替代当前环境成功判定；允许的固定来源、准备命令和
+有限候选／同源划分门禁见[官方示范重放](generation-source-replay.md)。
+
 训练侧直接读取结构化数据，不从 MP4 反解观测：
 
 ```python

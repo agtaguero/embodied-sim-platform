@@ -1,0 +1,93 @@
+{
+  "schema_version": "generation-official-sources.v1",
+  "sources": [
+    {
+      "id": "maniskill-PokeCube-v1",
+      "benchmark_id": "maniskill",
+      "task_id": "PokeCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pos",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/PokeCube-v1.zip",
+      "sha256": "e682d878123da9156d655a948df356c6d35bbe3d2b9527335647233ffea70675",
+      "size_bytes": 22891027,
+      "archive": "zip",
+      "files": {
+        "trajectory.h5": {
+          "member": "PokeCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.h5",
+          "sha256": "4561a6e53f6a8fa312f58c6a1b25e2df3d6883ee54e60bc70e3d730d97a2652b",
+          "size_bytes": 13791472
+        },
+        "trajectory.json": {
+          "member": "PokeCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+          "sha256": "2d800e6871ef90d61ad21ac7ed9b983366eba4da0876231bd41e13945ddfee10",
+          "size_bytes": 143222
+        }
+      },
+      "reset_policy": "native reset(source seed), restore first full source state once, replay unchanged source actions"
+    },
+    {
+      "id": "maniskill-RollBall-v1-joint",
+      "benchmark_id": "maniskill",
+      "task_id": "RollBall-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_delta_pos",
+      "source_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/d674485bbffdd533914e52d272fdda34c0515608/demos/RollBall-v1.zip",
+      "sha256": "e7543f2780c06fe9f405da63a5ea6426595772ca25e6cd238fa3d3bc8a7cc9fe",
+      "size_bytes": 16730968,
+      "archive": "zip",
+      "files": {
+        "trajectory.h5": {
+          "member": "RollBall-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.h5",
+          "sha256": "3e15ffcdbb7e2f35daa689d36295af0b8bdce2d51e20f966aa2291894c0a0470",
+          "size_bytes": 15650395
+        },
+        "trajectory.json": {
+          "member": "RollBall-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+          "sha256": "dadfd457cb1ece1dca1ece4ed15d8d202e69709c0ca5935edd3a1f8f806fb4c5",
+          "size_bytes": 158665
+        }
+      },
+      "reset_policy": "native reset(source seed), restore first full source state once, replay unchanged source actions"
+    },
+    {
+      "id": "libero-spatial-on_the_cookie_box",
+      "benchmark_id": "libero",
+      "task_id": "libero_spatial/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate",
+      "robot_id": "Panda",
+      "control_mode": "OSC_POSE",
+      "source_revision": "f13aa24a3da8c43c7225569f28c562979fa0e35a",
+      "url": "https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets/resolve/f13aa24a3da8c43c7225569f28c562979fa0e35a/libero_spatial/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate_demo.hdf5",
+      "sha256": "0c053db7317e584632549bddb963bee8a237661b4bd29f0581a245f715e8eb72",
+      "size_bytes": 507189857,
+      "archive": "hdf5",
+      "files": {
+        "trajectory.h5": {
+          "sha256": "0c053db7317e584632549bddb963bee8a237661b4bd29f0581a245f715e8eb72",
+          "size_bytes": 507189857
+        }
+      },
+      "reset_policy": "native task BDDL and source model XML; restore source states[0] once, replay unchanged source actions"
+    },
+    {
+      "id": "libero-spatial-between_the_plate_and_the_ramekin",
+      "benchmark_id": "libero",
+      "task_id": "libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+      "robot_id": "Panda",
+      "control_mode": "OSC_POSE",
+      "source_revision": "f13aa24a3da8c43c7225569f28c562979fa0e35a",
+      "url": "https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets/resolve/f13aa24a3da8c43c7225569f28c562979fa0e35a/libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate_demo.hdf5",
+      "sha256": "ff6f26121653c77280eb40a38773a74141c11a8509f3466058cb56dd2cc60ead",
+      "size_bytes": 508779600,
+      "archive": "hdf5",
+      "files": {
+        "trajectory.h5": {
+          "sha256": "ff6f26121653c77280eb40a38773a74141c11a8509f3466058cb56dd2cc60ead",
+          "size_bytes": 508779600
+        }
+      },
+      "reset_policy": "native task BDDL and source model XML; restore source states[0] once, replay unchanged source actions"
+    }
+  ]
+}

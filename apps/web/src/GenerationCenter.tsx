@@ -4,7 +4,7 @@ import { api } from './api'
 import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
 
-type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string}
+type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number}
 type Coverage = {benchmark_id: string; total_tasks: number; implemented_script_tasks: number; validated_script_tasks: number; validated_augmentation_tasks: number; remaining_reason: string}
 type GenerationRequest = {recipe_id: string; target_episodes: number; max_candidates: number; max_wall_seconds: number; max_steps: number; seed: number; max_bytes: number; split: 'TRAIN'|'DEV'; source_dataset_id?: string}
 type Plan = {id: string; status: 'READY'|'BLOCKED'; reasons: string[]; request: GenerationRequest; recipe: Recipe; sha256: string}
@@ -133,7 +133,7 @@ function GenerationForm({recipes, datasets, onCreated, showNotice}: {recipes: Re
   useEffect(() => {setPlan(null)}, [benchmark, method, recipeId, source, target, candidates, seconds, steps, seed, capacity, split])
   useEffect(() => {const parent = datasets.find(item => item.id === source); if (method === 'DEMO_AUGMENT' && parent && ['TRAIN', 'DEV'].includes(parent.split)) setSplit(parent.split as 'TRAIN'|'DEV')}, [source, method, datasets])
   const sources = datasets.filter(dataset => dataset.status === 'READY' && dataset.task_id === recipe?.task_id && dataset.split !== 'TEST')
-  const valid = recipe?.available && [target, candidates, seconds, steps, seed].every(Number.isInteger) && target >= 1 && target <= 1000 && candidates >= target && candidates <= 10000 && seconds >= 10 && seconds <= 86400 && steps >= 1 && steps <= 200000 && capacity >= 1 && capacity <= 8192 && seed >= 0 && seed <= 2147483647 && (method !== 'DEMO_AUGMENT' || sources.some(dataset => dataset.id === source))
+  const valid = recipe?.available && [target, candidates, seconds, steps, seed].every(Number.isInteger) && target >= 1 && target <= 1000 && candidates >= target && candidates <= (method === 'SOURCE_REPLAY' ? recipe.source_episode_count || 0 : 10000) && seconds >= 10 && seconds <= 86400 && steps >= 1 && steps <= 200000 && capacity >= 1 && capacity <= 8192 && seed >= 0 && seed <= 2147483647 && (method !== 'DEMO_AUGMENT' || sources.some(dataset => dataset.id === source))
   const check = async () => {
     if (!valid) return
     setBusy(true); setPlan(null)
@@ -148,9 +148,10 @@ function GenerationForm({recipes, datasets, onCreated, showNotice}: {recipes: Re
   return <section className="section-panel"><div className="section-heading"><div><h2><FlaskConical size={18}/>创建数据合成</h2><p>选择生成方法和已验证后端，再设置目标与预算。</p></div></div><div className="generation-body">
     <div className="generation-form-grid">
       <label>任务目录<select value={benchmark} disabled={busy} onChange={event => setBenchmark(event.target.value)}>{['maniskill', 'robotwin', 'portable', 'robocasa', 'libero', 'simpler'].map(name => <option key={name} value={name}>{name === 'portable' ? '同任务多引擎' : name}</option>)}</select></label>
-      <label>生成方法<select value={method} disabled={busy} onChange={event => setMethod(event.target.value)}><option value="SCRIPT_PLANNER">脚本／运动规划</option><option value="DEMO_AUGMENT">示范扩增</option></select></label>
+      <label>生成方法<select value={method} disabled={busy} onChange={event => setMethod(event.target.value)}><option value="SCRIPT_PLANNER">脚本／运动规划</option><option value="DEMO_AUGMENT">示范扩增</option><option value="SOURCE_REPLAY">官方示范重放</option></select></label>
       <label className="generation-wide">任务与后端配方<select value={recipeId} disabled={busy || !choices.length} onChange={event => setRecipeId(event.target.value)}>{!choices.length && <option value="">该目录尚无此方法的生成配方</option>}{choices.map(item => <option key={item.id} value={item.id}>{item.name} · {item.backend_id}{!item.available ? '（待就绪）' : ''}</option>)}</select></label>
       {method === 'DEMO_AUGMENT' && <label className="generation-wide">源示范数据集<select value={source} disabled={busy} onChange={event => setSource(event.target.value)}><option value="">选择同任务的合格源示范…</option>{sources.map(dataset => <option key={dataset.id} value={dataset.id}>{dataset.id} · {dataset.accepted_episodes} 条 · {dataset.split}</option>)}</select></label>}
+      {method === 'SOURCE_REPLAY' && <p className="generation-wide">官方源包含 {recipe?.source_episode_count || 0} 条示范。种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。</p>}
       <label>目标合格轨迹<input type="number" min={1} max={1000} value={target} disabled={busy} onChange={event => setTarget(Number(event.target.value))}/></label>
       <label>最多尝试候选<input type="number" min={target} max={10000} value={candidates} disabled={busy} onChange={event => setCandidates(Number(event.target.value))}/></label>
       <label>时间预算（秒）<input type="number" min={10} max={86400} value={seconds} disabled={busy} onChange={event => setSeconds(Number(event.target.value))}/></label>

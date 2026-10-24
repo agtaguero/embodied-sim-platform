@@ -193,6 +193,17 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 reasons.append("生成运行时没有冻结的 Python 解释器")
             source = None
             method = str(recipe.get("method", "")).upper()
+            if method == "SOURCE_REPLAY":
+                count = len(execution.get("official_source", {}).get("episodes", []))
+                if request["max_candidates"] > count:
+                    reasons.append(f"官方源只有 {count} 条示范，候选预算不可超过源数量")
+                else:
+                    from .source_replay import source_family
+                    known = self._families()
+                    selection = {"execution": execution, "request": request}
+                    if any(known.get(source_family(selection, i), request["split"]) != request["split"]
+                           for i in range(request["max_candidates"])):
+                        reasons.append("所选官方源示范已属于另一数据划分；同源重放不能跨 TRAIN/DEV")
             augmentation = method in {"DEMO_AUGMENT", "SOURCE_AUGMENTATION", "DEMO_AUGMENTATION"}
             if augmentation:
                 if not request.get("source_dataset_id"):
@@ -233,7 +244,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     except (ValueError, OSError, KeyError) as exc:
                         reasons.append("源示范完整性检查失败：" + str(exc))
             elif request.get("source_dataset_id"):
-                raise HTTPException(422, "脚本生成不能指定源数据集")
+                raise HTTPException(422, "该配方不能指定已发布源数据集")
             plan = {"schema_version": "generation-plan.v1", "id": identifier("gplan"), "created_at": now(),
                     "status": "BLOCKED" if reasons else "READY", "reasons": reasons, "request": request,
                     "recipe": recipe, "execution": execution, "worker_code_sha256": code_identity()}
@@ -259,6 +270,12 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 raise HTTPException(409, "生成配方或运行身份已改变，请重新创建计划")
         if plan["worker_code_sha256"] != code_identity():
             raise HTTPException(409, "生成代码已改变，请重新创建计划")
+        if plan["recipe"].get("method") == "SOURCE_REPLAY":
+            from .source_replay import source_family
+            known = self._families()
+            if any(known.get(source_family(plan, i), plan["request"]["split"]) != plan["request"]["split"]
+                   for i in range(plan["request"]["max_candidates"])):
+                raise HTTPException(409, "所选官方源示范已属于另一数据划分")
         if plan.get("source"):
             source = self.dataset(plan["source"]["dataset_id"])
             if source["sha256"] != plan["source"]["manifest"]["sha256"]:
@@ -559,6 +576,16 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     family = source_family(plan, metadata)
                 if family not in {v["source_family_id"] for v in sources}:
                     raise ValueError("Augmented episode lost its source family")
+            elif plan["recipe"].get("method") == "SOURCE_REPLAY":
+                from .source_replay import selected_episode, source_family
+                source = plan["execution"]["official_source"]["source"]
+                if (metadata["provenance"].get("source_sha256") != source["sha256"] or
+                        metadata["provenance"].get("source_episode") != selected_episode(plan, candidate["index"])["key"]):
+                    raise ValueError("Replay episode lost its pinned official source identity")
+                family = source_family(plan, candidate["index"])
+                # Keep canonical source ownership even when byte-identical output
+                # was previously imported under another alias.
+                families[family] = plan["request"]["split"]
             else:
                 family = "family-" + digest({"recipe_id": plan["recipe"]["id"], "release": plan["recipe"].get("release"),
                                              "task_id": plan["recipe"]["task_id"], "seed": candidate["seed"]})
