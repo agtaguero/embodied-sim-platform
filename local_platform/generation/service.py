@@ -208,6 +208,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                         reasons.append("源示范及派生数据必须保持同一 TRAIN/DEV 划分，TEST 禁止扩增")
                     source = {"dataset_id": manifest["id"], "directory": str(self.dataset_directory(manifest["id"])), "manifest": manifest}
                     try:
+                        if recipe.get("provider") == "maniskill_native_augmentation":
+                            from .native_augmentation import validate_source_manifest
+                            validate_source_manifest(manifest)
                         required = recipe.get("source_required_fields", [])
                         for metadata, arrays in iter_episodes(source["directory"]):
                             missing = [name for name in required if name not in arrays]
@@ -215,6 +218,8 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                                 reasons.append("源示范缺少扩增字段：" + ", ".join(missing))
                             if recipe.get("source_transfer_policy", "SAME_BINDING") != "VALIDATED_RETARGET":
                                 provenance = metadata["provenance"]
+                                if recipe.get("provider") == "maniskill_native_augmentation":
+                                    provenance = metadata.get("profile", {})
                                 for field in ("backend_id", "robot_id", "control_mode", "task_spec_sha256"):
                                     if recipe.get(field) is not None and provenance.get(field) != recipe[field]:
                                         reasons.append("源示范的 " + field + " 与 SAME_BINDING 配方不一致")
@@ -222,6 +227,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                                 reasons.append("跨绑定扩增缺少已验证的 retarget adapter 与证据")
                             if recipe.get("provider") in {"portable_mujoco", "portable_isaacsim"}:
                                 reasons.extend(_portable_source_reasons(recipe, metadata, arrays))
+                            if recipe.get("provider") == "maniskill_native_augmentation":
+                                from .native_augmentation import source_reasons
+                                reasons.extend(source_reasons(recipe, metadata, arrays))
                     except (ValueError, OSError, KeyError) as exc:
                         reasons.append("源示范完整性检查失败：" + str(exc))
             elif request.get("source_dataset_id"):
@@ -246,7 +254,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         if not current or not current.get("available"):
             raise HTTPException(409, "生成配方当前不可执行")
         for key in ("identity_sha256", "execution", "provider", "release", "task_id", "method", "robot_id", "control_mode",
-                    "source_required_fields", "source_transfer_policy", "sampling", "quality", "task_spec_sha256"):
+                    "source_required_fields", "source_transfer_policy", "source_adapter", "sampling", "quality", "task_spec_sha256"):
             if current.get(key) != plan["recipe"].get(key):
                 raise HTTPException(409, "生成配方或运行身份已改变，请重新创建计划")
         if plan["worker_code_sha256"] != code_identity():
@@ -546,6 +554,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             if plan.get("source"):
                 sources = plan["source"]["manifest"]["episodes"]
                 family = metadata.get("source_family_id")
+                if plan["recipe"].get("provider") == "maniskill_native_augmentation":
+                    from .native_augmentation import source_family
+                    family = source_family(plan, metadata)
                 if family not in {v["source_family_id"] for v in sources}:
                     raise ValueError("Augmented episode lost its source family")
             else:

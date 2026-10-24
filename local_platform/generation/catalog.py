@@ -185,6 +185,16 @@ def get_catalog(config=None, refresh=False):
                     ["command__ee_target_world_m", "obs__joint_position_rad", "state__cube_position_m", "state__tcp_position_m"] if method == "DEMO_AUGMENT" else [],
                  "description": "同一 Panda 运动链、简化碰撞几何和质量参数的推物体任务；独立任务，不等同于官方机器人资产或 Benchmark 成绩。"}, backend)
 
+    for task, goal in (("PushCube-v1", "goal_region"), ("PickCube-v1", "goal_site")):
+        add({"id": f"maniskill.{task}.augment.v1", "name": f"{task} · 原生示范扩增",
+             "benchmark_id": "maniskill", "task_id": task, "backend_id": "sapien",
+             "method": "DEMO_AUGMENT", "provider": "maniskill_native_augmentation", "release": "1.0.0",
+             "robot_id": "panda", "control_mode": "pd_joint_pos", "sampling_preset": "source_object_goal_xy",
+             "source_transfer_policy": "SAME_BINDING", "source_adapter": "maniskill-panda-object-frame-fk.v1",
+             "source_required_fields": ["command__environment_action", "obs__qpos", "state__articulations_panda",
+                                        "state__actors_cube", "state__actors_" + goal],
+             "description": "从同任务真实示范派生末端目标，按对象/目标参考系分段平移并执行原生 FK/IK；保留源家族和划分。"}, "maniskill")
+
     coverage = []
     for benchmark in ACTIVE_BENCHMARKS:
         tasks = manifest(benchmark)["tasks"]
