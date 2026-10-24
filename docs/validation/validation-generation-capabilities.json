@@ -1066,6 +1066,17 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/report.json",
       "status": "passed",
       "worker_code_sha256": "081dd9b89463b8637045e8f81eb8a91f7040a8c651c7ed0a6d593cc7f460382d"
+    },
+    "maniskill.PickSingleYCB-v1.geometry.v1": {
+      "accepted_episodes": 20,
+      "commands": 2108,
+      "dataset_sha256": "27bfbeb8bd1bdc315b33a618dee5fe18350fe0a153f79bb3414e0b4cb043ea6c",
+      "generation_id": "gen-d7e1c2b918ea40bd8ea8",
+      "identity_sha256": "4f5c167818b353170d8e08a512b933bb0e3a5ffed0ec488fd0f9e9b95e7cd52b",
+      "plan_sha256": "10a50f35888658771eed3a62d028b7104529ad91c9413437ffb54b7d0ae3486a",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/ycb-batch20-v1/report.json",
+      "status": "passed",
+      "worker_code_sha256": "c5471f2fcb077b3a7475e1d3d77d94dc9a5e0624099e4e546e22f338300ddf8d"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

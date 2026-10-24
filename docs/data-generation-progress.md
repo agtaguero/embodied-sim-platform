@@ -222,3 +222,16 @@ SO100 PickCube 官方专家从冻结执行树 `37b9243` 完成 2／2 小批及 2
 常驻服务尚未加载新增 SO100，仍以上一服务快照为准。
 详见 [SO100 使用说明](maniskill-so100-generation.md) 与
 [正式验收](validation/validation-generation-so100-native-20261024.json)。
+
+
+### YCB 原生几何规划器验收
+
+`PickSingleYCB-v1` 的独立本地几何规划器完成 2／2 小批及 20／25 正式批，使用原版
+Panda 腕部相机、采样、控制、物理和成功判据。正式批共 2,108 条控制、4,256 帧双相机
+RGB，20 条接受轨迹覆盖 18 种物体，5 条拒绝的物体和种子完整保留。全部 530 资产
+文件、每候选物体记录、动作/状态/时间和每帧原生成功判据的独立读回审计通过。
+它是本地几何脚本，不能称为官方任务专家或全部 YCB 物体覆盖。
+新增后代码目录为 **138 项登记、88 项可用**，旧 137 项完整配方和 15 个 provider
+身份不变。常驻服务仍待加载新增 SO100/YCB。详见
+[YCB 使用说明](maniskill-ycb-generation.md) 与
+[正式验收](validation/validation-generation-ycb-native-20261024.json)。
