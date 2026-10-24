@@ -142,6 +142,45 @@ def test_unsuccessful_capture_is_not_publishable(tmp_path):
     assert not (tmp_path / "episodes").exists()
 
 
+def test_portable_capture_preserves_submitted_and_measured_numeric_bytes(tmp_path):
+    class ExactEngine(FakeEngine):
+        def __init__(self, settings):
+            super().__init__(settings)
+            self.submitted = []
+
+        def step(self, q):
+            self.submitted.append(np.asarray(q).copy())
+            super().step(q)
+
+        def state(self):
+            result = super().state()
+            # Deliberately distinguish native double precision from float32;
+            # keep a native float32 field too, so casting everything to double
+            # cannot accidentally satisfy this contract.
+            result['joint_position_rad'] += np.arange(7) * 1e-10 + 1e-11
+            result['joint_velocity_rad_s'] = result['joint_velocity_rad_s'].astype(np.float32)
+            return result
+
+    capture = session(device='external')
+    capture.engine = ExactEngine(capture.settings)
+    capture.states = [capture.engine.state()]
+    capture.step(packet(velocity=(.0123456789012345, -.0234567890123456, .0345678901234567)))
+    result = capture.finish(tmp_path)
+    metadata, arrays = read_episode(tmp_path, result['episode_path'])
+    for name, expected in {
+        'command__joint_position_target_rad': np.stack(capture.engine.submitted),
+        'command__ee_target_world_m': np.stack(capture.targets),
+        'command__device_velocity_world_m_s': np.stack(capture.inputs),
+        **{('obs__' if key.startswith('joint_') else 'state__') + key:
+           np.stack([state[key] for state in capture.states]) for key in capture.states[0]},
+    }.items():
+        assert arrays[name].dtype == expected.dtype, name
+        assert arrays[name].tobytes() == expected.tobytes(), name
+    submitted = arrays['command__joint_position_target_rad']
+    assert np.any(submitted != submitted.astype(np.float32).astype(submitted.dtype))
+    assert 'no float32 quantization' in metadata['profile']['numeric_storage']
+
+
 @pytest.mark.parametrize("field,value", [("python", "/other/python"), ("python_version", "0.0.0"),
                                           ("versions", {"numpy": "0.0.0"})])
 def test_frozen_runtime_is_checked_before_native_engine_initialization(field, value):

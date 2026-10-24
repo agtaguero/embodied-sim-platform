@@ -117,12 +117,14 @@ class CaptureSession:
                       render_physics_steps=0, task_spec_sha256=task_identity())
         if not result["accepted"]:
             return {"quality": result, "episode_path": None}
-        arrays = {("obs__" if key.startswith("joint_") else "state__") + key: value.astype(np.float32)
+        # Preserve the actual simulator measurements and submitted values. Even
+        # tiny float32 command rounding can change subsequent contact dynamics.
+        arrays = {("obs__" if key.startswith("joint_") else "state__") + key: value
                   for key, value in measured.items()}
         arrays.update(obs__rgb_overview=images,
-                      command__joint_position_target_rad=np.stack(self.commands).astype(np.float32),
-                      command__ee_target_world_m=np.stack(self.targets).astype(np.float32),
-                      command__device_velocity_world_m_s=np.stack(self.inputs).astype(np.float32),
+                      command__joint_position_target_rad=np.stack(self.commands),
+                      command__ee_target_world_m=np.stack(self.targets),
+                      command__device_velocity_world_m_s=np.stack(self.inputs),
                       command__device_sequence=np.asarray(self.sequences, dtype=np.int64),
                       rewards=-np.linalg.norm(measured["cube_position_m"][1:, :2] - np.asarray(self.settings["goal_position_m"])[:2], axis=1).astype(np.float32),
                       terminated=np.zeros(count, dtype=bool), truncated=np.zeros(count, dtype=bool),
@@ -138,6 +140,7 @@ class CaptureSession:
                           capture_code_sha256=self.spec["capture_code_sha256"],
                           recipe_identity_sha256=recipe["identity_sha256"])
         data_profile = profile()
+        data_profile["numeric_storage"] = "native measurement and submitted command dtypes preserved; no float32 quantization"
         data_profile["commands"].update(command__device_velocity_world_m_s="device velocity request (m/s), world frame; deadman held",
                                         command__device_sequence="accepted device packet sequence; idle packets may leave gaps")
         metadata = {"task_id": TASK_ID, "profile": data_profile, "provenance": provenance,

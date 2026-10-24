@@ -44,6 +44,11 @@ def audit(directory):
             assert arrays['command__arm_joint_position_target'].shape==(t,7)
         else:
             assert profile['benchmark_id']=='robotwin'
+            for key in ('command__ee_target_world_wxyz', 'state__controller_tcp_target_world_wxyz'):
+                # Inspect raw components before any rotation utility can hide
+                # a non-unit input by silently normalizing its quaternion.
+                norms=np.linalg.norm(arrays[key][...,3:].astype(float),axis=-1)
+                np.testing.assert_allclose(norms,1,atol=2e-7,rtol=0)
             mask=arrays['command__valid_substeps']
             assert mask.shape==(t,15) and mask.all()
             for key in ('joint_drive_position','joint_drive_velocity','feedforward_force'):

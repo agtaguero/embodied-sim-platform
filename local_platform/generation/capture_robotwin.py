@@ -21,7 +21,12 @@ def increment_pose(pose, velocity, angular, dt, sapien):
     angle = float(np.linalg.norm(vector))
     quaternion = np.r_[np.cos(angle / 2), vector * (np.sin(angle / 2) / angle if angle else .5)]
     rotation = sapien.Pose(q=quaternion) * sapien.Pose(q=pose.q)
-    return sapien.Pose(np.asarray(pose.p) + np.asarray(velocity) * dt, rotation.q)
+    # SAPIEN Pose multiplication uses float32 and does not renormalize. Without
+    # this, thousands of valid angular increments cease to describe a rigid
+    # rotation, making inverse link/TCP transforms disagree with native IK.
+    orientation = np.asarray(rotation.q, dtype=float)
+    orientation /= np.linalg.norm(orientation)
+    return sapien.Pose(np.asarray(pose.p) + np.asarray(velocity) * dt, orientation)
 
 
 def drive_target_limits(physical_limits, joints, robot):
