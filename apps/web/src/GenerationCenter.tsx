@@ -4,7 +4,7 @@ import { api } from './api'
 import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
 
-type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number}
+type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'}
 type Coverage = {benchmark_id: string; total_tasks: number; implemented_script_tasks: number; validated_script_tasks: number; validated_augmentation_tasks: number; implemented_source_replay_tasks: number; validated_source_replay_tasks: number; remaining_reason: string}
 type GenerationRequest = {recipe_id: string; target_episodes: number; max_candidates: number; max_wall_seconds: number; max_steps: number; seed: number; max_bytes: number; split: 'TRAIN'|'DEV'; source_dataset_id?: string}
 type Plan = {id: string; status: 'READY'|'BLOCKED'; reasons: string[]; request: GenerationRequest; recipe: Recipe; sha256: string}
@@ -129,16 +129,18 @@ function GenerationForm({recipes, datasets, onCreated, showNotice}: {recipes: Re
   const [busy, setBusy] = useState(false)
   const choices = useMemo(() => recipes.filter(recipe => recipe.benchmark_id === benchmark && recipe.method === method), [recipes, benchmark, method])
   const recipe = choices.find(item => item.id === recipeId)
+  const requiresSource = method === 'DEMO_AUGMENT' || (method === 'SOURCE_REPLAY' && recipe?.source_kind === 'dataset')
+  const sourceCount = recipe?.source_kind === 'dataset' ? datasets.find(item => item.id === source)?.accepted_episodes || 0 : recipe?.source_episode_count || 0
   useEffect(() => {setRecipeId(previous => choices.some(item => item.id === previous) ? previous : choices.find(item => item.available)?.id || choices[0]?.id || '')}, [choices])
   useEffect(() => {setPlan(null)}, [benchmark, method, recipeId, source, target, candidates, seconds, steps, seed, capacity, split])
-  useEffect(() => {const parent = datasets.find(item => item.id === source); if (method === 'DEMO_AUGMENT' && parent && ['TRAIN', 'DEV'].includes(parent.split)) setSplit(parent.split as 'TRAIN'|'DEV')}, [source, method, datasets])
-  useEffect(() => {const count = recipe?.source_episode_count; if (method === 'SOURCE_REPLAY' && count) {setCandidates(value => Math.min(value, count)); setTarget(value => Math.min(value, count))}}, [method, recipeId, recipe?.source_episode_count])
+  useEffect(() => {const parent = datasets.find(item => item.id === source); if (requiresSource && parent && ['TRAIN', 'DEV'].includes(parent.split)) setSplit(parent.split as 'TRAIN'|'DEV')}, [source, requiresSource, datasets])
+  useEffect(() => {const count = sourceCount; if (method === 'SOURCE_REPLAY' && count) {setCandidates(value => Math.min(value, count)); setTarget(value => Math.min(value, count))}}, [method, recipeId, sourceCount])
   const sources = datasets.filter(dataset => dataset.status === 'READY' && dataset.task_id === recipe?.task_id && dataset.split !== 'TEST')
-  const valid = recipe?.available && [target, candidates, seconds, steps, seed].every(Number.isInteger) && target >= 1 && target <= 1000 && candidates >= target && candidates <= (method === 'SOURCE_REPLAY' ? recipe.source_episode_count || 0 : 10000) && seconds >= 10 && seconds <= 86400 && steps >= 1 && steps <= 200000 && capacity >= 1 && capacity <= 8192 && seed >= 0 && seed <= 2147483647 && (method !== 'DEMO_AUGMENT' || sources.some(dataset => dataset.id === source))
+  const valid = recipe?.available && [target, candidates, seconds, steps, seed].every(Number.isInteger) && target >= 1 && target <= 1000 && candidates >= target && candidates <= (method === 'SOURCE_REPLAY' ? sourceCount : 10000) && seconds >= 10 && seconds <= 86400 && steps >= 1 && steps <= 200000 && capacity >= 1 && capacity <= 8192 && seed >= 0 && seed <= 2147483647 && (!requiresSource || sources.some(dataset => dataset.id === source))
   const check = async () => {
     if (!valid) return
     setBusy(true); setPlan(null)
-    const request: GenerationRequest = {recipe_id: recipeId, target_episodes: target, max_candidates: candidates, max_wall_seconds: seconds, max_steps: steps, seed, max_bytes: Math.round(capacity * 1024 ** 2), split, ...(method === 'DEMO_AUGMENT' ? {source_dataset_id: source} : {})}
+    const request: GenerationRequest = {recipe_id: recipeId, target_episodes: target, max_candidates: candidates, max_wall_seconds: seconds, max_steps: steps, seed, max_bytes: Math.round(capacity * 1024 ** 2), split, ...(requiresSource ? {source_dataset_id: source} : {})}
     try {setPlan(await api<Plan>('/generation-plans', {method: 'POST', body: JSON.stringify(request)}))} catch (err) {showNotice(failure(err), true)} finally {setBusy(false)}
   }
   const start = async () => {
@@ -149,17 +151,17 @@ function GenerationForm({recipes, datasets, onCreated, showNotice}: {recipes: Re
   return <section className="section-panel"><div className="section-heading"><div><h2><FlaskConical size={18}/>创建数据合成</h2><p>选择生成方法和已验证后端，再设置目标与预算。</p></div></div><div className="generation-body">
     <div className="generation-form-grid">
       <label>任务目录<select value={benchmark} disabled={busy} onChange={event => setBenchmark(event.target.value)}>{['maniskill', 'robotwin', 'portable', 'robocasa', 'libero', 'simpler'].map(name => <option key={name} value={name}>{name === 'portable' ? '同任务多引擎' : name}</option>)}</select></label>
-      <label>生成方法<select value={method} disabled={busy} onChange={event => setMethod(event.target.value)}><option value="SCRIPT_PLANNER">脚本／运动规划</option><option value="DEMO_AUGMENT">示范扩增</option><option value="SOURCE_REPLAY">官方示范重放</option></select></label>
+      <label>生成方法<select value={method} disabled={busy} onChange={event => setMethod(event.target.value)}><option value="SCRIPT_PLANNER">脚本／运动规划</option><option value="DEMO_AUGMENT">示范扩增</option><option value="SOURCE_REPLAY">示范重放</option></select></label>
       <label className="generation-wide">任务与后端配方<select value={recipeId} disabled={busy || !choices.length} onChange={event => setRecipeId(event.target.value)}>{!choices.length && <option value="">该目录尚无此方法的生成配方</option>}{choices.map(item => <option key={item.id} value={item.id}>{item.name} · {item.backend_id}{!item.available ? '（待就绪）' : ''}</option>)}</select></label>
-      {method === 'DEMO_AUGMENT' && <label className="generation-wide">源示范数据集<select value={source} disabled={busy} onChange={event => setSource(event.target.value)}><option value="">选择同任务的合格源示范…</option>{sources.map(dataset => <option key={dataset.id} value={dataset.id}>{dataset.id} · {dataset.accepted_episodes} 条 · {dataset.split}</option>)}</select></label>}
-      {method === 'SOURCE_REPLAY' && <p className="generation-wide">官方源包含 {recipe?.source_episode_count || 0} 条示范。种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。</p>}
+      {requiresSource && <label className="generation-wide">源示范数据集<select value={source} disabled={busy} onChange={event => setSource(event.target.value)}><option value="">选择同任务的合格源示范…</option>{sources.map(dataset => <option key={dataset.id} value={dataset.id}>{dataset.id} · {dataset.accepted_episodes} 条 · {dataset.split}</option>)}</select></label>}
+      {method === 'SOURCE_REPLAY' && <p className="generation-wide">{recipe?.source_kind === 'dataset' ? '所选数据集' : '官方源'}包含 {sourceCount} 条示范。种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。</p>}
       <label>目标合格轨迹<input type="number" min={1} max={1000} value={target} disabled={busy} onChange={event => setTarget(Number(event.target.value))}/></label>
-      <label>最多尝试候选<input type="number" min={target} max={method === 'SOURCE_REPLAY' ? recipe?.source_episode_count || 0 : 10000} value={candidates} disabled={busy} onChange={event => setCandidates(Number(event.target.value))}/></label>
+      <label>最多尝试候选<input type="number" min={target} max={method === 'SOURCE_REPLAY' ? sourceCount : 10000} value={candidates} disabled={busy} onChange={event => setCandidates(Number(event.target.value))}/></label>
       <label>时间预算（秒）<input type="number" min={10} max={86400} value={seconds} disabled={busy} onChange={event => setSeconds(Number(event.target.value))}/></label>
       <label>每条轨迹最多控制步<input type="number" min={1} max={200000} value={steps} disabled={busy} onChange={event => setSteps(Number(event.target.value))}/></label>
       <label>随机种子<input type="number" min={0} max={2147483647} value={seed} disabled={busy} onChange={event => setSeed(Number(event.target.value))}/></label>
       <label>数据容量预算（MiB）<input type="number" min={1} max={8192} value={capacity} disabled={busy} onChange={event => setCapacity(Number(event.target.value))}/></label>
-      <label>数据划分<select value={split} disabled={busy || method === 'DEMO_AUGMENT'} onChange={event => setSplit(event.target.value as 'TRAIN'|'DEV')}><option value="TRAIN">TRAIN · 训练</option><option value="DEV">DEV · 开发验证</option></select><small>{method === 'DEMO_AUGMENT' ? '扩增继承源示范的划分。' : '同源派生数据保持同一划分。'}</small></label>
+      <label>数据划分<select value={split} disabled={busy || requiresSource} onChange={event => setSplit(event.target.value as 'TRAIN'|'DEV')}><option value="TRAIN">TRAIN · 训练</option><option value="DEV">DEV · 开发验证</option></select><small>{requiresSource ? '派生数据继承源示范的划分。' : '同源派生数据保持同一划分。'}</small></label>
     </div>
     {recipe && <div className={`generation-recipe-note ${recipe.available ? '' : 'unavailable'}`}><strong>{recipe.available ? '此组合已通过生成验收' : '此组合暂不可提交'}</strong><p>{recipe.available ? recipe.description : recipe.reason}</p><small>{recipe.robot_id} · {recipe.control_mode} · {recipe.sampling_preset}</small></div>}
     {!choices.length && <p className="generation-empty">该任务目录的生成方法尚未接入。已有任务评测能力与数据合成能力分别验收。</p>}

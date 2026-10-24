@@ -1,0 +1,74 @@
+{
+  "schema_version": "robotwin-native-engine-port-validation.v1",
+  "status": "passed_small_batch",
+  "scope": "original Aloha stack_blocks_two clean finite native dataset replay in MuJoCo; not original expert or official benchmark score",
+  "recipe_id": "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1",
+  "identity_sha256": "2f73615f5ee609f808bc64b4d5dee7271af716c98b6ed584bf9289f83a2f1cd1",
+  "generation_id": "gen-ff58dddb4bb849bdb6a5",
+  "plan_sha256": "d997b8b06d4d7eee4202f6b929203d5f5b50ef229e3e8ebf68ee804487b8d56c",
+  "worker_code_sha256": "079e328871bbba0db05752aa2066e7671d20d227023d6896f7505b1985272b09",
+  "dataset_sha256": "dc1af98e042a7bda6181336a4a5f5aecb0e8765f5783fde9f1cec9aed0ff881b",
+  "accepted_episodes": 2,
+  "attempted_candidates": 2,
+  "commands": 552,
+  "rgb_observation_samples": 554,
+  "source_drive_steps": 8256,
+  "target_physics_steps": 66048,
+  "asset_manifest_sha256": "49f9b2972d72cb4399dfe8e33cba560c99bca3e2d12271a56fb1bbdb4ffde3cc",
+  "reports": {
+    ".local-data/validation/generation-expansion-20261024/native-ports/robotwin-mujoco-small-v2-report.json": "8ae396f218cf295897a7823c977ac9be621ca948d329c0c702fac1012d242fce",
+    ".local-data/validation/generation-expansion-20261024/native-ports/robotwin-mujoco-small-v2-audit.json": "2162e39095a80f7c6157779ca52441db19495110fb644e5ed89d70f6bd2f1b47",
+    ".local-data/validation/generation-expansion-20261024/native-ports/robotwin-port-ui-v2/report.json": "0fecedf705b99003a39bb3fd7318b5a4eeb5fb1b92057757a1a6d3694ffad743"
+  },
+  "checks": {
+    "full_regression": "926 passed before four added malformed-asset catalog cases; final integration rerun recorded before merge",
+    "frontend_build": "passed",
+    "browser": "Chrome 156, isolated fixture UI; source required, finite budget clamp/overrun rejection, inherited split, frozen source_dataset_id; no live write",
+    "independent_audit": {
+      "accepted_episodes": 2,
+      "dataset_sha256": "dc1af98e042a7bda6181336a4a5f5aecb0e8765f5783fde9f1cec9aed0ff881b",
+      "episodes": [
+        {
+          "actual_gl_renderer": "llvmpipe (LLVM 15.0.7, 256 bits)",
+          "episode_sha256": "f05ad2b5a4d808f747ab46b86aa52a8e67d599df39d3eabe4e6a50be139fc850",
+          "initial_state_max_abs_errors": {
+            "obs__joint_position": 0.0,
+            "obs__joint_velocity": 0.0,
+            "state__object_pose_world_wxyz": 8.621996783197972e-08,
+            "state__object_velocity_world": 0.0
+          },
+          "physics_steps": 33024,
+          "rgb_frames": 277,
+          "source_drives": 4128,
+          "source_episode_sha256": "f94c13bd84310be31496a0b5e74bc79574223a9a3da2769934eb1e9308cd3b08",
+          "source_family_id": "family-e6e53cc4f9fb6a6c7b01f2c9ac657803d4f678f15c421520cbba068787a238e8",
+          "windows": 276
+        },
+        {
+          "actual_gl_renderer": "llvmpipe (LLVM 15.0.7, 256 bits)",
+          "episode_sha256": "402cdb1b196538eb8eccc94329fa6a048756132bf37499dced0acfcb195ff145",
+          "initial_state_max_abs_errors": {
+            "obs__joint_position": 0.0,
+            "obs__joint_velocity": 0.0,
+            "state__object_pose_world_wxyz": 8.621996783197972e-08,
+            "state__object_velocity_world": 0.0
+          },
+          "physics_steps": 33024,
+          "rgb_frames": 277,
+          "source_drives": 4128,
+          "source_episode_sha256": "f7fd5f7413c48efae8478ab5073b12a1e4692cb476b6fef94d8d59314b041d27",
+          "source_family_id": "family-e6e53cc4f9fb6a6c7b01f2c9ac657803d4f678f15c421520cbba068787a238e8",
+          "windows": 276
+        }
+      ],
+      "gate_modified": false,
+      "source_dataset_sha256": "9480480b07e7b68b3387838f40d9868de242a5ce169e0deb85f720f84a2dd43a",
+      "status": "passed"
+    },
+    "failure_history": "v1 small passed before stricter source drive admission, retained; no-RGB prototype14/20 not a gate; asset conversion v4/v5 failures retained"
+  },
+  "remaining": [
+    "minimum twenty-episode target-engine batch from fifty new native augmentation sources",
+    "Isaac Sim binding and separate acceptance"
+  ]
+}

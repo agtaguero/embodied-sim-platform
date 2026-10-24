@@ -146,9 +146,17 @@ def get_catalog(config=None, refresh=False):
                 execution.update(native_port_asset_root=str(asset_directory), native_port_asset_sha256=asset_sha)
             except (ValueError, OSError) as exc:
                 port_reason = "原生任务引擎适配资产不可用：" + str(exc)
+        if recipe.get("task_variant") == "native_asset_dataset_replay.v1":
+            from .robotwin_native_ports.assets import read_manifest
+            asset_directory = runtime_root() / ".runtimes/assets/generation-native-ports/robotwin-aloha-stack-v6"
+            try:
+                _, _, asset_sha = read_manifest(asset_directory)
+                execution.update(native_port_asset_root=str(asset_directory), native_port_asset_sha256=asset_sha)
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                port_reason = "原生 Aloha 引擎适配资产不可用：" + str(exc)
 
         source_reason = ""
-        if recipe["method"] == "SOURCE_REPLAY":
+        if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset":
             try:
                 execution["official_source"] = replay_source_identity(recipe["official_source_id"], runtime_root())
                 if recipe["benchmark_id"] == "maniskill":
@@ -169,7 +177,7 @@ def get_catalog(config=None, refresh=False):
             missing = missing_assets(task_metadata(recipe["task_id"]), runtime_root() / ".runtimes/assets/maniskill", recipe["robot_id"])
             if missing:
                 reason = "缺少生成资产：" + ", ".join(missing)
-        if not reason and recipe["benchmark_id"] == "robotwin":
+        if not reason and recipe["benchmark_id"] == "robotwin" and recipe.get("task_variant") != "native_asset_dataset_replay.v1":
             from local_platform.runners.robotwin import asset_reason
             task = next(task for task in manifest("robotwin")["tasks"] if task["id"] == recipe["task_id"])
             reason = asset_reason(Path(execution["source_path"]), task, recipe["robotwin_task_config"])
@@ -177,7 +185,7 @@ def get_catalog(config=None, refresh=False):
             reason = "该任务／方法／后端尚未完成当前版本的完整轨迹生成验收"
         items.append({**recipe, "execution": execution, "identity_sha256": fingerprint,
                       **({"source_episode_count": len(execution.get("official_source", {}).get("episodes", []))}
-                         if recipe["method"] == "SOURCE_REPLAY" else {}),
+                         if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset" else {}),
                       "available": not reason, "reason": reason,
                       "validation_status": "validated" if validated and not reason else
                           "dependencies_checked" if runtime[runtime_key]["available"] else "missing_runtime",
@@ -229,6 +237,20 @@ def get_catalog(config=None, refresh=False):
              "robot_id": "panda", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state_support",
              "task_variant": "native_asset_port.v1", "official_benchmark_score": False,
              "description": "使用 ManiSkill 原版 Panda 资产、初始状态范围、控制语义及成功判据；各引擎物理与渲染、适配规划器分别验收，不等同于官方 SAPIEN 成绩。"}, backend)
+
+    add({"id": "robotwin.stack_blocks_two.clean.mujoco.port_replay.v1",
+         "name": "Stack blocks two · 原版资产 MuJoCo 示范重放", "benchmark_id": "robotwin",
+         "task_id": "stack_blocks_two", "backend_id": "mujoco", "robot_id": "aloha-agilex",
+         "method": "SOURCE_REPLAY", "source_kind": "dataset", "provider": "robotwin_native_port_mujoco",
+         "release": "1.0.0", "control_mode": "native_dense_joint_position_velocity",
+         "sampling_preset": "finite_native_dataset", "robotwin_task_config": "clean",
+         "task_variant": "native_asset_dataset_replay.v1", "official_benchmark_score": False,
+         "source_transfer_policy": "REGISTERED_NATIVE_PORT", "source_adapter": "robotwin-native-dense-replay.v1",
+         "source_required_fields": ["command__joint_drive_position", "command__joint_drive_velocity",
+            "command__feedforward_force", "command__valid_substeps", "command__gripper_normalized",
+            "state__object_pose_world_wxyz", "state__object_velocity_world", "state__robot_base_pose_wxyz",
+            "obs__joint_position", "obs__joint_velocity"],
+         "description": "使用原版 Aloha 资产，单次恢复已验证原生扩增示范初态，重放原始 38 关节位置/速度驱动；重新记录 MuJoCo 物理状态与 RGB。源轨迹有限且不重复，不扩增场景，不等同于官方专家成绩。"}, "mujoco")
 
     for source in source_definitions():
         benchmark = source["benchmark_id"]

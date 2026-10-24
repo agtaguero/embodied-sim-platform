@@ -193,7 +193,8 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 reasons.append("生成运行时没有冻结的 Python 解释器")
             source = None
             method = str(recipe.get("method", "")).upper()
-            if method == "SOURCE_REPLAY":
+            dataset_replay = method == "SOURCE_REPLAY" and recipe.get("source_kind") == "dataset"
+            if method == "SOURCE_REPLAY" and not dataset_replay:
                 count = len(execution.get("official_source", {}).get("episodes", []))
                 if request["max_candidates"] > count:
                     reasons.append(f"官方源只有 {count} 条示范，候选预算不可超过源数量")
@@ -205,9 +206,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                            for i in range(request["max_candidates"])):
                         reasons.append("所选官方源示范已属于另一数据划分；同源重放不能跨 TRAIN/DEV")
             augmentation = method in {"DEMO_AUGMENT", "SOURCE_AUGMENTATION", "DEMO_AUGMENTATION"}
-            if augmentation:
+            if augmentation or dataset_replay:
                 if not request.get("source_dataset_id"):
-                    reasons.append("示范扩增需要选择已发布源数据集")
+                    reasons.append("示范派生需要选择已发布源数据集")
                 else:
                     manifest = self.dataset(request["source_dataset_id"])
                     if manifest["status"] != "READY" or not manifest["accepted_episodes"]:
@@ -218,8 +219,10 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     if splits != {request["split"]}:
                         reasons.append("源示范及派生数据必须保持同一 TRAIN/DEV 划分，TEST 禁止扩增")
                     source = {"dataset_id": manifest["id"], "directory": str(self.dataset_directory(manifest["id"])), "manifest": manifest}
+                    if dataset_replay and request["max_candidates"] > len(manifest["episodes"]):
+                        reasons.append(f"源数据集只有 {len(manifest['episodes'])} 条示范，重放候选不能重复")
                     try:
-                        if recipe.get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation"}:
+                        if recipe.get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", "robotwin_native_port_mujoco"}:
                             from .native_augmentation import validate_source_manifest
                             validate_source_manifest(manifest)
                         required = recipe.get("source_required_fields", [])
@@ -227,7 +230,13 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                             missing = [name for name in required if name not in arrays]
                             if missing:
                                 reasons.append("源示范缺少扩增字段：" + ", ".join(missing))
-                            if recipe.get("source_transfer_policy", "SAME_BINDING") != "VALIDATED_RETARGET":
+                            if dataset_replay:
+                                if recipe.get("provider") != "robotwin_native_port_mujoco" or recipe.get("source_transfer_policy") != "REGISTERED_NATIVE_PORT":
+                                    reasons.append("源数据集重放没有注册的跨引擎语义适配器")
+                                else:
+                                    from .robotwin_native_ports.source import source_reasons
+                                    reasons.extend(source_reasons(recipe, metadata, arrays))
+                            elif recipe.get("source_transfer_policy", "SAME_BINDING") != "VALIDATED_RETARGET":
                                 provenance = metadata["provenance"]
                                 if recipe.get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation"}:
                                     provenance = metadata.get("profile", {})
@@ -268,12 +277,12 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         if not current or not current.get("available"):
             raise HTTPException(409, "生成配方当前不可执行")
         for key in ("identity_sha256", "execution", "provider", "release", "task_id", "method", "robot_id", "control_mode",
-                    "source_required_fields", "source_transfer_policy", "source_adapter", "sampling", "quality", "task_spec_sha256"):
+                    "source_required_fields", "source_transfer_policy", "source_adapter", "source_kind", "sampling", "quality", "task_spec_sha256"):
             if current.get(key) != plan["recipe"].get(key):
                 raise HTTPException(409, "生成配方或运行身份已改变，请重新创建计划")
         if plan["worker_code_sha256"] != code_identity():
             raise HTTPException(409, "生成代码已改变，请重新创建计划")
-        if plan["recipe"].get("method") == "SOURCE_REPLAY":
+        if plan["recipe"].get("method") == "SOURCE_REPLAY" and plan["recipe"].get("source_kind") != "dataset":
             from .source_replay import source_family
             known = self._families()
             if any(known.get(source_family(plan, i), plan["request"]["split"]) != plan["request"]["split"]
@@ -574,9 +583,14 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             if plan.get("source"):
                 sources = plan["source"]["manifest"]["episodes"]
                 family = metadata.get("source_family_id")
-                if plan["recipe"].get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation"}:
+                if plan["recipe"].get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", "robotwin_native_port_mujoco"}:
                     from .native_augmentation import source_family
                     family = source_family(plan, metadata)
+                if plan["recipe"].get("source_kind") == "dataset":
+                    from .robotwin_native_ports.source import selected_episode
+                    selected = selected_episode(plan, candidate["index"])
+                    if metadata["provenance"].get("source_episode_sha256") != selected["sha256"]:
+                        raise ValueError("Dataset replay changed its finite selected source episode")
                 if family not in {v["source_family_id"] for v in sources}:
                     raise ValueError("Augmented episode lost its source family")
             elif plan["recipe"].get("method") == "SOURCE_REPLAY":

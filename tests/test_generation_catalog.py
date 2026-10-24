@@ -50,8 +50,11 @@ def test_unreadable_robotwin_checkout_does_not_abort_catalog(monkeypatch):
         raise subprocess.CalledProcessError(128, ["git", "-C", source_path, "rev-parse", "HEAD"])
     monkeypatch.setattr(robotwin, "source_identity", broken_checkout)
     result = catalog.get_catalog()
-    blocked = [item for item in result["items"] if item["benchmark_id"] == "robotwin"]
+    blocked = [item for item in result["items"] if item["benchmark_id"] == "robotwin" and item["backend_id"] == "sapien"]
     assert blocked and all(not item["available"] and "non-zero exit status 128" in item["reason"] for item in blocked)
+    # Frozen original-asset ports have their own manifest/runtime admission.
+    ports = [item for item in result["items"] if item.get("task_variant") == "native_asset_dataset_replay.v1"]
+    assert ports and all("non-zero exit status 128" not in item["reason"] for item in ports)
     assert any(item["benchmark_id"] == "maniskill" for item in result["items"])
 
 
@@ -63,6 +66,20 @@ def test_missing_runtime_stays_blocked_with_evidence(monkeypatch):
     monkeypatch.setattr(catalog, "_runtime", lambda *args: {**ready_runtime(), "available": False, "reason": "missing assets"})
     actual = catalog.get_catalog()["items"][0]
     assert not actual["available"] and actual["reason"] == "missing assets"
+
+
+@pytest.mark.parametrize('error',[ValueError('bad manifest'),TypeError('bad field'),
+                                 AttributeError('invalid physical metadata'),KeyError('missing ground')])
+def test_malformed_native_port_snapshot_blocks_only_its_recipe(monkeypatch,error):
+    from local_platform.generation.robotwin_native_ports import assets
+    monkeypatch.setattr(catalog,'_runtime',ready_runtime)
+    monkeypatch.setattr(catalog,'_evidence',lambda:{})
+    def bad_snapshot(*args):raise error
+    monkeypatch.setattr(assets,'read_manifest',bad_snapshot)
+    items=catalog.get_catalog()['items']
+    selected=next(v for v in items if v['provider']=='robotwin_native_port_mujoco')
+    assert not selected['available'] and 'Aloha 引擎适配资产不可用' in selected['reason']
+    assert any(v['provider']=='robotwin_expert' for v in items)
 
 
 def test_robot_and_backend_scope_is_explicit(monkeypatch):
