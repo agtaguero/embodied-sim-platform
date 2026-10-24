@@ -10,6 +10,7 @@
 - [批量数据生产](generation-campaigns.md)：有预算的多批次派发、断点恢复和多服务节点部署边界。
 - [数据合成后续推进记录](data-generation-progress.md)：逐项完成条件、实施安排与验收范围。
 - [数据导出与保留管理](generation-data-management.md)：HDF5、受约束的 robomimic 离线布局、动作映射、保留预览和安全删除。
+- [原生示范采集](data-capture.md)：Portable MuJoCo 的键鼠、手柄与外部设备输入协议。
 - [本地开发](local-development.md)：启动、配置及历史开发说明；注意各节的版本适用范围。
 - [公开 VLA 模型](vla-models.md)：权重、验证和原模型对照协议。
 - [模型训练](model-training.md)、[可视化](visualization.md)：包含前期阶段记录，支持范围以项目 README 为准。
