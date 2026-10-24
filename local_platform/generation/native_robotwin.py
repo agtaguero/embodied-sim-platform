@@ -35,6 +35,11 @@ def drive_command(entities):
     }
 
 
+def require_unsolved_initial_state(env):
+    if bool(env.check_success()):
+        raise CandidateStop("initial_state_success")
+
+
 def observation_frame(env, entities, actors):
     obs = env.get_obs()
     frame = {}
@@ -152,6 +157,7 @@ def generate(spec, output_dir, emit):
                 env.setup_demo(now_ep_num=index, seed=seed, is_test=False, **args)
                 if time.monotonic() >= deadline:
                     raise CandidateStop("wall_time_budget")
+                require_unsolved_initial_state(env)
                 entities = robot_entities(env.robot)
                 actors = list(env.scene.get_all_actors())
                 capture = lambda: observation_frame(env, entities, actors)
@@ -202,7 +208,8 @@ def generate(spec, output_dir, emit):
                 quality = dict(native_success=True, complete_episode=True, finite=True,
                                native_success_definition="plan_success AND check_success AND planned_joints_legal",
                                steps=buffer.steps, physics_steps=scene.physics_steps,
-                               planned_joint_max_excess=float(excess), reward_available=False)
+                               planned_joint_max_excess=float(excess), reward_available=False,
+                               initial_state_success=False)
                 provenance = dict(provider="robotwin_expert", backend="SAPIEN", source=identity,
                                   sampling_preset=kind, seed_scope={"native": True, "python": True,
                                   "numpy": True, "torch": True},

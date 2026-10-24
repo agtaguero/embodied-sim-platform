@@ -64,6 +64,8 @@ class RecordingEnv:
             raise ValueError("solver attempted a second reset in one candidate")
         self.buffer.check()
         obs, info = self.env.reset(seed=seed, **kwargs)
+        if bool(scalar(info.get("success", False))):
+            raise CandidateStop("initial_state_success")
         self.buffer.reset(self.capture(self.env, obs))
         self.last_info = info
         return obs, info
@@ -171,21 +173,35 @@ def generate(spec, output_dir, emit):
                     raise CandidateStop("native_task_failure")
             native = env.unwrapped
             joint_names = list(native.agent.arm_joint_names)
+            observed_joints = list(native.agent.robot.get_active_joints())
+            observed_order = [joint.name for joint in observed_joints]
+            observed_units = ["m" if "prismatic" in str(joint.type) else "rad" for joint in observed_joints]
             has_gripper = robot != "panda_stick"
             command_order = joint_names + (["gripper_mimic_normalized"] if has_gripper else [])
             profile = dict(benchmark_id="maniskill", backend_id="sapien", robot_id=robot,
                            control_mode="pd_joint_pos", control_frequency_hz=float(native.control_freq),
                            physics_frequency_hz=float(native.sim_freq), observation_mode="rgb+proprioception",
                            camera_resolution=[128, 128],
+                           observation_fields={
+                               "rgb_*": {"layout": "HWC", "channels": "RGB", "dtype": "uint8", "range": [0, 255]},
+                               "qpos": {"joint_order": observed_order, "units": observed_units,
+                                        "frame": "native articulation joint coordinates"},
+                               "qvel": {"joint_order": observed_order,
+                                        "units": [unit + "/s" for unit in observed_units]}},
                            command_fields={"environment_action": {
                                "joint_order": command_order, "mode": "absolute_joint_position",
                                "units": ["rad"] * len(joint_names) + (["normalized_-1_1"] if has_gripper else []),
                                "gripper_mapping": "Panda mimic controller: [-1,1] -> [-0.01,0.04] m" if has_gripper else None,
                                "applied_at": "one native env.step per transition"}},
                            state_fields_scope="privileged native get_state_dict, excluded from policy observations",
+                           state_fields_layout={
+                               "actors_*": "world xyz(m), quaternion(wxyz), linear velocity(m/s), angular velocity(rad/s)",
+                               "articulations_*": "world root xyz(m), quaternion(wxyz), root linear velocity(m/s), root angular velocity(rad/s), qpos, qvel; robot joint order/units match observation_fields",
+                               "static_actors": "native get_state_dict omits static actors; native reset(seed) reconstructs them"},
                            end_condition="first native success; complete terminal frame retained")
             quality = dict(native_success=True, native_success_definition="ManiSkill evaluate/info.success",
-                           steps=buffer.steps, complete_episode=True, finite=True, reward_available=True)
+                           steps=buffer.steps, complete_episode=True, finite=True, reward_available=True,
+                           initial_state_success=False)
             provenance = dict(backend="SAPIEN", runtime_version="3.0.1", provider="maniskill_motionplanning",
                               solver_module=solve.__module__, seed_scope={"environment": True, "python": True,
                               "numpy": True, "torch": True, "mplib_global": planner_seed is not None},

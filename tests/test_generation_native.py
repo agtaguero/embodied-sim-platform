@@ -13,7 +13,7 @@ from local_platform.generation.native import (
     CandidateStop, EpisodeBuffer, candidate_seed, generation_loop, isolated_seed,
 )
 from local_platform.generation.native_maniskill import RecordingEnv
-from local_platform.generation.native_robotwin import RecordingScene, drive_command
+from local_platform.generation.native_robotwin import RecordingScene, drive_command, require_unsolved_initial_state
 
 
 def buffer(max_steps=10, max_bytes=1_000_000):
@@ -77,6 +77,16 @@ def test_maniskill_step_budget_never_executes_extra_action():
     assert native.steps == 1
 
 
+def test_maniskill_rejects_already_solved_native_reset_before_any_action():
+    native, data = FakeEnv(), buffer()
+    native.reset = lambda seed: (frame(), {"success": np.asarray([True])})
+    wrapped = RecordingEnv(native, data, seed=42, capture=lambda env, obs: obs)
+    with pytest.raises(CandidateStop, match="initial_state_success"):
+        wrapped.reset(seed=42)
+    assert native.steps == 0
+    assert data.frames == []
+
+
 def test_maniskill_rejects_changed_seed_and_illegal_action_before_step():
     native, data = FakeEnv(), buffer()
     wrapped = RecordingEnv(native, data, seed=42, capture=lambda env, obs: obs)
@@ -97,6 +107,12 @@ def test_drive_command_is_target_not_measured_joint_action():
     np.testing.assert_allclose(commands["joint_drive_position"], [1.2])
     np.testing.assert_allclose(commands["joint_drive_velocity"], [.3])
     np.testing.assert_allclose(commands["feedforward_force"], [.8])
+
+
+def test_robotwin_rejects_already_solved_native_setup():
+    require_unsolved_initial_state(SimpleNamespace(check_success=lambda: False))
+    with pytest.raises(CandidateStop, match="initial_state_success"):
+        require_unsolved_initial_state(SimpleNamespace(check_success=lambda: np.bool_(True)))
 
 
 def test_robotwin_dense_chunks_keep_all_applied_commands_and_partial_tail():
