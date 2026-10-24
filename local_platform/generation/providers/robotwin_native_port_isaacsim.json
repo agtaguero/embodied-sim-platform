@@ -1,0 +1,12 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "robotwin_native_port_isaacsim",
+  "module": "robotwin_port_isaacsim",
+  "sources": [
+    "local_platform/generation/robotwin_port_isaac_assets.py",
+    "local_platform/generation/robotwin_native_ports",
+    "local_platform/generation/native.py",
+    "local_platform/generation/native_augmentation.py",
+    "local_platform/generation/portable"
+  ]
+}

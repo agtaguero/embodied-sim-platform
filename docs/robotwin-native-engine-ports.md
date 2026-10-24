@@ -61,7 +61,19 @@ RoboTwin `ea8b21121ebb3cd201ff5b3fe361944ac94eda3f` 的 Aloha URDF、原始
 
 首轮无 RGB 开发诊断对旧 20 条源只有 14 条成功，该结果未作为门禁；小批通过不能
 替代每配方最低 20 条扩验。已安排独立生成 50 条新原生扩增源，再做有限源 20 条正式
-目标引擎验证。RoboTwin Isaac Sim 绑定仍待实现及单独验收。
+目标引擎验证。RoboTwin Isaac Sim 绑定正在独立分支实现，尚未开放门禁。
+
+Isaac 当前实现复用同一冻结资产做 USD 作者转换，保留 54 个刚体、38 个有符号关节轴、
+固定 footprint 根、原生质量/COM/惯量与 kp1000/kd200/FLT_MAX 驱动；不推进解析用的
+MuJoCo。每个 250 Hz 源请求计划执行一个 PhysX 物理步，位置及速度目标原样提交，
+每步重新计算目标 PhysX 重力/Coriolis 补偿，源 SAPIEN 被动力仅作为证据保留。
+运行时要求真实固定根、关节顺序、驱动单位、质量/旋转惯量、重力标记和测量链接/FK
+一致，并检查渲染没有推进物理；这些运行断言尚待真实 GPU 轨迹验证。
+
+当前仅有 47 项 CPU 定向检查通过，包括实际 Isaac 随附 USD/PhysxSchema 的资产作者
+验证、所有关节坐标/纹理绑定、补偿力排序与物理时序。此结果不是完整任务成功证据。
+待办仍为真实 PhysX/RTX 初态及驱动诊断、2 条小批、20 条正式批与独立源/末态审计；
+完成前该分支不得作为验收通过的功能合入主线。
 
 原始记录和精简结果见 [验收说明](validation/validation-robotwin-native-port-mujoco-20261024.json)。
 独立回读工具 `scripts/validation/validate_robotwin_task_port.py` 检查真实源身份、无重复、

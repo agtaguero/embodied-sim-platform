@@ -33,8 +33,23 @@ def audit(directory, source_directory):
                 or metadata['split'] != original['split']
                 or metadata['T'] != original['T']):
             raise ValueError('Port changed its frozen source identity/family/split/length')
-        if profile['backend_id'] != 'mujoco' or provenance['state_overwrites_after_initialization'] != 0:
+        backend = profile['backend_id']
+        if backend not in {'mujoco', 'isaacsim'} or provenance['state_overwrites_after_initialization'] != 0:
             raise ValueError('Wrong engine or state overwrite during source replay')
+        substeps = 8 if backend == 'mujoco' else 1
+        if (profile['physics_substeps_per_source_drive'] != substeps
+                or profile['physics_frequency_hz'] != 250*substeps):
+            raise ValueError('Engine physics profile differs from its reviewed binding')
+        if backend == 'isaacsim':
+            if (provenance['active_physics_engine'] != 'physx' or provenance['render_physics_steps'] != 0
+                    or provenance['initial_settle_physics_steps'] != 0
+                    or provenance['max_measured_link_vs_original_fk_position_error_m'] > .0005
+                    or provenance['max_measured_link_vs_original_fk_quaternion_error'] > .0005):
+                raise ValueError('Isaac physics owner, initialization or original geometry checks failed')
+            gains = provenance['measured_physx_pd_gains']
+            for key, value in [('kp', 1000.), ('kd', 200.), ('force_limit', np.finfo(np.float32).max)]:
+                if np.asarray(gains[key]).shape != (1, 38) or not np.allclose(gains[key], value, rtol=1e-5):
+                    raise ValueError('Isaac actual native drive units/gains differ')
         for key in ('joint_drive_position','joint_drive_velocity','valid_substeps','gripper_normalized'):
             actual, expected = arrays['command__'+key],raw['command__'+key]
             if actual.dtype != expected.dtype or not np.array_equal(actual,expected):
@@ -42,9 +57,9 @@ def audit(directory, source_directory):
         np.testing.assert_array_equal(arrays['command__source_feedforward_force'],raw['command__feedforward_force'])
         mask=arrays['command__valid_substeps']
         forces=arrays['command__target_passive_force']
-        if forces.shape != (*mask.shape,8,38) or np.any(forces[~mask]) or not np.isfinite(forces).all():
+        if forces.shape != (*mask.shape,substeps,38) or np.any(forces[~mask]) or not np.isfinite(forces).all():
             raise ValueError('Target passive-force evidence/padding invalid')
-        steps=int(mask.sum())*8
+        steps=int(mask.sum())*substeps
         expected=np.r_[0,np.cumsum(mask.sum(axis=1))]*4_000_000
         np.testing.assert_array_equal(arrays['sim_time_ns'],expected)
         if metadata['quality']['physics_steps'] != steps:
@@ -63,7 +78,8 @@ def audit(directory, source_directory):
         records.append({'episode_sha256':metadata['sha256'],'source_episode_sha256':sha,
                         'source_family_id':metadata['source_family_id'],'windows':metadata['T'],
                         'source_drives':int(mask.sum()),'physics_steps':steps,'rgb_frames':len(rgb),
-                        'initial_state_max_abs_errors':errors,'actual_gl_renderer':provenance['actual_gl_renderer']})
+                        'initial_state_max_abs_errors':errors,'backend_id':backend,
+                        'renderer':provenance.get('actual_gl_renderer', provenance.get('camera'))})
     return {'status':'passed','dataset_sha256':dataset['sha256'],'source_dataset_sha256':source['sha256'],
             'accepted_episodes':len(records),'episodes':records,'gate_modified':False}
 
