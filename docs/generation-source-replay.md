@@ -12,12 +12,14 @@ HTTP 请求、生成计划和作业均不能提供任意 URL、Python 模块或�
 |---|---:|---|
 | ManiSkill PokeCube-v1 | 22,891,027 B | Panda / pd_ee_delta_pos，761 条源轨迹 |
 | ManiSkill RollBall-v1 | 16,730,968 B | Panda / pd_joint_delta_pos，830 条源轨迹 |
-| LIBERO spatial：bowl on cookie box | 507,189,857 B | Panda / OSC_POSE |
-| LIBERO spatial：bowl between plate and ramekin | 508,779,600 B | Panda / OSC_POSE |
+| LIBERO spatial：bowl on cookie box | 507,189,857 B | Panda / OSC_POSE，50 条源轨迹 |
+| LIBERO spatial：bowl between plate and ramekin | 508,779,600 B | Panda / OSC_POSE，50 条源轨迹 |
 
 两个 ManiSkill 包共 39,621,995 B；两个 LIBERO 文件共 1,015,969,457 B。ManiSkill 包含的 `.pt` 策略权重和视频不解包、不加载；仅提取登记的 HDF5/JSON 文件。LIBERO 使用官方人类示范 HDF5 的动作、初始状态和模型 XML；不把源文件自带的成功标签当作本次成功证据。
 
 官方来源为 [ManiSkill Demonstrations](https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos) 和 [LIBERO datasets](https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets/tree/f13aa24a3da8c43c7225569f28c562979fa0e35a/libero_spatial)。源集合规模不是当前原生回放成功率。
+
+这两份 LIBERO 文件没有嵌入 BDDL 文本：顶层元数据使用正式任务名，旧 `env_args` 和模型仍包含采集时的 `chiliocosm` 路径。登记表逐份冻结正式任务名、旧任务路径、语言描述和当前原生 BDDL 摘要；不把旧路径交给环境构造器。模型仅将已知资产后缀映射到固定 LIBERO/robosuite 资产树，并规范化在绝对资产路径下不生效的编译器搜索目录，保留源模型的动力学参数。当前任务的 BDDL 成功谓词必须实际通过。
 
 从工程根目录显式准备一个来源：
 
@@ -38,6 +40,7 @@ HTTP 请求、生成计划和作业均不能提供任意 URL、Python 模块或�
 ```
 
 该命令只接受固定摘要的 Python 3.10 h5py 3.11.0 wheel，创建 `.runtimes/generation-libero/`；不升级已有 NumPy、MuJoCo、robosuite 或 LIBERO 源码。
+两个重放提供者均将各自运行环境的 h5py 版本纳入执行身份。
 
 ## 计划、成功和划分
 

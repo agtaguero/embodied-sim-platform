@@ -68,7 +68,18 @@
           "size_bytes": 507189857
         }
       },
-      "reset_policy": "native task BDDL and source model XML; restore source states[0] once, replay unchanged source actions"
+      "reset_policy": "native task BDDL and source model XML; restore source states[0] once, replay unchanged source actions",
+      "source_task_binding": {
+        "bddl_file_name": "libero/libero/bddl_files/libero_spatial/pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.bddl",
+        "legacy_bddl_file_name": "chiliocosm/bddl_files/libero_spatial/pick_the_akita_black_bowl_on_the_cookies_box_and_place_it_on_the_plate.bddl",
+        "problem_info": {
+          "problem_name": "libero_tabletop_manipulation",
+          "domain_name": "robosuite",
+          "language_instruction": "pick up the black bowl on the cookie box and place it on the plate"
+        },
+        "tag": "libero-v1",
+        "native_bddl_sha256": "3d4ccf070c3d9883ae0676f2d888588f98c696ddad71b7694f47c379fc99ef36"
+      }
     },
     {
       "id": "libero-spatial-between_the_plate_and_the_ramekin",
@@ -87,7 +98,18 @@
           "size_bytes": 508779600
         }
       },
-      "reset_policy": "native task BDDL and source model XML; restore source states[0] once, replay unchanged source actions"
+      "reset_policy": "native task BDDL and source model XML; restore source states[0] once, replay unchanged source actions",
+      "source_task_binding": {
+        "bddl_file_name": "libero/libero/bddl_files/libero_spatial/pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.bddl",
+        "legacy_bddl_file_name": "chiliocosm/bddl_files/libero_spatial/pick_the_akita_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.bddl",
+        "problem_info": {
+          "problem_name": "libero_tabletop_manipulation",
+          "domain_name": "robosuite",
+          "language_instruction": "pick up the black bowl between the plate and the ramekin and place it on the plate"
+        },
+        "tag": "libero-v1",
+        "native_bddl_sha256": "9b59eb1287802868ad9bc78d58e6d36d4ba31134e679cfdbdf4b0feb660c959b"
+      }
     }
   ]
 }

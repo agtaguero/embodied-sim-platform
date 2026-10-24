@@ -48,7 +48,7 @@ def relocate_model_assets(xml, libero_assets, robosuite_assets):
         parts = Path(value).parts
         selected = None
         for index in range(len(parts) - 1):
-            if parts[index:index + 2] == ("libero", "assets"):
+            if parts[index:index + 2] in (("libero", "assets"), ("chiliocosm", "assets")):
                 selected = (Path(libero_assets), parts[index + 2:])
             elif parts[index:index + 3] == ("robosuite", "models", "assets"):
                 selected = (Path(robosuite_assets), parts[index + 3:])
@@ -58,6 +58,14 @@ def relocate_model_assets(xml, libero_assets, robosuite_assets):
             if not candidate.is_relative_to(root.resolve()) or not candidate.is_file():
                 raise ValueError("Source model asset is missing or escapes the pinned tree")
             node.set("file", str(candidate))
+    # All model file references above are absolute pinned assets. Legacy models
+    # retain meshdir="meshes/", which is then unused; keep search directories
+    # inside the same pinned tree rather than resolving against the worker cwd.
+    compiler = tree.find("compiler")
+    if compiler is not None:
+        for attribute in ("meshdir", "texturedir", "assetdir"):
+            if compiler.get(attribute):
+                compiler.set(attribute, str(Path(libero_assets).resolve()))
     return check_model_files(ET.tostring(tree, encoding="unicode"), [libero_assets, robosuite_assets])
 
 

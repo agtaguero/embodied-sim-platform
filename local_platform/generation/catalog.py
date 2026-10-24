@@ -111,6 +111,7 @@ def get_catalog(config=None, refresh=False):
         probe.cache_clear()
     definitions = {
         "maniskill": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib"), None),
+        "maniskill_replay": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib", "h5py"), None),
         "robotwin": ("robotwin", ("numpy", "sapien", "torch", "mplib", "nvidia-curobo"), "robotwin"),
         "mujoco": ("generation-mujoco", ("numpy", "mujoco"), None),
         "isaacsim": ("generation-isaacsim", ("numpy", "isaacsim", "mujoco"), None),
@@ -237,7 +238,7 @@ def get_catalog(config=None, refresh=False):
              "robot_id": source["robot_id"], "control_mode": source["control_mode"],
              "sampling_preset": "fixed_source_episode", "official_source_id": source["id"],
              "description": "固定摘要的官方示范：仅恢复初始状态一次、执行原始动作并重新记录 RGB/T+1 状态和原生成功判定；有限源重放，不是新场景扩增。"},
-            "maniskill" if benchmark == "maniskill" else "libero_replay")
+            "maniskill_replay" if benchmark == "maniskill" else "libero_replay")
 
     coverage = []
     for benchmark in ACTIVE_BENCHMARKS:

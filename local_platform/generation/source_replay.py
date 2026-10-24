@@ -6,12 +6,14 @@ Workers verify the approved bytes again and never download missing resources.
 from __future__ import annotations
 
 import functools
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -59,8 +61,10 @@ def checked_file(path, expected, *, fresh=False):
     actual = file_hash(path) if fresh else _cached_hash(str(path), stamp)
     after = path.stat()
     after_stamp = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
-    if actual != expected["sha256"] or after_stamp != stamp:
-        raise ValueError("Official source checksum differs: " + str(path))
+    if actual != expected["sha256"]:
+        raise ValueError(f"Official source checksum differs: {path}; expected={expected['sha256']}; actual={actual}")
+    if after_stamp != stamp:
+        raise ValueError("Official source file changed during verification: " + str(path))
     return {"path": str(path.absolute()), "sha256": actual, "size_bytes": before.st_size}
 
 
@@ -99,8 +103,20 @@ def inspect_source(source, directory):
             bddl = group.attrs.get("bddl_file_content", "")
             if isinstance(bddl, bytes):
                 bddl = bddl.decode()
-            if hashlib.sha256(bddl.encode()).hexdigest() != task["bddl_sha256"]:
+            if bddl and hashlib.sha256(bddl.encode()).hexdigest() != task["bddl_sha256"]:
                 raise ValueError("Source BDDL differs from pinned native task")
+            # These original LIBERO releases omit BDDL text and retain an older
+            # collection pathname. Both task names and the current task digest
+            # are explicitly bound in the reviewed fixed-file registry.
+            binding = source["source_task_binding"]
+            args = json.loads(group.attrs["env_args"])
+            if (group.attrs.get("bddl_file_name") != binding["bddl_file_name"] or
+                    group.attrs.get("tag") != binding["tag"] or
+                    json.loads(group.attrs["problem_info"]) != binding["problem_info"] or
+                    args["bddl_file"] != binding["legacy_bddl_file_name"] or
+                    args["env_kwargs"]["bddl_file_name"] != binding["legacy_bddl_file_name"] or
+                    task["bddl_sha256"] != binding["native_bddl_sha256"]):
+                raise ValueError("Source LIBERO task metadata differs from pinned binding")
             for name in sorted(group, key=lambda key: int(key.removeprefix("demo_"))):
                 episode = group[name]
                 actions, states = episode["actions"], episode["states"]
@@ -216,7 +232,10 @@ def prepare(source_id, runtime_root, *, archive_path=None):
         with tempfile.NamedTemporaryFile(dir=cache, prefix=source_id + ".", suffix=".partial", delete=False) as out:
             temporary = Path(out.name)
             try:
-                download_source(source, out)
+                if source["size_bytes"] > 32 * 1024**2:
+                    download_source_parallel(source, out)
+                else:
+                    download_source(source, out)
                 out.flush()
                 os.fsync(out.fileno())
                 checked_file(temporary, source, fresh=True)
@@ -248,6 +267,52 @@ def prepare(source_id, runtime_root, *, archive_path=None):
         if staging.exists():
             shutil.rmtree(staging)
     return source_identity(source_id, root, fresh=True)
+
+
+def download_source_parallel(source, out, *, chunk_bytes=16 * 1024**2):
+    """Four bounded range connections; no source is published before full SHA verification."""
+    import re
+    size = source["size_bytes"]
+    deadline = time.monotonic() + 3600
+    etag, lock = [None], threading.Lock()
+    def fetch(start):
+        end = min(size - 1, start + chunk_bytes - 1)
+        last = None
+        for attempt in range(3):
+            if time.monotonic() >= deadline:
+                raise ValueError("Official source download time budget exceeded")
+            headers = {"Range": f"bytes={start}-{end}"}
+            with lock:
+                if etag[0]:
+                    headers["If-Range"] = etag[0]
+            try:
+                request = urllib.request.Request(source["url"], headers=headers)
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range", ""))
+                    if response.status != 206 or not match or tuple(map(int, match.groups())) != (start, end, size):
+                        raise ValueError("Official source server returned an unexpected parallel byte range")
+                    with lock:
+                        current = response.headers.get("ETag")
+                        if etag[0] and current != etag[0]:
+                            raise ValueError("Official source download ETag changed between ranges")
+                        etag[0] = etag[0] or current
+                    chunks, remaining = [], end - start + 1
+                    while remaining:
+                        block = response.read(min(1024 * 1024, remaining))
+                        if not block:
+                            raise ConnectionError("Official source range ended early")
+                        chunks.append(block)
+                        remaining -= len(block)
+                    return start, b"".join(chunks)
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                last = exc
+        raise ValueError("Official source range retry budget exceeded") from last
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(fetch, start) for start in range(0, size, chunk_bytes)]
+        for future in as_completed(futures):
+            start, block = future.result()
+            out.seek(start)
+            out.write(block)
 
 
 def download_source(source, out):

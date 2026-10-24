@@ -1,6 +1,7 @@
 import copy
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import threading
@@ -64,6 +65,24 @@ def test_source_mutation_is_not_hidden_by_hash_cache(installed):
     path.write_text(text.replace("Unit-v1", "Unit-v2"))
     with pytest.raises(ValueError, match="checksum differs"):
         module.verify_source(spec)
+
+
+def test_file_verification_allows_read_atime_but_rejects_content_change(installed, monkeypatch):
+    _, directory, source = installed
+    path = directory / "trajectory.json"
+    original = module.file_hash
+    before = path.stat()
+    # Force a stale access time so relatime filesystems update it on this read.
+    os.utime(path, ns=(0, before.st_mtime_ns))
+    assert module.checked_file(path, source["files"][path.name], fresh=True)["sha256"] == original(path)
+    def mutate_during_hash(value):
+        digest = original(value)
+        content = Path(value).read_text()
+        Path(value).write_text(content.replace("Unit-v1", "Unit-v2"))
+        return digest
+    monkeypatch.setattr(module, "file_hash", mutate_during_hash)
+    with pytest.raises(ValueError, match="changed during verification"):
+        module.checked_file(path, source["files"][path.name], fresh=True)
 
 
 def test_source_family_is_stable_across_job_seed_and_release(installed):
@@ -159,6 +178,23 @@ def test_download_refuses_changed_etag_between_ranges(monkeypatch):
         module.download_source({"url": "https://official.example/fixed", "size_bytes": 8}, io.BytesIO())
 
 
+def test_parallel_download_reassembles_validated_ranges(monkeypatch):
+    payload = b"abcdefghij"
+    def open_url(request, timeout):
+        start, end = map(int, request.headers["Range"].removeprefix("bytes=").split("-"))
+        return Response(payload[start:end + 1], 206, {"Content-Range": f"bytes {start}-{end}/10", "ETag": '"fixed"'})
+    monkeypatch.setattr(module.urllib.request, "urlopen", open_url)
+    out = io.BytesIO()
+    module.download_source_parallel({"url": "https://official.example/fixed", "size_bytes": 10}, out, chunk_bytes=3)
+    assert out.getvalue() == payload
+
+
+def test_parallel_download_rejects_ignored_range(monkeypatch):
+    monkeypatch.setattr(module.urllib.request, "urlopen", lambda *a, **k: Response(b"abcdefgh", 200, {}))
+    with pytest.raises(ValueError, match="parallel byte range"):
+        module.download_source_parallel({"url": "https://official.example/fixed", "size_bytes": 8}, io.BytesIO(), chunk_bytes=3)
+
+
 def test_plan_blocks_source_overbooking_and_cross_split_before_gpu(installed):
     from fastapi import HTTPException
     from local_platform.generation.dataset import atomic_json
@@ -182,20 +218,51 @@ def test_plan_blocks_source_overbooking_and_cross_split_before_gpu(installed):
     assert not service.list_jobs()["items"]
 
 
-def test_libero_model_relocation_preserves_physics_and_rejects_escape(tmp_path):
+@pytest.mark.parametrize("namespace", ["libero", "chiliocosm"])
+def test_libero_model_relocation_preserves_physics_and_rejects_escape(tmp_path, namespace):
     from local_platform.generation.source_replay_libero import relocate_model_assets
     import xml.etree.ElementTree as ET
     libero, robosuite = tmp_path / "libero-assets", tmp_path / "robosuite-assets"
     libero.mkdir(); robosuite.mkdir()
     (libero / "bowl.stl").write_bytes(b"native-mesh")
-    xml = '<mujoco><option timestep="0.002"/><asset><mesh file="/old/libero/libero/assets/bowl.stl"/></asset></mujoco>'
+    xml = f'<mujoco><compiler meshdir="meshes/"/><option timestep="0.002"/><asset><mesh file="/old/{namespace}/assets/bowl.stl"/></asset></mujoco>'
     result = ET.fromstring(relocate_model_assets(xml, libero, robosuite))
     assert result.find("option").get("timestep") == "0.002"
     assert result.find("asset/mesh").get("file") == str(libero / "bowl.stl")
+    assert result.find("compiler").get("meshdir") == str(libero)
     with pytest.raises(ValueError, match="outside"):
         relocate_model_assets('<mujoco><asset><mesh file="/outside/secret.stl"/></asset></mujoco>', libero, robosuite)
     with pytest.raises(ValueError, match="escapes"):
         relocate_model_assets('<mujoco><asset><mesh file="/old/libero/assets/../secret.stl"/></asset></mujoco>', libero, robosuite)
+
+
+def test_libero_legacy_metadata_stays_bound_to_exact_native_task(tmp_path, monkeypatch):
+    from local_platform.runners import libero
+    monkeypatch.setattr(libero, "resolve_task", lambda key: {"bddl_sha256": "native-task-digest"})
+    binding = {"bddl_file_name": "libero/task.bddl", "legacy_bddl_file_name": "chiliocosm/old_task.bddl",
+               "tag": "libero-v1", "problem_info": {"language_instruction": "fixed task"},
+               "native_bddl_sha256": "native-task-digest"}
+    source = {"benchmark_id": "libero", "task_id": "unit", "source_task_binding": binding}
+    with h5py.File(tmp_path / "trajectory.h5", "w") as data:
+        group = data.create_group("data")
+        group.attrs.update(bddl_file_name=binding["bddl_file_name"], tag=binding["tag"],
+                           problem_info=json.dumps(binding["problem_info"]),
+                           env_args=json.dumps({"bddl_file": binding["legacy_bddl_file_name"],
+                                               "env_kwargs": {"bddl_file_name": binding["legacy_bddl_file_name"]}}))
+        demo = group.create_group("demo_0")
+        demo.create_dataset("actions", data=np.zeros((2, 7)))
+        demo.create_dataset("states", data=np.zeros((2, 92)))
+        demo.attrs["model_file"] = "<mujoco/>"
+    assert module.inspect_source(source, tmp_path) == [{"key": "demo_0", "steps": 2}]
+    with h5py.File(tmp_path / "trajectory.h5", "a") as data:
+        data["data"].attrs["bddl_file_name"] = "libero/another_task.bddl"
+    with pytest.raises(ValueError, match="task metadata differs"):
+        module.inspect_source(source, tmp_path)
+    with h5py.File(tmp_path / "trajectory.h5", "a") as data:
+        data["data"].attrs["bddl_file_name"] = binding["bddl_file_name"]
+    source["source_task_binding"]["native_bddl_sha256"] = "different-native-task"
+    with pytest.raises(ValueError, match="task metadata differs"):
+        module.inspect_source(source, tmp_path)
 
 
 def test_publication_keeps_source_split_even_with_legacy_output_alias(installed):
