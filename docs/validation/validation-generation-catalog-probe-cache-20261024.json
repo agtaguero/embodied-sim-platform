@@ -43,5 +43,22 @@
   "limitations": [
     "The change removes repeated native LIBERO hashing in the same request; it does not fix the measured approximately 36-second cold catalog latency.",
     "Cross-request source, asset and runtime caching remains separate work requiring complete invalidation and concurrency guards."
-  ]
+  ],
+  "postmerge": {
+    "commit": "16d99a2",
+    "tests": "82 passed; catalog, service and provider registry",
+    "full_catalog_equal": true,
+    "recipes": 138,
+    "providers": 16,
+    "available": 88,
+    "libero_native_calls": 1,
+    "snapshot_sha256": "2dd6e00d3430f0323d829395992408bea42e03a6a1abd6fb985ef694add02136",
+    "live_service_restarted": false
+  },
+  "remaining_cold_profile": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/catalog-probe-cache-20261024/cold-catalog-profile.txt",
+    "sha256": "b694badd274b21e157fa59b263e7b0c92ec312d78432c9c897adead70940283c",
+    "finding": "YCB reachable-resource parsing invokes shlex.split for 2,649,430 OBJ geometry lines; repeated RoboTwin port OBJ scans and raw source hashing add further latency. Profiling overhead means 66.09 seconds is diagnostic, not a production timing.",
+    "provider_files_modified": false
+  }
 }
