@@ -240,6 +240,17 @@ def get_catalog(config=None, refresh=False):
              "description": "固定摘要的官方示范：仅恢复初始状态一次、执行原始动作并重新记录 RGB/T+1 状态和原生成功判定；有限源重放，不是新场景扩增。"},
             "maniskill_replay" if benchmark == "maniskill" else "libero_replay")
 
+    add({"id": "robotwin.stack_blocks_two.clean.augment.v1", "name": "Stack blocks two · 原生示范扩增",
+         "benchmark_id": "robotwin", "task_id": "stack_blocks_two", "backend_id": "sapien",
+         "method": "DEMO_AUGMENT", "provider": "robotwin_native_augmentation", "release": "1.0.0",
+         "robot_id": "aloha-agilex", "control_mode": "native_dense_joint_position_velocity",
+         "sampling_preset": "source_stack_xy", "robotwin_task_config": "clean",
+         "source_transfer_policy": "SAME_BINDING", "source_adapter": "robotwin-stack-blocks-two-dense-fk.v1",
+         "source_required_fields": ["command__joint_drive_position", "command__joint_drive_velocity", "command__feedforward_force",
+                                    "command__valid_substeps", "obs__joint_position", "obs__joint_velocity",
+                                    "state__actor_pose_wxyz", "state__robot_base_pose_wxyz"],
+         "description": "核对原生源初态和对象句柄，逐物理子步派生双臂 FK/IK 目标；保留全关节驱动、夹爪和源家族。"}, "robotwin")
+
     coverage = []
     for benchmark in ACTIVE_BENCHMARKS:
         tasks = manifest(benchmark)["tasks"]
