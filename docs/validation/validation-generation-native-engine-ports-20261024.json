@@ -25,15 +25,33 @@
     }
   ],
   "base_commit": "ada2b55",
+  "capability_gate": {
+    "available_items": 32,
+    "catalog_items": 125,
+    "other_entries_preserved": true,
+    "previous_keys": 32,
+    "refreshed_current_identities": 6,
+    "total_keys": 33
+  },
   "commands": 17139,
   "date": "2026-10-24",
-  "full_regression": {
+  "feature_tree_regression": {
     "passed": 863,
     "scope": "feature tree before integration with later source-replay and RoboTwin augmentation commits",
     "seconds": 52.82,
     "skipped": 0,
     "warnings": 2
   },
+  "full_regression": {
+    "passed": 909,
+    "scope": "complete platform after integration with source replay and RoboTwin augmentation",
+    "seconds": 55.36,
+    "skipped": 0,
+    "tested_commit": "1142c4d",
+    "warnings": 2
+  },
+  "implementation_commit": "1142c4d",
+  "integration_base_commit": "151e61f",
   "limitations": [
     "Only original-asset ManiSkill PushCube/Panda ports are validated, no RoboTwin multi-engine claim",
     "Engine contact/friction mixing/renderer differ from native SAPIEN",

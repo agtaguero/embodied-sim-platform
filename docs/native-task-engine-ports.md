@@ -72,7 +72,8 @@ MUJOCO_GL=egl .venv/bin/python scripts/validation/validate_generation_capability
 当前身份的 MuJoCo 与 Isaac 绑定各完成 20/20，分别为 3,789/3,750 控制周期、
 3,809/3,770 帧 RGB；训练 reader 与独立状态/时序/驱动审计全部一致。Isaac 真实
 机器人 link 与原资产 FK 的最大位置偏差为 9.94e-7 m，九个 DOF 实际 kp/kd
-均为 1,000/100。实现树完整回归 863 项通过，零跳过。
+均为 1,000/100。实现树完整回归 863 项通过；与官方源重放及 RoboTwin 扩增集成后，
+完整平台 909 项通过，均为零跳过。
 
 同轮修正 Portable Isaac 角度驱动增益的 degree/rad 换算，读取实际 PhysX 增益
 核对共享契约。因 Portable 包身份变化，MuJoCo/Isaac 的脚本和扩增四配方全部
