@@ -1,0 +1,59 @@
+# RoboCasa 官方示范重放
+
+本单元接入 `PickPlaceCounterToSink` 的固定官方 human/pretrain/20250819 来源，
+不代表 RoboCasa365 全覆盖。108 条示范共 22,410 条原始 float64 命令；
+归档 88,647,680 字节，SHA256 为
+`0d97a84e438e82fc40704e52ea52132d202387575fccd81ae1487030b8048ed5`。
+登记在 `config/generation/robocasa-sources.json`。未通过当前身份完整轨迹验收前，
+新配方保持不可用；本工作区仍为在途实现。
+
+源来自 RoboCasa 0.5.1、Robosuite 1.5.2、MuJoCo 3.3.1；当前运行使用固定
+RoboCasa 1.0.1 源码、固定 Robosuite 1.5.2 和 MuJoCo 3.3.1。成功由当前
+`PickPlaceCounterToSink._check_success()` 判定：物体位于水槽内且夹爪远离物体。
+它是有限官方示范重放，不扩增场景，也不声称复现官方基准成绩。
+
+## 命令与初态
+
+源 LeRobot 动作列为 base x/y/yaw、torso、mode、末端平移三维、旋转三维、夹爪；
+实际原生控制器需要末端六维、夹爪、base 三维、torso、mode。固定列置换
+`[5,6,7,8,9,10,11,0,1,2,3,4]`，保持 float64 逐值不变，同时记录原始与实际提交命令。
+本包所有 base/torso 输入为零、mode 为 -1，仅证明臂控制场景。
+
+官方 `reset_to` 在首次加载模型前设置源 episode metadata，再恢复一次源 XML 与
+time/qpos/qvel。运行时断言 Kitchen 的 `load_model_on_init=False` 且构造后
+`sim=None`，禁止随机 bootstrap 场景。全程不再写入源状态。
+每个原动作按当前 20 Hz 控制器执行一次，完成全部源命令后要求末态成功。
+中途成功不提前截断；每步另存原生 success/done，数据集终止标记表示完整源重放结束。
+
+源 T 个动作仅附 T 个状态，首段源时间差为 0.1 秒，其余为 0.05 秒；平台不猜测
+缺失命令，也不强制匹配该源时间轨迹。新执行每动作 0.05 秒，原生物理步长 0.002 秒，
+重新记录 T+1 状态和两个 128×128 RGB 相机。全部相机调用不得改变物理状态或时间。
+
+## 依赖与准备
+
+440 个源数据文件和 6,754 个逻辑模型资源名均由独立审计固定；资源约 2.045 GB，
+其中既有资源软链接保留。每个计划冻结实际解析目标摘要，worker 再验全部字节。
+原生源码必须保持固定版本且无跟踪文件修改。Mesa 软件 EGL 设备、驱动文件与环境
+一起冻结，实际 renderer 必须为 llvmpipe/Mesa；不自动改用 NVIDIA。
+
+本机使用已有 `/home/byd/miniconda3/envs/robocasa`，通过新的被忽略入口
+`.runtimes/generation-robocasa` 引用；旧 `.runtimes/robocasa` 和用户环境均保留。
+归档必须先从登记的官方 URL 下载并保存，准备程序只接收登记来源和本地归档：
+
+```bash
+PYTHONPATH=. .runtimes/generation-robocasa/bin/python scripts/setup/prepare_robocasa_generation_source.py \
+  --source-id robocasa-counter-to-sink-pretrain-20250819 \
+  --archive .cache/downloads/robocasa/generation-sink-20250819/lerobot.tar
+```
+
+安装在 `.local-data/source-replay/`，不进入 Git。worker 与目录预检不下载数据。
+已安装来源不会被覆盖；归档路径穿越、非普通成员、外部 XML/plugin 和闭包摘要变化
+均拒绝。独立发布后审计使用：
+
+```bash
+PYTHONPATH=. .runtimes/generation-robocasa/bin/python scripts/validation/validate_robocasa_source_replay.py \
+  <独立验收目录中的数据集> --report <新的审计报告.json>
+```
+
+先前纯 CPU 诊断仅验证首末 RGB 和原生成功，不是正式 T+1 验收。原始资料保存在
+`.local-data/validation/generation-expansion-20261024/source-inspection/`，未覆盖任何历史报告。

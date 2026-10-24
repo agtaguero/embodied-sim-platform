@@ -119,6 +119,7 @@ def get_catalog(config=None, refresh=False):
         "mujoco": ("generation-mujoco", ("numpy", "mujoco"), None),
         "isaacsim": ("generation-isaacsim", ("numpy", "isaacsim", "mujoco"), None),
         "libero_replay": ("generation-libero", ("numpy", "h5py", "robosuite", "mujoco", "torch"), "libero"),
+        "robocasa_replay": ("generation-robocasa", ("numpy", "pyarrow", "robosuite", "robocasa", "mujoco"), "robocasa"),
     }
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {key: pool.submit(_runtime, config, *args) for key, args in definitions.items()}
@@ -162,10 +163,17 @@ def get_catalog(config=None, refresh=False):
         if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset":
             try:
                 source_reader = suite_source_identity if recipe["provider"] == "libero_suite_source_replay" else replay_source_identity
+                if recipe["provider"] == "robocasa_source_replay":
+                    from .robocasa_sources import source_identity as source_reader
                 execution["official_source"] = source_reader(recipe["official_source_id"], runtime_root())
                 if recipe["provider"] == "libero_suite_source_replay":
                     from .libero_software_renderer import identity as software_renderer_identity
                     execution["software_rendering"] = software_renderer_identity()
+                if recipe["provider"] == "robocasa_source_replay":
+                    from .source_replay_robocasa import runtime_identity as robocasa_identity
+                    from .robocasa_software_renderer import identity as software_identity
+                    execution["robocasa_source_identity"] = robocasa_identity(runtime_root())
+                    execution["software_renderer"] = software_identity()
                 if recipe["benchmark_id"] == "maniskill":
                     from .source_replay import physx_library_identity
                     from .source_replay_maniskill_layouts import robot_asset_identity
@@ -267,8 +275,10 @@ def get_catalog(config=None, refresh=False):
             "obs__joint_position", "obs__joint_velocity"],
          "description": "使用原版 Aloha 资产，单次恢复已验证原生扩增示范初态，重放原始 38 关节位置/速度驱动；重新记录 MuJoCo 物理状态与 RGB。源轨迹有限且不重复，不扩增场景，不等同于官方专家成绩。"}, "mujoco")
 
+    from .robocasa_sources import definitions as robocasa_source_definitions
     sources = [(source, source["benchmark_id"] + "_source_replay") for source in source_definitions()]
     sources += [(source, "libero_suite_source_replay") for source in suite_source_definitions()]
+    sources += [(source, "robocasa_source_replay") for source in robocasa_source_definitions()]
     for source, provider in sources:
         benchmark = source["benchmark_id"]
         add({"id": f"{benchmark}.{source['task_id'].replace('/', '.')}.source_replay.v1",
@@ -278,7 +288,7 @@ def get_catalog(config=None, refresh=False):
              "robot_id": source["robot_id"], "control_mode": source["control_mode"],
              "sampling_preset": "fixed_source_episode", "official_source_id": source["id"],
              "description": "固定摘要的官方示范：仅恢复初始状态一次、执行原始动作并重新记录 RGB/T+1 状态和原生成功判定；有限源重放，不是新场景扩增。"},
-            "maniskill_replay" if benchmark == "maniskill" else "libero_replay")
+            "maniskill_replay" if benchmark == "maniskill" else "robocasa_replay" if benchmark == "robocasa" else "libero_replay")
 
     add({"id": "robotwin.stack_blocks_two.clean.augment.v1", "name": "Stack blocks two · 原生示范扩增",
          "benchmark_id": "robotwin", "task_id": "stack_blocks_two", "backend_id": "sapien",

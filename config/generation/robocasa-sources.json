@@ -1,0 +1,40 @@
+{
+  "schema_version": "robocasa-official-sources.v1",
+  "sources": [
+    {
+      "id": "robocasa-counter-to-sink-pretrain-20250819",
+      "benchmark_id": "robocasa",
+      "task_id": "PickPlaceCounterToSink",
+      "robot_id": "PandaOmron",
+      "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+      "method": "SOURCE_REPLAY",
+      "url": "https://utexas.box.com/shared/static/9cv0clw8zw4sfahtu81g4uizpb0stpwa.tar",
+      "archive": "tar",
+      "sha256": "0d97a84e438e82fc40704e52ea52132d202387575fccd81ae1487030b8048ed5",
+      "size_bytes": 88647680,
+      "source_index_sha256": "935921f385cdcde88ad3ce1a89564fa493bc712064678cec1b0d7f212d5aaeaf",
+      "episode_count": 108,
+      "source_collection_versions": {
+        "mujoco_version": "3.3.1",
+        "robosuite_version": "1.5.2",
+        "robocasa_version": "0.5.1"
+      },
+      "native_action_permutation": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "reset_policy": "Restore one source model and initial time/qpos/qvel once; execute every source command once at 20 Hz; record new T+1 frames; require final current native success",
+      "dataset_meta_sha256": "aaea511165702ad26adbf7a724fdee27cc3b9b3606d657c68709ff3eb373e2eb"
+    }
+  ]
+}

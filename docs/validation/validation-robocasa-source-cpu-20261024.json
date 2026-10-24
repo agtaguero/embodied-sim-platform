@@ -1,0 +1,49 @@
+{
+  "schema_version": "robocasa-source-cpu-validation.v1",
+  "status": "cpu_ready_native_gate_pending",
+  "base_commit": "47964f9",
+  "scope": "One fixed official PickPlaceCounterToSink source; no RoboCasa365 coverage claim",
+  "provider": "robocasa_source_replay",
+  "provider_code_sha256": "75db47528513282b1b1b80b89402540a49fe360e3610727c607751509e8bc240",
+  "worker_code_sha256": "95ccbb7680ff12a96e76d574b2e9990fe91ee42d28bb204172bd5d209a4910e4",
+  "targeted_tests": {
+    "passed": 64
+  },
+  "full_regression": {
+    "passed": 969,
+    "skipped": 0,
+    "seconds": 68.99,
+    "existing_warnings": 2
+  },
+  "web_build": "passed",
+  "existing_recipe_identities_and_availability_unchanged": 130,
+  "official_source_episodes": 108,
+  "official_source_commands": 22410,
+  "source_files": 440,
+  "native_asset_logical_files": 6754,
+  "native_asset_logical_bytes": 2045599200,
+  "source_index_sha256": "935921f385cdcde88ad3ce1a89564fa493bc712064678cec1b0d7f212d5aaeaf",
+  "independent_cpu_compile": {
+    "models": 108,
+    "passed": 108,
+    "initial_state_max_abs_error": 0,
+    "physics_steps": 0
+  },
+  "exploratory_native_replay": {
+    "episode": 0,
+    "first_native_success_after_actions": 262,
+    "source_actions": 274,
+    "rgb_scope": "initial and final only; not formal T+1 evidence",
+    "renderer": "llvmpipe (LLVM 15.0.7, 256 bits)",
+    "source_timing_difference_disclosed": true
+  },
+  "formal_native_episodes": 0,
+  "gate_modified": false,
+  "next": [
+    "Freeze implementation before each native batch",
+    "Current identity two successful full source episodes",
+    "Current identity twenty successful full source episodes",
+    "Independent full-command and T+1 audit",
+    "Linear main integration, postmerge checks, cleanup"
+  ]
+}
