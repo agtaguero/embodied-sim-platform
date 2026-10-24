@@ -273,33 +273,46 @@ class GenerationService:
 
     def _candidates(self, job_id):
         path = self._job_dir(job_id) / "candidates.json"
-        return read_json(path) if path.exists() else []
+        return read_json(path, max_bytes=64 * 1024**2) if path.exists() else []
 
     def _candidate(self, job_id, report):
         with self.lock:
             plan = self.plan(self.job(job_id)["plan_id"])
+            report = dict(report)
             if type(report.get("index")) is not int or not 0 <= report["index"] < plan["request"]["max_candidates"]:
                 raise ValueError("Provider candidate index exceeds its frozen budget")
             if report.get("candidate_id") != "candidate-" + format(report["index"], "06d"):
                 raise ValueError("Candidate identity differs from its stable index")
             if report.get("status") not in {"accepted", "rejected"} or type(report.get("seed")) is not int:
                 raise ValueError("Provider candidate report is incomplete")
+            candidates = self._candidates(job_id)
+            previous = next((v for v in candidates if v["index"] == report["index"]), None)
+            if previous:
+                if previous == report or (previous.get("reason") == "byte_budget" and previous["seed"] == report["seed"]):
+                    return previous
+                raise ValueError("Completed candidate cannot be changed or re-published")
             if report["status"] == "accepted":
                 metadata, _ = read_episode(self._job_dir(job_id), report["episode_path"], max_bytes=min(plan["request"]["max_bytes"], MAX_BYTES))
                 if metadata["candidate_id"] != report["candidate_id"] or metadata["quality"].get("accepted") is not True or metadata["quality"].get("native_success") is not True:
                     raise ValueError("Accepted candidate lacks complete quality evidence")
-            candidates = self._candidates(job_id)
-            previous = next((v for v in candidates if v["index"] == report["index"]), None)
-            if previous:
-                if previous != report:
-                    raise ValueError("Completed candidate cannot be changed or re-published")
-                return
+                used = 0
+                for value in [*candidates, report]:
+                    if value["status"] == "accepted":
+                        index_path = safe_path(self._job_dir(job_id), value["episode_path"])
+                        info = read_json(index_path)
+                        used += index_path.stat().st_size + info["size_bytes"]
+                if used > plan["request"]["max_bytes"]:
+                    safe_path(self._job_dir(job_id), report["episode_path"]).unlink()
+                    safe_path(self._job_dir(job_id), metadata["array_file"]).unlink()
+                    report = {key: report[key] for key in ("candidate_id", "index", "seed")}
+                    report.update(status="rejected", reason="byte_budget")
             candidates.append(report)
             candidates.sort(key=lambda v: v["index"])
             if self._counts(candidates)["accepted_episodes"] > plan["request"]["target_episodes"]:
                 raise ValueError("Provider exceeded its accepted episode target")
             atomic_json(self._job_dir(job_id) / "candidates.json", candidates)
             self._update(job_id, **self._counts(candidates))
+            return report
 
     def log(self, job_id, message, level="info"):
         with self.lock:
@@ -389,6 +402,7 @@ class GenerationService:
             thread = threading.Thread(target=reader, daemon=True)
             thread.start()
             deadline, error = time.monotonic() + plan["request"]["max_wall_seconds"], None
+            budget_checked = 0.
             try:
                 while True:
                     if self.stop.is_set() or self.job(job_id)["status"] == "cancelled":
@@ -396,6 +410,12 @@ class GenerationService:
                     if time.monotonic() > deadline:
                         error = "生成达到冻结的运行时间预算"
                         self.manager.terminate(process)
+                    if time.monotonic() - budget_checked >= 1:
+                        budget_checked = time.monotonic()
+                        stored = sum(path.stat().st_size for path in (directory / "episodes").glob("*") if path.is_file())
+                        if stored > plan["request"]["max_bytes"]:
+                            error = "生成达到冻结的数据字节预算"
+                            self.manager.terminate(process)
                     try:
                         line = lines.get(timeout=.25)
                     except queue.Empty:
@@ -408,10 +428,13 @@ class GenerationService:
                     except ValueError:
                         continue
                     if isinstance(event, dict) and event.get("type") == "candidate":
-                        self._candidate(job_id, {k: v for k, v in event.items() if k != "type"})
+                        recorded = self._candidate(job_id, {k: v for k, v in event.items() if k != "type"})
+                        if recorded.get("reason") == "byte_budget":
+                            error = "生成达到冻结的数据字节预算"
+                            self.manager.terminate(process)
                 code = process.wait(timeout=10)
                 result_path = directory / "provider-result.json"
-                result = read_json(result_path) if result_path.exists() and code == 0 else {}
+                result = read_json(result_path, max_bytes=64 * 1024**2) if result_path.exists() and code == 0 else {}
                 for report in result.get("candidates", []):
                     self._candidate(job_id, report)
                 if code and not error:
@@ -438,12 +461,24 @@ class GenerationService:
         path = self.root / "source-families.json"
         return read_json(path) if path.exists() else {}
 
+    def _family_aliases(self):
+        path = self.root / "source-family-aliases.json"
+        return read_json(path) if path.exists() else {}
+
+    def _merge_aliases(self, additions):
+        aliases = self._family_aliases()
+        for fingerprint, family in additions.items():
+            if fingerprint in aliases and aliases[fingerprint] != family:
+                raise HTTPException(409, "相同来源刚被另一作业登记，请重新提交以复用该源家族")
+            aliases[fingerprint] = family
+        return aliases
+
     def _merge_families(self, additions):
         """Caller holds lock; concurrent CPU imports cannot replace other families."""
         families = self._families()
         for family, split in additions.items():
             if family in families and families[family] != split:
-                raise ValueError("A source family cannot cross dataset splits")
+                raise HTTPException(409, "A source family cannot cross dataset splits")
             families[family] = split
         return families
 
@@ -455,6 +490,7 @@ class GenerationService:
         publication.mkdir(exist_ok=True)
         paths = []
         families = {}
+        aliases = self._family_aliases()
         for candidate in accepted:
             metadata, arrays = read_episode(directory, candidate["episode_path"])
             if plan.get("source"):
@@ -465,11 +501,14 @@ class GenerationService:
             else:
                 family = "family-" + digest({"recipe_id": plan["recipe"]["id"], "release": plan["recipe"].get("release"),
                                              "task_id": plan["recipe"]["task_id"], "seed": candidate["seed"]})
+            fingerprint = source_fingerprint(metadata, arrays)
+            family = aliases.get(fingerprint, family)
+            aliases[fingerprint] = family
             split = plan["request"]["split"]
             if family in families and families[family] != split:
                 raise ValueError("A source family cannot cross dataset splits")
             families[family] = split
-            families["source-" + source_fingerprint(metadata, arrays)] = split
+            families["source-" + fingerprint] = split
             metadata = {k: v for k, v in metadata.items() if k not in {"sha256", "schema_version", "array_file", "array_sha256", "size_bytes", "arrays", "T", "uncompressed_bytes", "candidate_id"}}
             metadata.update(source_family_id=family, split=split)
             path = "episodes/" + candidate["candidate_id"] + ".json"
@@ -488,8 +527,12 @@ class GenerationService:
                     "quality_origin": "native_generation", "format_verified": True, "native_success_verified": True}
         with self.lock:
             families = self._merge_families(families)
-            result = publish_dataset(publication, self.datasets, manifest, paths, max_bytes=plan["request"]["max_bytes"])
+            aliases = self._merge_aliases(aliases)
+            # Reserve lineage before publishing. A crash can retain a reservation,
+            # but can never make an already-published family's split disappear.
             atomic_json(self.root / "source-families.json", families)
+            atomic_json(self.root / "source-family-aliases.json", aliases)
+            result = publish_dataset(publication, self.datasets, manifest, paths, max_bytes=plan["request"]["max_bytes"])
         return result
 
     def dataset_directory(self, dataset_id):
@@ -532,13 +575,17 @@ class GenerationService:
             normalized = staging / "normalized"
             normalized.mkdir()
             paths, families = [], {}
+            aliases = self._family_aliases()
             splits = set()
             for index, (metadata, arrays) in enumerate(iter_episodes(staging)):
-                family = "source-" + source_fingerprint(metadata, arrays)
+                fingerprint = source_fingerprint(metadata, arrays)
+                family = aliases.get(fingerprint, "source-" + fingerprint)
+                aliases[fingerprint] = family
                 split = metadata["split"]
                 if family in families and families[family] != split:
                     raise HTTPException(409, "同一源示范已存在于另一数据划分")
                 families[family] = split
+                families["source-" + fingerprint] = split
                 splits.add(split)
                 metadata = {k: v for k, v in metadata.items() if k not in {"sha256", "schema_version", "array_file", "array_sha256", "size_bytes", "arrays", "T", "uncompressed_bytes", "candidate_id"}}
                 metadata.update(source_family_id=family)
@@ -552,8 +599,10 @@ class GenerationService:
                         "native_success_verified": False, "source_archive_sha256": file_digest(archive)}
             with self.lock:
                 families = self._merge_families(families)
-                result = publish_dataset(normalized, self.datasets, manifest, paths)
+                aliases = self._merge_aliases(aliases)
                 atomic_json(self.root / "source-families.json", families)
+                atomic_json(self.root / "source-family-aliases.json", aliases)
+                result = publish_dataset(normalized, self.datasets, manifest, paths)
             return result
         except subprocess.TimeoutExpired as exc:
             raise HTTPException(422, "导入校验超过 CPU 时间预算") from exc

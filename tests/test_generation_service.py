@@ -12,7 +12,8 @@ import pytest
 
 from local_platform.generation import service as module
 from local_platform.generation.api import mount_generation_api
-from local_platform.generation.dataset import atomic_json, export_dataset, read_manifest
+from local_platform.generation.dataset import (atomic_json, export_dataset, read_manifest,
+    read_episode, publish_dataset, write_episode)
 from local_platform.generation.service import GenerationService, TERMINAL
 from local_platform.server import Manager
 
@@ -125,8 +126,20 @@ def test_partial_and_explicit_retry_resume_candidates(setup):
     assert finished["lineage_id"] == first["id"] and finished["retry_of"] == first["id"]
     manifest = service.dataset(finished["dataset_id"])
     assert [v["candidate_id"] for v in manifest["episodes"]] == ["candidate-000000", "candidate-000001"]
-    assert len({v["source_family_id"] for v in manifest["episodes"]}) == 2
+    # The fixture intentionally emits byte-identical trajectories for both seeds;
+    # content identity also prevents them becoming separate split families.
+    assert len({v["source_family_id"] for v in manifest["episodes"]}) == 1
     assert manifest["parent_dataset_id"] == partial["dataset_id"]
+
+
+def test_supervisor_enforces_total_episode_budget_before_acceptance(setup):
+    service, client, _ = setup
+    p = plan(client, target_episodes=2, max_bytes=3500)
+    job = wait(service, submit(client, p).json()["id"])
+    assert job["status"] == "partial", job
+    assert job["accepted_episodes"] == 1 and job["rejected_candidates"] == 1
+    assert service._candidates(job["id"])[-1]["reason"] == "byte_budget"
+    assert service.dataset(job["dataset_id"])["size_bytes"] <= 3500
 
 
 def test_cancel_preserves_candidate_boundary_and_releases_compute(setup):
@@ -196,5 +209,22 @@ def test_import_subprocess_and_quality_claim_are_explicit(setup, monkeypatch):
     assert imported["format_verified"] is True
     assert imported["native_success_verified"] is False
     assert imported["id"] != job["dataset_id"]
+    assert imported["episodes"][0]["source_family_id"] == service.dataset(job["dataset_id"])["episodes"][0]["source_family_id"]
     response = client.post("/api/datasets/import", content=b"not a zip", headers={"Content-Type": "application/zip"})
     assert response.status_code == 422
+
+
+def test_import_cannot_change_episode_name_to_cross_split(setup, monkeypatch, tmp_path):
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client)).json()["id"])
+    original = service.dataset(job["dataset_id"])
+    metadata, arrays = read_episode(service.dataset_directory(original["id"]), original["episodes"][0]["path"])
+    metadata.update(split="DEV", source_family_id="forged-family")
+    forged_raw = tmp_path / "forged"
+    relative = write_episode(forged_raw, "renamed-episode", arrays, metadata)
+    manifest = publish_dataset(forged_raw, tmp_path / "datasets", {"id": "renamed-dataset", "status": "READY", "created_at": "2026", "task_id": "unit-task"}, [relative])
+    archive = export_dataset(tmp_path / "datasets" / manifest["id"], tmp_path / "forged.zip")
+    monkeypatch.setattr(module, "WORKER_SCRIPT", Path(module.__file__).with_name("worker.py"))
+    response = client.post("/api/datasets/import", content=archive.read_bytes(), headers={"Content-Type": "application/zip"})
+    assert response.status_code == 409, response.text
+    assert len(service.list_datasets()["items"]) == 1

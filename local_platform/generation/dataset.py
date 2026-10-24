@@ -184,6 +184,10 @@ def write_episode(output_dir, candidate_id, arrays, metadata, *, max_bytes=MAX_B
         raise ValueError("Invalid candidate identity")
     arrays, steps, uncompressed = validate_arrays(arrays, max_bytes)
     metadata = dict(validate_metadata(metadata), split=metadata.get("split", "TRAIN"))
+    # A derived episode may start from reader metadata; storage identity always
+    # belongs to this newly written artifact, never to its parent index.
+    for key in ("sha256", "schema_version", "candidate_id", "T", "array_file", "array_sha256", "size_bytes", "uncompressed_bytes", "arrays"):
+        metadata.pop(key, None)
     directory = Path(output_dir) / "episodes"
     directory.mkdir(parents=True, exist_ok=True)
     filename = candidate_id + ".npz"

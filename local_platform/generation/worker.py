@@ -36,6 +36,17 @@ def verify_runtime(spec):
     for package, expected in fixed.get("versions", {}).items():
         if importlib.metadata.version(package) != expected:
             raise ValueError("Generation runtime package changed: " + package)
+    if fixed.get("native_source_sha256"):
+        distribution = importlib.metadata.distribution("mani-skill")
+        hashes = {}
+        for entry in distribution.files or []:
+            if str(entry).startswith("mani_skill/") and str(entry).endswith(".py"):
+                path = distribution.locate_file(entry)
+                if path.is_file():
+                    hashes[str(entry)] = hashlib.sha256(path.read_bytes()).hexdigest()
+        actual = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+        if not hashes or actual != fixed["native_source_sha256"]:
+            raise ValueError("Installed ManiSkill source differs from its frozen generation plan")
     if spec.get("worker_code_sha256") != code_identity():
         raise ValueError("Generation implementation changed; create a new plan")
 
