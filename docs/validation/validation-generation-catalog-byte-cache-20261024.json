@@ -67,5 +67,18 @@
     "local_platform/generation/catalog_identity_cache.py": "6cbd9290e99b42bd0affb553f770c4fc3118c8fcb4902755c2ba4c1442013caf",
     "tests/test_generation_catalog.py": "1cfb95561fb8f55d1521937b89ea75f0f3886a90d0e8ffed4d7d974cad88b707",
     "tests/test_generation_catalog_identity_cache.py": "66293f93fca0430bff9fdb1485fe076cb5df8283a94ba6a25c8a05d90a94be85"
+  },
+  "postmerge": {
+    "commit": "d8bb38e",
+    "targeted_tests": "117 passed; catalog/cache/service/provider registry",
+    "full_catalog_equal": true,
+    "recipes": 138,
+    "providers": 16,
+    "available": 88,
+    "snapshot_sha256": "3240aca0e5838585aa908e4a13415f01caa63ea823eeff5c6c56b260fbadbc83",
+    "seconds": 42.59488660516217,
+    "live_service_restarted": false,
+    "preserved_ignored_test_artifacts": "/home/byd/Projects/sim-platform/.local-data/validation/catalog-identity-cache-20261024/worktree-cleanup-preserved",
+    "preservation_manifest_sha256": "b82edd0e4f629ee39474e1afc05a8da97b5c3d3ee3d85ad29b4b70847ccc4bf6"
   }
 }
