@@ -34,7 +34,13 @@ class ExplicitSyntheticAdapter:
 
     def predict_chunk(self, observation, instruction):
         self.calls += 1
-        return np.full((self.prediction_horizon, 7), self.calls / 100., dtype=np.float32)
+        assert observation["images"]["front"]["data"].shape == (48, 64, 3)
+        assert observation["state"]["arm"]["units"] == "m,xyzw"
+        return [{"schema_version": "robot-action.v1", "sample_period_s": .05,
+                 "groups": [{"name": "arm", "kind": "ee_delta_pose", "values": [self.calls / 100., 0, 0, 0, 0, 0],
+                             "units": "m,rad", "frame": "world", "reference": "measured", "reference_point": "tool"},
+                            {"name": "gripper", "kind": "gripper_direction", "values": [0],
+                             "units": "direction", "positive": "close"}]} for _ in range(self.prediction_horizon)]
 
 
 @pytest.fixture
@@ -62,9 +68,13 @@ def bound_client(monkeypatch):
 
 
 def observation():
-    values = {name: np.zeros(shape, dtype=dtype) for name, (dtype, shape) in OBSERVATIONS.items()}
-    values["robot0_eef_quat"][-1] = 1.
-    return values
+    return {"schema_version": "robot-observation.v1",
+            "images": {"front": {"data": np.zeros((48, 64, 3), np.uint8), "role": "front", "orientation": "upright"}},
+            "state": {"arm": {"kind": "ee_pose", "values": [0, 0, .5, 0, 0, 0, 1],
+                              "frame": "world", "reference_point": "tool", "units": "m,xyzw"},
+                      "gripper": {"kind": "gripper_opening", "values": [.1], "units": "fraction"}},
+            "frames": {"world_from_robot_base": np.eye(4).tolist()}, "instruction": "move a block",
+            "provenance": {"benchmark": "robotwin", "robot": "aloha-agilex", "controlled_arm": "left"}}
 
 
 def test_v2_real_rpc_replays_without_consuming_and_replans_each_trajectory(bound_client):
@@ -78,7 +88,9 @@ def test_v2_real_rpc_replays_without_consuming_and_replans_each_trajectory(bound
         replay = client.act_observation(context, "env", "case", seq, observation(), instruction="move a block", task_id="test-task")
         assert core.adapter.calls == seq and result.chunk_offset == 0 and result.execution_horizon == 1
         assert result.action_profile == OUTPUT_PROFILE and result.chunk_id != previous
-        np.testing.assert_array_equal(result.action, replay.action)
+        assert result.action == replay.action
+        assert result.action["groups"][0]["values"][0] == seq / 100.
+        assert result.action["source_observation_seq"] == seq
         previous = result.chunk_id
     assert core.adapter.seeds == [42]
     client.close_episode(context, "env", "case")
@@ -92,8 +104,8 @@ def test_wrong_plan_rejected_before_inference(bound_client):
     context = client.open_episode("env", "case", 42)
     raw = p.ActRequest(header=p.Header(scope=core.scope), context_id=context,
         episode=p.EpisodeKey(env_id="env", episode_id="case"), inference_seq=1, control_step=0,
-        observations=PolicyClient._observation_tensors(observation()),
-        task_context=p.TaskContext(instruction_id="task", instruction_text="move", locale="en", context_version="v1"))
+        observations=PolicyClientV2._observation_tensors(observation()),
+        task_context=p.TaskContext(instruction_id="test-task", instruction_text="move a block", locale="en", context_version="bound-robot-instruction.v1"))
     with pytest.raises(Rejected) as error:
         handler._act(v2.ActRequest(input=raw, binding_plan_sha256="bad"))
     assert error.value.error.code == "BINDING_PLAN_MISMATCH" and core.adapter.calls == 0
@@ -112,3 +124,40 @@ def test_v1_client_cannot_misinterpret_v2_source_commands(bound_client):
         from local_platform.rpc import policy_pb2_grpc
         policy_pb2_grpc.PolicyInferenceStub(client.channel).Describe(p.DescribeRequest(header=client._header()), metadata=client.metadata)
     assert error.value.code() == grpc.StatusCode.UNIMPLEMENTED
+
+
+@pytest.mark.parametrize("change", ["frame", "robot", "instruction", "units"])
+def test_invalid_semantics_rejected_before_consuming_inference(bound_client, change):
+    client, core, _ = bound_client
+    context = client.open_episode("env", "case", 42)
+    obs = observation()
+    if change == "frame":
+        obs["state"]["arm"]["frame"] = "unregistered_frame"
+    elif change == "robot":
+        obs["provenance"]["robot"] = "another_robot"
+    elif change == "instruction":
+        obs["instruction"] = "another instruction"
+    else:
+        obs["state"]["arm"]["units"] = "mm,xyzw"
+    with pytest.raises(ValueError):
+        client.act_observation(context, "env", "case", 1, obs, instruction="move a block", task_id="test-task")
+    assert core.adapter.calls == 0 and core.contexts[context].next_seq == 1
+
+
+def test_semantic_action_units_are_validated_after_transport(bound_client, monkeypatch):
+    from local_platform.integration.schema import canonical_json
+    client, _, handler = bound_client
+    original = handler._action
+    def invalid(source):
+        result = original(source)
+        import json
+        value = json.loads(result.source_action.data)
+        value["groups"][0]["units"] = "mm,degree"
+        data = canonical_json(value)
+        result.source_action.data = data
+        result.source_action.shape[:] = [len(data)]
+        return result
+    monkeypatch.setattr(handler, "_action", invalid)
+    context = client.open_episode("env", "case", 42)
+    with pytest.raises(RuntimeError, match="units"):
+        client.act_observation(context, "env", "case", 1, observation(), instruction="move a block", task_id="test-task")

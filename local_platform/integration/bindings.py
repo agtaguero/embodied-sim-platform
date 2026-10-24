@@ -9,9 +9,13 @@ import hashlib
 import json
 from pathlib import Path
 
-INPUT_PROFILE = "libero-model-input-v1"
-OUTPUT_PROFILE = "libero-panda-osc-command-v1"
-SCHEMA_VERSION = "algorithm-benchmark-binding.v1"
+INPUT_PROFILE = "robot-observation-v1"
+OUTPUT_PROFILE = "robot-action-v1"
+SCHEMA_VERSION = "algorithm-benchmark-binding.v2"
+LEGACY_SCHEMA_VERSION = "algorithm-benchmark-binding.v1"
+LEGACY_INPUT_PROFILE = "libero-model-input-v1"
+LEGACY_OUTPUT_PROFILE = "libero-panda-osc-command-v1"
+CHECKPOINT_PROFILE = "libero-panda-checkpoint.v1"
 ALGORITHMS = {
     "pi05-libero": {"family": "pi05", "prediction_horizon": 10, "execution_horizon": 5},
     "groot17-libero10": {"family": "groot17", "prediction_horizon": 16, "execution_horizon": 8},
@@ -26,12 +30,41 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
 
-def validate_binding(plan):
-    if not isinstance(plan, dict) or plan.get("schema_version") != SCHEMA_VERSION:
+def _semantic_mapping(benchmark, robot, arm):
+    # This checkpoint-private module contains numerical conventions only; it
+    # never loads model packages, weights, or a simulator in the control plane.
+    from local_platform.vla.checkpoint_bridge import mapping_for_benchmark, action_mapping
+    return mapping_for_benchmark(benchmark, robot, arm), action_mapping()
+
+
+def _validate_semantic_mapping(plan):
+    if plan.get("checkpoint_profile") != CHECKPOINT_PROFILE:
+        raise ValueError("Unregistered checkpoint-private IO mapping")
+    if plan["benchmark_id"] != "robotwin" and plan["controlled_arm"] != "right":
+        raise ValueError("This single-arm benchmark requires controlled_arm=right")
+    observation, action = _semantic_mapping(plan["benchmark_id"], plan["robot_id"], plan["controlled_arm"])
+    if plan.get("observation_mapping") != observation or plan.get("action_mapping") != action:
+        raise ValueError("Frozen observation/action semantics differ from their registered mapping")
+    if (plan.get("source_control_frequency_hz") != 1. / action["source_control_period_s"]
+            or plan.get("camera_fallback") != observation["camera_fallback"]):
+        raise ValueError("Binding timing or camera fallback differs from its registered mapping")
+    target = plan["target"]
+    if (target.get("frame") != observation["target_frame"]
+            or target.get("reference_point") != observation["target_reference_point"]):
+        raise ValueError("Target frame or reference point differs from its semantic mapping")
+
+
+def validate_binding(plan, *, require_current=False):
+    """Validate frozen plans; legacy plans are readable but cannot execute anew."""
+    if not isinstance(plan, dict) or plan.get("schema_version") not in {SCHEMA_VERSION, LEGACY_SCHEMA_VERSION}:
         raise ValueError("Unknown integration binding schema")
+    current = plan["schema_version"] == SCHEMA_VERSION
+    if require_current and not current:
+        raise ValueError("Legacy integration plans are historical only; create a new semantic binding")
     if plan.get("sha256") != digest({k: v for k, v in plan.items() if k != "sha256"}):
         raise ValueError("Integration binding contents differ from their SHA256")
-    if (plan.get("input_profile") != INPUT_PROFILE or plan.get("output_profile") != OUTPUT_PROFILE
+    expected_input, expected_output = (INPUT_PROFILE, OUTPUT_PROFILE) if current else (LEGACY_INPUT_PROFILE, LEGACY_OUTPUT_PROFILE)
+    if (plan.get("input_profile") != expected_input or plan.get("output_profile") != expected_output
             or plan.get("algorithm") not in ALGORITHMS):
         raise ValueError("Unregistered input/output profile or algorithm")
     if plan.get("compatibility") == "INCOMPATIBLE" or not plan.get("runnable"):
@@ -53,6 +86,8 @@ def validate_binding(plan):
             raise ValueError("Integration target differs from its binding")
     if target.get("active_arm") != plan.get("controlled_arm"):
         raise ValueError("Integration arm differs from its binding")
+    if current:
+        _validate_semantic_mapping(plan)
     return plan
 
 
@@ -106,6 +141,8 @@ def resolve_binding(model, benchmark_task, options=None):
     arm = options.get("controlled_arm", options.get("active_arm", "left" if benchmark == "robotwin" else "right"))
     if arm not in {"left", "right"}:
         raise ValueError("controlled_arm must be left or right")
+    if benchmark in BENCHMARKS - {"robotwin"} and arm != "right":
+        raise ValueError("This single-arm benchmark uses controlled_arm=right; only RoboTwin supports selecting left")
     if options.get("arm_mode", "single_arm") != "single_arm":
         raise ValueError("Only isolated single-arm policy sessions are currently implemented")
     if benchmark not in BENCHMARKS:
@@ -184,6 +221,11 @@ def resolve_binding(model, benchmark_task, options=None):
                 image_size=[256, 256], network_downloads=False)
     plan["target"] = {key: plan[key] for key in ("benchmark_id", "task_id", "robot_id", "control_mode")}
     plan["target"]["active_arm"] = arm
+    observation_mapping, action_mapping = _semantic_mapping(benchmark, robot, arm)
+    plan.update(checkpoint_profile=CHECKPOINT_PROFILE, observation_mapping=observation_mapping,
+                action_mapping=action_mapping, camera_fallback=observation_mapping["camera_fallback"])
+    plan["target"].update(frame=observation_mapping["target_frame"],
+                          reference_point=observation_mapping["target_reference_point"])
     plan["environment_options"] = {key: options[key] for key in
         ("robotwin_task_config", "dataset_split", "simpler_preset", "simulation_backend", "observation_mode")
         if options.get(key) is not None}
@@ -199,7 +241,7 @@ def _integer(value, name, minimum, maximum):
 
 def make_evaluation_protocol(model, benchmark_task, options=None, binding=None):
     options = dict(options or {})
-    plan = validate_binding(binding or resolve_binding(model, benchmark_task, options))
+    plan = validate_binding(binding or resolve_binding(model, benchmark_task, options), require_current=True)
     if plan["model_id"] != model.get("id") or plan["algorithm"] != model.get("algorithm") or plan["task_id"] != benchmark_task.get("id"):
         raise ValueError("Evaluation model/task differs from the integration binding")
     benchmark = plan["benchmark_id"]
@@ -210,7 +252,7 @@ def make_evaluation_protocol(model, benchmark_task, options=None, binding=None):
         default_steps = {"libero_spatial": 220, "libero_object": 280, "libero_goal": 300,
                          "libero_10": 520, "libero_90": 400}[benchmark_task["suite"]]
     steps = _integer(default_steps if options.get("max_steps") is None else options["max_steps"], "max_steps", 1, 20000)
-    result = dict(id=f"{benchmark}-bound-policy.v1", kind="NATIVE_PLATFORM_PROTOCOL",
+    result = dict(id=f"{benchmark}-bound-policy.v2", kind="NATIVE_PLATFORM_PROTOCOL",
                   benchmark_id=benchmark, task_id=plan["task_id"], suite=benchmark_task.get("suite", "default"),
                   backend_id="mujoco" if benchmark in {"libero", "robocasa"} else "sapien",
                   episodes=episodes, max_steps=steps, seed=seed, integration_plan_sha256=plan["sha256"],

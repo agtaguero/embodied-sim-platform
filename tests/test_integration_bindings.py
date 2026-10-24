@@ -6,6 +6,8 @@ import pytest
 
 from local_platform.integration import resolve_binding, make_evaluation_protocol, verify_binding
 from local_platform.integration.processors import encode_observation, decode_source_action, compose_delta_pose
+from local_platform.integration.bindings import (digest, LEGACY_SCHEMA_VERSION, LEGACY_INPUT_PROFILE,
+                                                LEGACY_OUTPUT_PROFILE, validate_binding)
 
 
 def model(**changes):
@@ -15,6 +17,19 @@ def model(**changes):
 
 def task(benchmark="robotwin", **changes):
     return dict(benchmark_id=benchmark, id="test-task", suite="bimanual", max_episode_steps=400, **changes)
+
+
+def legacy_plan():
+    """The historical checkpoint-tensor bridge is not used by new evaluations."""
+    plan = resolve_binding(model(), task())
+    plan.update(schema_version=LEGACY_SCHEMA_VERSION, input_profile=LEGACY_INPUT_PROFILE,
+                output_profile=LEGACY_OUTPUT_PROFILE)
+    for key in ("checkpoint_profile", "observation_mapping", "action_mapping"):
+        plan.pop(key)
+    for key in ("frame", "reference_point"):
+        plan["target"].pop(key)
+    plan["sha256"] = digest({key: value for key, value in plan.items() if key != "sha256"})
+    return plan
 
 
 def test_training_domain_does_not_block_five_benchmarks():
@@ -28,6 +43,28 @@ def test_training_domain_does_not_block_five_benchmarks():
         assert plan["runnable"] and plan["readiness"] == "NEEDS_PROBE"
         assert plan["execution_horizon"] == (5 if benchmark == "libero" else 1)
         verify_binding(plan)
+
+
+@pytest.mark.parametrize("benchmark", ["libero", "maniskill", "simpler", "robocasa"])
+def test_single_arm_bindings_cannot_select_an_unimplemented_left_arm(benchmark):
+    native = task(benchmark)
+    if benchmark == "libero": native["suite"] = "libero_10"
+    if benchmark == "maniskill": native.update(supported_robots=["panda"], default_robot="panda")
+    with pytest.raises(ValueError, match="single-arm benchmark"):
+        resolve_binding(model(), native, {"controlled_arm": "left"})
+    plan = resolve_binding(model(), native, {"controlled_arm": "right"})
+    assert plan["controlled_arm"] == "right"
+    plan["controlled_arm"] = plan["target"]["active_arm"] = "left"
+    plan["sha256"] = digest({key: value for key, value in plan.items() if key != "sha256"})
+    with pytest.raises(ValueError, match="single-arm benchmark"):
+        verify_binding(plan)
+
+
+def test_robotwin_retains_both_registered_arm_choices():
+    for arm in ("left", "right"):
+        plan = resolve_binding(model(), task(), {"controlled_arm": arm})
+        assert plan["runnable"] and plan["controlled_arm"] == arm
+        assert plan["target"]["reference_point"] == f"native_{arm}_ee_reference"
 
 
 def test_true_incompatibility_is_separate_from_missing_adapter_and_assets():
@@ -106,7 +143,7 @@ def observation():
 
 
 def test_actual_camera_fallback_and_preprocessing_orientation_are_explicit():
-    plan = resolve_binding(model(), task())
+    plan = legacy_plan()
     obs = observation()
     encoded = encode_observation(obs, plan)
     np.testing.assert_array_equal(encoded["agentview_image"][-1, -1], obs["images"]["front"][0, 0])
@@ -133,7 +170,7 @@ def test_unconstructable_inputs_are_rejected_without_fabrication(kind):
     elif kind == "text_gripper": obs["gripper_open"] = "0.5"
     elif kind == "bool_gripper": obs["gripper_open"] = np.bool_(True)
     with pytest.raises(ValueError):
-        encode_observation(obs, resolve_binding(model(), task()))
+        encode_observation(obs, legacy_plan())
 
 
 def test_source_osc_scale_and_gripper_direction():
@@ -153,3 +190,40 @@ def test_pose_increment_respects_frame_and_quaternion_order():
     np.testing.assert_allclose(world, [1., 0., 0.], atol=1e-6)
     np.testing.assert_allclose(local, [0., 1., 0.], atol=1e-6)
     np.testing.assert_allclose(abs(rotation[2]), 1., atol=1e-6)
+
+
+def test_legacy_binding_can_be_read_but_cannot_start_new_evaluation():
+    historical = legacy_plan()
+    assert verify_binding(historical) == historical
+    with pytest.raises(ValueError, match="historical"):
+        validate_binding(historical, require_current=True)
+    with pytest.raises(ValueError, match="historical"):
+        make_evaluation_protocol(model(), task(), binding=historical)
+
+
+def test_new_binding_freezes_generic_profiles_and_checkpoint_private_semantics():
+    plan = resolve_binding(model(), task())
+    assert plan["schema_version"] == "algorithm-benchmark-binding.v2"
+    assert plan["input_profile"] == "robot-observation-v1" and plan["output_profile"] == "robot-action-v1"
+    assert plan["checkpoint_profile"] == "libero-panda-checkpoint.v1"
+    assert plan["observation_mapping"]["frame_strategy"] == "virtual_libero_world_from_target_base"
+    assert plan["observation_mapping"]["image_resize"] == "preserve_aspect_pad_256"
+    assert plan["target"]["reference_point"] == "native_left_ee_reference"
+    assert plan["action_mapping"]["gripper_kind"] == "gripper_direction"
+    assert plan["action_mapping"]["gripper_positive"] == "close"
+
+
+@pytest.mark.parametrize("mapping,field,value", [
+    ("observation_mapping", "target_frame", "world_unknown"),
+    ("observation_mapping", "target_reference_point", "wrong_tcp"),
+    ("observation_mapping", "source_world_from_robot_base", np.eye(4).tolist()),
+    ("observation_mapping", "image_resize", "stretch"),
+    ("action_mapping", "gripper_positive", "open"),
+    ("action_mapping", "source_translation_scale_m", .5),
+])
+def test_rehashed_mapping_changes_are_not_treated_as_registered_semantics(mapping, field, value):
+    plan = resolve_binding(model(), task())
+    plan[mapping][field] = value
+    plan["sha256"] = digest({key: value for key, value in plan.items() if key != "sha256"})
+    with pytest.raises(ValueError, match="registered mapping"):
+        verify_binding(plan)

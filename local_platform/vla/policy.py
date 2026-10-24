@@ -34,12 +34,17 @@ class VLAPolicy:
         self.native = adapter(locations["checkpoint_dir"], locations["source_path"], device="cuda:0")
         self.prediction_horizon = self.native.prediction_horizon
         self.execution_horizon = self.native.execution_horizon
+        self.integration_plan = None
         if config.get("integration_plan") is not None:
             from local_platform.integration import INPUT_PROFILE, validate_binding
-            plan = validate_binding(config["integration_plan"])
+            plan = validate_binding(config["integration_plan"], require_current=True)
             if plan["model_id"] != self.manifest["id"] or plan["algorithm"] != key:
                 raise ValueError("Integration plan differs from the loaded model")
+            self.integration_plan = plan
             self.io_profile = INPUT_PROFILE
+            # Generic observations have named physical state/image groups, not
+            # the checkpoint's five fixed tensor descriptors.
+            self.observation_specs = None
             # A new observation triggers inference after each target step on
             # cross-controller bindings. Do not consume an old 20 Hz chunk as
             # though a variable-duration trajectory were a source control tick.
@@ -50,12 +55,22 @@ class VLAPolicy:
     def reset(self, seed):
         self.native.reset(seed)
 
-    def predict_chunk(self, observation, instruction):
+    def _native_predict_chunk(self, observation, instruction):
         chunk = np.asarray(self.native.predict_chunk(observation, instruction), dtype="<f4")
         if (chunk.shape != (self.prediction_horizon, 7) or not np.isfinite(chunk).all()
                 or np.any(np.abs(chunk) > 1.000001)):
             raise ValueError("VLA output differs from the registered finite, normalized LIBERO action contract")
         return np.ascontiguousarray(chunk)
+
+    def predict_chunk(self, observation, instruction=None):
+        if self.integration_plan is None:
+            return self._native_predict_chunk(observation, instruction)
+        from .checkpoint_bridge import prepare_observation, decode_actions
+        native_observation = prepare_observation(observation, self.integration_plan)
+        if instruction is not None and instruction != observation["instruction"]:
+            raise ValueError("Instruction differs from the bound robot observation")
+        chunk = self._native_predict_chunk(native_observation, observation["instruction"])
+        return decode_actions(chunk, observation, self.integration_plan)
 
     def validation_report(self):
         fixture = ROOT / ".local-data/vla-fixtures/libero10-task0-init0.npz"
@@ -67,11 +82,30 @@ class VLAPolicy:
             raise ValueError("Native validation observation changed")
         with np.load(fixture, allow_pickle=False) as stored:
             observation = {name: np.array(stored[name], copy=True) for name in OBSERVATIONS}
+        from .checkpoint_bridge import (CHECKPOINT_PROFILE, mapping_for_benchmark, action_mapping,
+                                        native_fixture_observation, prepare_observation, decode_actions)
+        generic = native_fixture_observation(observation, metadata["instruction"])
+        native_plan = {"checkpoint_profile": CHECKPOINT_PROFILE, "benchmark_id": "libero",
+                       "robot_id": "Panda", "controlled_arm": "right",
+                       "observation_mapping": mapping_for_benchmark("libero", "Panda", "right"),
+                       "action_mapping": action_mapping()}
+        restored = prepare_observation(generic, native_plan)
+        for name in OBSERVATIONS:
+            if restored[name].dtype != observation[name].dtype or not np.array_equal(restored[name], observation[name]):
+                raise ValueError("Generic LIBERO bridge changed the frozen native input")
         self.reset(42)
-        chunk = self.predict_chunk(observation, metadata["instruction"])
+        # One real forward pass covers both paths: the generic input was proven
+        # exact above and the same native chunk is decoded below.
+        chunk = self._native_predict_chunk(restored, metadata["instruction"])
+        generic_actions = decode_actions(chunk, generic, native_plan)
         return {"valid": True, "model_kind": self.model_kind, "manifest_sha256": self.manifest_sha256,
                 "weights_sha256": self.weights_sha256, "observation_fixture_sha256": metadata["sha256"],
                 "fixture_metadata_sha256": metadata_sha256,
                 "prediction_horizon": self.prediction_horizon, "execution_horizon": self.execution_horizon,
                 "adapter_metadata": self.native.metadata, "actual_forward_action_chunk": chunk.tolist(),
+                "generic_bridge_validation": {"checkpoint_profile": CHECKPOINT_PROFILE,
+                    "observation_schema": generic["schema_version"], "action_schema": "robot-action.v1",
+                    "native_observation_exact": True, "actual_forward_count": 1,
+                    "decoded_action_count": len(generic_actions), "decoded_actions_sha256": digest(generic_actions),
+                    "scope": "Native LIBERO fixture parity and physical-action decoding; transfer calibration is experimental"},
                 "validation_scope": "Real native observation and checkpoint forward pass; not a benchmark score"}

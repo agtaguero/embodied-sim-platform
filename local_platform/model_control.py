@@ -290,9 +290,9 @@ class ModelControl:
             config["startup_timeout_seconds"] = 1800
         if fixed.get("integration_plan"):
             from .integration import verify_binding
-            verify_binding(fixed["integration_plan"])
+            verify_binding(fixed["integration_plan"], require_current=True)
             config["integration_plan"] = fixed["integration_plan"]
-            config["binding"]["policy_runtime_release_id"] = "local-vla-policy.v2"
+            config["binding"]["policy_runtime_release_id"] = "local-vla-policy.v3"
         return config
 
     def start(self):

@@ -3,10 +3,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .base import NativeAdapter, NativeStep, inverse_linear
+from .base import (NativeAdapter, NativeStep, osc_input_from_physical, observation_envelope,
+                   semantic_command, execution_info)
 
 
 class RoboCasaAdapter(NativeAdapter):
+    action_frame = "robot_base"
+    reference_point = "gripper0_right_grip_site"
     def __init__(self, spec, plan, protocol, output_dir):
         super().__init__(spec, plan, protocol, output_dir)
         from local_platform.runners import robocasa as native
@@ -39,6 +42,8 @@ class RoboCasaAdapter(NativeAdapter):
         self.composite = self.robot.composite_controller
         self.arm_key = "right"
         self.arm = self.composite.part_controllers[self.arm_key]
+        if self.arm.ref_name != self.reference_point:
+            raise ValueError("RoboCasa native end-effector reference site differs from its binding")
         if self.arm.input_type != "delta" or self.arm.input_ref_frame != "base" or self.arm.control_dim != 6:
             raise ValueError("RoboCasa native arm controller differs from registered delta pose bridge")
         keys = list(self.composite.grippers)
@@ -54,23 +59,31 @@ class RoboCasaAdapter(NativeAdapter):
     def observation(self):
         import numpy as np
         from scipy.spatial.transform import Rotation
+        self.composite.update_state()
         self.arm.update(force=True)
         pose = self.arm.goal_origin_to_eef_pose()
+        world_from_base = np.eye(4)
+        world_from_base[:3, 3] = self.arm.origin_pos
+        world_from_base[:3, :3] = self.arm.origin_ori
         qpos = self.env.sim.data.qpos[self.robot._ref_gripper_joint_pos_indexes[self.arm_key]]
         language = self.env.get_ep_meta().get("lang") or self.task["name"]
-        return {"images": {"front": self.obs["robot0_agentview_left_image"][::-1].copy(),
-                            "wrist": self.obs["robot0_eye_in_hand_image"][::-1].copy()},
-            "image_orientation": "upright", "ee_position": np.asarray(pose[:3, 3], dtype=np.float32),
-            "ee_quaternion": Rotation.from_matrix(pose[:3, :3]).as_quat().astype(np.float32),
-            "gripper_open": float(np.clip(np.abs(qpos).mean() / .04, 0, 1)), "instruction": language}
+        return observation_envelope(images={
+            "robot0_agentview_left": {"data": self.obs["robot0_agentview_left_image"][::-1].copy(), "role": "front", "orientation": "upright"},
+            "robot0_eye_in_hand": {"data": self.obs["robot0_eye_in_hand_image"][::-1].copy(), "role": "wrist", "orientation": "upright"}},
+            position=pose[:3, 3], quaternion=Rotation.from_matrix(pose[:3, :3]).as_quat(),
+            frame=self.action_frame, reference_point=self.reference_point,
+            gripper_open=float(np.clip(np.abs(qpos).mean() / .04, 0, 1)), world_from_robot_base=world_from_base,
+            instruction=language, provenance={"benchmark": "robocasa", "robot": self.robot_id,
+                "controlled_arm": self.arm_key, "position_site": self.arm.ref_name, "orientation_site": self.arm.ref_name,
+                "base_site": f"{self.arm.naming_prefix}{self.arm.part_name}_center"})
 
-    def step(self, command, source_action):
+    def step(self, semantic_action):
         import numpy as np
+        command = semantic_command(semantic_action, frame=self.action_frame, reference_point=self.reference_point)
         physical = np.asarray([*command["delta_position"], *command["delta_rotation"]])
-        normalized = inverse_linear(physical, self.arm.output_min, self.arm.output_max)
-        arm_action = self.arm.input_min + (normalized + 1) * (self.arm.input_max - self.arm.input_min) / 2
+        arm_action = osc_input_from_physical(self.arm, physical)
         values = {self.arm_key: arm_action,
-                  self.gripper_key: np.asarray([1 - 2 * command["gripper_open"]]), "base_mode": -1}
+                  self.gripper_key: np.asarray([command["gripper_direction"]]), "base_mode": -1}
         for key, controller in self.composite.part_controllers.items():
             if key in values:
                 continue
@@ -87,10 +100,15 @@ class RoboCasaAdapter(NativeAdapter):
         low, high = self.env.action_spec
         if action.shape != np.asarray(low).shape or not np.isfinite(action).all():
             raise RuntimeError("RoboCasa action does not match its native composite layout")
-        action = np.clip(action, low, high)
+        clipped = bool(np.any(physical < self.arm.output_min) or np.any(physical > self.arm.output_max)
+                       or np.any(action < low) or np.any(action > high))
+        action = np.clip(action, low, high).astype(np.float32)
         self.obs, reward, done, info = self.env.step(action)
         self.steps += 1
         success = bool(self.env._check_success())
         elapsed = float(self.env.sim.data.time) - self.time_origin
         return NativeStep(float(reward), success, bool(done) or success, False, action, elapsed,
-            round(elapsed / self.env.model_timestep), info)
+            round(elapsed / self.env.model_timestep), execution_info(command, clipped=clipped,
+                conversion={"arm": "native OSC physical delta inverse scaling", "gripper": "native close/open/hold direction",
+                            "zero_rotation_keeps_native_goal": False, "rotation_reference": "measured_orientation"},
+                **info))

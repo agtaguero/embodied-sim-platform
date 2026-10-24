@@ -13,9 +13,9 @@ from local_platform.integration.bindings import digest, resolve_binding, make_ev
 from local_platform.runners import model_evaluation as runner
 
 
-def inputs(benchmark="robotwin", episodes=2):
+def inputs(benchmark="robotwin", episodes=2, task_id="test-task"):
     model = dict(id="test-model", algorithm="pi05-libero", status="READY", model_kind="vision_language_action")
-    task = dict(id="test-task", benchmark_id=benchmark, suite="libero_spatial" if benchmark == "libero" else "test",
+    task = dict(id=task_id, benchmark_id=benchmark, suite="libero_spatial" if benchmark == "libero" else "test",
                 max_episode_steps=3, supported_robots=["panda"], default_robot="panda")
     options = dict(episodes=episodes, max_steps=3, seed=42, init_state_index=7)
     plan = resolve_binding(model, task, options)
@@ -40,21 +40,32 @@ def harness(monkeypatch, tmp_path):
             self.episode_metadata = {}
             return self.observation()
         def observation(self):
-            return dict(images={"front": np.full((256, 256, 3), self.steps, np.uint8)},
-                image_orientation="upright", ee_position=np.array([self.steps * .001, 0., .3], np.float32),
-                ee_quaternion=np.array([0., 0., 0., 1.], np.float32), gripper_open=.5, instruction="native task")
-        def step(self, command, source_action):
+            return dict(schema_version="robot-observation.v1",
+                images={"front": {"data": np.full((256, 256, 3), self.steps, np.uint8), "role": "front", "orientation": "upright"}},
+                state={"arm": {"kind": "ee_pose", "values": [self.steps * .001, 0., .3, 0., 0., 0., 1.],
+                               "frame": self.plan["target"]["frame"], "reference_point": self.plan["target"]["reference_point"], "units": "m,xyzw"},
+                       "gripper": {"kind": "gripper_opening", "values": [.5], "units": "fraction"}},
+                frames={"world_from_robot_base": np.eye(4)}, instruction="native task",
+                provenance={"benchmark": self.plan["benchmark_id"], "robot": self.plan["robot_id"], "controlled_arm": self.plan["controlled_arm"]})
+        def state(self):
+            return np.array([self.steps * .001, 0., .3, 0., 0., 0., 1., .5], np.float32)
+        def step(self, command):
             self.steps += 1
             state.commands.append(command)
             success = self.steps == state.success_step
+            groups = {group["name"]: group for group in command["groups"]}
             return NativeStep(.25, success, success and state.stop_on_success, False,
-                np.concatenate((command["delta_position"], command["delta_rotation"], [command["gripper_open"]])),
-                self.steps * .137 if state.physical_time else 0., self.steps * 137)
+                np.array([*groups["arm"]["values"], (1. - groups["gripper"]["values"][0]) / 2.]),
+                self.steps * .137 if state.physical_time else 0., self.steps * 137,
+                {"action_accepted": True, "action_rejected": False, "clipped": False, "conversion": {}})
         def close(self): state.adapter_closed = True
     class Client:
-        def __init__(self, *args): state.clients.append(self)
+        def __init__(self, *args):
+            self.plan = args[-1]
+            state.clients.append(self)
         def describe(self): return {}
         def open_episode(self, env, episode, policy_seed):
+            assert 1 <= len(episode) <= 128
             state.opened.append((env, episode, policy_seed)); return "context-" + episode
         def close_episode(self, *args): state.closed.append(args)
         def close(self): state.client_closed = True
@@ -62,8 +73,17 @@ def harness(monkeypatch, tmp_path):
             state.calls.append((episode, sequence, copy.deepcopy(obs)))
             if state.policy_error and sequence > state.error_after:
                 raise state.policy_error
-            return policy_client.PolicyStep(np.array([1., 0, 0, 0, 0, 0, -1.], np.float32), 7, "c" * 64,
-                sequence, "chunk-" + str(sequence), 0, 10, 1, "libero-panda-osc-command-v1")
+            action = {"schema_version": "robot-action.v1", "sample_period_s": .05,
+                "groups": [{"name": "arm", "kind": "ee_delta_pose", "values": [.05, 0., 0., 0., 0., 0.],
+                            "frame": self.plan["target"]["frame"], "reference_point": self.plan["target"]["reference_point"],
+                            "reference": "measured", "units": "m,rad"},
+                           {"name": "gripper", "kind": "gripper_direction", "values": [-1.], "units": "direction", "positive": "close"}],
+                "source": {"profile": "libero-panda-osc-command-v1", "values": [1., 0, 0, 0, 0, 0, -1.]}}
+            horizon = self.plan["execution_horizon"]
+            action["source_observation_seq"] = sequence - (sequence - 1) % horizon
+            return policy_client.PolicyStep(action, 7, "c" * 64,
+                sequence, "chunk-" + str((sequence - 1) // horizon), (sequence - 1) % horizon,
+                self.plan["prediction_horizon"], horizon, "robot-action-v1")
     monkeypatch.setattr(policy_client, "PolicyClientV2", Client)
     monkeypatch.setattr(runner, "create_adapter", lambda *args: Adapter(*args))
     # Other suites legitimately import these while testing model services; this
@@ -95,9 +115,13 @@ def test_failed_tasks_still_complete_native_evaluation_and_trace(harness):
     assert rows[0]["physics_steps"] == 137
     assert provenance["action_trace"]["sha256"] == hashlib.sha256(harness.trace.read_bytes()).hexdigest()
     assert provenance["action_trace"]["row_count"] == 6
+    assert provenance["action_trace"]["schema"] == "model-executed-actions.v3"
+    assert rows[0]["semantic_action"]["groups"][0]["kind"] == "ee_delta_pose"
+    assert rows[0]["conversion_diagnostics"]["action_accepted"] is True
     assert provenance["case_coverage"] == 1 and provenance["comparison_scope"] == "experimental_transfer"
     assert [call[1] for call in harness.calls] == [1, 2, 3, 1, 2, 3]
-    assert [call[2]["agentview_image"][0, 0, 0] for call in harness.calls] == [0, 1, 2, 0, 1, 2]
+    assert [call[2]["images"]["front"]["data"][0, 0, 0] for call in harness.calls] == [0, 1, 2, 0, 1, 2]
+    assert all("agentview_image" not in call[2] for call in harness.calls)
 
 
 def test_native_success_stops_and_does_not_invent_extra_actions(harness):
@@ -147,11 +171,44 @@ def test_zero_simulation_progress_is_rejected(harness):
     assert not harness.trace.exists() and harness.closed
 
 
-@pytest.mark.parametrize("change", ["spec", "protocol", "plan", "fixed_plan"])
+@pytest.mark.parametrize("change", ["spec", "protocol", "plan", "fixed_plan", "protocol_profile"])
 def test_frozen_protocol_and_binding_cannot_drift(change):
     spec, config = inputs()
     if change == "spec": spec["max_steps"] += 1
     elif change == "protocol": config["model_identity"]["protocol"]["seed"] += 1
     elif change == "plan": config["integration_plan"]["controlled_arm"] = "right"
+    elif change == "protocol_profile":
+        config["model_identity"]["protocol"]["io_profile_id"] = "libero-model-input-v1"
+        config["model_identity"]["protocol_sha256"] = digest(config["model_identity"]["protocol"])
     else: config["model_identity"]["integration_plan"]["controlled_arm"] = "right"
     with pytest.raises(ValueError): runner._validate_protocol(spec, config)
+
+
+def test_all_registered_libero_cases_have_bounded_unique_rpc_ids():
+    from pathlib import Path
+    catalog = json.loads((Path(__file__).resolve().parents[1] / "config/runtime-specs/libero/tasks.json").read_text())
+    names = [f'libero:{task["id"]}:episode-50:seed-2147483647:init-49' for task in catalog["tasks"]]
+    assert any(len(name) > 128 for name in names)
+    identifiers = [runner.rpc_episode_id(name) for name in names]
+    assert len(set(identifiers)) == len(names)
+    assert all(len(identifier) == 69 for identifier in identifiers)
+    assert identifiers == [runner.rpc_episode_id(name) for name in names]
+
+
+def test_long_real_libero_task_name_uses_same_short_rpc_identity_everywhere(harness):
+    name = "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate"
+    episodes, _, _, _ = harness.run(*inputs("libero", episodes=1, task_id=name))
+    episode = episodes[0]
+    assert len(episode["case_id"]) > 128 and name in episode["case_id"]
+    assert harness.opened[0][1] == episode["rpc_episode_id"]
+    assert harness.closed[0][2] == episode["rpc_episode_id"]
+    assert all(call[0] == episode["rpc_episode_id"] for call in harness.calls)
+    rows = [json.loads(line) for line in harness.trace.read_text().splitlines()]
+    assert all(row["rpc_episode_id"] == episode["rpc_episode_id"] for row in rows)
+    assert [row["chunk_offset"] for row in rows] == [0, 1, 2]
+
+
+def test_runner_emits_evidence_that_passes_control_plane_verification(harness):
+    from local_platform.evaluation_results import verify_integrated_trace
+    episodes, _, _, provenance = harness.run(*inputs(episodes=1))
+    verify_integrated_trace(harness.trace, {"episodes": episodes, "provenance": provenance})

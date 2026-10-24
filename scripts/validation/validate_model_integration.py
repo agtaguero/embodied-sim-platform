@@ -20,7 +20,7 @@ def main():
     parser.add_argument("--benchmark", action="append", choices=["libero", "maniskill", "simpler", "robocasa", "robotwin"])
     parser.add_argument("--task-id", help="Explicit task; requires exactly one --benchmark")
     parser.add_argument("--robotwin-task-config", choices=["clean", "randomized"], default="clean")
-    parser.add_argument("--controlled-arm", choices=["left", "right"], default="right")
+    parser.add_argument("--controlled-arm", choices=["left", "right"], default="right", help="Controlled RoboTwin arm")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--steps", type=int, default=2)
     parser.add_argument("--url", default="http://127.0.0.1:8080")
@@ -61,8 +61,9 @@ def main():
         item = {"benchmark_id": benchmark, "status": "preparing"}
         report["items"].append(item)
         try:
+            arm_options = {"controlled_arm": args.controlled_arm} if benchmark == "robotwin" else {}
             query = urllib.parse.urlencode({"benchmark_id": benchmark,
-                "robotwin_task_config": args.robotwin_task_config, "controlled_arm": args.controlled_arm})
+                "robotwin_task_config": args.robotwin_task_config, **arm_options})
             options = api(f"/models/{args.model_id}/compatibility?{query}")
             if args.task_id:
                 selected = [entry for entry in options["items"] if entry["task_id"] == args.task_id]
@@ -77,7 +78,7 @@ def main():
             task = next((entry for entry in candidates if entry["task_id"] == preferred.get(benchmark)), candidates[0])
             plan = api("/evaluation-plans", {"model_id": args.model_id, "benchmark_id": benchmark,
                 "task_ids": [task["task_id"]], "episodes": 1, "seed": args.seed, "max_steps": args.steps,
-                "robotwin_task_config": args.robotwin_task_config, "controlled_arm": args.controlled_arm,
+                "robotwin_task_config": args.robotwin_task_config, **arm_options,
                 "capture_mode": "video", "max_wall_seconds": 900})
             item.update(task_id=task["task_id"], plan_id=plan["id"], compatibility=task["level"])
             if not plan["runnable_tasks"]:

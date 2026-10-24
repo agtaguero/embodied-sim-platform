@@ -1,7 +1,9 @@
-"""Explicit observation and source-action bridges, independent of ML/simulators.
+"""Historical LIBERO v1 conversion helpers and numerical geometry primitives.
 
-The three installed checkpoints currently share the LIBERO input and source OSC
-action convention. They keep their official native preprocessing unchanged.
+New evaluations exchange integration.schema contracts. Checkpoint-specific
+encoding and action decoding live in vla.checkpoint_bridge. The legacy helpers
+below remain solely to inspect historical v1 behavior; they must not be used by
+the generic runner or native benchmark adapters.
 """
 from __future__ import annotations
 

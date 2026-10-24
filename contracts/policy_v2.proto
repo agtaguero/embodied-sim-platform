@@ -1,5 +1,11 @@
-// Bound policy inference v2. Source controller commands require a frozen,
-// explicit environment-side conversion; these are NOT v1 environment_action.
+// Bound policy inference v2. The descriptor's versioned IO profiles define the
+// payload contract. robot-observation-v1 uses named native-size RGB tensors and
+// a robot_observation_metadata UINT8 JSON tensor. robot-action-v1 uses a bounded
+// robot_action UINT8 JSON tensor containing typed physical actuator groups.
+// The historical field name source_action is retained for wire compatibility;
+// its contents MUST be decoded using output_profile_id, never assumed to be
+// seven normalized LIBERO controller channels. Legacy profiles remain readable
+// in stored results; new runtime bindings require the generic robot IO profiles.
 syntax = "proto3";
 package embodiedpolicy.v2;
 import "policy.proto";

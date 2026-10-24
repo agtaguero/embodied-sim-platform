@@ -17,7 +17,7 @@ from local_platform.vla import control
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", ready_sha=None):
+def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", ready_sha=None, ready_input=None):
     """Use real policy_config and policy_session; replace only the process."""
     manager = server.Manager(tmp_path / "data")
     model = {"id": "registered-model", "algorithm": "pi05-libero", "status": "READY",
@@ -44,9 +44,10 @@ def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", r
     def launch(argv, **kwargs):
         private = json.loads(Path(argv[argv.index("--config") + 1]).read_text())
         assert private["integration_plan"] == plan
-        assert private["binding"]["policy_runtime_release_id"] == "local-vla-policy.v2"
+        assert private["binding"]["policy_runtime_release_id"] == "local-vla-policy.v3"
         ready = {"manifest_sha256": model["manifest_sha256"], "endpoint": "127.0.0.1:50000",
                  "protocol_version": ready_version,
+                 "input_profile_id": ready_input or plan["input_profile"], "output_profile_id": plan["output_profile"],
                  "integration_plan_sha256": ready_sha if ready_sha is not None else plan["sha256"],
                  "validation": {"source": "test fixture; no model execution"}}
         Path(argv[argv.index("--ready-file") + 1]).write_text(json.dumps(ready))
@@ -63,7 +64,7 @@ def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", r
                 client = json.loads(client_path.read_text())
                 assert client["integration_plan"] == plan
                 assert client["model_identity"]["integration_plan"] == plan
-                assert client["binding"]["policy_runtime_release_id"] == "local-vla-policy.v2"
+                assert client["binding"]["policy_runtime_release_id"] == "local-vla-policy.v3"
                 assert not {"weights_path", "manifest_path", "vla_key"}.intersection(client)
         assert terminated == [process]
         assert manager.policy_processes == {}
@@ -125,7 +126,7 @@ raise SystemExit(worker.main())
     assert result["provenance"]["source_path"] == spec["source_path"]
 
 
-@pytest.mark.parametrize("identity", [{"ready_version": "1.0.0"}, {"ready_sha": "0" * 64}])
+@pytest.mark.parametrize("identity", [{"ready_version": "1.0.0"}, {"ready_sha": "0" * 64}, {"ready_input": "libero-model-input-v1"}])
 def test_v2_handoff_rejects_wrong_runtime_protocol_or_binding(tmp_path, monkeypatch, identity):
     with pytest.raises(RuntimeError, match="适配协议或冻结计划不一致"):
         policy_handoff(tmp_path, monkeypatch, "libero", **identity)

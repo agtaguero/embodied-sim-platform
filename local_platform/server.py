@@ -752,7 +752,9 @@ class Manager:
                     raise RuntimeError("就绪策略进程的模型身份不一致")
                 integration = config.get("integration_plan")
                 if integration and (identity.get("protocol_version") != "2.0.0"
-                                    or identity.get("integration_plan_sha256") != integration["sha256"]):
+                                    or identity.get("integration_plan_sha256") != integration["sha256"]
+                                    or identity.get("input_profile_id") != integration["input_profile"]
+                                    or identity.get("output_profile_id") != integration["output_profile"]):
                     raise RuntimeError("就绪策略进程的适配协议或冻结计划不一致")
                 client_config = {key: config[key] for key in ("scope", "binding", "token")}
                 client_config.update(endpoint=identity["endpoint"], model_identity=run["execution_binding"]["policy"])
@@ -1055,7 +1057,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             from .evaluation_limits import MAX_ACTION_TRACE_BYTES
             trace = ((run.get("result") or {}).get("provenance") or {}).get("action_trace")
             if (run["status"] != "succeeded" or not isinstance(trace, dict)
-                    or trace.get("file") != name or trace.get("schema") not in {"libero-executed-actions.v1", "model-executed-actions.v2"}):
+                    or trace.get("file") != name or trace.get("schema") not in {
+                        "libero-executed-actions.v1", "model-executed-actions.v2", "model-executed-actions.v3"}):
                 raise HTTPException(404, "完整动作记录尚未生成")
             try:
                 path = artifact_path(directory, name)

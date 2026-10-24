@@ -7,11 +7,13 @@ import os
 from pathlib import Path
 
 from .base import (NativeAdapter, NativeStep, array, vector, scalar, rgb, pose_xyzw,
-                   controller_bounds, inverse_linear, hold_controller, maniskill_arm_command)
+                   controller_bounds, inverse_linear, hold_controller, maniskill_arm_command,
+                   observation_envelope, sapien_pose_matrix, semantic_command, gripper_target, execution_info)
 
 
 class ManiSkillAdapter(NativeAdapter):
     stop_on_success = False
+    action_frame = "robot_base"
 
     def __init__(self, spec, plan, protocol, output_dir):
         super().__init__(spec, plan, protocol, output_dir)
@@ -70,10 +72,44 @@ class ManiSkillAdapter(NativeAdapter):
         if "arm" not in controllers or "gripper" not in controllers:
             raise ValueError("Native ManiSkill controller does not expose arm and gripper")
         self.arm, self.gripper = controllers["arm"], controllers["gripper"]
+        self.reference_point = self.arm.config.ee_link
         self.frequency = float(self.env.unwrapped.control_freq)
         self.details["control_frequency_hz"] = self.frequency
         self.episode_metadata = {}
         return self.observation()
+
+    def _images(self):
+        """Read the actual wrist sensor, including Vulkan CPU readback."""
+        native = self.env.unwrapped
+        images = {"front": {"data": rgb(self.native._render_frame(self.env, self.cuda)),
+                            "role": "front", "orientation": "upright"}}
+        sensors = getattr(native, "_sensors", {})
+        wrist = next(((name, sensor) for name, sensor in sensors.items()
+                      if "wrist" in name.lower() or "hand_camera" in name.lower()), None)
+        if wrist is None:
+            self.details["wrist_camera"] = {"available": False, "reason": "Native embodiment provides no wrist RGB sensor"}
+            return images
+        name, sensor = wrist
+        try:
+            native.scene.update_render(update_sensors=True, update_human_render_cameras=False)
+            if self.cuda:
+                sensor.capture()
+                pixels = sensor.get_obs(rgb=True, depth=False, position=False, segmentation=False)["rgb"]
+            else:
+                # Avoid RenderCamera.get_picture()'s CUDA tensor conversion on CPU torch.
+                cameras = sensor.camera._render_cameras
+                if len(cameras) != 1:
+                    raise ValueError("Expected one native wrist camera for a single environment")
+                cameras[0].take_picture()
+                pixels = cameras[0].get_picture("Color")
+            images[name] = {"data": rgb(pixels), "role": "wrist", "orientation": "upright"}
+            self.details["wrist_camera"] = {"available": True, "native_name": name,
+                                           "readback": "sensor_tensor" if self.cuda else "vulkan_cpu"}
+        except (RuntimeError, AttributeError, KeyError, ValueError) as error:
+            # The policy-side fallback is explicit in the frozen binding and provenance.
+            self.details["wrist_camera"] = {"available": False, "native_name": name,
+                                           "reason": f"Native wrist RGB readback failed: {type(error).__name__}: {error}"}
+        return images
 
     def observation(self):
         import numpy as np
@@ -87,17 +123,26 @@ class ManiSkillAdapter(NativeAdapter):
         low, high = limits[:, 0], limits[:, 1]
         qpos = vector(self.gripper.qpos)
         openness = float(np.clip((qpos - low) / (high - low), 0, 1).mean())
-        image = rgb(self.native._render_frame(self.env, self.cuda))
-        return {"images": {"front": image}, "image_orientation": "upright", "ee_position": position,
-            "ee_quaternion": quaternion, "gripper_open": openness, "instruction": self.task["name"]}
+        images = self._images()
+        return observation_envelope(images=images, position=position, quaternion=quaternion,
+            frame=self.action_frame, reference_point=self.reference_point, gripper_open=openness,
+            world_from_robot_base=sapien_pose_matrix(self.arm.root_link.pose), instruction=self.task["name"],
+            provenance={"benchmark": "maniskill", "robot": self.robot_id, "controlled_arm": "right",
+                "position_link": self.arm.config.ee_link, "orientation_link": self.arm.config.ee_link,
+                "base_link": self.arm.root_link.name, "wrist_camera": dict(self.details["wrist_camera"])})
 
-    def step(self, command, source_action):
+    def step(self, semantic_action):
         import numpy as np
+        command = semantic_command(semantic_action, frame=self.action_frame, reference_point=self.reference_point)
         controllers = self.controller.controllers
         actions = {key: hold_controller(ctrl) for key, ctrl in controllers.items()}
-        actions["arm"] = maniskill_arm_command(self.arm, command)
+        conversion = {}
+        actions["arm"] = maniskill_arm_command(self.arm, command, conversion)
         low, high = controller_bounds(self.gripper)
-        grip = low + command["gripper_open"] * (high - low)
+        current = vector(self.gripper.qpos)
+        current = np.full(low.shape, current.mean(), dtype=np.float64) if len(low) == 1 else current
+        grip = gripper_target(command["gripper_direction"], current, low, high)
+        conversion["gripper_target_clipped"] = bool(np.any(grip < low) or np.any(grip > high))
         if getattr(self.gripper.config, "use_delta", False):
             raise ValueError("ManiSkill bridge requires absolute gripper position control")
         actions["gripper"] = inverse_linear(grip, low, high) if self.gripper.config.normalize_action else grip
@@ -107,7 +152,9 @@ class ManiSkillAdapter(NativeAdapter):
         low, high = array(self.env.action_space.low), array(self.env.action_space.high)
         if action.shape != low.shape or not np.isfinite(action).all():
             raise RuntimeError("Native ManiSkill action layout differs from its controllers")
-        action = np.clip(action, low, high)
+        clipped = bool(conversion["clipped"] or conversion["gripper_target_clipped"]
+                       or np.any(action < low) or np.any(action > high))
+        action = np.clip(action, low, high).astype(np.float32)
         self.obs, reward, terminated, truncated, self.info = self.env.step(action)
         self.steps += 1
         if "success" not in self.info:
@@ -118,4 +165,5 @@ class ManiSkillAdapter(NativeAdapter):
         done = failed or (bool(scalar(terminated)) and not success)
         sim_steps = int(self.env.unwrapped.sim_freq / self.frequency)
         return NativeStep(float(scalar(reward)), success, done, bool(scalar(truncated)), action,
-            self.steps / self.frequency, self.steps * sim_steps, {"success_at_end": success, "fail": failed})
+            self.steps / self.frequency, self.steps * sim_steps, execution_info(command, clipped=clipped,
+                conversion=conversion, success_at_end=success, fail=failed))

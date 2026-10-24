@@ -5,10 +5,13 @@ import hashlib
 from pathlib import Path
 import random
 
-from .base import NativeAdapter, NativeStep, array
+from .base import (NativeAdapter, NativeStep, array, observation_envelope, mujoco_body_matrix,
+                   semantic_command, osc_input_from_physical, execution_info)
 
 
 class LiberoAdapter(NativeAdapter):
+    action_frame = "world"
+    reference_point = "gripper0_grip_site_position_robot0_right_hand_orientation"
     def __init__(self, spec, plan, protocol, output_dir):
         super().__init__(spec, plan, protocol, output_dir)
         from local_platform.runners import libero as native
@@ -57,6 +60,10 @@ class LiberoAdapter(NativeAdapter):
         self.env.seed(seed)
         self.env.reset()
         self.obs = self.env.set_init_state(state.copy())
+        self.robot = self.env.env.robots[0]
+        self.arm = self.robot.controller
+        if not self.arm.use_delta or not self.arm.use_ori or self.arm.control_dim != 6:
+            raise ValueError("Native LIBERO controller must use six-dimensional delta pose control")
         before = float(self.env.sim.data.time)
         warmup = self.protocol.get("warmup_steps", 10)
         for _ in range(warmup):
@@ -74,21 +81,42 @@ class LiberoAdapter(NativeAdapter):
         import numpy as np
         obs = self.obs
         qpos = np.asarray(obs["robot0_gripper_qpos"], dtype=np.float32)
-        return {"images": {"front": obs["agentview_image"], "wrist": obs["robot0_eye_in_hand_image"]},
-            "image_orientation": "libero_raw", "ee_position": np.asarray(obs["robot0_eef_pos"], dtype=np.float32),
-            "ee_quaternion": np.asarray(obs["robot0_eef_quat"], dtype=np.float32),
-            "gripper_qpos": qpos, "gripper_open": float(np.clip(abs(qpos).mean() / .04, 0, 1)),
-            "instruction": self.task.language}
+        return observation_envelope(images={
+            "agentview": {"data": obs["agentview_image"], "role": "front", "orientation": "libero_raw"},
+            "robot0_eye_in_hand": {"data": obs["robot0_eye_in_hand_image"], "role": "wrist", "orientation": "libero_raw"}},
+            position=obs["robot0_eef_pos"], quaternion=obs["robot0_eef_quat"],
+            frame=self.action_frame, reference_point=self.reference_point,
+            gripper_open=float(np.clip(abs(qpos).mean() / .04, 0, 1)),
+            gripper_joints=qpos, gripper_joint_names=self.robot.gripper.joints,
+            world_from_robot_base=mujoco_body_matrix(self.env.sim, self.robot.robot_model.root_body),
+            instruction=self.task.language, provenance={"benchmark": "libero", "robot": "Panda", "controlled_arm": "right",
+                "position_site": self.robot.gripper.important_sites["grip_site"],
+                "orientation_body": self.robot.robot_model.eef_name,
+                "base_body": self.robot.robot_model.root_body})
 
-    def step(self, command, source_action):
+    def step(self, semantic_action):
         import numpy as np
-        action = np.asarray(source_action, dtype=np.float32)
+        command = semantic_command(semantic_action, frame=self.action_frame, reference_point=self.reference_point)
+        physical = np.r_[command["delta_position"], command["delta_rotation"]]
+        arm_action = osc_input_from_physical(self.arm, physical)
+        action = np.r_[arm_action, command["gripper_direction"]].astype(np.float32)
+        clipped = bool(np.any(physical < self.arm.output_min) or np.any(physical > self.arm.output_max))
+        # Pinned robosuite OSC only updates goal_ori for a nonzero rotation.
+        # Preserve that native hold rule instead of resetting the orientation goal.
+        native_physical = ((arm_action.astype(np.float64) - (self.arm.input_max + self.arm.input_min) / 2)
+            * (self.arm.output_max - self.arm.output_min) / (self.arm.input_max - self.arm.input_min)
+            + (self.arm.output_max + self.arm.output_min) / 2)
+        rotation_hold = bool(np.all(native_physical[3:] == 0))
         self.obs, reward, done, info = self.env.step(action)
         self.steps += 1
         success = bool(self.env.check_success())
         elapsed = float(self.env.sim.data.time) - self.time_origin
         return NativeStep(float(reward), success, bool(done) or success, False, action, elapsed,
-            round(elapsed / self.env.env.model_timestep), info)
+            round(elapsed / self.env.env.model_timestep), execution_info(command, clipped=clipped,
+                conversion={"arm": "native OSC physical delta inverse scaling", "gripper": "native close/open/hold direction",
+                            "zero_rotation_keeps_native_goal": rotation_hold,
+                            "rotation_reference": "previous_native_orientation_goal" if rotation_hold else "measured_orientation"},
+                **info))
 
     def frame(self):
         return self.obs["agentview_image"][::-1].copy()

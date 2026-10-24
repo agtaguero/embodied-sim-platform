@@ -85,6 +85,11 @@ class PolicyCore:
                 raise ValueError(f"Invalid {name}")
             self.budgets[name] = value
         self.is_vla = bool(config.get("vla_key"))
+        self.integration_plan = config.get("integration_plan")
+        self.generic_io = bool(self.integration_plan and self.integration_plan.get("input_profile") == "robot-observation-v1")
+        if self.integration_plan is not None:
+            from .integration import validate_binding
+            validate_binding(self.integration_plan, require_current=True)
         if self.is_vla:
             from .vla.policy import VLAPolicy
             if self.budgets["max_contexts"] != 1:
@@ -175,7 +180,18 @@ class PolicyCore:
                 raise Rejected("OUT_OF_ORDER", "Expected next sequence and control_step=sequence-1")
             if seq > self.budgets["max_episode_commands"]:
                 raise Rejected("COMMAND_BUDGET", "Episode command budget exhausted", recovery="ABORT_EPISODE")
-            if self.is_vla:
+            if self.generic_io:
+                from .integration.wire import observation_from_tensors
+                try:
+                    observation = observation_from_tensors(request.observations)
+                    source = observation["provenance"]
+                    if (source.get("benchmark") != self.integration_plan["benchmark_id"]
+                            or source.get("robot") != self.integration_plan["robot_id"]
+                            or source.get("controlled_arm") != self.integration_plan["controlled_arm"]):
+                        raise ValueError("Observation embodiment differs from the frozen binding")
+                except (ValueError, TypeError, KeyError) as exc:
+                    raise Rejected("INVALID_TENSOR", str(exc)) from exc
+            elif self.is_vla:
                 specifications = self.adapter.observation_specs
                 if set(names) != set(specifications):
                     raise Rejected("INVALID_TENSOR", "VLA requires exactly the registered native image and state tensors")
@@ -207,6 +223,9 @@ class PolicyCore:
                 raise Rejected("INVALID_CONTEXT", "Task text exceeds registered limit")
             if self.is_vla and (not task.instruction_text.strip() or not task.instruction_id or not task.context_version):
                 raise Rejected("INVALID_CONTEXT", "VLA requires a named, versioned task instruction")
+            if self.generic_io and (task.instruction_text != observation["instruction"]
+                                    or task.instruction_id != self.integration_plan["task_id"]):
+                raise Rejected("INVALID_CONTEXT", "Instruction differs from the observation or frozen task")
             if self.is_vla and episode.language is not None and language != episode.language:
                 raise Rejected("LANGUAGE_VERSION_CONFLICT", "This fixed VLA case cannot change language mid-episode")
             episode.language = language
@@ -225,6 +244,9 @@ class PolicyCore:
                     episode.adapter_initialized = True
                 if episode.chunk is None or episode.chunk_offset >= self.execution_horizon:
                     episode.chunk = self.adapter.predict_chunk(observation, task.instruction_text)
+                    if self.generic_io and (not isinstance(episode.chunk, (list, tuple))
+                                            or len(episode.chunk) != self.prediction_horizon):
+                        raise ValueError("Semantic action chunk differs from its declared horizon")
                     episode.chunk_offset = 0
                     episode.chunk_id = f"{episode.context_id}:{seq}"
                 offset = episode.chunk_offset
@@ -237,9 +259,15 @@ class PolicyCore:
             compute_ns = time.monotonic_ns() - started
             if compute_ns > self.budgets["max_prediction_compute_ms"] * 1_000_000:
                 raise TimeoutError("Completed prediction exceeded its compute budget")
+            if self.generic_io:
+                from .integration.wire import action_to_tensor
+                value["source_observation_seq"] = seq - offset
+                tensor = action_to_tensor(value)
+            else:
+                tensor = p.Tensor(name="command", dtype=p.FLOAT32, shape=[self.action_dim], data=value.tobytes())
             response = p.ActResponse(action=p.Action(context_id=episode.context_id, episode=request.episode,
                 inference_seq=seq, control_step=request.control_step,
-                environment_action=p.Tensor(name="command", dtype=p.FLOAT32, shape=[self.action_dim], data=value.tobytes()),
+                environment_action=tensor,
                 binding=self.binding, payload_sha256=digest, next_inference_seq=seq + 1,
                 chunk_id=chunk_id, chunk_offset=offset, prediction_compute_ns=compute_ns))
         except Exception as exc:
@@ -328,7 +356,7 @@ wire as an executable environment command.
     """
     def __init__(self, core, plan):
         from .integration import validate_binding
-        self.core, self.plan = core, validate_binding(plan)
+        self.core, self.plan = core, validate_binding(plan, require_current=True)
         if (core.binding.model_id != plan["model_id"] or core.binding.io_profile_id != plan["input_profile"]
                 or core.execution_horizon != plan["execution_horizon"] or core.prediction_horizon != plan["prediction_horizon"]):
             raise ValueError("Policy runtime differs from its frozen v2 descriptor")
@@ -443,6 +471,8 @@ def main():
         "validation": core.validation}
     if config.get("integration_plan") is not None:
         ready["integration_plan_sha256"] = config["integration_plan"]["sha256"]
+        ready["input_profile_id"] = config["integration_plan"]["input_profile"]
+        ready["output_profile_id"] = config["integration_plan"]["output_profile"]
     path = Path(args.ready_file)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")

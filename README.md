@@ -58,7 +58,7 @@ Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab�
 
 任务的“可提交”表示通过当前依赖、源码及资产准入检查；全量原生执行证据与模型成绩分别记录。随机/零动作运行和套件批次是环境检查，不能作为模型排行榜成绩。RoboCasa 固定上游版本中 48 个注册任务没有公开的对应评测 horizon 映射，目录标记 `protocol_available=false`。
 
-本地 API 前缀 `/api`，可查看 [API 文档](http://127.0.0.1:8080/docs)。`/api/batches` 提供环境套件检查；`/api/evaluation-plans` 与 `/api/evaluation-batches` 提供独立的模型评测计划及批次。接口及当前控制器覆盖见[算法与 Benchmark 接入](docs/algorithm-benchmark-integration.md#12-已落地接口2026-10-23)。运行时仍采用本机执行队列；未实现多节点调度或断点续跑。
+本地 API 前缀 `/api`，可查看 [API 文档](http://127.0.0.1:8080/docs)。`/api/batches` 提供环境套件检查；`/api/evaluation-plans` 与 `/api/evaluation-batches` 提供独立的模型评测计划及批次。当前三算法与五 Benchmark 通过[通用观测/动作接口](docs/generic-policy-io.md)连接，坐标系、单位、末端参考点及夹爪语义由两侧显式适配。运行时仍采用本机执行队列；未实现多节点调度或断点续跑。
 
 ## 验证与历史证据
 
@@ -75,5 +75,7 @@ npm run build
 [新跨基准真实模型验收](docs/validation/validation-model-benchmark-integration.json)记录三套原权重重新验证，以及 π0.5 在五套基准、OFT 在 ManiSkill、GR00T 在 Simpler 的七次真实短闭环。每项仅执行两条原生命令，校验动作证据和视频完成状态；这是接入验收，不是任务能力或全套件成绩。
 
 [资产更新后的复查](docs/validation/validation-model-benchmark-assets-refresh.json)：RoboTwin clean/randomized 各 50 项已通过资产准入，三套模型完成新资产下的三次真实短闭环；固定种子初始化失败单独保留。ManiSkill 仍有 5 项缺资产。评测页显式刷新会立即重新检测，兼容显示与实际运行条件保持一致。
+
+[通用协议迁移验收](docs/validation/validation-generic-policy-io.json)：644 项测试通过；三模型重新验证且权重未变；三算法 × 五 Benchmark 的 15 项真实两步闭环及动作记录、视频校验全部通过。另有 8 个原生探针覆盖夹爪、相机和规划拒绝。跨机器人映射仍属实验性适配，不代表全任务成功率。
 
 `archive/embodied_platform_v0_6_1/` 是早期设计、合同联调和集群参考；旧基线训练、控制任务及物理测试文档是历史证据，不代表当前活动目录。

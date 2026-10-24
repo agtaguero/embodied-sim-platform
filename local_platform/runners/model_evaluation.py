@@ -16,9 +16,14 @@ def _canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
+def rpc_episode_id(case_id):
+    """Keep readable case names in reports while respecting RPC identity bounds."""
+    return "case-" + hashlib.sha256(case_id.encode("utf-8")).hexdigest()
+
+
 def _validate_protocol(spec, policy_config):
     from local_platform.integration.bindings import digest, validate_binding
-    plan = validate_binding(policy_config["integration_plan"])
+    plan = validate_binding(policy_config["integration_plan"], require_current=True)
     fixed = policy_config["model_identity"]
     if _canonical(fixed.get("integration_plan")) != _canonical(plan):
         raise ValueError("Frozen model identity differs from the integration plan")
@@ -27,6 +32,10 @@ def _validate_protocol(spec, policy_config):
         raise ValueError("Frozen evaluation protocol hash differs from its contents")
     if protocol.get("integration_plan_sha256") != plan["sha256"]:
         raise ValueError("Frozen protocol differs from the integration plan")
+    if (protocol.get("io_profile_id") != plan["input_profile"]
+            or protocol.get("output_profile_id") != plan["output_profile"]
+            or protocol.get("timing_mode") != plan["timing_mode"]):
+        raise ValueError("Frozen protocol IO or timing differs from the integration plan")
     if protocol.get("environment_options", {}) != plan.get("environment_options", {}):
         raise ValueError("Frozen environment options differ from the integration plan")
     environment_keys = ("dataset_split", "robotwin_task_config", "simpler_preset", "simulation_backend", "observation_mode")
@@ -74,7 +83,7 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
     """
     import numpy as np
     from local_platform.integration.bindings import OUTPUT_PROFILE
-    from local_platform.integration.processors import decode_source_action, encode_observation
+    from local_platform.integration.schema import jsonable as _json_value, validate_action, validate_observation
     from local_platform.policy_client import PolicyClientV2, PolicyError
 
     plan, protocol = _validate_protocol(spec, policy_config)
@@ -108,12 +117,13 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
             case_id = f"{spec['benchmark']}:{spec['task']}:episode-{episode + 1}:seed-{seed}"
             if spec["benchmark"] == "libero":
                 case_id += f":init-{protocol['initial_state_indices'][episode]}"
+            episode_id = rpc_episode_id(case_id)
             obs = adapter.reset(seed, episode)
             record(trajectory, episode, 0, adapter.state())
             if rendering:
                 media.start_episode(episode + 1)
                 capture(0, 0.)
-            context_id = client.open_episode("env-0", case_id, policy_seed=seed)
+            context_id = client.open_episode("env-0", episode_id, policy_seed=seed)
             success = bool(adapter.episode_metadata.get("success_after_warmup", False))
             success_at_end, terminated, truncated = success, success, False
             reward_sum, sim_time, steps, physics_steps = 0., 0., 0, 0
@@ -122,21 +132,20 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
                 for sequence in range(1, protocol["max_steps"] + 1):
                     if success and adapter.stop_on_success:
                         break
-                    model_obs = encode_observation(obs, plan)
+                    model_obs = validate_observation(obs)
                     instruction = obs.get("instruction") or spec["task"]
                     try:
-                        prediction = client.act_observation(context_id, "env-0", case_id, sequence,
+                        prediction = client.act_observation(context_id, "env-0", episode_id, sequence,
                             model_obs, instruction=instruction, task_id=spec["task"], rpc_timeout=10., recovery_timeout=300.)
                     except PolicyError as exc:
                         if exc.code != "POLICY_ERROR" or exc.accepted is not True:
                             raise
                         outcome, error = "POLICY_ERROR", str(exc)
                         break
-                    source_action = np.asarray(prediction.action)
-                    if prediction.action_profile != OUTPUT_PROFILE or source_action.dtype != np.float32:
-                        raise RuntimeError("Policy source command must be float32")
-                    command = decode_source_action(source_action)
-                    result = adapter.step(command, source_action)
+                    if prediction.action_profile != OUTPUT_PROFILE:
+                        raise RuntimeError("Policy action differs from the semantic output profile")
+                    command = validate_action(prediction.action)
+                    result = adapter.step(command)
                     native_action = np.asarray(result.command)
                     if native_action.ndim != 1 or not np.isfinite(native_action).all():
                         raise RuntimeError("Native controller returned an invalid executed command")
@@ -155,10 +164,10 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
                     sim_time = float(result.simulation_time)
                     obs = adapter.observation()
                     state = adapter.state()
-                    entry = {"episode": episode + 1, "case_id": case_id, "step": steps,
+                    entry = {"episode": episode + 1, "case_id": case_id, "rpc_episode_id": episode_id, "step": steps,
                         "inference_seq": prediction.inference_seq, "observation_payload_sha256": prediction.payload_sha256,
-                        "source_action": source_action.tolist(), "action": native_action.tolist(),
-                        "decoded_command": {key: value.tolist() if hasattr(value, "tolist") else value for key, value in command.items()},
+                        "semantic_action": _json_value(command), "action": native_action.tolist(),
+                        "conversion_diagnostics": _json_value(result.info or {}),
                         "chunk_id": prediction.chunk_id, "chunk_offset": prediction.chunk_offset,
                         "prediction_horizon": prediction.prediction_horizon, "execution_horizon": prediction.execution_horizon,
                         "prediction_compute_ns": prediction.prediction_compute_ns,
@@ -166,6 +175,9 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
                         "reward": float(result.reward), "native_success": success_at_end,
                         "native_done": bool(result.terminated), "native_truncated": bool(result.truncated),
                         "native_info": result.info or {}, "state_after": state.tolist()}
+                    if isinstance(command.get("source"), dict) and "values" in command["source"]:
+                        entry["source_action"] = _json_value(command["source"]["values"])
+                    entry = _json_value(entry)
                     encoded = (_canonical(entry) + "\n").encode("utf-8")
                     trace_bytes += len(encoded)
                     if trace_bytes > MAX_ACTION_TRACE_BYTES:
@@ -186,8 +198,8 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
                     outcome = "SUCCESS" if success else "TASK_FAILURE"
                     truncated = truncated or (steps == protocol["max_steps"] and not terminated)
             finally:
-                client.close_episode(context_id, "env-0", case_id)
-            item = {"episode": episode + 1, "case_id": case_id, "seed": seed, "reward": reward_sum,
+                client.close_episode(context_id, "env-0", episode_id)
+            item = {"episode": episode + 1, "case_id": case_id, "rpc_episode_id": episode_id, "seed": seed, "reward": reward_sum,
                 "steps": steps, "success": success if outcome != "POLICY_ERROR" else False,
                 "native_success": success, "success_at_end": success_at_end,
                 "terminated": terminated, "truncated": truncated, "outcome": outcome, "policy_error": error,
@@ -219,10 +231,10 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
         "policy_epoch": policy_config["scope"]["policy_epoch"], "policy_binding": policy_config["binding"],
         "inference_mode": "REMOTE_GRPC", "policy_validation": policy_config.get("validation"),
         "policy_process_separation": True, "environment_pid": os.getpid(), "prediction_compute_ns_total": prediction_ns,
-        "action_trace": {"file": trace_path.name, "schema": "model-executed-actions.v2", "row_count": trace_rows,
+        "action_trace": {"file": trace_path.name, "schema": "model-executed-actions.v3", "row_count": trace_rows,
             "rows": trace_rows, "size_bytes": trace_bytes, "sha256": trace_digest.hexdigest(),
             "state_fields": ["eef_x", "eef_y", "eef_z", "eef_qx", "eef_qy", "eef_qz", "eef_qw", "gripper_open"],
-            "scope": "Executed native commands; source actions retained; physics steps and native elapsed time are separate"},
+            "scope": "Executed native commands and semantic actions; source outputs are diagnostic only; physics steps and native elapsed time are separate"},
         "policy_error_cases": sum(item["outcome"] == "POLICY_ERROR" for item in episodes),
         "case_coverage": len(episodes) / protocol["episodes"], "eligible_for_comparison": True,
         "comparison_scope": "experimental_transfer", "trajectory_fields":

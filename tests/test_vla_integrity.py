@@ -17,7 +17,9 @@ def fixture_policy(tmp_path, monkeypatch):
     directory = tmp_path / ".local-data/vla-fixtures"
     directory.mkdir(parents=True)
     fixture = directory / "libero10-task0-init0.npz"
-    np.savez(fixture, **{name: np.zeros(shape, dtype=dtype) for name, (dtype, shape) in OBSERVATIONS.items()})
+    observation = {name: np.zeros(shape, dtype=dtype) for name, (dtype, shape) in OBSERVATIONS.items()}
+    observation["robot0_eef_quat"][-1] = 1.
+    np.savez(fixture, **observation)
     metadata_path = fixture.with_suffix(".json")
     metadata = {"instruction": "original frozen instruction", "task_id": "frozen-native-task", "sha256": file_sha256(fixture)}
     metadata_path.write_text(json.dumps(metadata))

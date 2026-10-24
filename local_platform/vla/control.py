@@ -27,7 +27,7 @@ def runtime_identity(key):
     files = [ROOT / "local_platform" / name for name in (
         "policy_runtime.py", "policy_client.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
         "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py",
-        "vla/policy.py", "vla/artifacts.py", "vla/profile.py", "vla/catalog.py", "vla/validate.py",
+        "vla/policy.py", "vla/checkpoint_bridge.py", "vla/artifacts.py", "vla/profile.py", "vla/catalog.py", "vla/validate.py",
         "vla/" + MODELS[key]["module"] + ".py")]
     files.extend(sorted((ROOT / "local_platform/integration").rglob("*.py")))
     files.append(ROOT / "contracts/policy_v2.proto")

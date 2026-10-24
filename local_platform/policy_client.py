@@ -36,7 +36,7 @@ class PolicyError(RuntimeError):
 
 @dataclass(frozen=True)
 class PolicyStep:
-    action: np.ndarray
+    action: object
     prediction_compute_ns: int
     payload_sha256: str
     inference_seq: int
@@ -94,18 +94,13 @@ class PolicyClient:
             raise RuntimeError("Policy returned an invalid episode identity")
         return result.context_id
 
-    def _validate_action(self, action: p.Action, request: p.ActRequest) -> PolicyStep:
+    def _validate_identity(self, action, request):
         if (action.binding != self.binding or action.context_id != request.context_id or action.episode != request.episode
                 or action.inference_seq != request.inference_seq or action.control_step != request.control_step
                 or action.next_inference_seq != request.inference_seq + 1 or action.payload_sha256 != fingerprint(request)):
             raise RuntimeError("Policy response identity mismatch")
-        tensor = action.environment_action
-        if (tensor.name != "command" or tensor.dtype != p.FLOAT32
-                or list(tensor.shape) != [self.action_dim] or len(tensor.data) != 4 * self.action_dim):
-            raise RuntimeError("Policy response action shape/dtype mismatch")
-        value = np.frombuffer(tensor.data, dtype="<f4").copy()
-        if not np.isfinite(value).all() or np.any(np.abs(value) > self.action_limit):
-            raise RuntimeError(f"Policy response action is non-finite or outside [-{self.action_limit:g},{self.action_limit:g}]")
+
+    def _validate_chunk(self, action, request):
         if (not action.chunk_id or len(action.chunk_id.encode("utf-8")) > 128
                 or action.chunk_offset >= self.execution_horizon
                 or action.chunk_offset != (request.inference_seq - 1) % self.execution_horizon):
@@ -119,6 +114,17 @@ class PolicyClient:
             if action.inference_seq == seq + 1 and ((action.chunk_offset > 0) != (action.chunk_id == chunk_id)):
                 raise RuntimeError("Policy response chunk identity is inconsistent")
         self._chunks[request.context_id] = current
+
+    def _validate_action(self, action: p.Action, request: p.ActRequest) -> PolicyStep:
+        self._validate_identity(action, request)
+        tensor = action.environment_action
+        if (tensor.name != "command" or tensor.dtype != p.FLOAT32
+                or list(tensor.shape) != [self.action_dim] or len(tensor.data) != 4 * self.action_dim):
+            raise RuntimeError("Policy response action shape/dtype mismatch")
+        value = np.frombuffer(tensor.data, dtype="<f4").copy()
+        if not np.isfinite(value).all() or np.any(np.abs(value) > self.action_limit):
+            raise RuntimeError(f"Policy response action is non-finite or outside [-{self.action_limit:g},{self.action_limit:g}]")
+        self._validate_chunk(action, request)
         return PolicyStep(value, action.prediction_compute_ns, action.payload_sha256, action.inference_seq,
             action.chunk_id, action.chunk_offset, self.prediction_horizon, self.execution_horizon)
 
@@ -241,19 +247,19 @@ class PolicyClient:
 
 
 class PolicyClientV2(PolicyClient):
-    """Bound source-action client. Callers must apply the frozen action bridge.
+    """Bound physical-robot IO client with checkpoint-independent wire payloads.
 
 The checked replay loop is shared with v1, while every wire message uses the
-separate v2 service and explicitly identifies the source-controller profile.
+separate v2 service and explicitly identifies the observation/action schemas.
     """
     def __init__(self, endpoint, scope, binding, token, integration_plan):
         from .integration import INPUT_PROFILE, validate_binding
         from .rpc import policy_v2_pb2_grpc as service_v2
-        self.integration_plan = validate_binding(integration_plan)
+        self.integration_plan = validate_binding(integration_plan, require_current=True)
         if binding.get("io_profile_id") != INPUT_PROFILE or binding.get("model_id") != integration_plan["model_id"]:
             raise ValueError("Policy binding differs from the integration plan")
         super().__init__(endpoint, scope, binding, token)
-        self.is_vla, self.action_dim, self.action_limit = True, 7, 1.
+        self.is_vla, self.action_dim, self.action_limit = True, None, None
         self.stub = service_v2.PolicyInferenceV2Stub(self.channel)
 
     def _source_action(self, action):
@@ -310,13 +316,39 @@ separate v2 service and explicitly identifies the source-controller profile.
         return descriptor
 
     def _validate_action(self, action, request):
-        from dataclasses import replace
-        result = super()._validate_action(action, request)
-        return replace(result, action_profile=self.integration_plan["output_profile"])
+        from .integration.wire import action_from_tensor
+        self._validate_identity(action, request)
+        try:
+            value = action_from_tensor(action.environment_action)
+        except (ValueError, TypeError, KeyError) as exc:
+            raise RuntimeError(f"Invalid semantic policy action: {exc}") from exc
+        if value.get("source_observation_seq") != request.inference_seq - action.chunk_offset:
+            raise RuntimeError("Action source observation does not match its chunk")
+        self._validate_chunk(action, request)
+        return PolicyStep(value, action.prediction_compute_ns, action.payload_sha256, action.inference_seq,
+            action.chunk_id, action.chunk_offset, self.prediction_horizon, self.execution_horizon,
+            self.integration_plan["output_profile"])
+
+    @staticmethod
+    def _observation_tensors(observation):
+        from .integration.wire import observation_to_tensors
+        return observation_to_tensors(observation)
+
+    def _validate_vla_request(self, request):
+        from .integration.wire import observation_from_tensors
+        observation = observation_from_tensors(request.observations)
+        source, plan = observation["provenance"], self.integration_plan
+        if any(source.get(key) != plan[target] for key, target in
+               (("benchmark", "benchmark_id"), ("robot", "robot_id"), ("controlled_arm", "controlled_arm"))):
+            raise ValueError("Observation embodiment differs from the frozen binding")
+        task = request.task_context
+        if (task.instruction_text != observation["instruction"] or task.instruction_id != plan["task_id"]
+                or task.context_version != "bound-robot-instruction.v1"):
+            raise ValueError("Instruction differs from the observation or frozen task")
 
     def act_observation(self, context_id, env_id, episode_id, inference_seq, observation, *,
                         instruction, task_id, rpc_timeout=5., recovery_timeout=60.):
         return self.act(context_id, env_id, episode_id, inference_seq, observation,
             task_context={"instruction_id": task_id, "instruction_text": instruction,
-                          "locale": "en", "context_version": "bound-benchmark-instruction.v1"},
+                          "locale": "en", "context_version": "bound-robot-instruction.v1"},
             rpc_timeout=rpc_timeout, recovery_timeout=recovery_timeout)
