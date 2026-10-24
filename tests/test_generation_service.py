@@ -49,6 +49,7 @@ for index in range(req['max_candidates']):
  print(json.dumps(dict(report,type='candidate')),flush=True)
  if req['seed']==100 and index==0: time.sleep(30)
  if req['seed']==101 and index==0: sys.exit(1)
+ if req['seed']==102 and index==0: sys.exit(0)
 atomic_json(out/'provider-result.json',{'candidates':reports})
 ''')
     monkeypatch.setattr(module, "WORKER_SCRIPT", worker)
@@ -79,6 +80,15 @@ def wait(service, job_id, predicate=None):
             return value
         time.sleep(.025)
     raise AssertionError(value)
+
+
+@pytest.mark.parametrize("length,status", [("garbage", 400), ("-1", 400), (str(512 * 1024 * 1024 + 1), 413)])
+def test_import_rejects_invalid_content_length_before_upload(setup, length, status):
+    service, client, _ = setup
+    response = client.post("/api/datasets/import", content=b"not-a-zip",
+                           headers={"Content-Type": "application/zip", "Content-Length": length})
+    assert response.status_code == status, response.text
+    assert not (service.root / "uploads").exists()
 
 
 def test_generation_publishes_independent_training_dataset_and_idempotency(setup):
@@ -119,6 +129,7 @@ def test_partial_and_explicit_retry_resume_candidates(setup):
     first = submit(client, p).json()
     partial = wait(service, first["id"])
     assert partial["status"] == "partial" and partial["accepted_episodes"] == 1
+    assert partial["stopped_reason"] == "worker_error"
     retry = client.post("/api/generations/" + first["id"] + "/retry", headers={"Idempotency-Key": "retry"})
     assert retry.status_code == 202, retry.text
     finished = wait(service, retry.json()["id"])
@@ -151,8 +162,16 @@ def test_cancel_preserves_candidate_boundary_and_releases_compute(setup):
     while service.processes and time.monotonic() < deadline:
         time.sleep(.025)
     assert not service.processes
+    assert service.job(first["id"])["stopped_reason"] == "user_cancelled"
     retried = client.post("/api/generations/" + first["id"] + "/retry").json()
     assert wait(service, retried["id"])["status"] == "succeeded"
+
+
+def test_missing_final_report_is_not_a_successful_job(setup):
+    service, client, _ = setup
+    job = wait(service, submit(client, plan(client, seed=102)).json()["id"])
+    assert job["status"] == "partial" and job["stopped_reason"] == "worker_report_missing"
+    assert service.dataset(job["dataset_id"])["accepted_episodes"] == 1
 
 
 def test_restart_never_implicitly_repeats_job(setup):

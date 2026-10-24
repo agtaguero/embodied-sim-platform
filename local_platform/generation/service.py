@@ -401,7 +401,7 @@ class GenerationService:
                     lines.put(None)
             thread = threading.Thread(target=reader, daemon=True)
             thread.start()
-            deadline, error = time.monotonic() + plan["request"]["max_wall_seconds"], None
+            deadline, error, stop_reason = time.monotonic() + plan["request"]["max_wall_seconds"], None, None
             budget_checked = 0.
             try:
                 while True:
@@ -409,12 +409,14 @@ class GenerationService:
                         self.manager.terminate(process)
                     if time.monotonic() > deadline:
                         error = "生成达到冻结的运行时间预算"
+                        stop_reason = "wall_budget"
                         self.manager.terminate(process)
                     if time.monotonic() - budget_checked >= 1:
                         budget_checked = time.monotonic()
                         stored = sum(path.stat().st_size for path in (directory / "episodes").glob("*") if path.is_file())
                         if stored > plan["request"]["max_bytes"]:
                             error = "生成达到冻结的数据字节预算"
+                            stop_reason = "byte_budget"
                             self.manager.terminate(process)
                     try:
                         line = lines.get(timeout=.25)
@@ -431,6 +433,7 @@ class GenerationService:
                         recorded = self._candidate(job_id, {k: v for k, v in event.items() if k != "type"})
                         if recorded.get("reason") == "byte_budget":
                             error = "生成达到冻结的数据字节预算"
+                            stop_reason = "byte_budget"
                             self.manager.terminate(process)
                 code = process.wait(timeout=10)
                 result_path = directory / "provider-result.json"
@@ -439,13 +442,19 @@ class GenerationService:
                     self._candidate(job_id, report)
                 if code and not error:
                     error = f"生成执行器退出码 {code}；请查看日志。"
+                    stop_reason = "worker_error"
+                if code == 0 and not result_path.is_file():
+                    error = "生成执行器未生成最终候选报告；已完整记录的数据仍保留。"
+                    stop_reason = "worker_report_missing"
                 manifest = self._publish_job(job_id, plan)
                 job = self.job(job_id)
                 changes = {"dataset_id": manifest["id"] if manifest else None,
-                           "stopped_reason": result.get("stopped_reason") or ("wall_budget" if error else "completed")}
+                           "stopped_reason": stop_reason or result.get("stopped_reason") or "completed"}
                 if job["status"] != "cancelled":
-                    status = "interrupted" if self.stop.is_set() else ("succeeded" if manifest and manifest["status"] == "READY" else "partial" if manifest and manifest["accepted_episodes"] else "failed")
+                    status = "interrupted" if self.stop.is_set() else ("succeeded" if manifest and manifest["status"] == "READY" and not error else "partial" if manifest and manifest["accepted_episodes"] else "failed")
                     changes.update(status=status, finished_at=now(), error=error)
+                else:
+                    changes["stopped_reason"] = job["stopped_reason"]
                 self._update(job_id, **changes)
             finally:
                 self.manager.terminate(process)
@@ -459,11 +468,11 @@ class GenerationService:
 
     def _families(self):
         path = self.root / "source-families.json"
-        return read_json(path) if path.exists() else {}
+        return read_json(path, max_bytes=64 * 1024**2) if path.exists() else {}
 
     def _family_aliases(self):
         path = self.root / "source-family-aliases.json"
-        return read_json(path) if path.exists() else {}
+        return read_json(path, max_bytes=64 * 1024**2) if path.exists() else {}
 
     def _merge_aliases(self, additions):
         aliases = self._family_aliases()

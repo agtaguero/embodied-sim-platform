@@ -59,8 +59,15 @@ def mount_generation_api(app, service):
         if content_type not in {"application/zip", "application/octet-stream"}:
             raise HTTPException(415, "请上传 application/zip 原始数据集文件")
         length = request.headers.get("content-length")
-        if length and int(length) > MAX_BYTES:
-            raise HTTPException(413, "导入文件上限为 512 MiB")
+        if length is not None:
+            try:
+                length_bytes = int(length)
+            except ValueError as exc:
+                raise HTTPException(400, "Content-Length 必须是非负整数") from exc
+            if length_bytes < 0:
+                raise HTTPException(400, "Content-Length 必须是非负整数")
+            if length_bytes > MAX_BYTES:
+                raise HTTPException(413, "导入文件上限为 512 MiB")
         uploads = service.root / "uploads"
         uploads.mkdir(exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=uploads, suffix=".zip", delete=False) as stream:
