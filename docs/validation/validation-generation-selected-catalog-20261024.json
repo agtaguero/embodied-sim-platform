@@ -49,5 +49,29 @@
   "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/selected-catalog/comparison-v1.json",
   "raw_report_sha256": "5bd24f3431b5cd1b95e11bee6ab2479edf7dc9b5c7f2bd3799ffcdec5d4f60d4",
   "native_runs_added": 0,
-  "gate_modified": false
+  "gate_modified": false,
+  "main_integration": {
+    "commit": "67ccaaccb561cb8d01f601f5c2e69e0e2e44d578",
+    "fast_forward_only": true,
+    "postmerge_tests_passed": 87,
+    "postmerge_seconds": 1.99,
+    "installed_selected_comparison": {
+      "status": "passed",
+      "seconds": 7.794501764001325,
+      "selected_ids": [
+        "portable.panda_push_cube.mujoco.script_planner.v1",
+        "maniskill.PushCube-v1.script.v1",
+        "robotwin.stack_blocks_two.clean.script.v1",
+        "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1"
+      ],
+      "exact_recipe_objects_match": true,
+      "initial_command_environment_error": "System python3 lacks numpy; rerun with project .venv interpreter"
+    },
+    "comparison_sha256": "052009f9ab11f65f634b16929a3ebd2bb0435bda7a98a5cbd819893faba22d6b",
+    "worktree_removed": true,
+    "local_branch_deleted": true,
+    "ignored_test_files_preserved": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/selected-catalog/worktree-cleanup-preserved/inventory.json",
+    "pushed": false,
+    "live_service": "Still loaded c2ffacf; default API behavior unchanged. Offline CLI imports the new implementation."
+  }
 }
