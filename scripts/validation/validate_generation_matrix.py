@@ -115,9 +115,6 @@ def main(argv=None):
     report["results"] = []
     try:
         for recipe in recipes:
-            if args.stop_file and args.stop_file.exists():
-                report["status"] = "stopped_between_recipes"
-                break
             recipe_id = recipe["id"]
             result_path = args.output / (recipe_id + ".json")
             if result_path.exists():
@@ -125,6 +122,9 @@ def main(argv=None):
                 report["results"].append({"recipe_id": recipe_id, **{key: result.get(key) for key in
                     ("status", "accepted_episodes", "attempted_candidates", "rejected_candidates", "error")}})
                 continue
+            if args.stop_file and args.stop_file.exists():
+                report["status"] = "stopped_between_recipes"
+                break
             current = next((item for item in get_catalog({}, refresh=True)["items"]
                             if item["id"] == recipe_id), None)
             if current is None or current["identity_sha256"] != identities[recipe_id]:

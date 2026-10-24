@@ -76,3 +76,31 @@ def test_resume_reports_existing_failures_without_reexecuting_workers(tmp_path, 
     with pytest.raises(SystemExit):
         matrix.main(args + ['--resume', '--max-candidates', '9'])
     assert len(invoked) == 1
+
+
+def test_paused_resume_retains_completed_recipe_summary(tmp_path, monkeypatch):
+    from local_platform.generation import catalog
+    monkeypatch.setattr(catalog, 'get_catalog', lambda *a, **k: {'items': [
+        {'id': name, 'benchmark_id': 'maniskill', 'reason': '', 'identity_sha256': name}
+        for name in ('finished', 'pending')]})
+    monkeypatch.setattr(matrix, 'live_idle', lambda url: None)
+    stop = tmp_path / 'STOP'
+    invoked = []
+
+    def worker(command, **kwargs):
+        invoked.append(command)
+        Path(command[command.index('--report') + 1]).write_text(json.dumps(
+            {'status': 'passed', 'accepted_episodes': 2, 'attempted_candidates': 2}))
+        stop.touch()
+        return type('Process', (), {'returncode': 0})()
+
+    monkeypatch.setattr(matrix.subprocess, 'run', worker)
+    output = tmp_path / 'matrix'
+    args = ['--output', str(output), '--runtime-root', str(tmp_path), '--benchmark', 'maniskill',
+            '--stop-file', str(stop), '--execute']
+    assert matrix.main(args) == 1
+    assert matrix.main(args + ['--resume']) == 1
+    result = json.loads((output / 'matrix.json').read_text())
+    assert result['status'] == 'stopped_between_recipes'
+    assert [row['recipe_id'] for row in result['results']] == ['finished']
+    assert len(invoked) == 1
