@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.metadata
 import json
 from pathlib import Path
 import sys
@@ -34,6 +35,8 @@ def main():
         parser.error("budgets must be positive")
     if args.max_candidates < args.target:
         parser.error("candidate budget must cover target")
+    if args.seed < 0:
+        parser.error("seed must be nonnegative")
     if args.output.exists() and any(args.output.iterdir()):
         parser.error("validation output directory must be new or empty")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -60,6 +63,12 @@ def main():
                       "asset_root": str(runtime_root / "assets/maniskill"),
                       "cache_root": str(runtime_root.parent / ".cache")},
     }
+    provider_files = [ROOT / "local_platform/generation" / name for name in
+                      ("native.py", "native_maniskill.py", "native_robotwin.py")]
+    spec["execution"]["provider_source_sha256"] = {
+        str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in provider_files}
+    packages = ("numpy", "scipy", "mplib", "sapien", "torch", "mani-skill" if args.benchmark == "maniskill" else "nvidia-curobo")
+    spec["execution"]["runtime_package_versions"] = {name: importlib.metadata.version(name) for name in packages}
     spec["sha256"] = hashlib.sha256(json.dumps(spec, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     (args.output / "spec.json").write_text(json.dumps(spec, indent=2) + "\n")
     events = []

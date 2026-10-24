@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+MAX_EPISODE_BYTES = 512 * 1024 * 1024
+
 
 class CandidateStop(Exception):
     def __init__(self, reason, *, success=False):
@@ -192,8 +194,9 @@ failures are recorded and never become successful synthetic demonstrations.
              accepted_episodes=accepted, target_episodes=int(request["target_episodes"]),
              max_candidates=int(request["max_candidates"]))
         try:
+            episode_budget = min(MAX_EPISODE_BYTES, max_bytes - used_bytes)
             with isolated_seed(seed, torch):
-                arrays, profile, quality, provenance = run_candidate(index, seed, deadline, max_bytes - used_bytes)
+                arrays, profile, quality, provenance = run_candidate(index, seed, deadline, episode_budget)
             if time.monotonic() >= deadline:
                 raise CandidateStop("wall_time_budget")
             if not quality.get("native_success"):
@@ -206,7 +209,7 @@ failures are recorded and never become successful synthetic demonstrations.
                             provenance={**provenance, "generation_spec_sha256": spec["sha256"],
                                         "recipe_id": recipe["id"], "generator_release": recipe.get("release"),
                                         "candidate_id": candidate_id, "candidate_index": index, "seed": seed})
-            relative = write_episode(output_dir, candidate_id, arrays, metadata, max_bytes=max_bytes - used_bytes)
+            relative = write_episode(output_dir, candidate_id, arrays, metadata, max_bytes=episode_budget)
             current_bytes = sum(path.stat().st_size for path in (output_dir / "episodes").glob("*") if path.is_file())
             if current_bytes > max_bytes:
                 # Only remove this not-yet-published candidate's own files.

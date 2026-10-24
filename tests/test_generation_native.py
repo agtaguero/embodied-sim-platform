@@ -203,3 +203,15 @@ def test_generation_exhaustion_does_not_shrink_target(tmp_path, monkeypatch):
     assert report["accepted_episodes"] == 0
     assert report["stopped_reason"] == "candidate_budget"
     assert plan["request"]["target_episodes"] == 2
+
+
+def test_large_job_budget_does_not_expand_single_episode_memory_limit(tmp_path, monkeypatch):
+    fake_dataset(monkeypatch)
+    plan = spec()
+    plan["request"].update(max_bytes=8 * 1024 ** 3, target_episodes=1)
+    budgets = []
+    def run(index, seed, deadline, max_bytes):
+        budgets.append(max_bytes)
+        return accepted_candidate(index, seed, deadline, max_bytes)
+    generation_loop(plan, tmp_path, lambda *a, **kw: None, run)
+    assert budgets == [512 * 1024 ** 2]
