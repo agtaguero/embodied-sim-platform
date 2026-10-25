@@ -1,0 +1,95 @@
+{
+  "schema_version": "validation-storage-retention.v1",
+  "snapshot_utc": "2026-10-25T10:20:35.592999+00:00",
+  "status": "completed",
+  "base_commit": "d0c29e9",
+  "scope": "User-authorized retired validation outputs only; no live user data, environments, models or installation caches deleted.",
+  "removed_files": 8531,
+  "reclaimed_allocated_bytes": 25367859200,
+  "reclaimed_allocated_GiB": 23.6257,
+  "net_free_change_GiB": 23.191,
+  "root_free_GiB": 342.8681,
+  "retained_files_verified": 5662,
+  "metadata_files_verified": 3892,
+  "retired_published_datasets": 181,
+  "retired_dataset_states": {
+    "metadata_only": 181
+  },
+  "proofs": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/post-delete-verification-v1.json",
+      "sha256": "0d43f1d2316394fd5ce28b2a345619ffd442ff3e7f29de91a97747ce42e233df"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/cleanup-retained-libero-postcheck-20261025-v1.json",
+      "sha256": "bbf5b23deda7d098c6695e5dfcac913a9bfa94e63595895fbb0fd50aac2f6e55"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/rc-post-old-cleanup-readback-v1.json",
+      "sha256": "3110b3d5871a3f61ac2fab86a11caa8836e324b2610eb7b564bddb97fa3ecc79"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/native-cleanup-independent-retention-audit-v1.json",
+      "sha256": "7bc5d3fa4ed15691fdf8be63409e6b2ff21f9cc67febd8b5fc21240a4a99824b"
+    }
+  ],
+  "plans": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/delete-journal-phase1-v1.jsonl",
+      "sha256": "42e5c8529dc849bb494e04726a72154f059a7e4081021f37f7077f24b19d9cf4",
+      "plan_sha256": "3d23fede305462566bb7d62c3fc97a4952e0c7c98c7e8c91b8399ad36b95fb24",
+      "deleted": 7994
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/delete-journal-phase2-v1.jsonl",
+      "sha256": "68d5fde6bf875851eb540ab0997f82487882725e767d59fd542d68c8e76d2da2",
+      "plan_sha256": "ea402c82cb1e9453c32cc4db6f79a06cfa27479ba1f6a18cdd60b736566e27c8",
+      "deleted": 454
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/delete-journal-phase3-v1.jsonl",
+      "sha256": "d629dbeb6bf596d28a81d0294fefc1b41a5989da89cd727a5d1a94b1bcef1114",
+      "plan_sha256": "8a3b651d5cdcc1a400929dd034205dc9c48385d6ff5078497657d68bf4d94d34",
+      "deleted": 83
+    }
+  ],
+  "retained": [
+    "Active RoboCasa current-frame tree and original frozen execution code.",
+    "LIBERO nine current formal datasets (180 episodes), full causal regression dataset (20), all 18 official HDF5 and installation cache hardlinks.",
+    "Native current registry and formal datasets, augmentation sources, 468 final native published arrays, three RoboTwin PARTIAL raw inputs.",
+    "Current native capture v3 and Portable evidence, necessary stale-observation regression dataset.",
+    "Entire Simpler unfinished work, environments, models, installed sources, wheels, downloads and build caches."
+  ],
+  "limitations": [
+    "Active RoboCasa writes affect measured net free-space delta.",
+    "Historical retired payloads cannot be iterated/exported or rehashed; original reports and manifests are unchanged.",
+    "Native retired raw ZIP archive headers differ from retained published archives; independent exact array-equivalence proof is retained."
+  ],
+  "checks": {
+    "targeted": "18 passed; independent review repeated 18 passed",
+    "full_regression": "1351 passed, 1 optional fixture skipped, 2 warnings in 80.79s; linked existing frozen fixture then the skipped test passed (1 passed in 0.07s).",
+    "process_preflight": "894 then 903 host processes examined; no candidate argv/cwd/open-file references and no unreadable cmdline.",
+    "backend_or_protocol_changed": false,
+    "frontend_changed": false
+  },
+  "goal": {
+    "status": "active",
+    "verified_by": "Official thread/goal/set(status=active), then get_goal; objective and cumulative usage unchanged.",
+    "objective_complete": false
+  },
+  "next_reservations_GiB": {
+    "floor": 220,
+    "robocasa": 45.25,
+    "robotwin": 48,
+    "libero_output": 6,
+    "libero_metadata": 1,
+    "simpler": 0.75,
+    "shared_metadata": 1,
+    "startup_required": 322
+  },
+  "continuation": "Finish bounded RoboCasa 12-source batch, review/start local LIBERO wave3 and RoboTwin W7, then bounded Simpler v33 native candidate. External disk isolation is no longer a prerequisite for these local batches. Future verification must retire unnecessary artifacts after audit.",
+  "version_control": {
+    "remote_push": false,
+    "other_inflight_worktrees": "preserved unchanged; they are not safe to merge/clean yet"
+  }
+}
