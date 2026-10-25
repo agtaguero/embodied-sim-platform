@@ -75,6 +75,7 @@
 - [RoboTwin 第三阶段扫描](validation/validation-generation-robotwin-scan-phase3-20261024.json)、[新增 50 条原生扩增源](validation/validation-robotwin-source50-20261024.json)。
 - [RoboTwin 第四阶段 8 项小批与异常归因](validation/validation-generation-robotwin-scan-phase4-20261025.json)。
 - [RoboTwin 第五阶段 8 项小批与读回边界](validation/validation-generation-robotwin-scan-phase5-20261025.json)。
+- [RoboTwin 第六阶段 7 项通过与 1 项部分结果](validation/validation-generation-robotwin-scan-phase6-20261025.json)。
 - [RoboTwin 原版资产 MuJoCo 重放](robotwin-native-engine-ports.md)、[两条完整小批验收](validation/validation-robotwin-native-port-mujoco-20261024.json)。
 - [原版任务引擎适配](native-task-engine-ports.md)、[当前双引擎与 Portable 120 条验收](validation/validation-generation-native-engine-ports-20261024.json)。
 - [RoboTwin 原生扩增](robotwin-demonstration-augmentation.md)、[20 条与密集驱动审计](validation/validation-robotwin-augmentation-20261024.json)。
@@ -149,18 +150,20 @@ BDDL/proprio 复算。登记数、已下载数和当前验收数分别记录。
 当时新增 23 个门禁后的目录为 130／83，动态门禁已生效；最新服务快照以
 上文 LIBERO 升级后的 134／87 为准。
 
-- RoboTwin 100 个 clean/randomized 组合截至 2026-10-25 已扫描 71 个、69 个通过
-  每项 2 条小批，剩余 29 个尚未扫描；`dump_bin_bigbin.randomized` 与
-  `open_microwave.randomized` 仍为 PARTIAL，另列 40 候选的有界补验队列，
-  时间预算另行冻结，使用新输出保留原结果。69 个通过组合均仍待最低 20 条扩验，
-  不能把每项 2 条当作批量完成；第四、五阶段共 16 项尚未新增准入门禁。
+- RoboTwin 100 个 clean/randomized 组合截至 2026-10-25 已扫描 79 个、76 个通过
+  每项 2 条小批，剩余 21 个尚未扫描；`dump_bin_bigbin.randomized`、
+  `open_microwave.randomized` 与新增 `put_bottles_dustbin.randomized` 为 PARTIAL。
+  前两项保留原有界补验队列；随机投瓶先保留 1／4 条和 240 秒超时记录，后续
+  单独诊断执行异常并冻结新预算，不自动重试。76 个通过组合均仍待最低 20 条扩验，
+  不能把每项 2 条当作批量完成；第四至六阶段共 23 个通过组合尚未新增准入门禁。
   dump_bin_bigbin 两变体、hanging_mug.randomized、lift_pot.randomized、
-  move_pillbottle_pad.clean 与 open_microwave.randomized 扩验需单独冻结预算。
-  累计 140 条接受轨迹／204 候选（含两条 PARTIAL），64 次拒绝按原因拆分为
-  25 次初始物体不稳定、10 次任务失败、19 次运动规划失败、2 次规划关节越限及
-  8 次其余原生执行异常。原始账本中不稳定异常仍记在 native_execution_error 内，
-  本表仅作分类。最新固定 8 项窗口完成后已交还 GPU；下一项为
-  `place_phone_stand.randomized`，须重新取得运行窗口和磁盘预算。
+  move_pillbottle_pad.clean、open_microwave.randomized 及投瓶/柜内放物扩验需单独核预算。
+  累计 155 条接受轨迹／232 候选（含三条 PARTIAL），77 次拒绝按原因拆分为
+  25 次初始物体不稳定、13 次任务失败、24 次运动规划失败、3 次规划关节越限及
+  12 次其余原生执行异常（9 次空目标断言、3 次列表越界）。原始账本中不稳定异常
+  仍记在 native_execution_error 内，本表仅作分类。最新固定 8 项窗口完成后已交还
+  GPU 与 48 GiB 窗口预留；下一项为 `put_object_cabinet.randomized`，外盘新窗口
+  仍须逐项挂载核验、双盘预算和新的 GPU 授权。
 - RoboTwin stack_blocks_two clean 扩增已完成最终身份 20/20 并合入主线；旧批次
   取消前的 14 条完整原始轨迹及报告继续保留，未用于当前门禁。
 - Isaac Sim 原版 Panda/PushCube 及受 Portable 角度驱动单位修正影响的六个
@@ -533,3 +536,24 @@ worker，CPU 通道已释放。独立代理复核全部 66 次执行、132 个�
 只删除该探针。没有迁移历史或改变 runtime／资产位置，也尚未在外盘启动原生批次。
 后续协调器必须逐项核验挂载 UUID，并分别核算本机与外盘预算；继续保留三份独立
 数据，不能把硬链接视为独立字节存储。见[目录与 IO 验证](validation/validation-generation-external-storage-20261025.json)。
+
+
+### 2026-10-25 RoboTwin 第六阶段有界扫描
+
+冻结 `f0e89c0` 的 8 项窗口在 900.39 秒内完成：7 项各 2 条通过，随机投瓶在
+240 秒预算内仅完成 1／4 条，保留 PARTIAL 数据集且不准入。本窗共 15 条完整成功
+轨迹／28 候选，3,609 个观察窗口、54,018 个物理子步、14,496 个相机观察样本。
+13 次拒绝包括任务失败 3、规划失败 5、关节越限 1、空目标断言 1、列表越界 3。
+越界发生的实际堆栈未被旧记录器保存，静态专家存在直接索引空抓取动作列表的路径，
+但不能据此认定三次执行的具体失败行；后续诊断不得改写原失败记录。
+
+15 条独立 CPU 读回通过：NPZ 与元数据摘要、冻结计划/候选绑定、密集驱动有效前缀
+及零填充、T+1、RGB 变化和按保存频率重算的时钟一致。3 条投瓶轨迹可从保存的
+三瓶位姿完整复算原任务 check_success（含 PARTIAL 的 1 条）；4 条鞋和 2 条柜子
+仅核可见几何子项，另 6 条缺功能点、缓存或接触状态，不声称完整谓词复算。
+该审计不是物理重放，也不独立复算 provider 的整套规划/关节/成功准入条件。
+
+当前主线全部 100 个 RoboTwin 配方完整身份及 provider 摘要与冻结计划一致，83 份
+历史文件字节未变。只记录本轮进度，不新增门禁；累计为 79／100 已扫描、76 个
+小批通过、3 个 PARTIAL、21 个未扫描，最低 20 条正式扩验仍为 0。见
+[第六阶段报告](validation/validation-generation-robotwin-scan-phase6-20261025.json)。
