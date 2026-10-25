@@ -1,8 +1,8 @@
 """Current-native source replay for additional LIBERO suites using software EGL.
 
-The original provider remains unchanged so its accepted execution identities stay
-valid. This provider shares its observation/model helpers and freezes its own
-source registry, worker implementation and explicit software rendering binding.
+This provider shares current-state sampling/model helpers with the earlier
+LIBERO providers and freezes its own source registry and software rendering
+binding. Changes to those shared execution helpers require fresh acceptance.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from .native import CandidateStop, EpisodeBuffer, array, generation_loop
 from .source_replay import selected_episode
 from .libero_suite_sources import verify_source
 from .libero_software_renderer import configure as configure_renderer, inspect_current as inspect_renderer
-from .source_replay_libero import observation_frame, relocate_model_assets
+from .source_replay_libero import observation_frame, relocate_model_assets, step_current_frame
 
 
 def generate(spec, output_dir, emit):
@@ -89,14 +89,13 @@ def generate(spec, output_dir, emit):
             for raw in actions:
                 buffer.check()
                 command = array(raw)
-                obs, reward, done, info = env.step(command)
-                success = bool(env.check_success())
+                obs, reward, success, truncated = step_current_frame(env, command)
                 buffer.append({"command__environment_action": command}, observation_frame(env, obs), float(reward),
-                              success, bool(done) and not success,
+                              success, truncated,
                               round((float(env.sim.data.time) - initial_time) * 1e9))
                 if success:
                     break
-                if done:
+                if truncated:
                     raise CandidateStop("native_horizon")
             if not success:
                 raise CandidateStop("source_actions_exhausted_without_native_success")
@@ -109,8 +108,10 @@ def generate(spec, output_dir, emit):
                            "units": ["normalized_requested"] * 7, "mode": "delta OSC pose and gripper; exact source command submitted",
                            "controller_config": current_controller, "native_processing": "robosuite controller clips and scales normalized requested input; gripper uses native controller semantics"}},
                        "state_fields_scope": "privileged flattened MuJoCo state, excluded from policy observations",
-                       "end_condition": "first native task success; complete terminal frame retained"}
-            quality = {"native_success": True, "native_success_definition": "LIBERO env.check_success() / BDDL predicate",
+                       "state_synchronization": "native forward after each control step; forced current camera and proprio sampling; no extra physics step",
+                       "reward_definition": "native reward(command) recomputed on the refreshed current state",
+                       "end_condition": "first current-state native BDDL success after forward; horizon uses native env.done; complete terminal frame retained"}
+            quality = {"native_success": True, "native_success_definition": "LIBERO env.check_success() / BDDL predicate on refreshed current state after native forward",
                        "steps": buffer.steps, "complete_episode": True, "finite": True,
                        "reward_available": True, "initial_state_success": False}
             provenance = {"provider": "libero_suite_source_replay", "rendering": renderer, "source_id": source["source"]["id"],

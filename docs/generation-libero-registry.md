@@ -2,8 +2,9 @@
 
 `config/generation/libero-official-registry.json` 将当前原生 BDDL 的 130 个任务逐一绑定到
 官方 `yifengzhu-hf/LIBERO-datasets` 的固定 revision
-`f13aa24a3da8c43c7225569f28c562979fa0e35a`。其中 6 个已完成验收的来源继续使用
-原 provider、原配方和原身份；其余 124 个使用独立的 `libero_registry_source_replay`。
+`f13aa24a3da8c43c7225569f28c562979fa0e35a`。其中 6 个历史验收来源保留原 provider 和配方；
+其余 124 个使用独立的 `libero_registry_source_replay`。2026-10-25 已确认共有的步后状态缓存
+缺陷，历史 6 项准入已撤销；下述共有修复属于新身份，全部需重新验收。
 登记、下载成功和原生轨迹验收是三个不同状态；缺源、资产异常或缺少当前身份验收证据的配方保持不可用。
 
 124 个新文件合计 **96,997,707,358 字节**。清单冻结官方 URL、完整文件 SHA-256、长度、
@@ -141,3 +142,36 @@ forward 派生的 `qacc_warmstart` 单独记录前后摘要；后续 metadata re
 不开始下一阶段下载，不新增 gate，不合入尚未通过的 registry 单元。预算已纠正为三副本；
 当前其他任务预留合计 86 GiB、磁盘底线 220 GiB，12 项新阶段 47.25 GiB 输出不能承诺。
 原始数据、失败证据和官方源全部保留。恢复时先重新核对可用空间与任务预留。
+
+## 2026-10-25 恢复诊断：已确认缓存错位，修复待完整重验
+
+原生无 renderer 的单例复现已排除重建假阴性。使用原 `demo_8`、seed `1533504965`、模型、
+控制器及原动作，105 个保存状态与原发布数据逐字节相同，104 个返回 eef 也完全一致。第 104
+步原生成功为 True，此时缓存中有碗与盘的 1 对接触；在同一环境仅执行 `sim.forward()` 后，
+时间、qpos、qvel、ctrl 精确不变，但接触变为 0 对，成功变为 False。位置条件始终满足。
+这是步后派生 pose/contact 缓存与保存的当前物理状态错位，并非调整阈值能够解决的问题。
+
+最小共有修复在三种 LIBERO provider 中统一采用一次原生 `step(command)`，随后执行
+`sim.forward()`、原生 metadata 更新、强制重新采样所有相机及 proprio，再读取当前 BDDL
+成功与原生 `reward(command)`。截断读取底层 `env.done`，不再把 LIBERO wrapper 返回的旧
+success 当作 horizon。动作原值与 dtype 保留，没有增加物理步或再次发出控制命令。额外 forward
+会重算 solver warmstart，强制采样会推进 observable 内部采样时钟，因此不声称新旧后续轨迹
+相同：三种 LIBERO provider 的执行身份变化，其他 provider 的依赖字节不变。
+
+修复后单例在 123 个原动作预算内第 **105** 步成功。每帧的 eef 与当前 site 精确一致，另一
+无 renderer、无动作环境逐帧恢复保存态并 forward 后，全部 105 帧 BDDL 与执行环境一致。
+这只是有界诊断，不是 18 项正式验收。旧 6 项及首阶段新 12 项仍须按新身份各 2→20，且每个
+数据集同时通过原动作读回与保存态 BDDL 审计；不得复用原 240 条的成功证据。
+
+精简证据索引（均在主目录，原始数据未改写）：
+
+| 证据 | 路径（`.local-data/validation/` 下） | SHA-256 |
+|---|---|---|
+| 原单例因果复现 | `libero-registry-20261025-diagnosis/replay-demo8-v1.json` | `4d1db4ba6d964b7ca8a444c522f7847ada6b64efca5ec77b677ac6c2c9d8bb9c` |
+| 独立 10 种恢复变体 | `libero-capture-independent-20261025/inspect-restore-variants-v1.json` | `94d418035283c251a6d35095cedf2b7f9b8c129564279687c1c2af50af71fe55` |
+| 独立逐字节交叉核对 | `libero-capture-independent-20261025/causal-crosscheck-v1.json` | `a858b998fa1afe02f5105eda1cc865092d85f9f5f9f2a764ba31d06bb16c0998` |
+| 新 helper 单例及逐帧保存态复算 | `libero-registry-20261025-diagnosis/replay-demo8-fixed-v1.json` | `a64b04bd3ab283b439dafefa59122f98f832b8dbd6f1be68fc2a7777fddec6fc` |
+
+保存态审计器现在按固定源唯一归属选择三种 provider，并核验各自当前代码、运行环境及来源；
+不会将新 registry 的身份套用到旧两项或四 suite。修复、审计器及三副本预算保存在独占 WIP
+分支；尚未完成全部新身份重验，不新增 gate、不合入 registry 单元。

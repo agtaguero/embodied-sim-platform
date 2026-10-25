@@ -12,6 +12,31 @@ from .native import CandidateStop, EpisodeBuffer, array, generation_loop
 from .source_replay import selected_episode, verify_source
 
 
+def step_current_frame(env, command):
+    """Execute once, then sample the resulting physical state consistently.
+
+    Pinned robosuite finishes mj_step with derived poses/contact caches from
+    before its final integration. Its returned observations, reward and LIBERO
+    done (which is overwritten with success) can therefore refer to an older
+    state. Forward does not integrate or issue another controller command, but
+    it does refresh solver caches. Forced sampling advances observable clocks;
+    both effects are part of the new execution identity and can affect later
+    frames, so trajectories must be validated again under this implementation.
+    """
+    env.step(command)
+    current_time = float(env.sim.data.time)
+    env.sim.forward()
+    env._post_process()
+    obs = env.env._get_observations(force_update=True)
+    success = bool(env.check_success())
+    reward = float(env.env.reward(command))
+    # The wrapper's returned done is stale task success, not the horizon flag.
+    truncated = bool(env.env.done) and not success
+    if float(env.sim.data.time) != current_time:
+        raise ValueError("LIBERO observation refresh advanced simulation time")
+    return obs, reward, success, truncated
+
+
 def observation_frame(env, obs):
     frame = {}
     for camera in ("agentview", "robot0_eye_in_hand"):
@@ -134,14 +159,13 @@ def generate(spec, output_dir, emit):
             for raw in actions:
                 buffer.check()
                 command = array(raw)
-                obs, reward, done, info = env.step(command)
-                success = bool(env.check_success())
+                obs, reward, success, truncated = step_current_frame(env, command)
                 buffer.append({"command__environment_action": command}, observation_frame(env, obs), float(reward),
-                              success, bool(done) and not success,
+                              success, truncated,
                               round((float(env.sim.data.time) - initial_time) * 1e9))
                 if success:
                     break
-                if done:
+                if truncated:
                     raise CandidateStop("native_horizon")
             if not success:
                 raise CandidateStop("source_actions_exhausted_without_native_success")
@@ -154,8 +178,10 @@ def generate(spec, output_dir, emit):
                            "units": ["normalized_requested"] * 7, "mode": "delta OSC pose and gripper; exact source command submitted",
                            "controller_config": current_controller, "native_processing": "robosuite controller clips and scales normalized requested input; gripper uses native controller semantics"}},
                        "state_fields_scope": "privileged flattened MuJoCo state, excluded from policy observations",
-                       "end_condition": "first native task success; complete terminal frame retained"}
-            quality = {"native_success": True, "native_success_definition": "LIBERO env.check_success() / BDDL predicate",
+                       "state_synchronization": "native forward after each control step; forced current camera and proprio sampling; no extra physics step",
+                       "reward_definition": "native reward(command) recomputed on the refreshed current state",
+                       "end_condition": "first current-state native BDDL success after forward; horizon uses native env.done; complete terminal frame retained"}
+            quality = {"native_success": True, "native_success_definition": "LIBERO env.check_success() / BDDL predicate on refreshed current state after native forward",
                        "steps": buffer.steps, "complete_episode": True, "finite": True,
                        "reward_available": True, "initial_state_success": False}
             provenance = {"provider": "libero_source_replay", "source_id": source["source"]["id"],

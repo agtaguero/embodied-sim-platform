@@ -147,3 +147,39 @@ def test_raw_source_initial_state_is_forwarded_without_input_normalisation_and_m
     sim.forward=lambda:restored[0].fill(0.)
     with pytest.raises(ValueError,match='exactly reproduce recorded'):
         module.verify_original_initial_state(env,original,recorded)
+
+
+@pytest.mark.parametrize('owner', ['libero_source_replay', 'libero_suite_source_replay', module.PROVIDER])
+def test_auditor_binds_old_two_suite_four_and_registry_to_their_own_fresh_reader(monkeypatch, owner):
+    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources
+    readers = {'libero_source_replay': source_replay, 'libero_suite_source_replay': libero_suite_sources,
+               module.PROVIDER: libero_registry_sources}
+    calls = []
+    for provider, reader in readers.items():
+        monkeypatch.setattr(reader, 'definitions', lambda p=provider: [
+            {'id': p+'-source', 'benchmark_id': 'libero'}])
+        def identity(source_id, runtime_root, *, fresh, p=provider):
+            calls.append((p, source_id, runtime_root, fresh))
+            return {'source': {'id': source_id}}
+        monkeypatch.setattr(reader, 'source_identity', identity)
+    provider, fixed = module.source_binding(owner+'-source', '/fixed')
+    assert provider == owner and fixed['source']['id'] == owner+'-source'
+    assert calls == [(owner, owner+'-source', '/fixed', True)]
+
+
+@pytest.mark.parametrize('reason', ['unknown', 'other_benchmark', 'duplicate'])
+def test_auditor_rejects_ambiguous_or_non_libero_source_before_reading(monkeypatch, reason):
+    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources
+    for index, reader in enumerate((source_replay, libero_suite_sources, libero_registry_sources)):
+        entries = []
+        if reason != 'unknown' and (index == 0 or reason == 'duplicate'):
+            entries = [{'id': 'source', 'benchmark_id': 'maniskill' if reason == 'other_benchmark' else 'libero'}]
+        monkeypatch.setattr(reader, 'definitions', lambda e=entries: e)
+        monkeypatch.setattr(reader, 'source_identity', lambda *a, **kw: pytest.fail('Unsafe source must not be read'))
+    with pytest.raises(ValueError, match='exactly one provider'):
+        module.source_binding('source', '/fixed')
+
+
+def test_auditor_cannot_accept_an_unrelated_provider():
+    with pytest.raises(ValueError, match='only supports'):
+        module.check_execution({}, 'maniskill_source_replay')

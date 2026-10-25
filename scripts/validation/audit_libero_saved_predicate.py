@@ -133,9 +133,11 @@ def assert_no_renderer(env):
         raise ValueError('Saved predicate audit must not create any renderer or camera observation')
 
 
-def check_execution(execution):
+def check_execution(execution, provider=PROVIDER):
     from local_platform.generation.provider_registry import code_identity
-    if execution['code_sha256'] != code_identity(PROVIDER):
+    if provider not in ('libero_source_replay', 'libero_suite_source_replay', PROVIDER):
+        raise ValueError('Saved predicate audit only supports fixed LIBERO replay providers')
+    if execution['code_sha256'] != code_identity(provider):
         raise ValueError('Current provider differs from saved execution')
     if (Path(sys.executable).absolute() != Path(execution['python']).absolute()
             or platform.python_version() != execution['python_version']
@@ -143,10 +145,24 @@ def check_execution(execution):
         raise ValueError('Audit interpreter or packages differ from frozen execution')
 
 
+def source_binding(source_id, runtime_root):
+    """Select only the provider that owns this fixed official LIBERO source."""
+    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources
+    readers = [('libero_source_replay', source_replay),
+               ('libero_suite_source_replay', libero_suite_sources),
+               (PROVIDER, libero_registry_sources)]
+    matches = [(provider, module) for provider, module in readers
+               if any(source['id'] == source_id and source['benchmark_id'] == 'libero'
+                      for source in module.definitions())]
+    if len(matches) != 1:
+        raise ValueError('Official LIBERO source must have exactly one provider owner')
+    provider, module = matches[0]
+    return provider, module.source_identity(source_id, runtime_root, fresh=True)
+
+
 def audit(directory, runtime_directory, *, max_episodes=32, max_wall_seconds=900):
     import numpy as np
     from local_platform.generation.dataset import iter_episodes, read_manifest
-    from local_platform.generation.libero_registry_sources import source_identity
     from local_platform.runners.libero import source_identity as native_identity, _configure_source, resolve_task, native_task, task_files
     from local_platform.generation.source_replay_libero import relocate_model_assets
     if type(max_episodes) is not int or not 0 < max_episodes <= 32 or not 0 < max_wall_seconds <= 900:
@@ -156,9 +172,9 @@ def audit(directory, runtime_directory, *, max_episodes=32, max_wall_seconds=900
     if manifest['status'] != 'READY' or manifest.get('native_success_verified') is not True:
         raise ValueError('Audit requires a READY current-native-success dataset')
     execution = manifest['execution']
-    check_execution(execution)
     fixed = execution['official_source']
-    source = source_identity(fixed['source']['id'], execution['runtime_root'], fresh=True)
+    provider, source = source_binding(fixed['source']['id'], execution['runtime_root'])
+    check_execution(execution, provider)
     if source != fixed:
         raise ValueError('Official source differs from frozen execution')
     native = native_identity(execution['source_path'])
@@ -191,7 +207,7 @@ def audit(directory, runtime_directory, *, max_episodes=32, max_wall_seconds=900
                 raise TimeoutError('Saved predicate audit exhausted wall-time budget')
             provenance = metadata['provenance']; key = provenance['source_episode']
             if (key not in selected or key in seen or metadata['task_id'] != task['id']
-                    or provenance['provider'] != PROVIDER or provenance['source_id'] != source['source']['id']
+                    or provenance['provider'] != provider or provenance['source_id'] != source['source']['id']
                     or provenance['source_sha256'] != source['source']['sha256']
                     or provenance['bddl_sha256'] != task['bddl_sha256']
                     or provenance['recipe_id'] != manifest['recipe_id']
@@ -246,7 +262,7 @@ def audit(directory, runtime_directory, *, max_episodes=32, max_wall_seconds=900
     return dict(schema_version='libero-saved-predicate-audit.v1', status='passed' if complete else 'partial',
                 task_id=task['id'], dataset_sha256=manifest['sha256'], source_manifest_sha256=source['manifest_sha256'],
                 source_sha256=source['source']['sha256'], bddl_sha256=task['bddl_sha256'],
-                provider_sha256=execution['code_sha256'], native_source_identity=native,
+                provider=provider, provider_sha256=execution['code_sha256'], native_source_identity=native,
                 interpreter=execution['python'], python_version=execution['python_version'], installed_versions=execution['versions'],
                 episodes=rows, all_published_episodes_checked=complete, cuda_device_count=0, renderer_created=False,
                 seconds=time.monotonic()-started,
