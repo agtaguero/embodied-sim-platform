@@ -1,0 +1,150 @@
+{
+  "schema_version": "generation-capability-invalidation.v1",
+  "date": "2026-10-25",
+  "status": "admission_withheld",
+  "reason": "Native LIBERO step returned derived poses/contact predicates before the final MuJoCo integration state was refreshed. Exact action replay reproduced a terminal success True that becomes False after forward at unchanged time/qpos/qvel/ctrl. Withhold admission until same-frame observation/predicate refresh and fresh native verification.",
+  "affected_recipes": [
+    "libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1",
+    "libero.libero_spatial.pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.source_replay.v1",
+    "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+    "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+    "libero.libero_goal.turn_on_the_stove.source_replay.v1",
+    "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1"
+  ],
+  "old_gate_entries": {
+    "libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1573,
+      "dataset_sha256": "a72982095addb85cc6c2244038ffafddddba145e4ea9d19617fef7a8ea684df2",
+      "generation_id": "gen-4cd654325ce24d73a7fe",
+      "identity_sha256": "49186ef7a5419f4cbe3d651c8f5c33660af0e17f54d9210888a14d9b69f7c479",
+      "plan_sha256": "6ee001f1fe54b8dcb99e6093c4ed1ab48a947bf0ed80ca492d91ebafe1c9cc8b",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-libero-between20-20261024-v1/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
+    },
+    "libero.libero_spatial.pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1697,
+      "dataset_sha256": "7cb41a30ad3b735b57d00dff184495bdd366b6245d79d91df4373698db501255",
+      "generation_id": "gen-7a03ed6391864f03be0c",
+      "identity_sha256": "09eb34f3943802f917ea44dcc7ce5604dbe180612bbaf30f40c283fef11f72e0",
+      "plan_sha256": "81664c5b8c50f68ae52ba7bcc2882076af1d54a4316d99a005b3b9f9efb484c8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-libero-cookie20-20261024-v1/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b"
+    },
+    "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 3546,
+      "dataset_sha256": "b40007631554aa6c30006d7fc01d4b74c10e23ce791b35fdc1492e73520fcca5",
+      "generation_id": "gen-2855019d746d42d2b704",
+      "identity_sha256": "a39fbeeade7945694005ca95c2ff3e3a3247051a6d8c67db6fb36fd552cd95b5",
+      "plan_sha256": "4a2ef36a7add7c5a7f4ca0ecd0af09aaef2db43fadaaf2929259cba8f32246c3",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/10-book-caddy-20/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
+    },
+    "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1262,
+      "dataset_sha256": "ce4a9ad429ebcaef89f5e44c7e4f8635cc1fa5a6d40ac3249972376580e85ffa",
+      "generation_id": "gen-3ebdcb40fec74ef99052",
+      "identity_sha256": "ff235d9fcd491ed43378c071681c1b67c299c9bdd0a26e01feba3e2b21ebe4a0",
+      "plan_sha256": "9e45fbfeb7093ae1a09062b5f25ea4141267cebe406ce073531e0500abc4d77b",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/90-close-top-drawer-20/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
+    },
+    "libero.libero_goal.turn_on_the_stove.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 1570,
+      "dataset_sha256": "da81ca10b9d789c36fb6736054e10d20953d0cc21183b897b2034700fcc6b82a",
+      "generation_id": "gen-2e07546262ca4c47901e",
+      "identity_sha256": "a287f664c0bcd9d0c9b7c9d6963d345580c2e7ccaf5b9064568c6ff8cc93a957",
+      "plan_sha256": "6d7dad13084dd41d7d96e8f0198258263f10f65f5b647533dead9a902e3cc4de",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/goal-stove-20/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
+    },
+    "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 2504,
+      "dataset_sha256": "b9f7f3959b5255533c4eab3f57dd0098cbcb5c141a69cde927001ead94728e88",
+      "generation_id": "gen-0ef31fcf273c44228ede",
+      "identity_sha256": "b47328bbad53c5a5ec4fb06b4ec8e83d383cc23f29711efd5a1081ace7ab253c",
+      "plan_sha256": "25b399fd07a667ea1d3253986d315584a6060d285912e032bee90a1dcfadfaf0",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/object-salad-dressing-20/validation.json",
+      "status": "passed",
+      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b"
+    }
+  },
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-20261025-diagnosis/inspect-demo8-v1.json",
+      "sha256": "54eb8a089b5c0baff7083f866d632d5e09d2e409a8f18d09277a37c02b64d706"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-20261025-diagnosis/replay-demo8-v1.json",
+      "sha256": "4d1db4ba6d964b7ca8a444c522f7847ada6b64efca5ec77b677ac6c2c9d8bb9c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-20261025-diagnosis/replay_demo8_v1.py",
+      "sha256": "9a5bd54afe5fac8ad517d68c6e393b7c1b10dc1c91cfe8aede0e6d4f1984c943"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-capture-independent-20261025/inspect-restore-variants-v1.json",
+      "sha256": "94d418035283c251a6d35095cedf2b7f9b8c129564279687c1c2af50af71fe55"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-capture-independent-20261025/causal-crosscheck-v1.json",
+      "sha256": "a858b998fa1afe02f5105eda1cc865092d85f9f5f9f2a764ba31d06bb16c0998"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-20261025-diagnosis/admission-catalog-v1.json",
+      "sha256": "d08d9a6b227711760de725084a98ca5811906b2149fcc7e82a8952dd955d00eb"
+    }
+  ],
+  "causal_reproduction": {
+    "source_id": "libero-official-spatial-005",
+    "source_episode": "demo_8",
+    "original_actions": 104,
+    "all_105_saved_states_bitwise_reproduced": true,
+    "all_104_returned_eef_positions_bitwise_reproduced": true,
+    "first_success_frame": 104,
+    "single_terminal_forward_changes_success_from": true,
+    "single_terminal_forward_changes_success_to": false,
+    "time_qpos_qvel_ctrl_unchanged": true,
+    "solver_cache_qacc_warmstart_max_abs_change": 2376.9124514643804,
+    "physics_actions_during_forward": 0,
+    "renderer_created": false,
+    "cuda_device_count": 0
+  },
+  "scope": "Counterexample was produced by the new registry provider. Both existing LIBERO replay providers share the same step/check/save ordering, so all six current admissions are withheld pending repair; this does not assert every old episode individually fails. The twelve new registry tasks remain unadmitted.",
+  "old_reports_and_datasets_preserved": true,
+  "provider_code_unchanged": true,
+  "unchanged_other_gate_entries": 89,
+  "expected_catalog": {
+    "registered": 141,
+    "available": 85
+  },
+  "repair_worktree": "/tmp/sim-platform-generation-libero-registry",
+  "validation": {
+    "status": "passed",
+    "full_pytest": {
+      "passed": 1177,
+      "skipped": 0,
+      "seconds": 84.04,
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-20261025-diagnosis/admission-full-v1.log"
+    },
+    "catalog": {
+      "registered": 141,
+      "available": 85,
+      "other_135_complete_recipe_objects_unchanged": true,
+      "all_six_recipe_and_execution_identities_unchanged": true,
+      "capture_catalog_unchanged": true
+    },
+    "independent_review": "105 states and104 original commands exact byte readback; ten no-step restore variants all reproduce the fresh false predicate, excluding reset/cache/ctrl/reference reconstruction artefacts; only qacc_warmstart changes on forward among inspected extra physical fields"
+  },
+  "preparation_note": "The initial report-builder assertion incorrectly required solver warmstart cache unchanged and stopped after writing the intended six gate entries. It was corrected to bind the recorded cache change explicitly while preserving exact time/qpos/qvel/ctrl. No native data or predicate changed."
+}
