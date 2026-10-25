@@ -163,13 +163,11 @@
   },
   "history": "Old portable-formal2-v1 and failed same-frame audits are unchanged historical evidence and are not used for this gate. New small2 and formal20 are complete independent batches; no historical episodes were combined.",
   "limitations": [
-    "No simulator, MuJoCo import, renderer, GPU, runtime catalog or Git command executed by this review.",
-    "Numerical readback and NumPy FK are recomputed here. Actual-clock and full-dynamics replay conclusions are authenticated from the existing frozen direct-MuJoCo audit outputs, not independently rerun in this review.",
-    "Stored sim_time_ns is a synthetic 50 ms schedule; capture actual time is protected by frozen engine step/render guards and the existing audit separately checked replay MjData.time. It is not an independently sampled onsite time series.",
-    "Existing raw MuJoCo replay shares reviewed model XML and reset IK. This independent NumPy FK uses transcribed original joint frames; it does not establish the correctness of those physical approximations.",
-    "HTTP trace and exact saved float64 drive values bind transport/state/storage, with native replay agreement. No independent external hardware command logger exists.",
-    "RGB arrays are decoded and checked for variation, not independently rendered. Augmentation readiness is a frozen plan check only.",
-    "Portable success is checked at operator finish; earlier success is permitted and recorded. Final terminated denotes operator completion."
+    "Automated EXTERNAL_DEVICE_INPUT acceptance only; no human operator, physical keyboard/gamepad, VR or real robot acceptance.",
+    "The direct MuJoCo dynamics audit shares reviewed model XML and reset IK, while the separate peer audit transcribes the kinematic chain in NumPy.",
+    "Stored sim_time_ns is a synthetic 50 ms schedule. Frozen runtime guards protect capture physical time, and direct MuJoCo replay checks MjData.time; no independent onsite clock series is sampled.",
+    "RGB is decoded and checked, not independently rerendered. Device provenance matches default EGL/NVIDIA, but device model is not separately bound in capture execution identity.",
+    "Source augmentation READY plans were validated; no augmentation was executed in this capture unit."
   ],
   "commands": {
     "working_directory": "/tmp/sim-platform-generation-portable-capture-refresh",
@@ -235,5 +233,17 @@
       "formal": 2460
     },
     "timeout_signal": "INT, then kill-after 40 seconds"
+  },
+  "peer_audit_limitations": {
+    "scope": "Only the independent NumPy peer review; the complete validation unit did execute 22 native EGL/NVIDIA captures and direct CPU MuJoCo dynamics replay.",
+    "items": [
+      "No simulator, MuJoCo import, renderer, GPU, runtime catalog or Git command executed by this review.",
+      "Numerical readback and NumPy FK are recomputed here. Actual-clock and full-dynamics replay conclusions are authenticated from the existing frozen direct-MuJoCo audit outputs, not independently rerun in this review.",
+      "Stored sim_time_ns is a synthetic 50 ms schedule; capture actual time is protected by frozen engine step/render guards and the existing audit separately checked replay MjData.time. It is not an independently sampled onsite time series.",
+      "Existing raw MuJoCo replay shares reviewed model XML and reset IK. This independent NumPy FK uses transcribed original joint frames; it does not establish the correctness of those physical approximations.",
+      "HTTP trace and exact saved float64 drive values bind transport/state/storage, with native replay agreement. No independent external hardware command logger exists.",
+      "RGB arrays are decoded and checked for variation, not independently rendered. Augmentation readiness is a frozen plan check only.",
+      "Portable success is checked at operator finish; earlier success is permitted and recorded. Final terminated denotes operator completion."
+    ]
   }
 }
