@@ -604,3 +604,9 @@ PARTIAL 3，正式 20 条验证仍待执行。RoboCasa 的原冻结批次已完�
 外盘隔离器作为前置条件。统一启动门槛为 322 GiB（含 220 GiB 空闲下限、
 RoboCasa 45.25、RoboTwin 48、LIBERO 7、Simpler 0.75 和共享元数据 1 GiB）。
 启动仍需复核各自冻结计划、进程与 CPU/GPU 使用；原始旧草案和失败记录不回写。
+
+10:25 UTC 接续快照：RoboCasa 已完成 10／12 来源，第 11 项 OpenDrawer 正式批运行；
+RoboTwin W7 于 10:22:40 UTC 启动固定 8 项小批窗口；LIBERO wave3 于
+10:24 UTC 启动三个新源的单 CPU 串行验收。均保留独立监督器、STOP、冻结计划和
+预算，详见[接续检查点](validation/validation-generation-resume-20261025.json)。
+这些在途批次不计入已准入结果，运行时不得重复启动或改写其冻结树。
