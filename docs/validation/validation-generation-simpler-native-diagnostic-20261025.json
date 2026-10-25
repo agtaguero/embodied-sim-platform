@@ -146,5 +146,168 @@
       "sha256": "f7d9827907a708c41f33e538e294e2b04a669f3dd05f2b45001e3c6f21dea149"
     }
   ],
-  "boundary": "CPU tests/build passed for frozen expert, but native target failed: 0 accepted of 8 candidates. Diagnostic episodes are not datasets and are not pooled into acceptance."
+  "boundary": "CPU tests/build passed for frozen expert, but native target failed: 0 accepted of 8 candidates. Diagnostic episodes are not datasets and are not pooled into acceptance.",
+  "bounded_followup": {
+    "status": "diagnostic_only_no_native_acceptance",
+    "production_code_changed": false,
+    "admitted": false,
+    "kinematic_scan": {
+      "native_default_ik_eps": 0.0001,
+      "screen_fk_tolerance": 0.000101,
+      "static_urdf_vs_saved_dynamic_initial_fk_error_m": 8.315128070535138e-06,
+      "full_lift_and_approach_legal_static_candidates_world_rotvec": [
+        [
+          -0.9,
+          0.0,
+          0.0
+        ],
+        [
+          -0.6,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.9,
+          0.0
+        ]
+      ],
+      "boundary": "Static Pinocchio feasibility does not establish collision clearance, trajectory tracking, dynamic same-frame alignment or task success."
+    },
+    "native_diagnostics": [
+      {
+        "version": 10,
+        "native_actions": 56,
+        "native_success": false,
+        "phases": [
+          "lift",
+          "approach_above"
+        ],
+        "stopped_before_action": {
+          "step": 57,
+          "phase": "approach_above",
+          "ik": true,
+          "qpos": [
+            0.1899364728258985,
+            -0.09973414213070046,
+            0.8599415791365775,
+            0.9376511799190715,
+            -0.3527784038444839,
+            1.7954331759291122,
+            -0.4317261864331985,
+            0.11797358840703964,
+            0.7863796353340149
+          ]
+        },
+        "scope": "One bounded local-policy diagnostic; world-Y orientation offset0.3rad selected from CPU joint-limit/FK scan; native controller/physics/predicate unchanged, at most80 native actions; stop before any predicted IK target violates a native joint limit; no accepted dataset or admission",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/orientation-diagnostic-v10.json",
+          "sha256": "b25927f76aa51c96ed9c0c5807ac787ec32108114229c8eebd96fbf61e957f49"
+        },
+        "script": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/diagnose-simpler-orientation-20261025-v10.py",
+          "sha256": "b536b95c488ba9ae5e3d87f257458a4b02b9a12f5cdd25763ecd4f8b2ce29af2"
+        }
+      },
+      {
+        "version": 11,
+        "native_actions": 71,
+        "native_success": false,
+        "phases": [
+          "lift",
+          "approach_above"
+        ],
+        "stopped_before_action": {
+          "step": 72,
+          "phase": "approach_above",
+          "ik": true,
+          "qpos": [
+            0.37530607846444025,
+            -0.013022210023026589,
+            1.2913657072207279,
+            1.0241605539765206,
+            -0.9239537629701374,
+            1.8070141643442108,
+            -0.06708767495335964,
+            1.0218654870986938,
+            0.9882662296295166
+          ]
+        },
+        "scope": "One bounded local-policy diagnostic; world-Y orientation offset0.6rad and bounded translation0.05m selected from CPU joint-limit/FK scan; native controller/physics/predicate unchanged, at most80 native actions; stop before any predicted IK target violates a native joint limit; no accepted dataset or admission",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/orientation-diagnostic-v11.json",
+          "sha256": "1362c6965945526c46bce58c47b24a01d65189dedec6e1c0ee40b5ce4813b563"
+        },
+        "script": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/diagnose-simpler-orientation-20261025-v11.py",
+          "sha256": "c8cd449dad5e81481fd4b746c0ae425dd47799a4aa720b15aff6eec30cfc1236"
+        }
+      },
+      {
+        "version": 12,
+        "native_actions": 58,
+        "native_success": false,
+        "phases": [
+          "lift",
+          "approach_above"
+        ],
+        "stopped_before_action": {
+          "step": 59,
+          "phase": "approach_above",
+          "ik": true,
+          "qpos": [
+            0.3011436475244404,
+            0.108898962928834,
+            1.5859575172490605,
+            1.2014095568488452,
+            -1.0720324679233022,
+            1.8256529517147078,
+            0.1764815438975273,
+            1.049484372138977,
+            1.0594291687011719
+          ]
+        },
+        "scope": "One bounded local-policy diagnostic; world-Y orientation offset0.6rad and bounded translation0.075m and approach clearance0.05m (above0.04m coarse hand radius) selected from CPU joint-limit/FK scan; native controller/physics/predicate unchanged, at most80 native actions; stop before any predicted IK target violates a native joint limit; no accepted dataset or admission",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/orientation-diagnostic-v12.json",
+          "sha256": "6a07d2743c4fd7902eb7af8ce6613b458583f25171fa9ba77731f63af38c6da0"
+        },
+        "script": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/diagnose-simpler-orientation-20261025-v12.py",
+          "sha256": "fe9da9245fa6fd01c766a191fa81bc078809cc1e9c1d11a18eda2d8e2ff913b7"
+        }
+      }
+    ],
+    "asset_cache_incident": {
+      "reason": "Isolated diagnostic URDF loader used default single-collision cooking and generated21 new .convex.stl caches inside the asset directory; frozen identity correctly rejected v9 before environment creation. No existing source/asset was modified. All21 caches preserved outside the closure; v10/v11/v12 passed the original asset check. v13 uses the original native load_multiple_collisions_from_file=True setting.",
+      "evidence": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/kinematic-created-collision-cache/preservation.json",
+        "sha256": "ed01c23e0a94a630b5505e637da4a86b07e7bedd7f5da3afa90f6bea888442cc"
+      }
+    },
+    "failed_tool_attempts": {
+      "v4_v5": "Static URDF vs saved dynamic TCP exceeded initial1e-6m screening bound; no native task actions. v6 records the diagnostic residual with1e-4m bound, not an acceptance tolerance.",
+      "v6": "JSON serialization failed on NumPy float32 after CPU-only solve; corrected v7.",
+      "v7": "The1e-5 rotation screen was tighter than pinned native solver eps1e-4; v8 uses documented eps plus float roundoff. All are diagnostics, no gate changed.",
+      "v9": "Asset guard detected new collision caches before native environment construction."
+    },
+    "evidence": [
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/kinematics-diagnostic-v7.json",
+        "sha256": "9733a1b6ff0a6149af98f3427574035d03f227d36be625da67235a30ae2bd528"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/kinematics-diagnostic-v8.json",
+        "sha256": "11af40a4220b6e483845a02307bd254ce3f2e4bf9b15b79c19b2f84b6da66d8b"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/kinematics-diagnostic-v13.json",
+        "sha256": "bbce1428481379c29cb14e038f4d7bdd40ca3e2f9baf4ce0bdd372bf8b791e41"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/asset-readback-after-kinematics-v1.json",
+        "sha256": "173d49f91a99e61b4d53f23e11c7c1a9ad3d28e6684e2921c76e2834bcee0e90"
+      }
+    ]
+  }
 }
