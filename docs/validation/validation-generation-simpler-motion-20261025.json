@@ -1,7 +1,7 @@
 {
   "schema_version": "simpler-motion-validation.v1",
-  "snapshot_utc": "2026-10-25T08:45:39.514196+00:00",
-  "status": "small_passed_formal_in_progress_not_admitted",
+  "snapshot_utc": "2026-10-25T08:56:00.810974+00:00",
+  "status": "formal_partial_not_admitted",
   "worktree": "/tmp/sim-platform-generation-simpler-expert",
   "branch": "codex/generation-simpler-expert",
   "frozen_commit": "2c0dabc44f0918d33209f8473f58ec7a8d517ea8",
@@ -13,7 +13,9 @@
     "v22": "Translation bound0.12m reached push at70; allobjects remained fixed because push target stayed fixed and actual closed-hand support8mm differed from assumed40mm.",
     "v23": "Independent collision geometry and OBJ support estimates confirmed hand gap and below-TCP extent.",
     "v24": "ActualTCP feedback0.03m plus0.012m height; source moved25.169mm but native failed at80.",
-    "v25": "Feedback0.06m reached first native success at77, source56.514mm, COM distance194.363mm vs206.094mm native near limit; all77 saved predicates independently exact."
+    "v25": "Feedback0.06m reached first native success at77, source56.514mm, COM distance194.363mm vs206.094mm native near limit; all77 saved predicates independently exact.",
+    "v26": "Frozen production scene44:80steps,22descend actions, no push; saved step65/70/75/80 forearm–sourcecan impulses about0.53, final TCPz0.998m vs target0.904m. Last-substep samples only; scene source remained unsuccessful.",
+    "v27": "One world_pitch1.2rad diagnostic onscene44:34completed actions, invalidIK rejected before physics ofaction35. No policy change or accepted data."
   },
   "implementation": [
     "Pitched orientation, two base-forward detour phases, feedback push from measuredTCP, height compensation during both descent and push.",
@@ -35,7 +37,22 @@
       "target": 20,
       "max_candidates": 50,
       "max_seconds": 3600,
-      "status": "running"
+      "status": "partial",
+      "accepted": 14,
+      "candidates": 50,
+      "rejected": 36,
+      "rejections": {
+        "native_episode_ended_without_success": 21,
+        "coarse_hand_path_check": 10,
+        "proposed_source_push_check": 1,
+        "native_arm_ik_target_outside_limits": 4
+      },
+      "commands": 1006,
+      "physical_drive_samples": 172026,
+      "stored_predicate_frames": 1020,
+      "unique_source_families": 14,
+      "partial_readback": "All14saved episodes individually audited; READY-only admission audit not bypassed. Formal target remains unmet.",
+      "small_family_overlap": 2
     }
   },
   "identity": "534edae7b394242e696e9a201fb754f780f74025ba2849aa348e7f54cf887033",
@@ -45,7 +62,8 @@
   "scope_limits": [
     "Diagnostics are not pooled into accepted datasets. Small and formal share seeds/families and must not be counted as independent diversity.",
     "Stored-state CPU audit is not physics replay or full contact verification.",
-    "A single localGooglemove-near policy is not allSimpler tasks or a nativeofficialexpert."
+    "A single localGooglemove-near policy is not allSimpler tasks or a nativeofficialexpert.",
+    "No rejected-episode full states were saved by the formal provider; the21 native-ended failures cannot all be labeled80-step timeouts. Coarse guard rejection is not physical-contact evidence."
   ],
   "references": [
     {
@@ -75,11 +93,36 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-native-v1/small/independent-audit.json",
       "sha256": "a582d7e059f50f4bfc3fe3d122cd1b08af9afffd69440e1c00bf460c45c0aced"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-native-v1/formal20/validation.json",
+      "sha256": "2baf59e1e758872c83d61390f369f3d1540cac5b67c5eacfe0095ae4c3df90ab"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-native-v1/formal20/partial-saved-state-audit-v1.json",
+      "sha256": "256c4716c9795ac4d440099d51655f8c24c227621177c013dab614d0ed90f6a2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-native-v1/small-independent-peer-readback-v1.json",
+      "sha256": "59eaf98b0317c453baebe0dd5dfe2eb058a26a58b050449536fb6b7d789394c4"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-native-v1/result.json",
+      "sha256": "45ca4a5ea797a648142e3ab7b92b1fd8427cbb939c71d4090e7391d60e650d9c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-failure-diagnostic-v26.json",
+      "sha256": "09a99e122d5cdc0df38d80a346db773c372ebf1477e0ec655e8ad5cf657758d2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/pitch-failure-diagnostic-v27.json",
+      "sha256": "50e3b1bf7cfc8d445b6de9986ca5835015454490c100ab1ea20e7e067c4add60"
     }
   ],
   "next": [
-    "Complete boundedformal and independent audit without source changes.",
-    "If passed, rebase idle exclusive branch onto main, review full delta/dependencies and compare selected identities; run full integration checks before ff-only merge.",
-    "If failed, preserve partial data and exact reasons; keep gateclosed and WIP branch."
+    "Keep2c0dabc WIP unmerged and gateclosed; historicalsmall2 and formal14PARTIAL retained without pooling or relabeling.",
+    "Develop whole-arm obstacle-aware approach/hand orientation for tall or robot-facing source objects; existingTCP box does not enclose forearm.",
+    "After any selected execution identity change, repeat freshsmall2 thenformal20 and independent audit; only then integrate main.",
+    "Untried sceneIDs32–41 are not evidence; no automatic budget extension or resampling to claim20."
   ]
 }
