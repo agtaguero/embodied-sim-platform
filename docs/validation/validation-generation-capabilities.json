@@ -1052,10 +1052,12 @@
       "identity_sha256": "cdac828054c9b1d7a955d1358ce38d68c6fa048fe1a2c985ffe7df674c7db5c1",
       "plan_sha256": "9274a64f399eaf00b5ccc570dc2ce580656cb079f61e13d1a25b27eccb4b1ac0",
       "report": "docs/validation/validation-generation-robocasa-source-20261024.json",
-      "status": "passed",
+      "status": "invalidated",
       "worker_code_sha256": "cc9c9b3b805260b27f229d691ae8cdf845c36de4396d18355c28846ab4907383",
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-source/native-batch20-v2/report.json",
-      "raw_report_sha256": "89a5cfd73421b25aac8cdf81755c88f587d036d43abfe84c34256bcb0b04bc1e"
+      "raw_report_sha256": "89a5cfd73421b25aac8cdf81755c88f587d036d43abfe84c34256bcb0b04bc1e",
+      "invalidated_reason": "Native RoboCasa step returns cached proprioception from before the final integrated state; two saved terminal states disagree with fresh native sensors (joint position up to 0.003529514333 rad, EEF position up to 0.001219643082 m). Both replay providers share this ordering. Withhold admission until observations, reward and predicates are refreshed together and newly validated.",
+      "invalidated_evidence": "docs/validation/validation-generation-robocasa-state-admission-20261025.json"
     },
     "robotwin.stack_blocks_two.clean.isaacsim.port_replay.v1": {
       "accepted_episodes": 20,
@@ -1100,8 +1102,10 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceCabinetToCounter/validation.json",
       "raw_report_sha256": "23066a94469470f5478582ccf74ef8f3bac2aa9c7bd4b175977be39091f263ca",
       "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
+      "status": "invalidated",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9",
+      "invalidated_reason": "Native RoboCasa step returns cached proprioception from before the final integrated state; two saved terminal states disagree with fresh native sensors (joint position up to 0.003529514333 rad, EEF position up to 0.001219643082 m). Both replay providers share this ordering. Withhold admission until observations, reward and predicates are refreshed together and newly validated.",
+      "invalidated_evidence": "docs/validation/validation-generation-robocasa-state-admission-20261025.json"
     },
     "robocasa.PickPlaceCounterToStove.source_replay.registry.v1": {
       "accepted_episodes": 20,
@@ -1113,8 +1117,10 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceCounterToStove/validation.json",
       "raw_report_sha256": "5f8b8ae6848b150321e1dfcb9927fe0be4079756ef554205ffab7cbc553ed3e3",
       "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
+      "status": "invalidated",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9",
+      "invalidated_reason": "Native RoboCasa step returns cached proprioception from before the final integrated state; two saved terminal states disagree with fresh native sensors (joint position up to 0.003529514333 rad, EEF position up to 0.001219643082 m). Both replay providers share this ordering. Withhold admission until observations, reward and predicates are refreshed together and newly validated.",
+      "invalidated_evidence": "docs/validation/validation-generation-robocasa-state-admission-20261025.json"
     },
     "robocasa.PickPlaceStoveToCounter.source_replay.registry.v1": {
       "accepted_episodes": 20,
@@ -1126,8 +1132,10 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceStoveToCounter/validation.json",
       "raw_report_sha256": "e0805af74106e6c70f5452c56ea894ac601be330759abf4f883756258aeb8547",
       "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
-      "status": "passed",
-      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
+      "status": "invalidated",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9",
+      "invalidated_reason": "Native RoboCasa step returns cached proprioception from before the final integrated state; two saved terminal states disagree with fresh native sensors (joint position up to 0.003529514333 rad, EEF position up to 0.001219643082 m). Both replay providers share this ordering. Withhold admission until observations, reward and predicates are refreshed together and newly validated.",
+      "invalidated_evidence": "docs/validation/validation-generation-robocasa-state-admission-20261025.json"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

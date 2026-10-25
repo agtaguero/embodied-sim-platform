@@ -1,0 +1,182 @@
+{
+  "schema_version": "generation-capability-invalidation.v1",
+  "date": "2026-10-25",
+  "status": "admission_withheld",
+  "reason": "Native RoboCasa step returns cached proprioception from before the final integrated state; two saved terminal states disagree with fresh native sensors (joint position up to 0.003529514333 rad, EEF position up to 0.001219643082 m). Both replay providers share this ordering. Withhold admission until observations, reward and predicates are refreshed together and newly validated.",
+  "affected_recipes": [
+    "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1",
+    "robocasa.PickPlaceCounterToSink.source_replay.v1",
+    "robocasa.PickPlaceCounterToStove.source_replay.registry.v1",
+    "robocasa.PickPlaceStoveToCounter.source_replay.registry.v1"
+  ],
+  "old_gate_entries": {
+    "robocasa.PickPlaceCounterToSink.source_replay.v1": {
+      "accepted_episodes": 20,
+      "commands": 4142,
+      "dataset_sha256": "8023ea62e750ada50f4c958c53a68b470bd4f5f04c76d6d5aea1847a7783a8cc",
+      "generation_id": "gen-615a2e5d65ad4e7da20e",
+      "identity_sha256": "cdac828054c9b1d7a955d1358ce38d68c6fa048fe1a2c985ffe7df674c7db5c1",
+      "plan_sha256": "9274a64f399eaf00b5ccc570dc2ce580656cb079f61e13d1a25b27eccb4b1ac0",
+      "report": "docs/validation/validation-generation-robocasa-source-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "cc9c9b3b805260b27f229d691ae8cdf845c36de4396d18355c28846ab4907383",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-source/native-batch20-v2/report.json",
+      "raw_report_sha256": "89a5cfd73421b25aac8cdf81755c88f587d036d43abfe84c34256bcb0b04bc1e"
+    },
+    "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1": {
+      "accepted_episodes": 20,
+      "commands": 3814,
+      "dataset_sha256": "42965615f49bcfe83de363ec6a2f511216a341f7806d1dab078f8399aa6798c8",
+      "generation_id": "gen-53b2dd83bcc34923bc36",
+      "identity_sha256": "03b1e460c107e54555b639ab2e4ae5bd2bff0fbf581a7ae793aa6b9d7a4a1bf9",
+      "plan_sha256": "6ade8aed24ad5b6b73c0d52b338daae747737d451c6fb2384c7865e7e8fbdcab",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceCabinetToCounter/validation.json",
+      "raw_report_sha256": "23066a94469470f5478582ccf74ef8f3bac2aa9c7bd4b175977be39091f263ca",
+      "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
+    },
+    "robocasa.PickPlaceCounterToStove.source_replay.registry.v1": {
+      "accepted_episodes": 20,
+      "commands": 4288,
+      "dataset_sha256": "6c519c8b2e0e3cdeb2ebfa66aafdf4259ea96921c5591ccc2058eac375d1d9e7",
+      "generation_id": "gen-2e8ca373fbc4453db5b7",
+      "identity_sha256": "fd3e60d1bcf1f3bf6701701ed7cfa0d481336ad443b495175c83966087539a08",
+      "plan_sha256": "2c48b19a483c8e93c731552b6f9467ccb094760319f6665e45e67a81147e495b",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceCounterToStove/validation.json",
+      "raw_report_sha256": "5f8b8ae6848b150321e1dfcb9927fe0be4079756ef554205ffab7cbc553ed3e3",
+      "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
+    },
+    "robocasa.PickPlaceStoveToCounter.source_replay.registry.v1": {
+      "accepted_episodes": 20,
+      "commands": 4460,
+      "dataset_sha256": "6256fd448b175042d33273cc541d0b93b2a2a20b3f8d94e7a8cd56d58f6330f8",
+      "generation_id": "gen-982e517c8c874f87a5c8",
+      "identity_sha256": "2f724472d13659fa1ff66382c36318758aed5043910e4c4a9b716604f5d3d56e",
+      "plan_sha256": "4ae3f395dfff55d053c71e2fe8868da3e47691b5a52767ef4537aa891ab46248",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-formal20-v1/PickPlaceStoveToCounter/validation.json",
+      "raw_report_sha256": "e0805af74106e6c70f5452c56ea894ac601be330759abf4f883756258aeb8547",
+      "report": "docs/validation/validation-generation-robocasa-registry-native-20261024.json",
+      "status": "passed",
+      "worker_code_sha256": "2a38f2da11cead25188f2a73144691bce96059f895f52c5aaf29a8f14f8b60c9"
+    }
+  },
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/saved-observation-frame-diagnostic-20261025-v1.json",
+      "sha256": "ebea831cfd738cebdcaca41cfdc291b484eff2db73b8c08b90a46008c5da8574"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/check-saved-observation-frame-20261025-v1.py",
+      "sha256": "4f1b8d2d73b28b07a909379245815b1d2e0e406a471c19dee7c9798361d41b6f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-capture-independent-20261025/inspect-observations-v3.json",
+      "sha256": "11e60232cbe14051d3ea3b7c2355fe28b9caea58417e8c7c7f04d31d1af6c6ed"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-next-eight-v4/PickPlaceDrawerToCounter/formal20/generation/jobs/gen-d78d9299ef2a48729847.json",
+      "sha256": "c49863e4e624e14894841174e6fc80c41a5e7cdb8417f93ebc573c1684d5aad9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-next-eight-v4/PickPlaceDrawerToCounter/formal20/state-alignment-cancel-v1.json",
+      "sha256": "21a3770d9f62e0c12a9964d85192b94c0d6ba1b30f4f5c3c7de5b6c8745811ea"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-next-eight-v4/PickPlaceCounterToDrawer/formal20/generation/jobs/gen-ddd340560fc4411cafe5.json",
+      "sha256": "70a45fda02ba1dee80ab821e12f88faa2f7ffd46d6df7e06655aecf2c98eaa5b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/native-next-eight-v4/PickPlaceCounterToDrawer/formal20/state-alignment-cancel-v1.json",
+      "sha256": "102277e253f7a94b33a1f94a5dda938bcbc5e33fe728b481b6ae72c6e9fef399"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/state-admission-catalog-v1.json",
+      "sha256": "b43d94f7457185dfb38fd870ce46f4ef54cfaeff8f262ac2c0d8680e51d5ec28"
+    }
+  ],
+  "scope": "Counterexample is from wave-two CounterToCabinet small batch. Both current replay providers share execute_commands/observation_frame; withdraw all four existing admissions. This does not assert each old trajectory has a false success predicate. Initial/final predicate-only audits passed but did not compare recorded proprioception to saved state.",
+  "independent_findings": {
+    "two_initial_frames_all_eight_fields_exact": true,
+    "both_terminal_frames_proprioception_differs": true,
+    "joint_position_expression": "sim.data.qpos[robot._ref_joint_pos_indexes]",
+    "eef_position_expression": "sim.data.site_xpos[robot.eef_site_id[arm]]",
+    "all_eight_observables": "identity filter, no corruption, zero delay; 20Hz cache",
+    "restored_physical_state_and_ctrl_unchanged_by_observation_check": true,
+    "initialization_boundary": "Official reset_to performs two resets with 250 settling step1/step2 pairs each before source-state restoration; zero physics steps and zero source actions after restoration during the independent check. No renderer/GPU."
+  },
+  "cancelled_current_batches": [
+    {
+      "id": "gen-d78d9299ef2a48729847",
+      "recipe_id": "robocasa.PickPlaceDrawerToCounter.source_replay.registry.v1",
+      "status": "cancelled",
+      "accepted_episodes": 5,
+      "attempted_candidates": 9,
+      "rejected_candidates": 4,
+      "dataset_id": "dataset-gen-d78d9299ef2a48729847"
+    },
+    {
+      "id": "gen-ddd340560fc4411cafe5",
+      "recipe_id": "robocasa.PickPlaceCounterToDrawer.source_replay.registry.v1",
+      "status": "cancelled",
+      "accepted_episodes": 15,
+      "attempted_candidates": 16,
+      "rejected_candidates": 1,
+      "dataset_id": "dataset-gen-ddd340560fc4411cafe5"
+    }
+  ],
+  "partial_datasets_preserved_but_not_accepted_for_new_identity": true,
+  "old_reports_and_datasets_preserved": true,
+  "provider_code_unchanged": true,
+  "unchanged_other_gate_entries": 91,
+  "expected_catalog": {
+    "registered": 141,
+    "available": 81
+  },
+  "repair_worktree": "/tmp/sim-platform-generation-robocasa-wave2",
+  "validation": {
+    "status": "passed",
+    "full_pytest": {
+      "passed": 1177,
+      "skipped": 0,
+      "seconds": 78.83,
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-registry-v1/state-admission-full-v1.log"
+    },
+    "catalog": {
+      "status": "passed",
+      "seconds": 64.43161308998242,
+      "other_137_complete_recipe_objects_unchanged": true,
+      "four_recipe_and_execution_identities_unchanged": true,
+      "capture_catalog_unchanged": true,
+      "changed_fields": {
+        "robocasa.PickPlaceCounterToSink.source_replay.v1": [
+          "available",
+          "reason",
+          "validation_evidence",
+          "validation_status"
+        ],
+        "robocasa.PickPlaceCabinetToCounter.source_replay.registry.v1": [
+          "available",
+          "reason",
+          "validation_evidence",
+          "validation_status"
+        ],
+        "robocasa.PickPlaceStoveToCounter.source_replay.registry.v1": [
+          "available",
+          "reason",
+          "validation_evidence",
+          "validation_status"
+        ],
+        "robocasa.PickPlaceCounterToStove.source_replay.registry.v1": [
+          "available",
+          "reason",
+          "validation_evidence",
+          "validation_status"
+        ]
+      }
+    },
+    "independent_review": "Direct qpos/qvel indexes, body/site world transforms and identity/no-delay observable configuration exclude sensor semantics as an explanation."
+  }
+}
