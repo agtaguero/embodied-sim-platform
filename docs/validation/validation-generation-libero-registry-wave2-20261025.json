@@ -307,6 +307,31 @@
       "new_gate_entries": 3
     },
     "frontend_build": "Not rerun: only gate evidence and documentation changed; no frontend or execution code changes.",
-    "service_restart": "Not performed; root manages live-service reload."
+    "service_restart": "Not required for these evidence-only changes: live HTTP readback confirms 265 recipes / 93 available and all three identities.",
+    "postmerge": {
+      "commit": "135dced",
+      "tests": "120 passed in 3.90s",
+      "test_log_sha256": "18d78512f429a14d6c6d8fa4ad8fdb6982aaca7003408e69b35023465e361639",
+      "full_catalog_exactly_matches_validated_branch": true,
+      "catalog_snapshot": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave2-20261025-v1/main-postmerge-catalog-v1.json",
+      "catalog_snapshot_sha256": "4e663752104f23c2a951c25a3a75c062d92e079c12a3a3429198ce83d0a36722",
+      "live_readback": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave2-20261025-v1/live-readback-v1.json",
+        "sha256": "ca77002a71f319f342f5b91a02e2f2d7d156211d4160c5f84403c924d1e98bbe",
+        "recipes": 265,
+        "available": 93,
+        "all_three_new_recipes_available": true,
+        "service_restarted": false
+      }
+    }
+  },
+  "worktree_preservation": {
+    "directory": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave2-20261025-v1/worktree-cleanup-preserved-v1",
+    "manifest_sha256": "fdd2d77c6c6c58ae4defe09fe7cd51a772e8e55a06b6d17fd275e6ed026a1ec1",
+    "regular_files": 244,
+    "regular_file_bytes": 2970274,
+    "environment_and_fixture_links": 5,
+    "link_targets_preserved": true,
+    "final_cleanup_record": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave2-20261025-v1/worktree-cleanup-preserved-v1/cleanup.json"
   }
 }
