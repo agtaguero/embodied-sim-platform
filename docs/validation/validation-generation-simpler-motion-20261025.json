@@ -1,6 +1,6 @@
 {
   "schema_version": "simpler-motion-validation.v1",
-  "snapshot_utc": "2026-10-25T08:56:00.810974+00:00",
+  "snapshot_utc": "2026-10-25T09:08:09.757135+00:00",
   "status": "formal_partial_not_admitted",
   "worktree": "/tmp/sim-platform-generation-simpler-expert",
   "branch": "codex/generation-simpler-expert",
@@ -14,8 +14,10 @@
     "v23": "Independent collision geometry and OBJ support estimates confirmed hand gap and below-TCP extent.",
     "v24": "ActualTCP feedback0.03m plus0.012m height; source moved25.169mm but native failed at80.",
     "v25": "Feedback0.06m reached first native success at77, source56.514mm, COM distance194.363mm vs206.094mm native near limit; all77 saved predicates independently exact.",
-    "v26": "Frozen production scene44:80steps,22descend actions, no push; saved step65/70/75/80 forearm–sourcecan impulses about0.53, final TCPz0.998m vs target0.904m. Last-substep samples only; scene source remained unsuccessful.",
-    "v27": "One world_pitch1.2rad diagnostic onscene44:34completed actions, invalidIK rejected before physics ofaction35. No policy change or accepted data."
+    "v26": "Frozen production scene44:source index1 blue_plastic_bottle; target index0 sponge; distractor index2 7upcan.80steps,22descend actions, no push; saved step65/70/75/80 forearm–distractorcan impulses about0.53, final TCPz0.998m vs target0.904m. Last-substep samples only.",
+    "v27": "One world_pitch1.2rad diagnostic onscene44:34completed actions, invalidIK rejected before physics ofaction35. No policy change or accepted data.",
+    "v28": "CPU screening script rejected an incorrect assumed object-model order before creating any SAPIEN scene. Log/script preserved; no production change.",
+    "v29": "Using actualmetadata model order, isolated CPU exact robot meshes plus3oriented declared objectboxes reproduce forearm–distractorobject2 penetration about6.8mm at saved stalled joints.27fixed orientation variants fromsavedclose-above state:4pass discreteIK/joint-limit/robot-object checks, allworldyaw+0.6rad. Noarena, renderer, swept proof, nativeepisode or readiness admission."
   },
   "implementation": [
     "Pitched orientation, two base-forward detour phases, feedback push from measuredTCP, height compensation during both descent and push.",
@@ -117,12 +119,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/pitch-failure-diagnostic-v27.json",
       "sha256": "50e3b1bf7cfc8d445b6de9986ca5835015454490c100ab1ea20e7e067c4add60"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/object-path-collision-diagnostic-v28.log",
+      "sha256": "c0bd3f1a6da551d5aa69159e2c00d924f5280c09b635d5b3eab1d19e10c3cdb7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/object-path-collision-diagnostic-v29.json",
+      "sha256": "09fa92b9fa19ca5515958cbcdb31afb528999e37480a560d450706578d8e77a3"
     }
   ],
   "next": [
     "Keep2c0dabc WIP unmerged and gateclosed; historicalsmall2 and formal14PARTIAL retained without pooling or relabeling.",
-    "Develop whole-arm obstacle-aware approach/hand orientation for tall or robot-facing source objects; existingTCP box does not enclose forearm.",
+    "Validate bounded scene44 late worldyaw+0.6rad candidate after current RoboTwinGPU window, then develop general whole-arm obstacle-aware approach; do not adopt CPU candidates as accepted trajectories.",
     "After any selected execution identity change, repeat freshsmall2 thenformal20 and independent audit; only then integrate main.",
     "Untried sceneIDs32–41 are not evidence; no automatic budget extension or resampling to claim20."
-  ]
+  ],
+  "role_label_correction": {
+    "previous_document_label": "sourcecan",
+    "correct_label": "7upcan distractor, index2; source is blue_plastic_bottle,index1",
+    "basis": "Pinned native _load_model preserves episode_model_ids order and _initialize_actors indexes episode_objs. Same triplet metadata42 order sponge/bottle/7up; scene44 pair(1,0).",
+    "production_model_order_and_bbox_changed": false
+  }
 }

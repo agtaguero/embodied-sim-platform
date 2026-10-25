@@ -1,0 +1,40 @@
+{
+  "schema_version": "generation-external-storage.v1",
+  "status": "new_directory_io_verified_no_native_jobs_yet",
+  "destination": "/media/byd/ed6fb524-cafb-4171-b982-fc0c724dd7c1/sim-platform-validation/generation-expansion-20261025",
+  "volume_uuid": "ed6fb524-cafb-4171-b982-fc0c724dd7c1",
+  "source_device": "/dev/sda1",
+  "filesystem": "ext4",
+  "free_bytes_at_preparation": 5613772627968,
+  "reason": "Currentroot has about105GiB above220GiBfloor. Forecast remainingRoboTwin all100formal+29small andLIB112assets160.16–258.09GiB, excluding futureLIBoutputs/RC/cache.",
+  "forecast_limits": "Observed two-success-episode sizes andwalltimes projected, not guaranteed bounds.69currently small-passed tasks formal20 projected51.70GiB threecopies and13.38hours, excludes otherpendingitems.",
+  "io_qa": [
+    "mount UUID/source/fs/rw",
+    "different filesystem from runtime root",
+    "exclusive creation/write/fsync/atomic rename/directory fsync/readback/unlink"
+  ],
+  "probe_bytes": 303104,
+  "native_jobs_started": 0,
+  "files_migrated": 0,
+  "historical_files_deleted": 0,
+  "requirements": [
+    "Allnewbatch outputs isolated under this directory; existingruntime/source/assets remain /home/byd/Projects/sim-platform.",
+    "Every newcoordinator must verify expectedUUID/source/mount/rw before writes and separate external-outputbudget from localfloor/otherworkers.",
+    "Preserve raw/publication/published threeindependent copies; hardlinks are not independent byte storage.",
+    "Keep local report/hash references; stopped/lostmount does not permit fallback to unmounted hostdirectory."
+  ],
+  "references": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/external-storage-preparation-20261025-v1.json",
+      "sha256": "dd6b114918fbfe58adc3ea68ad208619c28ec028fecae980ab50af5461882793"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-capacity-pre-w6-20261025-v1.json",
+      "sha256": "feb1d307021c939afd0d8e2f56dc64e3665d52d0668ab615c1f04b8fc80b91ba"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-capacity-external-storage-addendum-20261025-v1.json",
+      "sha256": "51782712dbed4af68f52cce8f7b57929a9c8442bde4516a3877014856c034ecc"
+    }
+  ]
+}
