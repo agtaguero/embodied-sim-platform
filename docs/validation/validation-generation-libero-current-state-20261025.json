@@ -1,7 +1,7 @@
 {
   "schema_version": "generation-libero-current-state-validation.v1",
   "date": "2026-10-25",
-  "status": "passed",
+  "status": "passed_integrated_and_service_loaded",
   "scope": "Restore six LIBERO SOURCE_REPLAY admissions after same-frame state/observations/predicate repair; register remaining124 tasks without admission. Finite official episodes only, no scene augmentation.",
   "frozen_execution_commit": "a5e530aa5b3495cc193641208bb43daacfcdcd2b",
   "rebased_implementation_commit": "c40e804",
@@ -548,8 +548,68 @@
     "scope": "Read-only132 episode/index/NPZ/initial-final state SHA and fixed evidence binding review; no native actions/rendering or independent intermediate-frame geometry."
   },
   "integration": {
-    "status": "ready_for_review",
-    "main_merge_pending": true,
-    "remote_push": false
+    "main_commit": "5546eada683abeb6415bfd75ce9fabe05017abe0",
+    "method": "ff-only",
+    "postmerge": {
+      "passed": 107,
+      "seconds": 4.49,
+      "command": "PYTHONPATH=. CUDA_VISIBLE_DEVICES='' timeout 120 .venv/bin/python -m pytest -q tests/test_generation_catalog.py tests/test_generation_libero_current_frame.py tests/test_generation_libero_registry.py tests/test_generation_libero_registry_validation.py tests/test_generation_libero_saved_predicate.py tests/test_generation_source_downloads.py --tb=short -rs"
+    },
+    "root_report_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/root-report-review-v1.json",
+      "sha256": "fb784ad1f2f38c991742eebdd132e05a0da4d28ed3b803c513eb56c5b3e46896"
+    },
+    "worktree_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/worktree-cleanup-preserved-v1/manifest.json",
+      "sha256": "2861692ef5bd6851e6b3576d3b36be8d87dd8057572e1490d929e43268a17eb2",
+      "branch_deleted": "codex/generation-libero-registry",
+      "worktree_removed": "/tmp/sim-platform-generation-libero-registry",
+      "ignored_files_preserved": 252,
+      "ignored_bytes_preserved": 3425498,
+      "environment_and_fixture_symlink_targets_preserved": true,
+      "forced_removal": false
+    },
+    "service": {
+      "status": "passed",
+      "main_commit": "a52cce46c0fcdac34f2803bad39464a1ad9fe243",
+      "pid": 3226913,
+      "previous_pid": 3165630,
+      "health": {
+        "status": "ok",
+        "version": "0.11.0-dev",
+        "mode": "local",
+        "data_dir": "/home/byd/Projects/sim-platform/.local-data"
+      },
+      "registered": 265,
+      "available": 90,
+      "capture_available": 4,
+      "records_unchanged": {
+        "runs": 42,
+        "generations": 5,
+        "datasets": 5,
+        "training/jobs": 2,
+        "capture": 0
+      },
+      "full_catalog_matches_verified_snapshot": true,
+      "parallel_validation_workers_untouched": true,
+      "forced_kill": false,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/live-service-upgrade-v1/service.json",
+        "sha256": "aeaa271fc1cdb8c8e4bc56e9936a4d7cfa919a84c51d1c137f632bcc0de5a457"
+      },
+      "catalog": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/live-service-upgrade-v1/catalog.json",
+        "sha256": "e91033f0ad203ae34a62859f78fa255026dc38ea06c18af9f95290aee147e401"
+      },
+      "before": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/live-service-upgrade-v1/before.json",
+        "sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401"
+      },
+      "after": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/live-service-upgrade-v1/readback.json",
+        "sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401"
+      }
+    },
+    "pushed": false
   }
 }

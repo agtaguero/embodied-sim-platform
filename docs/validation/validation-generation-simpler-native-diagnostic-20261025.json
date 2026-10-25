@@ -309,5 +309,67 @@
         "sha256": "173d49f91a99e61b4d53f23e11c7c1a9ad3d28e6684e2921c76e2834bcee0e90"
       }
     ]
+  },
+  "joint_limit_repair_followup": {
+    "status": "wip_guard_verified_policy_native_failed",
+    "branch": "codex/generation-simpler-expert",
+    "commit": "757da10",
+    "integrated_into_main": false,
+    "provider_sha256": "e9493c6d5939d87474e05890facb5aec7d4c20727f91ab208aa00fd31c6f0b73",
+    "recipe_identity_sha256": "f4918ff5bd356f87a0edd9fad6e6777963e39eebcfbbb20502602ed412e1d962",
+    "worker_sha256": "4fadcced713d5e3ed67dd156d107dfc42f8238ce8753e550200a89c13727c25e",
+    "identity_report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/joint-guard-identity-v1.json",
+      "sha256": "8bfeee0baaa28681eae9b1cc68d2d3c95bdcdece543881927418ec1f8e50c1f7"
+    },
+    "guard": "Reject out-of-range/nonfinite/malformed IK before native controller assignment and out-of-range interpolated arm drives before scene.step. Preserve legal targets and native physics; 1e-6 rad float32 roundoff only, no clamp.",
+    "targeted_tests": "172 passed in 1.17 s",
+    "full_tests": "1227 passed, 0 skipped, 2 existing warnings in 73.93 s",
+    "peer_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/simpler-joint-guard-peer-review-20261025.json",
+      "sha256": "ee8533fd852a19e86d71a2e9db721a07988fb5a8939d854f8b70d3ddc4bf318e"
+    },
+    "v14": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/orientation-diagnostic-v14.json",
+      "sha256": "f06f0a69ee536b1775fb1b1d5e79cf83741bcf547baa34e6fc28e6cd085b58f0",
+      "world_rotation_offset_rad": [
+        -0.6,
+        0,
+        0
+      ],
+      "completed_actions": 0,
+      "physical_steps": 0,
+      "reason": "native_arm_ik_target_outside_limits at first action"
+    },
+    "v15": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/orientation-diagnostic-v15.json",
+      "sha256": "478ceaa8396b1d4b9e6196d4da262c7966d64efea5769f56338c4445471728e9",
+      "world_rotation_offset_rad": [
+        0,
+        0.9,
+        0
+      ],
+      "completed_actions": 80,
+      "physical_steps": 13680,
+      "all_recorded_arm_ik_and_drives_inside_limits": true,
+      "final_phase": "approach_above",
+      "native_success": false,
+      "native_truncated": true
+    },
+    "v16": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/orientation-diagnostic-v16.json",
+      "sha256": "e286c4ee8d5ca092da099693a93775ba03756061229caa12d1aa8938c6a109df",
+      "scope": "Repeat v15 settings with actual joint/drive and final-substep contact observations.",
+      "completed_actions": 80,
+      "physical_steps": 13680,
+      "native_success": false,
+      "final_forearm_base_contact_impulse_norm": 0.6253829002380371,
+      "contact_scope": "Only the final physics substep of each control was sampled; no inference of no contact between samples.",
+      "qf_scope": "Explicit feedforward/passive compensation, not measured motor or contact net force."
+    },
+    "accepted_episodes": 0,
+    "formal_started": false,
+    "admitted": false,
+    "remaining": "Collision-aware path/orientation planning under unchanged native robot, controller and collision geometry. Then new frozen small2/formal20 and complete independent saved-state audit; current diagnostics are not accepted training data."
   }
 }

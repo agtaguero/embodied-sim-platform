@@ -430,3 +430,10 @@ Simpler 的单回合参数诊断使抬升阶段完成，但后续接近阶段仍
 共 57 个文件保持字节不变。窗口结束后 worker 全部退出，GPU 和本窗口未使用的
 预留额度已归还；下一窗口需要重新协调。见
 [第四阶段报告](validation/validation-generation-robotwin-scan-phase4-20261025.json)。
+
+
+### LIBERO 合后复核、服务加载及 Simpler 关节检查
+
+LIBERO 单元已以 `5546ead` 线性合入主线，合后 107 项检查通过；工作树和分支已安全清理，忽略数据另存 SHA 清单。常驻服务随后加载 `a52cce4` 的已验收代码，完整目录读回为 **265 登记／90 可用**，4 个采集入口可用。原有 42 条运行、5 个生成作业、5 个数据集、2 个训练作业及 0 个采集会话的 ID/状态完全保持。新增 124 个 LIBERO 来源仍未准入。详见[LIBERO 验收及合入记录](validation/validation-generation-libero-current-state-20261025.json)。
+
+Simpler 独立分支保存了关节限位修复 `757da10`，172 项相关检查及 1,227 项完整回归通过，尚未合入主线。新原生诊断确认限位保护能在首个物理步前拒绝非法 IK；另一姿态完成 80 个合法动作但任务超时，进一步记录显示前臂与底座的非零自接触。需要继续解决路径碰撞，仍为 0 条接受轨迹、未开放正式批次或准入。详见[诊断与续作记录](validation/validation-generation-simpler-native-diagnostic-20261025.json)。
