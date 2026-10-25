@@ -104,3 +104,30 @@ PYTHONPATH="$PWD" /home/byd/Projects/sim-platform/.venv/bin/python \
 数据目录必须尚不存在。运行需要当前 portable MuJoCo 配方已验收，以及可用 EGL 渲染设备；
 GPU 验证需要与其他任务串行。精简证据见 [采集验收记录](validation/validation-data-capture-20261024.json)。
 本轮无可连接的浏览器自动化 surface，因此网页通过 TypeScript/Vite 构建，未将它计为真实浏览器交互或实物设备验收。
+
+
+### 2026-10-25 当前身份重新验收
+
+状态刷新与原生 float64 保存修复合入后，冻结 `c9976f2` 以在线默认 EGL/NVIDIA
+绑定完成新的小批 2／2 和独立正式批 20／20。每条包含 120 个真实控制输入、
+1,440 个物理步、121 帧 RGB；22 个种子、源家族和初态互不重复。历史小批与
+旧同帧审计失败记录原样保留，本轮不拼接历史轨迹。三项既有原生采集门禁逐值保留，
+新增 Portable 的独立采集准入；生成配方和执行代码身份未改变。
+
+验收记录每次 HTTP 输入与状态响应，以原始 float64 值核对保存数据、首个目标积分
+和重复包不推进物理。独立审计直接向 MuJoCo `MjData.ctrl` 提交保存命令并重放，
+逐帧检查 FK、物体状态、重放时钟及原成功条件；另以独立 NumPy 运动链核对
+全部 2,640 条关节命令与笛卡尔目标，最大残差 0.386 mm，低于原生 8 mm 阈值。
+四元数动力学重放最大误差为 `1.33e-15`，其余主审计状态项在本批中一致。
+
+重放复用已审阅的模型 XML 与初始 IK；保存的时钟为 50 ms 排序时间，实际物理时钟
+由运行时守卫及独立重放检查，并非另有现场时钟采样。RGB 检查为保存帧读回，
+不宣称独立重新渲染。设备型号记录于 provenance，未单独纳入采集执行身份。
+22 次取消清理和 22 个扩增源 READY 计划通过，但本单元未执行扩增，也未验收
+实物键鼠、手柄、VR 或人工操作者。完整回归 1,252 项及前端构建通过。
+
+完整命令、预算、摘要与证据边界见
+[Portable 采集重新验收记录](validation/validation-portable-capture-refresh-20261025.json)。
+新批次使用 `validate_capture_batch.py --task portable_panda_push_cube_v1`，先以
+`--count 2` 完成小批并运行 `audit_portable_capture.py --count 2`，再使用独立目录
+执行 `--count 20` 与对应审计。目录必须尚不存在，GPU 与其他原生任务串行。

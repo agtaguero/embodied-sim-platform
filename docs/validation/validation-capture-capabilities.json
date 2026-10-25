@@ -73,6 +73,33 @@
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/rt-independent-review-v3.json",
         "sha256": "77200a8a7f2af768087cff10ac772c36bbf24aa5a60292d05dceb7c4b83e3457"
       }
+    },
+    "portable.panda_push_cube.mujoco.script_planner.v1": {
+      "status": "passed",
+      "identity_sha256": "29fa1c64621645211b503042c0f56c0d75ca6e0f27cb8466c75ef94e9a66b4cf",
+      "accepted_episodes": 20,
+      "hardware_validated": [],
+      "scope": "Automated EXTERNAL_DEVICE_INPUT v1 with live-default EGL/NVIDIA, complete new small2 and formal20; no physical hardware or human operator acceptance",
+      "small_batch": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-refresh-20261025-v1/small2/report.json",
+        "sha256": "54f39e1089f610a42a1923b68df79f0b69361e5c61378bd27cda0ee590bdbdcf"
+      },
+      "formal_batch": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-refresh-20261025-v1/formal20/report.json",
+        "sha256": "7fb1b7e342ec870d3b8f26cf797b6ce848b795a233e833d558f39361b2bcfff4"
+      },
+      "independent_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-refresh-20261025-v1/formal20-independent-audit.json",
+        "sha256": "fab073bee90ce965fb580acf7036cc9a6697b114e904d7b65929419593644606"
+      },
+      "independent_peer_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-refresh-20261025-v1/child-review-v1.json",
+        "sha256": "667f519636a4328a0244a9b72e0c155c308a811450a6f02a3c6218008bba97d5"
+      },
+      "source_bindings": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native-capture/portable-refresh-20261025-v1/post-native-identity.json",
+        "sha256": "dd7ba495033e1bd38ff69177f33fc46204b247e37cdd4bf1108ba272f828bfe0"
+      }
     }
   }
 }
