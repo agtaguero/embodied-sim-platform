@@ -20,6 +20,7 @@ import sys
 import time
 
 TASKS = {
+    'PickPlaceCounterToSink',
     'PickPlaceCabinetToCounter', 'PickPlaceStoveToCounter', 'PickPlaceCounterToStove',
     'PickPlaceCounterToCabinet', 'PickPlaceCounterToDrawer', 'PickPlaceDrawerToCounter',
     'PickPlaceCounterToMicrowave', 'PickPlaceMicrowaveToCounter', 'PickPlaceSinkToCounter',
@@ -85,17 +86,22 @@ def object_corners(env):
                      for sign in itertools.product((-1, 1), repeat=3)])
 
 
-def inside_fixture(env, fixture, *, drawer=False):
-    """Recompute OU.obj_inside_of default all-corner projection inequalities.
+def inside_fixture(env, fixture, *, drawer=False, sink=False):
+    """Recompute OU.obj_inside_of projection inequalities.
 
     The 0.05 tolerance is added to unnormalised dot products, not metres.
     Drawer geometry comes from the CURRENT reg_int geom, not cached region p0.
     Cabinet level names and the drawer int region match the fixed native classes.
+    The existing CounterToSink task uses its distinct center-only, zero-tolerance
+    partial_check mode over the three native basin region names.
     """
     import numpy as np
-    corners = object_corners(env)
+    corners = (np.array([env.sim.data.body_xpos[env.obj_body_id['obj']]])
+               if sink else object_corners(env))
+    tolerance = 0.0 if sink else .05
     rotation = yaw_matrix(fixture.rot)
-    names = ['int'] if drawer else [f'level{i}' for i in range(fixture.num_levels)]
+    names = (['basin', 'basin_right', 'basin_left'] if sink else
+             ['int'] if drawer else [f'level{i}' for i in range(fixture.num_levels)])
     rows = []
     for name in names:
         region = fixture._regions.get(name)
@@ -116,13 +122,14 @@ def inside_fixture(env, fixture, *, drawer=False):
         margins = []
         for axis, end in ((px-p0, px), (py-p0, py), (pz-p0, pz)):
             values = np.array([np.dot(axis, point) for point in corners])
-            margins.append([float(np.min(values-(np.dot(axis, p0)-.05))),
-                            float(np.min(np.dot(axis, end)+.05-values))])
+            margins.append([float(np.min(values-(np.dot(axis, p0)-tolerance))),
+                            float(np.min(np.dot(axis, end)+tolerance-values))])
         inside = all(lower >= 0 and upper >= 0 for lower, upper in margins)
         rows.append(dict(name=name, world_points=np.array([p0, px, py, pz]).tolist(),
                          projection_margins=margins, inside=inside))
     return dict(inside=any(row['inside'] for row in rows), regions=rows,
-                object_bbox_world_corners=corners.tolist(), projection_tolerance=.05)
+                object_bbox_world_corners=corners.tolist(), projection_tolerance=tolerance,
+                partial_center_check=sink)
 
 
 def all_counter_contacts(env):
@@ -157,7 +164,10 @@ def independent_predicate(env, task):
     gripper = env.sim.data.site_xpos[env.robots[0].eef_site_id['right']]
     distance = float(np.linalg.norm(gripper-position))
     result = dict(gripper_object_distance_m=distance)
-    if task in {'PickPlaceCounterToCabinet', 'PickPlaceCounterToDrawer'}:
+    if task == 'PickPlaceCounterToSink':
+        result['fixture_geometry'] = inside_fixture(env, env.sink, sink=True)
+        success = result['fixture_geometry']['inside']
+    elif task in {'PickPlaceCounterToCabinet', 'PickPlaceCounterToDrawer'}:
         is_drawer = task == 'PickPlaceCounterToDrawer'
         result['fixture_geometry'] = inside_fixture(env, env.drawer if is_drawer else env.cab,
                                                     drawer=is_drawer)
@@ -221,12 +231,71 @@ def inspect_saved_state(env, task, saved):
     return measured, native, refreshed
 
 
+def current_proprio(env):
+    """Read the eight native sensor expressions directly, without their cache.
+
+    The fixed sensor's eef_quat is the body orientation (xyzw), while eef_pos
+    reads the gripper site. Base mat2quat deliberately uses native precision.
+    No provider helper or historical Observable is used to derive these values.
+    """
+    import numpy as np
+    from robosuite.utils.transform_utils import mat2quat
+    robot, data = env.robots[0], env.sim.data
+    if list(robot.arms) != ['right']:
+        raise ValueError('Saved proprio audit requires the fixed PandaOmron right arm')
+    base = robot.robot_model.base.correct_naming('center')
+    quat = np.asarray(data.get_body_xquat(robot.robot_model.eef_name['right']))
+    return {
+        'robot0_joint_pos': np.array([data.qpos[i] for i in robot._ref_joint_pos_indexes]),
+        'robot0_joint_vel': np.array([data.qvel[i] for i in robot._ref_joint_vel_indexes]),
+        'robot0_eef_pos': np.array(data.site_xpos[robot.eef_site_id['right']]),
+        'robot0_eef_quat': np.array([quat[1], quat[2], quat[3], quat[0]]),
+        'robot0_gripper_qpos': np.array([data.qpos[i] for i in robot._ref_gripper_joint_pos_indexes['right']]),
+        'robot0_gripper_qvel': np.array([data.qvel[i] for i in robot._ref_gripper_joint_vel_indexes['right']]),
+        'robot0_base_pos': np.array(data.site_xpos[env.sim.model.site_name2id(base)]),
+        'robot0_base_quat': mat2quat(data.get_site_xmat(base)),
+    }
+
+
+def inspect_proprio(env, arrays, frame):
+    import numpy as np
+    before = np.asarray(env.sim.get_state().flatten()).copy()
+    ctrl = np.array(env.sim.data.ctrl, copy=True)
+    checks = {}
+    for name, current in current_proprio(env).items():
+        key = 'obs__'+name
+        if key not in arrays:
+            raise ValueError('Saved native proprio field missing: '+name)
+        saved = np.asarray(arrays[key][frame])
+        current = np.asarray(current)
+        if (saved.dtype != current.dtype or saved.shape != current.shape or
+                saved.tobytes() != current.tobytes()):
+            raise ValueError(f'Saved native proprio differs from current state: {name} frame {frame}')
+        checks[name] = dict(dtype=str(current.dtype), shape=list(current.shape),
+                            sha256=hashlib.sha256(current.tobytes()).hexdigest(), exact=True)
+    if (not np.array_equal(before, env.sim.get_state().flatten()) or
+            not np.array_equal(ctrl, env.sim.data.ctrl)):
+        raise ValueError('Direct proprio inspection changed saved state or controls')
+    return checks
+
+
+def source_binding(source_id):
+    """Select one of the two existing fixed source registries, never fallback."""
+    from local_platform.generation import robocasa_sources, robocasa_registry_sources
+    matches = [(provider, module) for provider, module in (
+        ('robocasa_source_replay', robocasa_sources),
+        ('robocasa_registry_source_replay', robocasa_registry_sources))
+        if any(item['id'] == source_id for item in module.definitions())]
+    if len(matches) != 1:
+        raise ValueError('Saved source must bind exactly one fixed RoboCasa provider')
+    return matches[0]
+
+
 def audit(directory, *, max_episodes=32, max_wall_seconds=900):
     import numpy as np
     from local_platform.generation.dataset import read_manifest, iter_episodes
     from local_platform.generation.provider_registry import code_identity
     from local_platform.generation.robocasa_sources import read_model
-    from local_platform.generation.robocasa_registry_sources import source_identity
     from local_platform.generation.source_replay_robocasa import runtime_identity
 
     if not 0 < max_episodes <= 32 or not 0 < max_wall_seconds <= 1800:
@@ -234,8 +303,10 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
     started = time.monotonic()
     manifest = read_manifest(directory)
     execution = manifest['execution']
+    fixed = execution['official_source']
+    provider, source_module = source_binding(fixed['source']['id'])
     if (manifest['status'] != 'READY' or not manifest.get('native_success_verified')
-            or execution['code_sha256'] != code_identity('robocasa_registry_source_replay')):
+            or execution['code_sha256'] != code_identity(provider)):
         raise ValueError('Audit requires the current provider and a READY native-success dataset')
     if (Path(sys.executable).absolute() != Path(execution['python']).absolute()
             or platform.python_version() != execution['python_version']
@@ -245,8 +316,7 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
     identity = runtime_identity(execution['runtime_root'])
     if identity != execution['robocasa_source_identity']:
         raise ValueError('Native sources differ from the frozen execution')
-    fixed = execution['official_source']
-    source = source_identity(fixed['source']['id'], execution['runtime_root'], fresh=True)
+    source = source_module.source_identity(fixed['source']['id'], execution['runtime_root'], fresh=True)
     if source != fixed:
         raise ValueError('Official source differs from the frozen execution')
     sys.path[:0] = [identity['robocasa']['source_path'], identity['robosuite']['source_path']]
@@ -280,15 +350,19 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
         if (provenance['source_model_xml_sha256'] != hashlib.sha256(model.encode()).hexdigest()
                 or provenance['source_sha256'] != source['source']['sha256']
                 or provenance['source_id'] != source['source']['id']
-                or provenance['provider'] != 'robocasa_registry_source_replay'
+                or provenance['provider'] != provider
                 or provenance['recipe_id'] != manifest['recipe_id']
                 or provenance['generation_spec_sha256'] != manifest['plan_sha256']
-                or provenance['bootstrap_assets_sha256'] != source['bootstrap_assets_sha256']
                 or provenance['source_episode_metadata_sha256'] != hashlib.sha256(ep_raw).hexdigest()
-                or selected['metadata_sha256'] != hashlib.sha256(ep_raw).hexdigest()
-                or selected['fixture_refs'] != ep_metadata['fixture_refs']
                 or metadata['T'] != selected['steps'] or metadata['task_id'] != task):
             raise ValueError('Saved episode source binding differs')
+        if provider == 'robocasa_registry_source_replay':
+            if (provenance['bootstrap_assets_sha256'] != source['bootstrap_assets_sha256']
+                    or selected['metadata_sha256'] != hashlib.sha256(ep_raw).hexdigest()
+                    or selected['fixture_refs'] != ep_metadata['fixture_refs']):
+                raise ValueError('Saved registry fixture/bootstrap binding differs')
+        elif provenance['semantic_assets_sha256'] != source['semantic_assets_sha256']:
+            raise ValueError('Saved sink bootstrap binding differs')
         with np.load(episode/'states.npz', allow_pickle=False) as original:
             if not np.array_equal(original['states'][0], arrays['state__mujoco_flattened'][0]):
                 raise ValueError('Saved initial state differs from original source')
@@ -310,11 +384,13 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
             for frame in [0, metadata['T']]:
                 saved = arrays['state__mujoco_flattened'][frame]
                 measured, native, drawer_refreshed = inspect_saved_state(env, task, saved)
+                proprio = inspect_proprio(env, arrays, frame)
                 recorded = bool(arrays['state__native_success'][frame])
                 if measured['success'] != native or native != recorded or native != (frame == metadata['T']):
                     raise ValueError('Independent/native/recorded predicate mismatch: '+key)
                 states.append(dict(frame=frame, native_success=native, recorded_success=recorded,
                                    saved_state_forward_unchanged=True,
+                                   direct_proprio_fields=proprio,
                                    drawer_region_refreshed_without_physics_change=drawer_refreshed, **measured))
             rows.append(dict(candidate_id=metadata['candidate_id'], source_episode=key,
                              episode_sha256=metadata['sha256'], states=states))
@@ -324,14 +400,14 @@ def audit(directory, *, max_episodes=32, max_wall_seconds=900):
     if not rows:
         raise ValueError('Saved-state audit found no published episodes')
     complete = len(rows) == manifest['accepted_episodes']
-    return dict(schema_version='robocasa-saved-predicate-audit.v3', status='passed' if complete else 'partial',
+    return dict(schema_version='robocasa-saved-predicate-audit.v4', status='passed' if complete else 'partial',
                 dataset_sha256=manifest['sha256'], source_manifest_sha256=source['manifest_sha256'],
                 provider_sha256=execution['code_sha256'], native_source_identity=identity,
                 task_id=task, episodes=rows,
                 interpreter=execution['python'], python_version=execution['python_version'],
                 installed_versions=execution['versions'], all_published_episodes_checked=complete,
                 seconds=time.monotonic()-started,
-                scope='Saved initial/final states only; fresh MuJoCo forward, independent geometry/contact/distance/joint checks, state-preserving drawer-region refresh and original native predicate; no action replay or rendering')
+                scope='Saved initial/final states only; official reset may settle bootstrap scenes before source restore; then fresh forward, eight exact direct-native proprio fields, independent geometry/contact/distance/joint checks, state-preserving drawer-region refresh and original native predicate; no source-action replay or rendering')
 
 
 def main():

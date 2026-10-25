@@ -56,14 +56,55 @@ def observation_frame(env, obs, *, native_done=False):
     return frame
 
 
+def step_current_frame(env, command):
+    """Submit once, then refresh observations and predicates at the final state.
+
+    Native Kitchen.step already calls every fixture's update_state. Calling that
+    again can move joints or change latched appliance state. Only the selected
+    Drawer interior needed by CounterToDrawer is refreshed here; its pinned
+    implementation updates Python region metadata, not physics or controls.
+    """
+    env.step(command)
+    state = np.asarray(env.sim.get_state().flatten()).copy()
+    fields = ('act', 'ctrl', 'mocap_pos', 'mocap_quat', 'qfrc_applied',
+              'xfrc_applied', 'userdata')
+    controls = {key: np.array(getattr(env.sim.data, key), copy=True)
+                for key in fields if hasattr(env.sim.data, key)}
+
+    def unchanged():
+        if (not np.array_equal(state, env.sim.get_state().flatten()) or
+                any(not np.array_equal(value, getattr(env.sim.data, key))
+                    for key, value in controls.items())):
+            raise ValueError('RoboCasa current-frame refresh changed physical state or controls')
+
+    # Run after native _post_action / fixture updates, which may themselves edit
+    # qpos. Forward refreshes derived poses, contacts and solver caches without
+    # another integration step or controller command.
+    env.sim.forward()
+    unchanged()
+    if type(env).__name__ == 'PickPlaceCounterToDrawer':
+        from robocasa.models.fixtures.cabinets import Drawer
+        drawer = env.drawer
+        if (not isinstance(drawer, Drawer) or
+                getattr(drawer.update_state, '__func__', None) is not Drawer.update_state):
+            raise ValueError('RoboCasa selected drawer refresh implementation differs')
+        drawer.update_state(env)
+        unchanged()
+    obs = env._get_observations(force_update=True)
+    success = bool(env._check_success())
+    reward = float(env.reward(command))
+    done = bool(env.done)
+    unchanged()
+    return obs, reward, done, success
+
+
 def execute_commands(env, raw, buffer):
     """A transient success must not discard the remaining original commands."""
     commands = native_actions(raw)
     initial_time, first_success, success = float(env.sim.data.time), None, False
     for step, (original, command) in enumerate(zip(raw, commands), 1):
         buffer.check()
-        obs, reward, done, info = env.step(command)
-        success = bool(env._check_success())
+        obs, reward, done, success = step_current_frame(env, command)
         if success and first_success is None:
             first_success = step
         elapsed = float(env.sim.data.time)-initial_time
@@ -122,7 +163,8 @@ def generate(spec, output_dir, emit):
         if len(commands) != selected['steps'] or len(commands) > request['max_steps']:
             raise CandidateStop('source_episode_exceeds_fixed_step_budget')
         model, _ = read_model(episode/'model.xml.gz')
-        ep_meta = json.loads((episode/'ep_meta.json').read_text())
+        ep_raw = (episode/'ep_meta.json').read_bytes()
+        ep_meta = json.loads(ep_raw)
         buffer = EpisodeBuffer(request['max_steps'], remaining_bytes, deadline)
         env = None
         try:
@@ -137,6 +179,9 @@ def generate(spec, output_dir, emit):
             if env.load_model_on_init or env.sim is not None or env._env_is_initialized:
                 raise ValueError('Native RoboCasa constructed an unexpected bootstrap scene')
             reset_to(env, dict(model=model, ep_meta=json.dumps(ep_meta), states=initial))
+            refs = {key: value.name for key, value in env.fixture_refs.items()}
+            if refs != ep_meta['fixture_refs']:
+                raise ValueError('Native RoboCasa selected fixture references differ from source')
             if not np.array_equal(env.sim.get_state().flatten(), initial):
                 raise CandidateStop('initial_physical_state_restoration_differs')
             if env.control_freq != 20 or env.sim.model.opt.timestep != .002 or env.sim.model.na != 0:
@@ -161,6 +206,7 @@ def generate(spec, output_dir, emit):
                                   'dtype':'float64','controller_config':fixed_kwargs['controller_configs'],
                                   'meaning':'Exact permutation submitted once; native controller scales/clips requested input'}},
                 state_fields_scope='Privileged flattened time/qpos/qvel, excluded from policy observations',
+                state_synchronization='After each native step and its fixture updates: forward, selected CounterToDrawer interior metadata refresh only, forced current proprioception, current RGB and recomputed native reward/success; no extra physics step',
                 end_condition='All original commands executed once; final current native task predicate must pass',
                 terminal_flag_semantics='Dataset terminated marks completed finite source replay; state__native_done and state__native_success retain actual per-state native values')
             quality = dict(native_success=True,native_success_definition='Current PickPlaceCounterToSink._check_success: object in sink and gripper far',
@@ -169,10 +215,13 @@ def generate(spec, output_dir, emit):
             provenance = dict(provider='robocasa_source_replay',source_id=source['source']['id'],
                 source_sha256=source['source']['sha256'],source_episode=selected['key'],source_steps=len(raw),
                 source_model_xml_sha256=hashlib.sha256(model.encode()).hexdigest(),
+                source_episode_metadata_sha256=hashlib.sha256(ep_raw).hexdigest(),
+                fixture_refs=refs,semantic_assets_sha256=source['semantic_assets_sha256'],
                 initialization=source['source']['reset_policy'],state_restorations=1,state_forcing_after_initialization=False,
                 generation_method='SOURCE_REPLAY',scene_augmentation=False,renderer=renderer,
                 source_first_state_time_delta_seconds=first_dt,source_later_nominal_time_delta_seconds=.05,
                 replay_action_period_seconds=.05,source_time_trajectory_reproduced=False,
+                current_state_sampling='native forward and forced proprio sampling after each control call; original fixture update once; CounterToDrawer metadata only',
                 source_collection_versions=source['source']['source_collection_versions'],
                 current_native_versions={'robocasa':robocasa.__version__,'robosuite':robosuite.__version__},
                 initial_state_exact=True,physics_steps=buffer.steps*25,official_benchmark_score=False)

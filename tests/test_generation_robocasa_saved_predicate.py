@@ -249,6 +249,101 @@ def test_restore_rejects_forward_changing_saved_physical_state():
         module.inspect_saved_state(env, 'OpenDrawer', np.array([-.96]))
 
 
+@pytest.mark.parametrize('x,expected',[(.5,True),(.50000001,False)])
+def test_existing_sink_partial_predicate_checks_center_without_point_zero_five_tolerance(x,expected):
+    env=geometry_environment(object_position=(x,0,0),object_halfsize=(10,10,10))
+    env.sink=SimpleNamespace(pos=np.zeros(3),rot=0.,_regions={'basin':region()})
+    measured=module.independent_predicate(env,'PickPlaceCounterToSink')
+    assert measured['success'] is expected
+    geometry=measured['fixture_geometry']
+    assert geometry['projection_tolerance']==0.
+    assert geometry['partial_center_check']
+    assert len(geometry['object_bbox_world_corners'])==1
+
+
+def proprio_environment(monkeypatch):
+    import sys
+    # Noncontiguous references distinguish actual robot/gripper indices from
+    # generic qpos slices; body orientation intentionally differs from site.
+    qpos=np.array([1.,2.,3.,4.,5.],dtype=np.float64)
+    qvel=np.array([11.,12.,13.,14.,15.],dtype=np.float64)
+    data=SimpleNamespace(qpos=qpos,qvel=qvel,ctrl=np.array([.25]),
+        site_xpos=np.array([[21.,22.,23.],[31.,32.,33.]]),
+        get_body_xquat=lambda name:np.array([.5,.1,.2,.3]),
+        get_site_xmat=lambda name:np.eye(3))
+    transforms=SimpleNamespace(mat2quat=lambda matrix:np.array([0.,0.,0.,1.],np.float32))
+    monkeypatch.setitem(sys.modules,'robosuite.utils.transform_utils',transforms)
+    robot=SimpleNamespace(arms=['right'],_ref_joint_pos_indexes=[2,0],_ref_joint_vel_indexes=[1,3],
+        _ref_gripper_joint_pos_indexes={'right':[4]},_ref_gripper_joint_vel_indexes={'right':[0]},
+        eef_site_id={'right':1},robot_model=SimpleNamespace(eef_name={'right':'eef_body'},
+        base=SimpleNamespace(correct_naming=lambda name:'base_center')))
+    sim=SimpleNamespace(data=data,model=SimpleNamespace(site_name2id=lambda name:0),
+        get_state=lambda:SimpleNamespace(flatten=lambda:np.r_[0.,data.qpos,data.qvel]))
+    env=SimpleNamespace(sim=sim,robots=[robot])
+    def stale_observations(*args,**kwargs):
+        raise AssertionError('Auditor must not use cached observations')
+    env._get_observations=stale_observations
+    expected={'robot0_joint_pos':np.array([3.,1.]),'robot0_joint_vel':np.array([12.,14.]),
+        'robot0_eef_pos':np.array([31.,32.,33.]),'robot0_eef_quat':np.array([.1,.2,.3,.5]),
+        'robot0_gripper_qpos':np.array([5.]),'robot0_gripper_qvel':np.array([11.]),
+        'robot0_base_pos':np.array([21.,22.,23.]),'robot0_base_quat':np.array([0.,0.,0.,1.],np.float32)}
+    arrays={'obs__'+key:value[None] for key,value in expected.items()}
+    return env,arrays,transforms
+
+
+def test_proprio_reads_native_indices_world_site_body_quaternion_and_base_dtype(monkeypatch):
+    env,arrays,_=proprio_environment(monkeypatch)
+    checks=module.inspect_proprio(env,arrays,0)
+    assert len(checks)==8 and all(row['exact'] for row in checks.values())
+    assert checks['robot0_eef_quat']['dtype']=='float64'
+    assert checks['robot0_base_quat']['dtype']=='float32'
+
+
+@pytest.mark.parametrize('name',['joint_pos','joint_vel','eef_pos','eef_quat',
+                                'gripper_qpos','gripper_qvel','base_pos','base_quat'])
+def test_every_stale_proprio_field_is_rejected(monkeypatch,name):
+    env,arrays,_=proprio_environment(monkeypatch)
+    arrays['obs__robot0_'+name][0,0]+=.001
+    with pytest.raises(ValueError,match=name):module.inspect_proprio(env,arrays,0)
+
+
+@pytest.mark.parametrize('change',['dtype','shape','missing','signed_zero'])
+def test_proprio_requires_exact_native_dtype_shape_presence_and_bytes(monkeypatch,change):
+    env,arrays,_=proprio_environment(monkeypatch)
+    key='obs__robot0_base_quat'
+    if change=='dtype':arrays[key]=arrays[key].astype(np.float64)
+    elif change=='shape':arrays[key]=arrays[key].reshape(1,2,2)
+    elif change=='missing':del arrays[key]
+    else:arrays[key][0,0]=-0.
+    with pytest.raises(ValueError,match='proprio'):module.inspect_proprio(env,arrays,0)
+
+
+def test_direct_sensor_read_cannot_mutate_physics_or_control(monkeypatch):
+    env,arrays,transforms=proprio_environment(monkeypatch)
+    def corrupt(matrix):
+        env.sim.data.ctrl[0]+=1
+        return np.array([0.,0.,0.,1.],np.float32)
+    transforms.mat2quat=corrupt
+    with pytest.raises(ValueError,match='changed saved state or controls'):
+        module.inspect_proprio(env,arrays,0)
+
+
+def test_saved_auditor_binds_both_existing_fixed_provider_registries():
+    from local_platform.generation import robocasa_sources,robocasa_registry_sources
+    original=robocasa_sources.definitions()[0]['id']
+    registry=robocasa_registry_sources.definitions()[0]['id']
+    assert module.source_binding(original)==('robocasa_source_replay',robocasa_sources)
+    assert module.source_binding(registry)==('robocasa_registry_source_replay',robocasa_registry_sources)
+    with pytest.raises(ValueError,match='exactly one'):module.source_binding('unregistered')
+
+
+def test_ambiguous_source_provider_is_rejected_without_fallback(monkeypatch):
+    from local_platform.generation import robocasa_sources,robocasa_registry_sources
+    monkeypatch.setattr(robocasa_sources,'definitions',lambda:[{'id':'duplicate'}])
+    monkeypatch.setattr(robocasa_registry_sources,'definitions',lambda:[{'id':'duplicate'}])
+    with pytest.raises(ValueError,match='exactly one'):module.source_binding('duplicate')
+
+
 def test_bbox_rotation_preserves_fixed_float32_quaternion_intermediates():
     env = geometry_environment(object_center=(1, 0, 0), object_quat=(.35, .2, -.4, .8))
     # Fixed-source float32 outer-product golden values; float64 normalisation

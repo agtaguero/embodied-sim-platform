@@ -30,14 +30,21 @@ def test_asset_relocation_allows_reviewed_internal_parent_path_only():
 
 class Native:
     def __init__(self,success,done=None,dt=.05):
-        self.success,self.done,self.dt=success,done or [False]*len(success),dt
-        self.sim=SimpleNamespace(data=SimpleNamespace(time=.5))
+        self.success,self.done_flags,self.dt=success,done or [False]*len(success),dt
+        self.done=False
+        self.sim=SimpleNamespace(data=SimpleNamespace(time=.5),forward=lambda:None,
+                                 get_state=lambda:SimpleNamespace(flatten=lambda:np.array([self.sim.data.time])))
         self.index=0
         self.submitted=[]
     def step(self,command):
         self.submitted.append(command.copy());self.index+=1;self.sim.data.time+=self.dt
-        return {},float(self._check_success()),self.done[self.index-1],{}
+        self.done=self.done_flags[self.index-1]
+        return {},float(self._check_success()),self.done,{}
     def _check_success(self):return self.success[self.index-1] if self.index else False
+    def _get_observations(self,*,force_update=False):
+        assert force_update
+        return {}
+    def reward(self,command):return float(self._check_success())
 
 
 def run(monkeypatch,env):

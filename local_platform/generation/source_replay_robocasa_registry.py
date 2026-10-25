@@ -108,6 +108,7 @@ def generate(spec, output_dir, emit):
                                   'dtype':'float64','controller_config':fixed_kwargs['controller_configs'],
                                   'meaning':'Exact permutation submitted once; native controller scales/clips requested input'}},
                 state_fields_scope='Privileged flattened time/qpos/qvel, excluded from policy observations',
+                state_synchronization='After each native step and its fixture updates: forward, selected CounterToDrawer interior metadata refresh only, forced current proprioception, current RGB and recomputed native reward/success; no extra physics step',
                 end_condition='All original commands executed once; final current native task predicate must pass',
                 terminal_flag_semantics='Dataset terminated marks completed finite source replay; state__native_done and state__native_success retain actual per-state native values')
             quality = dict(native_success=True,native_success_definition=source['source']['native_success_definition'],
@@ -122,6 +123,7 @@ def generate(spec, output_dir, emit):
                 generation_method='SOURCE_REPLAY',scene_augmentation=False,renderer=renderer,
                 source_first_state_time_delta_seconds=first_dt,source_later_nominal_time_delta_seconds=.05,
                 replay_action_period_seconds=.05,source_time_trajectory_reproduced=False,
+                current_state_sampling='native forward and forced proprio sampling after each control call; original fixture update once; CounterToDrawer metadata only',
                 source_collection_versions=source['source']['source_collection_versions'],
                 current_native_versions={'robocasa':robocasa.__version__,'robosuite':robosuite.__version__},
                 initial_state_exact=True,physics_steps=buffer.steps*25,official_benchmark_score=False)
