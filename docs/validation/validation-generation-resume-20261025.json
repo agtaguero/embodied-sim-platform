@@ -1,8 +1,8 @@
 {
   "schema_version": "generation-resume-checkpoint.v1",
-  "snapshot_utc": "2026-10-25T10:25:43.390958+00:00",
+  "snapshot_utc": "2026-10-25T11:09:50.800575+00:00",
   "status": "incomplete_checkpoint",
-  "main_before_checkpoint": "a3d6205",
+  "main_before_checkpoint": "9be493a",
   "catalog": {
     "registered": 265,
     "available": 93,
@@ -10,10 +10,10 @@
   },
   "lanes": {
     "robocasa": {
-      "complete_sources": 10,
+      "complete_sources": 11,
       "target_sources": 12,
-      "current": "OpenDrawer small2 and all audits passed; formal7/20 at latest agent snapshot; batch remains active.",
-      "native_supervisor_running": true,
+      "current": "Original12-source batch terminated at CloseDrawer mobile binding audit;11 fully passed.584-action replay confirms divergence.0-action controller inspection found stale origin for source100; diagnosis pending, no provider change.",
+      "native_supervisor_running": false,
       "session_id": 12088,
       "supervisor_pid_at_snapshot": 3163576,
       "frozen_commit": "c974346edb510bfc515ae51e2210ab841e43cdcd",
@@ -23,8 +23,10 @@
         "mutable_status_file": true,
         "read_fresh_before_action": true
       },
-      "first_resume_action": "Read native-v1/supervisor.json and fresh process identity. Do not start a second supervisor or mutate/rebase the running tree.",
-      "stop_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/native-v1/STOP"
+      "first_resume_action": "Read new controller diagnostic plan/report; do not restart original batch or admit CloseDrawer. Frozen tree must stay unchanged while diagnostic execution depends on it.",
+      "stop_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/native-v1/STOP",
+      "session_exit_code": 1,
+      "report": "validation-generation-robocasa-eleven-source-20261025.json"
     },
     "libero": {
       "admitted_sources": 9,
@@ -46,27 +48,32 @@
       "session_id": 66646,
       "supervisor_pid_at_snapshot": 3378760,
       "native_started_utc": "2026-10-25T10:24:00Z",
-      "current": "libero-official-10-004 small2 and native/array/saved-BDDL/six-proprio audits passed; formal20 running. One serial CPU Mesa lane, actual llvmpipe/device2/CUDAcount0 verified; no downloads."
+      "current": "All3 sources small2/formal20 and18 audits passed:60/68 formal,6/6small;60unique families,6small overlaps. Supervisor exit0 and no owned worker remains. Independent readback/main identity comparison pending before admission.",
+      "native_running": false,
+      "session_exit_code": 0,
+      "formal_accepted_this_wave": 60,
+      "formal_attempted_this_wave": 68
     },
     "robotwin": {
-      "scanned": 79,
+      "scanned": 87,
       "total": 100,
-      "small_passed": 76,
-      "partial": 3,
+      "small_passed": 82,
+      "partial": 4,
       "formal20_complete": 0,
       "next_window_native_started": true,
       "worktree": "/tmp/sim-platform-generation-provider-registry",
       "handoff": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/plan-v3.json",
-        "sha256": "da82f7ab737478cea8314e06f48eff4668429e2bb3ecd418fb3c0432f9548b8a",
-        "status_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/window-report.json",
-        "stop_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/STOP"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window8-local-20261025-v1/plan.json",
+        "sha256": "a1442204105938c3d4bb61c5bdb11e7059badf7cb10ac11b7685a8569775015c",
+        "status_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window8-local-20261025-v1/window-report.json",
+        "stop_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window8-local-20261025-v1/STOP"
       },
-      "session_id": 1962,
-      "supervisor_pid_at_snapshot": 3376925,
-      "native_started_utc": "2026-10-25T10:22:40.678820Z",
-      "window_boundary_utc": "2026-10-25T10:52:40.678820Z",
-      "current": "W7 first recipe put_object_cabinet.randomized running, 0/6 motion_plan_failed candidates at latest snapshot; no admission yet."
+      "session_id": 88156,
+      "supervisor_pid_at_snapshot": 3416117,
+      "native_started_utc": "2026-10-25T10:59:03.365858Z",
+      "window_boundary_utc": "2026-10-25T11:29:03.365858Z",
+      "current": "W7 complete;W8 running fixed8 new recipes, no automatic next batch or formal20. W8 interim results not included in cumulative87.",
+      "failed_zero_accepted": 1
     },
     "simpler": {
       "formal_accepted": 14,
@@ -76,29 +83,29 @@
       "worktree": "/tmp/sim-platform-generation-simpler-expert",
       "frozen_commit": "2c0dabc44f0918d33209f8473f58ec7a8d517ea8",
       "native_running": false,
-      "latest_diagnostic": "v32 yaw conclusion withdrawn due to an auxiliary script assignment bug; corrected v33 has six ideal discrete path candidates, independently checked, awaiting one bounded native diagnostic.",
+      "latest_diagnostic": "v35 no push;v36 +12mm push height reaches push76–80 but native success false and forearm contacts distractor.Independent flags/contact readback and341+54 asset SHA verified;formal still14/20 PARTIAL.",
       "report": "validation-generation-simpler-motion-20261025.json"
     }
   },
   "external_batch_blocker": "Only basic bwrap availability/PID topology probes passed. The mount-FD private-namespace launcher, replacement-directory IO negative tests and lifecycle cleanup are incomplete. Held directory descriptors plus polling do not strictly prevent lazy-detach fallback. Do not execute the current draft or treat it as an admitted batch. This does not block W7 or wave3: root approved independent local-output plans after completed cleanup; do not execute old external drafts.",
   "resume_order": [
-    "Read all three live supervisor/status files and fresh owned process identities; do not start duplicate coordinators, mutate or rebase frozen trees.",
-    "Preserve shared disk reservations (220 GiB floor, 102 GiB combined allowance). RoboTwin owns the only GPU window; RoboCasa and LIBERO each use their approved serial Mesa lane.",
+    "Read live W8 report and latest RC diagnostic state; LIBERO wave3 ended but requires independent readback and main admission. Never restart finished or active coordinators blindly.",
+    "Preserve220GiB floor; W8 owns48GiB/GPU, RC45.25GiB diagnostic reservation. LIBERO7GiB can release after root records final audit/cleanup; no automatic reuse.",
     "Finish native phase audits and save failures truthfully; then prepare and execute exact-file cleanup plans for newly unnecessary intermediates. Never delete an active batch tree.",
-    "Once RoboTwin releases GPU, use corrected Simpler v33 candidate for one bounded scene44 native diagnostic. Any selected production change requires fresh small2 and formal20 before admission.",
+    "After W8 GPU release, prepare one evidence-driven Simpler diagnostic if needed; do not repeat v35/v36 unchanged or extend native80 horizon.",
     "Integrate only fully verified units after applicable regression, ff-only main and postchecks; keep incomplete branches and their necessary inputs."
   ],
   "version_control": {
     "remote_push": false,
     "unfinished_worktrees_preserved": true,
-    "reason": "RoboCasa, RoboTwin W7 and LIBERO wave3 are actively running; Simpler formal target unmet. Cleanup unit a3d6205 is already merged; frozen generation branches remain unchanged."
+    "reason": "Frozen W8 and RC diagnostics in use;Simpler formal target unmet. LIBERO terminated and awaits audited evidence-only admission; existing wave3 code is an ancestor of main."
   },
-  "scope": "A durable checkpoint of resumed original goal, not full completion. Three independently bounded native supervisors are active; no new scheduled automation.",
+  "scope": "Durable incomplete checkpoint after additional validation and cleanup;W8 is active, LIBERO3 validation complete but not yet admitted, RC11/12 complete, Simpler14/20.",
   "goal_status": "active; resumed through official goal API without resetting objective or usage",
   "storage_cleanup": {
     "report": "validation-storage-retention-20261025.json",
-    "removed_files": 8531,
-    "reclaimed_GiB": 23.6257,
+    "removed_files": 9040,
+    "reclaimed_GiB": 28.91413116455078,
     "policy": "After each completed validation, retire unnecessary outputs only after audits and dependency review; keep required datasets and installer caches.",
     "startup_required_free_GiB": 322,
     "floor_GiB": 220,

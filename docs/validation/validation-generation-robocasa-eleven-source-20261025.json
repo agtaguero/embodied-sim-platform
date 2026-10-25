@@ -1,0 +1,47 @@
+{
+  "commit": "c974346edb510bfc515ae51e2210ab841e43cdcd",
+  "planned_sources": 12,
+  "passed_stages": 22,
+  "accepted_executions": 242,
+  "attempted_candidates": 257,
+  "distinct_formal_families": 220,
+  "small_families_overlapping_formal": 22,
+  "commands": 61693,
+  "physics_steps": 1542325,
+  "rgb_frames": 123870,
+  "initial_final_proprio_checks": 3872,
+  "limits": [
+    "Eleven fully audited sources only. CloseDrawer small generated two successes but failed required mobile coverage; its saved-state audit/formal20 were not run and it is excluded.",
+    "Official reset performs bootstrap settling before restoring source initial state; no claim of zero total physics initialization.",
+    "Every original source command executed once under current 20 Hz controls and fixed action permutation; source archive collection timing is not replayed.",
+    "Small and formal source families overlap and are counted only once as distinct formal sources."
+  ],
+  "schema_version": "robocasa-eleven-source-checkpoint.v1",
+  "snapshot_utc": "2026-10-25T11:09:50.800575+00:00",
+  "status": "11_of_12_complete_not_admitted",
+  "complete_sources": 11,
+  "admission_updated": false,
+  "close_drawer": "Small2/4 accepts only stationary sources102/103; mobile binding audit failed, saved-state audit and formal20 not run.Only episode100 among110 has nonzero base actions; expanding the source window cannot provide a second mobile source.",
+  "replay_diagnostic": "v3 replayed source100(460 commands) and101(124),14600 substeps, no render. Neither final native success;101 transiently successful at108 then false at124. Restoring each original final source state separately gives native success and exact16-dimensional original observations. Labels describe saved states, not proof of current action replay.",
+  "controller_diagnostic": "Zero original commands;2 initial restores, necessary reset/bootstrap physics recorded separately. Source100 controller origin differs28.5169m from current native origin after restore/forward;101 differs9.7e-8m. Forced observations do not update it. Stale composite origin is a testable hypothesis; no repair or causality claim yet.",
+  "references": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/eleven-complete-close-mobile-failed-readback-v1.json",
+      "sha256": "6f3b05e865332a718398aa8c35e5a3ae1141c40712b0b423941620a1a3220e07"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/close-drawer-source-gap-readback-v1.json",
+      "sha256": "a0b8399a6568f4807925ab7bbdda0cb4d96432d777e6e537e6961be0a931b136"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/close-drawer-diagnostic-v3-analysis-v1.json",
+      "sha256": "1ab031809a5786d08f8407b95dfe6a18d8818d2e3631877662f9f714ae043399"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/close-controller-inspection-v1/report.json",
+      "sha256": "3def745435cec306bd0c0f33c81643cf3e835b2e3c68049051d6fbd7830ead27"
+    }
+  ],
+  "storage": "484 intermediate NPZ copies from22 fully audited terminal stages deleted after exact byte/NPY comparison;242 canonical NPZ and all metadata retained.Entire CloseDrawer and diagnostics protected.",
+  "next": "Check native composite origin refresh semantics and run one bounded same-action comparison; any production identity change requires fresh applicable small/formal validation."
+}

@@ -103,5 +103,32 @@
     "other_inflight_worktrees": "preserved unchanged; they are not safe to merge/clean yet",
     "implementation_commit": "a3d6205",
     "merged_to_main": "ff-only"
+  },
+  "post_validation_cleanup": {
+    "utc": "2026-10-25T11:03:53.310069+00:00",
+    "status": "passed",
+    "removed_files": 509,
+    "preserved_files_verified": 1362,
+    "reclaimed_allocated_bytes": 5678452736,
+    "reclaimed_allocated_GiB": 5.288471221923828,
+    "free_bytes": 370515357696,
+    "free_GiB": 345.0693168640137,
+    "net_free_change_GiB": 4.8018646240234375,
+    "scope": "25 W7 and 484 completed RoboCasa stage intermediate archives only; canonical published NPZ, PARTIAL raw, all metadata and entire CloseDrawer preserved. Active W8/LIBERO/Simpler and installation caches excluded. Concurrent active jobs may change filesystem free space.",
+    "plan_sha256": "f27147fcb0ab5a089eb1917996c0d0555bf665478318cff6013d5fdcb4ab68a7",
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/post-validation-prune-verification-v1.json",
+      "sha256": "7e46c7407c0e797edd05565b126d15ba6b1c8aa5a3cb90887be2a3f3a21e2f97"
+    },
+    "journal": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/post-validation-prune-journal-v1.jsonl",
+      "sha256": "7ab3e56a66628aa71152182c404c4af4351900cf8e4eb23080665ed3cebce324"
+    }
+  },
+  "cumulative": {
+    "removed_files": 9040,
+    "reclaimed_allocated_bytes": 31046311936,
+    "reclaimed_allocated_GiB": 28.91413116455078,
+    "scope": "Original cleanup plus terminal W7/RC22 intermediates; original snapshot fields above remain historical."
   }
 }

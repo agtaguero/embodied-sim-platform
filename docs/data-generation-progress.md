@@ -610,3 +610,29 @@ RoboTwin W7 于 10:22:40 UTC 启动固定 8 项小批窗口；LIBERO wave3 于
 10:24 UTC 启动三个新源的单 CPU 串行验收。均保留独立监督器、STOP、冻结计划和
 预算，详见[接续检查点](validation/validation-generation-resume-20261025.json)。
 这些在途批次不计入已准入结果，运行时不得重复启动或改写其冻结树。
+
+### 2026-10-25 后续批次验证与清理
+
+RoboTwin W7 已结束：8 项中 6 项小批通过、1 项 PARTIAL、1 项零成功，
+共接受 13／35 候选。累计至 W7 扫描 87／100、小批通过 82、PARTIAL 4、
+零成功 1；正式 20 条验收仍为 0。独立数组审计及可复算谓词的边界见
+[第七阶段报告](validation/validation-generation-robotwin-scan-phase7-20261025.json)。
+W8 于 10:59 UTC 启动另外固定 8 项，其在途结果不并入以上终态统计。
+
+RoboCasa 原批次完成 11／12 来源，22 个阶段通过，正式 220 个唯一来源家族。
+CloseDrawer 小批的两条成功均不含移动底盘动作，移动覆盖审计失败，正式批未跑。
+诊断确认原示范末态恢复成功，但逐步执行原动作后失败；零动作检查又发现来源
+100 的控制器原点在状态恢复后仍陈旧。这是待验证的修复方向，尚未改生产实现或
+新增准入，详见[11 来源检查点](validation/validation-generation-robocasa-eleven-source-20261025.json)。
+
+LIBERO wave3 的三个新来源已全部完成小批 2 条、正式 20 条及审计，正式合计
+60／68 候选、60 个唯一家族，小批 6 条与正式重叠。监督器已退出；需完成独立
+证据和主线身份复核后再准入。Simpler v36 抬高推动位置后在第 76 步进入推物，
+但 80 步内仍失败且末段前臂接触干扰罐，不能作为成功；正式批仍是 14／20。
+
+已按新规则清理 W7 和 RoboCasa 22 个已通过阶段的 509 个中间副本，再回收
+5.29 GiB，1,362 个保留文件摘要复核通过；累计回收 28.91 GiB。所有最终数组、
+必要 PARTIAL 原始文件、元数据和 CloseDrawer 诊断保留，安装与下载缓存未动。
+已退役 raw ZIP 的原封装字节不能重算；保留的 canonical 文件仍含逐字节相同的
+NPY 数组。具体删除映射及下一步见[清理报告](validation/validation-storage-retention-20261025.json)
+和[接续检查点](validation/validation-generation-resume-20261025.json)。
