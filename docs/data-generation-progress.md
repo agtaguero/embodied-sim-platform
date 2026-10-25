@@ -73,6 +73,7 @@
 - [RoboTwin 首 7 个组合小批验收](validation/validation-generation-robotwin-first-seven-20261024.json)。
 - [RoboTwin 第二阶段扫描与重试队列](validation/validation-generation-robotwin-scan-phase2-20261024.json)。
 - [RoboTwin 第三阶段扫描](validation/validation-generation-robotwin-scan-phase3-20261024.json)、[新增 50 条原生扩增源](validation/validation-robotwin-source50-20261024.json)。
+- [RoboTwin 第四阶段 8 项小批与异常归因](validation/validation-generation-robotwin-scan-phase4-20261025.json)。
 - [RoboTwin 原版资产 MuJoCo 重放](robotwin-native-engine-ports.md)、[两条完整小批验收](validation/validation-robotwin-native-port-mujoco-20261024.json)。
 - [原版任务引擎适配](native-task-engine-ports.md)、[当前双引擎与 Portable 120 条验收](validation/validation-generation-native-engine-ports-20261024.json)。
 - [RoboTwin 原生扩增](robotwin-demonstration-augmentation.md)、[20 条与密集驱动审计](validation/validation-robotwin-augmentation-20261024.json)。
@@ -147,15 +148,18 @@ BDDL/proprio 复算。登记数、已下载数和当前验收数分别记录。
 当时新增 23 个门禁后的目录为 130／83，动态门禁已生效；最新服务快照以
 上文 LIBERO 升级后的 134／87 为准。
 
-- RoboTwin 100 个 clean/randomized 组合已扫描 55 个、通过 53 个，剩余 45 个
-  尚未扫描；`dump_bin_bigbin.randomized` 与 `open_microwave.randomized` 另列
-  40 候选的有界补验队列，时间预算另行冻结，使用新输出保留原 PARTIAL。
-  53 个通过组合均仍待最低 20 条扩验，不能把每项 2 条当作批量完成。
+- RoboTwin 100 个 clean/randomized 组合截至 2026-10-25 已扫描 63 个、61 个通过
+  每项 2 条小批，剩余 37 个尚未扫描；`dump_bin_bigbin.randomized` 与
+  `open_microwave.randomized` 仍为 PARTIAL，另列 40 候选的有界补验队列，
+  时间预算另行冻结，使用新输出保留原结果。61 个通过组合均仍待最低 20 条扩验，
+  不能把每项 2 条当作批量完成；最新 8 项尚未新增准入门禁。
   dump_bin_bigbin 两变体、hanging_mug.randomized、lift_pot.randomized、
   move_pillbottle_pad.clean 与 open_microwave.randomized 扩验需单独冻结预算。
-  累计拒绝包括 23 次初始物体不稳定、5 次任务失败、15 次运动规划失败、2 次规划
-  关节越限及 7 次原生空抓取位姿异常。未放宽检查；连续 30 分钟窗口结束后在
-  配方边界暂停并交还 GPU，下一项为 `place_container_plate.randomized`。
+  累计 124 条接受轨迹／182 候选（含两条 PARTIAL），58 次拒绝按原因拆分为
+  24 次初始物体不稳定、8 次任务失败、16 次运动规划失败、2 次规划关节越限及
+  8 次其余原生执行异常。原始账本中不稳定异常仍记在 native_execution_error 内，
+  本表仅作分类。最新固定 8 项窗口完成后已交还 GPU；下一项为
+  `place_mouse_pad.randomized`，须重新取得运行窗口和磁盘预算。
 - RoboTwin stack_blocks_two clean 扩增已完成最终身份 20/20 并合入主线；旧批次
   取消前的 14 条完整原始轨迹及报告继续保留，未用于当前门禁。
 - Isaac Sim 原版 Panda/PushCube 及受 Portable 角度驱动单位修正影响的六个
@@ -405,3 +409,24 @@ Simpler 的单回合参数诊断使抬升阶段完成，但后续接近阶段仍
 265 项登记／90 项可用；主线其他 135 个完整配方对象和 15 个既有 provider 身份不变。
 独立代理对 132 条数据索引、NPZ、初末审计及源家族绑定复核通过。登记增加不表示
 额外 124 项已验收，门禁仅恢复本轮有完整新证据的六项。
+
+
+### 2026-10-25 RoboTwin 第四阶段有界扫描
+
+冻结执行树 `f0e89c0` 在 07:40:54—07:50:24 UTC 完成预定 8 个组合，共用时
+569.80 秒；每项 2 条，共 16 条成功／22 候选、2,745 个观察窗口、41,074 个实际
+物理步和 11,044 个四路 RGB 相机观察样本。未执行第 9 项，也未自动重试旧 PARTIAL。
+新输出经独立 CPU 读回，摘要链、密集驱动掩码、填充、T+1、按实际 timestep 计算
+的累计时钟及 RGB 变化均通过。独立读回没有重算缺少夹爪缓存、功能点配置或冻结
+目标的完整原生成功谓词，也未做物理重放；成功来自执行现场的原生检查。
+
+6 次拒绝完整保留，其中两次执行异常分别为 `place_empty_cup.randomized` 的初态
+物体不稳定，以及 `place_fan.clean` 的空目标位姿断言。后者在固定原生专家中存在
+抓取位姿为 None 后仍构造移动动作的路径，但保存日志没有 traceback，不能认定
+已动态确认该具体调用链。没有修改原生源码、阈值或失败记录。
+
+8 个配方的完整身份及 provider 身份与主线 `5546ead` 一致。本轮只记录小批证据，
+没有新增门禁；全部最低 20 条扩验仍待完成。旧 55 份报告、原 STOP、原 matrix.json
+共 57 个文件保持字节不变。窗口结束后 worker 全部退出，GPU 和本窗口未使用的
+预留额度已归还；下一窗口需要重新协调。见
+[第四阶段报告](validation/validation-generation-robotwin-scan-phase4-20261025.json)。
