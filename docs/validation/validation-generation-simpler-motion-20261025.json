@@ -1,6 +1,6 @@
 {
   "schema_version": "simpler-motion-validation.v1",
-  "snapshot_utc": "2026-10-25T09:27:39.543027+00:00",
+  "snapshot_utc": "2026-10-25T09:31:46.159409+00:00",
   "status": "formal_partial_not_admitted",
   "worktree": "/tmp/sim-platform-generation-simpler-expert",
   "branch": "codex/generation-simpler-expert",
@@ -20,7 +20,8 @@
     "v29": "Using actualmetadata model order, isolated CPU exact robot meshes plus3oriented declared objectboxes reproduce forearm–distractorobject2 penetration about6.8mm at saved stalled joints.27fixed orientation variants fromsavedclose-above state:4pass discreteIK/joint-limit/robot-object checks, allworldyaw+0.6rad. Noarena, renderer, swept proof, nativeepisode or readiness admission.",
     "v30": "One world yaw +0.6 rad change before step 59: 80 native actions, 13,680 physical substeps, native success false throughout, truncated at 80. Phase counts: lift 20, outside 17, across 11, approach 8, close 21, descend 3; no push. All 80 saved native flags independently recomputed exactly. No accepted data or production change.",
     "v31": "Five fixed yaw choices from saved reset qpos all rejected: negative/zero yaw approached the source object box; positive yaw failed IK while joint values remained within limits. 873 auxiliary collision-scene microsteps at 1 us, no native action rollout. Boxes use v26 step 58 poses (source 0.333 mm from settle), not exact reset geometry.",
-    "v32": "Eight predeclared yaw/closure phase and height schedules all rejected during descent because the source box was within the 2 mm finger clearance. Positive separation 0.65–0.92 mm is proximity, not mesh penetration or native physical contact. No native rollout or production change."
+    "v32": "INVALID AS A YAW EXPERIMENT: independent AST review found desired orientation was never read. The generated script reused segment_rotation instead of desired, so all eight schedules used fixed_rot. Original report remains preserved; its claimed yaw-schedule failure conclusion is withdrawn. Positive box proximity measurements do not prove native physical collisions.",
+    "v33": "Corrected auxiliary diagnostic explicitly uses desired yaw and records each phase target quaternion/delta. Of the same eight schedules, six pass the discrete intended path and two fail IK (extra height 0.04 m and yaw beginning at detour_across). Root independently checked every recorded phase delta is exactly the intended world yaw 0 or 0.6 rad. No native environment rollout, arena, actual object meshes, continuous collision proof or accepted data."
   },
   "implementation": [
     "Pitched orientation, two base-forward detour phases, feedback push from measuredTCP, height compensation during both descent and push.",
@@ -59,8 +60,9 @@
       "partial_readback": "All14saved episodes individually audited; READY-only admission audit not bypassed. Formal target remains unmet.",
       "small_family_overlap": 2
     },
-    "diagnostic_independent_readback": "v30 all80 saved native predicates independently exact;v31 script/report and role/bounds readback passed with explicit scope corrections. v32 independent readback pending at this snapshot.",
-    "fresh_assets_after_v32": "All 341 native/source files and 54 render files match the frozen asset identities byte for byte."
+    "diagnostic_independent_readback": "v30: all 80 saved native predicates independently exact. v31: roles and limitations verified. v32: invalid yaw implementation independently identified. v33: independent Hamilton quaternion recomputation matches all 36 phase targets exactly; six ideal discrete paths pass and two fail IK. No native success or admission claimed.",
+    "fresh_assets_after_v32": "All 341 native/source files and 54 render files match the frozen asset identities byte for byte.",
+    "fresh_assets_after_v33": "All 341 native/source and 54 render files exactly match frozen identities after the corrected auxiliary diagnostic."
   },
   "identity": "534edae7b394242e696e9a201fb754f780f74025ba2849aa348e7f54cf887033",
   "historical_failures_preserved": true,
@@ -156,12 +158,28 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/asset-readback-after-v32-v1.json",
       "sha256": "039245a69d2fcb12877310dd3a0b13f5e93e463b46ad99dc929ff431990f92ac"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/peer-review-capture-v32-invalid-yaw-v1.json",
+      "sha256": "917a6bff073ed1dad0571c3b8f592c5e37f67ce5d7682d7c9efe4b895cd9d731"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/phase-path-collision-diagnostic-v33.json",
+      "sha256": "b6f8da2c3727e24d8e81855910b32bc3124087428cab289dcf9d82351deda194"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/peer-review-capture-v33-orientations-v1.json",
+      "sha256": "f9f72cdc9f7345516c52206ffca1f82ad2a6195051ed68657640d8124df20305"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/asset-readback-after-v33-v1.json",
+      "sha256": "60611dbdc90d9a8fa4816ec4d3a8719b5d781ea588e8d43390c62594eda06cb5"
     }
   ],
   "next": [
     "Keep 2c0dabc unmerged with the gate closed; retain small 2 and formal 14 PARTIAL without pooling or relabeling.",
     "Develop paths and orientation timing that account for the whole arm and source clearance within the native 80-action horizon. Late yaw and constant yaw from reset were unsuccessful; do not promote these diagnostics.",
-    "Complete the independent v32 scope review; use archived scripts and frozen assets, avoiding generated collision caches.",
+    "After a newly coordinated GPU grant, perform one bounded native scene 44 diagnostic: yaw +0.6 rad and early closure starting at detour_across, no extra height, unchanged 80-action horizon and native controller/limits. This is a v33 screening candidate, not a production change or formal success.",
     "Any selected execution identity change requires a fresh small batch of 2, then a formal batch of 20 and independent audit before integration.",
     "Untried scene IDs 32–41 are not evidence; do not extend the original budget or resample silently to claim 20."
   ],
@@ -172,7 +190,7 @@
     "production_model_order_and_bbox_changed": false
   },
   "diagnostic_scope_corrections": [
-    "v31/v32 use zero-gravity auxiliary SAPIEN scene.step(dt1e-6) per sampled configuration. Original no-dynamics shorthand does not mean zero physics steps; these are not the native controller/environment trajectory.",
+    "v31/v32/v33 use a zero-gravity auxiliary SAPIEN scene.step(dt=1e-6) per sampled configuration. This is not zero physics and is not a native controller/environment rollout.",
     "Object geometry is oriented declared bounding boxes from same-triplet scene42 metadata and poses from scene44 step58; robot begins at saved reset qpos. There is no arena, actual object mesh, native tracking or continuous swept proof.",
     "v31 positive-yaw rejections report IK failure, not a joint-limit violation. v32 positive-separation clearance rejections are not physical collision claims."
   ]

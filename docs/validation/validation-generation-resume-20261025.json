@@ -1,0 +1,83 @@
+{
+  "schema_version": "generation-resume-checkpoint.v1",
+  "snapshot_utc": "2026-10-25T09:33:55.382914+00:00",
+  "status": "incomplete_checkpoint",
+  "main_before_checkpoint": "8ca7c51f6640f66f2adb30d1371449f3d11fc499",
+  "catalog": {
+    "registered": 265,
+    "available": 93,
+    "scope": "Last verified live HTTP snapshot, not inferred from preparations."
+  },
+  "lanes": {
+    "robocasa": {
+      "complete_sources": 7,
+      "target_sources": 12,
+      "current": "CounterToMicrowave small2 passed; formal13/20 accepted at snapshot, stage still running.",
+      "native_supervisor_running": true,
+      "session_id": 12088,
+      "supervisor_pid_at_snapshot": 3163576,
+      "frozen_commit": "c974346edb510bfc515ae51e2210ab841e43cdcd",
+      "worktree": "/tmp/sim-platform-generation-robocasa-wave2",
+      "handoff": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/resume-snapshot-seven-complete-v2.json",
+        "sha256": "c851d659b48b0619fdcedef0e4f3d017065e1ce12203a1c10c4d0488075aafbe"
+      },
+      "first_resume_action": "Read native-v1/supervisor.json and fresh process identity. Do not start a second supervisor or mutate/rebase the running tree.",
+      "stop_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/native-v1/STOP"
+    },
+    "libero": {
+      "admitted_sources": 9,
+      "total_sources": 130,
+      "wave3_native_started": false,
+      "next_sources": [
+        "libero-official-10-004",
+        "libero-official-10-006",
+        "libero-official-spatial-002"
+      ],
+      "preparation_checks": "Three installed sources freshly hashed; 19 storage/cancellation tests passed, including an independent rerun. No download.",
+      "worktree": "/tmp/sim-platform-generation-libero-registry-wave3",
+      "handoff": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-20261025-v1/preparation-handoff-v1.json",
+        "sha256": "f0341eb8b6933b0061980279884b2ed15789b1a1715c2b61c7bc1a716d88350b"
+      }
+    },
+    "robotwin": {
+      "scanned": 79,
+      "total": 100,
+      "small_passed": 76,
+      "partial": 3,
+      "formal20_complete": 0,
+      "next_window_native_started": false,
+      "worktree": "/tmp/sim-platform-generation-provider-registry",
+      "handoff": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-external-20261025-v1/restart-handoff-20261025-v1.json",
+        "sha256": "322890adcf4a702e89155429756417ec6f05da6ac2b6aa801dad7a1a71cf9e4e"
+      }
+    },
+    "simpler": {
+      "formal_accepted": 14,
+      "formal_target": 20,
+      "formal_candidates": 50,
+      "status": "PARTIAL_not_admitted",
+      "worktree": "/tmp/sim-platform-generation-simpler-expert",
+      "frozen_commit": "2c0dabc44f0918d33209f8473f58ec7a8d517ea8",
+      "native_running": false,
+      "latest_diagnostic": "v32 yaw conclusion withdrawn due to an auxiliary script assignment bug; corrected v33 has six ideal discrete path candidates, independently checked, awaiting one bounded native diagnostic.",
+      "report": "validation-generation-simpler-motion-20261025.json"
+    }
+  },
+  "external_batch_blocker": "Only basic bwrap availability/PID topology probes passed. The mount-FD private-namespace launcher, replacement-directory IO negative tests and lifecycle cleanup are incomplete. Held directory descriptors plus polling do not strictly prevent lazy-detach fallback. Do not execute the current draft or treat it as an admitted batch.",
+  "resume_order": [
+    "Inspect the existing RoboCasa supervisor and keep its 45.25 GiB reservation while active.",
+    "Complete and independently verify one external storage isolation launcher with unconditional owned-process cleanup. Preserve all drafts and failed diagnostic evidence.",
+    "Freeze separate disk budgets and execution identities for LIBERO wave3 and RoboTwin W7; coordinate CPU/GPU before native execution.",
+    "Use the corrected Simpler v33 candidate for a bounded scene44 diagnostic when GPU is available; a chosen production change still requires fresh small2 then formal20 before admission.",
+    "Integrate only fully verified units, with full applicable regression, ff-only main and post-integration checks; retain incomplete branches."
+  ],
+  "version_control": {
+    "remote_push": false,
+    "unfinished_worktrees_preserved": true,
+    "reason": "RoboCasa is actively running; Simpler has unmet formal target; remaining registry batches and external isolation are incomplete."
+  },
+  "scope": "A durable checkpoint, not full completion or a new scheduled automation. Existing RoboCasa supervisor continues its already frozen bounded plan; other new batches have not started."
+}
