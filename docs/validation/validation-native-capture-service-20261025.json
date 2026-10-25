@@ -1,0 +1,61 @@
+{
+  "schema_version": "native-capture-service-validation.v1",
+  "date": "2026-10-25",
+  "status": "passed",
+  "service_upgrade": {
+    "status": "passed",
+    "pid": 3089764,
+    "main_commit": "64ca1892ebb678ac69935e2dd24bb5b04774baf7",
+    "health": {
+      "status": "ok",
+      "version": "0.11.0-dev",
+      "mode": "local",
+      "data_dir": "/home/byd/Projects/sim-platform/.local-data"
+    },
+    "seconds": 112.27747087087482,
+    "records_unchanged": {
+      "runs": 42,
+      "generations": 5,
+      "datasets": 5,
+      "training/jobs": 2,
+      "capture": 0
+    },
+    "registered_generation_recipes": 141,
+    "available_generation_recipes": 85,
+    "native_capture_available": 3,
+    "capture_options_match_public_projection": true,
+    "external_hardware_validated": false,
+    "v1_assertion_correction": "The service exposes a documented projection of internal capture recipes; v1 compared unlike object shapes. This read-only follow-up checks the public fields. No second restart or product change.",
+    "parallel_validation_workers_untouched": true,
+    "script_sha256": "18ce6d9117f113d1530533125fdb716d15e393d09ca36aeb9de58f3c57c2d834"
+  },
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-native-capture-upgrade-v1/service-readback-v2.json",
+      "sha256": "afe6867e4ac969ce9642fb4c45a813912fbfefcd8744e13890564b508c354eba"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-native-capture-upgrade-v1/catalog-v2.json",
+      "sha256": "c87495274a9ee0858a4dc7596f9d65d0af73c290543fd24c89664c23d6635108"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-native-capture-upgrade-v1/capture-options-v2.json",
+      "sha256": "5892533922e4f5aa12de22517146816fd40b1a064824a5175231471e7d830448"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/native-capture-ui-20261025/report-v3.json",
+      "sha256": "428efc720cee931ef7fd53b4175bcd141d34b78a530e7c526fb6cf463f05dcce"
+    }
+  ],
+  "ui_summary": {
+    "three_native_options_selectable": true,
+    "portable_waiting_and_start_disabled": true,
+    "maniskill_single_panda_gripper_translation": true,
+    "robotwin_left_right_xyz_rotation_grippers": true,
+    "without_session_motion_controls_disabled": true,
+    "capture_sessions_created": 0,
+    "external_hardware_not_validated": true
+  },
+  "boundary": "This is UI/API deployment verification of the already-native-validated 3 capture bindings; no new capture session or user generation job was created. Full generation catalogue later changed only by RoboCasa admission withdrawal caf0b1b (141/81), independently read back without restart.",
+  "latest_main_note": "Generation repair main19e397d has since been integrated (141 registered/84 available on disk); the running service code in this deployment evidence is still64ca189. A later code reload needs a separate record."
+}

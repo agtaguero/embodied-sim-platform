@@ -457,5 +457,34 @@
     "Engine task ports are not official cross-engine benchmark scores or full benchmark coverage.",
     "RoboTwin replay uses twenty distinct episodes of one source family; it is not twenty independent families.",
     "Native capture, real devices, Simpler and the remaining native RoboTwin matrix are outside this validation."
-  ]
+  ],
+  "local_main_integration": {
+    "status": "passed",
+    "commit": "19e397df8687560ca5939215e28844c282a644a2",
+    "method": "ff-only; no merge commits",
+    "postmerge_tests": 107,
+    "root_evidence_hashes_rechecked": 48,
+    "gate_reports_rechecked": 7,
+    "completed_branch_and_worktree_removed": true,
+    "pushed": false,
+    "checks": [
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/root-integration-review-20261025-v1.json",
+        "sha256": "6e012c47293eb2eb65963edf3152ad70ed1fb6ee65c23838c768ca0e81b96e47"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/main-postmerge-smoke-v1.log",
+        "sha256": "c64b7c1f52e0acfc9f41c8e8f5576c568219ade5f82c5bf4139fc9cd5afeb972"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/main-postmerge-smoke-v2.log",
+        "sha256": "f25c2b3e92306d519e6553758eb3d6c4d4d179eb76776797843dc3f209e372f6"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/worktree-cleanup-preserved-20261025/cleanup.json",
+        "sha256": "f24a6208edefe205678654f7a85679e1bc8fcb81ab189c3e8f78f3aff0bf6a1d"
+      }
+    ],
+    "test_invocation_note": "Initial postmerge v1 named a nonexistent capture-catalog test file and collected zero tests; retained unchanged. Correct v2 collected and passed107 relevant tests. No implementation repair was needed."
+  }
 }
