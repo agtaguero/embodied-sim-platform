@@ -94,3 +94,18 @@ LIBERO 下一阶段 12 源缓存约 7.739 GiB、输出保守 47.25 GiB，尚未�
 
 暂停前主机核验：本任务 generation/capture worker、validator、保存态审计进程均为 0，
 NVIDIA compute-apps 为空；v2/v3 STOP 均保留。常驻平台服务保持运行。
+
+## 2026-10-25 接续更新：七项引擎配方已完成
+
+以上仍是暂停时的历史快照。恢复后，冻结 `af0592c` 的 RoboTwin Isaac 使用独立新输出
+`mujoco-state-refresh-v2/isaac-robotwin-formal20-resumed-20261025-v1/`，在原
+3,600 秒／50 候选／8 GiB 预算内完成正式 20／20，双独立审计通过；worker 用时
+1,173.14 秒，全部验收进程退出后已明确交还 GPU，没有自动启动 Simpler 或专家矩阵。
+
+七项当前绑定现均具备小批 2 条和正式 20 条；对齐主线 `caf0b1b` 后，1,189 项完整回归、
+构建和身份/目录对比通过。三项 MuJoCo 门禁据新完整证据恢复，四项 Isaac 换为当前身份
+证据；历史报告、暂停索引、STOP 和失败输出不变。LIBERO 六项与 RoboCasa 四项关闭状态、
+三项原生采集门禁保持原值。Portable 采集仍需自己的独立验收，不能用这七项替代。
+
+后续进度以[本次重验记录](validation/validation-generation-mujoco-state-refresh-20261025.json)
+和[推进账本](data-generation-progress.md)为准；旧表格中的 6／7 和原分支 SHA 不再代表当前完成度。

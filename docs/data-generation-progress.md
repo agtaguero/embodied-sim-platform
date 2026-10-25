@@ -294,3 +294,25 @@ family、fixture、RGB 回读，以及绑定固定原生源码与来源后的独
 CounterToDrawer 保留 15／16 条。取消作业的部分数据保留，但不拼接为新身份正式批。
 共享执行顺序修复后，旧四源及新八源需要重新执行 2+20、原动作绑定及保存态观测/判据审计。
 详见[准入撤销记录](validation/validation-generation-robocasa-state-admission-20261025.json)。
+
+### 2026-10-25 MuJoCo 同帧修复与七项引擎配方重验
+
+Portable 和原版 Panda MuJoCo 现在在物理步后刷新派生状态，保证关节、TCP、物体和
+RGB 对应同一时刻；轨迹保留原生命令/状态精度，避免保存时强制 float32 引入不可重放误差。
+Panda Isaac 材质只使用冻结资产清单明确声明的纹理，不读取同名的额外 PNG。
+
+受代码身份变化影响的七配方均完成独立小批 2／2 和正式 20／20，共 140 条正式轨迹、
+22,656 个控制观察窗口和 22,796 帧 RGB；三项 MuJoCo 恢复准入，四项 Isaac 更新为新身份
+证据。最后一项 RoboTwin Isaac 在原 3,600 秒／50 候选／8 GiB 预算内完成，worker 用时
+1,173.14 秒；20 个源 episode 属于同一个源家族，执行 82,560 个原始驱动和物理步。
+历史失败、超时、PARTIAL 及暂停 STOP 保留，没有拼接旧批次。
+
+MuJoCo 独立命令重放和同帧 FK 通过，误差约 1e-15；Isaac 的独立数组、源链、时钟、
+保存态成功判据与 FK 读回通过，其中 RoboTwin TCP 最大位置误差为 5.58e-7 米。
+Isaac 审计没有重新执行 PhysX 动力学或独立渲染，原版任务适配也不等于官方跨引擎成绩。
+
+对齐 `caf0b1b` 后，1,189 项完整回归和前端构建通过；五个受影响 provider 与原生验收
+身份一致，其余 12 个 provider 和 134 个完整配方对象不变。代码目录为 **141 登记／84 可用**，
+LIBERO 六项与 RoboCasa 四项仍关闭，三个原生采集门禁保持可用。Portable 采集尚待独立
+新身份验收，本单元没有重启常驻服务。各执行树的原始 worker 摘要保留，不以合后新摘要回写。
+详见[七项重验与精度审计](validation/validation-generation-mujoco-state-refresh-20261025.json)。

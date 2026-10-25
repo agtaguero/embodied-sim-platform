@@ -1,0 +1,461 @@
+{
+  "schema_version": "generation-mujoco-state-refresh-validation.v1",
+  "status": "passed",
+  "date": "2026-10-25",
+  "scope": "Repair same-frame MuJoCo observations, preserve native command/state precision, bind Panda Isaac textures explicitly; revalidate seven affected recipes with independent batches.",
+  "frozen_native_commits": {
+    "retained_five": "4e9d5e1f1be329466d668941d26d7204f98a2b89",
+    "panda_and_robotwin_isaac": "af0592ce18ece499275a3049364aeffd03440906"
+  },
+  "integration": {
+    "base_main": "caf0b1b336bd49a80eb3fd17d13c1caf3d3074bd",
+    "code_commit": "717cb434bc76a0679dc9747ccc7205e799425f43",
+    "worker_sha256": "25a9ebd847c11254bd694588ffaaf1d688dfefdc848ade6073aa5f89de7a3848",
+    "scope_note": "New plans freeze the integrated whole-worker identity. Historical native executions retain their actual frozen worker identities; selected provider and full recipe identities were checked unchanged.",
+    "provider_comparison": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/integration-identity-comparison-v1.json",
+      "sha256": "9e3031ffffd21465a75a62d37f47c9696a4f8d76a6983bbe37358a0c91cbef74"
+    },
+    "catalog_comparison": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/integration-catalog-comparison-v1.json",
+      "sha256": "38dee4352b13db23de9f24141fe7a578d8ca1d3ece4f128bd717c6fbfb8c69bc"
+    },
+    "pytest": {
+      "passed": 1189,
+      "skipped": 0,
+      "seconds": 77.6,
+      "log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/integration-full-pytest-v1.log",
+        "sha256": "209337b6cd6416224078890269505f2cc019bb91caa50968307492094e04f583"
+      }
+    },
+    "web_build": {
+      "status": "passed",
+      "log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/integration-web-build-v1.log",
+        "sha256": "2dddddf5de31b3fc525bad2d6b28a9a9a3b4129414a75ed56fc0cabc520e5acc"
+      }
+    },
+    "independent_all_seven_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/seven-recipe-independent-final-review-20261025-v1.json",
+      "sha256": "4007dfd230c59be4cc39c4aa658854187cd9c6a46ef615b00c3b9c2c76110fe1"
+    },
+    "final_admission_check": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/integration-final-admission-check-v1.json",
+      "sha256": "2c89ae071514e8c918998f23e065ef82c4865a7db5a3c7ddd8c0042ecaf0f83f"
+    },
+    "gate_smoke": {
+      "passed": 86,
+      "skipped": 0,
+      "log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/integration-gate-smoke-v1.log",
+        "sha256": "5774a41cbf00403354b0bd6e21c6fd8b662c7f0f7582353f60c13f2b2cb978e8"
+      }
+    }
+  },
+  "counts": {
+    "recipes": 7,
+    "small_accepted": 14,
+    "small_candidates": 14,
+    "formal_accepted": 140,
+    "formal_candidates": 140,
+    "formal_control_observation_windows": 22656,
+    "formal_rgb_observation_samples": 22796,
+    "note": "Stage counts; not independent source-family counts. Historical partial/time-out attempts are excluded, preserved and not stitched into these complete batches."
+  },
+  "recipes": [
+    {
+      "recipe_id": "portable.panda_push_cube.mujoco.script_planner.v1",
+      "identity_sha256": "c70b13f13bed5ff1d53581858c0c217a7ce1992d7428d73a2030b71078c2fc84",
+      "provider_sha256": "50664bc96870caacb912d10695cc6f2095731bb8d4f50cc26901cabe64077a91",
+      "status": "passed",
+      "small": {
+        "accepted_episodes": 2,
+        "attempted_candidates": 2,
+        "commands": 240,
+        "rgb_observation_samples": 242,
+        "generation_id": "gen-f0d9b23d3c1147b8a5ae",
+        "dataset_sha256": "a1f758449f330a3d44e6f8a4c8f74d9cb0f04eda00027536cc65207124d72523",
+        "plan_sha256": "487232f194a1f411bfe01ddb132e6b6bcec48f6c2a948ba4eb14103bec80fd1e",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/small/portable-script.json",
+          "sha256": "86d3e80d6dae11d4a1e1de4bc1cc83f4c07b16f96b0d47cf25fdcff8606b4ef4"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/small/portable-script-audit.json",
+          "sha256": "ed3b128c560a9f310ee304021130625db6bd3e300d2e24aa0e7a63c41fb2df3a"
+        }
+      },
+      "formal20": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 20,
+        "commands": 2400,
+        "rgb_observation_samples": 2420,
+        "generation_id": "gen-dc5566398115439a899c",
+        "dataset_sha256": "5f8fed2b65cf570477523ec1fdc4a55b8493a4bf90730da16fea11a06ac5d50f",
+        "plan_sha256": "61d51b29be6e18dbd19b3236946d6ff58dddeb5e89edc473a5776ac53d3ba55e",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/portable-script.json",
+          "sha256": "7b93a8517116c9bedf5299874409c869e9a7b41faa152ef04a4351a65f6e5c18"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/portable-script-audit.json",
+          "sha256": "ffd4e2e3d69b4a687535fa60ca767efb99a96ce2c432f8a8af2104907918e5bd"
+        }
+      }
+    },
+    {
+      "recipe_id": "portable.panda_push_cube.mujoco.demo_augment.v1",
+      "identity_sha256": "f758ec97f565ce44529d2c3fac8d353ac3db93d045ba0eaa4a7a02d5d3fb74fa",
+      "provider_sha256": "50664bc96870caacb912d10695cc6f2095731bb8d4f50cc26901cabe64077a91",
+      "status": "passed",
+      "small": {
+        "accepted_episodes": 2,
+        "attempted_candidates": 2,
+        "commands": 240,
+        "rgb_observation_samples": 242,
+        "generation_id": "gen-7730fd5fcd0d48b39393",
+        "dataset_sha256": "b01b81fd1636b242553b2e9fbbbf4a4df31f5baef289ef0217b453ff46f17a42",
+        "plan_sha256": "bef6c55fb7830b02c0542e50c03c60854e16e66ffd0769fd72c91c42c8343c6e",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/small/portable-augment.json",
+          "sha256": "09753e2b83c930e45c2ec735350d626e14cc1ab3e06ba59cd8b96858a4e8b798"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/small/portable-augment-audit.json",
+          "sha256": "7bc9b6e946a02e422ee47515e3ce5e064d9c2c857efb2ed7ff7f8a0ec5bd5d24"
+        }
+      },
+      "formal20": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 20,
+        "commands": 2400,
+        "rgb_observation_samples": 2420,
+        "generation_id": "gen-fe14faa0e77141388503",
+        "dataset_sha256": "7ac86933c7cbeb1ea7188a35013b055cb18570007588b01920bc75a8f7a72c02",
+        "plan_sha256": "8981d8e0fb2e406f0e49f3111eaeafc2d616f05ee9e59a5c11043a4df4edb208",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/portable-augment.json",
+          "sha256": "86ef1308c075814c926c62fdf70243079107c5d3d8138bf75f86f673df828ca5"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/portable-augment-audit.json",
+          "sha256": "57d555b554fd06d15cf51b922a8248770a0fd067f3b2ed701cc6c0858809d983"
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushCube-v1.mujoco.port.v1",
+      "identity_sha256": "64ca0d166739bcca5c32d79957c066cce0482049ee0878706835bdcf98854f9e",
+      "provider_sha256": "ba30b09db045efddb035246b5f9a80a647ec42058eb6e73c44bee0eb10463062",
+      "status": "passed",
+      "small": {
+        "accepted_episodes": 2,
+        "attempted_candidates": 2,
+        "commands": 380,
+        "rgb_observation_samples": 382,
+        "generation_id": "gen-614bc707b9dd451bb706",
+        "dataset_sha256": "912ef0c40e63ecaaf7d6882ec2eabd5ee7d3bd44b5fb90ef3f526976d563a61d",
+        "plan_sha256": "d095a829896ce36120d7fd7fed27ccd35a674f790f87223762155628fc292f52",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/small/panda-port.json",
+          "sha256": "249f530154c8693495d7340ad3492a581335819c7baf70387e06add724eb08ff"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/small/panda-port-audit.json",
+          "sha256": "41c77b091fe9348f6a9f7a866f513701daeb4646ea610bb078aaaca09988df2a"
+        }
+      },
+      "formal20": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 20,
+        "commands": 3786,
+        "rgb_observation_samples": 3806,
+        "generation_id": "gen-169a71d84f0c460aac73",
+        "dataset_sha256": "baa7fc5d7a01bc4421b0304d24dcc35ace5ffdffba40bdcf8a3f830be92602a1",
+        "plan_sha256": "3c0571ac12eeb6a58efe6fc65574dacdff90045b68e53474ee77fa26dad388ee",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/panda-port.json",
+          "sha256": "8c83f6acfddf7711429e50d4f65a47e8ca8a2362cd8c413f5a6b9101959a5064"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/formal20/panda-port-audit.json",
+          "sha256": "f8ca3b69184c7171d56b688b1c919867511987fa6a37feae7f2f3bef15e7b938"
+        }
+      }
+    },
+    {
+      "recipe_id": "portable.panda_push_cube.isaacsim.script_planner.v1",
+      "identity_sha256": "8d2c194a807b367725b038065f768882f2758fe01bb3a1a704abeb4b44f73b16",
+      "provider_sha256": "11550d633da09d656b00cd00b7cba13f4aff0e80582de23703872091c057ffa6",
+      "status": "passed",
+      "small": {
+        "accepted_episodes": 2,
+        "attempted_candidates": 2,
+        "commands": 240,
+        "rgb_observation_samples": 242,
+        "generation_id": "gen-63bb8ed654954175a5e2",
+        "dataset_sha256": "ef21e47d8cd437d0c42830ef16554017e281c431f6943c8b9970aee30ae1a8b9",
+        "plan_sha256": "e172fae4203abc89082e0ff3e47fca89903508f9caf8f2e8fa4ad7e43989b274",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-small/portable-script.json",
+          "sha256": "b8c4f3faffc7fb91dc6eadf8d1b32ed24182339463c93a630a38adcdbe2d525e"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-small/portable-script-audit.json",
+          "sha256": "6838f9eb51b6cfc50fbf3bfbbf8c0e97b8f83d200963cb559049a4dbc16fe204"
+        },
+        "supplement_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-small/portable-script-supplement.json",
+          "sha256": "b0c69f1de75e644ba036308a803af003c91950d2bd036e05f404022f94ad0cef"
+        }
+      },
+      "formal20": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 20,
+        "commands": 2400,
+        "rgb_observation_samples": 2420,
+        "generation_id": "gen-6d4c2e0047754c6cb007",
+        "dataset_sha256": "fc2a2c4855dfcb33215ac70479ae4559bd011d755758d073a01435bb632b20a8",
+        "plan_sha256": "f054840d41611b20a2d4219d884d4a9b57d6f078d716f9d616006aa0cfddc81e",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-formal20/portable-script.json",
+          "sha256": "a5c57a4b6661b78b078589f4a510cb846b951101dada0d396cf72291547465af"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-formal20/portable-script-audit.json",
+          "sha256": "19d86b70c9ce08f6e2a46f70d47162a145faabab75d4110592a63eb231735516"
+        },
+        "supplement_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-formal20/portable-script-supplement.json",
+          "sha256": "6dcfd0b66fbd142eb087c473962924457a231bf7e9156dfe3a6ec2b92e8cc9b7"
+        }
+      }
+    },
+    {
+      "recipe_id": "portable.panda_push_cube.isaacsim.demo_augment.v1",
+      "identity_sha256": "1479c9baba2a78662abeccc2146475634128ed01119bfea570725d587fcb89cd",
+      "provider_sha256": "11550d633da09d656b00cd00b7cba13f4aff0e80582de23703872091c057ffa6",
+      "status": "passed",
+      "small": {
+        "accepted_episodes": 2,
+        "attempted_candidates": 2,
+        "commands": 240,
+        "rgb_observation_samples": 242,
+        "generation_id": "gen-a8483b4538fb45ba8bb8",
+        "dataset_sha256": "b145b1cdb3cf2f60f49f4addddd42261493ca17fddf2b9bf17c0e1e0f20ee4c4",
+        "plan_sha256": "ab7fab7c72d3da9b5b3181530e66c40d9794bb63033f8c29b6e470c13fcf5932",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-small/portable-augment.json",
+          "sha256": "4bb02b17030907b2c44743c42333ef9b1b613ec9e3f85f1c3c45aff4fb7a798f"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-small/portable-augment-audit.json",
+          "sha256": "82735a9be3bd7ad2d396a5de4b895110106e14ff270f4280660c0b3d334b42c6"
+        },
+        "supplement_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-small/portable-augment-supplement.json",
+          "sha256": "609dca08d77b2b7d41661ee968c8bafff707739f334c24dc567a996bb0409490"
+        }
+      },
+      "formal20": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 20,
+        "commands": 2400,
+        "rgb_observation_samples": 2420,
+        "generation_id": "gen-96de16eb93ba4e709af8",
+        "dataset_sha256": "3684be764c0efec92898d74348088f7521d09f9ff4a6507f22b74555560c586f",
+        "plan_sha256": "ed46527ee0d8903ee75c9161297fc467dcabe4f06fb3878d0c6f258d9b032d6f",
+        "worker_code_sha256": "44b3d68488a7b3e795485158ed5e4544552251544ddd48428ffce07a570e013e",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-formal20/portable-augment.json",
+          "sha256": "cdd98e27bc039bffdf2339a611ddb2852a15d4c3006764e565c88ba2f3a780db"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-formal20/portable-augment-audit.json",
+          "sha256": "cd289d981657edcdf64f802f5eec9bd56455f5325485d3fa7e256d297074efc8"
+        },
+        "supplement_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-formal20/portable-augment-supplement.json",
+          "sha256": "e72b0575ed98c6983f1a48d81303b967df4362ca69147018416177c98482e3fe"
+        }
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushCube-v1.isaacsim.port.v1",
+      "identity_sha256": "94b900463eb4f2ba57fd4a5a0fa986e263c4efbb35c8cde2858059ef641626d2",
+      "provider_sha256": "4988dfd8780cb1d941a05a66166eb4765e6605b8d13030f5b27d1ac75da3b775",
+      "status": "passed",
+      "small": {
+        "accepted_episodes": 2,
+        "attempted_candidates": 2,
+        "commands": 382,
+        "rgb_observation_samples": 384,
+        "generation_id": "gen-9dc2cf82468c4c4b8b8d",
+        "dataset_sha256": "536e2c078f2049b01abd382139edaac204e94c0243a3b584f4dc9810248b8efb",
+        "plan_sha256": "aa4354426f0019922fd58e68ad4cb542cb5c8a0eab5f60df2c2fc6218274506f",
+        "worker_code_sha256": "1d7e03cfb38134e72c1ced1159c0602e3c5fb733e24978d59a1d7bbf3b525d31",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-small-v2/panda-port.json",
+          "sha256": "a1ad4e42be95ae42a97bc621fe08f71ed7211eaf1ca9661555d8d69f0fb1eeda"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-small-v2/panda-port-audit.json",
+          "sha256": "147f2544dbe099ad5c8d6dbb820c5919266c42a994f87ec43831f1f1db7735fe"
+        },
+        "supplement_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-small-v2/panda-port-supplement.json",
+          "sha256": "72839dac686ccbab036f23e40a97d0d39105a594be6abd43053d6217a525f43b"
+        }
+      },
+      "formal20": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 20,
+        "commands": 3750,
+        "rgb_observation_samples": 3770,
+        "generation_id": "gen-db6ac801f9cf4eee81fd",
+        "dataset_sha256": "b10ea1cbafa168f7161ccc075585d1fd963ae5abd108c436914428889d20b0e9",
+        "plan_sha256": "7a9c3b2c27cb43a4fec30d4f3f17c1e6d14f691c5d44e39f120d034515d6056b",
+        "worker_code_sha256": "1d7e03cfb38134e72c1ced1159c0602e3c5fb733e24978d59a1d7bbf3b525d31",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-formal20-v2/panda-port.json",
+          "sha256": "2afdf61b3a60d18c466a7eb463a024f1385341ca1393035bb308bc6de36373f6"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-formal20-v2/panda-port-audit.json",
+          "sha256": "0f65142abb3286d81c340348529bfbde25d1dcc3e624c48d2483d82656e66c75"
+        },
+        "supplement_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-formal20-v2/panda-port-supplement.json",
+          "sha256": "7cabdc9b2c217b6727de1e8eb515caa77c0b341517cb7424e7c913f8a8a457ca"
+        }
+      }
+    },
+    {
+      "recipe_id": "robotwin.stack_blocks_two.clean.isaacsim.port_replay.v1",
+      "identity_sha256": "5daa5aca4946b48edab4d535d9653c4f5b6b42c956b834d9981c9f19023e741d",
+      "provider_sha256": "e84d3d7a2cad723d85ff81386c05b9a112fc6149e69038e1c6810a9a78cfdb3b",
+      "status": "passed",
+      "small": {
+        "accepted_episodes": 2,
+        "attempted_candidates": 2,
+        "commands": 552,
+        "rgb_observation_samples": 554,
+        "generation_id": "gen-63caa87071774dd8af76",
+        "dataset_sha256": "afeeee7ed227f9efc8a636cdcba194f8089685db0bf0a3fa4d1ce0d05b0b8a4a",
+        "plan_sha256": "192f9e713d9c1af37045e56342b525217ac7bc069689ec4404375ece361d3ec1",
+        "worker_code_sha256": "1d7e03cfb38134e72c1ced1159c0602e3c5fb733e24978d59a1d7bbf3b525d31",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-small-v2/robotwin-port.json",
+          "sha256": "27e75db11d82f0f8bfb18f6569ada759b8b7e0a3f079f987ac8a49a3d8874f25"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-small-v2/robotwin-port-audit.json",
+          "sha256": "97854170ea025b7259b6b746da89fde7585f271332ec50ae3b29e6dac2f821c4"
+        },
+        "supplement_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-final-retry-small-v2/robotwin-port-supplement.json",
+          "sha256": "a5db6cc2ad12ce87424a821d0c32bc660d930b2baa0fb9564749e094789cb6c4"
+        }
+      },
+      "formal20": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 20,
+        "commands": 5520,
+        "rgb_observation_samples": 5540,
+        "generation_id": "gen-0172e6b93d9f4a968837",
+        "dataset_sha256": "8dbb9b3333b8d3bb9653b20bf1b8823190f7ac327e1dc8062d15b28d2faafc0b",
+        "plan_sha256": "560e45d158ffefe5d59bcc9a508fe54798f61857f59ba12a37067960bd20f0f3",
+        "worker_code_sha256": "1d7e03cfb38134e72c1ced1159c0602e3c5fb733e24978d59a1d7bbf3b525d31",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-robotwin-formal20-resumed-20261025-v1/robotwin-port.json",
+          "sha256": "9892110b8d62ab2c97cb762da6efed49e995a3808e45fce0532a2cdca76faaf6"
+        },
+        "primary_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-robotwin-formal20-resumed-20261025-v1/robotwin-port-audit.json",
+          "sha256": "dc3ee859439a9f83807a66dda67cfc9e28b7c055cffbdcfd49e36aa7d0079a3b"
+        },
+        "supplement_audit": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-robotwin-formal20-resumed-20261025-v1/robotwin-port-supplement.json",
+          "sha256": "98dd63d6c9915ef725edfc87b3145d9c91b899b952ed962dcc086bb083ce6b85"
+        }
+      }
+    }
+  ],
+  "audit_scope": {
+    "mujoco": "Independent raw model FK and exact recorded command dynamics replay with post-step mj_forward; no engine frame/state accessor. Float64 retained; numerical drift is about 1e-15, checked against 1e-10, not claimed bitwise-zero physics.",
+    "isaac": "Independent CPU readback of manifest/episode/source chains, command meaning, clocks, native measured-joint FK, saved task predicates and recorded gains. Strict TCP threshold 5e-6; no PhysX dynamics replay or independent rerender.",
+    "rgb": "Decoded full published T+1 arrays and checked shape/content and recorded render/physics clock ownership; not independently rerendered.",
+    "precision": "Stored commands preserve exact API submission. Isaac SDK may internally convert targets to float32; Portable TCP is FK of measured joints, not an independently measured tool pose.",
+    "robotwin_formal": {
+      "source_episodes": 20,
+      "source_families": 1,
+      "source_drives": 82560,
+      "physics_steps": 82560,
+      "control_observation_windows": 5520,
+      "rgb_frames": 5540,
+      "worker_seconds": 1173.140081,
+      "tcp_position_error_max_m": 5.58036198902964e-07,
+      "tcp_quaternion_error_max": 7.715308574846091e-07,
+      "budget": {
+        "target": 20,
+        "max_candidates": 50,
+        "max_wall_seconds": 3600,
+        "max_bytes": 8589934592,
+        "max_steps": 600,
+        "seed": 0
+      },
+      "resumption_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-robotwin-formal20-resumed-20261025-v1/resumption-plan.json",
+        "sha256": "76270016ee0626207346d52e63ef3aeab32d31599b6764d9e92a075a26d0c233"
+      },
+      "execution": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/isaac-robotwin-formal20-resumed-20261025-v1/execution.json",
+        "sha256": "a3d3d25255c325f6512484bde52dfc349bf55148352109e5d72dcf3dfeeba7d9"
+      }
+    }
+  },
+  "historical_preservation": {
+    "pause_handoff": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/restart-handoff-20261024-1411-v2.json",
+      "sha256": "bbdca4d63fd7fae80be6df39d7c101cae3918796ba5011ff770a3f6e8af287a5"
+    },
+    "earlier_status_with_timeouts": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/seven-recipe-status-v1.json",
+      "sha256": "1a60d7540900cc6e9a87e8fbfc58d71072447fc29d84895b059de9952018b751"
+    },
+    "retained_five_chain_audit": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/mujoco-state-refresh-v2/seven-recipe-retained-five-audit-v2.json",
+      "sha256": "8bfc8af55e01e5071255624717ce40c536f9bd82a68b79c0681445dfd7a1c09d"
+    },
+    "note": "Earlier stale-state/float32 audit failures and Isaac timeouts/PARTIAL16 remain historical. Successful retry does not establish the causal explanation of the earlier roughly50s Isaac latency."
+  },
+  "admission": {
+    "changed_recipes": 7,
+    "catalog_registered": 141,
+    "catalog_available_expected": 84,
+    "other_recipe_objects_unchanged": 134,
+    "other_provider_identities_unchanged": 12,
+    "affected_provider_identities_match_frozen_native_runs": 5,
+    "native_capture_recipes_available_unchanged": 3,
+    "libero_invalidated_preserved": 6,
+    "robocasa_invalidated_preserved": 4,
+    "portable_capture_admitted": false,
+    "service_restarted": false,
+    "catalog_available_verified": 84
+  },
+  "limitations": [
+    "Engine task ports are not official cross-engine benchmark scores or full benchmark coverage.",
+    "RoboTwin replay uses twenty distinct episodes of one source family; it is not twenty independent families.",
+    "Native capture, real devices, Simpler and the remaining native RoboTwin matrix are outside this validation."
+  ]
+}
