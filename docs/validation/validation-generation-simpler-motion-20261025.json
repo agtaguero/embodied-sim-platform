@@ -1,0 +1,85 @@
+{
+  "schema_version": "simpler-motion-validation.v1",
+  "snapshot_utc": "2026-10-25T08:45:39.514196+00:00",
+  "status": "small_passed_formal_in_progress_not_admitted",
+  "worktree": "/tmp/sim-platform-generation-simpler-expert",
+  "branch": "codex/generation-simpler-expert",
+  "frozen_commit": "2c0dabc44f0918d33209f8473f58ec7a8d517ea8",
+  "base_commit": "757da10",
+  "main_code_integrated": false,
+  "diagnostics": {
+    "v17_to_v20": "Isolated CPU native collision oracle and discrete Cartesian/joint-path screening suggested base-forward0.08m detour; no full scene/swept guarantee.",
+    "v21": "80-step timeout; detour reached push only at80.",
+    "v22": "Translation bound0.12m reached push at70; allobjects remained fixed because push target stayed fixed and actual closed-hand support8mm differed from assumed40mm.",
+    "v23": "Independent collision geometry and OBJ support estimates confirmed hand gap and below-TCP extent.",
+    "v24": "ActualTCP feedback0.03m plus0.012m height; source moved25.169mm but native failed at80.",
+    "v25": "Feedback0.06m reached first native success at77, source56.514mm, COM distance194.363mm vs206.094mm native near limit; all77 saved predicates independently exact."
+  },
+  "implementation": [
+    "Pitched orientation, two base-forward detour phases, feedback push from measuredTCP, height compensation during both descent and push.",
+    "All actual proposed hand segments retain coarse object-box checks; native IK/drive joint limits reject illegal targets before stepping.",
+    "No native controller, physics, success threshold, source object state or80step horizon modification."
+  ],
+  "checks": {
+    "full_regression": "1235passed/0skipped74.00s before six final additional tests; production code unchanged afterwards.",
+    "targeted_final": "186passed1.12s; includes actual detour/push path blockers, feedback non-stall and auditor phase/vector-norm bounds.",
+    "small": {
+      "accepted": 2,
+      "candidates": 2,
+      "commands": 151,
+      "physical_drive_samples": 25821,
+      "unique_source_families": 2,
+      "independent_saved_state_audit": "passed"
+    },
+    "formal": {
+      "target": 20,
+      "max_candidates": 50,
+      "max_seconds": 3600,
+      "status": "running"
+    }
+  },
+  "identity": "534edae7b394242e696e9a201fb754f780f74025ba2849aa348e7f54cf887033",
+  "historical_failures_preserved": true,
+  "accepted_diagnostics": 0,
+  "gate_modified": false,
+  "scope_limits": [
+    "Diagnostics are not pooled into accepted datasets. Small and formal share seeds/families and must not be counted as independent diversity.",
+    "Stored-state CPU audit is not physics replay or full contact verification.",
+    "A single localGooglemove-near policy is not allSimpler tasks or a nativeofficialexpert."
+  ],
+  "references": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/v22-independent-analysis-v1.json",
+      "sha256": "ddd5d3a0f18f782445d5e76d3e0c2a741c62877989d4f26d878cc015ac6fff8f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/v24-v25-independent-predicate-audit-v1.json",
+      "sha256": "1728db18aeddb098d78ca8af4e0dcb30829821801b436852bb19b123af48b2b5"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-policy-static-review-v1.json",
+      "sha256": "5f6d1fdb40ca86cf33adac358e600b9bb1c625d38e728ce898f04d39998d1269"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-policy-identity-v1.json",
+      "sha256": "6ce183d48b236e6b7b1e4c06c7f88881626eca8ee631861d890c3330f9f78cc7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-native-v1/plan.json",
+      "sha256": "077a289a26f5bf72be5a3575d6688b041bb76616d33390e37927ea37f00b9b69"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-native-v1/small/validation.json",
+      "sha256": "8ca555284a6aa6332790be0e89c6b1a001c8657b18df5fec56b594d2ae37adf8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/production-native-v1/small/independent-audit.json",
+      "sha256": "a582d7e059f50f4bfc3fe3d122cd1b08af9afffd69440e1c00bf460c45c0aced"
+    }
+  ],
+  "next": [
+    "Complete boundedformal and independent audit without source changes.",
+    "If passed, rebase idle exclusive branch onto main, review full delta/dependencies and compare selected identities; run full integration checks before ff-only merge.",
+    "If failed, preserve partial data and exact reasons; keep gateclosed and WIP branch."
+  ]
+}
