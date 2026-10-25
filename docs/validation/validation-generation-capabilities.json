@@ -1,30 +1,54 @@
 {
   "recipes": {
     "libero.libero_spatial.pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate.source_replay.v1": {
+      "status": "passed",
       "accepted_episodes": 20,
-      "commands": 1573,
-      "dataset_sha256": "a72982095addb85cc6c2244038ffafddddba145e4ea9d19617fef7a8ea684df2",
-      "generation_id": "gen-4cd654325ce24d73a7fe",
-      "identity_sha256": "49186ef7a5419f4cbe3d651c8f5c33660af0e17f54d9210888a14d9b69f7c479",
-      "plan_sha256": "6ee001f1fe54b8dcb99e6093c4ed1ab48a947bf0ed80ca492d91ebafe1c9cc8b",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-libero-between20-20261024-v1/validation.json",
-      "status": "invalidated",
-      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b",
-      "invalidated_reason": "Native LIBERO step returned derived poses/contact predicates before the final MuJoCo integration state was refreshed. Exact action replay reproduced a terminal success True that becomes False after forward at unchanged time/qpos/qvel/ctrl. Withhold admission until same-frame observation/predicate refresh and fresh native verification.",
-      "invalidated_evidence": "docs/validation/validation-generation-libero-state-admission-20261025.json"
+      "attempted_candidates": 20,
+      "commands": 1560,
+      "dataset_sha256": "9efb7e9ea2f9c9487a0d2ee8eeaa9c6aff0d839e9eaba700a6c68ecce3e9914a",
+      "generation_id": "gen-c5418dc4156e4605a5eb",
+      "identity_sha256": "702bfbe9a46b7960b24ece22e689e84e69128e0956ebb9b157d1c2df48c8d64a",
+      "plan_sha256": "c7f6230067fde5ca4567cfb3e4da9168828f0ce7ac1a87f6ffa4b4a71df52fab",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-spatial-between_the_plate_and_the_ramekin/formal/native-report.json",
+      "report_sha256": "3a20c4bf2cae14393e30bad9a44f2ccd56247253d0cb0c545b9be2b641e3c695",
+      "worker_code_sha256": "11c1b8f4ac535e0eca8f6efb2f72f62115f06a0a71cef18576f796010a070eeb",
+      "provider_code_sha256": "aab3532f8bbd80aae8da3bafa24ab3ffa572858bc57f142e63d88f9979c86e63",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-spatial-between_the_plate_and_the_ramekin/formal/array-audit.json",
+        "sha256": "f680af9bf66eb2ee53ed2e3305cd34272485cb9ecaa8cc15666bf4816e02b040"
+      },
+      "saved_predicate_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-spatial-between_the_plate_and_the_ramekin/formal/predicate-audit.json",
+        "sha256": "2ebdc184d9b740e8820d8b2953f36e9127b4418b6bbb93ac39aa506f039d41ec",
+        "dataset_sha256": "9efb7e9ea2f9c9487a0d2ee8eeaa9c6aff0d839e9eaba700a6c68ecce3e9914a",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "repair_evidence": "docs/validation/validation-generation-libero-current-state-20261025.json"
     },
     "libero.libero_spatial.pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate.source_replay.v1": {
+      "status": "passed",
       "accepted_episodes": 20,
-      "commands": 1697,
-      "dataset_sha256": "7cb41a30ad3b735b57d00dff184495bdd366b6245d79d91df4373698db501255",
-      "generation_id": "gen-7a03ed6391864f03be0c",
-      "identity_sha256": "09eb34f3943802f917ea44dcc7ce5604dbe180612bbaf30f40c283fef11f72e0",
-      "plan_sha256": "81664c5b8c50f68ae52ba7bcc2882076af1d54a4316d99a005b3b9f9efb484c8",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/source-expansion-formal-libero-cookie20-20261024-v1/validation.json",
-      "status": "invalidated",
-      "worker_code_sha256": "ab4a2d992c228e83d273ffc8afbed467f2e7345d96efc43fdde65d4f69d1636b",
-      "invalidated_reason": "Native LIBERO step returned derived poses/contact predicates before the final MuJoCo integration state was refreshed. Exact action replay reproduced a terminal success True that becomes False after forward at unchanged time/qpos/qvel/ctrl. Withhold admission until same-frame observation/predicate refresh and fresh native verification.",
-      "invalidated_evidence": "docs/validation/validation-generation-libero-state-admission-20261025.json"
+      "attempted_candidates": 20,
+      "commands": 1694,
+      "dataset_sha256": "7063707a66428bdb68de3670940bf9cea16bfa4d8d71647ae30b98796a13fde6",
+      "generation_id": "gen-18c3a6550d314b51b431",
+      "identity_sha256": "798c173f8dc7806fd03f895990e8feff8dfd116abf0b383e9618627b9d0bcb08",
+      "plan_sha256": "67b345378aa64c5029e38543983703716b9ff2f87501d37994592be2668a1fb0",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-spatial-on_the_cookie_box/formal/native-report.json",
+      "report_sha256": "1db2555d3488b1c16f405170818f3de3942486d7ad62d4f1ee6e9b6a30cfb132",
+      "worker_code_sha256": "11c1b8f4ac535e0eca8f6efb2f72f62115f06a0a71cef18576f796010a070eeb",
+      "provider_code_sha256": "aab3532f8bbd80aae8da3bafa24ab3ffa572858bc57f142e63d88f9979c86e63",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-spatial-on_the_cookie_box/formal/array-audit.json",
+        "sha256": "e9518bdd39f64bf690220edcd3ff868ad758dc735c62a55c8e1cbe9da31e7ab0"
+      },
+      "saved_predicate_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-spatial-on_the_cookie_box/formal/predicate-audit.json",
+        "sha256": "a1006d50a9e9211b1101d222b8e740ea4d9ffbfc6e3d5693d94801812fa4f2c0",
+        "dataset_sha256": "7063707a66428bdb68de3670940bf9cea16bfa4d8d71647ae30b98796a13fde6",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "repair_evidence": "docs/validation/validation-generation-libero-current-state-20261025.json"
     },
     "maniskill.AnymalC-Reach-v1.source_replay.v1": {
       "accepted_episodes": 20,
@@ -993,56 +1017,104 @@
       "worker_code_sha256": "4693f8004c557c06502e0a4ca66ec539e9a3a58bd4b8e5f61437a335c76bca80"
     },
     "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1": {
+      "status": "passed",
       "accepted_episodes": 20,
+      "attempted_candidates": 21,
       "commands": 3546,
-      "dataset_sha256": "b40007631554aa6c30006d7fc01d4b74c10e23ce791b35fdc1492e73520fcca5",
-      "generation_id": "gen-2855019d746d42d2b704",
-      "identity_sha256": "a39fbeeade7945694005ca95c2ff3e3a3247051a6d8c67db6fb36fd552cd95b5",
-      "plan_sha256": "4a2ef36a7add7c5a7f4ca0ecd0af09aaef2db43fadaaf2929259cba8f32246c3",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/10-book-caddy-20/validation.json",
-      "status": "invalidated",
-      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b",
-      "invalidated_reason": "Native LIBERO step returned derived poses/contact predicates before the final MuJoCo integration state was refreshed. Exact action replay reproduced a terminal success True that becomes False after forward at unchanged time/qpos/qvel/ctrl. Withhold admission until same-frame observation/predicate refresh and fresh native verification.",
-      "invalidated_evidence": "docs/validation/validation-generation-libero-state-admission-20261025.json"
+      "dataset_sha256": "b495532b5db677861334dcf4219e6fac3f26cdee16a4221a6afdf769ed3e384b",
+      "generation_id": "gen-50350534bf354badb52f",
+      "identity_sha256": "9d5cd8031a63a90a36ae4906395b3dbc5dd56ab1817a9f6a139f5012ea741543",
+      "plan_sha256": "9f37585b3aa052c88251498c410aa63468525daf237924fd5734072c1da281ea",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-10-book-caddy/formal/native-report.json",
+      "report_sha256": "924a7bb6bd794085c981fda95081a46f328428dc0712cc8eb2e8ba2dcdf81974",
+      "worker_code_sha256": "11c1b8f4ac535e0eca8f6efb2f72f62115f06a0a71cef18576f796010a070eeb",
+      "provider_code_sha256": "f0124292fb064513b17f99bf31df424e9ad5a27d194d781a775c264f9475f932",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-10-book-caddy/formal/array-audit.json",
+        "sha256": "6e8c2d4fd617a2631c49cab2ef1375ba34fea4f4e0efaade7f6b7328d676c209"
+      },
+      "saved_predicate_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-10-book-caddy/formal/predicate-audit.json",
+        "sha256": "3090986f63638970ff8cf697acfb35a21073767ba4538480cdaa03004ee4a422",
+        "dataset_sha256": "b495532b5db677861334dcf4219e6fac3f26cdee16a4221a6afdf769ed3e384b",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "repair_evidence": "docs/validation/validation-generation-libero-current-state-20261025.json"
     },
     "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1": {
+      "status": "passed",
       "accepted_episodes": 20,
+      "attempted_candidates": 20,
       "commands": 1262,
-      "dataset_sha256": "ce4a9ad429ebcaef89f5e44c7e4f8635cc1fa5a6d40ac3249972376580e85ffa",
-      "generation_id": "gen-3ebdcb40fec74ef99052",
-      "identity_sha256": "ff235d9fcd491ed43378c071681c1b67c299c9bdd0a26e01feba3e2b21ebe4a0",
-      "plan_sha256": "9e45fbfeb7093ae1a09062b5f25ea4141267cebe406ce073531e0500abc4d77b",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/90-close-top-drawer-20/validation.json",
-      "status": "invalidated",
-      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b",
-      "invalidated_reason": "Native LIBERO step returned derived poses/contact predicates before the final MuJoCo integration state was refreshed. Exact action replay reproduced a terminal success True that becomes False after forward at unchanged time/qpos/qvel/ctrl. Withhold admission until same-frame observation/predicate refresh and fresh native verification.",
-      "invalidated_evidence": "docs/validation/validation-generation-libero-state-admission-20261025.json"
+      "dataset_sha256": "4bda1a5112e402d04029bba66fed88a5f9a16f91b447078af5a2b207ee984738",
+      "generation_id": "gen-8c401ff216db45c5ae22",
+      "identity_sha256": "b5a76b3e6e6d71331665b5a4ea3127ce38e5141ddee5540aebed825fd7a45465",
+      "plan_sha256": "757eb424bea6efc09d1375cfac1d5545753c70aa24a9d81c26a0e91ba5b31408",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-90-close-top-drawer/formal/native-report.json",
+      "report_sha256": "2516da580993be9b83cbcb0ae582a22e9de00faafee446f6c8fb6404d403754b",
+      "worker_code_sha256": "11c1b8f4ac535e0eca8f6efb2f72f62115f06a0a71cef18576f796010a070eeb",
+      "provider_code_sha256": "f0124292fb064513b17f99bf31df424e9ad5a27d194d781a775c264f9475f932",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-90-close-top-drawer/formal/array-audit.json",
+        "sha256": "72e7f4d8d99e443011b8a0d891b60771a22341db44b88391fe0058f59bc3f918"
+      },
+      "saved_predicate_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-90-close-top-drawer/formal/predicate-audit.json",
+        "sha256": "aa2d2bca5e6df3363f15051d5fc7fd087b99ebe5f21d08cf7ead658179089a20",
+        "dataset_sha256": "4bda1a5112e402d04029bba66fed88a5f9a16f91b447078af5a2b207ee984738",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "repair_evidence": "docs/validation/validation-generation-libero-current-state-20261025.json"
     },
     "libero.libero_goal.turn_on_the_stove.source_replay.v1": {
+      "status": "passed",
       "accepted_episodes": 20,
+      "attempted_candidates": 20,
       "commands": 1570,
-      "dataset_sha256": "da81ca10b9d789c36fb6736054e10d20953d0cc21183b897b2034700fcc6b82a",
-      "generation_id": "gen-2e07546262ca4c47901e",
-      "identity_sha256": "a287f664c0bcd9d0c9b7c9d6963d345580c2e7ccaf5b9064568c6ff8cc93a957",
-      "plan_sha256": "6d7dad13084dd41d7d96e8f0198258263f10f65f5b647533dead9a902e3cc4de",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/goal-stove-20/validation.json",
-      "status": "invalidated",
-      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b",
-      "invalidated_reason": "Native LIBERO step returned derived poses/contact predicates before the final MuJoCo integration state was refreshed. Exact action replay reproduced a terminal success True that becomes False after forward at unchanged time/qpos/qvel/ctrl. Withhold admission until same-frame observation/predicate refresh and fresh native verification.",
-      "invalidated_evidence": "docs/validation/validation-generation-libero-state-admission-20261025.json"
+      "dataset_sha256": "aafce17aeea5f5d37dac62dd595cfa592231b21e4bd467694ee05c171a4bcfa4",
+      "generation_id": "gen-a962564fe57c4d33acca",
+      "identity_sha256": "ec2d83aaf755f017af6ebb263c4f00c46ce037bbe26b0198be2744c80d0c055b",
+      "plan_sha256": "615ec661000e73114e7bde528b4bb8147f97300b4133f7d50b16097b30dcbc8f",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-goal-stove/formal/native-report.json",
+      "report_sha256": "e377f940bf1fa2b9ee3ab0b9985a31cd8c10fec57d556fcca2fa3fffba99d3e1",
+      "worker_code_sha256": "11c1b8f4ac535e0eca8f6efb2f72f62115f06a0a71cef18576f796010a070eeb",
+      "provider_code_sha256": "f0124292fb064513b17f99bf31df424e9ad5a27d194d781a775c264f9475f932",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-goal-stove/formal/array-audit.json",
+        "sha256": "ea6a5d0d709cfd935b8cf6ce962bd669825b5d481e95a3e77df100637a7a95b0"
+      },
+      "saved_predicate_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-goal-stove/formal/predicate-audit.json",
+        "sha256": "e07ff0048614dd8fe8b09957ed36fb4727f9ff6d4818d823bf83c7b4f74a3190",
+        "dataset_sha256": "aafce17aeea5f5d37dac62dd595cfa592231b21e4bd467694ee05c171a4bcfa4",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "repair_evidence": "docs/validation/validation-generation-libero-current-state-20261025.json"
     },
     "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1": {
+      "status": "passed",
       "accepted_episodes": 20,
-      "commands": 2504,
-      "dataset_sha256": "b9f7f3959b5255533c4eab3f57dd0098cbcb5c141a69cde927001ead94728e88",
-      "generation_id": "gen-0ef31fcf273c44228ede",
-      "identity_sha256": "b47328bbad53c5a5ec4fb06b4ec8e83d383cc23f29711efd5a1081ace7ab253c",
-      "plan_sha256": "25b399fd07a667ea1d3253986d315584a6060d285912e032bee90a1dcfadfaf0",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-suites-20261024-v1/object-salad-dressing-20/validation.json",
-      "status": "invalidated",
-      "worker_code_sha256": "4307d97be176e2672dd1a5f0f621f1b7bdddf53e4a04c432eff438243f65800b",
-      "invalidated_reason": "Native LIBERO step returned derived poses/contact predicates before the final MuJoCo integration state was refreshed. Exact action replay reproduced a terminal success True that becomes False after forward at unchanged time/qpos/qvel/ctrl. Withhold admission until same-frame observation/predicate refresh and fresh native verification.",
-      "invalidated_evidence": "docs/validation/validation-generation-libero-state-admission-20261025.json"
+      "attempted_candidates": 20,
+      "commands": 2503,
+      "dataset_sha256": "f0a52984d57e4a4fdf1a3f5760d8102d10f4e87ab1ee17ad5a8422ee8c21271f",
+      "generation_id": "gen-575f9d6427e945a3b3dd",
+      "identity_sha256": "cfa0404fe6351e4f5cb2bbdbce3a1d056cea347c74d9b0098682a9c13ac1f787",
+      "plan_sha256": "e08c1f9d8c467db57412164331496a224f560114cd7ebd8efeceab4b927ab8de",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-object-salad-dressing/formal/native-report.json",
+      "report_sha256": "72261ba5d4cc564051007d593d91bd70b6dff118b0a72d8e6857a75ce985e2ef",
+      "worker_code_sha256": "11c1b8f4ac535e0eca8f6efb2f72f62115f06a0a71cef18576f796010a070eeb",
+      "provider_code_sha256": "f0124292fb064513b17f99bf31df424e9ad5a27d194d781a775c264f9475f932",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-object-salad-dressing/formal/array-audit.json",
+        "sha256": "cdb794f355300835f4d8ae20e149300caf1096edebe9ebb4713ad6d7fc399a27"
+      },
+      "saved_predicate_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-current-state-20261025-v1/old-six/libero-suite-object-salad-dressing/formal/predicate-audit.json",
+        "sha256": "d17a4e61a082d6956441862f9a39b5de9ffbfdbffc91c8bef1f0fffaadd704dd",
+        "dataset_sha256": "f0a52984d57e4a4fdf1a3f5760d8102d10f4e87ab1ee17ad5a8422ee8c21271f",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "repair_evidence": "docs/validation/validation-generation-libero-current-state-20261025.json"
     },
     "robocasa.PickPlaceCounterToSink.source_replay.v1": {
       "accepted_episodes": 20,

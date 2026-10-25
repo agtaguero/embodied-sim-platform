@@ -4,7 +4,8 @@
 官方 `yifengzhu-hf/LIBERO-datasets` 的固定 revision
 `f13aa24a3da8c43c7225569f28c562979fa0e35a`。其中 6 个历史验收来源保留原 provider 和配方；
 其余 124 个使用独立的 `libero_registry_source_replay`。2026-10-25 已确认共有的步后状态缓存
-缺陷，历史 6 项准入已撤销；下述共有修复属于新身份，全部需重新验收。
+缺陷并撤销历史 6 项准入。共有修复已按新身份完成这 6 项的 2→20 重验及初末态审计；
+其余 124 项仅登记，包含已安装的首阶段 12 项，仍无当前身份准入证据。
 登记、下载成功和原生轨迹验收是三个不同状态；缺源、资产异常或缺少当前身份验收证据的配方保持不可用。
 
 124 个新文件合计 **96,997,707,358 字节**。清单冻结官方 URL、完整文件 SHA-256、长度、
@@ -93,10 +94,16 @@ dataset 三份物理存储及最多两次尝试；12 项最坏输出预留 47.25
 原 XML 摘要、source family/split、实际 20 Hz 时间戳、T+1、两路非恒定 RGB 和实际软件渲染器。
 读回审计核对记录；原生成功由执行器评估，不把审计描述为重新运行了一遍物理。
 
-只有要放行任务的 `current_status` 为 `passed`、其正式 20 条的当前身份和独立审计都通过，
-才审阅 `evidence-for-review.json` 并按具体任务合入 `generation-capability-evidence.json`。
-整批 `completed` 表示所选任务全部通过；`partial` 时仅已通过任务进入待审证据，失败任务保持
-阻止。历史证据与失败输出不改写。全 124 项登记不能当作全 124 项原生验收。
+通用 `validate_libero_registry.py` 的 `current_status=passed`、`completed` 和
+`evidence-for-review.json` 仅表示原生批次与上述数组读回审计通过，**尚不包含保存态 BDDL /
+proprio 复算，不能据此直接准入**。还必须用对应原生解释器运行
+`scripts/validation/audit_libero_saved_predicate.py <dataset> --report <new-report>`，
+逐个数据集核对全部初末态的 fresh BDDL 与六类 proprio、来源、provider 和 dataset 摘要。
+本次使用冻结的外部监督器强制原生→数组→保存态三阶段通过后才进入下一批。
+只有正式 20 条的当前身份和两种审计均通过，才按具体任务更新
+`docs/validation/validation-generation-capabilities.json`，同时绑定保存态审计路径与 SHA。
+`partial` 或只有通用验证结果的任务继续保持阻止。历史证据与失败输出不改写；
+全 124 项登记不能当作全 124 项原生验收。
 
 首阶段选择 12 个跨 suite 文件，总长 8,561,190,228 字节（低于 8 GiB）；具体选择、预算、
 固定摘要及下载状态保存在 `.local-data/source-preparation/libero-registry/phase01-20261024-*`。
@@ -132,7 +139,7 @@ forward 派生的 `qacc_warmstart` 单独记录前后摘要；后续 metadata re
 `412036c27905cf4b822186383245f02dd00ff65bd7414971c3a735463ab6f9a0`。
 对应审计器 SHA-256 为 `d533332f251aae881ad70fc72a7b0669920136a3761cd1373d6ca7e07864a244`。
 
-截至 14:09 UTC，根因**尚未确定**。固定 robosuite `step` 在每个物理子步执行 forward→step，
+截至 2026-10-24 14:09 UTC 的暂停快照，根因**尚未确定**。固定 robosuite `step` 在每个物理子步执行 forward→step，
 最后没有显式 forward；新旧 LIBERO provider 随后直接读取成功与物理状态。这是待验证的派生
 几何缓存假设，尚不能排除审计环境重建遗漏，不得将其写为已确认的缺陷。12 个新 gate 保持关闭；
 既有 6 项需要优先复核。下一步先仅在 CPU 无 renderer 下逐 goal 诊断接触、位置/阈值和保存态
@@ -143,7 +150,7 @@ forward 派生的 `qacc_warmstart` 单独记录前后摘要；后续 metadata re
 当前其他任务预留合计 86 GiB、磁盘底线 220 GiB，12 项新阶段 47.25 GiB 输出不能承诺。
 原始数据、失败证据和官方源全部保留。恢复时先重新核对可用空间与任务预留。
 
-## 2026-10-25 恢复诊断：已确认缓存错位，修复待完整重验
+## 2026-10-25 恢复诊断：已确认缓存错位
 
 原生无 renderer 的单例复现已排除重建假阴性。使用原 `demo_8`、seed `1533504965`、模型、
 控制器及原动作，105 个保存状态与原发布数据逐字节相同，104 个返回 eef 也完全一致。第 104
@@ -173,8 +180,8 @@ success 当作 horizon。动作原值与 dtype 保留，没有增加物理步或
 | 新 helper 单例及逐帧保存态复算 | `libero-registry-20261025-diagnosis/replay-demo8-fixed-v1.json` | `a64b04bd3ab283b439dafefa59122f98f832b8dbd6f1be68fc2a7777fddec6fc` |
 
 保存态审计器现在按固定源唯一归属选择三种 provider，并核验各自当前代码、运行环境及来源；
-不会将新 registry 的身份套用到旧两项或四 suite。修复、审计器及三副本预算保存在独占 WIP
-分支；尚未完成全部新身份重验，不新增 gate、不合入 registry 单元。
+不会将新 registry 的身份套用到旧两项或四 suite。诊断阶段修复、审计器及三副本预算先以
+WIP 保存；以下正式结果仅恢复六个已验证任务，未验证 registry 配方继续关闭。
 
 旧两项 provider 也已补齐完整 Mesa 绑定：目录冻结软件设备选择及驱动 SHA，worker 在导入
 原生环境前核验并配置，逐候选读取实际 llvmpipe/Mesa、软件 device 扩展及 CUDA=0，profile
@@ -187,7 +194,33 @@ quaternion、gripper position/velocity，任何缓存滞后、缺字段或数值
 通过；这些检查不替代正式原生验收。目录对照确认除本次 6 项 LIBERO 外，原 135 个完整配方
 对象及其他 15 个 provider 身份不变，124 个新 registry 配方仍未准入。
 
-后续先用一个独立软件渲染通道恢复旧 6 项；每阶段只有一次尝试、最多 2→20，输出按三副本
+本次使用一个独立软件渲染通道恢复旧 6 项；每阶段只有一次尝试、最多 2→20，输出按三副本
 预留 **11.8125 GiB**。独立外部监督器必须在每个小批/正式批后完成原动作读回和 fresh BDDL /
 proprio 审计才进入下一阶段，核对冻结摘要、STOP、进程清理和墙钟上限。其余 12 项所需
 23.625 GiB 另行核对，不能将全 18 项的 35.4375 GiB 未经预算检查同时承诺。
+
+## 2026-10-25 六项当前身份重验完成
+
+冻结树 `a5e530a` 的 6 个小批全部 2/2，6 个正式批均达到 20 条：正式 **120/121**，
+共 **12,135** 条原始 float64 命令、**24,510** 帧双路 RGB；小批另有 12 条执行、
+1,245 条命令与 2,514 帧 RGB。正式批包含 120 个唯一源家族，小批 12 个家族全部与正式批
+重叠，不能累计为 132 个独立示范。每个数据集均完成全源 SHA / 原命令读回与保存初末态
+BDDL、六类 proprio 审计，全部初态 False、末态 True，原生物理状态及控制守卫通过。
+
+书本入 caddy 正式批为 20/21，`demo_46` 原动作耗尽仍未达到当前成功条件，按原判据拒绝；
+其他五项各 20/20。未调整原动作、阈值或补发动作。全部候选、失败和旧身份数据原样保留。
+
+每候选实际渲染器为 Mesa llvmpipe，CUDA 设备数为 0；保存态复算不创建 renderer、
+不执行 action step。这是**初末帧**独立保存态审计，不代表所有中间帧或 RGB 重新计算；
+105 帧逐帧复算仅属于前述单例诊断。外部监督器已 completed，全部原生进程退出。
+
+[精简验收与逐阶段报告索引](validation/validation-generation-libero-current-state-20261025.json)
+绑定新六项门禁及对应 saved BDDL / proprio 报告。registry 的 124 项仍不可用，
+首阶段新 12 项需按新身份重新执行相同完整验收链；未开始新下载或下一批原生任务。
+
+集成到主线 `7d6a8eb` 基点后的完整回归为 **1,334 passed、0 skipped**，指定 Node 构建通过。
+只读完整目录为 265 项登记、90 项可用；旧 135 个非 LIBERO 配方完整对象和其 15 个 provider
+身份不变，新 124 项全部不可用。另一个代理独立核对 132 条数据索引/NPZ、报告摘要和
+初末审计绑定通过；没有再次运行原生。原始报告保留执行时全目录 worker 聚合摘要，
+主线其他引擎变更造成聚合变化时，使用完全相同的选中 provider 依赖与配方身份核对，
+不改写旧报告。
