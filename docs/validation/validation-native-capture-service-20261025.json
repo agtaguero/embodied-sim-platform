@@ -57,5 +57,86 @@
     "external_hardware_not_validated": true
   },
   "boundary": "This is UI/API deployment verification of the already-native-validated 3 capture bindings; no new capture session or user generation job was created. Full generation catalogue later changed only by RoboCasa admission withdrawal caf0b1b (141/81), independently read back without restart.",
-  "latest_main_note": "Generation repair main19e397d has since been integrated (141 registered/84 available on disk); the running service code in this deployment evidence is still64ca189. A later code reload needs a separate record."
+  "latest_main_note": "The later service upgrade independently confirms running main f0efc9b with all seven revalidated recipes loaded, 141 registered / 84 available, 3 native capture bindings available; Portable capture remains closed. Earlier snapshots remain historical.",
+  "state_refresh_service_upgrade": {
+    "status": "passed",
+    "main_commit": "f0efc9b0b60359cffc4141e2f666d7a5235f455d",
+    "pid": 3165630,
+    "previous_pid": 3089764,
+    "health": {
+      "status": "ok",
+      "version": "0.11.0-dev",
+      "mode": "local",
+      "data_dir": "/home/byd/Projects/sim-platform/.local-data"
+    },
+    "records_unchanged": {
+      "runs": 42,
+      "generations": 5,
+      "datasets": 5,
+      "training/jobs": 2,
+      "capture": 0
+    },
+    "registered_generation_recipes": 141,
+    "available_generation_recipes": 84,
+    "capture_options": {
+      "maniskill.PickCube-v1.capture.v1": {
+        "available": true,
+        "backend": "maniskill"
+      },
+      "maniskill.PushCube-v1.capture.v1": {
+        "available": true,
+        "backend": "maniskill"
+      },
+      "robotwin.stack_blocks_two.clean.capture.v1": {
+        "available": true,
+        "backend": "robotwin"
+      },
+      "portable.panda_push_cube.mujoco.script_planner.v1": {
+        "available": false,
+        "backend": "portable"
+      }
+    },
+    "six_libero_and_four_robocasa_admissions_closed": true,
+    "seven_revalidated_recipes_loaded": true,
+    "parallel_validation_workers_untouched": true,
+    "shutdown_note": "Initial graceful SIGTERM exceeded the script 15-second wait, so that attempt stopped before relaunch. The process later exited normally. A separate recovery confirmed old PID absent and port 8080 unused, then started exactly one service; no force kill.",
+    "evidence": [
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/before.json",
+        "sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/readback.json",
+        "sha256": "446317c53b99a68fc32d160cd8668b5223a318529cd35752d034343d297c3401"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/previous-attempt.json",
+        "sha256": "1ed0cacf4da1ed5ca6c7319a2a4d1fdbf06725ee7278d84589df9a4ca8ef30c1"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/new-process.json",
+        "sha256": "3eb9b031e7bb6081747dd827c2ce39ee4f35543c84e899fee83156bea3868e56"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/service.json",
+        "sha256": "de86baa89aaedb8943f7c0a4af07c0ae3d6c5459dea913e93aa4982332334ccf"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/catalog.json",
+        "sha256": "abd9a2a7f640796d8b03d491fd823474f708362d8ac0abc4cb7533072cfcff67"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/capture-options.json",
+        "sha256": "71a15e0deaa6bcea0aaacc12c0ab373d13dbd0a494f61b7e095b4f6fa197dc77"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/upgrade-generation-service-state-refresh-20261025.py",
+        "sha256": "c3584f5d5dc3514fa86efae8071084c5dceb4b16eb1b8b0979aeb62714897937"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/resume-20261025/live-state-refresh-upgrade-v1/recover-generation-service-state-refresh-20261025-v2.py",
+        "sha256": "514c51e81ad2359b5498569f0ac4849c71128a2849ce6365d8c59066539626d3"
+      }
+    ]
+  }
 }

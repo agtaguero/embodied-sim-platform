@@ -1,0 +1,150 @@
+{
+  "schema_version": "simpler-native-diagnostic.v1",
+  "date": "2026-10-25",
+  "status": "native_small_failed_not_admitted",
+  "frozen_commit": "6a637b8e7d35c1252ca9825080d67a524ac84bcc",
+  "recipe_id": "simpler.google_robot_move_near.geometry.v1",
+  "identity_sha256": "04d9bf15915db96e42f5122b864dae898ed87a1d02dc797590c2b140baaf47cc",
+  "provider_sha256": "dc8d59a32ee87f603b6652a6bb75a327d978337f90cd94871f75090365e83b04",
+  "worker_sha256": "d50f94fdb142ac00633d5853e81cb7de84d9454d3609292d66c52c951921bcbb",
+  "small": {
+    "status": "failed",
+    "accepted_episodes": 0,
+    "attempted_candidates": 8,
+    "rejected_candidates": 8,
+    "stopped_reason": "candidate_budget",
+    "candidate_results": [
+      {
+        "candidate_id": "candidate-000000",
+        "index": 0,
+        "native_episode_id": 42,
+        "reason": "native_ik_failed_three_consecutive_controls",
+        "seed": 3844042475,
+        "status": "rejected"
+      },
+      {
+        "candidate_id": "candidate-000001",
+        "index": 1,
+        "native_episode_id": 43,
+        "reason": "native_ik_failed_three_consecutive_controls",
+        "seed": 1930590470,
+        "status": "rejected"
+      },
+      {
+        "candidate_id": "candidate-000002",
+        "index": 2,
+        "native_episode_id": 44,
+        "reason": "native_ik_failed_three_consecutive_controls",
+        "seed": 2808384333,
+        "status": "rejected"
+      },
+      {
+        "candidate_id": "candidate-000003",
+        "index": 3,
+        "native_episode_id": 45,
+        "reason": "native_ik_failed_three_consecutive_controls",
+        "seed": 2803297958,
+        "status": "rejected"
+      },
+      {
+        "candidate_id": "candidate-000004",
+        "index": 4,
+        "native_episode_id": 46,
+        "reason": "native_ik_failed_three_consecutive_controls",
+        "seed": 1125846100,
+        "status": "rejected"
+      },
+      {
+        "candidate_id": "candidate-000005",
+        "index": 5,
+        "native_episode_id": 47,
+        "reason": "native_ik_failed_three_consecutive_controls",
+        "seed": 960195042,
+        "status": "rejected"
+      },
+      {
+        "candidate_id": "candidate-000006",
+        "index": 6,
+        "native_episode_id": 48,
+        "reason": "native_ik_failed_three_consecutive_controls",
+        "seed": 191476174,
+        "status": "rejected"
+      },
+      {
+        "candidate_id": "candidate-000007",
+        "index": 7,
+        "native_episode_id": 49,
+        "reason": "native_ik_failed_three_consecutive_controls",
+        "seed": 3201421887,
+        "status": "rejected"
+      }
+    ]
+  },
+  "formal_started": false,
+  "admitted": false,
+  "diagnostic": {
+    "episode": 42,
+    "seed": 3844042475,
+    "unchanged_policy_actions": 23,
+    "first_joint_limit_violation": {
+      "step": 7,
+      "joint": "joint_wrist",
+      "target": 1.8010979216542857,
+      "lower": -1.7899999618530273,
+      "upper": 1.7899999618530273,
+      "drive": 1.8010978698730469
+    },
+    "last_successful_ik_violation": {
+      "step": 20,
+      "joint": "joint_wrist",
+      "target": 2.059922610094376,
+      "lower": -1.7899999618530273,
+      "upper": 1.7899999618530273,
+      "drive": 2.0568604469299316
+    },
+    "failed_ik_steps": [
+      21,
+      22,
+      23
+    ],
+    "target_coordinate_error_independent_max_m": 4.5e-07,
+    "target_coordinate_error_independent_max_quaternion": 2.14e-07,
+    "conclusion": "The original local lift trajectory issues out-of-limit wrist targets before IK failure. This demonstrates a path constraint violation and wrist saturation, not the nonexistence of another legal IK solution. No native controller, physics or success predicate was changed.",
+    "next": "Add bounded joint-limit/FK-aware planning and validate actual interpolation drives/tracking. Never clamp joint solutions to manufacture a TCP target. Freeze new provider identity and rerun fresh small2 before formal20."
+  },
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/small-plan-v1.json",
+      "sha256": "eba6107c3e70dc4d73717cba91591854627ddeff5d87fe7e762c6faf9ed947b8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/small/native-report.json",
+      "sha256": "fc4bababc725f621705f4c27761d6787e21bc3826a0d18d99bde614015052d78"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/ik-diagnostic-v1.json",
+      "sha256": "80c223b9aca83c76dbc61398a87c96a2004e5f7b6ad566abd6d62f425880e2df"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/ik-diagnostic-v2.json",
+      "sha256": "102e64fb4980c510f90b3bb99689b6d1a8857edf0978f71679e2203a6dfeef6f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/ik-diagnostic-v3.json",
+      "sha256": "c7c5e1f17ce8b0305a1f732f903f8d99656bc7ed1b64a4410523d2ab4243a2ae"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/diagnose-simpler-ik-20261025-v1.py",
+      "sha256": "8eb4673eee41d10c729785f7e89d4a77d5d431b95474c6eda512d3a61647cd47"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/diagnose-simpler-ik-20261025-v2.py",
+      "sha256": "a016db6366573470d8326afc8e2efe588175c4e71a506e26e73e686009cde29d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261025-v1/diagnose-simpler-ik-20261025-v3.py",
+      "sha256": "f7d9827907a708c41f33e538e294e2b04a669f3dd05f2b45001e3c6f21dea149"
+    }
+  ],
+  "boundary": "CPU tests/build passed for frozen expert, but native target failed: 0 accepted of 8 candidates. Diagnostic episodes are not datasets and are not pooled into acceptance."
+}
