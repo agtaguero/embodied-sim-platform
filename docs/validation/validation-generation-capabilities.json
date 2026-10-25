@@ -1286,6 +1286,81 @@
         "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
       },
       "validation_evidence": "docs/validation/validation-generation-libero-registry-wave2-20261025.json"
+    },
+    "libero.LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-10-004/formal/array-audit.json",
+        "sha256": "952b4279084a4fc63447d3f89f27402771309531e50b8fbda203058a8e30efb4"
+      },
+      "attempted_candidates": 26,
+      "commands": 4731,
+      "dataset_sha256": "6a30c5915033ea3cf4afd4b10676ec124831cf3f3243d417f18a682375b1e552",
+      "generation_id": "gen-b6deaafe9baf450495fc",
+      "identity_sha256": "9dd2e178c233da09419f379b0cae29985d92547c0bc9a7994669eef22ed0fce8",
+      "plan_sha256": "e9189e598916a4188a1fd278572d951eacd34d800a941643d18d4b8ba691164f",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-10-004/formal/native-report.json",
+      "report_sha256": "cb6eb4b5d36a159ee002b4f9fdf105b81c0d03693f8814223b3c22366131bfcf",
+      "saved_predicate_audit": {
+        "dataset_sha256": "6a30c5915033ea3cf4afd4b10676ec124831cf3f3243d417f18a682375b1e552",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-10-004/formal/predicate-audit.json",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering.",
+        "sha256": "414ce4b02e543c5d041253e547f2f5eac26107b7f9a0ed25938dd662c1a018d3"
+      },
+      "status": "passed",
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave3-20261025.json",
+      "worker_code_sha256": "1248f348cba7d6ba329ea38f67939988276afc57aa06c99c0887dfd7e9ec3a70"
+    },
+    "libero.LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-10-006/formal/array-audit.json",
+        "sha256": "7f1d433b547783aa2d13cb4edfc896bfc6e5220f3ef69012e6be695a48fb701c"
+      },
+      "attempted_candidates": 22,
+      "commands": 4883,
+      "dataset_sha256": "61042a2718ff8a22c75178836f154f023d04bbf6a9d06b273b724cb0e150934d",
+      "generation_id": "gen-7e97891768d64f43943e",
+      "identity_sha256": "09eaf5636992c1bb3af1d038f94953cc4325607fbb0741b7a4b52c862a96b27e",
+      "plan_sha256": "b0ad31439c3fcfdc693605537c5017c456c1c37bce1f80dece9d46699eac686f",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-10-006/formal/native-report.json",
+      "report_sha256": "d7d3f2d03eb7bde0d65d21f14e1063761f7a986f5c23e4abdd018767dec23a13",
+      "saved_predicate_audit": {
+        "dataset_sha256": "61042a2718ff8a22c75178836f154f023d04bbf6a9d06b273b724cb0e150934d",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-10-006/formal/predicate-audit.json",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering.",
+        "sha256": "f11f8c0a0a43f87e47cfae581f8f459b748beeaae35c507d01c69b61140b08c6"
+      },
+      "status": "passed",
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave3-20261025.json",
+      "worker_code_sha256": "1248f348cba7d6ba329ea38f67939988276afc57aa06c99c0887dfd7e9ec3a70"
+    },
+    "libero.libero_spatial.pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-spatial-002/formal/array-audit.json",
+        "sha256": "aedd457e296cbe2ec7a70527687b6fce19a89a3b84a53973a5440dc577d674d1"
+      },
+      "attempted_candidates": 20,
+      "commands": 1944,
+      "dataset_sha256": "342be30efe627070348c3b3c3d8a2caa513f8b11bb29e7882e3cb58f3cdc940e",
+      "generation_id": "gen-3f0df190184e424dae0a",
+      "identity_sha256": "38bf1ae0c524e99c34b7544a9074abd7dbebc426e598b4c02f2df4e6c5752153",
+      "plan_sha256": "329713fb871716220f6ee844adc651bc36cfa8d15d88a5b4ac267b67a4ddeb53",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-spatial-002/formal/native-report.json",
+      "report_sha256": "5434d7dda151996befb56452e7e0d0383b2e8ba7fc3656304c960bf8c45cd178",
+      "saved_predicate_audit": {
+        "dataset_sha256": "342be30efe627070348c3b3c3d8a2caa513f8b11bb29e7882e3cb58f3cdc940e",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave3-local-20261025-v1/stages/libero-official-spatial-002/formal/predicate-audit.json",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering.",
+        "sha256": "592eafd7497d70f770bc89ca69b406eb8f86e00b6393da5d2c5865c9b04bc13d"
+      },
+      "status": "passed",
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave3-20261025.json",
+      "worker_code_sha256": "1248f348cba7d6ba329ea38f67939988276afc57aa06c99c0887dfd7e9ec3a70"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
