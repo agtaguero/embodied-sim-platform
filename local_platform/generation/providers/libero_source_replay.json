@@ -10,6 +10,7 @@
     "config/generation/official-sources.json",
     "config/runtime-specs/libero/source.json",
     "local_platform/generation/source_replay_maniskill_layouts.py",
-    "local_platform/generation/source_replay_assets.py"
+    "local_platform/generation/source_replay_assets.py",
+    "local_platform/generation/libero_software_renderer.py"
   ]
 }

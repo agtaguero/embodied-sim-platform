@@ -183,3 +183,34 @@ def test_auditor_rejects_ambiguous_or_non_libero_source_before_reading(monkeypat
 def test_auditor_cannot_accept_an_unrelated_provider():
     with pytest.raises(ValueError, match='only supports'):
         module.check_execution({}, 'maniskill_source_replay')
+
+
+@pytest.fixture
+def fresh_proprio():
+    robot = SimpleNamespace(_ref_joint_pos_indexes=[0, 1], _ref_joint_vel_indexes=[0, 1],
+                            _ref_gripper_joint_pos_indexes=[2, 3], _ref_gripper_joint_vel_indexes=[2, 3],
+                            eef_site_id=0, robot_model=SimpleNamespace(eef_name='hand'))
+    data = SimpleNamespace(qpos=np.array([1., 2., 3., 4.]), qvel=np.array([5., 6., 7., 8.]),
+                           site_xpos=np.array([[9., 10., 11.]]), get_body_xquat=lambda _: np.array([1., 0., 0., 0.]))
+    env = SimpleNamespace(env=SimpleNamespace(robots=[robot]), sim=SimpleNamespace(data=data))
+    fields = {'joint_pos': [1., 2.], 'joint_vel': [5., 6.], 'gripper_qpos': [3., 4.],
+              'gripper_qvel': [7., 8.], 'eef_pos': [9., 10., 11.], 'eef_quat': [0., 0., 0., 1.]}
+    arrays = {'obs__'+k: np.array([v, v], dtype=np.float64) for k, v in fields.items()}
+    return env, arrays
+
+
+def test_all_recorded_proprio_values_match_fresh_state_and_xyzw_quaternion_order(fresh_proprio):
+    env, arrays = fresh_proprio
+    result = module.verify_current_proprio(env, arrays, 1)
+    assert result['dtype_and_values_exact'] and len(result['fields']) == 6
+
+
+@pytest.mark.parametrize('field', ['joint_pos', 'joint_vel', 'gripper_qpos', 'gripper_qvel', 'eef_pos', 'eef_quat'])
+def test_stale_or_missing_saved_proprio_is_rejected(fresh_proprio, field):
+    env, arrays = fresh_proprio
+    arrays['obs__'+field][1, 0] = np.nextafter(arrays['obs__'+field][1, 0], np.inf)
+    with pytest.raises(ValueError, match='differs from fresh'):
+        module.verify_current_proprio(env, arrays, 1)
+    del arrays['obs__'+field]
+    with pytest.raises(ValueError, match='field is missing'):
+        module.verify_current_proprio(env, arrays, 1)

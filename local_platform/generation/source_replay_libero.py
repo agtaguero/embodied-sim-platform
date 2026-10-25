@@ -10,6 +10,7 @@ import numpy as np
 
 from .native import CandidateStop, EpisodeBuffer, array, generation_loop
 from .source_replay import selected_episode, verify_source
+from .libero_software_renderer import configure as configure_renderer, inspect_current as inspect_renderer
 
 
 def step_current_frame(env, command):
@@ -95,6 +96,7 @@ def relocate_model_assets(xml, libero_assets, robosuite_assets):
 
 
 def generate(spec, output_dir, emit):
+    device = configure_renderer(spec["execution"]["software_rendering"])
     source = verify_source(spec)
     recipe, request, execution = spec["recipe"], spec["request"], spec["execution"]
     from local_platform.runners.libero import source_identity, _configure_source, resolve_task, native_task, task_files
@@ -111,6 +113,9 @@ def generate(spec, output_dir, emit):
     if Path(native_libero.config_file).resolve() != config:
         raise ValueError("LIBERO must import with the isolated replay configuration")
     torch.set_num_threads(1)
+    device["cuda_device_count"] = torch.cuda.device_count()
+    if device["cuda_device_count"] != 0:
+        raise ValueError("LIBERO software rendering must not expose CUDA devices")
     task = resolve_task(recipe["task_id"])
     suite, task_index, _ = native_task(benchmark, task)
     bddl, _ = task_files(identity, suite, task_index, task)
@@ -152,6 +157,7 @@ def generate(spec, output_dir, emit):
             env.reset_from_xml_string(model)
             env.sim.reset()
             obs = env.regenerate_obs_from_state(initial)
+            renderer = inspect_renderer(env, device)
             if bool(env.check_success()):
                 raise CandidateStop("initial_state_success")
             buffer.reset(observation_frame(env, obs))
@@ -170,7 +176,7 @@ def generate(spec, output_dir, emit):
             if not success:
                 raise CandidateStop("source_actions_exhausted_without_native_success")
             profile = {"benchmark_id": "libero", "backend_id": "mujoco", "robot_id": "Panda",
-                       "control_mode": "OSC_POSE", "control_frequency_hz": 20,
+                       "control_mode": "OSC_POSE", "control_frequency_hz": 20, "rendering": renderer,
                        "observation_mode": "rgb+proprioception", "camera_resolution": [128, 128],
                        "observation_fields": {"rgb_*": {"layout": "HWC", "origin": "top-left", "channels": "RGB"},
                                               "eef_quat": {"order": "xyzw"}, "joint_pos": {"units": "rad"}},
@@ -184,7 +190,7 @@ def generate(spec, output_dir, emit):
             quality = {"native_success": True, "native_success_definition": "LIBERO env.check_success() / BDDL predicate on refreshed current state after native forward",
                        "steps": buffer.steps, "complete_episode": True, "finite": True,
                        "reward_available": True, "initial_state_success": False}
-            provenance = {"provider": "libero_source_replay", "source_id": source["source"]["id"],
+            provenance = {"provider": "libero_source_replay", "rendering": renderer, "source_id": source["source"]["id"],
                           "source_sha256": source["source"]["sha256"], "source_episode": episode["key"],
                           "source_steps": len(actions), "model_xml_sha256": hashlib.sha256(model.encode()).hexdigest(),
                           "source_model_xml_sha256": original_model_sha256,

@@ -223,7 +223,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     source_reader, recipe["official_source_id"], runtime_root())
                     if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"} else
                     source_reader(recipe["official_source_id"], runtime_root(), fresh=True))
-                if recipe["provider"] in {"libero_suite_source_replay", "libero_registry_source_replay"}:
+                if recipe["provider"] in {"libero_source_replay", "libero_suite_source_replay", "libero_registry_source_replay"}:
                     from .libero_software_renderer import identity as software_renderer_identity
                     execution["software_rendering"] = software_renderer_identity()
                 if recipe["provider"] in {"robocasa_source_replay", "robocasa_registry_source_replay"}:

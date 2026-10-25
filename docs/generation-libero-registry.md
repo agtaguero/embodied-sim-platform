@@ -175,3 +175,19 @@ success 当作 horizon。动作原值与 dtype 保留，没有增加物理步或
 保存态审计器现在按固定源唯一归属选择三种 provider，并核验各自当前代码、运行环境及来源；
 不会将新 registry 的身份套用到旧两项或四 suite。修复、审计器及三副本预算保存在独占 WIP
 分支；尚未完成全部新身份重验，不新增 gate、不合入 registry 单元。
+
+旧两项 provider 也已补齐完整 Mesa 绑定：目录冻结软件设备选择及驱动 SHA，worker 在导入
+原生环境前核验并配置，逐候选读取实际 llvmpipe/Mesa、软件 device 扩展及 CUDA=0，profile
+和 provenance 保留实际渲染器。三个 provider 的依赖清单覆盖渲染模块；这改变旧两项运行身份，
+不沿用其原渲染证据。新一轮全部 18 项均使用明确的软件渲染路径。
+
+保存态审计进一步逐值、逐 dtype 核对初末帧的 joint position/velocity、eef position/xyzw
+quaternion、gripper position/velocity，任何缓存滞后、缺字段或数值差异均拒绝。本轮完整 CPU
+回归 **1259 passed、0 skipped**，指定 Node v24.13.0 的 `npm --prefix apps/web run build`
+通过；这些检查不替代正式原生验收。目录对照确认除本次 6 项 LIBERO 外，原 135 个完整配方
+对象及其他 15 个 provider 身份不变，124 个新 registry 配方仍未准入。
+
+后续先用一个独立软件渲染通道恢复旧 6 项；每阶段只有一次尝试、最多 2→20，输出按三副本
+预留 **11.8125 GiB**。独立外部监督器必须在每个小批/正式批后完成原动作读回和 fresh BDDL /
+proprio 审计才进入下一阶段，核对冻结摘要、STOP、进程清理和墙钟上限。其余 12 项所需
+23.625 GiB 另行核对，不能将全 18 项的 35.4375 GiB 未经预算检查同时承诺。

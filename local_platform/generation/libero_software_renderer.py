@@ -1,4 +1,4 @@
-"""Explicit software EGL binding for the new LIBERO source provider only."""
+"""Explicit software EGL binding for all fixed LIBERO generation source providers."""
 from __future__ import annotations
 
 import ctypes

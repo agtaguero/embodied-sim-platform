@@ -133,6 +133,30 @@ def assert_no_renderer(env):
         raise ValueError('Saved predicate audit must not create any renderer or camera observation')
 
 
+def verify_current_proprio(env, arrays, frame):
+    """Compare saved Panda sensors with their fixed native sampling expressions."""
+    import numpy as np
+    if len(env.env.robots) != 1:
+        raise ValueError('LIBERO saved proprio audit requires exactly one Panda')
+    robot, data = env.env.robots[0], env.sim.data
+    expected = {
+        'joint_pos': np.asarray([data.qpos[x] for x in robot._ref_joint_pos_indexes]),
+        'joint_vel': np.asarray([data.qvel[x] for x in robot._ref_joint_vel_indexes]),
+        'eef_pos': np.asarray(data.site_xpos[robot.eef_site_id]),
+        'eef_quat': np.asarray(data.get_body_xquat(robot.robot_model.eef_name))[[1, 2, 3, 0]],
+        'gripper_qpos': np.asarray([data.qpos[x] for x in robot._ref_gripper_joint_pos_indexes]),
+        'gripper_qvel': np.asarray([data.qvel[x] for x in robot._ref_gripper_joint_vel_indexes]),
+    }
+    for name, current in expected.items():
+        key = 'obs__'+name
+        if key not in arrays:
+            raise ValueError('Saved current-state proprio field is missing: '+key)
+        recorded = arrays[key][frame]
+        if recorded.dtype != current.dtype or not np.array_equal(recorded, current):
+            raise ValueError('Saved proprio differs from fresh native state: '+key)
+    return dict(fields=sorted(expected), dtype_and_values_exact=True)
+
+
 def check_execution(execution, provider=PROVIDER):
     from local_platform.generation.provider_registry import code_identity
     if provider not in ('libero_source_replay', 'libero_suite_source_replay', PROVIDER):
@@ -250,7 +274,8 @@ def audit(directory, runtime_directory, *, max_episodes=32, max_wall_seconds=900
                         raise ValueError(f'{key} frame {frame}: {exc}') from exc
                     if measured['native_success'] != (frame == steps):
                         raise ValueError(f'Saved initial/final native predicate mismatch: {key} frame {frame}')
-                    states.append(dict(frame=frame, **measured))
+                    proprio = verify_current_proprio(env, arrays, frame)
+                    states.append(dict(frame=frame, current_proprio=proprio, **measured))
                 rows.append(dict(candidate_id=metadata['candidate_id'], source_episode=key,
                                  episode_sha256=metadata['sha256'], source_initialization=initialization, states=states))
             finally:

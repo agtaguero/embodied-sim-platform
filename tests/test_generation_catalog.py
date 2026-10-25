@@ -126,11 +126,12 @@ def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path,
 
 
 def prepared_libero_sources(monkeypatch):
-    from local_platform.generation import source_replay, libero_suite_sources, libero_software_renderer
+    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources, libero_software_renderer
     monkeypatch.setattr(catalog, "_runtime", ready_runtime)
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
     monkeypatch.setattr(source_replay, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
     monkeypatch.setattr(libero_suite_sources, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
+    monkeypatch.setattr(libero_registry_sources, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
     monkeypatch.setattr(libero_software_renderer, "identity", lambda: {"required_renderer": "llvmpipe"})
 
 
@@ -143,7 +144,7 @@ def test_libero_native_assets_are_read_once_per_catalog_request(monkeypatch):
         return {"revision": "fixed", "assets": {"sha256": "current-" + str(len(calls))}}
     monkeypatch.setattr(libero, "source_identity", current_identity)
     first = [r for r in catalog.get_catalog()["items"] if r["benchmark_id"] == "libero"]
-    assert len(first) == 6 and calls == ["/fixed/source"]
+    assert len(first) == 130 and calls == ["/fixed/source"]
     assert all(r["execution"]["libero_source_identity"]["assets"]["sha256"] == "current-1" for r in first)
     first[0]["execution"]["libero_source_identity"]["assets"]["sha256"] = "caller mutation"
     assert first[1]["execution"]["libero_source_identity"]["assets"]["sha256"] == "current-1"
@@ -182,7 +183,7 @@ def test_failed_libero_request_blocks_all_tasks_and_recovers_next_request(monkey
     monkeypatch.setattr(libero, "source_identity", failing_once)
     first = catalog.get_catalog()["items"]
     blocked = [r for r in first if r["benchmark_id"] == "libero"]
-    assert len(blocked) == 6 and calls == ["/fixed/source"]
+    assert len(blocked) == 130 and calls == ["/fixed/source"]
     assert all(not r["available"] and r["reason"] == "native asset changed" for r in blocked)
     assert any(r["benchmark_id"] != "libero" for r in first)
     repaired = [r for r in catalog.get_catalog()["items"] if r["benchmark_id"] == "libero"]
@@ -193,7 +194,7 @@ def test_failed_libero_request_blocks_all_tasks_and_recovers_next_request(monkey
 
 
 def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatch):
-    from local_platform.generation import source_replay, libero_suite_sources
+    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources
     monkeypatch.setattr(catalog, '_runtime', ready_runtime)
     monkeypatch.setattr(catalog, '_evidence', lambda: {})
     calls = []
@@ -204,6 +205,7 @@ def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatc
         raise ValueError('current source bytes differ')
     monkeypatch.setattr(source_replay, 'source_identity', current_bytes)
     monkeypatch.setattr(libero_suite_sources, 'source_identity', current_bytes)
+    monkeypatch.setattr(libero_registry_sources, 'source_identity', current_bytes)
     first = catalog.get_catalog()['items']
     selected = [v for v in first if v['method'] == 'SOURCE_REPLAY' and v['benchmark_id'] in {'maniskill', 'libero'}]
     assert selected and all(not v['available'] and 'current source bytes differ' in v['reason'] for v in selected)

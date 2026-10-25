@@ -101,3 +101,35 @@ def test_failed_refresh_never_falls_back_to_stale_success_or_observations(stage)
         step_current_frame(env, np.zeros(7))
     assert len([name for name, _ in calls if name == 'step']) == 1
     assert not any(name == 'success' for name, _ in calls)
+
+
+def test_original_two_source_provider_rejects_missing_or_changed_renderer_before_native_import(monkeypatch, tmp_path):
+    from local_platform.generation import source_replay_libero as provider
+    monkeypatch.setattr(provider, 'verify_source', lambda _: pytest.fail('Renderer gate must run first'))
+    with pytest.raises(KeyError, match='software_rendering'):
+        provider.generate({'execution': {}}, tmp_path, lambda *a, **kw: None)
+    def reject(expected):
+        assert expected == {'driver': 'changed'}
+        raise ValueError('Software rendering driver differs from the frozen plan')
+    monkeypatch.setattr(provider, 'configure_renderer', reject)
+    with pytest.raises(ValueError, match='driver differs'):
+        provider.generate({'execution': {'software_rendering': {'driver': 'changed'}}}, tmp_path, lambda *a, **kw: None)
+
+
+def test_original_two_catalog_recipes_freeze_explicit_software_renderer(monkeypatch, tmp_path):
+    from local_platform.generation import catalog, source_replay, libero_software_renderer
+    from local_platform.runners import libero
+    sources = [s for s in source_replay.definitions() if s['benchmark_id'] == 'libero']
+    assert len(sources) == 2
+    recipe_ids = [f"libero.{s['task_id'].replace('/', '.')}.source_replay.v1" for s in sources]
+    monkeypatch.setattr(catalog, 'runtime_root', lambda: tmp_path)
+    monkeypatch.setattr(catalog, '_runtime', lambda *args: {'python': '/fixed/python', 'source_path': '/fixed/source',
+                        'available': True, 'reason': '', 'versions': {}, 'python_version': '3.10'})
+    monkeypatch.setattr(catalog, '_evidence', lambda: {})
+    monkeypatch.setattr(source_replay, 'source_identity', lambda *a, **kw: {'episodes': [{'key': 'demo_0'}]})
+    monkeypatch.setattr(libero, 'source_identity', lambda *a: {'source_path': '/fixed/source'})
+    expected = {'environment': {'MUJOCO_EGL_DEVICE_ID': '2'}, 'required_renderer': 'llvmpipe', 'driver_files': {'fixed': 'sha'}}
+    monkeypatch.setattr(libero_software_renderer, 'identity', lambda: expected)
+    items = catalog.get_catalog({}, recipe_ids=recipe_ids)['items']
+    assert len(items) == 2
+    assert all(item['execution']['software_rendering'] == expected for item in items)
