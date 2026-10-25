@@ -21,16 +21,22 @@ from local_platform.generation.capture_catalog import get_catalog as capture_cat
 from local_platform.generation.catalog import get_catalog
 from local_platform.generation.dataset import atomic_json, iter_episodes, read_manifest
 from audit_native_capture import audit
+from audit_portable_capture import audit_candidate
+from validate_data_capture import PORTABLE_RECIPE_IDS
 
 
 ROOT = Path(__file__).resolve().parents[2]
 TASKS = ('PushCube-v1', 'PickCube-v1', 'stack_blocks_two', 'portable_panda_push_cube_v1')
 
 
+def generation_catalog_for_task(task):
+    return get_catalog({}, recipe_ids=PORTABLE_RECIPE_IDS) if task == 'portable_panda_push_cube_v1' else get_catalog({})
+
+
 def policy_identity():
     return {name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
             for name in ('validate_capture_batch.py', 'validate_native_capture.py',
-                         'validate_data_capture.py', 'audit_native_capture.py')}
+                         'validate_data_capture.py', 'audit_native_capture.py', 'audit_portable_capture.py')}
 
 
 def verified_result(report, recipe, data_dir):
@@ -49,17 +55,10 @@ def verified_result(report, recipe, data_dir):
     if (metadata['provenance']['seed'] if 'seed' in metadata['provenance'] else metadata['provenance']['scene']['seed']) != report['seed']:
         raise ValueError('Published seed differs from the requested new scene')
     if recipe['capture_backend'] == 'portable':
-        # This task has its original primitive-scene schema. Keep its own audit
-        # instead of pretending it has the benchmark native-capture.v2 schema.
-        assert metadata['T'] == 120 and metadata['quality']['native_success']
-        assert metadata['provenance']['method'] == 'EXTERNAL_DEVICE_INPUT'
-        assert metadata['provenance']['input_protocol'] == 'local-capture-input.v1'
-        assert arrays['obs__rgb_overview'].shape == (121, 120, 160, 3)
-        np.testing.assert_allclose(np.diff(arrays['command__ee_target_world_m'], axis=0),
-                                   arrays['command__device_velocity_world_m_s'][1:] * .05, atol=1e-7, rtol=0)
-        result = {'passed': True, 'dataset_sha256': manifest['sha256'],
-                  'episodes': [{'episode_sha256': metadata['sha256'], 'transitions': metadata['T'],
-                                'source_family_id': metadata['source_family_id']}], 'hardware_validated': []}
+        # Protocol v1 has its own independent direct-MuJoCo audit. Do not
+        # infer same-frame correctness from the native-v2 benchmark schema.
+        result = audit_candidate(data_dir.parent / (data_dir.name + '.json'), directory,
+                                 expected_seed=report['seed'], expected_renderer='nvidia')
     else:
         result = audit(directory)
     initial = {name: np.round(value[0], 6).tolist() for name, value in arrays.items()
@@ -84,7 +83,7 @@ def main():
     if not 630 <= args.max_wall_seconds <= 7200 or not 128 * 1024**2 <= args.max_bytes <= 8 * 1024**3:
         raise ValueError('Batch budget exceeds supported limits')
     args.directory.mkdir(parents=True)
-    recipe = next(r for r in capture_catalog(get_catalog({}))['items'] if r['task_id'] == args.task)
+    recipe = next(r for r in capture_catalog(generation_catalog_for_task(args.task))['items'] if r['task_id'] == args.task)
     report = {'schema_version': 'native-capture-batch.v1', 'status': 'running', 'passed': False,
               'hardware_validated': [], 'recipe_id': recipe['id'], 'identity_sha256': recipe['identity_sha256'],
               'capture_code_sha256': recipe['execution']['code_sha256'], 'policy_files': policy_identity(),
@@ -124,6 +123,8 @@ def main():
                 child = subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
                 child.wait(timeout=630)
             value = json.loads(candidate_report.read_text()) if candidate_report.exists() else {'passed': False, 'error': 'Missing candidate report'}
+            if value.get('seed') != seed:
+                raise ValueError('Candidate report seed differs from its frozen batch request')
             entry = {'seed': seed, 'returncode': child.returncode, 'report_path': str(candidate_report),
                      'passed': value.get('passed', False)}
             report['candidates'].append(entry)
