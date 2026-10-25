@@ -286,5 +286,27 @@
     "checked_at": "2026-10-25T08:53:52.716949+00:00",
     "host_orphan_worker_pids": [],
     "cpu_lane_released": true
+  },
+  "integration": {
+    "base_commit": "ecc11e2eb178fb02f1678b12a15b4736150f265e",
+    "admission_commit": "938e74d72c3576c29fbf4234cfa145966de3f067",
+    "related_tests": "120 passed in 3.95s",
+    "full_tests": "1334 passed, 0 skipped, 2 warnings in 84.11s",
+    "full_test_log": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave2-20261025-v1/full-pytest-v1.log",
+    "full_test_log_sha256": "8a3ec0eb5f0aef08cbcd2b5bd7518d5c615d7916eefb74f8decc6e17b4c73636",
+    "catalog_comparison": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave2-20261025-v1/integration-identity-review-v1.json",
+      "sha256": "1e9f98929ba907eea062f0c7d49c78f93b5f2a51c4227bb557390bbb9e15dc42",
+      "total_recipes": 265,
+      "available_before": 90,
+      "available_after": 93,
+      "unchanged_other_complete_recipe_objects": 262,
+      "unchanged_providers": 18,
+      "all_265_recipe_identity_and_global_worker_unchanged": true,
+      "existing_gate_entries_preserved": 95,
+      "new_gate_entries": 3
+    },
+    "frontend_build": "Not rerun: only gate evidence and documentation changed; no frontend or execution code changes.",
+    "service_restart": "Not performed; root manages live-service reload."
   }
 }
