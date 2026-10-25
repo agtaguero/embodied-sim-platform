@@ -1,6 +1,6 @@
 {
   "schema_version": "validation-storage-retention.v1",
-  "snapshot_utc": "2026-10-25T10:20:35.592999+00:00",
+  "snapshot_utc": "2026-10-25T10:23:50.826522+00:00",
   "status": "completed",
   "base_commit": "d0c29e9",
   "scope": "User-authorized retired validation outputs only; no live user data, environments, models or installation caches deleted.",
@@ -70,7 +70,17 @@
     "full_regression": "1351 passed, 1 optional fixture skipped, 2 warnings in 80.79s; linked existing frozen fixture then the skipped test passed (1 passed in 0.07s).",
     "process_preflight": "894 then 903 host processes examined; no candidate argv/cwd/open-file references and no unreadable cmdline.",
     "backend_or_protocol_changed": false,
-    "frontend_changed": false
+    "frontend_changed": false,
+    "main_post_integration": "19 passed in 0.15s (18 cleanup cases plus installed frozen native LIBERO fixture)",
+    "live_http_after_cleanup": {
+      "recipes": 265,
+      "available_recipes": 93,
+      "capture_options": 4,
+      "available_capture_options": 4,
+      "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/storage-cleanup-20261025/live-catalog-post-cleanup-v1.json",
+      "sha256": "8ff43f86befdf2f6d64ab9c5d6dc1dfd82f52b0505f1f1270cdba1c820b3b886",
+      "note": "First 30-second cold-catalog request timed out; a subsequent single 120-second request succeeded. Health remained HTTP 200."
+    }
   },
   "goal": {
     "status": "active",
@@ -90,6 +100,8 @@
   "continuation": "Finish bounded RoboCasa 12-source batch, review/start local LIBERO wave3 and RoboTwin W7, then bounded Simpler v33 native candidate. External disk isolation is no longer a prerequisite for these local batches. Future verification must retire unnecessary artifacts after audit.",
   "version_control": {
     "remote_push": false,
-    "other_inflight_worktrees": "preserved unchanged; they are not safe to merge/clean yet"
+    "other_inflight_worktrees": "preserved unchanged; they are not safe to merge/clean yet",
+    "implementation_commit": "a3d6205",
+    "merged_to_main": "ff-only"
   }
 }
