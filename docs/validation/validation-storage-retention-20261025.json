@@ -178,5 +178,32 @@
         "sha256": "0b43b498e03e5d8ce44d96b72bd09b2a18921721a186a26a21bf90fe9b2a27ea"
       }
     }
+  },
+  "robotwin_formal_phase1_postmerge_20261026": {
+    "checked_at": "2026-10-26T09:13:18.429597+00:00",
+    "test_temp_cleanup": {
+      "regular_removed": 3019,
+      "symlinks_removed": 637,
+      "directories_removed": 4272,
+      "allocated_regular_at_final_link_unlink": 67661824,
+      "allocated_symlinks_at_unlink": 1994752,
+      "allocated_directories_at_rmdir": 17575936,
+      "status": "completed_independently_verified",
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/integration-main-eb7a920-v1/test-temp-cleanup-v1/pytest-cleanup-both-results-v1.json",
+        "sha256": "4c3c251e1c0ca986c6917feac88566f07f889f04cd1b12b9a5ebf1890aa1cb45"
+      },
+      "independent_readback": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/integration-main-eb7a920-v1/test-temp-cleanup-v1/peer-check-v1.json",
+        "sha256": "d017d00ba9001abc11425d666eb9b24e47087506bf08355edb473dd90a5ada8c"
+      },
+      "scope": "Three completed isolated pytest/server roots; native canonical trajectories, official inputs and installation/download caches preserved. Counts separate from native-array retirement ledger; allocation is stat sums, not df change."
+    },
+    "worktree_dependency_links_removed": 4,
+    "worktree_and_branch_removed": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/integration-main-eb7a920-v1/worktree-removal-v1.json",
+      "sha256": "ff1d2047593e4f00f0a22bbc98e4eb39bde1ef2b01a0fef230b4649cd735a585"
+    },
+    "scope": "Temporary-test allocations separate from cumulative9436 native files /34994487296 allocated bytes, which remain unchanged. Existing platform datasets including new PARTIAL dataset untouched."
   }
 }

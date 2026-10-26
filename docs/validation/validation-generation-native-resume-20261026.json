@@ -88,5 +88,17 @@
       "codex/generation-robocasa-wave2: active fresh twelve-source validation",
       "codex/generation-simpler-expert: unmet formal target and diagnostic evidence"
     ]
+  },
+  "postmerge_continuation_checkpoint_20261026": {
+    "checked_at": "2026-10-26T09:13:18.429597+00:00",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/integration-main-eb7a920-v1/continuation-checkpoint-v1.json",
+      "sha256": "0897eba4ea6b1b18f39ff6940fff400b53a52d0b41736076427efc1cd2b77d57"
+    },
+    "goal_status": "active",
+    "main_commit": "699aec0",
+    "robocasa_passed_stages": 13,
+    "libero_wave5_passed_stages": 3,
+    "note": "Additive later snapshot; earlier timestamps and original native reports unchanged."
   }
 }
