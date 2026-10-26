@@ -303,5 +303,15 @@
       "sha256": "3a708acd5c5958214d141a66eaf3f2b8bef7cc58064eadadaba74b082a6899cb"
     },
     "note": "Additive snapshot. W3 merged and cleaned; RoboCasa all24 passed, pending current-main integration; LIBERO new3 installed/audited, native pending; Simpler C1 rejected by fixed2mm geometry guard, no new native rollout."
+  },
+  "robocasa_origin_closeout_and_libero_wave6_checkpoint_20261026": {
+    "checked_at": "2026-10-26T12:23:21.649304+00:00",
+    "goal_status": "active",
+    "main_commit": "44c7d58ee069333a508092200a0bcf5a86ab9c66",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/integration-main-1aa398b-v1/continuation-checkpoint-v1.json",
+      "sha256": "fca9672e649d043f67e6d1f6da3a99a96712ed98c9de5c9990fed067aa7118b0"
+    },
+    "note": "Additive current checkpoint: RoboCasa12 admitted/cleaned with main1455+251/live verified; LIBERO wave6 same frozen invocation active; RoboTwin adjust identity fix CPU ready awaiting full/native; Simpler remains14/20. Earlier reports unchanged."
   }
 }

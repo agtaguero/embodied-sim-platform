@@ -1,7 +1,7 @@
 {
   "schema_version": "generation-robocasa-origin-formal.validation.v1",
   "recorded_at": "2026-10-26T11:40:15.659687+00:00",
-  "status": "native_current_identity_full_regression_passed_pending_main",
+  "status": "merged_main_postchecks_and_retirement_complete",
   "scope": "Twelve fixed official sources; original float64 commands submitted exactly once after one source restore; initial controller origin and current-state observation fixes revalidated across all twelve.",
   "execution_commit": "60afb7406dd73cb648510b2baf21427d3ac9e5ac",
   "execution_checkpoint": "checkpoint/2026-10-26-before-robocasa-origin-integration",
@@ -1078,7 +1078,7 @@
     "All 16 original-source exhaustion rejections are retained; no additional native retries or budget expansion were used."
   ],
   "integration": {
-    "status": "full_regression_catalog_and_build_passed_pending_ff_merge",
+    "status": "ff_merged_main_postchecks_and_live_passed",
     "expected_gates_before": 111,
     "expected_gates_after": 119,
     "non_robocasa_gates_to_preserve": 107,
@@ -1124,17 +1124,93 @@
     "independent_full_branch_review": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/robocasa-source/independent-wave2-full-review-20261026-v1.json",
       "sha256": "15752b2a828b050c01f4dd9caf6ed0bd2671de31e38f0e2101e62a6510ad2708"
+    },
+    "main_commit": "44c7d58ee069333a508092200a0bcf5a86ab9c66",
+    "postmerge_tests": {
+      "passed": 251,
+      "skipped": 0,
+      "warnings": 1,
+      "seconds": 9.04,
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/integration-main-1aa398b-v1/post-pytest-exit-v1.json",
+        "sha256": "c6349f3f33f76ef226cc62e511f36317b5d8a565b4d0c04e9ab780319634189d"
+      }
+    },
+    "live_service": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/integration-main-1aa398b-v1/main-live-postmerge-v1.json",
+      "sha256": "9d9ffc9a7fea77ff5d07bd9921401a413f98c6eb3a2cbbf2784d6a6dd388b34c"
+    },
+    "service_restarted": false,
+    "completed_branch_removed": true,
+    "completed_worktree_removed": true,
+    "git_retirement": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/worktree-release-v1/git-retirement-v1.json",
+      "sha256": "38c440a837be80e3f3d297395dbcbbc4a4b5a26d8915ade9796d8475a9cfbf52"
     }
   },
   "cleanup": {
-    "status": "pending_exact_file_inventory",
+    "status": "native_intermediates_test_temps_and_completed_worktree_retired_verified",
     "canonical_executions_to_retain": 264,
-    "raw_reports_immutable": true
+    "raw_reports_immutable": true,
+    "native_plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-intermediate-prune-v2/duplicate-npz-plan.json",
+      "sha256": "551affcbc21658fa6a31a76f5eef2129e4b087d7e2d63a1c925c0415e380aaa6"
+    },
+    "native_execution": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-intermediate-prune-v2/execution-result-v1.json",
+      "sha256": "5b0e7408beaf041fb65c88d3f77795b5316a065df9ca824a5910ed34114a4141"
+    },
+    "native_exit": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-intermediate-prune-v2/terminal-exit-v1.json",
+      "sha256": "92fae35fd7175b6cff7cfc54805d698fca9f470caa0808dd0681660a80a10acd"
+    },
+    "independent_native_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-intermediate-prune-v2/capture-independent-post-prune-review-v1.json",
+      "sha256": "93d335acecfb34bdec0f1cfaa5da06906e09776252fc4594375458d4625004c9"
+    },
+    "native_deleted_files": 528,
+    "publication_byte_identical": 264,
+    "raw_archives_npy_members_equal": 264,
+    "equal_npy_members": 5016,
+    "canonical_trajectories_retained": 264,
+    "total_current_files_retained": 1465,
+    "native_allocated_bytes_at_final_unlink": 5823356928,
+    "allocation_scope": "Per-file allocated sums with 528 original distinct inodes and unchanged fingerprints; not df delta.",
+    "test_temp_exit": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/integration-main-1aa398b-v1/test-temp-cleanup-v1/terminal-exit-v1.json",
+      "sha256": "768b435d29797966c25fc9fde0975a705dd3662271be6c04721b905f8975c39c"
+    },
+    "test_temp_independent_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/integration-main-1aa398b-v1/test-temp-cleanup-v1/independent-post-cleanup-readback-v1.json",
+      "sha256": "e8ac6067e9df6d7cc36c886e1701613324b7df82d8fdc2e22c50e9c2a3295c81"
+    },
+    "test_temp_regular_files": 3437,
+    "test_temp_symlinks": 655,
+    "test_temp_directories": 4931,
+    "test_temp_regular_allocated_bytes_at_final_unlink": 69070848,
+    "historical_scope": "Original three-copy audits remain immutable historical evidence. Current canonical264 and all current metadata survive. No source/download/runtime/cache or historical failure-array deletion in this unit.",
+    "worktree_release": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/worktree-release-v1/execution-result-v1.json",
+      "sha256": "ecbe9f2e7a2ada72eee8b807a6241e11d43f5e0248759cf72321c062034f3e76"
+    },
+    "worktree_release_exit": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/worktree-release-v1/terminal-exit-v1.json",
+      "sha256": "9c024a9cac4dbabfd6cddd429cf3eb7b2710adf60afe7491c8c9e51b0451707e"
+    },
+    "worktree_release_independent_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/worktree-release-v1/capture-independent-post-release-review-v2.json",
+      "sha256": "a31f8f04e248ff2f20ca628f6d234543b14f854b3421d44c0451d0239d8e22ff"
+    },
+    "worktree_regular_files_removed": 270,
+    "worktree_symlinks_removed": 5,
+    "worktree_empty_directories_removed": 33,
+    "worktree_regular_allocated_bytes_at_final_unlink": 4419584
   },
   "push": false,
   "proposal": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-native-admission-proposal-main9f402bb-v1.json",
     "sha256": "de0f28d9f0c953e3ae27196ff99cb611ade5894820a73590a382130c0401d894"
   },
-  "proposal_referenced_files_checked": 105
+  "proposal_referenced_files_checked": 105,
+  "closeout_at": "2026-10-26T12:23:21.649304+00:00"
 }
