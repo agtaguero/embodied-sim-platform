@@ -1,0 +1,92 @@
+{
+  "schema_version": "generation-native-resume-checkpoint.v1",
+  "checked_at": "2026-10-26T08:39:26.162319+00:00",
+  "goal": {
+    "status": "active",
+    "objective_complete": false,
+    "objective_and_usage_preserved": true,
+    "readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/goal-resumed-readback-v2.json",
+      "sha256": "fed41fa578b4611ab87accdd27963867c577c1c7fe693f35f2f769868f9847c6"
+    }
+  },
+  "main_before_this_documentation_commit": "05a223d",
+  "frontend_fix": {
+    "commit": "855cbed",
+    "report": "validation-generation-page-latency-20261026.json",
+    "state": "merged and live verified",
+    "no_new_frontend_changes_in_this_checkpoint": true
+  },
+  "libero": {
+    "main_admitted_tasks": 15,
+    "total_tasks": 130,
+    "formal_episodes_added": 60,
+    "report": "validation-generation-libero-registry-wave4-20261026.json"
+  },
+  "robotwin": {
+    "formal_combinations_completed": 2,
+    "total_combinations": 100,
+    "admission_update_pending": true,
+    "report": "validation-generation-robotwin-formal20-phase1-20261026.json"
+  },
+  "robocasa": {
+    "state": "running",
+    "frozen_commit": "60afb7406dd73cb648510b2baf21427d3ac9e5ac",
+    "rebase_base": "e73e25b",
+    "prior_tip_preserved_by_checkpoint": "4e8462a",
+    "checkpoint_tag": "checkpoint/2026-10-26-before-robocasa-origin-rebase",
+    "full_tests": "1455 passed, zero skipped, two existing warnings in 81.62 seconds",
+    "frontend_build": "passed",
+    "completed_sources_at_snapshot": 4,
+    "planned_sources": 12,
+    "completed_stages_at_snapshot": 8,
+    "planned_stages": 24,
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-native-progress-root-checkpoint-20261026-v2.json",
+      "sha256": "6ad1ace449c83d9ad237a778c9b6de2561212f98d908dbfa6bd4d5b60f264d32"
+    },
+    "preparation": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-native-prepared-handoff-20261026-v1.json",
+      "sha256": "540072f627149b0bf319c70a1f9655ef6d3df639eae51e9399cbf1b8702c927a"
+    },
+    "plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-native-plan-v1.json",
+      "sha256": "ad4d9f96b4f8e2060ee5003fd115166d188ba2f3c48f516629de6ddd42ea2f5e"
+    },
+    "first_source_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-native-first-source-readback-20261026-v1.json",
+      "sha256": "9371759a58a6e2411ba6d31fda7f87ed049fa58309412609f9162ae22decf7c8"
+    },
+    "pytest_cleanup_limitation": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-rebase-pytest-cleanup-limitation-20261026-v1.json",
+      "sha256": "28aa94ca4b3b75377637f1d8002a1b7a439ec5014cd81239aef741a6d30020d0"
+    },
+    "cleanup_limitation": "Unique temporary pytest fixtures were removed with aggregate inventory only; per-file fingerprints were not saved and cannot be recovered. This evidence omission is not concealed. Native inputs, datasets and caches were excluded. Subsequent cleanup requires exact manifests before deletion.",
+    "not_merged_reason": "All twelve sources must complete fresh small/formal execution and audits under this shared controller-origin fix. No prior eleven-source result substitutes for fresh acceptance.",
+    "active_tree_must_remain_frozen": true,
+    "snapshot_checked_at": "2026-10-26T08:33:03.964303+00:00"
+  },
+  "simpler": {
+    "formal_accepted": 14,
+    "target": 20,
+    "latest_v36_diagnostic": "failed",
+    "frozen_worktree_preserved": true
+  },
+  "remaining": [
+    "Admit the two audited RoboTwin formal batches after fresh main identity review and applicable integration checks.",
+    "Continue the frozen RoboCasa twelve-source run; audit all 24 stages before main integration.",
+    "Continue the remaining RoboTwin formal combinations and five unmet small-scan diagnostics.",
+    "Complete remaining LIBERO/Simpler/ManiSkill sources, augmentation, engine bindings, capture and production scope from docs/data-generation-progress.md; external multi-node/GPU and physical device acceptance remains unverified."
+  ],
+  "git": {
+    "scope": "Documentation-only checkpoint on shared main, exact paths, no branch switch or in-flight source changes.",
+    "push": false,
+    "completed_libero_branch_and_worktree_removed": true,
+    "retained_worktrees": [
+      "codex/generation-provider-registry: frozen RoboTwin native execution and remaining formal batches",
+      "codex/generation-robocasa-predicates: historical unmerged predicate work",
+      "codex/generation-robocasa-wave2: active fresh twelve-source validation",
+      "codex/generation-simpler-expert: unmet formal target and diagnostic evidence"
+    ]
+  }
+}

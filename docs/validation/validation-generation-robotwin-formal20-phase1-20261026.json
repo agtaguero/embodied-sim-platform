@@ -1,0 +1,165 @@
+{
+  "schema_version": "validation-generation-robotwin-formal20-phase1.v1",
+  "created_at": "2026-10-26T08:24:54.569222+00:00",
+  "status": "formal_data_passed_release_warning_recovered_admission_pending",
+  "scope": "First two of 100 RoboTwin native SCRIPT_PLANNER clean/randomized combinations, twenty new trajectories per selected recipe. Small scan: 95 passed, four partial, one failed. Formal batches completed: two; remaining: 98.",
+  "frozen_execution_commit": "f0e89c04674bf062df2d970ad878d34f21c65e52",
+  "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+  "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+  "master_seed": 20261026,
+  "source_uniqueness": "Twenty new seeds and families per recipe are disjoint from old scans. The two recipes share the same master seed sequence; their forty published family IDs are disjoint.",
+  "recipes": [
+    {
+      "recipe_id": "robotwin.shake_bottle.clean.script.v1",
+      "identity_sha256": "fa33bbadf5a267f2a607c956e92b02f714f258c7845bb04bfdc7ebd19592e3ee",
+      "generation_id": "gen-c254fc4a979c4e908b73",
+      "accepted_episodes": 20,
+      "attempted_candidates": 28,
+      "rejected_candidates": 8,
+      "failure_types": {
+        "UnStableError": 7,
+        "planned_joint_limit_violation": 1
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle.clean.script.v1/validation.json",
+        "sha256": "c8bb1d016ecad0d568d8986f57d76b199a3c8e5c6da4e4c1605834d10a05c824"
+      },
+      "primary_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle.clean.script.v1/full-array-audit.json",
+        "sha256": "24c47d0d127f262fee32a7ee036b10dc1f474d8ad6c3f29cc400391a7ff50748"
+      },
+      "independent_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-shake-bottle-saved-state-v1.json",
+        "sha256": "6b605efc2ccf646fa1f35e983e02b8fa823a582491cdede10e4f5036a89c1d82"
+      },
+      "control_windows": 4422,
+      "physics_substeps": 66161,
+      "height_final_min_m": 0.8500425815582275
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle_horizontally.clean.script.v1",
+      "identity_sha256": "84151a3bb85e59a927b2c120141933c5a18cf90557765b19be2f9ff9779844ab",
+      "generation_id": "gen-ddb01bf3d91e4957b8a8",
+      "accepted_episodes": 20,
+      "attempted_candidates": 28,
+      "rejected_candidates": 8,
+      "failure_types": {
+        "UnStableError": 7,
+        "planned_joint_limit_violation": 1
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle_horizontally.clean.script.v1/validation.json",
+        "sha256": "ad80517bd87f1ed8092f1f678b337026b7cec96d86fcbf0435d9cae3d780a6d9"
+      },
+      "primary_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle_horizontally.clean.script.v1/full-array-audit.json",
+        "sha256": "8f16f2320d745ae1f35396c56bdfd365acf37d68dd0115300a527cb094f6713f"
+      },
+      "independent_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-shake-bottle-horizontal-saved-state-v1.json",
+        "sha256": "8e47c2a26c1abf06ff4ee12676875007060e39d3e0a3a39cad66c167512be98a"
+      },
+      "control_windows": 4967,
+      "physics_substeps": 74376,
+      "height_final_min_m": 0.9621226787567139
+    }
+  ],
+  "totals": {
+    "new_formal20_recipes": 2,
+    "new_accepted_episodes": 40,
+    "attempted_candidates": 56,
+    "rejected_candidates": 16,
+    "all100_scan_done": true,
+    "small_passed": 95,
+    "small_partial": 4,
+    "small_failed": 1,
+    "formal20_complete_after_this_window": 2,
+    "formal20_remaining": 98,
+    "control_windows": 9389,
+    "physics_substeps": 140537,
+    "observation_frames": 9429
+  },
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/plan.json",
+      "sha256": "9c1b0e6e8152e5944223dad38342c16e5e9501553937b585fffa0511b7d0c992"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/fresh-catalog-comparison-v1.json",
+      "sha256": "c4082a0f23d83c52a3e7cdaa85f7200be04a6a3ef2dea4245a1ca52161cd4b1c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/cpu-coordinator-checks-v3.json",
+      "sha256": "1dfd514cdd711abacdd757c8251f1c3f39e975698e066898a5bab68dc44c30ec"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/cpu-live-cleanup-checks-v1.json",
+      "sha256": "28d99d7d26a8c2dd198ea5eb618695799be28d9ed901535d846ec87bfdf7dc11"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-preparation-review-v1.json",
+      "sha256": "f56c4ae885e104a9f0938ba3316066507158641a2127e641b2fa68930bfbdb57"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/closeout-v1.json",
+      "sha256": "11c82ee4727d5904ce408953a1e0d2b101850a5fcaf3fede1304d3daefd9a8bb"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-window-release-boundary-v1.json",
+      "sha256": "931df25d3508109e7cfde3c42eb5cf618a49ff3859608f6b714518b307e494f3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/unexpected-gpu-final-probe-v1.json",
+      "sha256": "12b2b51dd4fde3b2a8354cfb496d409f32cd07ae34b12ce97575664dd49cc469"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/gpu-release-followup-v1.json",
+      "sha256": "104df2513087c99c98416d5c2fb7641ccb03d150e24b30c154425f8556500d6e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/retention-proposal-v1.json",
+      "sha256": "3537503efc4132e88258fc8d9202be25c40a74b290c50c29358d55b191ab95b0"
+    }
+  ],
+  "coordinator_boundary": {
+    "exit_code": 1,
+    "original_status": "stopped_on_unverified_process_release",
+    "reason": "The final GPU probe after both validators and primary audits saw transient unknown PID 152467. Frozen native workers had exited. The PID disappeared before argv/cwd capture; a later host check separately verified an empty GPU process list and no owned native processes.",
+    "original_evidence_unchanged": true,
+    "no_unknown_process_signalled": true,
+    "no_global_gpu_lock_claim": true
+  },
+  "cleanup": {
+    "status": "completed_independent_canonical_readback_passed",
+    "intermediate_npz_candidates": 80,
+    "canonical_npz_retained": 40,
+    "expected_allocated_bytes": 925892608,
+    "old_small_canonical": "Retained until current admission replacement and dependency check",
+    "plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/intermediate-prune-plan-v1.json",
+      "sha256": "62efc744dd7687f41b36d17067d33b41fb7aacb57e17433cbd80cbd1ddc8538d"
+    },
+    "removed_files": 80,
+    "allocated_deleted_bytes": 925892608,
+    "total_retained_files_verified": 215,
+    "metadata_or_script_files_retained": 175,
+    "verification": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/prune-verification-v1.json",
+      "sha256": "7129cd4139e34e122ec8a324846db46def95f6fe54410aff055d4a07754b5fe9"
+    },
+    "independent_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-post-prune-peer-review-v1.json",
+      "sha256": "0b43b498e03e5d8ce44d96b72bd09b2a18921721a186a26a21bf90fe9b2a27ea"
+    },
+    "historical_boundary": "Raw/publication duplicate NPZ removed after exact byte verification; canonical forty episodes remain readable. Original three-copy audit records are historical and unchanged."
+  },
+  "limitations": [
+    "The official success predicate for both tasks only tests bottle height > 0.8 + table bias; clean table bias is zero. No additional shake-quality claim.",
+    "Independent audit evaluates saved float32 poses using float64 threshold arithmetic; no physics replay or continuous-time predicate proof.",
+    "Same master seed sequence is used for two different task identities; uniqueness and no old-scan seed reuse are per recipe, not cross-task uniqueness.",
+    "Both twenty-episode batches and primary/independent audits passed. The coordinator exit code remains 1 due to unknown transient GPU PID 152467 at the final release probe. Subsequent checks verified that it had exited and the GPU was idle, but its provenance was not captured.",
+    "This checkpoint changes no admission gate or provider. Historical coordinator and native reports remain unchanged; cleanup has a separate record."
+  ],
+  "gate_modified_by_this_window": false,
+  "native_provider_code_modified": false
+}

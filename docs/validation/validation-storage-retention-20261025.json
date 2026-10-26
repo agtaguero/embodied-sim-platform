@@ -144,5 +144,39 @@
     "performance_test_cleanup": "2997 regular temporary files and 609 symlinks removed; counts tracked separately, not included in native allocated-byte totals. Link targets preserved.",
     "native_report": "validation-generation-robotwin-scan-phases8-9-20261026.json",
     "performance_report": "validation-generation-page-latency-20261026.json"
+  },
+  "native_resume_checkpoint_20261026": {
+    "cumulative_large_validation_files_removed": 9436,
+    "cumulative_retired_allocated_bytes": 34994487296,
+    "cumulative_retired_allocated_GiB": 32.591156005859375,
+    "added_libero_wave4": {
+      "files": 132,
+      "allocated_bytes": 701464576,
+      "verification": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/post-prune-independent-verification-v1.json",
+        "sha256": "f1a63f2a5126cbe2b6f54e2e598d347c0eac0ccc5f0bf411e8192a650f762065"
+      }
+    },
+    "separate_pytest_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/pytest-cleanup-independent-readback-v1.json",
+      "sha256": "d44dfa415d4332e8578d168e0c5a344c6dbae8b786894576b456232512ab7d80"
+    },
+    "robocasa_pytest_manifest_omission": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-rebase-pytest-cleanup-limitation-20261026-v1.json",
+      "sha256": "28aa94ca4b3b75377637f1d8002a1b7a439ec5014cd81239aef741a6d30020d0"
+    },
+    "scope": "Previous 9224 native files plus 132 exact LIBERO and 80 exact RoboTwin intermediate copies. Pytest files, symlinks and directories counted separately. Not a filesystem free-space delta. All current canonical arrays, official inputs, assets, models, installation and download caches preserved.",
+    "added_robotwin_formal_window1": {
+      "files": 80,
+      "allocated_bytes": 925892608,
+      "verification": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/prune-verification-v1.json",
+        "sha256": "7129cd4139e34e122ec8a324846db46def95f6fe54410aff055d4a07754b5fe9"
+      },
+      "independent_readback": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-post-prune-peer-review-v1.json",
+        "sha256": "0b43b498e03e5d8ce44d96b72bd09b2a18921721a186a26a21bf90fe9b2a27ea"
+      }
+    }
   }
 }

@@ -46,7 +46,7 @@
       "sha256": "3e7b31ce22a61fe7a47246ebfe445255cfc210546eb6fbe69cee72071caa60be"
     },
     "runtime_code_changes_required": false,
-    "status": "validated_ready_for_linear_main_integration",
+    "status": "merged_to_main_and_postmerge_verified",
     "tests": {
       "distinct_test_cases_passed": 1362,
       "frontend_build": "Not required: gate evidence and documentation only; no frontend or execution changes.",
@@ -62,6 +62,36 @@
         "sha256": "3605abb09038ce24e90d81df8f7c0d87bb6f647a5e016bf461d8a8fcb408f6e9"
       },
       "uncovered_test_cases": 0
+    },
+    "commit": "05a223d",
+    "merge": "ff-only",
+    "remote_push": false,
+    "postmerge": {
+      "targeted_tests": "74 passed in 0.58 seconds",
+      "test_log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/postmerge-pytest-v1.log",
+        "sha256": "e788f8430089e05d8c5afabe633f46bbddd52986f1b4745a0059770c3b76ffb4"
+      },
+      "strict_live_catalog": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/main-live-postmerge-v1.json",
+        "sha256": "d64056e75b0f88fba91f207fee534edad48ba3e2ea048aaa4ab4c022fbb8da59"
+      },
+      "public_snapshot": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/main-public-snapshot-postmerge-v1.json",
+        "sha256": "7dbfbe54d687f60a29b725121f6f32bd037709183a27458abc9b16e0f7239b61"
+      },
+      "strict_catalog_seconds": 57.797793996986,
+      "background_refresh_seconds": 54.253197682788596,
+      "ready_snapshot_response_ms": 8.545,
+      "recipes": 265,
+      "available": 99,
+      "service_restarted_for_gate_update": false,
+      "existing_six_jobs_and_six_datasets": "IDs and success/READY states preserved",
+      "latency_boundary": "Snapshot response time is not full validation duration. Cached 96 available entries remained dated and refreshing until the newly checked 99 were published."
+    },
+    "completed_branch_and_worktree_removed": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/worktree-and-branch-removed-root-v1.json",
+      "sha256": "1b07872c79c03e97a858ee453e3caab2c924d4b1de0e8c6da3b5667ac142d5e3"
     }
   },
   "native_bounds": {
@@ -147,7 +177,33 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/retained-files-before-prune-v1.json",
       "sha256": "b8149d4f08a0a764aa5a27d6855533bbe395edb9f29b297feeeadbf96e8041c0"
     },
-    "status": "completed_after_independent_audits"
+    "status": "completed_after_independent_audits",
+    "pytest_cleanup": {
+      "result": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/pytest-cleanup-both-results-v1.json",
+        "sha256": "b7a97eb75874349427358c44bbeda513df53676fe482ada354d661364aded216"
+      },
+      "independent_readback": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/pytest-cleanup-independent-readback-v1.json",
+        "sha256": "d44dfa415d4332e8578d168e0c5a344c6dbae8b786894576b456232512ab7d80"
+      },
+      "regular_files": 2753,
+      "symlinks": 620,
+      "regular_allocated_final_unlink_bytes": 66138112,
+      "accounting": "Separate from native trajectory cleanup; exact manifests and durable journals retained; link targets preserved."
+    },
+    "worktree_cleanup": {
+      "result": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/analysis/worktree-cleanup-attempt2/worktree-owned-cleanup-final-v2.json",
+        "sha256": "df4a9fd0989a88ac543abc540a8787db6bd78640b82ba0ffbf2e5244b6958bff"
+      },
+      "generated_regular_files": 40,
+      "links_removed": 4,
+      "empty_directories_removed": 16,
+      "small_metadata_backups_verified": 10,
+      "allocated_regular_bytes": 679936,
+      "targets_preserved": true
+    }
   },
   "schema_version": "generation-libero-registry-wave4-validation.v1",
   "scope": "Fresh initial/final native BDDL and six proprio fields; exact original actions; T+1/state/source/family binding. No independent all-intermediate-frame, RGB-content, or geometric-formula proof. Finite official SOURCE_REPLAY only; no new scenes/augmentation. Six small executions overlap the sixty formal source families.",
