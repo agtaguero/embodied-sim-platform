@@ -130,5 +130,19 @@
     "reclaimed_allocated_bytes": 31046311936,
     "reclaimed_allocated_GiB": 28.91413116455078,
     "scope": "Original cleanup plus terminal W7/RC22 intermediates; original snapshot fields above remain historical."
+  },
+  "continuation_checkpoint_20261026": {
+    "cumulative_large_validation_files_removed": 9224,
+    "cumulative_retired_allocated_bytes": 33367130112,
+    "cumulative_retired_allocated_GiB": 31.07556,
+    "additional_after_prior_checkpoint": [
+      "LIBERO wave3: 132 duplicate files, 1257086976 allocated bytes.",
+      "RoboTwin W8: 32 intermediate files, 840720384 allocated bytes.",
+      "RoboTwin W9: 20 intermediate files, 223010816 allocated bytes."
+    ],
+    "all_current_final_arrays_official_inputs_installation_and_download_caches_preserved": true,
+    "performance_test_cleanup": "2997 regular temporary files and 609 symlinks removed; counts tracked separately, not included in native allocated-byte totals. Link targets preserved.",
+    "native_report": "validation-generation-robotwin-scan-phases8-9-20261026.json",
+    "performance_report": "validation-generation-page-latency-20261026.json"
   }
 }
