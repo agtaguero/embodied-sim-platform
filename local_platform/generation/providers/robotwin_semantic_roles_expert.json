@@ -1,0 +1,12 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "robotwin_semantic_roles_expert",
+  "module": "native_robotwin_semantic",
+  "sources": [
+    "local_platform/generation/native_robotwin.py",
+    "local_platform/generation/native.py",
+    "local_platform/runners/robotwin.py",
+    "local_platform/runners/robocasa.py",
+    "config/runtime-specs/robotwin/tasks.json"
+  ]
+}

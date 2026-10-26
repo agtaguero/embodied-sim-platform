@@ -328,11 +328,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
          "description": "本地几何脚本使用固定 Panda 规划原语；保留原生 YCB 物体采样、腕部相机、控制和成功条件。"}, "maniskill_replay")
     for task in manifest("robotwin")["tasks"]:
         for variant in ("clean", "randomized"):
+            semantic = variant == "randomized" and task["id"] in {"move_playingcard_away", "place_container_plate"}
             add({"id": f"robotwin.{task['id']}.{variant}.script.v1", "name": f"{task['name']} · {variant}",
                  "benchmark_id": "robotwin", "task_id": task["id"], "backend_id": "sapien",
                  "method": "SCRIPT_PLANNER",
-                 "provider": "robotwin_adjust_bottle_expert" if task["id"] == "adjust_bottle" else "robotwin_expert",
-                 "release": "1.1.0" if task["id"] == "adjust_bottle" else "1.0.0",
+                 "provider": ("robotwin_semantic_roles_expert" if semantic else
+                              "robotwin_adjust_bottle_expert" if task["id"] == "adjust_bottle" else "robotwin_expert"),
+                 "release": "1.1.0" if task["id"] == "adjust_bottle" or semantic else "1.0.0",
                  "robot_id": "aloha-agilex", "control_mode": "native_dense_joint_position_velocity",
                  "sampling_preset": variant, "robotwin_task_config": variant,
                  "description": "原生双臂专家；分别保存实际驱动命令和测量状态，保留全部物理子步。"}, "robotwin")
