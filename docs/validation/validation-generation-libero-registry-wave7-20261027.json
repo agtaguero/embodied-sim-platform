@@ -1,0 +1,755 @@
+{
+  "schema_version": "generation-libero-registry-wave7-validation.v1",
+  "status": "validated_pending_main_merge",
+  "created_at": "2026-10-26T16:19:08.622197+00:00",
+  "native_execution_commit": "9641b95165b20aa22d6a5099d60764d2ef6164e7",
+  "scope": "Finite official SOURCE_REPLAY only; no new scenes or augmentation. Original action prefixes are dtype/shape/byte exact and outputs have T+1 states/RGB. Existing saved audits cover all published initial/final states, fresh native BDDL false/true, and exact six proprio fields; independent readback binds these reports and canonical arrays. No independent all-intermediate-frame, RGB-content, geometry, hardware, or new native replay proof. Small executions overlap formal source families.",
+  "plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-next-three-plan-v1.json",
+    "sha256": "c4645fbfe78c86481c6c53919a36416e6bfe272eb882a2313ddefbd8ef27657c"
+  },
+  "plan_canonical_sha256": "33ef65e4878d68ad3427d63e74591ed08cc75f222bb2240137745bcce5c64189",
+  "providers": {
+    "libero_source_replay": "aab3532f8bbd80aae8da3bafa24ab3ffa572858bc57f142e63d88f9979c86e63",
+    "libero_suite_source_replay": "f0124292fb064513b17f99bf31df424e9ad5a27d194d781a775c264f9475f932",
+    "libero_registry_source_replay": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8"
+  },
+  "global_worker_sha256": "fc7dc5e9fbbd2b73dc89c581c88f780a28d99fb90ce05e67e747c028097f0192",
+  "native_bounds": {
+    "seed": 42,
+    "split": "TRAIN",
+    "small": {
+      "target_episodes": 2,
+      "max_candidates": 8,
+      "max_wall_seconds": 900,
+      "max_bytes": 134217728
+    },
+    "formal": {
+      "target_episodes": 20,
+      "max_candidates": 50,
+      "max_wall_seconds": 3600,
+      "max_bytes": 1610612736
+    },
+    "one_attempt_per_phase": true,
+    "supervisor_seconds": 24000,
+    "watchdogs": {
+      "native_plus_cli_overhead_each": 180,
+      "array_audit_seconds_each": 180,
+      "saved_audit_internal_seconds_each": 900,
+      "saved_audit_cli_seconds_each": 930,
+      "six_phase_sum_seconds": 21240,
+      "six_cancellation_cleanup_allowance_seconds": 330,
+      "supervisor_internal_seconds": 24000,
+      "recommended_external_timeout_seconds": 24060,
+      "external_kill_grace_seconds": 60
+    },
+    "source_max_steps": {
+      "libero-official-10-007": 334,
+      "libero-official-10-008": 517,
+      "libero-official-10-009": 449
+    },
+    "software_environment": {
+      "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "MUJOCO_GL": "egl",
+      "PYOPENGL_PLATFORM": "egl",
+      "CUDA_VISIBLE_DEVICES": "",
+      "MUJOCO_EGL_DEVICE_ID": "2",
+      "LP_NUM_THREADS": "2"
+    },
+    "renderer": "Each accepted candidate enforced Mesa llvmpipe device2 and CUDA device_count0; single CPU lane.",
+    "storage_reservation_at_launch_gib": {
+      "own_output": 16,
+      "own_control": 1,
+      "other_reserved": 60,
+      "global_floor": 220
+    },
+    "conservative_preflight_output_bounds": [
+      {
+        "source_id": "libero-official-10-007",
+        "phase": "small",
+        "target": 2,
+        "max_steps": 334,
+        "two_native_rgb_cameras_bytes_per_state": 98304,
+        "non_rgb_reserved_bytes_per_state": 8192,
+        "fixed_json_zip_metadata_margin_bytes": 16777216,
+        "conservative_uncompressed_plus_metadata_bytes": 88129536,
+        "frozen_max_bytes": 134217728
+      },
+      {
+        "source_id": "libero-official-10-007",
+        "phase": "formal",
+        "target": 20,
+        "max_steps": 334,
+        "two_native_rgb_cameras_bytes_per_state": 98304,
+        "non_rgb_reserved_bytes_per_state": 8192,
+        "fixed_json_zip_metadata_margin_bytes": 16777216,
+        "conservative_uncompressed_plus_metadata_bytes": 730300416,
+        "frozen_max_bytes": 1610612736
+      },
+      {
+        "source_id": "libero-official-10-008",
+        "phase": "small",
+        "target": 2,
+        "max_steps": 517,
+        "two_native_rgb_cameras_bytes_per_state": 98304,
+        "non_rgb_reserved_bytes_per_state": 8192,
+        "fixed_json_zip_metadata_margin_bytes": 16777216,
+        "conservative_uncompressed_plus_metadata_bytes": 127107072,
+        "frozen_max_bytes": 134217728
+      },
+      {
+        "source_id": "libero-official-10-008",
+        "phase": "formal",
+        "target": 20,
+        "max_steps": 517,
+        "two_native_rgb_cameras_bytes_per_state": 98304,
+        "non_rgb_reserved_bytes_per_state": 8192,
+        "fixed_json_zip_metadata_margin_bytes": 16777216,
+        "conservative_uncompressed_plus_metadata_bytes": 1120075776,
+        "frozen_max_bytes": 1610612736
+      },
+      {
+        "source_id": "libero-official-10-009",
+        "phase": "small",
+        "target": 2,
+        "max_steps": 449,
+        "two_native_rgb_cameras_bytes_per_state": 98304,
+        "non_rgb_reserved_bytes_per_state": 8192,
+        "fixed_json_zip_metadata_margin_bytes": 16777216,
+        "conservative_uncompressed_plus_metadata_bytes": 112623616,
+        "frozen_max_bytes": 134217728
+      },
+      {
+        "source_id": "libero-official-10-009",
+        "phase": "formal",
+        "target": 20,
+        "max_steps": 449,
+        "two_native_rgb_cameras_bytes_per_state": 98304,
+        "non_rgb_reserved_bytes_per_state": 8192,
+        "fixed_json_zip_metadata_margin_bytes": 16777216,
+        "conservative_uncompressed_plus_metadata_bytes": 975241216,
+        "frozen_max_bytes": 1610612736
+      }
+    ]
+  },
+  "totals": {
+    "small": {
+      "accepted": 6,
+      "attempted": 7,
+      "rejected": 1,
+      "commands": 1936,
+      "rgb_samples": 3884
+    },
+    "formal": {
+      "accepted": 60,
+      "attempted": 84,
+      "rejected": 24,
+      "commands": 18818,
+      "rgb_samples": 37756
+    }
+  },
+  "accepted_executions": 66,
+  "attempted_candidates": 91,
+  "canonical_published_npz": 66,
+  "native_array_saved_report_count": 18,
+  "saved_initial_final_state_count": 132,
+  "six_proprio_field_bindings": 792,
+  "unique_formal_families": 60,
+  "small_overlap_formal_families": 6,
+  "prior_current_formal_families": 420,
+  "new_formal_overlap_prior": 0,
+  "rejected_candidate_count": 25,
+  "rejected_candidates": [
+    {
+      "stage": "libero-official-10-007/formal",
+      "result": {
+        "candidate_id": "candidate-000008",
+        "index": 8,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1730100794,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-007/formal",
+      "result": {
+        "candidate_id": "candidate-000013",
+        "index": 13,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 376607143,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000006",
+        "index": 6,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 191476174,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000007",
+        "index": 7,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 3201421887,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000009",
+        "index": 9,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1961025791,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000015",
+        "index": 15,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 3914095889,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000016",
+        "index": 16,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1533504965,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000019",
+        "index": 19,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 2457100361,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000021",
+        "index": 21,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1017189052,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000022",
+        "index": 22,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1229520768,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000024",
+        "index": 24,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1773879528,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-008/formal",
+      "result": {
+        "candidate_id": "candidate-000027",
+        "index": 27,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 3829991052,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/small",
+      "result": {
+        "candidate_id": "candidate-000001",
+        "index": 1,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1930590470,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000001",
+        "index": 1,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1930590470,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000003",
+        "index": 3,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 2803297958,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000004",
+        "index": 4,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1125846100,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000008",
+        "index": 8,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1730100794,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000013",
+        "index": 13,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 376607143,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000014",
+        "index": 14,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 2335495989,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000019",
+        "index": 19,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 2457100361,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000020",
+        "index": 20,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 710568082,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000022",
+        "index": 22,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 1229520768,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000027",
+        "index": 27,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 3829991052,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000028",
+        "index": 28,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 3653998673,
+        "status": "rejected"
+      }
+    },
+    {
+      "stage": "libero-official-10-009/formal",
+      "result": {
+        "candidate_id": "candidate-000029",
+        "index": 29,
+        "reason": "source_actions_exhausted_without_native_success",
+        "seed": 620475283,
+        "status": "rejected"
+      }
+    }
+  ],
+  "stages": [
+    {
+      "source_id": "libero-official-10-007",
+      "recipe_id": "libero.LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket.source_replay.v1",
+      "phase": "small",
+      "identity_sha256": "26ad579a066edf8737933675116ac6a9cbb2b6ee76a68cda83d6c80060cfcec7",
+      "accepted": 2,
+      "attempted": 2,
+      "rejected": 0,
+      "commands": 559,
+      "rgb_samples": 1122,
+      "dataset_sha256": "5edb77baf3800aea87bb57b66da4208e9316f85a5ced89d7b0c7a882726ba7b0",
+      "dataset_directory": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/data/libero-official-10-007/small/datasets/dataset-gen-5185ecd68737479ba1e9",
+      "reports": {
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/small/array-audit.json",
+          "sha256": "7983b27977bdec3791d7dd4fd1dc49d8811bae53c3aab05ce03cf59c9b850d79"
+        },
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/small/native-report.json",
+          "sha256": "c064bef26a9410507585988ac34e720a193839a524b4c2012276ed24c36a46ce"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/small/predicate-audit.json",
+          "sha256": "b68c025d6a90898b60dfcd102ba52fd500a5facbff449cc9abe2569331c3fc9b"
+        }
+      }
+    },
+    {
+      "source_id": "libero-official-10-007",
+      "recipe_id": "libero.LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket.source_replay.v1",
+      "phase": "formal",
+      "identity_sha256": "26ad579a066edf8737933675116ac6a9cbb2b6ee76a68cda83d6c80060cfcec7",
+      "accepted": 20,
+      "attempted": 22,
+      "rejected": 2,
+      "commands": 5293,
+      "rgb_samples": 10626,
+      "dataset_sha256": "237da31e4908d435f205587296eb205c9e0e29712f07a4abf6cb5b6d45fa81b8",
+      "dataset_directory": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/data/libero-official-10-007/formal/datasets/dataset-gen-f5e7e8ab812840728840",
+      "reports": {
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/formal/array-audit.json",
+          "sha256": "39e1d7c628a945d66954bcc4feaa883c9eaa7fbcc48810c9a72b5fdad3cb73d1"
+        },
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/formal/native-report.json",
+          "sha256": "f7bf33729e0ffb576ed92ad7256a15543f4e7288534fdaefbe7a0eecbe14b279"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/formal/predicate-audit.json",
+          "sha256": "68b1050a2dcfb31a204485a18f85b7784e0c22c8c9963cfe408c58d957441715"
+        }
+      }
+    },
+    {
+      "source_id": "libero-official-10-008",
+      "recipe_id": "libero.KITCHEN_SCENE8_put_both_moka_pots_on_the_stove.source_replay.v1",
+      "phase": "small",
+      "identity_sha256": "89407d1c73c9db724775b4a13349668eef3ea457826f466affbe6e68be53b116",
+      "accepted": 2,
+      "attempted": 2,
+      "rejected": 0,
+      "commands": 811,
+      "rgb_samples": 1626,
+      "dataset_sha256": "fd337cd19296b6afdbfd1e9941d801b80b34af6787decbde61bc5d5c9b0b0584",
+      "dataset_directory": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/data/libero-official-10-008/small/datasets/dataset-gen-7982d49c0c7246f18d7a",
+      "reports": {
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/small/array-audit.json",
+          "sha256": "5ac3dd9cc54870d4a2f1e14c43507badd92a58f98bd10afa4d86ce2796c55b79"
+        },
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/small/native-report.json",
+          "sha256": "aea4b57b4c3cc2948fea4e275bb8ddf0ad58cc46f8cae63d3a34b1735ca356c7"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/small/predicate-audit.json",
+          "sha256": "6b2b11d2687d18f3c705a5646d4f08ddb8820c2bcf9fb638edf8bf6b8f532a63"
+        }
+      }
+    },
+    {
+      "source_id": "libero-official-10-008",
+      "recipe_id": "libero.KITCHEN_SCENE8_put_both_moka_pots_on_the_stove.source_replay.v1",
+      "phase": "formal",
+      "identity_sha256": "89407d1c73c9db724775b4a13349668eef3ea457826f466affbe6e68be53b116",
+      "accepted": 20,
+      "attempted": 30,
+      "rejected": 10,
+      "commands": 7768,
+      "rgb_samples": 15576,
+      "dataset_sha256": "a25907df92ea3f51596191d9bec62337d5dc874372ec5ea2260c8981f675ed78",
+      "dataset_directory": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/data/libero-official-10-008/formal/datasets/dataset-gen-ba97e7b82ac642838b03",
+      "reports": {
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/formal/array-audit.json",
+          "sha256": "e36f7a1f51cb8131761093f22190f136ba5eecbdd6ea716f8979563225995c4e"
+        },
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/formal/native-report.json",
+          "sha256": "7d409500894e6e2aea9e04da2980eff930bc2db5f3ccd11d34de3a28a36f3e5c"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/formal/predicate-audit.json",
+          "sha256": "9dfbd2c147128805dfd779b65cc76c9d71db4c22fd97f5af19efadeb09bd5375"
+        }
+      }
+    },
+    {
+      "source_id": "libero-official-10-009",
+      "recipe_id": "libero.KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it.source_replay.v1",
+      "phase": "small",
+      "identity_sha256": "428650f06ebd165b2643fb8c58733e6abf4a947ff8d7c60e3886e4c17d6ae604",
+      "accepted": 2,
+      "attempted": 3,
+      "rejected": 1,
+      "commands": 566,
+      "rgb_samples": 1136,
+      "dataset_sha256": "878c68ad38150e4517e0dc5d0413d800b87dc863aa8b2555dcbbf063adf7e694",
+      "dataset_directory": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/data/libero-official-10-009/small/datasets/dataset-gen-85976cb0659046978554",
+      "reports": {
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/small/array-audit.json",
+          "sha256": "1b59824e62d457a6336c3d91d61eccc2dc96c6f8de1d47d3192f426068446f4c"
+        },
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/small/native-report.json",
+          "sha256": "ed6ea451f32797cf46abb55f4d604793da255c7a6c0a3ecf83dc82980d049bc1"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/small/predicate-audit.json",
+          "sha256": "79d9fb49cde2385907402d0efdef83bb05db422ac27fa2b6d1dcacc5645f1923"
+        }
+      }
+    },
+    {
+      "source_id": "libero-official-10-009",
+      "recipe_id": "libero.KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it.source_replay.v1",
+      "phase": "formal",
+      "identity_sha256": "428650f06ebd165b2643fb8c58733e6abf4a947ff8d7c60e3886e4c17d6ae604",
+      "accepted": 20,
+      "attempted": 32,
+      "rejected": 12,
+      "commands": 5757,
+      "rgb_samples": 11554,
+      "dataset_sha256": "1fdd9702d404edb5f81910946ea87fae552da055a043f7e22aa1c89d8ed599b4",
+      "dataset_directory": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/data/libero-official-10-009/formal/datasets/dataset-gen-458d508e2be04d1692de",
+      "reports": {
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/formal/array-audit.json",
+          "sha256": "d1ca2c6ac0b85d6fb84f0e6882721f094f0ad62ad8383b4e0e69ff124b74b51a"
+        },
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/formal/native-report.json",
+          "sha256": "e6fa414ac2c99b09ed0ba6010f3bf986fcab40074d1e53e6dacfd02d376b3b9d"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/formal/predicate-audit.json",
+          "sha256": "ee8bfc63e85d5aad3a33fc3c235a415988f80bb36e21640dc35e474c1be1ed7f"
+        }
+      }
+    }
+  ],
+  "input_full_hdf5_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-download-preparation-20261026-v1/installed-three-full-source-audit-v1.json",
+    "sha256": "daca4f55951b5d297a76840d3343928c92077299613b2a864f2604846473013f"
+  },
+  "source_model_runtime_closure": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/source-model-runtime-closure-v1.json",
+    "sha256": "2da2a688411bf9c04b8e66dbc53ed3deaad353dc3039a9c785500b39ecd00cb1"
+  },
+  "source_archives_and_installed_hardlinks": [
+    {
+      "source_id": "libero-official-10-007",
+      "installed": "/home/byd/Projects/sim-platform/.local-data/source-replay/libero-official-10-007/trajectory.h5",
+      "original_cache": "/home/byd/Projects/sim-platform/.cache/downloads/source-replay/libero-registry/libero-official-10-007.hdf5",
+      "device": 66307,
+      "inode": 44711451,
+      "nlink": 2,
+      "size_bytes": 1341166952,
+      "sha256": "09fdc7cc0f546ab4b5232907c424670d08791476c69c1ee453b9ea4b70111cff",
+      "archive_installed_are_same_regular_inode": true,
+      "fresh_stat_at_draft": true,
+      "full_sha_source": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/capture-independent-report-review-v1.json",
+        "sha256": "185f12b9c1a5aa6b2838ed8f18039bfde29755ac8e9805d07d396cdcee2b3433"
+      },
+      "source_action_dtype": "<f8",
+      "source_action_dimensions": 7,
+      "source_state_width": 84,
+      "source_min_steps": 219,
+      "source_max_steps": 334,
+      "retained_for_future_replay_and_offline_mirror": true
+    },
+    {
+      "source_id": "libero-official-10-008",
+      "installed": "/home/byd/Projects/sim-platform/.local-data/source-replay/libero-official-10-008/trajectory.h5",
+      "original_cache": "/home/byd/Projects/sim-platform/.cache/downloads/source-replay/libero-registry/libero-official-10-008.hdf5",
+      "device": 66307,
+      "inode": 44711461,
+      "nlink": 2,
+      "size_bytes": 2061429892,
+      "sha256": "e329bb21a8ded3457854faf6a23513c90cb4b34f0e40f3f4e9e70451fc9ba504",
+      "archive_installed_are_same_regular_inode": true,
+      "fresh_stat_at_draft": true,
+      "full_sha_source": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/capture-independent-report-review-v1.json",
+        "sha256": "185f12b9c1a5aa6b2838ed8f18039bfde29755ac8e9805d07d396cdcee2b3433"
+      },
+      "source_action_dtype": "<f8",
+      "source_action_dimensions": 7,
+      "source_state_width": 47,
+      "source_min_steps": 341,
+      "source_max_steps": 517,
+      "retained_for_future_replay_and_offline_mirror": true
+    },
+    {
+      "source_id": "libero-official-10-009",
+      "installed": "/home/byd/Projects/sim-platform/.local-data/source-replay/libero-official-10-009/trajectory.h5",
+      "original_cache": "/home/byd/Projects/sim-platform/.cache/downloads/source-replay/libero-registry/libero-official-10-009.hdf5",
+      "device": 66307,
+      "inode": 44711486,
+      "nlink": 2,
+      "size_bytes": 1511189856,
+      "sha256": "1cef1974f76176214dfd1d983a1961507c2b23d54be9dbf9abb2f243f3efacef",
+      "archive_installed_are_same_regular_inode": true,
+      "fresh_stat_at_draft": true,
+      "full_sha_source": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/capture-independent-report-review-v1.json",
+        "sha256": "185f12b9c1a5aa6b2838ed8f18039bfde29755ac8e9805d07d396cdcee2b3433"
+      },
+      "source_action_dtype": "<f8",
+      "source_action_dimensions": 7,
+      "source_state_width": 47,
+      "source_min_steps": 224,
+      "source_max_steps": 449,
+      "retained_for_future_replay_and_offline_mirror": true
+    }
+  ],
+  "selected_frozen_readback": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/selected-fresh-readback-v1.json",
+    "sha256": "2a2efd3062cc7717f36b66f54fe27d955a30a5796dcd92139b5e7fac96b22ad9"
+  },
+  "completed_readback": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/completed-evidence-v1.json",
+    "sha256": "a5a2b5986b6b20a4e086b65459e519008f7ed390795ea70f44a8472c4a97edec"
+  },
+  "actual_native_terminal": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/root-native-command-exit-v1.json",
+    "sha256": "c1c692206841b51eefc00fa5fbb41ee87dda92256dd0dd75711ea919cb172639"
+  },
+  "actual_native_tool_exit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/root-native-tool-completion-v1.json",
+    "sha256": "379a24c2a14c2dcdd6062142d3697be6cffab157c9ad7a1d86f03e4a6d2e38fe"
+  },
+  "actual_native_tool_session": 62472,
+  "actual_native_tool_exit_code": 0,
+  "independent_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/capture-independent-report-review-v1.json",
+    "sha256": "185f12b9c1a5aa6b2838ed8f18039bfde29755ac8e9805d07d396cdcee2b3433"
+  },
+  "independent_review_terminal": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/capture-independent-readback-terminal-v1.json",
+    "sha256": "1df3193791dfa09ae139ab6f779e57a3484d083374b3fce938d918f0419f9a82"
+  },
+  "independent_review_limit": "Saved audit records field names and dtype/value-exact assertions, not per-field native hashes. Its episode SHA binds the full NPZ; this independent readback records canonical field dtype/shape/byte SHA. It does not independently recompute native sensor values.",
+  "retention": {
+    "status": "intermediate_duplicates_pruned_canonical_and_metadata_retained",
+    "duplicates_removed": 132,
+    "canonical_retained": 66,
+    "all_retained_files": 420,
+    "regular_allocated_final_unlink_bytes": 1642741760,
+    "scope": "Final ordinary hardlink unlinks, not df net change;14 actual fields read back; all official sources/models/install caches and original failed candidates preserved.",
+    "closeout": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/dataops-prune-closeout-v1.json",
+      "sha256": "6a39d05d823206b77832da8b36504e297ad587b26275111bf9de1450238fe668"
+    },
+    "independent_post_prune_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/dataops-post-prune-readback-v1.json",
+      "sha256": "d690098ba7e56b04617df03fd1f043c7948c03d3cf090b15d2ea935691f12d60"
+    },
+    "prior_array_field_count_assumption_failure": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/dataops-duplicate-v1-failure.json",
+      "sha256": "bcd3d9c5255ed69ec9f346e3474de4fc36ecf9618fd11187a689609ed398788f"
+    },
+    "note": "First independent helper assumed16 fields and failed without mutation. v2 checked exact actual14-field set; no product/schema/data change."
+  },
+  "integration": {
+    "status": "full_regression_build_and_fresh_catalog_passed_pending_main_merge",
+    "base_commit": "a1941a03a707f2e27c853996cd7e46a08f206858",
+    "static_identity_peer": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/current-main-identity-static-peer-v1.json",
+      "sha256": "61c5eb32ca97b7a545c6cec804bcb851c7acec93e6f60cac6349ab306c8c8140"
+    },
+    "fresh_catalog_before": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/catalog-before-summary-v1.json",
+      "sha256": "212e2e0ed863643d8629b361c3a7fb5f43e2a1d81acdda147a25c5eb25faffdb"
+    },
+    "before_actual_tool_session": 54621,
+    "before_actual_tool_exit": 0,
+    "current_global_worker_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+    "native_global_worker_sha256_preserved": "fc7dc5e9fbbd2b73dc89c581c88f780a28d99fb90ce05e67e747c028097f0192",
+    "global_change_scope": "RoboTwin adjust-only catalog dispatch and three new files; selected19 LIBERO provider dependencies and complete recipe/execution identity unchanged. Original native reports retain actual execution global hash.",
+    "native_code_tag": "checkpoint/2026-10-27-libero-wave7-native",
+    "worktree_transition": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/root-worktree-fast-forward-v1.json",
+      "sha256": "70464fc329f302cdc7878dc8316e6dd1e1462f4eb1f98af6431fe8699ce0a84a"
+    },
+    "fresh_catalog_after": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/catalog-after-summary-v1.json",
+      "sha256": "459bddefa7d08822b8208a9d795217208f1305ec7ec1588c46edfbd2d7d35734"
+    },
+    "feature_full_pytest": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/full-pytest-exit-v1.json",
+      "sha256": "9308b3957c02b4f2d3026845acac5a3bc7cf14c5441af01477c67f693a6f17ba"
+    },
+    "feature_frontend_build": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/build-exit-v1.json",
+      "sha256": "d438801a0cf4533a827c9cb2632961abe5aaec8561978aaf9c963081023fbec7"
+    },
+    "actual_feature_tool_completion": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/root-feature-verification-completion-v1.json",
+      "sha256": "c35fb8beb2abeb10b8d1aac6eaa9e94b2f345be592259aa787eb1b04b7639f0d"
+    },
+    "admission_independent_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/admission-draft-independent-review-v1.json",
+      "sha256": "8903f7f55ae2568501297e6b9943fda9eec9ed49fdff124cfc2e3585b8adee4e"
+    },
+    "pytest_passed": 1555,
+    "pytest_warnings": 2,
+    "pytest_skipped": 0,
+    "before_available": 121,
+    "after_available": 124,
+    "catalog_total": 273,
+    "unchanged_other_full_recipe_objects": 270,
+    "old_gate_entries_exact_preserved": 122,
+    "libero_formal_tasks": 24,
+    "libero_total_tasks": 130
+  }
+}

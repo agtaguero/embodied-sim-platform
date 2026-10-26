@@ -2276,6 +2276,81 @@
         "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
       },
       "validation_evidence": "docs/validation/validation-generation-libero-registry-wave6-20261026.json"
+    },
+    "libero.LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 22,
+      "commands": 5293,
+      "dataset_sha256": "237da31e4908d435f205587296eb205c9e0e29712f07a4abf6cb5b6d45fa81b8",
+      "generation_id": "gen-f5e7e8ab812840728840",
+      "identity_sha256": "26ad579a066edf8737933675116ac6a9cbb2b6ee76a68cda83d6c80060cfcec7",
+      "plan_sha256": "dff693744a2acfddef98b52502beda8eeee178c6874aef7731bf4ada8d79b5e3",
+      "worker_code_sha256": "fc7dc5e9fbbd2b73dc89c581c88f780a28d99fb90ce05e67e747c028097f0192",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/formal/native-report.json",
+      "report_sha256": "f7bf33729e0ffb576ed92ad7256a15543f4e7288534fdaefbe7a0eecbe14b279",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/formal/array-audit.json",
+        "sha256": "39e1d7c628a945d66954bcc4feaa883c9eaa7fbcc48810c9a72b5fdad3cb73d1"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "237da31e4908d435f205587296eb205c9e0e29712f07a4abf6cb5b6d45fa81b8",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-007/formal/predicate-audit.json",
+        "sha256": "68b1050a2dcfb31a204485a18f85b7784e0c22c8c9963cfe408c58d957441715",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave7-20261027.json"
+    },
+    "libero.KITCHEN_SCENE8_put_both_moka_pots_on_the_stove.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 30,
+      "commands": 7768,
+      "dataset_sha256": "a25907df92ea3f51596191d9bec62337d5dc874372ec5ea2260c8981f675ed78",
+      "generation_id": "gen-ba97e7b82ac642838b03",
+      "identity_sha256": "89407d1c73c9db724775b4a13349668eef3ea457826f466affbe6e68be53b116",
+      "plan_sha256": "3dc4ba1bf4abbf8b35984c26df8ea5a2ad801f5fcfa61696e5ef04a2062e4b94",
+      "worker_code_sha256": "fc7dc5e9fbbd2b73dc89c581c88f780a28d99fb90ce05e67e747c028097f0192",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/formal/native-report.json",
+      "report_sha256": "7d409500894e6e2aea9e04da2980eff930bc2db5f3ccd11d34de3a28a36f3e5c",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/formal/array-audit.json",
+        "sha256": "e36f7a1f51cb8131761093f22190f136ba5eecbdd6ea716f8979563225995c4e"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "a25907df92ea3f51596191d9bec62337d5dc874372ec5ea2260c8981f675ed78",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-008/formal/predicate-audit.json",
+        "sha256": "9dfbd2c147128805dfd779b65cc76c9d71db4c22fd97f5af19efadeb09bd5375",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave7-20261027.json"
+    },
+    "libero.KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 32,
+      "commands": 5757,
+      "dataset_sha256": "1fdd9702d404edb5f81910946ea87fae552da055a043f7e22aa1c89d8ed599b4",
+      "generation_id": "gen-458d508e2be04d1692de",
+      "identity_sha256": "428650f06ebd165b2643fb8c58733e6abf4a947ff8d7c60e3886e4c17d6ae604",
+      "plan_sha256": "2cb1116f00f7b340239eb908d2e1f094407c7c46933268d070cc9289601c65e3",
+      "worker_code_sha256": "fc7dc5e9fbbd2b73dc89c581c88f780a28d99fb90ce05e67e747c028097f0192",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/formal/native-report.json",
+      "report_sha256": "e6fa414ac2c99b09ed0ba6010f3bf986fcab40074d1e53e6dacfd02d376b3b9d",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/formal/array-audit.json",
+        "sha256": "d1ca2c6ac0b85d6fb84f0e6882721f094f0ad62ad8383b4e0e69ff124b74b51a"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "1fdd9702d404edb5f81910946ea87fae552da055a043f7e22aa1c89d8ed599b4",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/native-v1/stages/libero-official-10-009/formal/predicate-audit.json",
+        "sha256": "ee8bfc63e85d5aad3a33fc3c235a415988f80bb36e21640dc35e474c1be1ed7f",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave7-20261027.json"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
