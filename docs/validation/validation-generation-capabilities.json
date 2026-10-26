@@ -1577,6 +1577,54 @@
         "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
       },
       "validation_evidence": "docs/validation/validation-generation-libero-registry-wave5-20261026.json"
+    },
+    "robotwin.shake_bottle.randomized.script.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 36,
+      "commands": 4465,
+      "dataset_sha256": "bdedbec2ae2d31c61ba253686d939fdcbeb9e933ecb1331e1dd67fd9451c74ab",
+      "generation_id": "gen-b5dd80616b3f4a8da8da",
+      "identity_sha256": "4f30378844592f08cb98846dea4a830ee49f931e2374044f0dabf7cda14b2173",
+      "plan_sha256": "2d767aaeca3497256b37e04249de5185d883d9344365d9c6430bf7bf3a16d1af",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "status": "passed",
+      "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle.randomized.script.v1/validation.json",
+      "raw_report_sha256": "586de70eabfb70de5c6d0b657cc95eed4e9653d8f43f0f3c6782d8116ebbb9b2",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase2-20261026.json",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle.randomized.script.v1/full-array-audit.json",
+        "sha256": "02fcd8cc6b4247bbfdca646801c2fe9554354937ce6f397ff5344e4b5e9b04d3"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/independent-shake-bottle-randomized-saved-state-v1.json",
+        "sha256": "3dec3d3aab2c39c86c85c5923ec415bc0f1d119e7b5344815f398f0872a24c3c"
+      },
+      "acceptance_scope": "Twenty fresh randomized trajectories for this exact native recipe and provider identity. Original native plan/control success plus independent saved bottle-height predicate audit with conservative native-threshold bounds; no additional shake-quality claim."
+    },
+    "robotwin.shake_bottle_horizontally.randomized.script.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 31,
+      "commands": 4973,
+      "dataset_sha256": "9e0b2ecc11de4c434d985c624f4a78691f49d01cee0dc0226088f6783c9bc435",
+      "generation_id": "gen-2b1d415ca3074e9faa6e",
+      "identity_sha256": "ead449aa47679b1b219a151acf12a7d75924ba03a47a6938664a2f8450f3977c",
+      "plan_sha256": "3411db684dbafe2bbd0eb837af81778289aacb45e18f66ab6490c9b86f4046f9",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "status": "passed",
+      "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle_horizontally.randomized.script.v1/validation.json",
+      "raw_report_sha256": "b286768b20050a8ae94405fb4d0f5612a0d99f3963dc02ffb81271e3fbe7af2a",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase2-20261026.json",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle_horizontally.randomized.script.v1/full-array-audit.json",
+        "sha256": "d6335d9b82d9a34d06bade78b3ca881ed3e83ff7caf340e21e41f0ef975b8fcc"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/independent-shake-bottle-horizontal-randomized-saved-state-v1.json",
+        "sha256": "8a508216d7a9ed98282f3b811a11d06fbac7b3fec88d0ff246ad18ac3546c343"
+      },
+      "acceptance_scope": "Twenty fresh randomized trajectories for this exact native recipe and provider identity. Original native plan/control success plus independent saved bottle-height predicate audit with conservative native-threshold bounds; no additional shake-quality claim."
     }
   },
   "schema_version": "generation-capability-evidence.v1"

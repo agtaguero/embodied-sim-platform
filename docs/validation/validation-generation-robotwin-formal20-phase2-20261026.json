@@ -1,0 +1,257 @@
+{
+  "schema_version": "generation-robotwin-formal20-phase2.validation.v1",
+  "recorded_at": "2026-10-26T09:48:39.908668+00:00",
+  "status": "formal_data_release_and_integration_passed_ready_for_main",
+  "scope": "Two previously registered randomized RoboTwin recipes, each20 new complete trajectories from a single bounded run; no old smallbatch concatenation.",
+  "execution_commit": "f0e89c04674bf062df2d970ad878d34f21c65e52",
+  "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+  "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+  "counts": {
+    "new_formal20_recipes": 2,
+    "new_accepted_episodes": 40,
+    "attempted_candidates": 67,
+    "rejected_candidates": 27,
+    "control_windows": 9438,
+    "observation_frames": 9478,
+    "physics_substeps": 141288,
+    "canonical_archive_bytes": 856302207,
+    "all100_small_scan_done": true,
+    "small_passed": 95,
+    "small_partial": 4,
+    "small_failed": 1,
+    "formal20_complete_including_prior_window": 4,
+    "formal20_remaining": 96,
+    "prior_formal20_main_admitted": 2,
+    "this_window_main_admitted": 0
+  },
+  "recipes": [
+    {
+      "recipe_id": "robotwin.shake_bottle.randomized.script.v1",
+      "identity_sha256": "4f30378844592f08cb98846dea4a830ee49f931e2374044f0dabf7cda14b2173",
+      "generation_id": "gen-b5dd80616b3f4a8da8da",
+      "accepted_episodes": 20,
+      "attempted_candidates": 36,
+      "rejected_candidates": 16,
+      "failure_types": {
+        "UnStableError": 16
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle.randomized.script.v1/validation.json",
+        "sha256": "586de70eabfb70de5c6d0b657cc95eed4e9653d8f43f0f3c6782d8116ebbb9b2"
+      },
+      "primary_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle.randomized.script.v1/full-array-audit.json",
+        "sha256": "02fcd8cc6b4247bbfdca646801c2fe9554354937ce6f397ff5344e4b5e9b04d3"
+      },
+      "independent_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/independent-shake-bottle-randomized-saved-state-v1.json",
+        "sha256": "3dec3d3aab2c39c86c85c5923ec415bc0f1d119e7b5344815f398f0872a24c3c"
+      },
+      "dataset": {
+        "id": "dataset-gen-b5dd80616b3f4a8da8da",
+        "status": "READY",
+        "admission": "FORMAL20_READBACK_PASSED_PENDING_ADMISSION",
+        "sha256": "bdedbec2ae2d31c61ba253686d939fdcbeb9e933ecb1331e1dd67fd9451c74ab",
+        "manifest_file_sha256": "9d3e1cecc78d352480da74e30e02bbaa79204a6e6a134090425c473f635b7e51",
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle.randomized.script.v1/data/datasets/dataset-gen-b5dd80616b3f4a8da8da",
+        "readback_accepted_episodes": 20,
+        "transitions": 4465,
+        "rgb_observation_samples": 17940,
+        "stored_episode_copy_bytes": {
+          "raw": 421717379,
+          "publication": 421717379,
+          "published": 421717379
+        },
+        "uncompressed_array_bytes": 695257545
+      },
+      "control_windows": 4465,
+      "observation_frames": 4485,
+      "physics_substeps": 66833,
+      "canonical_archive_bytes": 421458711,
+      "all_frame_minimum_certified_margin_m": 0.000334051847457717,
+      "final_frame_minimum_certified_margin_m": 0.050538274049758636,
+      "master_seed": 2026102602
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle_horizontally.randomized.script.v1",
+      "identity_sha256": "ead449aa47679b1b219a151acf12a7d75924ba03a47a6938664a2f8450f3977c",
+      "generation_id": "gen-2b1d415ca3074e9faa6e",
+      "accepted_episodes": 20,
+      "attempted_candidates": 31,
+      "rejected_candidates": 11,
+      "failure_types": {
+        "UnStableError": 11
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle_horizontally.randomized.script.v1/validation.json",
+        "sha256": "b286768b20050a8ae94405fb4d0f5612a0d99f3963dc02ffb81271e3fbe7af2a"
+      },
+      "primary_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle_horizontally.randomized.script.v1/full-array-audit.json",
+        "sha256": "d6335d9b82d9a34d06bade78b3ca881ed3e83ff7caf340e21e41f0ef975b8fcc"
+      },
+      "independent_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/independent-shake-bottle-horizontal-randomized-saved-state-v1.json",
+        "sha256": "8a508216d7a9ed98282f3b811a11d06fbac7b3fec88d0ff246ad18ac3546c343"
+      },
+      "dataset": {
+        "id": "dataset-gen-2b1d415ca3074e9faa6e",
+        "status": "READY",
+        "admission": "FORMAL20_READBACK_PASSED_PENDING_ADMISSION",
+        "sha256": "9e0b2ecc11de4c434d985c624f4a78691f49d01cee0dc0226088f6783c9bc435",
+        "manifest_file_sha256": "85713e522bf70a1a02fed24cbf683c58df5c1100fb89f4f5811c2f1805e3e2fb",
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle_horizontally.randomized.script.v1/data/datasets/dataset-gen-2b1d415ca3074e9faa6e",
+        "readback_accepted_episodes": 20,
+        "transitions": 4973,
+        "rgb_observation_samples": 19972,
+        "stored_episode_copy_bytes": {
+          "raw": 435102594,
+          "publication": 435102594,
+          "published": 435102594
+        },
+        "uncompressed_array_bytes": 774022437
+      },
+      "control_windows": 4973,
+      "observation_frames": 4993,
+      "physics_substeps": 74455,
+      "canonical_archive_bytes": 434843496,
+      "all_frame_minimum_certified_margin_m": 0.0005911862850187521,
+      "final_frame_minimum_certified_margin_m": 0.16268602252006503,
+      "master_seed": 2026102603
+    }
+  ],
+  "new_seed_and_family_scope": {
+    "possible_candidate_count": 120,
+    "actual_candidates": 67,
+    "accepted_families": 40,
+    "historical_seed_values": 68,
+    "historical_saved_families": 230,
+    "old_seed_intersection": [],
+    "old_family_intersection": [],
+    "cross_recipe_seed_intersection": [],
+    "cross_recipe_family_intersection": [],
+    "rejected_family_note": "Only semantic recipe/release/task/seed formula is derived for rejected candidates; no saved rejected episode asserted."
+  },
+  "limits": {
+    "per_recipe": {
+      "episodes": 20,
+      "candidates": 60,
+      "wall_seconds": 1800,
+      "max_bytes": 2147483648,
+      "max_steps": 2000
+    },
+    "window_seconds": 4800,
+    "elapsed_seconds": 1537.0558261431288,
+    "floor_gib": 220,
+    "other_gib": 54,
+    "own_gib": 13,
+    "no_retry_or_budget_relaxation": true
+  },
+  "process_release": {
+    "coordinator_session": 12878,
+    "coordinator_pid": 224560,
+    "start_ticks": 123963217,
+    "exit_code": 0,
+    "all_owned_processes_exited": true,
+    "GPU_compute_apps_empty": true,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/gpu-release-v1.json",
+      "sha256": "a0ac35e27b68a070e88467de840ba24be9dbde7834f3d8f91f6480bf58c4baae"
+    }
+  },
+  "evidence": {
+    "plan.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/plan.json",
+      "sha256": "a5067e1252c09ce6b88f5de04965870a3e0cdd62c2de7678df852684a5d03315"
+    },
+    "launch-preflight-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/launch-preflight-v1.json",
+      "sha256": "15f2afb33a553b47438b2eee653049bce6485e1c124266b1584ecea7fae21c1a"
+    },
+    "launch-record-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/launch-record-v1.json",
+      "sha256": "51892fb9394c5404d00ff1ef6a45d2349a5a02a87682351d1ad8277dd0b892d3"
+    },
+    "window-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/window-report.json",
+      "sha256": "d330d5c64862f19691ec80f69eb9c84652589865eb1155103ed43ab72cc4b826"
+    },
+    "closeout-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/closeout-v1.json",
+      "sha256": "4b17bc153621133b6b463cbf9612dc85ee1e8004743b0eab3c62762b258ee602"
+    },
+    "retention-proposal-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/retention-proposal-v1.json",
+      "sha256": "fa62647b35748c00b311db2df9aeeb86e968728acb832039aec3ece38be2cb34"
+    },
+    "intermediate-prune-plan-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/intermediate-prune-plan-v1.json",
+      "sha256": "34bfd3f3bf64a7388894b59341def8c9217f4a104cd4315f0ee37570fd6834eb"
+    },
+    "prune-preview-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/prune-preview-v1.json",
+      "sha256": "b855accc08448645a38a07e222d6b6154693657a6d07473f6b9735b451f56a72"
+    },
+    "original-draft-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/validation-generation-robotwin-formal20-phase2-20261026.draft-v1.json",
+      "sha256": "2e051442b42ce509b9a8cbd03fd92b3167e07c70c60eb2be7f39e4b248bc69b1"
+    },
+    "independent-peer-pre-prune-review-v1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/independent-peer-pre-prune-review-v1.json",
+      "sha256": "68a0f765b35116d45f7e62b16f00ffb87d1a2d87bd68a38a7a7e99f5adc16c8f"
+    }
+  },
+  "cleanup": {
+    "status": "preview_only_not_deleted",
+    "candidate_files": 80,
+    "publication_exact_byte_duplicates": 40,
+    "raw_obsolete_array_equivalent_archives": 40,
+    "retained_canonical": 40,
+    "retained_metadata_logs_scripts": 198,
+    "expected_allocated_reclaim_bytes": 1712750592,
+    "actual_deleted_files": 0,
+    "requires": "Independent proposal review plus fresh host argv/cwd/fds/live references and exact fingerprint validation before separate root authorization.",
+    "historical_boundary": "The draft cleanup state is retained as a proposal only. Forty publication archives are byte-identical duplicates; forty raw worker ZIP encodings differ while the original all-array audit verifies each stored NPY array against canonical data. All forty canonical episodes must remain. Any later root cleanup needs its separate manifest, execution result and retained-data proof; no cleanup is performed by admission preparation."
+  },
+  "gates_changed": true,
+  "tracked_code_changed": false,
+  "historical_reports_rewritten": false,
+  "limitations": [
+    "Official native check_success for these tasks only tests bottle height > .8 + table_z_bias; no extra shaking quality claim.",
+    "Saved static table binary32 pose defines a conservative outward-rounded native threshold interval. Every recorded frame is decisive; no uncertain threshold frame is accepted.",
+    "Independent review uses saved state and lineage; it is not physics replay or continuous first-success proof.",
+    "Both recipes have separate new master seeds; all120 possible candidates and semantic families are disjoint from history and each other.",
+    "Exact sequence of original commanded drive targets is preserved; dense substep and sampled native predicate checks do not expand the native task definition.",
+    "This preparation adds only the two matching capability gates in an isolated branch. Full catalog comparison, regression, main admission and any cleanup remain separate root-controlled steps; no new native job or retry is performed."
+  ],
+  "integration": {
+    "base_commit": "09f5485fcab6b275cd776b510beb1286b50ef8dc",
+    "selected_identity_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/selected-identity-review-v1.json",
+      "sha256": "57ca1d8ecb1545bbb874cd91fed9e5cf6afc5f5daa14c23d14757e1dfefbb2fd"
+    },
+    "old_gate_entries_preserved": 109,
+    "new_gate_entries": 2,
+    "expected_catalog_recipes": 265,
+    "expected_available_before": 104,
+    "expected_available_after": 106,
+    "runtime_code_changed": false,
+    "historical_worker_digest_preserved": true,
+    "current_global_worker_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12",
+    "worker_identity_boundary": "Native f0e89c0 evidence retains its original global worker digest. Current main control code differs, while the complete selected recipe objects, execution objects and provider digest are exactly equal. Historical plans and reports are not relabeled. New plans must freeze the current global worker digest.",
+    "state": "validated_ready_for_ff_only_main_integration",
+    "catalog_comparison": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/admission-identity-review-v1.json",
+      "sha256": "6f9a5f187c453bd257c7722736bf335d1429e9d13243f03b57567c000fc211cf"
+    },
+    "tests": {
+      "full_suite": "1362 passed, 2 warnings in 82.86s (0:01:22)",
+      "zero_skipped": true,
+      "log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/full-pytest-v1.log",
+        "sha256": "7c3b116b22e93317268dcc1f14662209344e4890db56714502a22cfe0cf85419"
+      },
+      "frontend_build": "Not repeated: no frontend or execution code changed; only two gates and documentation."
+    }
+  }
+}
