@@ -169,5 +169,129 @@
       "sha256": "29d3e802035288c44dbc423f2dc8baba95965c845e016615387c6641e7b996ab"
     },
     "note": "Additive actual checkpoint. Earlier timestamped native reports and plan identities unchanged."
+  },
+  "simpler_screen_and_libero_download_checkpoint_20261026": {
+    "checked_at": "2026-10-26T10:20:49.291477+00:00",
+    "main_commit": "a998ded177c10b643ba76d1e326383e10bada6bf",
+    "goal_status": "active",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261026-v2/continuation-checkpoint-v2.json",
+      "sha256": "e256f7fbdabe91997d8acab21025ac9bc826546f353169645235b9247f99bbf5"
+    },
+    "simpler": {
+      "formal_accepted": 14,
+      "target": 20,
+      "screen_status": "screen_error",
+      "screen_exit_code": 2,
+      "positive_control_queries": 2,
+      "ik_queries": 0,
+      "native_actions_executed": 0,
+      "candidate_executed": false,
+      "error": {
+        "type": "ValueError",
+        "detail": "collision refresh changed geometry beyond frozen drift bounds; screen invalid"
+      },
+      "failed_refresh": {
+        "max_abs_joint_change_rad": 0.00025260448455810547,
+        "tcp_position_change_m": 2.6052740397144806e-05,
+        "tcp_rotation_change_rad": 0.00017774688464439585,
+        "passed": false,
+        "query_index": 2,
+        "phase": "push_positive_control",
+        "saved_tcp_before_position_error_m": 2.7028258364226004e-07,
+        "saved_tcp_after_position_error_m": 2.6084387967905608e-05,
+        "saved_tcp_before_rotation_error_rad": 3.9451920577966475e-07,
+        "saved_tcp_after_rotation_error_rad": 0.00017789946181793236
+      },
+      "preparation_cpu_tests": 23,
+      "plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261026-v2/c1-geometry-screen-plan-v2.json",
+        "sha256": "5a4e62dff629f2ffff4e8cdaa192e06f8d2e69918d528fd2ee46099de9ce9b78"
+      },
+      "independent_static_review": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261026-v2/generation-review-static-screen-v2.json",
+        "sha256": "1406dd218fd2974406c2abcd383100506a3a58a0b03dd605b5eb53f64c0c5d82"
+      },
+      "result": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261026-v2/c1-geometry-screen-result-v2.json",
+        "sha256": "bc792f8a1488cfa8ebb22aba67ac52a78792c6f331bf0eeb295a05740fc9db36"
+      },
+      "exit_record": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/simpler-native-expert/resume-20261026-v2/root-screen-exit-v2.json",
+        "sha256": "918beb9f833882d047f60c53c50c65992d742f646de51daca4331c8576d99e05"
+      },
+      "next": "Inspect collision-query alternatives without loosening frozen drift bounds. No candidate rollout authorized."
+    },
+    "libero": {
+      "main_admitted": 18,
+      "main_total": 130,
+      "selected_sources": [
+        "libero-official-10-000",
+        "libero-official-10-001",
+        "libero-official-10-002"
+      ],
+      "download_status_at_snapshot": "running",
+      "network_received_bytes": 117440512,
+      "source_bytes": 4087489492,
+      "source_results_at_snapshot": {},
+      "plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave6-preparation-20261026-v1/official-source-download-plan-v1.json",
+        "sha256": "44fc34c80f01d5a4ea4448f5196f982d97ead65387ac76a20be07298b427d3c7"
+      },
+      "launch": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave6-preparation-20261026-v1/official-source-download-launch-v1.json",
+        "sha256": "1345a0a830aee2b74c9cc2c4cf96549970adb86a1cc3542bd9e0af8462871c83"
+      },
+      "host_preflight": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave6-preparation-20261026-v1/official-source-download-launch-preflight-v1.json",
+        "sha256": "4e4eb6092b0acad64474ff1e5c73eb5435a9a9d3d280507669aee155832bebc7"
+      },
+      "session_id": 83804,
+      "own_reserve_GiB": 12,
+      "other_reserve_GiB": 59,
+      "disk_floor_GiB": 220,
+      "attempts_authorized": 1,
+      "native_validation_started": false,
+      "next": "Monitor same apply invocation; verify complete source SHA, actual episode/actions and hardlinks before freezing native plan; preserve partials on failure."
+    },
+    "robocasa": {
+      "status_at_snapshot": "running",
+      "passed_stages": 17,
+      "complete_sources": 8,
+      "audited_executions": 178,
+      "audited_candidates": 191,
+      "audited_commands": 45718,
+      "total_sources": 12,
+      "total_stages": 24,
+      "supervisor_pid": 89150,
+      "start_ticks": 123317610,
+      "session_id": 75062,
+      "frozen_execution": "60afb74",
+      "scope_review": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-integration-scope-main-a998ded-v1.json",
+        "sha256": "7287a4b60a4608dc34a54b871c1140a83c1936f0fc34e1780fbe645ce93cf877"
+      },
+      "next": "Keep frozen tree and original process; all24 stages plus264 canonical readbacks required before integration."
+    },
+    "robotwin": {
+      "formal_admitted": 4,
+      "formal_total": 100,
+      "next_two_candidates": [
+        "move_playingcard_away.clean",
+        "place_container_plate.clean"
+      ],
+      "preparation_only": true,
+      "next": "Complete exact native predicate and gripper-cache certificate review before a new bounded run."
+    },
+    "retention": {
+      "new_screen_output_bytes": 15008,
+      "screen_small_failure_metadata_retained": true,
+      "new_native_arrays_created_by_screen": 0,
+      "official_downloads_protected": true,
+      "inflight_robocasa_protected": true,
+      "new_cleanup_bytes_claimed": 0,
+      "free_GiB_observed": 460.85776138305664
+    },
+    "note": "Additive checkpoint: screen error is not admission; downloads and RC run remain in flight. Original reports, thresholds, controller code and native execution trees unchanged."
   }
 }
