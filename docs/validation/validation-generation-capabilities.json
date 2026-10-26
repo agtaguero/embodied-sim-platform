@@ -694,15 +694,28 @@
       "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
     },
     "robotwin.move_playingcard_away.clean.script.v1": {
-      "accepted_episodes": 2,
-      "commands": 210,
-      "dataset_sha256": "7fa408a4bbb760327e0d1cef484523fade8ca5a30b3237ee6e15629ad9ce0eaa",
-      "generation_id": "gen-ae5489ac12db420db544",
+      "accepted_episodes": 20,
+      "attempted_candidates": 21,
+      "commands": 2124,
+      "dataset_sha256": "de0aa08d896f78889df45052a04d2ddd83b05bcccf4e7a69a8fca9a0c33fb0a9",
+      "generation_id": "gen-6aa97430d8954f6a81e0",
       "identity_sha256": "7a4d8e0d8fcc96d5b22142ad4690f248c63945a719f68705dd82d9e49980e38c",
-      "plan_sha256": "234f8e370a8eef7218aa59397a04b98e005ae3e51d0234872f525f0ac5f892d9",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_playingcard_away.clean.script.v1.json",
+      "plan_sha256": "881b89865aaeb15f57041625ee3a436d2bcabf4990ca6c42ba7323bf4a98d4d7",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
       "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/robotwin.move_playingcard_away.clean.script.v1/validation.json",
+      "raw_report_sha256": "17b58a7b6a863a526dc3f693d157b34b35bf0dabe76632d88fbb2562769132b6",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase3-20261026.json",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/robotwin.move_playingcard_away.clean.script.v1/full-array-audit.json",
+        "sha256": "cf8899e9f95f18961f24121800ba351d186c7a439dbce5f013009d109283991d"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/independent-robotwin.move_playingcard_away.clean.script.v1-v1.json",
+        "sha256": "78c16822211ca5e84ee02745383390597f29d15e856b585f6e3a5121294c1151"
+      },
+      "acceptance_scope": "Twenty fresh clean trajectories for the unchanged native recipe identity. Independent terminal actor-origin geometry plus fixed-source normal-completion gripper-cache certificate, crosschecked against dense actual commands. Gripper caches are not directly saved; no intermediate complete predicate, first-success reconstruction, physics replay or extra manipulation-quality claim."
     },
     "robotwin.move_playingcard_away.randomized.script.v1": {
       "accepted_episodes": 2,
@@ -969,15 +982,28 @@
       "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
     },
     "robotwin.place_container_plate.clean.script.v1": {
-      "accepted_episodes": 2,
-      "commands": 273,
-      "dataset_sha256": "1d77b479ebe5d0cd517a99da961be8c81fd1ba550c98e5ceffe266cd358a1185",
-      "generation_id": "gen-037b5f420460431e9959",
+      "accepted_episodes": 20,
+      "attempted_candidates": 23,
+      "commands": 2791,
+      "dataset_sha256": "60fcea98073c8267caa443b215dd82afbddc7ad01260867fb36a3cad2f120190",
+      "generation_id": "gen-792039696e7641e5bb9e",
       "identity_sha256": "18123ae1fdd052196315b2d6be9eb3e1881911732a89730eff72e27c5ed05da9",
-      "plan_sha256": "4f9242c731d46c3c84329a0b90df5c519f366a0530864c9a65e54a9e08debe92",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_container_plate.clean.script.v1.json",
+      "plan_sha256": "aa0ec029f5d022e9b84d786d3541e0c298f1b1e4187ea48fcf64fe223fd6bf74",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
       "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/robotwin.place_container_plate.clean.script.v1/validation.json",
+      "raw_report_sha256": "e3f0ce7a9ae8d1d640ad5ed0427c2c7a9157356b1bc30bb44cd58e80ba985481",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase3-20261026.json",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/robotwin.place_container_plate.clean.script.v1/full-array-audit.json",
+        "sha256": "6e629efcf3367b74f8cff7184d1db1b619ab3b34c537f5eecdb2e3e2ba2999c0"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/independent-robotwin.place_container_plate.clean.script.v1-v1.json",
+        "sha256": "5d38aa4fbe9ebd7255ff4dc7d3628ac6d64c648b30e9e214027bf88b4e0c0b48"
+      },
+      "acceptance_scope": "Twenty fresh clean trajectories for the unchanged native recipe identity. Independent terminal actor-origin geometry plus fixed-source normal-completion gripper-cache certificate, crosschecked against dense actual commands. Gripper caches are not directly saved; no intermediate complete predicate, first-success reconstruction, physics replay or extra manipulation-quality claim."
     },
     "robotwin.stack_blocks_two.clean.augment.v1": {
       "accepted_episodes": 20,
