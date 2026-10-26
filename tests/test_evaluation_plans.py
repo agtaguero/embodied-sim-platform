@@ -49,7 +49,9 @@ def create(client, **changes):
 
 
 def test_assets_do_not_block_ready_tasks_and_exclusions_remain_in_denominator(client):
-    status = client.get("/api/models/registered/compatibility?benchmark_id=libero").json()
+    # Runtime/asset assertions require a deliberate native check; ordinary GET
+    # is now explicitly unchecked until that evidence exists.
+    status = client.get("/api/models/registered/compatibility?benchmark_id=libero&refresh=true").json()
     assert status["requested_tasks"] == 3 and status["runnable_tasks"] == 2
     missing = next(row for row in status["items"] if row["task_id"] == "beta")
     assert missing["readiness"] == "MISSING_ASSETS" and not missing["runnable"]
@@ -187,7 +189,7 @@ def test_model_runtime_prerequisites_are_consistent_between_compatibility_and_pl
     for task in catalog["tasks"]:
         task.update(supported_robots=["panda"], default_robot="panda", supported_observation_modes=["state_dict"])
     query = "&simulation_backend=physx_cuda" if option else ""
-    status = client.get("/api/models/registered/compatibility?benchmark_id=maniskill" + query).json()
+    status = client.get("/api/models/registered/compatibility?benchmark_id=maniskill&refresh=true" + query).json()
     assert status["runnable_tasks"] == 0
     for item in status["items"]:
         assert item["readiness"] == item["binding"]["readiness"] == "MISSING_RUNTIME"
@@ -203,7 +205,7 @@ def test_selected_robotwin_asset_config_updates_nested_binding_and_hash(client):
     catalog["backends"][0]["id"] = "sapien"
     for task in catalog["tasks"]:
         task["task_config_availability"] = {"randomized": {"available": False, "reason": "background still downloading"}}
-    data = client.get("/api/models/registered/compatibility?benchmark_id=robotwin&robotwin_task_config=randomized").json()
+    data = client.get("/api/models/registered/compatibility?benchmark_id=robotwin&robotwin_task_config=randomized&refresh=true").json()
     assert data["runnable_tasks"] == 0
     for item in data["items"]:
         plan = item["binding"]
@@ -218,7 +220,7 @@ def test_stale_ready_model_and_missing_rpc_overlay_are_not_advertised_as_runnabl
     def stale(*args):
         raise HTTPException(409, "model runtime changed; revalidate")
     monkeypatch.setattr(client.app.state.manager.models, "evaluation_binding", stale)
-    data = client.get("/api/models/registered/compatibility?benchmark_id=libero").json()
+    data = client.get("/api/models/registered/compatibility?benchmark_id=libero&refresh=true").json()
     assert data["runnable_tasks"] == 0
     assert "revalidate" in data["items"][0]["reasons"][-1]
     catalog = client.app.state.fixture_catalog[0]

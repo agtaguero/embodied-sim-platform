@@ -192,7 +192,7 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
     if (selectedBenchmarkId === 'maniskill' && simulationBackend) params.set('simulation_backend', simulationBackend)
     void api<{items: ModelCompatibility[]}>(`/models/${encodeURIComponent(model.id)}/compatibility?${params}`, {signal: controller.signal}).then(value => { if (!disposed) setCompatibility(value.items) }).catch(error => { if (!disposed) setCompatibilityError(message(error)) }).finally(() => { if (!disposed) setCompatibilityLoading(false) })
     return () => { disposed = true; controller.abort() }
-  }, [model.id, selectedBenchmarkId, robotwinConfig, datasetSplit, simulationBackend, controlledArm, compatibilityRefreshKey])
+  }, [model.id, selectedBenchmarkId, robotwinConfig, datasetSplit, simulationBackend, controlledArm, compatibilityRefreshKey, benchmark?.runtime_inspection?.checked_at, benchmark?.runtime_inspection?.state])
 
   // A blocked plan describes the resources at the time it was created. Editing
   // and then restoring a setting must not bring that outdated summary back.

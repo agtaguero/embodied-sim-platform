@@ -10,7 +10,7 @@ const ts = require('../node_modules/typescript')
 const source = path.resolve(__dirname, '../src')
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
-function harness(entry, initialProps = {}, hookOptions) {
+function harness(entry, initialProps = {}, hookOptions, componentName) {
   const slots = [], modules = new Map(), requests = [], timers = new Map()
   let cursor = 0, dirty = true, mounted = true, props = initialProps, tree, now = 0, timerId = 0
   let effects = []
@@ -59,7 +59,7 @@ function harness(entry, initialProps = {}, hookOptions) {
     const module = {exports: {}}
     modules.set(name, module.exports)
     const context = {
-      module, exports: module.exports, AbortController, console, window,
+      module, exports: module.exports, AbortController, URLSearchParams, console, window,
       require(dependency) {
         if (dependency === 'react') return React
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
@@ -69,7 +69,7 @@ function harness(entry, initialProps = {}, hookOptions) {
         return stub(dependency.replace('./', ''))
       },
     }
-    const code = ts.transpileModule(fs.readFileSync(path.join(source, name), 'utf8'), {
+    const code = ts.transpileModule(fs.readFileSync(path.join(source, name), 'utf8') + (name === entry && componentName ? `\nexport {${componentName} as TestedComponent}` : ''), {
       compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022},
     }).outputText
     vm.runInNewContext(code, context, {filename: name})
@@ -82,7 +82,7 @@ function harness(entry, initialProps = {}, hookOptions) {
     while (dirty && mounted) {
       assert.ok(++count < 30, 'render loop must settle')
       dirty = false; cursor = 0; effects = []
-      tree = hookOptions ? module.usePolledResource(props.path || '/resource', {...hookOptions, ...props.options}) : module.default(props)
+      tree = hookOptions ? module.usePolledResource(props.path || '/resource', {...hookOptions, ...props.options}) : (componentName ? module.TestedComponent : module.default)(props)
       effects.forEach(effect => effect())
     }
     return tree
@@ -388,5 +388,62 @@ test('waiters follow multiple superseded queue generations and finish on the fin
   assert.deepEqual(completed, ['first', 'second', 'third'])
   assert.ok(h.tree.error); assert.equal(h.tree.refreshing, false)
   assert.equal(h.tree.data.version, 0)
+  h.unmount()
+})
+
+test('unchecked runtime display offers a deliberate check without claiming missing installation', () => {
+  let checked = 0
+  const h = harness('RuntimeInspectionNotice.tsx', {status: {state: 'unchecked', checked_at: null}, busy: false, onCheck: () => checked++})
+  assert.match(text(h.tree), /运行环境尚未检查/)
+  assert.match(text(h.tree), /未知不代表未安装/)
+  const button = nodes(h.tree).find(node => node?.type === 'button')
+  assert.equal(button.props.disabled, false); assert.equal(checked, 0)
+  button.props.onClick(); assert.equal(checked, 1)
+  h.update({busy: true}); assert.equal(nodes(h.tree).find(node => node?.type === 'button').props.disabled, true)
+  h.unmount()
+})
+
+test('a failed runtime recheck displays the last checked time and stale scope', () => {
+  const h = harness('RuntimeInspectionNotice.tsx', {status: {state: 'error', checked_at: '2026-10-26T10:20:30Z', stale: true, error: 'renderer failed'}, busy: false, onCheck() {}})
+  assert.match(text(h.tree), /环境检查未完成/)
+  assert.match(text(h.tree), /renderer failed/)
+  assert.match(text(h.tree), /2026/)
+  assert.match(text(h.tree), /展示保留结果/)
+  assert.match(text(h.tree), /提交运行时仍会校验/)
+  h.unmount()
+})
+
+test('ordinary overview polling stays display-only; explicit environment check refreshes the snapshot', async () => {
+  const h = harness('App.tsx')
+  const overview = {benchmarks: [], runs: [], summary: {}, system: {cpu_count: 8, runtime_inspection: {state: 'unchecked', checked_at: null}}}
+  h.requests[0].resolve(overview); await h.flush(); await h.advance(5000)
+  assert.deepEqual(h.requests.map(r => r.url), ['/overview', '/overview'])
+  h.requests[1].resolve(overview); await h.flush()
+  const notice = () => nodes(h.tree).find(node => node?.type?.name === 'RuntimeInspectionNotice')
+  assert.equal(notice().props.status.state, 'unchecked')
+  notice().props.onCheck(); await h.flush()
+  assert.equal(notice().props.busy, true)
+  assert.equal(find(h, '/system?refresh=true').length, 1)
+  find(h, '/system?refresh=true')[0].resolve({runtime_inspection: {state: 'checked'}})
+  await h.flush(); assert.equal(find(h, '/overview').length, 3)
+  find(h, '/overview')[2].resolve({...overview, system: {...overview.system, runtime_inspection: {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}}})
+  await h.flush()
+  assert.equal(notice().props.status.state, 'checked'); assert.equal(notice().props.busy, false)
+  assert.match(text(h.tree), /运行环境检查已完成/)
+  h.unmount()
+})
+
+test('model compatibility rereads a completed environment check without another deep refresh', async () => {
+  const benchmark = {id: 'libero', name: 'LIBERO', backends: [], tasks: [{id: 'task', name: 'Task', suite: 'libero_10'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
+  const h = harness('ModelCenter.tsx', {model: {id: 'registered'}, benchmarks: [benchmark], refreshToken: 0, showNotice() {}, onSelectRun() {}}, undefined, 'EvaluationWorkbench')
+  assert.equal(h.requests.length, 1)
+  h.requests[0].resolve({items: [{task_id: 'task', level: 'DIRECT', readiness: 'NEEDS_PROBE', runnable: false}]}); await h.flush()
+  h.update({benchmarks: [{...benchmark, runtime_inspection: {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}}]})
+  assert.equal(h.requests.length, 2)
+  assert.equal(h.requests[1].url, h.requests[0].url)
+  assert.doesNotMatch(h.requests[1].url, /refresh=true/)
+  h.requests[1].resolve({items: [{task_id: 'task', level: 'DIRECT', readiness: 'READY', runnable: true}]}); await h.flush()
+  const launch = nodes(h.tree).find(node => node?.type === 'button' && text(node).includes('启动模型评测'))
+  assert.ok(launch); assert.equal(launch.props.disabled, false)
   h.unmount()
 })

@@ -14,6 +14,7 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager, contextmanager
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -512,7 +513,15 @@ class Manager:
         self.policy_processes: dict[str, subprocess.Popen] = {}
         self.executing: set[str] = set()
         self.cache_lock = threading.RLock()
+        self.inspection_lock = threading.Lock()
+        self.display_lock = threading.Lock()
         self.cached: tuple[float, list, dict] | None = None
+        self.cached_config: str | None = None
+        self.display_cached: tuple[str, list, dict] | None = None
+        self.inspection_checked_at: str | None = None
+        self.inspection_error: tuple[str, str] | None = None
+        self.inspection_pending: str | None = None
+        self.inspection_epoch = 0
         self.thread: threading.Thread | None = None
         self.compute_lock = threading.Lock()
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
@@ -522,15 +531,81 @@ class Manager:
         return json.loads(path.read_text()) if path.exists() else {"runtimes": {}}
 
     def inspect(self, refresh=False) -> tuple[list, dict]:
-        with self.cache_lock:
-            if refresh:
-                runtimes.invalidate_probe_cache()
-            if refresh or self.cached is None or time.monotonic() - self.cached[0] > 30:
-                config = self.config()
+        # Strict admission keeps its existing 30-second freshness policy. The
+        # long-running native probes never hold the presentation snapshot lock.
+        with self.inspection_lock:
+            config = self.config()
+            key = json.dumps(config, sort_keys=True)
+            with self.cache_lock:
+                if self.config() != config:
+                    raise HTTPException(409, "运行时设置已改变，请重新检查")
+                if (not refresh and self.cached is not None and self.cached_config == key
+                        and time.monotonic() - self.cached[0] <= 30):
+                    return self.cached[1], self.cached[2]
+                epoch = self.inspection_epoch
+                self.inspection_pending = key
+            try:
+                if refresh:
+                    runtimes.invalidate_probe_cache()
                 catalog = runtimes.get_catalog(config)
                 system = runtimes.probe_system(config)
-                self.cached = time.monotonic(), catalog, system
-            return self.cached[1], self.cached[2]
+                with self.cache_lock:
+                    if epoch != self.inspection_epoch or self.config() != config:
+                        raise HTTPException(409, "运行时设置已改变，请重新检查")
+                    self.cached = time.monotonic(), catalog, system
+                    self.cached_config = key
+                    self.inspection_checked_at = now()
+                    self.inspection_error = None
+                    return catalog, system
+            except Exception as exc:
+                with self.cache_lock:
+                    if epoch == self.inspection_epoch and self.config() == config:
+                        self.inspection_error = key, str(getattr(exc, "detail", exc))[:1000]
+                raise
+            finally:
+                with self.cache_lock:
+                    if self.inspection_pending == key:
+                        self.inspection_pending = None
+
+    def inspect_display(self, refresh=False) -> tuple[list, dict]:
+        """Read-only presentation: no TTL-driven native inspection.
+
+        These copies never authorize execution. Cold/config-changed readers get
+        a manifest catalog explicitly marked unchecked; strict callers retain
+        inspect(), including its normal expiry and explicit cache invalidation.
+        """
+        if refresh:
+            self.inspect(refresh=True)
+        config = self.config()
+        key = json.dumps(config, sort_keys=True)
+        with self.display_lock:
+            with self.cache_lock:
+                needs_cold = not (self.cached is not None and self.cached_config == key)
+                cold = self.display_cached
+            if needs_cold and (cold is None or cold[0] != key):
+                # Even package metadata can block on a broken interpreter.
+                # Cold display uses only manifests, paths and local OS metadata.
+                cold = key, runtimes.display_catalog(config), runtimes.display_system(config)
+                with self.cache_lock:
+                    if self.config() != config:
+                        raise HTTPException(409, "运行时设置已改变，请重新读取")
+                    self.display_cached = cold
+            with self.cache_lock:
+                if self.config() != config:
+                    raise HTTPException(409, "运行时设置已改变，请重新读取")
+                checked = self.cached is not None and self.cached_config == key
+                snapshot = self.cached if checked else cold
+                assert snapshot is not None
+                catalog, system = deepcopy(snapshot[1:])
+                error = self.inspection_error[1] if self.inspection_error and self.inspection_error[0] == key else None
+                status = {"state": "error" if error else "checked" if checked else "unchecked",
+                          "checked_at": self.inspection_checked_at if checked else None,
+                          "stale": bool(checked and time.monotonic() - self.cached[0] > 30),
+                          "refreshing": self.inspection_pending == key, "error": error}
+                system["runtime_inspection"] = status
+                for item in catalog:
+                    item["runtime_inspection"] = deepcopy(status)
+                return catalog, system
 
     def start(self):
         self.store.recover()
@@ -945,7 +1020,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/overview")
     def overview():
-        catalog, system = manager.inspect()
+        catalog, system = manager.inspect_display()
         runs = manager.store.list(limit=5)
         return {"system": system, "benchmarks": catalog, "runs": runs,
                 "summary": {**manager.store.summary(),
@@ -953,11 +1028,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/benchmarks")
     def benchmarks(refresh: bool = False):
-        return {"items": manager.inspect(refresh)[0]}
+        return {"items": manager.inspect_display(refresh)[0]}
 
     @app.get("/api/system")
     def system(refresh: bool = False):
-        return manager.inspect(refresh)[1]
+        return manager.inspect_display(refresh)[1]
 
     @app.get("/api/runs")
     def runs(page: int = Query(default=1, ge=1), page_size: int = Query(default=200, ge=1, le=200),
@@ -1161,6 +1236,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         generation_probe.cache_clear()
         with manager.cache_lock:
             manager.cached = None
+            manager.cached_config = None
+            manager.display_cached = None
+            manager.inspection_checked_at = None
+            manager.inspection_error = None
+            manager.inspection_epoch += 1
         return manager.config()
 
     from .batches import install_routes

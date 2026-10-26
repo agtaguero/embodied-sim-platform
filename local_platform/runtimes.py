@@ -103,15 +103,44 @@ def probe_system(config: dict) -> dict:
     }
 
 
-def get_catalog(config: dict) -> list[dict]:
-    inventory = {item["id"]: item for item in _inventory(config)}
+def display_system(config: dict) -> dict:
+    """Cold local metadata without interpreter, GPU CLI or native subprocesses."""
+    memory = {}
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            key, value = line.split(":", 1)
+            if key in ("MemTotal", "MemAvailable"):
+                memory[key] = round(int(value.strip().split()[0]) / 1024**2, 2)
+    except (OSError, ValueError):
+        pass
+    return {
+        "platform": " ".join((platform.system(), platform.release(), platform.machine())),
+        "python": platform.python_version(), "python_version": platform.python_version(),
+        "cpu_count": os.cpu_count(), "gpu_available": False, "gpus": [],
+        "gpu": {"available": False, "devices": [], "reason": "GPU 信息尚未检查"},
+        "gpu_error": "GPU 信息尚未检查", "memory_total_gb": memory.get("MemTotal"),
+        "memory_available_gb": memory.get("MemAvailable"),
+        "runtimes": [{"id": key, "python": path, "source_path": source_path(key, config),
+                      "available": False, "packages": {}, "reason": "运行环境尚未检查"}
+                     for key, path in _paths(config).items()],
+        "mode": "local_process", "validation_kind": "unchecked",
+    }
+
+
+def _catalog(config: dict, *, native_probe: bool) -> list[dict]:
+    # Cold presentation must not initialize CUDA/renderers, or imply readiness
+    # from installed package names. Only an explicit/strict inspection does so.
+    inventory = ({item["id"]: item for item in _inventory(config)} if native_probe else
+                 {key: {"python": path, "available": False, "packages": {},
+                        "reason": "运行环境尚未检查，请点击检查运行环境"}
+                  for key, path in _paths(config).items()})
     def build_entry(key):
         name, description, backend_id, backend_name, required = DEFINITIONS[key]
         runtime = inventory.get(key, {})
         versions = runtime.get("packages", {})
         reason = runtime.get("reason", "") if not runtime.get("available") else ""
         missing = [package for package in required if not versions.get(package)]
-        if missing:
+        if missing and native_probe:
             reason = "缺少依赖：" + ", ".join(missing)
         if key == "libero" and not reason and (versions.get("robosuite") != "1.4.0" or versions.get("mujoco") != "2.3.7"):
             reason = "LIBERO 需要固定的 robosuite 1.4.0 / MuJoCo 2.3.7"
@@ -124,7 +153,7 @@ def get_catalog(config: dict) -> list[dict]:
             reason = f"任务清单不可用：{exc}"
         source = source_path(key, config)
         status = {}
-        if not reason:
+        if native_probe and not reason:
             status = _benchmark_status(key, runtime["python"], source, int(time.time() / 30))
             reason = status.get("reason", "")
             if status.get("available") is False and not reason:
@@ -165,6 +194,16 @@ def get_catalog(config: dict) -> list[dict]:
     # not serialize every other benchmark's readiness check.
     with ThreadPoolExecutor(max_workers=len(ACTIVE_BENCHMARKS)) as pool:
         return list(pool.map(build_entry, ACTIVE_BENCHMARKS))
+
+
+def get_catalog(config: dict) -> list[dict]:
+    """Strict runtime readiness, including native renderer/asset probes."""
+    return _catalog(config, native_probe=True)
+
+
+def display_catalog(config: dict) -> list[dict]:
+    """Static unchecked catalog; never executes a private interpreter."""
+    return _catalog(config, native_probe=False)
 
 
 @functools.lru_cache(maxsize=32)

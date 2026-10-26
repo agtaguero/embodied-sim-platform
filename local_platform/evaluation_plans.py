@@ -141,8 +141,9 @@ def install_routes(app, manager):
             raise HTTPException(409, "冻结评测计划内容已改变")
         return value
 
-    def get_benchmark(identifier, refresh=False):
-        item = next((item for item in manager.inspect(refresh=refresh)[0] if item["id"] == identifier), None)
+    def get_benchmark(identifier, refresh=False, *, display=False):
+        inspect = manager.inspect_display if display else manager.inspect
+        item = next((item for item in inspect(refresh=refresh)[0] if item["id"] == identifier), None)
         if item is None:
             raise HTTPException(422, "未知 Benchmark")
         return item
@@ -161,13 +162,22 @@ def install_routes(app, manager):
                       dataset_split: Literal["pretrain", "target"] = "target",
                       simulation_backend: Literal["physx_cpu", "physx_cuda"] = "physx_cpu", refresh: bool = False):
         model = manager.models.model(model_id)
-        benchmark = get_benchmark(benchmark_id, refresh=refresh)
+        benchmark = get_benchmark(benchmark_id, refresh=refresh, display=True)
         options = {"controlled_arm": controlled_arm, "robotwin_task_config": robotwin_task_config,
                    "robot_id": robot_id, "control_mode": control_mode,
                    "dataset_split": dataset_split, "simulation_backend": simulation_backend}
         try:
             runtime_reason = runtime_admission_reason(benchmark, options)
             items = [compatibility_item(model, benchmark, task, options, runtime_reason=runtime_reason) for task in benchmark["tasks"]]
+            inspection = benchmark.get("runtime_inspection")
+            if inspection and not inspection["checked_at"]:
+                for item in items:
+                    if item["level"] != "INCOMPATIBLE":
+                        update_readiness(item, "NEEDS_PROBE", ["运行环境尚未检查，请点击检查运行环境"])
+                        # NEEDS_PROBE may be runnable for a known native adapter.
+                        # A cold display has no runtime evidence at all.
+                        item["runnable"] = item["binding"]["runnable"] = False
+                        item["binding"]["sha256"] = digest({key: value for key, value in item["binding"].items() if key != "sha256"})
         except (ValueError, KeyError) as exc:
             raise HTTPException(422, str(exc)) from exc
         if any(item["runnable"] for item in items):
