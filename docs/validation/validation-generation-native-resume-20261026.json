@@ -333,5 +333,15 @@
       "sha256": "6f34257173758632705b41e96b688ba8e1cb0abc8045287d103dd05e3e0a9c3d"
     },
     "note": "Additive checkpoint: runtime display and durable recipe cache merged/live verified/cleaned; full1555+Node33+build. L7 same session62472 still active; Simpler static route rejected by fixed2mm, next35mm hypothesis preparation only. Original full goal preserved."
+  },
+  "libero_wave7_closeout_and_wave8_preparation_checkpoint_20261027": {
+    "checked_at": "2026-10-26T16:49:55.584191+00:00",
+    "goal_status": "active",
+    "main_commit": "98d3d6f50cb541bdfa1b12e881787ecd558c7edb",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/continuation-checkpoint-v2.json",
+      "sha256": "1880d2172d4e1e5d33c6498a888f33ed67f39e6fce05fb7d040ec1e7dbd9f830"
+    },
+    "note": "LIBERO24/130已合入且清理；页面修复完成。L8单次下载session59869在途，先读同次实际终态；Simpler单点诊断exit2、仍14/20未准入。完整原goal范围保留。"
   }
 }

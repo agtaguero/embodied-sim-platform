@@ -1,6 +1,6 @@
 {
   "schema_version": "generation-libero-registry-wave7-validation.v1",
-  "status": "validated_pending_main_merge",
+  "status": "native_integrated_postchecked_and_cleaned",
   "created_at": "2026-10-26T16:19:08.622197+00:00",
   "native_execution_commit": "9641b95165b20aa22d6a5099d60764d2ef6164e7",
   "scope": "Finite official SOURCE_REPLAY only; no new scenes or augmentation. Original action prefixes are dtype/shape/byte exact and outputs have T+1 states/RGB. Existing saved audits cover all published initial/final states, fresh native BDDL false/true, and exact six proprio fields; independent readback binds these reports and canonical arrays. No independent all-intermediate-frame, RGB-content, geometry, hardware, or new native replay proof. Small executions overlap formal source families.",
@@ -698,10 +698,43 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/dataops-duplicate-v1-failure.json",
       "sha256": "bcd3d9c5255ed69ec9f346e3474de4fc36ecf9618fd11187a689609ed398788f"
     },
-    "note": "First independent helper assumed16 fields and failed without mutation. v2 checked exact actual14-field set; no product/schema/data change."
+    "note": "First independent helper assumed16 fields and failed without mutation. v2 checked exact actual14-field set; no product/schema/data change.",
+    "test_temp_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/test-temp-cleanup-closeout-v1.json",
+      "sha256": "b59aea3796d80019a610c77edfbd94b9a886f2b97082b28eebbacbd14532dd99"
+    },
+    "test_temp_independent_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/all-temp-cleanups-independent-readback-v1.json",
+      "sha256": "0a52a45659fe01cd869f83ed4dfa1ab6c9460f30bb14e8d56fa7458af8b72b0a"
+    },
+    "test_temp_regular_files_removed": 3711,
+    "test_temp_symlinks_removed": 738,
+    "test_temp_fifos_removed": 4,
+    "test_temp_directories_removed": 5322,
+    "test_temp_regular_final_unlink_bytes": 79687680,
+    "worktree_retirement": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/root-worktree-retirement-v1.json",
+      "sha256": "133f62c82c715453723478c38f763a38e71d12a96a729234d52bb171739296d7"
+    },
+    "worktree_retirement_independent_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/independent-worktree-retirement-v1.json",
+      "sha256": "f2160c13a71356383f37d36d0b8a004dcbee2b2466cd87819ff0fdcddceb637b"
+    },
+    "worktree_retirement_actual_tool_exit": 0,
+    "worktree_retirement_actual_tool_chunk": "6da2ef",
+    "worktree_regular_files_removed": 4,
+    "worktree_regular_allocated_bytes_removed": 458752,
+    "worktree_dependency_links_removed": 4,
+    "worktree_empty_directories_removed": 4,
+    "completed_branch_deleted": "codex/generation-libero-registry-wave7",
+    "total_this_wave_regular_allocated_final_unlink_bytes": 1722888192,
+    "retirement_initial_path_lookup_failure": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/retirement-preparation-path-failure-v1.json",
+      "sha256": "943dadae829301527d8f9c122ea5ea02c164d8b23b6cabf902cbe1720df5560e"
+    }
   },
   "integration": {
-    "status": "full_regression_build_and_fresh_catalog_passed_pending_main_merge",
+    "status": "main_merged_postchecked_and_live_verified",
     "base_commit": "a1941a03a707f2e27c853996cd7e46a08f206858",
     "static_identity_peer": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/current-main-identity-static-peer-v1.json",
@@ -750,6 +783,49 @@
     "unchanged_other_full_recipe_objects": 270,
     "old_gate_entries_exact_preserved": 122,
     "libero_formal_tasks": 24,
-    "libero_total_tasks": 130
-  }
+    "libero_total_tasks": 130,
+    "feature_commit": "98d3d6f50cb541bdfa1b12e881787ecd558c7edb",
+    "main_merge": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/root-main-fast-forward-v1.json",
+      "sha256": "93411672cd26d0540018b9835515a40628640defea445a247be00098a0beaa8f"
+    },
+    "fresh_catalog_post_merge": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/catalog-post-summary-v1.json",
+      "sha256": "f629dd565c7e7774efb1e9ccf437b7b9850faf61f6f5736feeb9c511b13d1705"
+    },
+    "post_merge_tests": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/post-pytest-exit-v1.json",
+      "sha256": "2f3002e8a8de19e334e07a0410e3d9900a1335074fa9661c2fcb112c7fcc9ec9"
+    },
+    "post_merge_build": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/post-build-exit-v1.json",
+      "sha256": "e170169e185ab76ce5c9798def73594846f1010ac78c49fd9cd94822c74c85ab"
+    },
+    "post_merge_actual_tool_completion": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/root-post-verification-completion-v1.json",
+      "sha256": "7f7dea0aee31c14d6f4b1e4c6ae19eb3cac5a2459b2299a770af704c4e86bf00"
+    },
+    "post_merge_pytest_passed": 208,
+    "live_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/live-post-merge-verification-v1.json",
+      "sha256": "c292f8084e14db21728be760692e2792a1075a85570f45d6296d75efeb02f741"
+    },
+    "live_actual_tool_completion": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/analysis/live-post-merge-tool-completion-v1.json",
+      "sha256": "9265d1054746e8b2b22644844d941d7d52ba13abf5ac49561ce17433da275e96"
+    },
+    "live_api_pid": 704793,
+    "live_api_start_ticks": 126366960,
+    "jobs_and_datasets_preserved": [
+      7,
+      7
+    ],
+    "browser_screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave7-native-preparation-20261026-v1/integration-main-a1941a0-v1/live-generations-ui-v1.jpg",
+      "sha256": "cb104470c2c6b2d8f309930b7c5d33ceebab1edcfc7e21e1f4becc1e58b131f9"
+    },
+    "browser_observation": "Reloaded current build, entered data synthesis; historical result with last checked time and7jobs visible during background refresh. Coverage row LIBERO130/24. No plan/job submitted.",
+    "push": false
+  },
+  "closed_at": "2026-10-26T16:48:01.686142+00:00"
 }
