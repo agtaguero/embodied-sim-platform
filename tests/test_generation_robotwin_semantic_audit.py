@@ -80,7 +80,7 @@ def episode(task="place_container_plate"):
               "obs__rgb": np.zeros((3, 2, 2, 3), np.uint8), "command__valid_substeps": mask,
               "command__joint_drive_position": np.zeros((2, 15, 2), np.float32),
               "rewards": np.zeros(2, np.float32), "terminated": np.array([False, True]),
-              "truncated": np.zeros(2, bool), "sim_time_ns": np.array([0, 60_000_000, 68_000_000], np.int64)}
+              "truncated": np.zeros(2, bool), "sim_time_ns": np.array([0, 60_000_003, 68_000_003], np.int64)}
     seed = int.from_bytes(hashlib.sha256(b"native-generation-v1:37:0").digest()[:4], "big")
     family = "family-" + digest(dict(recipe_id=spec["recipe"]["id"], release="1.1.0", task_id=task, seed=seed))
     meta = dict(schema_version="local-generation-episode.v1", candidate_id="candidate-000000", task_id=task,
@@ -94,7 +94,7 @@ def episode(task="place_container_plate"):
                              control_mode="native_dense_joint_position_velocity", semantic_schema=audit.SCHEMA,
                              semantic_objects=roles, semantic_object_bindings=bindings,
                              state_actor_order=[f"{i}:{name}" for i, name in enumerate(names)],
-                             physics_frequency_hz=250., predicate_endpoints={}))
+                             physics_frequency_hz=249.99998812563774, predicate_endpoints={}))
     refresh(meta, arrays)
     return meta, arrays, spec
 
@@ -109,6 +109,49 @@ def test_independent_formula_uses_bound_role_not_name_or_order(task):
     assert not result["uses_family_alias"]
     # Geometry or motion quality of the constant fixture images is deliberately
     # outside this auditor's claim; the native validator owns RGB verification.
+
+
+def test_native_binary32_timestep_and_recorded_frequency_are_exact():
+    # Literal actual native readback, independent of auditor constants. The
+    # task requests .004, while get_timestep() returns this widened binary32.
+    timestep = 0.004000000189989805
+    assert float(np.float32(1 / 250)) == timestep
+    assert audit.NATIVE_TIMESTEP_SECONDS == timestep
+    assert audit.NATIVE_PHYSICS_FREQUENCY_HZ == 249.99998812563774
+    meta, arrays, spec = episode()
+    result = audit.audit_episode(meta, arrays, spec)
+    assert result["physics_frequency_hz"] == 1 / timestep
+    assert result["endpoints"]["final"]["sim_time_ns"] == round(17 * timestep * 1_000_000_000)
+
+
+@pytest.mark.parametrize("frequency", [250., 249.9, 0., True,
+    float(np.nextafter(249.99998812563774, 0.)),
+    float(np.nextafter(249.99998812563774, float("inf")))])
+def test_physics_frequency_rejects_even_one_ulp_or_idealized_rate(frequency):
+    meta, arrays, spec = episode()
+    meta["profile"]["physics_frequency_hz"] = frequency
+    reseal(meta)
+    with pytest.raises(ValueError, match="physics frequency"):
+        audit.audit_episode(meta, arrays, spec)
+
+
+@pytest.mark.parametrize("frequency", [float("nan"), float("inf"), -float("inf")])
+def test_nonfinite_frequency_cannot_enter_canonical_episode(frequency):
+    meta, arrays, spec = episode()
+    meta["profile"]["physics_frequency_hz"] = frequency
+    with pytest.raises(ValueError, match="JSON compliant"):
+        audit.audit_episode(meta, arrays, spec)
+
+
+@pytest.mark.parametrize("times", [[0, 60_000_000, 68_000_000],
+                                  [0, 60_000_002, 68_000_003],
+                                  [0, 60_000_003, 68_000_004]])
+def test_exact_native_clock_rejects_idealized_or_one_ns_mutations(times):
+    meta, arrays, spec = episode()
+    arrays["sim_time_ns"] = np.asarray(times, np.int64)
+    refresh(meta, arrays)  # Reseal endpoints too: checksum mismatch is not the test.
+    with pytest.raises(ValueError, match="Physics clock"):
+        audit.audit_episode(meta, arrays, spec)
 
 
 @pytest.mark.parametrize("slot", [True, -1, 5, 4.0, "4"])

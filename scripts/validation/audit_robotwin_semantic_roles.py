@@ -20,6 +20,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 PROVIDER = "robotwin_semantic_roles_expert"
 SCHEMA = "robotwin-semantic-roles.v1"
+# The pinned task sets 1 / 250 seconds. SAPIEN 3's PhysX scene returns that
+# timestep as binary32 widened to Python float; the recorder uses that exact
+# value for both profile frequency and integer nanosecond frame timestamps.
+NATIVE_TIMESTEP_SECONDS = float(np.float32(1.0 / 250))
+NATIVE_PHYSICS_FREQUENCY_HZ = 1.0 / NATIVE_TIMESTEP_SECONDS
 ROLES = {"move_playingcard_away": {"playingcards"}, "place_container_plate": {"container", "plate"}}
 MODELS = {"playingcards": {"081_playingcards": {0, 1, 2}},
           "container": {"002_bowl": {1, 2, 3, 5}, "021_cup": {1, 2, 3, 4, 5, 6, 7}},
@@ -155,8 +160,9 @@ def audit_episode(meta, arrays, spec):
     physics = int(counts.sum())
     require(type(quality.get("physics_steps")) is int and quality["physics_steps"] == physics, "Physics count differs")
     frequency = profile.get("physics_frequency_hz")
-    require(type(frequency) in (int, float) and frequency == 250, "Invalid fixed native physics frequency")
-    expected_times = np.asarray([0] + [round(int(n) * (1 / frequency) * 1_000_000_000)
+    require(type(frequency) in (int, float) and frequency == NATIVE_PHYSICS_FREQUENCY_HZ,
+            "Invalid fixed native physics frequency")
+    expected_times = np.asarray([0] + [round(int(n) * NATIVE_TIMESTEP_SECONDS * 1_000_000_000)
                                       for n in np.cumsum(counts)], dtype=np.int64)
     require(np.array_equal(data["sim_time_ns"], expected_times), "Physics clock differs")
 

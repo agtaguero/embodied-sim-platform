@@ -51,6 +51,16 @@ full-array checks remain required. New scope does not claim a new full asset
 closure: the existing pinned native source and RoboTwin asset checks still
 apply, and no model geometry or asset bytes are changed by this unit.
 
+Clock verification uses the pinned task's `1 / 250` second request after the
+native SAPIEN 3 binary32 timestep conversion: `0.004000000189989805` seconds.
+The stored frequency must exactly equal its reciprocal,
+`249.99998812563774` Hz, and every frame timestamp must equal the recorder's
+rounded cumulative physical-step count times that timestep in nanoseconds.
+There is no frequency or timestamp tolerance. The first small batch exposed
+an audit-only assumption of exactly `250` Hz; its failed audit and original
+execution remain historical evidence, and the corrected check does not change
+native physics or make that stopped window a completed two-recipe validation.
+
 The two recipe identities change explicitly. Other recipes and the old 19
 selected-provider hashes must remain unchanged. The global worker hash changes
 because the new module and registration are included, so new plans must freeze
