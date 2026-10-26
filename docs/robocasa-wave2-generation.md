@@ -1,5 +1,9 @@
 # RoboCasa 第二批八来源
 
+2026-10-26：新增八个来源已随全部 12 来源在控制器原点修复后完成重新验收，
+每项小批 2 条及正式 20 条。当前结果见[正式验收报告](validation/validation-generation-robocasa-origin-formal-20261026.json)。
+下文是最初下载、静态检查与启动计划的历史记录。
+
 本单元基于已合入的三来源 registry worker，新增八份固定官方 pretrain 归档记录及每个来源的完整 bootstrap 资源清单。当前仅完成下载、静态构造、安装和 CPU 检查；原生成功条数为 0，八项门禁仍关闭。首批三来源的 66 条证据不用于这八项验收。
 
 | 原生任务 | 源 episode | 原始命令 | 最长 episode | Bootstrap 资源数 |
