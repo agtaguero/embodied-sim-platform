@@ -14,7 +14,7 @@ from .native import CandidateStop, EpisodeBuffer, generation_loop
 from .robocasa_sources import read_model
 from .robocasa_registry_sources import verify_source
 from .source_replay_robocasa import (CAMERAS, PERMUTATION, runtime_identity, native_actions,
-                                      observation_frame, execute_commands)
+                                      observation_frame, execute_commands, refresh_controller_origin)
 from .source_replay import selected_episode
 
 
@@ -92,6 +92,7 @@ def generate(spec, output_dir, emit):
             if env.load_model_on_init or env.sim is not None or env._env_is_initialized:
                 raise ValueError('Native RoboCasa constructed an unexpected bootstrap scene')
             reset_to(env, dict(model=model, ep_meta=json.dumps(ep_meta), states=initial))
+            origin_refresh = refresh_controller_origin(env)
             refs = validate_initial_state(env, selected, ep_meta, initial)
             buffer.reset(observation_frame(env, env._get_observations(force_update=True)))
             renderer = inspect_current(env, device)
@@ -108,6 +109,7 @@ def generate(spec, output_dir, emit):
                                   'dtype':'float64','controller_config':fixed_kwargs['controller_configs'],
                                   'meaning':'Exact permutation submitted once; native controller scales/clips requested input'}},
                 state_fields_scope='Privileged flattened time/qpos/qvel, excluded from policy observations',
+                controller_initialization='After exact source reset_to/forward: one pinned native composite update synchronizes the arm origin to the current base; no goal/gripper/nullspace reset or extra physics',
                 state_synchronization='After each native step and its fixture updates: forward, selected CounterToDrawer interior metadata refresh only, forced current proprioception, current RGB and recomputed native reward/success; no extra physics step',
                 end_condition='All original commands executed once; final current native task predicate must pass',
                 terminal_flag_semantics='Dataset terminated marks completed finite source replay; state__native_done and state__native_success retain actual per-state native values')
@@ -120,6 +122,7 @@ def generate(spec, output_dir, emit):
                 fixture_refs=refs,source_episode_metadata_sha256=selected['metadata_sha256'],
                 bootstrap_assets_sha256=source['bootstrap_assets_sha256'],
                 initialization=source['source']['reset_policy'],state_restorations=1,state_forcing_after_initialization=False,
+                initial_controller_origin_refresh=origin_refresh,
                 generation_method='SOURCE_REPLAY',scene_augmentation=False,renderer=renderer,
                 source_first_state_time_delta_seconds=first_dt,source_later_nominal_time_delta_seconds=.05,
                 replay_action_period_seconds=.05,source_time_trajectory_reproduced=False,

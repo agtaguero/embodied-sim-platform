@@ -56,6 +56,65 @@ def observation_frame(env, obs, *, native_done=False):
     return frame
 
 
+def refresh_controller_origin(env):
+    """Refresh only the pinned arm reference frame after source reset_to/forward.
+
+    The wheeled robot deliberately skips this composite update in control().
+    A source qpos restore can therefore leave the arm origin at the bootstrap
+    base pose. Do not reset goals, grippers, nullspace joints or the controller.
+    """
+    from robosuite.controllers.composite.composite_controller import (
+        CompositeController, HybridMobileBase)
+    from robosuite.controllers.parts.arm.osc import OperationalSpaceController
+
+    robots = getattr(env, 'robots', ())
+    if len(robots) != 1:
+        raise ValueError('RoboCasa controller origin requires one PandaOmron robot')
+    composite = getattr(robots[0], 'composite_controller', None)
+    if (type(composite) is not HybridMobileBase or list(composite.arms) != ['right'] or
+            composite.sim is not env.sim or
+            getattr(composite.update_state, '__self__', None) is not composite or
+            getattr(composite.update_state, '__func__', None) is not CompositeController.update_state or
+            getattr(composite.get_controller_base_pose, '__self__', None) is not composite or
+            getattr(composite.get_controller_base_pose, '__func__', None) is not
+            CompositeController.get_controller_base_pose):
+        raise ValueError('RoboCasa controller origin implementation differs')
+    arm = composite.part_controllers.get('right')
+    if (type(arm) is not OperationalSpaceController or arm.sim is not env.sim or
+            getattr(arm.update_origin, '__self__', None) is not arm or
+            getattr(arm.update_origin, '__func__', None) is not OperationalSpaceController.update_origin):
+        raise ValueError('RoboCasa arm origin implementation differs')
+
+    def signature(value):
+        array = np.asarray(value)
+        return array.dtype.str, array.shape, array.tobytes()
+
+    before_state = signature(env.sim.get_state().flatten())
+    fields = ('act', 'ctrl', 'mocap_pos', 'mocap_quat', 'qfrc_applied',
+              'xfrc_applied', 'userdata')
+    before_controls = {key: signature(getattr(env.sim.data, key)) for key in fields}
+    old_pos, old_ori = np.array(arm.origin_pos, copy=True), np.array(arm.origin_ori, copy=True)
+    expected_pos, expected_ori = composite.get_controller_base_pose('right')
+    if (np.shape(expected_pos) != (3,) or np.shape(expected_ori) != (3, 3) or
+            not np.isfinite(expected_pos).all() or not np.isfinite(expected_ori).all()):
+        raise ValueError('RoboCasa current controller base pose is invalid')
+    composite.update_state()
+    if (signature(env.sim.get_state().flatten()) != before_state or
+            any(signature(getattr(env.sim.data, key)) != value
+                for key, value in before_controls.items())):
+        raise ValueError('RoboCasa controller origin refresh changed physical state or controls')
+    if (signature(arm.origin_pos) != signature(expected_pos) or
+            signature(arm.origin_ori) != signature(expected_ori)):
+        raise ValueError('RoboCasa controller origin differs from current native base pose')
+    return dict(method='CompositeController.update_state -> OperationalSpaceController.update_origin',
+                calls=1, phase='after official source reset_to and forward; before first command',
+                before={'position': old_pos.tolist(), 'orientation': old_ori.tolist()},
+                after={'position': np.asarray(arm.origin_pos).tolist(),
+                       'orientation': np.asarray(arm.origin_ori).tolist()},
+                state_controls_bitwise_unchanged=True, extra_physics_steps=0,
+                goals_grippers_and_nullspace_reset=False)
+
+
 def step_current_frame(env, command):
     """Submit once, then refresh observations and predicates at the final state.
 
@@ -179,6 +238,7 @@ def generate(spec, output_dir, emit):
             if env.load_model_on_init or env.sim is not None or env._env_is_initialized:
                 raise ValueError('Native RoboCasa constructed an unexpected bootstrap scene')
             reset_to(env, dict(model=model, ep_meta=json.dumps(ep_meta), states=initial))
+            origin_refresh = refresh_controller_origin(env)
             refs = {key: value.name for key, value in env.fixture_refs.items()}
             if refs != ep_meta['fixture_refs']:
                 raise ValueError('Native RoboCasa selected fixture references differ from source')
@@ -206,6 +266,7 @@ def generate(spec, output_dir, emit):
                                   'dtype':'float64','controller_config':fixed_kwargs['controller_configs'],
                                   'meaning':'Exact permutation submitted once; native controller scales/clips requested input'}},
                 state_fields_scope='Privileged flattened time/qpos/qvel, excluded from policy observations',
+                controller_initialization='After exact source reset_to/forward: one pinned native composite update synchronizes the arm origin to the current base; no goal/gripper/nullspace reset or extra physics',
                 state_synchronization='After each native step and its fixture updates: forward, selected CounterToDrawer interior metadata refresh only, forced current proprioception, current RGB and recomputed native reward/success; no extra physics step',
                 end_condition='All original commands executed once; final current native task predicate must pass',
                 terminal_flag_semantics='Dataset terminated marks completed finite source replay; state__native_done and state__native_success retain actual per-state native values')
@@ -218,6 +279,7 @@ def generate(spec, output_dir, emit):
                 source_episode_metadata_sha256=hashlib.sha256(ep_raw).hexdigest(),
                 fixture_refs=refs,semantic_assets_sha256=source['semantic_assets_sha256'],
                 initialization=source['source']['reset_policy'],state_restorations=1,state_forcing_after_initialization=False,
+                initial_controller_origin_refresh=origin_refresh,
                 generation_method='SOURCE_REPLAY',scene_augmentation=False,renderer=renderer,
                 source_first_state_time_delta_seconds=first_dt,source_later_nominal_time_delta_seconds=.05,
                 replay_action_period_seconds=.05,source_time_trajectory_reproduced=False,

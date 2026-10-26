@@ -37,3 +37,33 @@ fixture refs 和语义资产摘要绑定。官方 reset 会在源状态恢复前
 实现沿用 `codex/generation-robocasa-wave2` 的独占工作区。其已提交父依赖包括
 `f9c6b8e` 审计扩展；当前修复阶段不改写或删除该父分支，线性集成与后续安全清理由
 根任务串行协调。本记录不表示原生验收、主线合入或远程推送已完成。
+
+## 源状态恢复后的控制器原点（2026-10-25）
+
+首轮新同帧批次有 11 来源完成小 2 条和正式 20 条，但 CloseDrawer 未通过
+移动覆盖：唯一含底盘命令的 episode_000100 完整 460 命令后失败，另一个
+episode_000101 在中途短暂成功、完整 124 命令后仍失败。旧计划和结果不改写，
+11 来源的通过也不能代替以下新执行身份的验收。
+
+固定原生 wheeled robot 在控制时跳过 composite.update_state。官方 reset_to
+恢复 qpos 并 forward 后，OSC origin 仍可能指向初始化场景；episode_000100
+原点与当前 robot0_right_center 的世界位置最大相差 28.51692732799881 米。
+只增加一次原生 composite.update_state 的独立 CPU 对照中，初态、原动作、
+20 Hz 控制频率和全部 14,600 物理子步保持不变：100 在第 444 步首次成功且
+完整 460 步后仍成功，101 完整执行后仍按原判据拒绝。该无渲染诊断不替代
+正式 RGB、完整数据集及来源覆盖验收。
+
+两个 provider 共用初始原点刷新 helper：在唯一一次官方源状态恢复之后、
+首个命令之前，限定原生 HybridMobileBase、单 right OSC arm 及三个实际绑定
+方法，只同步当前 arm-base site 的世界位置与旋转。无需额外 forward，
+不调用 reset_goal、gripper、nullspace 或控制器 reset。刷新前后逐字节核对
+时间、qpos/qvel 与七项控制字段；记录原点前后值和调用次数。不匹配的类型、
+绑定实例、方法或仿真实例明确拒绝。两个 profile/provenance 均说明该语义。
+
+原冻结 `c974346` 由注释检查点
+`checkpoint/2026-10-25-before-robocasa-origin` 保留。A/B 对照报告
+`close-drawer-origin-comparison-v1.json` 的 SHA256 为
+`5bdea1b33e07e7556e11ba9e7afe34a3283bc8b61a50015a0f25d2b00d393a12`，
+位于上述被忽略的 current-frame 目录。共用 helper 改动影响全部 12 来源，
+必须按原预声明种子和移动覆盖要求重新进行每来源 2→20 及完整数组、来源绑定、
+初末状态成功谓词与八项本体观测审计；不拆 provider 避免重新验收。
