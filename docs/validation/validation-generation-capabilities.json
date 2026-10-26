@@ -1361,6 +1361,81 @@
       "status": "passed",
       "validation_evidence": "docs/validation/validation-generation-libero-registry-wave3-20261025.json",
       "worker_code_sha256": "1248f348cba7d6ba329ea38f67939988276afc57aa06c99c0887dfd7e9ec3a70"
+    },
+    "libero.libero_goal.put_the_bowl_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-goal-008/formal/array-audit.json",
+        "sha256": "60c47c40a3b63f0acd4138a11e63744a9dc70673c7fef8ad298a9e35e26f82b9"
+      },
+      "attempted_candidates": 21,
+      "commands": 1571,
+      "dataset_sha256": "bf874ab1b1ad4d97f583f939526062fb6cd0f77d5379258e6d701fda74294f7e",
+      "generation_id": "gen-238dd7024e4a4353b943",
+      "identity_sha256": "fb4e2c047d58ce31717685d1b402dfa0148ee96e0c45cb0e36ca8b2a6b16de55",
+      "plan_sha256": "b7ede7f8e1fd5117caaad2d565efed316f9d9f0d13592af5b46b45088d901d96",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-goal-008/formal/native-report.json",
+      "report_sha256": "281a9699b0ad046eb21fac36d343366dfb92c578491041536398263184f59fa4",
+      "saved_predicate_audit": {
+        "dataset_sha256": "bf874ab1b1ad4d97f583f939526062fb6cd0f77d5379258e6d701fda74294f7e",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-goal-008/formal/predicate-audit.json",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering.",
+        "sha256": "797279adc7cf9e5a77397dd92f0d42371c52f65d68940f9420c818b24869c682"
+      },
+      "status": "passed",
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave4-20261026.json",
+      "worker_code_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12"
+    },
+    "libero.libero_goal.put_the_bowl_on_the_stove.source_replay.v1": {
+      "accepted_episodes": 20,
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-goal-001/formal/array-audit.json",
+        "sha256": "e2c35b3ebac8e5d935e46ab4570dc1cd5728390be0da4b00caf6654835406e71"
+      },
+      "attempted_candidates": 21,
+      "commands": 1753,
+      "dataset_sha256": "299b740efd0777dd7a53561b0a45aef5b4c47dd2852d25c725b97d09ce29e49a",
+      "generation_id": "gen-f5be7f6963724aa3b963",
+      "identity_sha256": "bfbd30042fb96dcf221031fb62aab5974eb28bc1a6b0e7f87f8a83d8293bd91c",
+      "plan_sha256": "5f7cb2fc4212bd404d8313e63654de8e7efe02ce2ac95334d37470e69f9cf2f7",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-goal-001/formal/native-report.json",
+      "report_sha256": "a31b78550df91948b909a8202fbbe0a2138b8a3b539dc57ceed7917bd05ecaf7",
+      "saved_predicate_audit": {
+        "dataset_sha256": "299b740efd0777dd7a53561b0a45aef5b4c47dd2852d25c725b97d09ce29e49a",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-goal-001/formal/predicate-audit.json",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering.",
+        "sha256": "e6976468791ff12a8f02a36056b5b3fbe6df729a679b0157d6f998976ba8af43"
+      },
+      "status": "passed",
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave4-20261026.json",
+      "worker_code_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12"
+    },
+    "libero.libero_object.pick_up_the_cream_cheese_and_place_it_in_the_basket.source_replay.v1": {
+      "accepted_episodes": 20,
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-object-001/formal/array-audit.json",
+        "sha256": "7019a961853195459bd78eaadba2f17c0d1113abe146d561fd15b0611e82c15e"
+      },
+      "attempted_candidates": 20,
+      "commands": 2710,
+      "dataset_sha256": "76cae8e327fc471f2b51ed5558d2ee5cd286e6069cd0fe4dace1e7ff08446883",
+      "generation_id": "gen-f1e8dc141e394ce48d2b",
+      "identity_sha256": "3b7a41338d5d03ffceef50acb72034b1571a30a6d53f260522d0e6e41b68c958",
+      "plan_sha256": "7f79bf02057a81ccebc8afdce2948dee6e230084d19d273cccb4cb70a1ddb18f",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-object-001/formal/native-report.json",
+      "report_sha256": "dc350bafa08205b160e765432c85c3fb53790619f2b104bef4632643af6991d0",
+      "saved_predicate_audit": {
+        "dataset_sha256": "76cae8e327fc471f2b51ed5558d2ee5cd286e6069cd0fe4dace1e7ff08446883",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave4-local-20261026-v1/stages/libero-official-object-001/formal/predicate-audit.json",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering.",
+        "sha256": "6a5bd4b786c6264627b6f53a89d4a6ef03f9b3b04ce37c21fa5ad847a86d47c5"
+      },
+      "status": "passed",
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave4-20261026.json",
+      "worker_code_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
