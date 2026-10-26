@@ -1,6 +1,6 @@
 {
   "schema_version": "generation-overview-poll-validation.v1",
-  "status": "implementation_verified_pending_main_live_check",
+  "status": "merged_live_verified_and_cleaned",
   "created_at": "2026-10-26T13:16:20.809738+00:00",
   "base_commit": "090e73691f50c4d4529130ad43c6fcf473e5b191",
   "branch": "codex/generation-overview-poll",
@@ -50,6 +50,20 @@
       "status": "passed",
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/capture-final-peer-review-v1.json",
       "sha256": "137ee05df1d00f53bd06e995bbd7d1d666a02c7a68bfbac6796638ef423305bd"
+    },
+    "live_service_log_limit": {
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/browser-idle-log-readback-v1.json",
+        "sha256": "032d4dfd9c51ce01573efa63c0021d10f24f33a55f87ded6ae05dd07cdc6adef"
+      },
+      "whole_service_overview_completions": 126,
+      "observation_seconds": 168.729877,
+      "can_attribute_requests_to_current_tab": false,
+      "conclusion": "Whole-service overview requests continued. Per-tab resource performance API unavailable; do not claim global polling ceased. Current component/hook behavior is verified by 22 tests and browser navigation; other clients or already-started server probes remain outside this fix."
+    },
+    "closeout_independent_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/capture-closeout-peer-review-v1.json",
+      "sha256": "9132acf61597521b9daf04205f633f59977e65a030673479037c3113a2877a35"
     }
   },
   "source_sha256": {
@@ -60,11 +74,88 @@
     "Cancelling browser fetch does not guarantee cancellation of a server-side probe already started.",
     "Other pages and other clients may still request runtime checks; this is not a global GPU scheduling lock.",
     "This confirms a possible renderer-probe mechanism, not the identity of vanished PID517378 in prior native validation.",
-    "Native providers, workers, frozen worktrees, gates and datasets unchanged."
+    "Native providers, workers, frozen worktrees, gates and datasets unchanged.",
+    "Full catalog validation remains a cold background scan (approximately two minutes in this stage); cached display and independent lists avoid making users wait for it."
   ],
-  "cleanup": "Full pytest temporary roots retained only until precise cleanup review; all runtime/install/download caches protected.",
+  "cleanup": {
+    "status": "completed_independently_verified",
+    "session_id": 49574,
+    "actual_exit": 0,
+    "regular_files": 2722,
+    "symlinks": 601,
+    "fifos": 0,
+    "directories": 4061,
+    "regular_allocated_final_unlink_bytes": 66048000,
+    "summary": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/test-temp-cleanup-v1/pytest-cleanup-both-results-v1.json",
+      "sha256": "f7ea93c6cded4ed30507821b57319b10ca9ce52e392aa11deeaeefd8815e331e"
+    },
+    "actual_exit_proof": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/test-temp-cleanup-v1/root-command-exit-v1.json",
+      "sha256": "0293a5c2170f1111599d6f5e4a8f4acfdf37ef4025cd57280f721169cb44cc1f"
+    },
+    "independent_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/test-temp-cleanup-v1/capture-independent-post-cleanup-readback-v1.json",
+      "sha256": "057ee4bca49532de24f3ee380eddb851ed30155b530e5ec448d7cd615d5f18a0"
+    },
+    "worktree_release": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/worktree-release-result-v1.json",
+      "sha256": "a2b26dedf343c14d5a0b91a6c8c61a3851ac515f606dcd72d01ea6c2afc7016f"
+    },
+    "worktree_manifest": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/worktree-release-manifest-v1.json",
+      "sha256": "bcbed4b857800184245fc68b0ccf304ecc44f4fcad4a73a40e6e6e373231736b"
+    },
+    "worktree_regular_duplicates": 4,
+    "worktree_links": 4,
+    "worktree_regular_allocated_bytes": 458752,
+    "official_fixture_install_download_runtime_caches_retained": true,
+    "allocation_scope": "Final regular hardlink unlink st_blocks, not a filesystem df delta."
+  },
   "main_integration": {
-    "status": "pending",
+    "status": "ff_merged_live_verified",
+    "commit": "03d18e6a01870487fa12d5ab2ae7c3efdcbb60df",
+    "postmerge_build_and_tests_actual_exit": 0,
+    "postmerge_session_id": 37304,
+    "postmerge_frontend_behavior_tests_passed": 22,
+    "postmerge_logs": [
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/postmerge-build-v1.log",
+        "sha256": "dbc9742e98b497d930986e55b48b5e3ed1f5d8aafed71243859eaf671abde031"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/postmerge-tests-v1.log",
+        "sha256": "32feeaf0562e012b4d58796a76622bdedece8dddb478ac1b20eecc026d2bf6db"
+      }
+    ],
+    "browser": "Reloaded built localhost app; generations and datasets render independently, manual status refresh works, overview resumes on Benchmark and pauses on return. No task submission, deletion or import.",
+    "browser_screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/live-generations-ui-v1.png",
+      "sha256": "1db8b61e81989a9e22bdf175da51b66cf2122de0614bf0c6cd8a82b4378484bf"
+    },
+    "live_before": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/live-before-v1.json",
+      "sha256": "1e70d15e969fab103e23e6fd3495f257be4cd627f6c04b7bb8eb178d70647229"
+    },
+    "live_after": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/live-final-v1.json",
+      "sha256": "3c28adddf95622cc3cbd38ba0260c8a82a3dcc6b2a2069e56f332c82a7a384c4"
+    },
+    "jobs_unchanged": 7,
+    "datasets_unchanged": 7,
+    "live_list_milliseconds_at_final_check": {
+      "generations": 3.612,
+      "datasets": 2.833
+    },
+    "service_pid_unchanged": 51976,
+    "service_restarted": false,
+    "bundle": "index-DcUgMgUl.js",
+    "completed_worktree_and_branch_removed": true,
+    "retirement": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/git-retirement-v1.json",
+      "sha256": "08f18af79d854ab1fc99876a669825883a0559d87ab2be0557fd9520978efd2b"
+    },
     "pushed": false
-  }
+  },
+  "closed_at": "2026-10-26T13:42:57.824535+00:00"
 }
