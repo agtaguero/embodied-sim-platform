@@ -1,0 +1,70 @@
+{
+  "schema_version": "generation-overview-poll-validation.v1",
+  "status": "implementation_verified_pending_main_live_check",
+  "created_at": "2026-10-26T13:16:20.809738+00:00",
+  "base_commit": "090e73691f50c4d4529130ad43c6fcf473e5b191",
+  "branch": "codex/generation-overview-poll",
+  "scope": [
+    "apps/web/src/App.tsx",
+    "apps/web/tests/polling.test.cjs"
+  ],
+  "problem": "App kept polling /overview every5seconds on generation/dataset pages. RunManager.inspect refreshes benchmark/runtime checks after30seconds; RoboTwin runtime_status creates a renderer. This is unnecessary work on pages that fetch their own data.",
+  "behavior": [
+    "Pause and abort overview browser polling on generations/datasets; late responses cannot restart it.",
+    "Keep independent GenerationCenter lists/catalog refresh and manual refresh token.",
+    "Resume overview immediately on other tabs; preserve hook snapshot.",
+    "Hide unrelated stale overview alert and use neutral sidebar text while paused."
+  ],
+  "verification": {
+    "frontend_behavior_tests": {
+      "passed": 22,
+      "failed": 0,
+      "command": "node apps/web/tests/polling.test.cjs",
+      "actual_exit_code": 0,
+      "evidence": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/frontend-tests-v2.log",
+        "sha256": "d06ca7030cc3755b4507d8e163edbf5fbfb4198537215fce2a8d308ae3415719"
+      }
+    },
+    "build": {
+      "actual_exit_code": 0,
+      "session_id": 25036,
+      "evidence": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/frontend-build-v2.log",
+        "sha256": "c9252bdb581939fc58ba07a1a0521bdcef861e6c4d323ab034116e3f8da6af1e"
+      }
+    },
+    "full_backend_regression": {
+      "passed": 1455,
+      "warnings": 2,
+      "skipped": 0,
+      "actual_exit_code": 0,
+      "session_id": 37471,
+      "evidence": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/full-pytest-exit-v1.json",
+        "sha256": "4c07fc3710c52356799bd9fd33dcda4b27f58b026ecffb413e04d12e738c9c42"
+      },
+      "note": "No backend source changes. Final sidebar/test assertions were refined during backend run and frontend tests/build rerun afterward."
+    },
+    "independent_review": {
+      "status": "passed",
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-overview-poll-20261026-v1/capture-final-peer-review-v1.json",
+      "sha256": "137ee05df1d00f53bd06e995bbd7d1d666a02c7a68bfbac6796638ef423305bd"
+    }
+  },
+  "source_sha256": {
+    "apps/web/src/App.tsx": "5d45d9d0220e446ee504b9d391f9b326847ea05560be2ce0d11c0d4e1927e1a1",
+    "apps/web/tests/polling.test.cjs": "c504827026d29b34389b6d8d257c7cd0b9fa874a8b5bcf3965dc12e6ba7f14e7"
+  },
+  "limits": [
+    "Cancelling browser fetch does not guarantee cancellation of a server-side probe already started.",
+    "Other pages and other clients may still request runtime checks; this is not a global GPU scheduling lock.",
+    "This confirms a possible renderer-probe mechanism, not the identity of vanished PID517378 in prior native validation.",
+    "Native providers, workers, frozen worktrees, gates and datasets unchanged."
+  ],
+  "cleanup": "Full pytest temporary roots retained only until precise cleanup review; all runtime/install/download caches protected.",
+  "main_integration": {
+    "status": "pending",
+    "pushed": false
+  }
+}

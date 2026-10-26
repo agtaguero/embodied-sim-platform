@@ -34,7 +34,8 @@ function Metric({icon: Icon, label, value, suffix, note, color}: {icon: LucideIc
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview')
-  const {data: overview, setData: setOverview, loading, error: connectionError, refresh} = usePolledResource<Overview>('/overview', {intervalMs: 5000})
+  const overviewEnabled = tab !== 'generations' && tab !== 'datasets'
+  const {data: overview, setData: setOverview, loading, error: connectionError, refresh} = usePolledResource<Overview>('/overview', {enabled: overviewEnabled, intervalMs: 5000})
   const [notice, setNotice] = useState<{message: string; error?: boolean} | null>(null)
   const [selectedBenchmark, setSelectedBenchmark] = useState('')
   const [selectedRun, setSelectedRun] = useState<Run | null>(null)
@@ -107,7 +108,7 @@ export default function App() {
       <div className="nav-caption">WORKSPACE</div>
       <nav aria-label="主导航">{tabs.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? 'active' : ''}`} onClick={() => navigate(item.id)} aria-current={tab === item.id ? 'page' : undefined}><item.icon size={19}/><span>{item.name}</span>{item.id === 'runs' && active > 0 ? <span className="nav-count">{active}</span> : tab === item.id && <span className="nav-active-dot"/>}</button>)}</nav>
       <div className="sidebar-lab"><FlaskConical size={21}/><strong>让每次实验可追溯</strong><p>固定任务、后端与随机种子，<br/>保留真实运行过程与结果。</p><span>LOCAL EXECUTION <ArrowUpRight size={12}/></span></div>
-      <div className="sidebar-footer"><span className={`connection-dot ${connectionError ? 'offline' : ''}`}/><span>{connectionError ? '本地服务连接异常' : loading ? '正在连接本地服务' : '本地执行服务已连接'}</span><small>v0.11.0-dev</small></div>
+      <div className="sidebar-footer">{overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`}/>}<span>{!overviewEnabled ? '本地工作空间' : connectionError ? '本地服务连接异常' : loading ? '正在连接本地服务' : '本地执行服务已连接'}</span><small>v0.11.0-dev</small></div>
     </aside>
 
     <div className="main-shell">
@@ -115,7 +116,7 @@ export default function App() {
       <main>
         <div className="page-heading"><div><div className="eyebrow">SIMULATION WORKSPACE</div><h1>{tab === 'overview' ? '仿真实验，从这里开始' : tab === 'benchmarks' ? 'Benchmark 目录' : tab === 'models' ? '模型评测' : tab === 'generations' ? '数据合成' : tab === 'capture' ? '示范采集' : tab === 'datasets' ? '数据集' : tab === 'runs' ? '运行记录' : '本机运行环境'}</h1><p>{tab === 'overview' ? '选择环境，发起验证，让每一次运行都有迹可循。' : tab === 'benchmarks' ? '发现可运行的任务，了解每个 Benchmark 的引擎与环境要求。' : tab === 'models' ? '复用本地 VLA 权重，选择 Benchmark 与任务，通过自动适配完成真实闭环评测。' : tab === 'generations' ? '通过已验证的专家与扩增配方，在选定引擎中生成完整示范。' : tab === 'capture' ? '操作原生仿真环境，记录真实观测和控制命令，校验后保存示范。' : tab === 'datasets' ? '查看生成数据与源示范的版本、来源、质量和真实观测。' : tab === 'runs' ? '查看环境检查与模型评测的进度、录像和真实结果。' : '检查硬件能力，并配置独立的 Python 环境与 Benchmark 源码。'}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
 
-        {connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
+        {overviewEnabled && connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
         {tab !== 'generations' && tab !== 'datasets' && <div className="notice-banner"><ShieldCheck size={17}/><span><strong>两类运行证据</strong><span className="banner-separator">·</span>环境检查验证引擎链路；模型评测使用固定检查点与案例协议。</span><span className="banner-tag">TRACEABLE RUNS</span></div>}
 
         {(tab === 'generations' || tab === 'datasets') ? <GenerationCenter view={tab} refreshToken={modelsRefreshToken} showNotice={showNotice}/> : loading ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取本机环境</strong><span>加载 Benchmark 与运行记录…</span></div> : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实 Benchmark、环境能力与运行记录。"/> : <>
