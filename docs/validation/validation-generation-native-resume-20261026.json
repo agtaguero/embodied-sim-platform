@@ -149,5 +149,15 @@
       }
     },
     "goal_status": "active"
+  },
+  "libero_wave5_closeout_checkpoint_20261026": {
+    "checked_at": "2026-10-26T09:47:57.619084+00:00",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/continuation-checkpoint-v1.json",
+      "sha256": "ca502b8ddb6bcbb8528e01c85befb1c3c52139ca08630fdda41d9f2172da5e77"
+    },
+    "goal_status": "active",
+    "main_commit": "8ec45815ddfee66eec4c5ee74c45487363984cb3",
+    "note": "Additive snapshot only; original execution reports and earlier checkpoint timestamps unchanged."
   }
 }

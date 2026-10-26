@@ -219,6 +219,29 @@
     "cumulative_native_files_removed": 9568,
     "cumulative_allocated_bytes": 35370754048,
     "cumulative_allocated_GiB": 32.94158172607422,
-    "scope": "Native validation file totals only; pytest/symlink/directory cleanup remains separate. Official input, model and installation/download caches preserved."
+    "scope": "Native validation file totals only; pytest/symlink/directory cleanup remains separate. Official input, model and installation/download caches preserved.",
+    "test_temp_cleanup": {
+      "regular_removed": 2878,
+      "symlinks_removed": 669,
+      "directories_removed": 4409,
+      "allocated_regular_at_final_link_unlink": 66768896,
+      "allocated_symlinks_at_unlink": 2121728,
+      "allocated_directories_at_rmdir": 18137088,
+      "status": "completed_independently_verified",
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/test-temp-cleanup-v1/pytest-cleanup-both-results-v1.json",
+        "sha256": "44d84636a7dfafb63caf7fbc11f5b5a5dadce148b44b35acd69689355f489e64"
+      },
+      "independent_review": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/test-temp-cleanup-v1/peer-check-v1.json",
+        "sha256": "8c916da7e359a7414945098c82e1b75ebb662b571d48ac9e6a86ba5f45d8a61a"
+      },
+      "scope": "Exact three isolated completed pytest/server roots. Counts separate from native-array retirement; allocated values are pre-unlink stat sums, not df change. All link targets, official inputs, environments and installation/download caches preserved."
+    },
+    "worktree_dependency_links_removed": 4,
+    "worktree_branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/worktree-removal-v1.json",
+      "sha256": "12eee0ee72187014a31b6bbd6dc99689e605618e3f5cf22883f77e70fbcf1f7f"
+    }
   }
 }

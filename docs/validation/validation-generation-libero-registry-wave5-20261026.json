@@ -1,6 +1,6 @@
 {
   "schema_version": "generation-libero-registry-wave5-validation.v1",
-  "status": "native_and_integration_checks_passed_ready_for_main",
+  "status": "completed_main_integrated",
   "created_at": "2026-10-26T09:32:17.208228+00:00",
   "native_execution_commit": "eb7a920c9f036a2a5657890e0660bf3862d51480",
   "scope": "Fresh initial/final native BDDL and six proprio fields; exact original actions; T+1/state/source/family binding. No independent all-intermediate-frame, RGB-content, or geometric-formula proof. Finite official SOURCE_REPLAY only; no new scenes or augmentation; six small executions overlap formal source families.",
@@ -283,7 +283,7 @@
   },
   "integration": {
     "base_commit": "9af113b12cf21403e655cdd1477d7501f455e71d",
-    "status": "validated_ready_for_ff_only_main",
+    "status": "ff_only_main_integrated_postchecked_and_branch_removed",
     "expected_recipes": 265,
     "available_before": 101,
     "available_after": 104,
@@ -306,6 +306,50 @@
       },
       "zero_skipped": true,
       "frontend_build": "Not repeated: only three gate entries and documentation; no frontend or execution code changed."
-    }
+    },
+    "main_commit": "8ec45815ddfee66eec4c5ee74c45487363984cb3",
+    "closed_at": "2026-10-26T09:47:57.619084+00:00",
+    "postmerge_tests": {
+      "result": "154 passed, one existing warning in 6.27s",
+      "log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/postmerge-pytest-v1.log",
+        "sha256": "b3f4afa1d4809b338bd1434ae4c896474a7869806a4f464aae9d86a504a99cd0"
+      }
+    },
+    "independent_gate_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/admission-peer-review-v1.json",
+      "sha256": "352f5cf4b44d608422be7d72c9b9dc853d7b6dde51f5de62d28135737c75d346"
+    },
+    "live_check": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/main-live-postmerge-v1.json",
+      "sha256": "87e06c2fd1f82ca3f99f5894e0289c9d6dffc2e15dc99f292a8cc01f6974905d"
+    },
+    "live_snapshot_response_seconds": 0.008190982975065708,
+    "complete_background_refresh_seconds": 57.32695289305411,
+    "existing_jobs_preserved": 7,
+    "existing_datasets_preserved": 7,
+    "test_temp_cleanup": {
+      "regular_removed": 2878,
+      "symlinks_removed": 669,
+      "directories_removed": 4409,
+      "allocated_regular_at_final_link_unlink": 66768896,
+      "allocated_symlinks_at_unlink": 2121728,
+      "allocated_directories_at_rmdir": 18137088,
+      "status": "completed_independently_verified",
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/test-temp-cleanup-v1/pytest-cleanup-both-results-v1.json",
+        "sha256": "44d84636a7dfafb63caf7fbc11f5b5a5dadce148b44b35acd69689355f489e64"
+      },
+      "independent_review": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/test-temp-cleanup-v1/peer-check-v1.json",
+        "sha256": "8c916da7e359a7414945098c82e1b75ebb662b571d48ac9e6a86ba5f45d8a61a"
+      },
+      "scope": "Exact three isolated completed pytest/server roots. Counts separate from native-array retirement; allocated values are pre-unlink stat sums, not df change. All link targets, official inputs, environments and installation/download caches preserved."
+    },
+    "branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/worktree-removal-v1.json",
+      "sha256": "12eee0ee72187014a31b6bbd6dc99689e605618e3f5cf22883f77e70fbcf1f7f"
+    },
+    "pushed": false
   }
 }
