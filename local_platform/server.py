@@ -975,10 +975,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
     from .generation.preview import mount_preview_api
-    from .generation.service import GenerationService
+    from .generation_display import DisplayGenerationService
     from .generation.capture import CaptureService, mount_capture_api
-    generation = GenerationService(manager, lambda: generation_catalog(manager.config()),
-                                   recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id))
+    generation = DisplayGenerationService(manager, lambda: generation_catalog(manager.config()),
+        recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id),
+        display_loader=generation_catalog)
     capture = CaptureService(manager, generation)
 
     @asynccontextmanager
@@ -1234,6 +1235,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         temp.replace(path)
         from .generation.catalog import probe as generation_probe
         generation_probe.cache_clear()
+        generation.display.invalidate()
         with manager.cache_lock:
             manager.cached = None
             manager.cached_config = None

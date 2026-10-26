@@ -7,7 +7,7 @@ import './generation.css'
 
 type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'}
 type Coverage = {benchmark_id: string; total_tasks: number; implemented_script_tasks: number; validated_script_tasks: number; validated_augmentation_tasks: number; implemented_source_replay_tasks: number; validated_source_replay_tasks: number; remaining_reason: string}
-type CatalogStatus = {state: 'loading'|'ready'|'error'; checked_at: string | null; error: string | null; refreshing: boolean}
+type CatalogStatus = {state: 'loading'|'ready'|'error'; checked_at: string | null; error: string | null; refreshing: boolean; cached?: boolean; stale?: boolean}
 type Catalog = {items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogStatus}
 const catalogPending = (value: Catalog) => value.catalog_status.state === 'loading' || value.catalog_status.refreshing
 type GenerationRequest = {recipe_id: string; target_episodes: number; max_candidates: number; max_wall_seconds: number; max_steps: number; seed: number; max_bytes: number; split: 'TRAIN'|'DEV'; source_dataset_id?: string}
@@ -88,7 +88,7 @@ export default function GenerationCenter({view, refreshToken, showNotice}: {view
     {datasetResource.error && <ResourceError text={`数据集读取失败：${datasetResource.error}`} onRetry={() => void datasetResource.refresh()}/>}
     {view === 'generations' && datasetResource.loading && <p role="status">正在读取源示范数据集…</p>}
     {view === 'generations' && <>
-      <GenerationForm recipes={recipes} datasets={datasets} checking={checkingCatalog} catalogError={catalogError} checkedAt={catalog.data?.catalog_status.checked_at || null} refreshing={catalog.refreshing || checkingCatalog} onRefresh={() => void catalog.refresh('/generation-recipes?background=true&refresh=true')} onCreated={job => {setSelected(job); refresh()}} showNotice={showNotice}/>
+      <GenerationForm recipes={recipes} datasets={datasets} checking={checkingCatalog} catalogError={catalogError} historical={!!(catalog.data?.catalog_status.cached || catalog.data?.catalog_status.stale)} checkedAt={catalog.data?.catalog_status.checked_at || null} refreshing={catalog.refreshing || checkingCatalog} onRefresh={() => void catalog.refresh('/generation-recipes?background=true&refresh=true')} onCreated={job => {setSelected(job); refresh()}} showNotice={showNotice}/>
       <section className="section-panel generation-section">
         <div className="section-heading"><div><h2>生成作业 <span className="count-badge">{jobs.length}</span></h2><p>目标数量、实际产出与失败候选分别记录。</p></div><button className="text-button" onClick={refresh}><RefreshCw size={14}/>刷新</button></div>
         {jobResource.loading && <p className="generation-empty" role="status">正在读取生成作业…</p>}
@@ -118,7 +118,7 @@ function ResourceError({text, onRetry}: {text: string; onRetry: () => void}) {
   return <div className="alert error" role="alert"><XCircle size={18}/><span>{text}</span><button className="text-button" onClick={onRetry}>重试</button></div>
 }
 
-function GenerationForm({recipes, datasets, checking, catalogError, checkedAt, refreshing, onRefresh, onCreated, showNotice}: {recipes: Recipe[]; datasets: Dataset[]; checking: boolean; catalogError: string; checkedAt: string | null; refreshing: boolean; onRefresh: () => void; onCreated: (job: Job) => void; showNotice: (text: string, error?: boolean) => void}) {
+function GenerationForm({recipes, datasets, checking, catalogError, historical, checkedAt, refreshing, onRefresh, onCreated, showNotice}: {recipes: Recipe[]; datasets: Dataset[]; checking: boolean; catalogError: string; historical?: boolean; checkedAt: string | null; refreshing: boolean; onRefresh: () => void; onCreated: (job: Job) => void; showNotice: (text: string, error?: boolean) => void}) {
   const [benchmark, setBenchmark] = useState('maniskill')
   const [method, setMethod] = useState('SCRIPT_PLANNER')
   const [recipeId, setRecipeId] = useState('')
@@ -154,7 +154,7 @@ function GenerationForm({recipes, datasets, checking, catalogError, checkedAt, r
     try {const job = await api<Job>('/generations', {method: 'POST', headers: {'Idempotency-Key': plan.id}, body: JSON.stringify({plan_id: plan.id})}); onCreated(job); setPlan(null); showNotice('生成作业已提交')} catch (err) {showNotice(failure(err), true)} finally {setBusy(false)}
   }
   return <section className="section-panel"><div className="section-heading"><div><h2><FlaskConical size={18}/>创建数据合成</h2><p>选择生成方法和已验证后端，再设置目标与预算。</p></div><button className="text-button" disabled={refreshing} onClick={onRefresh}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>刷新配方</button></div><div className="generation-body">
-    <p role="status">{checking ? checkedAt ? '正在重新检查配方，当前展示上次结果。' : '正在检查本机配方，作业和数据集可先查看。' : checkedAt ? `配方检查时间：${date(checkedAt)}。` : '配方尚未完成检查。'}{checkedAt && checking && ` 上次检查：${date(checkedAt)}。`} 冻结计划和执行前会再次核验。</p>
+    <p role="status">{checking ? checkedAt ? '正在后台更新配方，当前展示上次检查结果。' : '正在检查本机配方，作业和数据集可先查看。' : checkedAt ? `${historical ? '历史展示快照，上次检查' : '配方检查时间'}：${date(checkedAt)}。` : '配方尚未完成检查。'}{checkedAt && checking && ` 上次检查：${date(checkedAt)}。`} 冻结计划和执行前会再次核验。</p>
     {catalogError && <ResourceError text={`配方检查失败：${catalogError}`} onRetry={onRefresh}/>}
     <div className="generation-form-grid">
       <label>任务目录<select value={benchmark} disabled={busy} onChange={event => setBenchmark(event.target.value)}>{['maniskill', 'robotwin', 'portable', 'robocasa', 'libero', 'simpler'].map(name => <option key={name} value={name}>{name === 'portable' ? '同任务多引擎' : name}</option>)}</select></label>
@@ -170,7 +170,7 @@ function GenerationForm({recipes, datasets, checking, catalogError, checkedAt, r
       <label>数据容量预算（MiB）<input type="number" min={1} max={8192} value={capacity} disabled={busy} onChange={event => setCapacity(Number(event.target.value))}/></label>
       <label>数据划分<select value={split} disabled={busy || requiresSource} onChange={event => setSplit(event.target.value as 'TRAIN'|'DEV')}><option value="TRAIN">TRAIN · 训练</option><option value="DEV">DEV · 开发验证</option></select><small>{requiresSource ? '派生数据继承源示范的划分。' : '同源派生数据保持同一划分。'}</small></label>
     </div>
-    {recipe && <div className={`generation-recipe-note ${recipe.available ? '' : 'unavailable'}`}><strong>{recipe.available ? '此组合已通过生成验收' : '此组合暂不可提交'}</strong><p>{recipe.available ? recipe.description : recipe.reason}</p><small>{recipe.robot_id} · {recipe.control_mode} · {recipe.sampling_preset}</small></div>}
+    {recipe && <div className={`generation-recipe-note ${recipe.available ? '' : 'unavailable'}`}><strong>{recipe.available ? historical ? '上次检查此组合已通过生成验收' : '此组合已通过生成验收' : '此组合暂不可提交'}</strong><p>{recipe.available ? recipe.description : recipe.reason}</p><small>{recipe.robot_id} · {recipe.control_mode} · {recipe.sampling_preset}</small></div>}
     {!choices.length && !checking && !catalogError && <p className="generation-empty">该任务目录的生成方法尚未接入。已有任务评测能力与数据合成能力分别验收。</p>}
     <div className="generation-actions"><button className="button secondary" disabled={!valid || busy} onClick={() => void check()}>{busy ? <LoaderCircle size={15} className="spin"/> : <CheckCircle2 size={15}/>}检查并冻结计划</button>{plan && <><span className="generation-plan-status">{plan.status === 'READY' ? '计划就绪，执行版本已固定' : plan.reasons.join('；')}</span><button className="button primary" disabled={plan.status !== 'READY' || busy} onClick={() => void start()}><Play size={14}/>开始生成</button></>}</div>
   </div></section>
