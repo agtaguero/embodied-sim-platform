@@ -272,6 +272,12 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     files=[Path(execution["maniskill_package_asset_root"]) / "robots/panda/panda_v3.urdf"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "YCB 原生专家资产不可用：" + str(exc)
+        if recipe["provider"] == "robotwin_adjust_bottle_expert":
+            try:
+                from .robotwin_adjust_assets import FIELD, asset_identity
+                execution[FIELD] = asset_identity(execution["source_path"])
+            except (ValueError, OSError, KeyError, TypeError) as exc:
+                source_reason = "adjust_bottle 语义资产不可用：" + str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
         validated = (validation.get("status") == "passed" and validation.get("identity_sha256") == fingerprint
@@ -324,7 +330,9 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         for variant in ("clean", "randomized"):
             add({"id": f"robotwin.{task['id']}.{variant}.script.v1", "name": f"{task['name']} · {variant}",
                  "benchmark_id": "robotwin", "task_id": task["id"], "backend_id": "sapien",
-                 "method": "SCRIPT_PLANNER", "provider": "robotwin_expert", "release": "1.0.0",
+                 "method": "SCRIPT_PLANNER",
+                 "provider": "robotwin_adjust_bottle_expert" if task["id"] == "adjust_bottle" else "robotwin_expert",
+                 "release": "1.1.0" if task["id"] == "adjust_bottle" else "1.0.0",
                  "robot_id": "aloha-agilex", "control_mode": "native_dense_joint_position_velocity",
                  "sampling_preset": variant, "robotwin_task_config": variant,
                  "description": "原生双臂专家；分别保存实际驱动命令和测量状态，保留全部物理子步。"}, "robotwin")
