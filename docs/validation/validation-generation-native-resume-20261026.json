@@ -159,5 +159,15 @@
     "goal_status": "active",
     "main_commit": "8ec45815ddfee66eec4c5ee74c45487363984cb3",
     "note": "Additive snapshot only; original execution reports and earlier checkpoint timestamps unchanged."
+  },
+  "robotwin_phase2_closeout_checkpoint_20261026": {
+    "checked_at": "2026-10-26T10:06:11.250412+00:00",
+    "goal_status": "active",
+    "main_commit": "d92286823625c6041977dcf8394e01937173fa51",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/continuation-checkpoint-v1.json",
+      "sha256": "29d3e802035288c44dbc423f2dc8baba95965c845e016615387c6641e7b996ab"
+    },
+    "note": "Additive actual checkpoint. Earlier timestamped native reports and plan identities unchanged."
   }
 }

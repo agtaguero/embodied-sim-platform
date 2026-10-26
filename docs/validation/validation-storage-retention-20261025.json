@@ -243,5 +243,55 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/worktree-removal-v1.json",
       "sha256": "12eee0ee72187014a31b6bbd6dc99689e605618e3f5cf22883f77e70fbcf1f7f"
     }
+  },
+  "robotwin_formal_phase2_20261026": {
+    "checked_at": "2026-10-26T10:06:11.250412+00:00",
+    "native_cleanup": {
+      "removed_files": 80,
+      "publication_exact_duplicates": 40,
+      "raw_array_equivalent_obsolete_encodings": 40,
+      "allocated_bytes_removed": 1712750592,
+      "canonical_retained": 40,
+      "metadata_logs_scripts_retained": 198,
+      "execution": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/prune-verification-v1.json",
+        "sha256": "d14c9445a16b5710498b86feb92c28e8024eb0884efb2d4b7735a5f12fa6810e"
+      },
+      "independent_readback": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/independent-post-prune-peer-review-v1.json",
+        "sha256": "77a18c401b11ae9ff3090e7f58917a3a9145a2547e47fe6e428d00bc65aaa997"
+      },
+      "cumulative_native_files_removed": 9648,
+      "cumulative_allocated_bytes": 37083504640,
+      "cumulative_allocated_GiB": 34.536705017089844,
+      "history_boundary": "Old full3copy audit is pre-cleanup evidence. Raw/publication NPZ retired; canonical40 and all listed metadata remain. Canonical independent audit can rerun; original3copy audit cannot rerun after approved retirement."
+    },
+    "test_temp_cleanup": {
+      "regular_removed": 3210,
+      "symlinks_removed": 658,
+      "directories_removed": 4645,
+      "allocated_regular_at_final_link_unlink": 68341760,
+      "allocated_symlinks_at_unlink": 2080768,
+      "allocated_directories_at_rmdir": 19103744,
+      "status": "completed_independently_verified",
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/test-temp-cleanup-v1/pytest-cleanup-both-results-v1.json",
+        "sha256": "d69478c08e896db20ed8b20a7a5931821479aa1454ddf265d749207e6820d87a"
+      },
+      "independent_review": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/test-temp-cleanup-v1/peer-check-v2.json",
+        "sha256": "44654e1545f55038e6ab7010191ce92ff0fb89179a10ba6e92f7f69b5f9e82e9"
+      },
+      "scope": "Exact three completed pytest/server roots. All dependency link targets, official inputs and installation/download caches preserved. Allocated statistics count regular final hardlink unlinks, not df changes."
+    },
+    "completed_worktree_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/worktree-pycache-cleanup-v1/result.json",
+      "sha256": "58c435646f3be14718ebe32bbf7fa79d49f8e7dc9b1561341c73f893daae0de7"
+    },
+    "worktree_branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/worktree-removal-v1.json",
+      "sha256": "824701adead4045b3c1608c68b591b7b27c94b63f850f7e8feb6217925069674"
+    },
+    "scope": "Per-file allocation sums only; no production/user dataset deletion. Official sources, models and install/download caches preserved."
   }
 }

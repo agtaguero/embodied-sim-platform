@@ -1,7 +1,7 @@
 {
   "schema_version": "generation-robotwin-formal20-phase2.validation.v1",
   "recorded_at": "2026-10-26T09:48:39.908668+00:00",
-  "status": "formal_data_release_and_integration_passed_ready_for_main",
+  "status": "completed_main_integrated",
   "scope": "Two previously registered randomized RoboTwin recipes, each20 new complete trajectories from a single bounded run; no old smallbatch concatenation.",
   "execution_commit": "f0e89c04674bf062df2d970ad878d34f21c65e52",
   "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
@@ -22,7 +22,7 @@
     "formal20_complete_including_prior_window": 4,
     "formal20_remaining": 96,
     "prior_formal20_main_admitted": 2,
-    "this_window_main_admitted": 0
+    "this_window_main_admitted": 2
   },
   "recipes": [
     {
@@ -202,16 +202,24 @@
     }
   },
   "cleanup": {
-    "status": "preview_only_not_deleted",
+    "status": "completed_canonical_retained_and_independently_reread",
     "candidate_files": 80,
     "publication_exact_byte_duplicates": 40,
     "raw_obsolete_array_equivalent_archives": 40,
     "retained_canonical": 40,
     "retained_metadata_logs_scripts": 198,
     "expected_allocated_reclaim_bytes": 1712750592,
-    "actual_deleted_files": 0,
-    "requires": "Independent proposal review plus fresh host argv/cwd/fds/live references and exact fingerprint validation before separate root authorization.",
-    "historical_boundary": "The draft cleanup state is retained as a proposal only. Forty publication archives are byte-identical duplicates; forty raw worker ZIP encodings differ while the original all-array audit verifies each stored NPY array against canonical data. All forty canonical episodes must remain. Any later root cleanup needs its separate manifest, execution result and retained-data proof; no cleanup is performed by admission preparation."
+    "actual_deleted_files": 80,
+    "historical_boundary": "Old full3copy audit is pre-cleanup evidence. Raw/publication NPZ retired; canonical40 and all listed metadata remain. Canonical independent audit can rerun; original3copy audit cannot rerun after approved retirement.",
+    "allocated_reclaimed_bytes": 1712750592,
+    "execution": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/prune-verification-v1.json",
+      "sha256": "d14c9445a16b5710498b86feb92c28e8024eb0884efb2d4b7735a5f12fa6810e"
+    },
+    "independent_readback": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/independent-post-prune-peer-review-v1.json",
+      "sha256": "77a18c401b11ae9ff3090e7f58917a3a9145a2547e47fe6e428d00bc65aaa997"
+    }
   },
   "gates_changed": true,
   "tracked_code_changed": false,
@@ -222,7 +230,7 @@
     "Independent review uses saved state and lineage; it is not physics replay or continuous first-success proof.",
     "Both recipes have separate new master seeds; all120 possible candidates and semantic families are disjoint from history and each other.",
     "Exact sequence of original commanded drive targets is preserved; dense substep and sampled native predicate checks do not expand the native task definition.",
-    "This preparation adds only the two matching capability gates in an isolated branch. Full catalog comparison, regression, main admission and any cleanup remain separate root-controlled steps; no new native job or retry is performed."
+    "Only these two exact recipe/provider identities admitted. Remaining96 formal20 combinations and other original goal requirements are unfinished."
   ],
   "integration": {
     "base_commit": "09f5485fcab6b275cd776b510beb1286b50ef8dc",
@@ -239,7 +247,7 @@
     "historical_worker_digest_preserved": true,
     "current_global_worker_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12",
     "worker_identity_boundary": "Native f0e89c0 evidence retains its original global worker digest. Current main control code differs, while the complete selected recipe objects, execution objects and provider digest are exactly equal. Historical plans and reports are not relabeled. New plans must freeze the current global worker digest.",
-    "state": "validated_ready_for_ff_only_main_integration",
+    "state": "ff_only_main_integrated_postchecked_and_branch_removed",
     "catalog_comparison": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/admission-identity-review-v1.json",
       "sha256": "6f9a5f187c453bd257c7722736bf335d1429e9d13243f03b57567c000fc211cf"
@@ -252,6 +260,46 @@
         "sha256": "7c3b116b22e93317268dcc1f14662209344e4890db56714502a22cfe0cf85419"
       },
       "frontend_build": "Not repeated: no frontend or execution code changed; only two gates and documentation."
-    }
+    },
+    "main_commit": "d92286823625c6041977dcf8394e01937173fa51",
+    "closed_at": "2026-10-26T10:06:11.250412+00:00",
+    "postmerge_tests": {
+      "result": "135 passed, one existing warning in 7.20s",
+      "log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/postmerge-pytest-v1.log",
+        "sha256": "a8930cdd5fdd8053fbc311661359bf64b409d13126cfff297fafa978e1262c26"
+      }
+    },
+    "live_check": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/main-live-postmerge-v1.json",
+      "sha256": "8238def2eb9e0bdc8a48a1577f815faaaaa8ded8bfc608552e87947513a4ce42"
+    },
+    "snapshot_response_seconds": 0.014029054902493954,
+    "complete_background_refresh_seconds": 54.24096487602219,
+    "existing_jobs_preserved": 7,
+    "existing_datasets_preserved": 7,
+    "test_temp_cleanup": {
+      "regular_removed": 3210,
+      "symlinks_removed": 658,
+      "directories_removed": 4645,
+      "allocated_regular_at_final_link_unlink": 68341760,
+      "allocated_symlinks_at_unlink": 2080768,
+      "allocated_directories_at_rmdir": 19103744,
+      "status": "completed_independently_verified",
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/test-temp-cleanup-v1/pytest-cleanup-both-results-v1.json",
+        "sha256": "d69478c08e896db20ed8b20a7a5931821479aa1454ddf265d749207e6820d87a"
+      },
+      "independent_review": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/test-temp-cleanup-v1/peer-check-v2.json",
+        "sha256": "44654e1545f55038e6ab7010191ce92ff0fb89179a10ba6e92f7f69b5f9e82e9"
+      },
+      "scope": "Exact three completed pytest/server roots. All dependency link targets, official inputs and installation/download caches preserved. Allocated statistics count regular final hardlink unlinks, not df changes."
+    },
+    "branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/integration-main-09f5485-v1/worktree-removal-v1.json",
+      "sha256": "824701adead4045b3c1608c68b591b7b27c94b63f850f7e8feb6217925069674"
+    },
+    "pushed": false
   }
 }
