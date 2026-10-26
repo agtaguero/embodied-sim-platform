@@ -1,0 +1,160 @@
+{
+  "schema_version": "generation-robotwin-formal20-phase4.validation.v1",
+  "recorded_at": "2026-10-26T14:45:18.617348+00:00",
+  "status": "native_and_rebased_integration_verified_pending_main_postcheck",
+  "native_commit": "f21cae61ea6049957909b36f85462ecda97d4c7d",
+  "native_checkpoint": "checkpoint/2026-10-26-robotwin-adjust-native",
+  "integration_base": "9641b95165b20aa22d6a5099d60764d2ef6164e7",
+  "scope": [
+    "robotwin.adjust_bottle.clean.script.v1",
+    "robotwin.adjust_bottle.randomized.script.v1"
+  ],
+  "semantic_binding_document": "docs/robotwin-adjust-semantic-identity.md",
+  "formal_closeout": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal-closeout-v1.json",
+    "sha256": "a70645a28934aaab45f4298ad4a6788c6505e250d60b7d9ca5559aa5f453fc4f"
+  },
+  "independent_peer": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/independent-formal-actual-peer-review-v1.json",
+    "sha256": "1df0992ce6dcdf34434297da7035c9e77ced1f37e6e0642562d500036d868a06"
+  },
+  "observer_scope": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal-observer-scope-v1.json",
+    "sha256": "36d12731b77aad2986f954a60f2ed5ecad29ebb755b0f3e3996d812e8520cf47"
+  },
+  "counts": {
+    "accepted_episodes": 40,
+    "attempted_candidates": 47,
+    "rejected_candidates": 7,
+    "transitions": 5069,
+    "frames": 5109,
+    "physics_steps": 75792,
+    "canonical_archive_bytes": 362016026,
+    "formal20_previously_admitted": 6,
+    "this_window_formal20_pending_admission": 2,
+    "formal20_scope_achieved_including_this_window": 8,
+    "total_robotwin_combinations": 100
+  },
+  "formal_window_actual_exit_code": 0,
+  "formal_window_tool_session": 79579,
+  "independent_auditors_actual_exit_codes": [
+    0,
+    0
+  ],
+  "recipes": [
+    {
+      "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
+      "identity_sha256": "d33c2c265ea18866b8a1eb3aa4f3ca8b81f6eaf2c7a3e84d1136e6ae99dda987",
+      "generation_id": "gen-bc4ad9b05373437e8125",
+      "accepted_episodes": 20,
+      "attempted_candidates": 23,
+      "transitions": 2531,
+      "frames": 2551,
+      "physics_steps": 37853,
+      "canonical_archive_bytes": 137584933,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.clean.script.v1/validation.json",
+        "sha256": "d68da7fe7202a8300a957ad20bfabc6aea0cf89fac9eed7b3d2ae7bbc0b61635"
+      },
+      "primary_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.clean.script.v1/full-array-audit.json",
+        "sha256": "294733374ca7a282b6b31ceaeacd89364c90acf62312ca0dfd957c072649123a"
+      },
+      "independent_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.clean.script.v1/independent-canonical.json",
+        "sha256": "695a1dfdaaaff778a39146d6640fbd4c5fca79e9f5ea0e4e9ec28b7a04b11720"
+      },
+      "provider_guard_checks": {
+        "after_candidate": 23,
+        "after_delegate": 1,
+        "before_candidate": 23,
+        "before_delegate": 1
+      }
+    },
+    {
+      "recipe_id": "robotwin.adjust_bottle.randomized.script.v1",
+      "identity_sha256": "24a55ce275481c2fe914c5dd55874d3532f26cb258e023915180e3dd36fd2845",
+      "generation_id": "gen-388b86d86512402e83b8",
+      "accepted_episodes": 20,
+      "attempted_candidates": 24,
+      "transitions": 2538,
+      "frames": 2558,
+      "physics_steps": 37939,
+      "canonical_archive_bytes": 224431093,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.randomized.script.v1/validation.json",
+        "sha256": "81784554854e7639e4d229a8490f39cd041745a551cafd215c1b8867bfa4c267"
+      },
+      "primary_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.randomized.script.v1/full-array-audit.json",
+        "sha256": "32b5e80622f78e16757c137e12639688a376a40867d09d42504993595740f9d3"
+      },
+      "independent_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.randomized.script.v1/independent-canonical.json",
+        "sha256": "5641069941e4c0d3e8873efcc279300914584bb16e8057f2df23beba612e9162"
+      },
+      "provider_guard_checks": {
+        "after_candidate": 24,
+        "after_delegate": 1,
+        "before_candidate": 24,
+        "before_delegate": 1
+      }
+    }
+  ],
+  "provider_code_sha256": "0f2a7a200a2b2a1baa45c59ccb618446833661fd7e0489f41454899186041549",
+  "global_worker_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+  "catalog_before": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/catalog-before-summary-v1.json",
+    "sha256": "b0f39a2747cd1837240ab789a3022429b36ed43a191c36b67110ac74150bab73"
+  },
+  "integration_tests": {
+    "targeted": {
+      "passed": 130,
+      "tool_session": 53583,
+      "actual_tool_exit_code": 0,
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/targeted-pytest-exit-v1.json",
+        "sha256": "743e3d7a6a29519a068c5e97113b900e1a988d684a59ec80e066b91061ae7d95"
+      }
+    },
+    "full": {
+      "passed": 1522,
+      "warnings": 2,
+      "skipped": 0,
+      "seconds": 83.36,
+      "tool_session": 52328,
+      "actual_tool_exit_code": 0,
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/full-pytest-exit-v1.json",
+        "sha256": "071fb8af62859a394ccda3fd6e81b4f80e63f3d839481b0d1995a7669935001b"
+      }
+    },
+    "web_build": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/web-build-result-v1.json",
+      "sha256": "7712dceeba7dc7c0c6c42cef23befb75c96060822eedfd37e011ea4518cb2482"
+    }
+  },
+  "main_merged": false,
+  "push": false,
+  "cleanup": {
+    "formal80": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/prune-verification-v1.json",
+      "sha256": "c08b713e7a3779fc6c9ac25e07d1692ea23943a73a33e931164f86a040c631b7"
+    },
+    "formal_allocated_bytes_removed": 724197376,
+    "retained_canonical_npz": 40,
+    "retained_metadata": 255,
+    "cpu_test_temp": "pending exact manifest after postmerge"
+  },
+  "limitations": [
+    "Twenty fresh trajectories per variant under the new semantic-asset-bound provider. Source-conditioned initial-false/final-true functional-point certificates cover both bound model JSONs; arm/tag inferred from completed source branch and dense commands. No replay, direct unrecorded model/tag observation, intermediate-first-success or exclusive-GPU claim.",
+    "The earlier small window returned 1 because an unidentified GPU process remained; a later read-only release check and independent audits passed. Its original failure is preserved and not relabelled exit0.",
+    "The formal observer recorded background runtime_status probe invocations. It does not prove CUDA allocation or exclusive GPU activity; exit0 and empty final GPU snapshots do not change that boundary.",
+    "Only initial/final sufficient predicates are independently certified. Unrecorded model ID/qpose tag are covered by both-model/source-branch reasoning; ordinary IEEE/Eigen evaluation assumptions remain, compiler floating-point flags were not proven.",
+    "The prior CPU-only identity validation report remains an immutable pre-native snapshot. This report records the subsequent new native evidence."
+  ],
+  "catalog_after": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/catalog-after-summary-v1.json",
+    "sha256": "894d3c97729c8711592f234d27fa1272cfb98364e404221b1ffe29ddee07e70a"
+  }
+}

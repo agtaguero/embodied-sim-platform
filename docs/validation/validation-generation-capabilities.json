@@ -383,30 +383,52 @@
       "revalidation_scope": "New independent small2 and formal20 batches for current provider identity; original reports retained."
     },
     "robotwin.adjust_bottle.clean.script.v1": {
-      "accepted_episodes": 2,
-      "commands": 260,
-      "dataset_sha256": "175966bf7b1a3967bf594ed69d1a2610caeec59303e61f31318dd47a2d80bce8",
-      "generation_id": "gen-78db85c4913840ea977d",
-      "identity_sha256": "373fc57b84eea8f33d22def469ed6aac619f0f76b7c1f10e18738df7bf2995fe",
-      "plan_sha256": "0402896280ad32105f85cbc1369fd6a210afe1f15dc8ab22eceb4c8ea6717997",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.adjust_bottle.clean.script.v1.json",
-      "raw_report_sha256": "5cb841a1741ab37c5a32dde3ef9278569bc47c78d8ef3d9ac5100dfc454794c2",
-      "report": "docs/validation/validation-generation-robotwin-first-seven-20261024.json",
+      "accepted_episodes": 20,
+      "commands": 2531,
+      "dataset_sha256": "df69aa53e62b3140bca7595060c15964738c892aba9e8abc499d3f102cf2d624",
+      "generation_id": "gen-bc4ad9b05373437e8125",
+      "identity_sha256": "d33c2c265ea18866b8a1eb3aa4f3ca8b81f6eaf2c7a3e84d1136e6ae99dda987",
+      "plan_sha256": "08870b890deec8cae54b30a46759ab932abfb11a4629ecd51b7bc6d27770d3cd",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase4-20261026.json",
       "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "worker_code_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+      "attempted_candidates": 23,
+      "provider_code_sha256": "0f2a7a200a2b2a1baa45c59ccb618446833661fd7e0489f41454899186041549",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.clean.script.v1/validation.json",
+      "raw_report_sha256": "d68da7fe7202a8300a957ad20bfabc6aea0cf89fac9eed7b3d2ae7bbc0b61635",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.clean.script.v1/full-array-audit.json",
+        "sha256": "294733374ca7a282b6b31ceaeacd89364c90acf62312ca0dfd957c072649123a"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.clean.script.v1/independent-canonical.json",
+        "sha256": "695a1dfdaaaff778a39146d6640fbd4c5fca79e9f5ea0e4e9ec28b7a04b11720"
+      },
+      "acceptance_scope": "Twenty fresh trajectories per variant under the new semantic-asset-bound provider. Source-conditioned initial-false/final-true functional-point certificates cover both bound model JSONs; arm/tag inferred from completed source branch and dense commands. No replay, direct unrecorded model/tag observation, intermediate-first-success or exclusive-GPU claim."
     },
     "robotwin.adjust_bottle.randomized.script.v1": {
-      "accepted_episodes": 2,
-      "commands": 245,
-      "dataset_sha256": "25505b80eb509285b1afed4acd52aa392eb55a485784d45fd2d6e4808835b7ab",
-      "generation_id": "gen-fb5d905e18e5415482d9",
-      "identity_sha256": "230e702576daec5f641f59982965fc6087c02817f6e1a7bf0da242abbe4e80b8",
-      "plan_sha256": "3eb36035f17d5510dde11a4aa3389cae0cec2f185a60db8ba8e06eba505f3e15",
-      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.adjust_bottle.randomized.script.v1.json",
-      "raw_report_sha256": "fa879165e7d03c9f44c7da7e70bc3f189309de388c0496c48ad214d43bed0419",
-      "report": "docs/validation/validation-generation-robotwin-first-seven-20261024.json",
+      "accepted_episodes": 20,
+      "commands": 2538,
+      "dataset_sha256": "b85063035eeeac53fe80f85ba9a6258c64449f3b6e2e17bd0994549969cc9b1e",
+      "generation_id": "gen-388b86d86512402e83b8",
+      "identity_sha256": "24a55ce275481c2fe914c5dd55874d3532f26cb258e023915180e3dd36fd2845",
+      "plan_sha256": "5064aa606c5bd120079409f5b357324369a0850fc21eb0d9577ce671d8df2098",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase4-20261026.json",
       "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "worker_code_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+      "attempted_candidates": 24,
+      "provider_code_sha256": "0f2a7a200a2b2a1baa45c59ccb618446833661fd7e0489f41454899186041549",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.randomized.script.v1/validation.json",
+      "raw_report_sha256": "81784554854e7639e4d229a8490f39cd041745a551cafd215c1b8867bfa4c267",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.randomized.script.v1/full-array-audit.json",
+        "sha256": "32b5e80622f78e16757c137e12639688a376a40867d09d42504993595740f9d3"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.randomized.script.v1/independent-canonical.json",
+        "sha256": "5641069941e4c0d3e8873efcc279300914584bb16e8057f2df23beba612e9162"
+      },
+      "acceptance_scope": "Twenty fresh trajectories per variant under the new semantic-asset-bound provider. Source-conditioned initial-false/final-true functional-point certificates cover both bound model JSONs; arm/tag inferred from completed source branch and dense commands. No replay, direct unrecorded model/tag observation, intermediate-first-success or exclusive-GPU claim."
     },
     "robotwin.beat_block_hammer.clean.script.v1": {
       "accepted_episodes": 2,
