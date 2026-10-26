@@ -1,7 +1,7 @@
 {
   "schema_version": "generation-robotwin-formal20-phase3.validation.v1",
   "recorded_at": "2026-10-26T11:00:08.112848+00:00",
-  "status": "formal20_verified_regression_passed_ready_for_main",
+  "status": "merged_main_postchecks_passed_completed_branch_removed",
   "scope": "Upgrade two existing clean small-batch capability gates to20 new complete trajectories each from one bounded run. No new capability key, no old small-batch concatenation.",
   "execution_commit": "f0e89c04674bf062df2d970ad878d34f21c65e52",
   "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
@@ -22,7 +22,7 @@
     "formal20_complete_including_prior_window": 6,
     "formal20_remaining": 94,
     "prior_formal20_main_admitted": 4,
-    "this_window_formal20_main_admitted": 0,
+    "this_window_formal20_main_admitted": 2,
     "existing_small_gates_to_upgrade": 2,
     "new_capability_gate_keys": 0,
     "expected_gate_key_count_before_and_after": 111,
@@ -296,7 +296,23 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/independent-post-prune-execution-v1.json",
       "sha256": "822a2120022c7970dfccd0f9ebae5f2afda3200edc800eed138f795c3c9323a5"
     },
-    "scope": "Only forty byte-identical publication copies and forty array-equivalent raw ZIP archives retired. Forty canonical archives and188 other metadata retained; original three-copy audits describe their pre-cleanup state."
+    "scope": "Only forty byte-identical publication copies and forty array-equivalent raw ZIP archives retired. Forty canonical archives and188 other metadata retained; original three-copy audits describe their pre-cleanup state.",
+    "independent_post_prune_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/independent-post-prune-peer-review-v1.json",
+      "sha256": "398e29d1b241f12b4bd99dc9f8734c20de5ab417ceb3a20184da86c0e9e1925f"
+    },
+    "test_temp_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/integration-main-9f402bb-v1/test-temp-cleanup-v1/post-cleanup-readback-v1.json",
+      "sha256": "4997e44bebf2b80de34f27ddc1357ca18cf3fff2a9724a0893b45e1b47757f6d"
+    },
+    "test_temp_regular_files_removed": 6106,
+    "test_temp_symlinks_removed": 1260,
+    "test_temp_directories_removed": 8731,
+    "test_temp_regular_allocated_bytes_at_final_unlink": 134926336,
+    "worktree_dependency_release": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/integration-main-9f402bb-v1/worktree-links-and-parents-result-v1.json",
+      "sha256": "490465762f2df053e2807d36ca1e50429228a4af948c77ffd640d8f6a6888c7e"
+    }
   },
   "gates_changed": true,
   "tracked_code_changed": false,
@@ -328,7 +344,7 @@
     "historical_worker_digest_preserved": true,
     "current_global_worker_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12",
     "worker_identity_boundary": "Native f0e89c0 records retain the original full worker digest. Current worker may differ from unrelated providers; selected execution, recipe identity and provider code are exactly equal. New plans freeze current whole-worker identity. Four admission projection fields differ and are explicitly excluded; whole recipe equality is not claimed.",
-    "state": "full_regression_and_catalog_comparison_passed_pending_ff_merge",
+    "state": "ff_merged_main_postchecks_passed",
     "catalog_comparison": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/integration-main-9f402bb-v1/admission-identity-review-v1.json",
       "sha256": "bcf19f820ff15d69a3c8604ecc53b2ddf6f221c0414d27b62c7d93b402a45289"
@@ -349,6 +365,23 @@
       },
       "initial_failure_reason": "v1 had1361passed/1failed because root put basetemp inside main Git repository; synthetic native-source/not_git fixture inherited parent Git HEAD and returned revision mismatch without requested path. Both actual native-source fixture directories resolved git --show-toplevel to /home/byd/Projects/sim-platform. v2 uses isolated /tmp outside a Git checkout; no test or product implementation changed.",
       "frontend_build": "Not repeated: no frontend or execution code changes; only two existing gates and evidence documents."
-    }
+    },
+    "commit": "8f2ea7f361754238aad5be18b0a01808f71b96f2",
+    "postmerge": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/integration-main-9f402bb-v1/postmerge-pytest-exit-v1.json",
+      "sha256": "188f6a34a78976d4960ae38986c6b5b7af5da5f363f6b3367ba51dcdf8d480e8"
+    },
+    "postmerge_tests": "140 passed, 1 existing warning in7.92s",
+    "live_check": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/integration-main-9f402bb-v1/main-live-postmerge-v1.json",
+      "sha256": "d5155c7e6d6535942375fa03c1a1a8447eafffed21727edb6fbb8b7e0f9435d9"
+    },
+    "completed_worktree_removed": true,
+    "completed_branch_removed": true,
+    "push": false
+  },
+  "closeout": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/integration-main-9f402bb-v1/continuation-checkpoint-v1.json",
+    "sha256": "3a708acd5c5958214d141a66eaf3f2b8bef7cc58064eadadaba74b082a6899cb"
   }
 }

@@ -293,5 +293,15 @@
       "free_GiB_observed": 460.85776138305664
     },
     "note": "Additive checkpoint: screen error is not admission; downloads and RC run remain in flight. Original reports, thresholds, controller code and native execution trees unchanged."
+  },
+  "robotwin_phase3_closeout_checkpoint_20261026": {
+    "checked_at": "2026-10-26T11:36:57.968080+00:00",
+    "goal_status": "active",
+    "main_commit": "8f2ea7f361754238aad5be18b0a01808f71b96f2",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/integration-main-9f402bb-v1/continuation-checkpoint-v1.json",
+      "sha256": "3a708acd5c5958214d141a66eaf3f2b8bef7cc58064eadadaba74b082a6899cb"
+    },
+    "note": "Additive snapshot. W3 merged and cleaned; RoboCasa all24 passed, pending current-main integration; LIBERO new3 installed/audited, native pending; Simpler C1 rejected by fixed2mm geometry guard, no new native rollout."
   }
 }
