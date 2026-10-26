@@ -100,5 +100,54 @@
     "robocasa_passed_stages": 13,
     "libero_wave5_passed_stages": 3,
     "note": "Additive later snapshot; earlier timestamps and original native reports unchanged."
+  },
+  "robotwin_window2_launch_20261026": {
+    "checked_at": "2026-10-26T09:19:44.969122+00:00",
+    "status": "running_not_yet_accepted",
+    "frozen_execution_commit": "f0e89c04674bf062df2d970ad878d34f21c65e52",
+    "recipes": [
+      "robotwin.shake_bottle.randomized.script.v1",
+      "robotwin.shake_bottle_horizontally.randomized.script.v1"
+    ],
+    "per_recipe_limits": "20 target /60 candidates /1800s /2GiB per stored copy",
+    "window_limit_seconds": 4800,
+    "preparation_checks": 100,
+    "plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/plan.json",
+      "sha256": "a5067e1252c09ce6b88f5de04965870a3e0cdd62c2de7678df852684a5d03315"
+    },
+    "root_execution_grant": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/root-execution-grant-v1.json",
+      "sha256": "e7f7e8c8b70d0fe4324bcb23d4cb87cb55a2056d729aa6d8609fdb3de843fe15"
+    },
+    "launch_preflight": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/launch-preflight-v1.json",
+      "sha256": "15f2afb33a553b47438b2eee653049bce6485e1c124266b1584ecea7fae21c1a"
+    },
+    "launch_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/launch-record-v1.json",
+      "sha256": "51892fb9394c5404d00ff1ef6a45d2349a5a02a87682351d1ad8277dd0b892d3"
+    },
+    "supervisor_pid": 224560,
+    "supervisor_start_ticks": 123963217,
+    "session_id": 12878,
+    "storage_GiB": {
+      "own": 13,
+      "other_reserved": 54,
+      "floor": 220
+    },
+    "next": "Monitor single invocation, bound native and both readbacks, preserve failures and canonical results; no gate/integration/cleanup until actual terminal evidence. Do not restart frozen native trees.",
+    "libero_wave5_at_this_snapshot": {
+      "completed_formal_sources": 2,
+      "total_sources": 3,
+      "passed_stages": 5,
+      "total_stages": 6,
+      "main_admitted_sources": 15,
+      "raw_snapshot": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/libero-at-window2-launch-v1.json",
+        "sha256": "d91ab93365f40825b036e82ddc71bf14b2222f2d177c9ca1d628a1cdf62d87b4"
+      }
+    },
+    "goal_status": "active"
   }
 }
