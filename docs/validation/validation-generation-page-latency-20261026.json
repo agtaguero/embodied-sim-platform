@@ -1,0 +1,163 @@
+{
+  "schema_version": "generation-page-latency-validation.v1",
+  "date": "2026-10-26",
+  "base_commit": "fb019e034bf9bdf3cfd936d228f466a615a8da4e",
+  "status": "validated_before_integration",
+  "causes": [
+    "Slow full catalog blocked fast job/dataset responses through Promise.allSettled.",
+    "Four-second polling repeatedly verified all source/asset bytes, including dataset-only view.",
+    "Overview interval could supersede every slow response before initial rendering."
+  ],
+  "changes": [
+    "Independent serialized requests and merged trailing explicit refresh with cancellation.",
+    "Generation/dataset pages mount independently of overview; dataset-only view requests no catalog/jobs.",
+    "Opt-in process-local presentation snapshot, single in-flight scan, 60-second TTL from completion, dated previous results and explicit refresh.",
+    "Only public UI fields sent; default GET stays strict.",
+    "Plan and submit freshly validate only the selected recipe; snapshot never authorizes execution."
+  ],
+  "before_http": [
+    {
+      "route": "overview",
+      "seconds": 0.07839285489171743,
+      "bytes": 1079016,
+      "status": 200,
+      "items": 0
+    },
+    {
+      "route": "generations",
+      "seconds": 0.07733982102945447,
+      "bytes": 3270,
+      "status": 200,
+      "items": 6
+    },
+    {
+      "route": "datasets",
+      "seconds": 0.07723293802700937,
+      "bytes": 10696,
+      "status": 200,
+      "items": 6
+    },
+    {
+      "route": "generation-recipes",
+      "seconds": 54.82913013594225,
+      "bytes": 1232535,
+      "status": 200,
+      "items": 265
+    }
+  ],
+  "after_http": {
+    "first_cold_display": {
+      "route": "generation-recipes?background=true",
+      "seconds": 0.00866211298853159,
+      "bytes": 153,
+      "status": 200,
+      "state": "loading",
+      "checked_at": null,
+      "error": null,
+      "refreshing": true
+    },
+    "ready_responses": [
+      {
+        "route": "generation-recipes?background=true",
+        "seconds": 0.009923101868480444,
+        "bytes": 206680,
+        "status": 200,
+        "state": "ready",
+        "checked_at": "2026-10-26T06:52:24.088049+00:00",
+        "error": null,
+        "refreshing": false
+      },
+      {
+        "route": "generation-recipes?background=true",
+        "seconds": 0.010083531960844994,
+        "bytes": 206680,
+        "status": 200,
+        "state": "ready",
+        "checked_at": "2026-10-26T06:52:24.088049+00:00",
+        "error": null,
+        "refreshing": false
+      },
+      {
+        "route": "generation-recipes?background=true",
+        "seconds": 0.009825299959629774,
+        "bytes": 206680,
+        "status": 200,
+        "state": "ready",
+        "checked_at": "2026-10-26T06:52:24.088049+00:00",
+        "error": null,
+        "refreshing": false
+      },
+      {
+        "route": "generation-recipes?background=true",
+        "seconds": 0.008702442049980164,
+        "bytes": 206680,
+        "status": 200,
+        "state": "ready",
+        "checked_at": "2026-10-26T06:52:24.088049+00:00",
+        "error": null,
+        "refreshing": false
+      }
+    ],
+    "first_full_readiness_seconds": 69.09621569793671,
+    "recipe_identities_equal": 265,
+    "available_equal": 96,
+    "coverage_equal": true
+  },
+  "checks": {
+    "targeted_backend": "98 passed in 9.04s",
+    "full_backend": "1362 passed, no skips, 2 existing warnings, 84.95s",
+    "frontend": "20 behavior tests passed; independently repeated; TypeScript/Vite build passed",
+    "browser": [
+      "Real isolated 8081 page retained recipes and job section during background refresh.",
+      "Selected PickCube plan READY in 574ms click-to-observation; no execution submitted.",
+      "Dataset-only page rendered independently."
+    ],
+    "providers_unchanged": 18
+  },
+  "limitations": [
+    "First complete readiness scan remains expensive; fast cold response reports loading.",
+    "Display hints may be stale; plan and submit verify current identities and gates.",
+    "Closed snapshots reject late results, while an in-flight loader finishes naturally.",
+    "Whole generation-tree worker digest changes: recreate old plans. Provider code, physics, models, formats and admission evidence unchanged.",
+    "Sandbox TestClient full-test attempt hung and was terminated; only completed host run is acceptance evidence.",
+    "No new native simulator acceptance was run for this UI/control change."
+  ],
+  "proofs": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/before-http-timing.json",
+      "sha256": "402cebcc6ae49468976833c8dc03ae46406a5047962e4199ec4d65e7cec97fc1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/after-http-timing.json",
+      "sha256": "e72c20a715e8e691156a968b06a57b05e53ba8a11d0081986511a746a3c0457f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/after-ready-snapshot.json",
+      "sha256": "58387ae28361aa8ae3688777db6bd76c55f9a3722da86698bc30a9176b7ec386"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/full-pytest-host.log",
+      "sha256": "05cd8cc13fa15e3056a180fd57d3f31f03732908bb596b254fa92823047a3a20"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/frontend-tests.log",
+      "sha256": "47103d9b634b05ba590b1f23ebb56aeecc1a0093f1468e4336725ace2a39fa3a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/frontend-build.log",
+      "sha256": "9817df26aba1ce029b028d4117f761b786efbcfb3f82ea66e7126ad171149a63"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/independent-backend-review-v1.json",
+      "sha256": "4de05a84ff0e88fc4d1a57b5cd95c35aa9fa02a73759822a6b39ee2f0f278251"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/catalog-performance-20261026/polling-peer-review-v2.json",
+      "sha256": "1265baa5088f341796ccb304f6ebf2a8d9b58b0d573dbc9762af1ed390037983"
+    }
+  ],
+  "version_control": {
+    "push": false,
+    "integration": "pending"
+  }
+}

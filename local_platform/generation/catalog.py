@@ -126,6 +126,17 @@ def _libero_identity_for_request(cache, source_path, runtime_binding):
     return deepcopy(identity)
 
 
+def resolve_recipe(config, recipe_id):
+    """Strict selected-recipe read for plan creation and submission only."""
+    try:
+        value = get_catalog(config, refresh=True, recipe_ids=[recipe_id])
+    except ValueError as exc:
+        if str(exc) == "Unknown generation recipe: " + recipe_id:
+            return None
+        raise
+    return next((item for item in value["items"] if item["id"] == recipe_id), None)
+
+
 def get_catalog(config=None, refresh=False, *, recipe_ids=None):
     """Read all capabilities by default, or freshly validate a selected subset.
 

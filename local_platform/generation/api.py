@@ -16,8 +16,8 @@ from .lifecycle import DatasetDeleteRequest, DatasetPinRequest, RetentionRequest
 
 def mount_generation_api(app, service):
     @app.get("/api/generation-recipes")
-    def recipes():
-        return service.catalog()
+    def recipes(background: bool = False, refresh: bool = False):
+        return service.catalog_snapshot(refresh=refresh) if background else service.catalog()
 
     @app.post("/api/generation-plans", status_code=201)
     def create_plan(spec: GenerationRequest, idempotency_key: str | None = Header(default=None)):

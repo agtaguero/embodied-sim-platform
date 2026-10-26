@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Box, BrainCircuit, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Cpu, Database, FlaskConical, Gauge, HardDrive, Layers3, LayoutDashboard, LoaderCircle, Menu, Play, Plus, RefreshCw, Save, Search, Settings2, ShieldCheck, Square, Terminal, Trash2, Video, Workflow, X, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { api } from './api'
+import { usePolledResource } from './usePolledResource'
 import RunMedia from './RunMedia'
 import Pagination from './Pagination'
 import ModelCenter from './ModelCenter'
@@ -33,9 +34,7 @@ function Metric({icon: Icon, label, value, suffix, note, color}: {icon: LucideIc
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview')
-  const [overview, setOverview] = useState<Overview | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [connectionError, setConnectionError] = useState('')
+  const {data: overview, setData: setOverview, loading, error: connectionError, refresh} = usePolledResource<Overview>('/overview', {intervalMs: 5000})
   const [notice, setNotice] = useState<{message: string; error?: boolean} | null>(null)
   const [selectedBenchmark, setSelectedBenchmark] = useState('')
   const [selectedRun, setSelectedRun] = useState<Run | null>(null)
@@ -46,7 +45,6 @@ export default function App() {
   const [runsRefreshToken, setRunsRefreshToken] = useState(0)
   const [deleteCandidate, setDeleteCandidate] = useState<Run | null>(null)
   const deletedRunIds = useRef(new Set<string>())
-  const overviewRequest = useRef(0)
   const [refreshing, setRefreshing] = useState(false)
   const [modelsRefreshToken, setModelsRefreshToken] = useState(0)
   const [batchesRefreshToken, setBatchesRefreshToken] = useState(0)
@@ -55,13 +53,6 @@ export default function App() {
   const runs = overview?.runs || []
   const system = overview?.system || {}
   const showNotice = useCallback((message: string, error = false) => setNotice({message, error}), [])
-  const refresh = useCallback(async () => {
-    const request = ++overviewRequest.current
-    try { const data = await api<Overview>('/overview'); if (request === overviewRequest.current) { setOverview(data); setConnectionError('') } }
-    catch (error) { if (request === overviewRequest.current) setConnectionError(error instanceof Error ? error.message : '无法连接本地服务') }
-    finally { if (request === overviewRequest.current) setLoading(false) }
-  }, [])
-  useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 5000); return () => window.clearInterval(timer) }, [refresh])
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(null), 6500); return () => window.clearTimeout(timer) }, [notice])
   useEffect(() => { if (benchmarks.length && !benchmarks.some(b => b.id === selectedBenchmark)) setSelectedBenchmark((benchmarks.find(b => b.backends.some(x => x.available) && b.tasks.some(task => task.available !== false)) || benchmarks[0]).id) }, [benchmarks, selectedBenchmark])
   const selectedId = selectedRun?.id
@@ -127,7 +118,7 @@ export default function App() {
         {connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
         {tab !== 'generations' && tab !== 'datasets' && <div className="notice-banner"><ShieldCheck size={17}/><span><strong>两类运行证据</strong><span className="banner-separator">·</span>环境检查验证引擎链路；模型评测使用固定检查点与案例协议。</span><span className="banner-tag">TRACEABLE RUNS</span></div>}
 
-        {loading ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取本机环境</strong><span>加载 Benchmark 与运行记录…</span></div> : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实 Benchmark、环境能力与运行记录。"/> : <>
+        {(tab === 'generations' || tab === 'datasets') ? <GenerationCenter view={tab} refreshToken={modelsRefreshToken} showNotice={showNotice}/> : loading ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取本机环境</strong><span>加载 Benchmark 与运行记录…</span></div> : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实 Benchmark、环境能力与运行记录。"/> : <>
           {(tab === 'overview' || tab === 'system') && <div className="metrics-grid">
             <Metric icon={Layers3} label="可运行 Benchmark" value={available} suffix={`/ ${benchmarks.length}`} note="已通过本机依赖检测" color="purple"/>
             <Metric icon={Activity} label="正在执行" value={active} suffix="个运行" note={active ? '运行日志持续更新中' : '执行队列空闲，等待新实验'} color="blue"/>
@@ -145,8 +136,6 @@ export default function App() {
           {tab === 'runs' && <RunHistory benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun} onDelete={setDeleteCandidate} refreshToken={runsRefreshToken}/>}
 
           {tab === 'models' && <ModelCenter onSelectRun={run => { navigate('runs'); selectRun(run) }} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/>}
-
-          {(tab === 'generations' || tab === 'datasets') && <GenerationCenter view={tab} refreshToken={modelsRefreshToken} showNotice={showNotice}/>}
 
           {tab === 'capture' && <CaptureCenter/>}
 

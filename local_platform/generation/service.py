@@ -23,6 +23,7 @@ from .dataset import (MAX_BYTES, atomic_json, canonical, digest, export_dataset,
 from .models import GenerationRequest
 from .exports import DatasetExportMixin
 from .lifecycle import DatasetLifecycleMixin
+from .catalog_snapshot import CatalogSnapshot
 from .worker import ROOT, code_identity
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
@@ -74,8 +75,10 @@ def _portable_source_reasons(recipe, metadata, arrays):
 
 
 class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
-    def __init__(self, manager, recipe_catalog):
+    def __init__(self, manager, recipe_catalog, *, recipe_resolver=None):
         self.manager, self.recipe_catalog = manager, recipe_catalog
+        self.recipe_resolver = recipe_resolver
+        self._catalog_snapshot = CatalogSnapshot(self.catalog)
         self.root = Path(manager.directory) / "generation"
         self.datasets = Path(manager.directory) / "datasets"
         for folder in (self.root / "plans", self.root / "jobs", self.root / "keys", self.datasets):
@@ -90,6 +93,16 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
     def catalog(self):
         value = self.recipe_catalog()
         return {"items": value} if isinstance(value, list) else value
+
+    def catalog_snapshot(self, *, refresh=False):
+        return self._catalog_snapshot.read(refresh=refresh)
+
+    def _current_recipe(self, recipe_id):
+        # Plans/submissions always resolve freshly; presentation snapshots must
+        # never authorize execution. Custom catalogs retain the original path.
+        if self.recipe_resolver is not None:
+            return self.recipe_resolver(recipe_id)
+        return next((item for item in self.catalog()["items"] if item["id"] == recipe_id), None)
 
     def start(self):
         with self.lock:
@@ -117,6 +130,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             self.thread.start()
 
     def close(self):
+        self._catalog_snapshot.close()
         self.stop.set()
         self.queue.put(None)
         with self.lock:
@@ -185,7 +199,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             previous = self._idempotent("plan", key, request)
             if previous and previous.get("id"):
                 return self.plan(previous["id"])
-            recipe = next((v for v in self.catalog()["items"] if v["id"] == request["recipe_id"]), None)
+            recipe = self._current_recipe(request["recipe_id"])
             if recipe is None:
                 raise HTTPException(404, "生成配方不存在")
             recipe = json.loads(canonical(recipe))
@@ -277,7 +291,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             raise HTTPException(409, "生成计划摘要无效")
         if plan["status"] != "READY":
             raise HTTPException(409, "生成计划被阻止：" + "；".join(plan["reasons"]))
-        current = next((v for v in self.catalog()["items"] if v["id"] == plan["recipe"]["id"]), None)
+        current = self._current_recipe(plan["recipe"]["id"])
         if not current or not current.get("available"):
             raise HTTPException(409, "生成配方当前不可执行")
         for key in ("identity_sha256", "execution", "provider", "release", "task_id", "method", "robot_id", "control_mode",

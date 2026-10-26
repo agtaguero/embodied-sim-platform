@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, Database, Download, FlaskConical, LoaderCircle, Pause, Play, RefreshCw, Square, Upload, XCircle } from 'lucide-react'
 import { api } from './api'
+import { usePolledResource } from './usePolledResource'
 import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
 
 type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'}
 type Coverage = {benchmark_id: string; total_tasks: number; implemented_script_tasks: number; validated_script_tasks: number; validated_augmentation_tasks: number; implemented_source_replay_tasks: number; validated_source_replay_tasks: number; remaining_reason: string}
+type CatalogStatus = {state: 'loading'|'ready'|'error'; checked_at: string | null; error: string | null; refreshing: boolean}
+type Catalog = {items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogStatus}
+const catalogPending = (value: Catalog) => value.catalog_status.state === 'loading' || value.catalog_status.refreshing
 type GenerationRequest = {recipe_id: string; target_episodes: number; max_candidates: number; max_wall_seconds: number; max_steps: number; seed: number; max_bytes: number; split: 'TRAIN'|'DEV'; source_dataset_id?: string}
 type Plan = {id: string; status: 'READY'|'BLOCKED'; reasons: string[]; request: GenerationRequest; recipe: Recipe; sha256: string}
 type Job = {id: string; plan_id: string; recipe_id: string; status: string; created_at: string; requested_episodes: number; accepted_episodes: number; rejected_candidates: number; attempted_candidates: number; dataset_id?: string; error?: string; stopped_reason?: string}
@@ -19,45 +23,37 @@ const date = (value: string) => new Date(value).toLocaleString('zh-CN', {month: 
 const bytes = (value: number) => `${((value || 0) / 1024 ** 2).toFixed(1)} MiB`
 
 export default function GenerationCenter({view, refreshToken, showNotice}: {view: 'generations'|'datasets'; refreshToken: number; showNotice: (text: string, error?: boolean) => void}) {
-  const [recipes, setRecipes] = useState<Recipe[]>([])
-  const [coverage, setCoverage] = useState<Coverage[]>([])
-  const [jobs, setJobs] = useState<Job[]>([])
-  const [datasets, setDatasets] = useState<Dataset[]>([])
   const [selected, setSelected] = useState<Job | null>(null)
   const [datasetId, setDatasetId] = useState('')
   const [logs, setLogs] = useState<{time: string; level: string; message: string}[]>([])
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [logError, setLogError] = useState('')
   const [revision, setRevision] = useState(0)
   const [importing, setImporting] = useState(false)
   const refresh = () => setRevision(value => value + 1)
-
+  const catalog = usePolledResource<Catalog>('/generation-recipes?background=true', {
+    enabled: view === 'generations', intervalMs: 2000, refreshToken, pollWhile: catalogPending,
+  })
+  const jobResource = usePolledResource<{items: Job[]}>('/generations', {
+    enabled: view === 'generations', intervalMs: 4000, refreshToken: refreshToken + revision,
+  })
+  const datasetResource = usePolledResource<{items: Dataset[]}>('/datasets', {
+    intervalMs: 4000, refreshToken: refreshToken + revision,
+  })
+  const recipes = catalog.data?.items || []
+  const coverage = catalog.data?.coverage || []
+  const jobs = jobResource.data?.items || []
+  const datasets = datasetResource.data?.items || []
+  const checkingCatalog = catalog.loading || (!catalog.error && !!(catalog.data && catalogPending(catalog.data)))
+  const catalogError = catalog.error || catalog.data?.catalog_status.error || ''
   useEffect(() => {
-    let disposed = false, timer = 0
-    const controller = new AbortController()
-    const poll = async () => {
-      const results = await Promise.allSettled([
-        api<{items: Recipe[]; coverage: Coverage[]}>('/generation-recipes', {signal: controller.signal}),
-        api<{items: Job[]}>('/generations', {signal: controller.signal}),
-        api<{items: Dataset[]}>('/datasets', {signal: controller.signal}),
-      ])
-      if (disposed) return
-      const errors: string[] = []
-      if (results[0].status === 'fulfilled') {setRecipes(results[0].value.items); setCoverage(results[0].value.coverage || [])} else errors.push(failure(results[0].reason))
-      if (results[1].status === 'fulfilled') {const incoming = results[1].value.items; setJobs(incoming); setSelected(previous => previous ? incoming.find(job => job.id === previous.id) || previous : null)} else errors.push(failure(results[1].reason))
-      if (results[2].status === 'fulfilled') setDatasets(results[2].value.items); else errors.push(failure(results[2].reason))
-      setError(errors.join('；')); setLoading(false)
-      timer = window.setTimeout(() => void poll(), 4000)
-    }
-    void poll()
-    return () => {disposed = true; controller.abort(); window.clearTimeout(timer)}
-  }, [revision, refreshToken])
+    if (jobResource.data) setSelected(previous => previous ? jobResource.data!.items.find(job => job.id === previous.id) || previous : null)
+  }, [jobResource.data])
 
   const selectedId = selected?.id
   const selectedStatus = selected?.status
   useEffect(() => {
-    setLogs([])
-    if (!selectedId) return
+    setLogs([]); setLogError('')
+    if (!selectedId || view !== 'generations') return
     let disposed = false, timer = 0, cursor = 0
     const controller = new AbortController()
     const poll = async () => {
@@ -65,13 +61,14 @@ export default function GenerationCenter({view, refreshToken, showNotice}: {view
         const result = await api<{lines: {time: string; level: string; message: string}[]; cursor: number}>(`/generations/${encodeURIComponent(selectedId)}/logs?cursor=${cursor}`, {signal: controller.signal})
         if (disposed) return
         cursor = result.cursor
+        setLogError('')
         setLogs(previous => [...previous, ...result.lines].slice(-500))
-      } catch (err) {if (!disposed) setError(failure(err))}
+      } catch (err) {if (!disposed) setLogError(failure(err))}
       if (!disposed && active(selectedStatus || '')) timer = window.setTimeout(() => void poll(), 2000)
     }
     void poll()
     return () => {disposed = true; controller.abort(); window.clearTimeout(timer)}
-  }, [selectedId, selectedStatus])
+  }, [selectedId, selectedStatus, view])
 
   const operate = async (job: Job, operation: 'cancel'|'retry') => {
     try {const result = await api<Job>(`/generations/${encodeURIComponent(job.id)}/${operation}`, {method: 'POST'}); setSelected(result); refresh(); showNotice(operation === 'cancel' ? '已请求停止生成，完整数据会保留' : '已提交候选重试')} catch (err) {showNotice(failure(err), true)}
@@ -88,32 +85,40 @@ export default function GenerationCenter({view, refreshToken, showNotice}: {view
     } catch (err) {showNotice(failure(err), true)} finally {setImporting(false)}
   }
   return <div className="generation-center">
-    {error && <div className="alert error" role="alert"><XCircle size={18}/><span>{error}</span><button className="text-button" onClick={refresh}>重试</button></div>}
-    {loading && <div className="history-loading"><LoaderCircle className="spin" size={20}/>正在读取生成能力与数据集…</div>}
+    {datasetResource.error && <ResourceError text={`数据集读取失败：${datasetResource.error}`} onRetry={() => void datasetResource.refresh()}/>}
+    {view === 'generations' && datasetResource.loading && <p role="status">正在读取源示范数据集…</p>}
     {view === 'generations' && <>
-      <GenerationForm recipes={recipes} datasets={datasets} onCreated={job => {setSelected(job); refresh()}} showNotice={showNotice}/>
+      <GenerationForm recipes={recipes} datasets={datasets} checking={checkingCatalog} catalogError={catalogError} checkedAt={catalog.data?.catalog_status.checked_at || null} refreshing={catalog.refreshing || checkingCatalog} onRefresh={() => void catalog.refresh('/generation-recipes?background=true&refresh=true')} onCreated={job => {setSelected(job); refresh()}} showNotice={showNotice}/>
       <section className="section-panel generation-section">
         <div className="section-heading"><div><h2>生成作业 <span className="count-badge">{jobs.length}</span></h2><p>目标数量、实际产出与失败候选分别记录。</p></div><button className="text-button" onClick={refresh}><RefreshCw size={14}/>刷新</button></div>
+        {jobResource.loading && <p className="generation-empty" role="status">正在读取生成作业…</p>}
+        {jobResource.error && <ResourceError text={`作业读取失败：${jobResource.error}`} onRetry={() => void jobResource.refresh()}/>}
         <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>任务／配方</th><th>状态</th><th>合格／目标</th><th>尝试／拒绝</th><th>创建时间</th><th>操作</th></tr></thead><tbody>{jobs.map(job => <tr key={job.id} className={selectedId === job.id ? 'selected' : ''}>
           <td><button className="generation-task" onClick={() => setSelected(job)}>{recipes.find(recipe => recipe.id === job.recipe_id)?.name || job.recipe_id}<small>{job.id}</small></button></td><td>{labels[job.status] || job.status}</td><td>{job.accepted_episodes || 0} / {job.requested_episodes}</td><td>{job.attempted_candidates || 0} / {job.rejected_candidates || 0}</td><td>{date(job.created_at)}</td><td><div className="generation-actions">{active(job.status) ? <button className="text-button" onClick={() => void operate(job, 'cancel')}><Square size={13}/>停止</button> : ['partial', 'failed', 'interrupted', 'cancelled'].includes(job.status) && <button className="text-button" onClick={() => void operate(job, 'retry')}>重试</button>}{job.dataset_id && <button className="text-button" onClick={() => setDatasetId(job.dataset_id!)}>查看数据</button>}</div></td>
-        </tr>)}</tbody></table>{!jobs.length && <p className="generation-empty">还没有生成作业。选择已验证配方，创建第一批数据。</p>}</div>
+        </tr>)}</tbody></table>{!jobs.length && !jobResource.loading && !jobResource.error && <p className="generation-empty">还没有生成作业。选择已验证配方，创建第一批数据。</p>}</div>
       </section>
       {selected && <section className="section-panel generation-section"><div className="section-heading"><div><h2>作业详情 · {labels[selected.status] || selected.status}</h2><p>{selected.id}</p></div><button className="text-button" onClick={() => setSelected(null)}>收起</button></div><div className="generation-body">
         <progress max={selected.requested_episodes} value={selected.accepted_episodes || 0} aria-label="合格轨迹产出进度"/>
         {selected.error && <p className="generation-error" role="alert">{selected.error}</p>}{selected.stopped_reason && <p>停止原因：{selected.stopped_reason}</p>}
+        {logError && <p className="generation-error" role="alert">{logError}</p>}
         <pre className="generation-logs" aria-label="生成日志">{logs.length ? logs.map(line => `[${line.time}] ${line.message}`).join('\n') : '等待作业日志…'}</pre>
       </div></section>}
       <section className="section-panel generation-section"><div className="section-heading"><div><h2>已有任务的合成覆盖</h2><p>只有完整轨迹验收通过的组合开放运行；可移植任务独立登记。</p></div></div><div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>Benchmark</th><th>任务数</th><th>已实现脚本</th><th>脚本已验收</th><th>扩增已验收</th><th>重放已实现／验收</th></tr></thead><tbody>{coverage.map(row => <tr key={row.benchmark_id}><td>{row.benchmark_id}</td><td>{row.total_tasks}</td><td>{row.implemented_script_tasks}</td><td>{row.validated_script_tasks}</td><td>{row.validated_augmentation_tasks}</td><td>{row.implemented_source_replay_tasks || 0} / {row.validated_source_replay_tasks || 0}</td></tr>)}</tbody></table></div></section>
     </>}
     {view === 'datasets' && <section className="section-panel generation-section"><div className="section-heading"><div><h2><Database size={18}/>数据集版本</h2><p>已发布数据独立保留；导入示范需符合平台 ZIP 数据格式。</p></div><label className="button secondary generation-upload">{importing ? <LoaderCircle size={14} className="spin"/> : <Upload size={14}/>}导入示范<input type="file" accept=".zip,application/zip" disabled={importing} onChange={event => {void importFile(event.target.files?.[0]); event.target.value = ''}}/></label></div>
-      <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>任务／版本</th><th>状态</th><th>轨迹数</th><th>划分</th><th>体积</th><th>操作</th></tr></thead><tbody>{datasets.map(dataset => <tr key={dataset.id}><td><button className="generation-task" onClick={() => setDatasetId(dataset.id)}>{dataset.task_id}<small>{dataset.id}</small></button></td><td>{labels[dataset.status] || dataset.status}<small className="generation-validation">{dataset.native_success_verified ? '原生成功已验证' : '导入示范 · 仅格式已核验'}</small></td><td>{dataset.accepted_episodes}</td><td>{dataset.split}</td><td>{bytes(dataset.size_bytes)}</td><td><a className="text-button" href={`/api/datasets/${encodeURIComponent(dataset.id)}/download`}><Download size={13}/>下载</a></td></tr>)}</tbody></table>{!datasets.length && <p className="generation-empty">生成成功或导入示范后，数据集版本会显示在这里。</p>}</div>
+      {datasetResource.loading && <p className="generation-empty" role="status">正在读取数据集…</p>}
+      <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>任务／版本</th><th>状态</th><th>轨迹数</th><th>划分</th><th>体积</th><th>操作</th></tr></thead><tbody>{datasets.map(dataset => <tr key={dataset.id}><td><button className="generation-task" onClick={() => setDatasetId(dataset.id)}>{dataset.task_id}<small>{dataset.id}</small></button></td><td>{labels[dataset.status] || dataset.status}<small className="generation-validation">{dataset.native_success_verified ? '原生成功已验证' : '导入示范 · 仅格式已核验'}</small></td><td>{dataset.accepted_episodes}</td><td>{dataset.split}</td><td>{bytes(dataset.size_bytes)}</td><td><a className="text-button" href={`/api/datasets/${encodeURIComponent(dataset.id)}/download`}><Download size={13}/>下载</a></td></tr>)}</tbody></table>{!datasets.length && !datasetResource.loading && !datasetResource.error && <p className="generation-empty">生成成功或导入示范后，数据集版本会显示在这里。</p>}</div>
       <DatasetRetention key={revision} onSelect={setDatasetId}/>
     </section>}
     {datasetId && <DatasetDetail key={datasetId} id={datasetId} onClose={() => setDatasetId('')} onDeleted={() => {setDatasetId(''); refresh(); showNotice('已删除该已发布版本，源家族账本与作业记录继续保留')}}/>}
   </div>
 }
 
-function GenerationForm({recipes, datasets, onCreated, showNotice}: {recipes: Recipe[]; datasets: Dataset[]; onCreated: (job: Job) => void; showNotice: (text: string, error?: boolean) => void}) {
+function ResourceError({text, onRetry}: {text: string; onRetry: () => void}) {
+  return <div className="alert error" role="alert"><XCircle size={18}/><span>{text}</span><button className="text-button" onClick={onRetry}>重试</button></div>
+}
+
+function GenerationForm({recipes, datasets, checking, catalogError, checkedAt, refreshing, onRefresh, onCreated, showNotice}: {recipes: Recipe[]; datasets: Dataset[]; checking: boolean; catalogError: string; checkedAt: string | null; refreshing: boolean; onRefresh: () => void; onCreated: (job: Job) => void; showNotice: (text: string, error?: boolean) => void}) {
   const [benchmark, setBenchmark] = useState('maniskill')
   const [method, setMethod] = useState('SCRIPT_PLANNER')
   const [recipeId, setRecipeId] = useState('')
@@ -148,11 +153,13 @@ function GenerationForm({recipes, datasets, onCreated, showNotice}: {recipes: Re
     setBusy(true)
     try {const job = await api<Job>('/generations', {method: 'POST', headers: {'Idempotency-Key': plan.id}, body: JSON.stringify({plan_id: plan.id})}); onCreated(job); setPlan(null); showNotice('生成作业已提交')} catch (err) {showNotice(failure(err), true)} finally {setBusy(false)}
   }
-  return <section className="section-panel"><div className="section-heading"><div><h2><FlaskConical size={18}/>创建数据合成</h2><p>选择生成方法和已验证后端，再设置目标与预算。</p></div></div><div className="generation-body">
+  return <section className="section-panel"><div className="section-heading"><div><h2><FlaskConical size={18}/>创建数据合成</h2><p>选择生成方法和已验证后端，再设置目标与预算。</p></div><button className="text-button" disabled={refreshing} onClick={onRefresh}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>刷新配方</button></div><div className="generation-body">
+    <p role="status">{checking ? checkedAt ? '正在重新检查配方，当前展示上次结果。' : '正在检查本机配方，作业和数据集可先查看。' : checkedAt ? `配方检查时间：${date(checkedAt)}。` : '配方尚未完成检查。'}{checkedAt && checking && ` 上次检查：${date(checkedAt)}。`} 冻结计划和执行前会再次核验。</p>
+    {catalogError && <ResourceError text={`配方检查失败：${catalogError}`} onRetry={onRefresh}/>}
     <div className="generation-form-grid">
       <label>任务目录<select value={benchmark} disabled={busy} onChange={event => setBenchmark(event.target.value)}>{['maniskill', 'robotwin', 'portable', 'robocasa', 'libero', 'simpler'].map(name => <option key={name} value={name}>{name === 'portable' ? '同任务多引擎' : name}</option>)}</select></label>
       <label>生成方法<select value={method} disabled={busy} onChange={event => setMethod(event.target.value)}><option value="SCRIPT_PLANNER">脚本／运动规划</option><option value="DEMO_AUGMENT">示范扩增</option><option value="SOURCE_REPLAY">示范重放</option></select></label>
-      <label className="generation-wide">任务与后端配方<select value={recipeId} disabled={busy || !choices.length} onChange={event => setRecipeId(event.target.value)}>{!choices.length && <option value="">该目录尚无此方法的生成配方</option>}{choices.map(item => <option key={item.id} value={item.id}>{item.name} · {item.backend_id}{!item.available ? '（待就绪）' : ''}</option>)}</select></label>
+      <label className="generation-wide">任务与后端配方<select value={recipeId} disabled={busy || !choices.length} onChange={event => setRecipeId(event.target.value)}>{!choices.length && <option value="">{checking ? '正在检查配方…' : catalogError ? '配方检查暂不可用' : '该目录尚无此方法的生成配方'}</option>}{choices.map(item => <option key={item.id} value={item.id}>{item.name} · {item.backend_id}{!item.available ? '（待就绪）' : ''}</option>)}</select></label>
       {requiresSource && <label className="generation-wide">源示范数据集<select value={source} disabled={busy} onChange={event => setSource(event.target.value)}><option value="">选择同任务的合格源示范…</option>{sources.map(dataset => <option key={dataset.id} value={dataset.id}>{dataset.id} · {dataset.accepted_episodes} 条 · {dataset.split}</option>)}</select></label>}
       {method === 'SOURCE_REPLAY' && <p className="generation-wide">{recipe?.source_kind === 'dataset' ? '所选数据集' : '官方源'}包含 {sourceCount} 条示范。种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。</p>}
       <label>目标合格轨迹<input type="number" min={1} max={1000} value={target} disabled={busy} onChange={event => setTarget(Number(event.target.value))}/></label>
@@ -164,7 +171,7 @@ function GenerationForm({recipes, datasets, onCreated, showNotice}: {recipes: Re
       <label>数据划分<select value={split} disabled={busy || requiresSource} onChange={event => setSplit(event.target.value as 'TRAIN'|'DEV')}><option value="TRAIN">TRAIN · 训练</option><option value="DEV">DEV · 开发验证</option></select><small>{requiresSource ? '派生数据继承源示范的划分。' : '同源派生数据保持同一划分。'}</small></label>
     </div>
     {recipe && <div className={`generation-recipe-note ${recipe.available ? '' : 'unavailable'}`}><strong>{recipe.available ? '此组合已通过生成验收' : '此组合暂不可提交'}</strong><p>{recipe.available ? recipe.description : recipe.reason}</p><small>{recipe.robot_id} · {recipe.control_mode} · {recipe.sampling_preset}</small></div>}
-    {!choices.length && <p className="generation-empty">该任务目录的生成方法尚未接入。已有任务评测能力与数据合成能力分别验收。</p>}
+    {!choices.length && !checking && !catalogError && <p className="generation-empty">该任务目录的生成方法尚未接入。已有任务评测能力与数据合成能力分别验收。</p>}
     <div className="generation-actions"><button className="button secondary" disabled={!valid || busy} onClick={() => void check()}>{busy ? <LoaderCircle size={15} className="spin"/> : <CheckCircle2 size={15}/>}检查并冻结计划</button>{plan && <><span className="generation-plan-status">{plan.status === 'READY' ? '计划就绪，执行版本已固定' : plan.reasons.join('；')}</span><button className="button primary" disabled={plan.status !== 'READY' || busy} onClick={() => void start()}><Play size={14}/>开始生成</button></>}</div>
   </div></section>
 }
@@ -179,14 +186,14 @@ function DatasetDetail({id, onClose, onDeleted}: {id: string; onClose: () => voi
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
-    void api<Dataset>(`/datasets/${encodeURIComponent(id)}`, {signal: controller.signal}).then(value => {setDataset(value); const first = value.episodes?.[0]; setEpisodeId(first?.id || first?.episode_id || first?.candidate_id || '')}).catch(err => {if (!controller.signal.aborted) setError(failure(err))})
+    void api<Dataset>(`/datasets/${encodeURIComponent(id)}`, {signal: controller.signal}).then(value => {if (controller.signal.aborted) return; setDataset(value); const first = value.episodes?.[0]; setEpisodeId(first?.id || first?.episode_id || first?.candidate_id || '')}).catch(err => {if (!controller.signal.aborted) setError(failure(err))})
     return () => controller.abort()
   }, [id])
   useEffect(() => {
     setPlaying(false); setFrame(0); setDetail(null); setError('')
     if (!episodeId) return
     const controller = new AbortController()
-    void api<EpisodeDetail>(`/datasets/${encodeURIComponent(id)}/episodes/${encodeURIComponent(episodeId)}`, {signal: controller.signal}).then(value => {setDetail(value); setField(value.image_keys?.[0] || '')}).catch(err => {if (!controller.signal.aborted) setError(failure(err))})
+    void api<EpisodeDetail>(`/datasets/${encodeURIComponent(id)}/episodes/${encodeURIComponent(episodeId)}`, {signal: controller.signal}).then(value => {if (controller.signal.aborted) return; setDetail(value); setField(value.image_keys?.[0] || '')}).catch(err => {if (!controller.signal.aborted) setError(failure(err))})
     return () => controller.abort()
   }, [id, episodeId])
   useEffect(() => {

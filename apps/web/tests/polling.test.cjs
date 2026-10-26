@@ -1,0 +1,349 @@
+// Run: node --test apps/web/tests/polling.test.cjs
+// Actual TSX/hooks run in memory with deterministic React hooks, API promises and
+// timers. This exercises lifecycle and rendered element trees, not a browser DOM.
+const assert = require('node:assert/strict')
+const {test} = require('node:test')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const ts = require('../node_modules/typescript')
+const source = path.resolve(__dirname, '../src')
+const tick = () => new Promise(resolve => setImmediate(resolve))
+
+function harness(entry, initialProps = {}, hookOptions) {
+  const slots = [], modules = new Map(), requests = [], timers = new Map()
+  let cursor = 0, dirty = true, mounted = true, props = initialProps, tree, now = 0, timerId = 0
+  let effects = []
+  const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => Object.is(v, b[i]))
+  const React = {
+    useState(initial) {
+      const index = cursor++
+      if (!slots[index]) slots[index] = {value: typeof initial === 'function' ? initial() : initial}
+      const set = value => {
+        if (!mounted) return
+        const next = typeof value === 'function' ? value(slots[index].value) : value
+        if (!Object.is(next, slots[index].value)) { slots[index].value = next; dirty = true }
+      }
+      return [slots[index].value, set]
+    },
+    useRef(value) {
+      const index = cursor++
+      if (!slots[index]) slots[index] = {value: {current: value}}
+      return slots[index].value
+    },
+    useMemo(fn, deps) {
+      const index = cursor++
+      if (!slots[index] || !same(slots[index].deps, deps)) slots[index] = {value: fn(), deps}
+      return slots[index].value
+    },
+    useCallback(fn, deps) { return React.useMemo(() => fn, deps) },
+    useEffect(fn, deps) {
+      const index = cursor++
+      if (!slots[index] || !same(slots[index].deps, deps)) {
+        const previous = slots[index]
+        slots[index] = {deps, cleanup: previous?.cleanup}
+        effects.push(() => { previous?.cleanup?.(); slots[index].cleanup = fn() })
+      }
+    },
+  }
+  const api = (url, init = {}) => new Promise((resolve, reject) => requests.push({url, init, resolve, reject}))
+  const window = {
+    setTimeout(fn, ms) { const id = ++timerId; timers.set(id, {fn, at: now + ms}); return id },
+    clearTimeout(id) { timers.delete(id) },
+    setInterval() { throw new Error('Unexpected interval in tested lifecycle') },
+    clearInterval() {},
+  }
+  const stub = name => ({default: {[name]: () => null}[name]})
+  function load(name) {
+    if (modules.has(name)) return modules.get(name)
+    const module = {exports: {}}
+    modules.set(name, module.exports)
+    const context = {
+      module, exports: module.exports, AbortController, console, window,
+      require(dependency) {
+        if (dependency === 'react') return React
+        if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
+        if (dependency === './api') return {api}
+        if (dependency === './usePolledResource') return load('usePolledResource.ts')
+        if (dependency === 'lucide-react') return new Proxy({}, {get: (_, key) => stub(String(key)).default})
+        return stub(dependency.replace('./', ''))
+      },
+    }
+    const code = ts.transpileModule(fs.readFileSync(path.join(source, name), 'utf8'), {
+      compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022},
+    }).outputText
+    vm.runInNewContext(code, context, {filename: name})
+    modules.set(name, module.exports)
+    return module.exports
+  }
+  const module = load(entry)
+  const render = () => {
+    let count = 0
+    while (dirty && mounted) {
+      assert.ok(++count < 30, 'render loop must settle')
+      dirty = false; cursor = 0; effects = []
+      tree = hookOptions ? module.usePolledResource(props.path || '/resource', {...hookOptions, ...props.options}) : module.default(props)
+      effects.forEach(effect => effect())
+    }
+    return tree
+  }
+  const flush = async () => { await tick(); return render() }
+  render()
+  return {
+    requests, timers, get tree() { return render() }, flush,
+    update(next) { props = {...props, ...next}; dirty = true; return render() },
+    async advance(ms) {
+      const target = now + ms
+      while (true) {
+        const next = [...timers].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0]
+        if (!next) break
+        timers.delete(next[0]); now = next[1].at; next[1].fn(); await flush()
+      }
+      now = target; return flush()
+    },
+    unmount() { mounted = false; slots.forEach(slot => slot?.cleanup?.()) },
+  }
+}
+function nodes(tree) {
+  if (tree == null || typeof tree === 'boolean') return []
+  if (Array.isArray(tree)) return tree.flatMap(nodes)
+  if (typeof tree !== 'object') return [tree]
+  return [tree, ...nodes(tree.props?.children)]
+}
+const text = tree => nodes(tree).filter(value => typeof value === 'string' || typeof value === 'number').join(' ')
+const form = h => nodes(h.tree).find(node => node?.type?.name === 'GenerationForm')
+const find = (h, url) => h.requests.filter(request => request.url === url)
+const catalogUrl = '/generation-recipes?background=true'
+const ready = (items = []) => ({items, coverage: [], catalog_status: {state: 'ready', checked_at: '2026-10-26T00:00:00Z', error: null, refreshing: false}})
+const loading = () => ({...ready(), catalog_status: {state: 'loading', checked_at: null, error: null, refreshing: true}})
+const generation = () => harness('GenerationCenter.tsx', {view: 'generations', refreshToken: 0, showNotice() {}})
+
+test('slow catalog does not hold jobs/datasets or pretend that pending lists are empty', async () => {
+  const h = generation()
+  assert.match(text(h.tree), /正在读取生成作业/)
+  assert.doesNotMatch(text(h.tree), /还没有生成作业/)
+  find(h, '/generations')[0].resolve({items: [{id: 'job-now', recipe_id: 'recipe', status: 'running', created_at: '2026-10-26', requested_episodes: 20}]})
+  find(h, '/datasets')[0].resolve({items: [{id: 'source-now'}]})
+  await h.flush()
+  assert.match(text(h.tree), /job-now/)
+  assert.equal(form(h).props.datasets[0].id, 'source-now')
+  assert.equal(form(h).props.checking, true)
+  assert.equal(find(h, catalogUrl).length, 1)
+  h.unmount()
+})
+
+test('datasets view requests and polls only datasets', async () => {
+  const h = harness('GenerationCenter.tsx', {view: 'datasets', refreshToken: 0, showNotice() {}})
+  assert.deepEqual(h.requests.map(r => r.url), ['/datasets'])
+  assert.doesNotMatch(text(h.tree), /生成成功或导入示范后/)
+  h.requests[0].resolve({items: [{id: 'dataset-now', task_id: 'task', status: 'READY', accepted_episodes: 1, split: 'TRAIN'}]})
+  await h.flush(); assert.match(text(h.tree), /dataset-now/)
+  await h.advance(12000)
+  assert.deepEqual(h.requests.map(r => r.url), ['/datasets', '/datasets'])
+  h.unmount()
+})
+
+test('catalog loading polls until ready, then stops while jobs continue', async () => {
+  const h = generation()
+  find(h, catalogUrl)[0].resolve(loading())
+  find(h, '/generations')[0].resolve({items: []})
+  find(h, '/datasets')[0].resolve({items: []})
+  await h.flush(); await h.advance(2000)
+  assert.equal(find(h, catalogUrl).length, 2)
+  find(h, catalogUrl)[1].resolve(ready([{id: 'checked'}])); await h.flush()
+  assert.equal(form(h).props.checking, false)
+  assert.equal(form(h).props.checkedAt, '2026-10-26T00:00:00Z')
+  await h.advance(20000)
+  assert.equal(find(h, catalogUrl).length, 2)
+  assert.equal(find(h, '/generations').length, 2)
+  h.unmount()
+})
+
+test('explicit catalog refresh uses refresh=true once, keeps snapshot, then reads ordinary snapshots', async () => {
+  const h = generation()
+  find(h, catalogUrl)[0].resolve(ready([{id: 'previous'}])); await h.flush()
+  form(h).props.onRefresh(); await h.flush()
+  assert.equal(find(h, `${catalogUrl}&refresh=true`).length, 1)
+  find(h, `${catalogUrl}&refresh=true`)[0].resolve({...ready([{id: 'previous'}]), catalog_status: {...ready().catalog_status, refreshing: true}})
+  await h.flush()
+  assert.equal(form(h).props.recipes[0].id, 'previous')
+  assert.equal(form(h).props.checking, true)
+  await h.advance(2000)
+  assert.equal(find(h, `${catalogUrl}&refresh=true`).length, 1)
+  assert.equal(find(h, catalogUrl).length, 2)
+  find(h, catalogUrl)[1].resolve(ready([{id: 'new'}])); await h.flush()
+  assert.equal(form(h).props.recipes[0].id, 'new')
+  h.unmount()
+})
+
+test('backend catalog errors retain snapshot, stop polling and allow retry', async () => {
+  const h = generation()
+  find(h, catalogUrl)[0].resolve({...ready([{id: 'previous'}]), catalog_status: {...ready().catalog_status, state: 'error', error: 'asset unavailable'}})
+  await h.flush()
+  assert.equal(form(h).props.catalogError, 'asset unavailable')
+  assert.equal(form(h).props.recipes[0].id, 'previous')
+  assert.equal(form(h).props.refreshing, false)
+  await h.advance(10000); assert.equal(find(h, catalogUrl).length, 1)
+  form(h).props.onRefresh(); assert.equal(find(h, `${catalogUrl}&refresh=true`).length, 1)
+  h.unmount()
+})
+
+test('transport error during catalog check stops spinner and enables explicit retry', async () => {
+  const h = generation()
+  find(h, catalogUrl)[0].resolve(loading()); await h.flush(); await h.advance(2000)
+  find(h, catalogUrl)[1].reject(new Error('network lost')); await h.flush()
+  assert.ok(form(h).props.catalogError)
+  assert.equal(form(h).props.refreshing, false)
+  await h.advance(10000); assert.equal(find(h, catalogUrl).length, 2)
+  h.unmount()
+})
+
+test('switch to datasets aborts catalog/jobs and ignores late responses; switching back starts a snapshot read', async () => {
+  const h = generation(), catalogRequest = find(h, catalogUrl)[0], jobs = find(h, '/generations')[0]
+  h.update({view: 'datasets'})
+  assert.equal(catalogRequest.init.signal.aborted, true); assert.equal(jobs.init.signal.aborted, true)
+  catalogRequest.resolve(ready([{id: 'stale'}])); jobs.resolve({items: [{id: 'stale-job'}]})
+  await h.flush(); await h.advance(10000)
+  assert.equal(find(h, catalogUrl).length, 1)
+  h.update({view: 'generations'}); assert.equal(find(h, catalogUrl).length, 2)
+  assert.equal(form(h).props.recipes.length, 0)
+  assert.doesNotMatch(text(h.tree), /stale-job/)
+  h.unmount()
+})
+
+test('job refresh and mutations do not rescan the catalog', async () => {
+  const h = generation()
+  find(h, catalogUrl)[0].resolve(ready()); await h.flush()
+  form(h).props.onCreated({id: 'new-job', status: 'queued'}); await h.flush()
+  assert.equal(find(h, catalogUrl).length, 1)
+  assert.equal(find(h, '/generations').length, 2)
+  h.unmount()
+})
+
+test('slow overview is serial and commits before scheduling its next poll', async () => {
+  const h = harness('usePolledResource.ts', {}, {intervalMs: 5000})
+  await h.advance(20000)
+  assert.equal(h.requests.length, 1)
+  h.requests[0].resolve({revision: 1}); await h.flush()
+  assert.equal(h.tree.data.revision, 1); assert.equal(h.tree.loading, false)
+  await h.advance(4999); assert.equal(h.requests.length, 1)
+  await h.advance(1); assert.equal(h.requests.length, 2)
+  h.unmount()
+})
+
+test('manual refresh during a pending request queues once, rejects stale state and awaits the new result', async () => {
+  const h = harness('usePolledResource.ts', {}, {intervalMs: 5000})
+  let finished = false
+  const refresh = h.tree.refresh().then(() => {finished = true})
+  const another = h.tree.refresh()
+  assert.equal(h.requests.length, 1)
+  h.requests[0].resolve({deletedRow: true}); await h.flush()
+  assert.equal(h.requests.length, 2)
+  assert.equal(h.tree.data, null); assert.equal(finished, false)
+  h.requests[1].resolve({deletedRow: false}); await refresh; await another; await h.flush()
+  assert.equal(finished, true); assert.equal(h.tree.data.deletedRow, false)
+  h.unmount()
+})
+
+test('queued explicit query is not lost when ordinary refresh follows it', async () => {
+  const h = harness('usePolledResource.ts', {path: catalogUrl}, {intervalMs: 2000})
+  const forced = h.tree.refresh(`${catalogUrl}&refresh=true`)
+  const ordinary = h.tree.refresh()
+  h.requests[0].resolve(loading()); await h.flush()
+  assert.deepEqual(h.requests.map(r => r.url), [catalogUrl, `${catalogUrl}&refresh=true`])
+  h.requests[1].resolve(ready()); await forced; await ordinary
+  h.unmount()
+})
+
+test('unmount aborts and stale success does not schedule another request', async () => {
+  const h = harness('usePolledResource.ts', {}, {intervalMs: 5000})
+  h.unmount(); assert.equal(h.requests[0].init.signal.aborted, true)
+  h.requests[0].resolve({late: true}); await h.flush(); await h.advance(20000)
+  assert.equal(h.requests.length, 1); assert.equal(h.timers.size, 0)
+})
+
+test('generation and datasets pages mount even while overview is unresolved', async () => {
+  const h = harness('App.tsx')
+  assert.equal(h.requests[0].url, '/overview')
+  const navigate = label => nodes(h.tree).find(node => node?.type === 'button' && node.props.className?.startsWith('nav-item') && text(node).includes(label)).props.onClick()
+  navigate('数据合成'); await h.flush()
+  assert.ok(nodes(h.tree).some(node => node?.type?.name === 'GenerationCenter' && node.props.view === 'generations'))
+  navigate('数据集'); await h.flush()
+  assert.ok(nodes(h.tree).some(node => node?.type?.name === 'GenerationCenter' && node.props.view === 'datasets'))
+  await h.advance(15000); assert.equal(h.requests.length, 1)
+  h.unmount()
+})
+
+test('a queued refresh cannot replace optimistic data with an older inflight response', async () => {
+  const h = harness('usePolledResource.ts', {}, {intervalMs: 5000})
+  h.tree.setData({rows: []})
+  const refreshed = h.tree.refresh()
+  h.requests[0].resolve({rows: ['deleted']}); await h.flush()
+  assert.deepEqual(h.tree.data.rows, [])
+  h.requests[1].resolve({rows: []}); await refreshed
+  h.unmount()
+})
+
+for (const transition of ['unmount', 'disable', 'path-change']) {
+  test(`queued refresh promise settles on ${transition}, even if old transport ignores abort`, async () => {
+    const h = harness('usePolledResource.ts', {}, {intervalMs: 5000})
+    let finished = false
+    h.tree.refresh().then(() => {finished = true})
+    if (transition === 'unmount') h.unmount()
+    else if (transition === 'disable') h.update({options: {enabled: false}})
+    else h.update({path: '/other-resource'})
+    await h.flush()
+    assert.equal(finished, true)
+    assert.equal(h.requests[0].init.signal.aborted, true)
+    h.requests[0].resolve({old: true}); await h.flush()
+    if (transition !== 'unmount') assert.equal(h.tree.data, null)
+    h.unmount()
+  })
+}
+
+test('refresh already promoted from queue also settles if unmounted during its request', async () => {
+  const h = harness('usePolledResource.ts', {}, {intervalMs: 5000})
+  let finished = false
+  h.tree.refresh().then(() => {finished = true})
+  h.requests[0].resolve({old: true}); await h.flush()
+  assert.equal(h.requests.length, 2); assert.equal(finished, false)
+  h.unmount(); await h.flush()
+  assert.equal(finished, true); assert.equal(h.requests[1].init.signal.aborted, true)
+})
+
+test('an active explicit refresh waits with its replacement until new data is visible', async () => {
+  const h = harness('usePolledResource.ts', {}, {intervalMs: 5000})
+  h.requests[0].resolve({version: 0}); await h.flush()
+  let firstDone = false, secondDone = false
+  const first = h.tree.refresh().then(() => {firstDone = true})
+  const second = h.tree.refresh().then(() => {secondDone = true})
+  h.requests[1].resolve({version: 1}); await h.flush()
+  assert.equal(h.requests.length, 3)
+  assert.equal(h.tree.data.version, 0)
+  assert.equal(h.tree.refreshing, true)
+  assert.equal(firstDone, false); assert.equal(secondDone, false)
+  h.requests[2].resolve({version: 2}); await first; await second; await h.flush()
+  assert.equal(h.tree.data.version, 2); assert.equal(h.tree.refreshing, false)
+  assert.equal(firstDone, true); assert.equal(secondDone, true)
+  h.unmount()
+})
+
+test('waiters follow multiple superseded queue generations and finish on the final error', async () => {
+  const h = harness('usePolledResource.ts', {}, {intervalMs: 5000})
+  h.requests[0].resolve({version: 0}); await h.flush()
+  const completed = []
+  const first = h.tree.refresh().then(() => completed.push('first'))
+  const second = h.tree.refresh().then(() => completed.push('second'))
+  h.requests[1].resolve({version: 1}); await h.flush()
+  const third = h.tree.refresh().then(() => completed.push('third'))
+  h.requests[2].resolve({version: 2}); await h.flush()
+  assert.equal(h.requests.length, 4)
+  assert.deepEqual(completed, [])
+  assert.equal(h.tree.data.version, 0); assert.equal(h.tree.refreshing, true)
+  h.requests[3].reject(new Error('final refresh failed'))
+  await first; await second; await third; await h.flush()
+  assert.deepEqual(completed, ['first', 'second', 'third'])
+  assert.ok(h.tree.error); assert.equal(h.tree.refreshing, false)
+  assert.equal(h.tree.data.version, 0)
+  h.unmount()
+})
