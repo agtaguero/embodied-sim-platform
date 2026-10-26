@@ -2,7 +2,7 @@
   "schema_version": "generation-page-latency-validation.v1",
   "date": "2026-10-26",
   "base_commit": "fb019e034bf9bdf3cfd936d228f466a615a8da4e",
-  "status": "validated_before_integration",
+  "status": "passed_and_integrated",
   "causes": [
     "Slow full catalog blocked fast job/dataset responses through Promise.allSettled.",
     "Four-second polling repeatedly verified all source/asset bytes, including dataset-only view.",
@@ -154,10 +154,66 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/catalog-performance-20261026/polling-peer-review-v2.json",
       "sha256": "1265baa5088f341796ccb304f6ebf2a8d9b58b0d573dbc9762af1ed390037983"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/live-postmerge-summary.json",
+      "sha256": "6aef939b29ace8aa2ab083ef6d892798209dfdff09c8ff45d9d7aac885c4d72b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/postmerge-pytest.log",
+      "sha256": "12a08aa5915f91ff51d69fc35075d59aa90f04faaa16f193974dd8866d4bce90"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/postmerge-frontend-tests.log",
+      "sha256": "db8eb5f8f267dead50b6f5e75663e456be5e8ab2c4f4a49459d9fc45f8494fd1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/postmerge-build.log",
+      "sha256": "c29f9ff11b657ae7cd1b180e0686315253657e7bb4c8e04074545972fd541c74"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/isolated-service-retirement.json",
+      "sha256": "55e09a7793883bea466539983490754a290032803043bf1f33b51698e67a8c47"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-page-latency-20261026-v1/cleanup-summary.json",
+      "sha256": "e5e5a6bed15c401fc688986fc5010f754dabf2c2f188e9eedb8eb26c33d836c6"
     }
   ],
   "version_control": {
+    "implementation_commit": "855cbedfc746e3a07c36b87e0fc40e6039a684f5",
+    "integration": "ff-only into main",
     "push": false,
-    "integration": "pending"
+    "completed_branch_deleted": "codex/generation-page-latency",
+    "completed_worktree_removed": true
+  },
+  "postmerge": {
+    "backend": "10 passed in 0.33s",
+    "frontend": "20 passed; TypeScript/Vite build passed",
+    "service_pid": 51976,
+    "live_records_unchanged": true,
+    "catalog": {
+      "recipes": 265,
+      "available": 96
+    },
+    "cold_display": {
+      "route": "generation-recipes?background=true",
+      "seconds": 0.0011968868784606457,
+      "bytes": 153
+    },
+    "ready_display": {
+      "route": "generation-recipes?background=true",
+      "seconds": 0.010289191966876388,
+      "bytes": 206680
+    },
+    "browser": "After reload, cold readiness check and all 6 existing jobs displayed simultaneously; readiness then completed with dated results. Browser initially reused the old bundle until explicit reload.",
+    "restart": "Old API received SIGTERM and finished naturally; initial 10s PID disappearance assertion was too short. Later checked old PID absent and new PID serves repaired API; no forced kill."
+  },
+  "cleanup": {
+    "regular_files_removed": 2997,
+    "links_removed": 609,
+    "candidate_allocated_bytes_including_hardlink_aliases": 70856704,
+    "note": "v1 guard stopped on same-inode hardlink unlink ctime change; only unchanged bytes/inode/mtime resumed one alias per inode per batch. This byte total is not a measured freed-space claim.",
+    "environments_official_inputs_and_caches_preserved": true
   }
 }
