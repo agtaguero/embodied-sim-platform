@@ -1,0 +1,311 @@
+{
+  "schema_version": "generation-libero-registry-wave5-validation.v1",
+  "status": "native_and_integration_checks_passed_ready_for_main",
+  "created_at": "2026-10-26T09:32:17.208228+00:00",
+  "native_execution_commit": "eb7a920c9f036a2a5657890e0660bf3862d51480",
+  "scope": "Fresh initial/final native BDDL and six proprio fields; exact original actions; T+1/state/source/family binding. No independent all-intermediate-frame, RGB-content, or geometric-formula proof. Finite official SOURCE_REPLAY only; no new scenes or augmentation; six small executions overlap formal source families.",
+  "plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/local-next-three-plan-v1.json",
+    "sha256": "197d40addedc736db33bcd2290d28a2e4c0611b7709e0997c77695f24dcd1f30"
+  },
+  "plan_canonical_sha256": "01da3494e02a657df9b30d7b17b7826b168967bf7c26197e435a08f149e4802a",
+  "providers": {
+    "libero_registry_source_replay": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+    "libero_source_replay": "aab3532f8bbd80aae8da3bafa24ab3ffa572858bc57f142e63d88f9979c86e63",
+    "libero_suite_source_replay": "f0124292fb064513b17f99bf31df424e9ad5a27d194d781a775c264f9475f932"
+  },
+  "global_worker_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12",
+  "native_bounds": {
+    "seed": 42,
+    "split": "TRAIN",
+    "small": "2 target /8 candidates /600s /128MiB",
+    "formal": "20 target /50 candidates /2400s /512MiB",
+    "one_attempt_per_phase": true,
+    "supervisor_seconds": 18000,
+    "source_max_steps": {
+      "libero-official-90-000": 89,
+      "libero-official-90-011": 98,
+      "libero-official-90-070": 164
+    },
+    "software_environment": {
+      "CUDA_VISIBLE_DEVICES": "",
+      "LIBGL_ALWAYS_SOFTWARE": "1",
+      "LP_NUM_THREADS": "2",
+      "MUJOCO_EGL_DEVICE_ID": "2",
+      "MUJOCO_GL": "egl",
+      "PYOPENGL_PLATFORM": "egl",
+      "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+    },
+    "renderer": "Per accepted candidate Mesa llvmpipe device2 / CUDA device_count0; single CPU lane."
+  },
+  "totals": {
+    "small": {
+      "accepted": 6,
+      "attempted": 6,
+      "commands": 400,
+      "rgb_samples": 812
+    },
+    "formal": {
+      "accepted": 60,
+      "attempted": 60,
+      "commands": 4013,
+      "rgb_samples": 8146
+    }
+  },
+  "unique_formal_families": 60,
+  "small_overlap_formal_families": 6,
+  "prior_current_formal_families": 300,
+  "new_formal_overlap_prior": 0,
+  "rejected_candidates": 0,
+  "stages": [
+    {
+      "source_id": "libero-official-90-000",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE10_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+      "phase": "small",
+      "identity_sha256": "535f497aedc5840f4291ee32811e0b3520f927d44c02cae9fb7c49fca13e2eab",
+      "accepted": 2,
+      "attempted": 2,
+      "commands": 126,
+      "rgb_samples": 256,
+      "dataset_sha256": "754273a6d0b64aac67946d3e793667e78d1729738a532ecc064ddfb5061bda17",
+      "reports": {
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/small/native-report.json",
+          "sha256": "1a52122888da15c44c58f9b08e8eeafe18aeb57eb25ea8421ce3921441c31923"
+        },
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/small/array-audit.json",
+          "sha256": "db3d3102375349b3a12beae1a09c08fe503df3b3abdd9f1bc69aefea35bc51f3"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/small/predicate-audit.json",
+          "sha256": "2f7ade0ba1a6ae9268b97f1395b84b5b9a70723ab081e5cd1941c9f76c9b46d2"
+        }
+      },
+      "frozen_native_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/data/libero-official-90-000/small/generation/plans/gplan-97ac4e9de9304b4ca869.json",
+        "sha256": "db583fe15d1df09adffca72f2114e9c2c329b9469e0465dc2445d7a13db05087"
+      }
+    },
+    {
+      "source_id": "libero-official-90-000",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE10_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+      "phase": "formal",
+      "identity_sha256": "535f497aedc5840f4291ee32811e0b3520f927d44c02cae9fb7c49fca13e2eab",
+      "accepted": 20,
+      "attempted": 20,
+      "commands": 1296,
+      "rgb_samples": 2632,
+      "dataset_sha256": "224433fd8e853b3d64a005f9f3025456d2bc86807c3affe3099dd250f99f2fc3",
+      "reports": {
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/formal/native-report.json",
+          "sha256": "d1407757695872abda700f484cd613f639c65aa655fda921b19a05d84d252d6f"
+        },
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/formal/array-audit.json",
+          "sha256": "dda4f74abb47355169037568c29fd196a7113724b260138cdadfbe145d8888fe"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/formal/predicate-audit.json",
+          "sha256": "8a2df539d3f115191d6badd7f69277976e2c0f4965b66cf8119da29ca911607c"
+        }
+      },
+      "frozen_native_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/data/libero-official-90-000/formal/generation/plans/gplan-9c218e89c70d456fb98c.json",
+        "sha256": "47028f5c520d83b182d8dc92af91e1aa17834e8a8b8069f62f614e499379cba3"
+      }
+    },
+    {
+      "source_id": "libero-official-90-011",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE2_open_the_top_drawer_of_the_cabinet.source_replay.v1",
+      "phase": "small",
+      "identity_sha256": "64cb0a001af24873d801316bb5fd74877fbd2a48a9016807c4032a3a6575257f",
+      "accepted": 2,
+      "attempted": 2,
+      "commands": 123,
+      "rgb_samples": 250,
+      "dataset_sha256": "dfb3264b6e7bb3489012575e20c249c1e1c6084609a276093c140a145a3c0387",
+      "reports": {
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/small/native-report.json",
+          "sha256": "feeda327a368fa45b0b2ae2ec77ce0674d33a540ab8c64ab01063221942a8e52"
+        },
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/small/array-audit.json",
+          "sha256": "21c985a10206f673f7d9d1861c3dad6f74838a219895bbd4b1865291ee28a8c5"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/small/predicate-audit.json",
+          "sha256": "1c85b466d4dcdcf81521b38d3652cdd1d324cec3417cdfd2d10882354b46e478"
+        }
+      },
+      "frozen_native_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/data/libero-official-90-011/small/generation/plans/gplan-7d0ea5c443cc4837a831.json",
+        "sha256": "32ffce9be2325d1e814c8ed155e08d299e86c55d42477bb6d8f07ac36bf1d829"
+      }
+    },
+    {
+      "source_id": "libero-official-90-011",
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE2_open_the_top_drawer_of_the_cabinet.source_replay.v1",
+      "phase": "formal",
+      "identity_sha256": "64cb0a001af24873d801316bb5fd74877fbd2a48a9016807c4032a3a6575257f",
+      "accepted": 20,
+      "attempted": 20,
+      "commands": 1238,
+      "rgb_samples": 2516,
+      "dataset_sha256": "5a7a225fb512dbb16356f3e46cfc775f5a4f5df040b6d5eea7e3be44ea9e540f",
+      "reports": {
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/formal/native-report.json",
+          "sha256": "2d875e364841f76b380ab40d978c5956b99a60ef398bb050a8c4d12d1cba9ae4"
+        },
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/formal/array-audit.json",
+          "sha256": "00fcbfa3102265932d782473796aa0dba00e85ce9a4cb265e7b616f72d77b826"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/formal/predicate-audit.json",
+          "sha256": "bd5a4b2330d738b14c697007a6ad1c93a73cbe72f7661dbec5603026bc8a064c"
+        }
+      },
+      "frozen_native_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/data/libero-official-90-011/formal/generation/plans/gplan-a8230a54c1f44374b53a.json",
+        "sha256": "28c03448bd3fc090616420c83c71502eb81e393066b88d7efdadf3af3fe029f2"
+      }
+    },
+    {
+      "source_id": "libero-official-90-070",
+      "recipe_id": "libero.libero_90.LIVING_ROOM_SCENE6_put_the_chocolate_pudding_to_the_right_of_the_plate.source_replay.v1",
+      "phase": "small",
+      "identity_sha256": "69f340bf4f11ce9c36ef97408fe781c2baefb9b55952f35013c2a239607004e2",
+      "accepted": 2,
+      "attempted": 2,
+      "commands": 151,
+      "rgb_samples": 306,
+      "dataset_sha256": "a1dfacebe0f908b3da76e1a92e0962dce9cf8ad0b9bbf1b348d17173398bdc40",
+      "reports": {
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/small/native-report.json",
+          "sha256": "d189ffa62ed2ca1317c638fad50cc6b2061852efc0d5e6263bd4187bfafbe240"
+        },
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/small/array-audit.json",
+          "sha256": "c13434961ba46645368a5dd4c1a8dd36c924d63cfd5373b0a0000f6b5e959088"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/small/predicate-audit.json",
+          "sha256": "c7a9eeae518c53d94d2df07452e44d253cf360fddf65834b5713df16914b4237"
+        }
+      },
+      "frozen_native_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/data/libero-official-90-070/small/generation/plans/gplan-bcdc33ca5ab74aae9c8b.json",
+        "sha256": "96284d7dc92f4b1515c11a242cb986b23cc8266c9c06be3b79e698eb5872cee4"
+      }
+    },
+    {
+      "source_id": "libero-official-90-070",
+      "recipe_id": "libero.libero_90.LIVING_ROOM_SCENE6_put_the_chocolate_pudding_to_the_right_of_the_plate.source_replay.v1",
+      "phase": "formal",
+      "identity_sha256": "69f340bf4f11ce9c36ef97408fe781c2baefb9b55952f35013c2a239607004e2",
+      "accepted": 20,
+      "attempted": 20,
+      "commands": 1479,
+      "rgb_samples": 2998,
+      "dataset_sha256": "1478040c19fadfc2752c080885ffb3ba1a65cf8d7a2bc3a63f753d597a622536",
+      "reports": {
+        "native-report.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/formal/native-report.json",
+          "sha256": "272c71e8961f45c17c2b8be3eee6ad8d5d6795191e046dc918cfb521a20633b8"
+        },
+        "array-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/formal/array-audit.json",
+          "sha256": "da798bf42fc68ef6fdb219935c59c6da3787c136428d36686774f8845d1e8037"
+        },
+        "predicate-audit.json": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/formal/predicate-audit.json",
+          "sha256": "fa93fa988656c812e793be4ceeb41abb0c119069c0a31d47d7ed447ab0ab7e45"
+        }
+      },
+      "frozen_native_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/data/libero-official-90-070/formal/generation/plans/gplan-a5a75d5fbba443bd82d8.json",
+        "sha256": "4c652ed77538bfb36453ffcb4165433af8505e1c3017cfe2ef75a1aaf077d313"
+      }
+    }
+  ],
+  "summary": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/completed-evidence-v1.json",
+    "sha256": "9f361aef31ecd337268a75500597bb32f72571aa7f84838626098d9d39212f84"
+  },
+  "preintegration_seal": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/preintegration-seal-v1.json",
+    "sha256": "cc87439975c1c61e47c53e6bcfb12ec9669cfc58613715852e40948f20d65be9"
+  },
+  "exit_proof": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/owned-processes-after-batch-v1.json",
+    "sha256": "d51aec8bd34884e66cc2351e8fe163ba32a38568b947299d81d2ed3da4293742"
+  },
+  "independent_binding_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/libero-registry-wave5-independent-report-review-v1.json",
+    "sha256": "43e73f6f5ea28b02819a51ff722f5d2439453c01fb7196e2d767d3b7c2d2fbf4"
+  },
+  "independent_review_scope": "18 reports,66 canonical arrays,3 official HDF5 full SHA, exact original source action prefixes,132 initial/final saved/forwarded states and792 proprio fields. No additional physics, independent BDDL formula or RGB-content proof.",
+  "remaining_sources": {
+    "admitted_before": 15,
+    "admitted_after_this_gate": 18,
+    "total": 130,
+    "installed_awaiting_current_validation_after": 0,
+    "not_downloaded": 112,
+    "new_download_bytes": 0
+  },
+  "retention": {
+    "canonical_arrays_retained": 66,
+    "status": "completed_canonical_retained",
+    "duplicate_proposal": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/duplicate-prune-proposal-v1.json",
+      "sha256": "b7e08f9db1b1eca7c269ec25080224ab426abfa736b56509c028a67be2ca62ed"
+    },
+    "protected_files": 383,
+    "duplicate_files": 132,
+    "estimated_allocated_bytes": 376266752,
+    "official_inputs_models_install_download_caches": "preserved",
+    "removed_files": 132,
+    "allocated_deleted_bytes": 376266752,
+    "reader_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/post-prune-independent-verification-v1.json",
+      "sha256": "493a1e698134d268174dc596e401f6bbb2f2d428334e37a79991a15cd0e1cc9a"
+    },
+    "root_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/root-post-prune-readback-v1.json",
+      "sha256": "201d4c81d0aec6387efa846f24ebd0bdf8381766f125fb602c747a2b6979ea2d"
+    },
+    "boundary": "Original raw/publication-copy audit outputs are historical after retirement; all66 canonical trajectories remain readable. No df-delta claim."
+  },
+  "integration": {
+    "base_commit": "9af113b12cf21403e655cdd1477d7501f455e71d",
+    "status": "validated_ready_for_ff_only_main",
+    "expected_recipes": 265,
+    "available_before": 101,
+    "available_after": 104,
+    "old_gate_entries_preserved": 106,
+    "new_gate_entries": 3,
+    "no_runtime_or_frontend_code_changed": true,
+    "selected_identity_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/selected-identity-review-v1.json",
+      "sha256": "4056cfbaed2f210f00e586a41f77301a5ff85acde28eceaa7a64fe1b9116519c"
+    },
+    "catalog_comparison": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/admission-identity-review-v1.json",
+      "sha256": "edaf0bf7729bd66636b55fb734d82aa2e796c18f8ca540b78f433624d57c1176"
+    },
+    "tests": {
+      "full_suite": "1362 passed, 2 warnings in 85.65s (0:01:25)",
+      "full_log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/full-pytest-v1.log",
+        "sha256": "6daf1320470a82c2aa28cd5ea629ec5a7d18fc4265c90b47aa0a4ebf0d08b64d"
+      },
+      "zero_skipped": true,
+      "frontend_build": "Not repeated: only three gate entries and documentation; no frontend or execution code changed."
+    }
+  }
+}

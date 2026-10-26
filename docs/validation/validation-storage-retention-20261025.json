@@ -205,5 +205,20 @@
       "sha256": "ff1d2047593e4f00f0a22bbc98e4eb39bde1ef2b01a0fef230b4649cd735a585"
     },
     "scope": "Temporary-test allocations separate from cumulative9436 native files /34994487296 allocated bytes, which remain unchanged. Existing platform datasets including new PARTIAL dataset untouched."
+  },
+  "libero_wave5_cleanup_20261026": {
+    "checked_at": "2026-10-26T09:35:12.463268+00:00",
+    "removed_files": 132,
+    "allocated_deleted_bytes": 376266752,
+    "canonical_arrays_retained": 66,
+    "retained_files_verified": 383,
+    "root_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/analysis/root-post-prune-readback-v1.json",
+      "sha256": "201d4c81d0aec6387efa846f24ebd0bdf8381766f125fb602c747a2b6979ea2d"
+    },
+    "cumulative_native_files_removed": 9568,
+    "cumulative_allocated_bytes": 35370754048,
+    "cumulative_allocated_GiB": 32.94158172607422,
+    "scope": "Native validation file totals only; pytest/symlink/directory cleanup remains separate. Official input, model and installation/download caches preserved."
   }
 }

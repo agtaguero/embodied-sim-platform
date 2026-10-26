@@ -1502,6 +1502,81 @@
         },
         "scope": "Both dataset audits passed; a transient GPU PID had unknown provenance at final release check. Subsequent empty GPU and owned-process exit proof is separate; original report unchanged."
       }
+    },
+    "libero.libero_90.KITCHEN_SCENE10_close_the_top_drawer_of_the_cabinet.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 20,
+      "commands": 1296,
+      "dataset_sha256": "224433fd8e853b3d64a005f9f3025456d2bc86807c3affe3099dd250f99f2fc3",
+      "generation_id": "gen-1a71f2e9f03f4fbf9a8b",
+      "identity_sha256": "535f497aedc5840f4291ee32811e0b3520f927d44c02cae9fb7c49fca13e2eab",
+      "plan_sha256": "0d03b5195fe6b434bf6a1f08faf47f7e5fe6fbe2c9e0c67985e848927081f966",
+      "worker_code_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/formal/native-report.json",
+      "report_sha256": "d1407757695872abda700f484cd613f639c65aa655fda921b19a05d84d252d6f",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/formal/array-audit.json",
+        "sha256": "dda4f74abb47355169037568c29fd196a7113724b260138cdadfbe145d8888fe"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "224433fd8e853b3d64a005f9f3025456d2bc86807c3affe3099dd250f99f2fc3",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-000/formal/predicate-audit.json",
+        "sha256": "8a2df539d3f115191d6badd7f69277976e2c0f4965b66cf8119da29ca911607c",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave5-20261026.json"
+    },
+    "libero.libero_90.KITCHEN_SCENE2_open_the_top_drawer_of_the_cabinet.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 20,
+      "commands": 1238,
+      "dataset_sha256": "5a7a225fb512dbb16356f3e46cfc775f5a4f5df040b6d5eea7e3be44ea9e540f",
+      "generation_id": "gen-195b0b46a2d94caf8eb1",
+      "identity_sha256": "64cb0a001af24873d801316bb5fd74877fbd2a48a9016807c4032a3a6575257f",
+      "plan_sha256": "7aac60272fcbce665f98edeab179b66f92ce2b2f9a67b330e65b80d728b780ce",
+      "worker_code_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/formal/native-report.json",
+      "report_sha256": "2d875e364841f76b380ab40d978c5956b99a60ef398bb050a8c4d12d1cba9ae4",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/formal/array-audit.json",
+        "sha256": "00fcbfa3102265932d782473796aa0dba00e85ce9a4cb265e7b616f72d77b826"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "5a7a225fb512dbb16356f3e46cfc775f5a4f5df040b6d5eea7e3be44ea9e540f",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-011/formal/predicate-audit.json",
+        "sha256": "bd5a4b2330d738b14c697007a6ad1c93a73cbe72f7661dbec5603026bc8a064c",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave5-20261026.json"
+    },
+    "libero.libero_90.LIVING_ROOM_SCENE6_put_the_chocolate_pudding_to_the_right_of_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 20,
+      "commands": 1479,
+      "dataset_sha256": "1478040c19fadfc2752c080885ffb3ba1a65cf8d7a2bc3a63f753d597a622536",
+      "generation_id": "gen-228140692c4c43ed9e02",
+      "identity_sha256": "69f340bf4f11ce9c36ef97408fe781c2baefb9b55952f35013c2a239607004e2",
+      "plan_sha256": "593861e42f4dfe5bcde6c524878d378f3b2f9d90b16d3e6ce8214d8215935c3c",
+      "worker_code_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/formal/native-report.json",
+      "report_sha256": "272c71e8961f45c17c2b8be3eee6ad8d5d6795191e046dc918cfb521a20633b8",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/formal/array-audit.json",
+        "sha256": "da798bf42fc68ef6fdb219935c59c6da3787c136428d36686774f8845d1e8037"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "1478040c19fadfc2752c080885ffb3ba1a65cf8d7a2bc3a63f753d597a622536",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave5-local-20261026-v1/stages/libero-official-90-070/formal/predicate-audit.json",
+        "sha256": "fa93fa988656c812e793be4ceeb41abb0c119069c0a31d47d7ed447ab0ab7e45",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave5-20261026.json"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
