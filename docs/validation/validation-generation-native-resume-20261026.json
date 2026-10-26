@@ -323,5 +323,15 @@
       "sha256": "fe29ca77bc91ceba04d6d5064b6f89740448c04e19fffa8e4e56b50a89cf5136"
     },
     "note": "Additive snapshot: frontend followup and LIBERO21/130 merged/live verified/cleaned; W4 formal same session79579 running; L7 three-source download and full150-source audit completed, native pending; Simpler14/20 unchanged. No whole-goal completion claim."
+  },
+  "runtime_and_persistent_display_closeout_checkpoint_20261027": {
+    "checked_at": "2026-10-26T16:06:09.895165+00:00",
+    "goal_status": "active",
+    "main_commit": "c6ed613eccf37f6e4c6cf2ff12bfbc17f46c8751",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-persistent-display-20261026-v1/continuation-checkpoint-v1.json",
+      "sha256": "6f34257173758632705b41e96b688ba8e1cb0abc8045287d103dd05e3e0a9c3d"
+    },
+    "note": "Additive checkpoint: runtime display and durable recipe cache merged/live verified/cleaned; full1555+Node33+build. L7 same session62472 still active; Simpler static route rejected by fixed2mm, next35mm hypothesis preparation only. Original full goal preserved."
   }
 }

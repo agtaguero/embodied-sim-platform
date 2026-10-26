@@ -82,3 +82,26 @@ RoboTwin、ManiSkill、Simpler `runtime_status`，连续观测间隔约 35 秒�
 `15a60021dc3167a61e7926f5c31ed912aab6c9102cbea50bfeb5b0cac8d5fa08`。
 旧测试启动失败及新断言的空白格式失败保留，未变更产品准入行为以迎合断言。
 本补充仅修改前端及测试，不改变后端、原生执行文件或 provider 身份。
+
+## 当前主线与现场收尾
+
+上文为开发时证据。纳入 RoboTwin 资产绑定后的主线重验为 1535 passed、2 warnings、
+0 skip，128.39 秒（session 41322 / exit 0）；19 个 provider、全局 worker 与三个模型
+代码身份逐一保持。`80a5ad8` 已快进合入，主线 73 项检查、26 项 Node 测试及构建通过。
+主服务实际重启 session 48219 / exit 0 后，概览约 72.6 ms、列表约 1.8／1.9 ms；
+7 作业／7 数据集、全部数据库逻辑行、JSON 及独立 L7 138 文件保持。
+41 秒采样未观察到直接 `runtime_status` 子进程，不外推为连续监测或 GPU 零占用。
+
+`9871135` 文案补充随后合入，主线构建与真实浏览器确认“版本待检查”、未知数量及
+原有列表；完整回归结果见上节。原展示修复、重基及合后测试目录已清理，合计
+8609 普通文件、1928 链接、3 FIFO、13198 目录，最终普通硬链接删除为
+209,043,456 allocated 字节。文案补充另清理 2936 普通文件、636 链接、3 FIFO、
+4562 目录，67,874,816 allocated 字节。日志、逐文件清单、fixture 与必要证据保持，
+独立读回记录分别为 `all-temp-cleanups-independent-readback-v1.json`
+（SHA `818495db807c6cbd4b4904d48b213db41f3f4cccd777183a618fe954519d21d2`）及
+`unchecked-ui-cleanup-independent-readback-v1.json`
+（SHA `c6f08ac86b138a0bbbe8f8b002857de7a969b1ba3d9d190e8c6e171c50511a7a`）。
+
+同一功能工作树继续完成 `c6ed613` 的配方持久展示缓存，随后已合入、现场验证并退役。
+当前最新服务、1555 项完整回归、跨进程缓存读回和最终工作树清理详见
+[配方历史展示缓存](validation-generation-display-cache-20261026.md)。此前基点的记录未改写为新验收。
