@@ -313,5 +313,15 @@
       "sha256": "fca9672e649d043f67e6d1f6da3a99a96712ed98c9de5c9990fed067aa7118b0"
     },
     "note": "Additive current checkpoint: RoboCasa12 admitted/cleaned with main1455+251/live verified; LIBERO wave6 same frozen invocation active; RoboTwin adjust identity fix CPU ready awaiting full/native; Simpler remains14/20. Earlier reports unchanged."
+  },
+  "libero_wave6_closeout_and_robotwin_wave4_checkpoint_20261026": {
+    "checked_at": "2026-10-26T14:19:19.606039+00:00",
+    "goal_status": "active",
+    "main_commit": "e0e1c825f9c7eb106e3d8b659adaae316d3f7c6c",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave6-preparation-20261026-v1/analysis/continuation-checkpoint-v2.json",
+      "sha256": "fe29ca77bc91ceba04d6d5064b6f89740448c04e19fffa8e4e56b50a89cf5136"
+    },
+    "note": "Additive snapshot: frontend followup and LIBERO21/130 merged/live verified/cleaned; W4 formal same session79579 running; L7 three-source download and full150-source audit completed, native pending; Simpler14/20 unchanged. No whole-goal completion claim."
   }
 }
