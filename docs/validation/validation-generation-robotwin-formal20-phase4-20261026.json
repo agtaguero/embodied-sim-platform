@@ -1,7 +1,7 @@
 {
   "schema_version": "generation-robotwin-formal20-phase4.validation.v1",
   "recorded_at": "2026-10-26T14:45:18.617348+00:00",
-  "status": "native_and_rebased_integration_verified_pending_main_postcheck",
+  "status": "native_integrated_postchecked_and_cleaned",
   "native_commit": "f21cae61ea6049957909b36f85462ecda97d4c7d",
   "native_checkpoint": "checkpoint/2026-10-26-robotwin-adjust-native",
   "integration_base": "9641b95165b20aa22d6a5099d60764d2ef6164e7",
@@ -31,9 +31,10 @@
     "physics_steps": 75792,
     "canonical_archive_bytes": 362016026,
     "formal20_previously_admitted": 6,
-    "this_window_formal20_pending_admission": 2,
+    "this_window_formal20_pending_admission": 0,
     "formal20_scope_achieved_including_this_window": 8,
-    "total_robotwin_combinations": 100
+    "total_robotwin_combinations": 100,
+    "this_window_formal20_admitted": 2
   },
   "formal_window_actual_exit_code": 0,
   "formal_window_tool_session": 79579,
@@ -134,7 +135,7 @@
       "sha256": "7712dceeba7dc7c0c6c42cef23befb75c96060822eedfd37e011ea4518cb2482"
     }
   },
-  "main_merged": false,
+  "main_merged": true,
   "push": false,
   "cleanup": {
     "formal80": {
@@ -144,7 +145,35 @@
     "formal_allocated_bytes_removed": 724197376,
     "retained_canonical_npz": 40,
     "retained_metadata": 255,
-    "cpu_test_temp": "pending exact manifest after postmerge"
+    "cpu_test_temp": {
+      "status": "completed_after_exact_remainder_continuation",
+      "original_actual_exit_code": 124,
+      "continuation_actual_exit_code": 0,
+      "regular_files": 3833,
+      "symlinks": 723,
+      "fifos": 9,
+      "directories": 5788,
+      "regular_allocated_bytes_removed": 71188480,
+      "unknown_original_unlink_outcomes": 1,
+      "unknown_outcome_now_absent": true,
+      "original_journal_preserved": true,
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/cpu-and-worktree-closure-v2.json",
+        "sha256": "1efb0f3d0d600cac77c06a885f417e0ce8c55b14fcb891c55310e479747a1d92"
+      },
+      "peer": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/independent-final-cpu-retirement-peer-v1.json",
+        "sha256": "ce9de34c80e66cd92dd9c20d2b5ebf78fae2bbbdc818d225f271d504cd257b25"
+      }
+    },
+    "worktree_retirement": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/root-worktree-retirement-v1.json",
+      "sha256": "08a2d3f314910fc90be191f9187dc7c33c39ef458939b6e3ed969ba2efb4eabd"
+    },
+    "retirement_peer": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/independent-retirement-retained-peer-v1.json",
+      "sha256": "8f576ef7c91d19d7751e71ec4fda66e8d7b19ff8b3c75f9da2a59efe8931aa0c"
+    }
   },
   "limitations": [
     "Twenty fresh trajectories per variant under the new semantic-asset-bound provider. Source-conditioned initial-false/final-true functional-point certificates cover both bound model JSONs; arm/tag inferred from completed source branch and dense commands. No replay, direct unrecorded model/tag observation, intermediate-first-success or exclusive-GPU claim.",
@@ -156,5 +185,40 @@
   "catalog_after": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/catalog-after-summary-v1.json",
     "sha256": "894d3c97729c8711592f234d27fa1272cfb98364e404221b1ffe29ddee07e70a"
-  }
+  },
+  "main_feature_commit": "cf5261be93cd5c42b068937fb037897062524e9c",
+  "main_dependency_commit": "0502af1f7ce4eb65ebb9cc62561da5d4ca8f682f",
+  "closed_at": "2026-10-26T15:27:50.778866+00:00",
+  "postmerge": {
+    "targeted_pytest": {
+      "passed": 130,
+      "actual_tool_exit_code": 0,
+      "tool_session": 63053,
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/postmerge-pytest-exit-v1.json",
+        "sha256": "8f1c40602ee5842c07715a84f4a63b3a685e1350f1546e9c3000f57591f55c04"
+      }
+    },
+    "full_catalog": {
+      "items": 273,
+      "available": 121,
+      "all_objects_equal": true,
+      "actual_tool_exit_code": 0,
+      "tool_session": 61172,
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/catalog-postmerge-summary-v1.json",
+        "sha256": "974577a69d47b0ec95128a28311f64ee429393e6ddc04a0f699a6c6db3afb2cb"
+      }
+    },
+    "root_tool_completion": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/integration-main-9641b95-v1/root-postmerge-tool-completion-v1.json",
+      "sha256": "52954b1d0a87b87661661cb0a44617d699c8966bf205f22250b3ecab35778f47"
+    },
+    "subsequent_service_restart": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/runtime-display-snapshot-20261026-v1/live-restart-verification-v1.json",
+      "sha256": "aadd0e818a7233babd16f8fbda48046e70812aca2c8cf8ec972cfa8194d79a1d"
+    }
+  },
+  "branch_deleted": "codex/generation-robotwin-adjust-identity",
+  "branch_name_source": "See authoritative worktree_retirement record; no remote branch operations."
 }
