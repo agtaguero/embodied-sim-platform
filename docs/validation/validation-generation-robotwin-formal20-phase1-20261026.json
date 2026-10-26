@@ -1,7 +1,7 @@
 {
   "schema_version": "validation-generation-robotwin-formal20-phase1.v1",
   "created_at": "2026-10-26T08:24:54.569222+00:00",
-  "status": "formal_data_passed_release_warning_recovered_admission_pending",
+  "status": "formal_data_passed_release_warning_recovered_ready_for_main",
   "scope": "First two of 100 RoboTwin native SCRIPT_PLANNER clean/randomized combinations, twenty new trajectories per selected recipe. Small scan: 95 passed, four partial, one failed. Formal batches completed: two; remaining: 98.",
   "frozen_execution_commit": "f0e89c04674bf062df2d970ad878d34f21c65e52",
   "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
@@ -151,15 +151,46 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-post-prune-peer-review-v1.json",
       "sha256": "0b43b498e03e5d8ce44d96b72bd09b2a18921721a186a26a21bf90fe9b2a27ea"
     },
-    "historical_boundary": "Raw/publication duplicate NPZ removed after exact byte verification; canonical forty episodes remain readable. Original three-copy audit records are historical and unchanged."
+    "historical_boundary": "Forty publication archives were byte-identical duplicates; forty raw worker ZIP encodings differed but every stored NPY array had been verified bitwise equal to canonical arrays. All forty canonical episodes remain readable. Original three-copy audit records remain historical and unchanged."
   },
   "limitations": [
     "The official success predicate for both tasks only tests bottle height > 0.8 + table bias; clean table bias is zero. No additional shake-quality claim.",
     "Independent audit evaluates saved float32 poses using float64 threshold arithmetic; no physics replay or continuous-time predicate proof.",
     "Same master seed sequence is used for two different task identities; uniqueness and no old-scan seed reuse are per recipe, not cross-task uniqueness.",
     "Both twenty-episode batches and primary/independent audits passed. The coordinator exit code remains 1 due to unknown transient GPU PID 152467 at the final release probe. Subsequent checks verified that it had exited and the GPU was idle, but its provenance was not captured.",
-    "This checkpoint changes no admission gate or provider. Historical coordinator and native reports remain unchanged; cleanup has a separate record."
+    "The native window itself changed no admission gate or provider. Subsequent admission is recorded under integration; historical coordinator and native reports remain unchanged."
   ],
   "gate_modified_by_this_window": false,
-  "native_provider_code_modified": false
+  "native_provider_code_modified": false,
+  "integration": {
+    "base_commit": "eb7a920c9f036a2a5657890e0660bf3862d51480",
+    "selected_identity_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/integration-main-eb7a920-v1/selected-identity-review-v1.json",
+      "sha256": "dd940e2d74cccbf88df83b868ab0083455f52ea343853e55819e4b3c1cc88888"
+    },
+    "old_gate_entries_preserved": 104,
+    "new_gate_entries": 2,
+    "expected_catalog_recipes": 265,
+    "expected_available_before": 99,
+    "expected_available_after": 101,
+    "runtime_code_changed": false,
+    "historical_worker_digest_preserved": true,
+    "state": "validated_ready_for_ff_only_main_integration",
+    "catalog_comparison": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/integration-main-eb7a920-v1/admission-identity-review-v1.json",
+      "sha256": "d55799e139a628e6fd631c06283ef78a5e9d269bcc912df1a4676a6a140a82ae"
+    },
+    "tests": {
+      "full_suite": "1362 passed, zero skipped, two existing warnings in 84.31 seconds",
+      "log": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/integration-main-eb7a920-v1/full-pytest-v1.log",
+        "sha256": "f5792fe20c9e4f130b49155ebcd6a430895ae81f1c4b4512d9a3671b27309b6b"
+      },
+      "frontend_build": "Not repeated: admission evidence and documentation only; no frontend or execution code changed."
+    },
+    "independent_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/integration-main-eb7a920-v1/peer-review-v1.json",
+      "sha256": "20ad69355901c331bcf5e6e9c4a23ac8638096786bf96b349673f5355471521e"
+    }
+  }
 }

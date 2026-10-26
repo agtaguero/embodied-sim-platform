@@ -165,7 +165,7 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-current-frame-20261025/origin-rebase-pytest-cleanup-limitation-20261026-v1.json",
       "sha256": "28aa94ca4b3b75377637f1d8002a1b7a439ec5014cd81239aef741a6d30020d0"
     },
-    "scope": "Previous 9224 native files plus 132 exact LIBERO and 80 exact RoboTwin intermediate copies. Pytest files, symlinks and directories counted separately. Not a filesystem free-space delta. All current canonical arrays, official inputs, assets, models, installation and download caches preserved.",
+    "scope": "Previous 9224 native files plus 132 byte-identical LIBERO copies, 40 byte-identical RoboTwin publication copies and 40 RoboTwin raw ZIP encodings with bitwise-equivalent stored arrays. Pytest files, symlinks and directories counted separately. Not a filesystem free-space delta. All current canonical arrays, official inputs, assets, models, installation and download caches preserved.",
     "added_robotwin_formal_window1": {
       "files": 80,
       "allocated_bytes": 925892608,

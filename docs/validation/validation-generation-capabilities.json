@@ -1436,6 +1436,72 @@
       "status": "passed",
       "validation_evidence": "docs/validation/validation-generation-libero-registry-wave4-20261026.json",
       "worker_code_sha256": "0c50dda8e95417ed3fe8959ffbdcc497468b81337bf01e2602e4f8c4dbb30c12"
+    },
+    "robotwin.shake_bottle.clean.script.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 28,
+      "commands": 4422,
+      "dataset_sha256": "07d67740a74e17e8f7605ceb997389e354d8bde8591472b5ae4b0954f7c559bb",
+      "generation_id": "gen-c254fc4a979c4e908b73",
+      "identity_sha256": "fa33bbadf5a267f2a607c956e92b02f714f258c7845bb04bfdc7ebd19592e3ee",
+      "plan_sha256": "4df3030d6063403a33855fc8e15b377334f225c4d2cd2c0bfbf5f8ce76427f23",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "status": "passed",
+      "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle.clean.script.v1/validation.json",
+      "raw_report_sha256": "c8bb1d016ecad0d568d8986f57d76b199a3c8e5c6da4e4c1605834d10a05c824",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase1-20261026.json",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle.clean.script.v1/full-array-audit.json",
+        "sha256": "24c47d0d127f262fee32a7ee036b10dc1f474d8ad6c3f29cc400391a7ff50748"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-shake-bottle-saved-state-v1.json",
+        "sha256": "6b605efc2ccf646fa1f35e983e02b8fa823a582491cdede10e4f5036a89c1d82"
+      },
+      "acceptance_scope": "Twenty fresh trajectories for this exact native recipe and provider identity. Original native plan/control success plus independent saved bottle-height predicate audit; no additional shake-quality claim.",
+      "window_release_warning": {
+        "original_coordinator_exit_code": 1,
+        "original_status": "stopped_on_unverified_process_release",
+        "followup": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/gpu-release-followup-v1.json",
+          "sha256": "104df2513087c99c98416d5c2fb7641ccb03d150e24b30c154425f8556500d6e"
+        },
+        "scope": "Both dataset audits passed; a transient GPU PID had unknown provenance at final release check. Subsequent empty GPU and owned-process exit proof is separate; original report unchanged."
+      }
+    },
+    "robotwin.shake_bottle_horizontally.clean.script.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 28,
+      "commands": 4967,
+      "dataset_sha256": "f0b67d8a450cf154b38efebbf71131b2d045ce8ade9ae4c16f36eb25341432f4",
+      "generation_id": "gen-ddb01bf3d91e4957b8a8",
+      "identity_sha256": "84151a3bb85e59a927b2c120141933c5a18cf90557765b19be2f9ff9779844ab",
+      "plan_sha256": "30748105e4689e5522b1e6f2dba7e9a560b872b203528139cea28305fdbe6957",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "status": "passed",
+      "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle_horizontally.clean.script.v1/validation.json",
+      "raw_report_sha256": "ad80517bd87f1ed8092f1f678b337026b7cec96d86fcbf0435d9cae3d780a6d9",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase1-20261026.json",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle_horizontally.clean.script.v1/full-array-audit.json",
+        "sha256": "8f16f2320d745ae1f35396c56bdfd365acf37d68dd0115300a527cb094f6713f"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/independent-shake-bottle-horizontal-saved-state-v1.json",
+        "sha256": "8e47c2a26c1abf06ff4ee12676875007060e39d3e0a3a39cad66c167512be98a"
+      },
+      "acceptance_scope": "Twenty fresh trajectories for this exact native recipe and provider identity. Original native plan/control success plus independent saved bottle-height predicate audit; no additional shake-quality claim.",
+      "window_release_warning": {
+        "original_coordinator_exit_code": 1,
+        "original_status": "stopped_on_unverified_process_release",
+        "followup": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/gpu-release-followup-v1.json",
+          "sha256": "104df2513087c99c98416d5c2fb7641ccb03d150e24b30c154425f8556500d6e"
+        },
+        "scope": "Both dataset audits passed; a transient GPU PID had unknown provenance at final release check. Subsequent empty GPU and owned-process exit proof is separate; original report unchanged."
+      }
     }
   },
   "schema_version": "generation-capability-evidence.v1"
