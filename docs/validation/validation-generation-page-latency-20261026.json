@@ -207,7 +207,9 @@
       "bytes": 206680
     },
     "browser": "After reload, cold readiness check and all 6 existing jobs displayed simultaneously; readiness then completed with dated results. Browser initially reused the old bundle until explicit reload.",
-    "restart": "Old API received SIGTERM and finished naturally; initial 10s PID disappearance assertion was too short. Later checked old PID absent and new PID serves repaired API; no forced kill."
+    "restart": "Old API received SIGTERM and finished naturally; initial 10s PID disappearance assertion was too short. Later checked old PID absent and new PID serves repaired API; no forced kill.",
+    "full_readiness_seconds": 132.49595097312704,
+    "timing_context": "Live cold scan overlapped legacy full catalog requests before browser reload; 1.2ms display response is not completion of this scan."
   },
   "cleanup": {
     "regular_files_removed": 2997,
