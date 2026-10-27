@@ -1,6 +1,6 @@
 {
   "schema_version": "generation-libero-registry-wave8-validation.v1",
-  "status": "feature_validated_pending_main_integration",
+  "status": "native_integrated_postchecked_and_cleaned",
   "created_at": "2026-10-27T01:27:15.518082+00:00",
   "native_execution_commit": "08578ac2ddc1028c1810b086d64fa52a04553f3c",
   "scope": "Finite official SOURCE_REPLAY only; no new scenes or augmentation. Exact original action prefixes, T+1 saved state/RGB. Existing per-stage saved audits recompute fresh native BDDL initial false/final true and exact six initial/final proprio fields. Independent CPU readback binds those reports and canonical arrays, not new native execution, independent geometric formulas, all intermediate-frame sensor correctness, or RGB-content proof. Small source families overlap formal.",
@@ -337,7 +337,7 @@
     }
   },
   "integration": {
-    "status": "feature_verified_pending_main",
+    "status": "complete",
     "base_main": "29b9810b675d4768292d57be224743c11b153257",
     "selected_before": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/integration-main-29b9810-v1/selected-before-v1.json",
@@ -396,6 +396,37 @@
       "other_full_recipe_objects_exact": 270,
       "all20_providers_and_current_worker_exact": true
     },
-    "report_validation_refs_appended_after_tests": true
+    "report_validation_refs_appended_after_tests": true,
+    "main_merged": true,
+    "commit": "9fb750c41736b8b989a58254bf186cc842386da4",
+    "postmerge": {
+      "pytest_passed": 208,
+      "build_exit_code": 0,
+      "actual_tool_exit_code": 0,
+      "session_id": 9953,
+      "completion_chunk_id": "77a340",
+      "proof": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/integration-main-29b9810-v1/post-tool-completion-received-v1.json",
+        "sha256": "977f6e27c47c4c361b56f2ee59a75edb18bd32c56195bfcccb976e54e2bbf6c5"
+      },
+      "live": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/integration-v1/live-tool-and-browser-closeout-v1.json",
+        "sha256": "6586df95a4bd2a0a02987363dd5adaf918b31c6fd6fc01088791e60e7fe85234"
+      }
+    },
+    "cpu_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/integration-main-29b9810-v1/all-temp-cleanups-independent-readback-v1.json",
+      "sha256": "8e3bdb483c052869e340256b6236742c66ef927803c96ac2eeeacc6622f42c4a"
+    },
+    "worktree_retirement": {
+      "actual_exit_code": 0,
+      "completion_chunk_id": "0d0b88",
+      "result": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/integration-main-29b9810-v1/worktree-retirement-v1/worktree-retirement-result-v1.json",
+        "sha256": "e8b9eebb4a35b33414f2b266127180807f3bbf5fa371653b6a4332ea1d610f7b"
+      },
+      "branch_deleted": true,
+      "pushed": false
+    }
   }
 }

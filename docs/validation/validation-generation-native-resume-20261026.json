@@ -343,5 +343,15 @@
       "sha256": "1880d2172d4e1e5d33c6498a888f33ed67f39e6fce05fb7d040ec1e7dbd9f830"
     },
     "note": "LIBERO24/130已合入且清理；页面修复完成。L8单次下载session59869在途，先读同次实际终态；Simpler单点诊断exit2、仍14/20未准入。完整原goal范围保留。"
+  },
+  "robotwin_phase5_libero_wave8_closeout_checkpoint_20261027": {
+    "checked_at": "2026-10-27T02:03:37.707393+00:00",
+    "goal_status": "active",
+    "main_commit": "9fb750c41736b8b989a58254bf186cc842386da4",
+    "snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/continuation-checkpoint-20261027-v2.json",
+      "sha256": "a20f7bb6b5866e579eb4f696128582e6be18a3cef6ee4354db616c80004af004"
+    },
+    "note": "RoboTwin10/100、LIBERO27/130已合入、在线验证并清理；1666项完整回归与构建通过，当前目录273/128。页面列表快速返回，单次9.19秒冷读长尾仍待归因。Simpler14/20未准入，同q物理位姿复现但模型FK超容差；RT6/L9仅准备未启动。完整原goal范围保留。"
   }
 }

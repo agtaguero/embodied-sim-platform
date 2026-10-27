@@ -1,7 +1,7 @@
 {
   "schema_version": "generation-robotwin-formal20-phase5.validation.v1",
   "recorded_at": "2026-10-27T01:20:26.244767+00:00",
-  "status": "native_validated_capability_updated_pending_main_integration",
+  "status": "native_integrated_postchecked_and_cleaned",
   "native_commit": "b67a9e155551e0fa32b7ea12164ebf7c1d55c1ee",
   "scope": [
     "robotwin.move_playingcard_away.randomized.script.v1",
@@ -132,7 +132,7 @@
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/implementation-v1/root-verification-tool-completion-v3.json",
     "sha256": "7bcf2897ea7a011256e8677a941969499154055a56f694e1bf9d2570bf743989"
   },
-  "main_merged": false,
+  "main_merged": true,
   "gate_modified": true,
   "limitations": [
     "The frozen production recorder observes exact task entity handles and saves their role mapping and direct gripper command caches.",
@@ -180,5 +180,49 @@
     "unchanged_other_recipes": 271,
     "unchanged_other_gate_entries": 124,
     "all_provider_identities_unchanged_since_frozen_native": true
+  },
+  "integration_commit": "29b9810b675d4768292d57be224743c11b153257",
+  "native_checkpoint": "checkpoint/2026-10-27-robotwin-semantic-native",
+  "postmerge": {
+    "pytest_passed": 174,
+    "actual_exit_code": 0,
+    "session_id": 22896,
+    "completion_chunk_id": "e37dc9",
+    "result": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/integration-v1/main-pytest-result-v1.json",
+      "sha256": "2ada148fe968dd52671bdaf969925bab385fde22e8b2e5529874ef8b79a64017"
+    },
+    "live": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/integration-v1/live-tool-and-browser-closeout-v1.json",
+      "sha256": "6586df95a4bd2a0a02987363dd5adaf918b31c6fd6fc01088791e60e7fe85234"
+    }
+  },
+  "retention": {
+    "removed_middle_archives": 92,
+    "retained_canonical": 46,
+    "allocated_bytes_removed": 1084825600,
+    "space_semantics": "Sum pre-unlink st_blocks*512, not df-delta causality",
+    "execution": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/postvalidation-prune-execution-v1/actual-tool-completion-v1.json",
+      "sha256": "58611752c54e65dea2bf7adec7cec02711838ff5701dea079bc4000f45a709b1"
+    },
+    "independent_post": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/postvalidation-prune-execution-v1/independent-post-prune-review-v1.json",
+      "sha256": "e44c624eccc5409cb48d65af794fb90ae36403d908e794a2251037c3c661da7f"
+    },
+    "cpu_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/integration-v1/test-temp-cleanup-closeout-v1.json",
+      "sha256": "17da624d161768cec804dbda6eecab10ccb4193fefb2becf7f32ec792bae722d"
+    }
+  },
+  "worktree_retirement": {
+    "actual_exit_code": 0,
+    "completion_chunk_id": "8440db",
+    "result": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/integration-v1/worktree-retirement-result-v1.json",
+      "sha256": "5ded5c625eb6808b362f4c55ed73626e615b81d0a8c4d3bcc8289dbaa252dcae"
+    },
+    "branch_deleted": true,
+    "pushed": false
   }
 }
