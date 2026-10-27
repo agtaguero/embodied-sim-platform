@@ -2,9 +2,11 @@
 
 This unit changes only the `move_playingcard_away.randomized` and
 `place_container_plate.randomized` script recipes to
-`robotwin_semantic_roles_expert` release `1.1.0`. It has CPU checks only until
-separate current-identity small 2 and formal 20 native validations pass. Old
-small-batch evidence cannot open the new identities.
+`robotwin_semantic_roles_expert` release `1.1.0`. Fresh current-identity small
+batches (2 per task) and formal batches (20/23 cards, 20/32 placement) passed
+native execution, full-array and independent saved-predicate audits. The 15
+formal rejections remain recorded. See [phase five evidence](validation/validation-generation-robotwin-formal20-phase5-20261027.json).
+Old small-batch evidence does not open these new identities.
 
 The new module keeps a private copy of the candidate orchestration and imports
 unchanged `RecordingScene`, observation/drive readers and budget/publication

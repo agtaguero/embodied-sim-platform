@@ -740,15 +740,28 @@
       "acceptance_scope": "Twenty fresh clean trajectories for the unchanged native recipe identity. Independent terminal actor-origin geometry plus fixed-source normal-completion gripper-cache certificate, crosschecked against dense actual commands. Gripper caches are not directly saved; no intermediate complete predicate, first-success reconstruction, physics replay or extra manipulation-quality claim."
     },
     "robotwin.move_playingcard_away.randomized.script.v1": {
-      "accepted_episodes": 2,
-      "commands": 213,
-      "dataset_sha256": "84308e94e748e1a4d3e2b2943ad141a52f64f9bdf7b639acdea8e8e2ab76cac0",
-      "generation_id": "gen-10fb27132f5c4d4aae67",
-      "identity_sha256": "d6859a80e6a2d5b3f0daa4e450e20703bf7e259edade2866ced410a1a6ba52f0",
-      "plan_sha256": "e6c434c94e971e3e9ba59a49213a039101d21746a28df2ea13bab44de49fe23c",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_playingcard_away.randomized.script.v1.json",
       "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "identity_sha256": "7b8d1559bb426c654ed0d2a56b9202a6d1487506016b59b229e093133ab535be",
+      "accepted_episodes": 20,
+      "commands": 2123,
+      "dataset_sha256": "6e71ad5d09ca67b3943f8a1a6dfb9b95ebf05125eb9be2d7f449d698506aecbf",
+      "generation_id": "gen-79eb0f62738f4c2f9725",
+      "plan_sha256": "304d19a7eb771f31bd21e0d0a4db45c179cadb9ff6c6e37b855ac3a6c3f03730",
+      "worker_code_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase5-20261027.json",
+      "attempted_candidates": 23,
+      "provider_code_sha256": "29b1caafb9ad847a3ae41dc50f000b669f41ee1a3e6d97a9342222a00f4e8751",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/native-preparation-v2/formal/robotwin.move_playingcard_away.randomized.script.v1/validation.json",
+      "raw_report_sha256": "6ec5fad550c95f69577a5907365268e3df1221501958da009af3ede752f80f6d",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/native-preparation-v2/formal/robotwin.move_playingcard_away.randomized.script.v1/full-array-audit.json",
+        "sha256": "d45ffa25ec67f96557df0e66070e939726ba55c5946e5a7ffd8b7c16fc6f66a5"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/native-preparation-v2/formal/robotwin.move_playingcard_away.randomized.script.v1/independent-semantic.json",
+        "sha256": "7942946144188e20f650c734d3e032663ce550913fc6e68cffb0f44fc1c11396"
+      },
+      "acceptance_scope": "Twenty fresh randomized native trajectories. Pinned recorder binds exact task actor handles and direct gripper command caches; independent saved-array audit recomputes initial-false/final-true actor-origin predicates. No independent handle observation, physics replay or intermediate-first-success claim."
     },
     "robotwin.move_stapler_pad.clean.script.v1": {
       "accepted_episodes": 2,
@@ -2351,6 +2364,30 @@
         "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
       },
       "validation_evidence": "docs/validation/validation-generation-libero-registry-wave7-20261027.json"
+    },
+    "robotwin.place_container_plate.randomized.script.v1": {
+      "status": "passed",
+      "identity_sha256": "8411b83c79a35821cc1e28d99ef5b39794d6222bc35c6eee4c62160548c71f7b",
+      "accepted_episodes": 20,
+      "commands": 2776,
+      "dataset_sha256": "11bc8c9de3bb821a5017126e539a01d144e31339e30292ec33904a6ea1dbe4a4",
+      "generation_id": "gen-19c44ff9e30546d8a346",
+      "plan_sha256": "4d23cdb9da3b46780efe9c986e8310da94c69328cbde3cd98bbbb8900911b12f",
+      "worker_code_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase5-20261027.json",
+      "attempted_candidates": 32,
+      "provider_code_sha256": "29b1caafb9ad847a3ae41dc50f000b669f41ee1a3e6d97a9342222a00f4e8751",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/native-preparation-v2/formal/robotwin.place_container_plate.randomized.script.v1/validation.json",
+      "raw_report_sha256": "b3e2987523023998df224fb1ce536c581c06a7c17cdea2c0545e55d1530b457b",
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/native-preparation-v2/formal/robotwin.place_container_plate.randomized.script.v1/full-array-audit.json",
+        "sha256": "96084022c81dfbf94e42a438fb4722df3813d6d0c0279872e440c6ab21ce27de"
+      },
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/native-preparation-v2/formal/robotwin.place_container_plate.randomized.script.v1/independent-semantic.json",
+        "sha256": "847f804ac6fdd552b4c3733d4b0e0d51514e7ab67c60e590192765535f9754ce"
+      },
+      "acceptance_scope": "Twenty fresh randomized native trajectories. Pinned recorder binds exact task actor handles and direct gripper command caches; independent saved-array audit recomputes initial-false/final-true actor-origin predicates. No independent handle observation, physics replay or intermediate-first-success claim."
     }
   },
   "schema_version": "generation-capability-evidence.v1"
