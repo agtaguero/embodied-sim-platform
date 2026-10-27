@@ -764,15 +764,28 @@
       "acceptance_scope": "Twenty fresh randomized native trajectories. Pinned recorder binds exact task actor handles and direct gripper command caches; independent saved-array audit recomputes initial-false/final-true actor-origin predicates. No independent handle observation, physics replay or intermediate-first-success claim."
     },
     "robotwin.move_stapler_pad.clean.script.v1": {
-      "accepted_episodes": 2,
-      "commands": 258,
-      "dataset_sha256": "1e2776f745870d42b635c885fa3b6d5da8bc4ba278d230651f438fda84207e90",
-      "generation_id": "gen-b7057220a01e4561a2a2",
+      "acceptance_scope": "Twenty fresh clean native expert trajectories. Independent native-precision actor-origin initial-false/final-true geometry plus SHA-bound normal expert completion and dense-command terminal gripper-cache certificate; cache not directly recorded. No intermediate predicate, handle-observation or physics replay claim.",
+      "accepted_episodes": 20,
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-phase6-research-20261027-v1/native-preparation-v1/formal/move_stapler_pad/primary-audit.json",
+        "sha256": "8460e09d4f56182ecd16f85c80d278412cbf38162113d3fed767dbdd624c06b5"
+      },
+      "attempted_candidates": 22,
+      "commands": 2710,
+      "dataset_sha256": "1fae20a77031a59346cfcf820ff6489894eed243535cc8c76c39f3f6605aa905",
+      "generation_id": "gen-ee90b081670848fdbe9e",
       "identity_sha256": "5d9a7a6cf0d2b0729dfb7445191fdd3210c92860505ac0f8e7557705d70b96c5",
-      "plan_sha256": "065ca33e25704cfd0a3f8e4227ba84980719e4fc70da1de28cf5655b607db498",
-      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_stapler_pad.clean.script.v1.json",
+      "plan_sha256": "e36ced78902be420bd76640b4959b19679a1c2eaf08cbf545f283107494571a4",
+      "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-phase6-research-20261027-v1/native-preparation-v1/formal/move_stapler_pad/validation.json",
+      "raw_report_sha256": "eddb1f500524b50a8482862a3345fa67c301b4ff4ed6c8b85fe3ac886a61a986",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase6-20261027.json",
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-phase6-research-20261027-v1/native-preparation-v1/formal/move_stapler_pad-independent-audit.json",
+        "sha256": "de415f778082ac6e5598d946d8dd763c7a3c33c9d4bd76a324f774d3ffabec8a"
+      },
       "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "worker_code_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0"
     },
     "robotwin.move_stapler_pad.randomized.script.v1": {
       "accepted_episodes": 2,
@@ -2463,6 +2476,30 @@
         "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
       },
       "validation_evidence": "docs/validation/validation-generation-libero-registry-wave8-20261027.json"
+    },
+    "robotwin.place_object_stand.clean.script.v1": {
+      "acceptance_scope": "Twenty fresh clean native expert trajectories. Independent native-precision actor-origin initial-false/final-true geometry plus SHA-bound normal expert completion and dense-command terminal gripper-cache certificate; cache not directly recorded. No intermediate predicate, handle-observation or physics replay claim.",
+      "accepted_episodes": 20,
+      "array_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-phase6-research-20261027-v1/native-preparation-v1/formal/place_object_stand/primary-audit.json",
+        "sha256": "453b2e0b6fdf16c8362cc74699aa9bf10ff91306d125a1ed7c6a40bf25d571c6"
+      },
+      "attempted_candidates": 21,
+      "commands": 2471,
+      "dataset_sha256": "c8c695c2c6df2ae660bbc2b6b8758850927dd2cdf7d118e7d48841348fc2cba8",
+      "generation_id": "gen-97601c16fdd64228ad9f",
+      "identity_sha256": "1848abe26cc70c8744804b752760b723d0c1ce933d17be0e37efb7ca4cd3b22d",
+      "plan_sha256": "edf9c738cc2f2f188c102f7535c4b941e1087b74ed0e618bebbb09020e2a0647",
+      "provider_code_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-phase6-research-20261027-v1/native-preparation-v1/formal/place_object_stand/validation.json",
+      "raw_report_sha256": "79559e133eab8ae88d067c3956e1218da7fe79a559ffde2bb47f4e15bb4c6071",
+      "report": "docs/validation/validation-generation-robotwin-formal20-phase6-20261027.json",
+      "saved_predicate_audit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-phase6-research-20261027-v1/native-preparation-v1/formal/place_object_stand-independent-audit.json",
+        "sha256": "89a4180f5d5ea869f32c725a258572e9f916ffd9efe8c43f7fdca29dd128c3bb"
+      },
+      "status": "passed",
+      "worker_code_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
