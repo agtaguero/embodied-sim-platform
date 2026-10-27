@@ -11,12 +11,23 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import selectors
+import signal
+import subprocess
+import sys
 from pathlib import Path
 import stat
 import threading
 import time
 import uuid
 
+# A fixed absolute script entry preserves the parent's cwd (relative runtime
+# settings) while importing this exact checkout, not a different cwd checkout.
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = 'local_platform'
+
+from .generation.catalog import get_catalog as _native_catalog_loader
 from .generation.catalog_snapshot import public_catalog
 from .generation.service import GenerationService
 
@@ -24,6 +35,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = 'generation-display-cache.v1'
 MAX_BYTES = 4 * 1024**2
 MAX_BINDING_BYTES = 64 * 1024**2
+SCAN_PROTOCOL = 'generation-display-scan.v1'
+MAX_SCAN_INPUT = 64 * 1024
+MAX_SCAN_STDERR = 64 * 1024
+SCAN_TIMEOUT_SECONDS = 600.
+SCAN_TERMINATE_SECONDS = 1.
+SCAN_REAP_SECONDS = 5.
 COVERAGE_FIELDS = frozenset({'benchmark_id', 'total_tasks', 'implemented_script_tasks',
     'validated_script_tasks', 'validated_augmentation_tasks', 'implemented_source_replay_tasks',
     'validated_source_replay_tasks', 'remaining_reason'})
@@ -92,6 +109,248 @@ def display_context(config, data_root, *, root=ROOT):
     return {'schema': SCHEMA, 'config': deepcopy(config),
             'runtime_root': str(catalog.runtime_root().resolve()),
             'data_root': str(Path(data_root).absolute()), 'code_and_evidence_sha256': digest(hashes)}
+
+
+def _strict_json(raw):
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError('Duplicate display protocol key')
+            result[key] = value
+        return result
+    def constant(value):
+        raise ValueError('Nonfinite display protocol number')
+    return json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+
+
+def _unreaped_exit(process):
+    """Observe exit without releasing its PID/PGID identity before group cleanup."""
+    result = os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    if result is None:
+        return None
+    return result.si_status if result.si_code == os.CLD_EXITED else -result.si_status
+
+
+def _scan_group_alive(pgid):
+    """Linux process-group readback while its unreaped leader pins the PGID."""
+    for entry in os.scandir('/proc'):
+        if not entry.name.isdigit():
+            continue
+        try:
+            raw = Path(entry.path, 'stat').read_text()
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        # A process name may contain spaces/parentheses. Permission and other
+        # observation errors propagate: never claim an unobserved group exit.
+        fields = raw[raw.rfind(')') + 2:].split()
+        if int(fields[2]) == pgid and fields[0] not in {'Z', 'X'}:
+            return True
+    return False
+
+
+def _terminate_scan(process):
+    # No poll()/wait() precedes group signalling. The unreaped child prevents
+    # its PID from being reused for somebody else's process group.
+    if process.returncode is not None:
+        return
+    # A changed SIGCHLD disposition or an unexpected external reaper must not
+    # turn a stale Popen PID into authority to signal an unrelated group.
+    _unreaped_exit(process)
+    def send(sig):
+        try:
+            os.killpg(process.pid, sig)
+        except ProcessLookupError:
+            pass
+    failure = None
+    try:
+        send(signal.SIGTERM)
+        end = time.monotonic() + SCAN_TERMINATE_SECONDS
+        while _unreaped_exit(process) is None and time.monotonic() < end:
+            time.sleep(.02)
+    except BaseException as exc:
+        failure = exc
+    finally:
+        # Even a successfully exited leader may have a metadata probe left in
+        # its group. Kill that group before reaping the still-owned leader.
+        try:
+            send(signal.SIGKILL)
+        except BaseException as exc:
+            failure = exc
+        finally:
+            end = time.monotonic() + SCAN_REAP_SECONDS
+            try:
+                while _scan_group_alive(process.pid):
+                    if time.monotonic() >= end:
+                        raise RuntimeError('Catalog scan group still active after kill')
+                    time.sleep(.02)
+            finally:
+                process.wait(timeout=max(.05, end - time.monotonic()))
+    if failure is not None:
+        raise RuntimeError('Catalog scan group cleanup failed') from failure
+
+
+class CatalogProcessLoader:
+    """One bounded, cancellable display scan; never generation execution IPC.
+
+    A new interpreter deliberately loses cross-refresh identity/parse caches.
+    Every scan still runs the original fresh catalog checks. Catalog metadata
+    subprocesses inherit this dedicated process group and are cleaned up too.
+    """
+    def __init__(self, *, timeout_seconds=SCAN_TIMEOUT_SECONDS):
+        self._timeout = timeout_seconds
+        self._lock = threading.Lock()
+        self._closed = self._active = False
+        self._cleanup_error = None
+        self._cancel = threading.Event()
+        self._finished = threading.Event()
+        self._finished.set()
+
+    def _command(self):
+        # No executable, module or arbitrary code arrives through the request.
+        return [sys.executable, '-B', str(Path(__file__).resolve()), '--catalog-worker']
+
+    def load(self, context, key):
+        request = encoded({'protocol': SCAN_PROTOCOL, 'key': key, 'context': context})
+        if len(request) > MAX_SCAN_INPUT:
+            raise ValueError('Catalog scan input exceeds its byte budget')
+        if key != digest(context):
+            raise ValueError('Catalog scan context does not match its key')
+        with self._lock:
+            if self._closed:
+                raise RuntimeError('Catalog scan loader is closed')
+            if self._active:
+                raise RuntimeError('Catalog scan already running')
+            self._active = True
+            self._finished.clear()
+        process = None
+        try:
+            env = os.environ.copy()
+            env.pop('PYTHONOPTIMIZE', None)
+            env.update(PYTHONDONTWRITEBYTECODE='1', GIT_OPTIONAL_LOCKS='0')
+            # Keep the raw runtime-root environment (including unset/relative/
+            # symlink spelling) and cwd: catalog execution identities use it.
+            # The normalized context is a display binding, not a replacement.
+            with self._lock:
+                if self._closed:
+                    raise RuntimeError('Catalog scan loader is closed')
+                process = subprocess.Popen(self._command(), stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                    cwd=os.getcwd(), start_new_session=True, bufsize=0)
+            output, errors = bytearray(), bytearray()
+            offset = 0
+            deadline = time.monotonic() + self._timeout
+            with selectors.DefaultSelector() as selector:
+                for pipe, event, name in ((process.stdin, selectors.EVENT_WRITE, 'stdin'),
+                        (process.stdout, selectors.EVENT_READ, 'stdout'),
+                        (process.stderr, selectors.EVENT_READ, 'stderr')):
+                    os.set_blocking(pipe.fileno(), False)
+                    selector.register(pipe, event, name)
+                while True:
+                    if self._cancel.is_set():
+                        raise RuntimeError('Catalog scan cancelled')
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError('Catalog display scan timed out')
+                    exited = _unreaped_exit(process)
+                    events = selector.select(0 if exited is not None else .05)
+                    for selected, _ in events:
+                        pipe, name = selected.fileobj, selected.data
+                        if name == 'stdin':
+                            try:
+                                offset += os.write(pipe.fileno(), request[offset:offset+8192])
+                            except BrokenPipeError:
+                                offset = len(request)
+                            if offset == len(request):
+                                selector.unregister(pipe); pipe.close()
+                        else:
+                            block = os.read(pipe.fileno(), 65536)
+                            if not block:
+                                selector.unregister(pipe); pipe.close()
+                                continue
+                            buffer, limit = (output, MAX_BYTES) if name == 'stdout' else (errors, MAX_SCAN_STDERR)
+                            if len(buffer) + len(block) > limit:
+                                raise ValueError('Catalog scan ' + name + ' exceeds its byte budget')
+                            buffer.extend(block)
+                    # Drain bytes already written, but do not wait indefinitely
+                    # for a grandchild holding a pipe after its leader exits.
+                    if exited is not None and not events:
+                        if exited != 0:
+                            detail = errors.decode('utf-8', errors='replace')[-1000:]
+                            raise RuntimeError(f'Catalog display scan exited {exited}: {detail}')
+                        break
+            response = _strict_json(output)
+            if (not isinstance(response, dict) or set(response) != {'protocol','key','catalog'}
+                    or response['protocol'] != SCAN_PROTOCOL or response['key'] != key):
+                raise ValueError('Invalid catalog scan response binding')
+            value = projection(response['catalog'])
+            if value != response['catalog']:
+                raise ValueError('Catalog scan returned nonpublic fields')
+            return value
+        finally:
+            try:
+                if process is not None:
+                    try:
+                        _terminate_scan(process)
+                    except BaseException as exc:
+                        with self._lock:
+                            self._closed = True
+                            self._cleanup_error = str(exc) or type(exc).__name__
+                        raise
+                    finally:
+                        for pipe in (process.stdin, process.stdout, process.stderr):
+                            if pipe is not None:
+                                pipe.close()
+            finally:
+                with self._lock:
+                    self._active = False
+                    self._finished.set()
+
+    def close(self):
+        with self._lock:
+            self._closed = True
+            self._cancel.set()
+        # Only the owner thread signals/reaps its child. Concurrent close calls
+        # cannot race killpg against a reaped/reused PID.
+        if not self._finished.wait(SCAN_TERMINATE_SECONDS + SCAN_REAP_SECONDS + 2):
+            raise RuntimeError('Catalog scan cleanup did not finish')
+        with self._lock:
+            if self._cleanup_error:
+                raise RuntimeError(self._cleanup_error)
+
+
+def _catalog_worker():
+    """Read-only full catalog entry; no server/Manager/SQLite initialization."""
+    try:
+        raw = sys.stdin.buffer.read(MAX_SCAN_INPUT + 1)
+        if len(raw) > MAX_SCAN_INPUT:
+            raise ValueError('Catalog scan request exceeds its byte budget')
+        request = _strict_json(raw)
+        if (not isinstance(request, dict) or set(request) != {'protocol','key','context'}
+                or request['protocol'] != SCAN_PROTOCOL):
+            raise ValueError('Invalid catalog scan request')
+        context = request['context']
+        if (not isinstance(context, dict) or set(context) != {'schema','config','runtime_root','data_root','code_and_evidence_sha256'}
+                or not isinstance(context['config'], dict)
+                or not isinstance(context['runtime_root'], str) or not Path(context['runtime_root']).is_absolute()
+                or not isinstance(context['data_root'], str) or not Path(context['data_root']).is_absolute()
+                or request['key'] != digest(context)):
+            raise ValueError('Invalid catalog scan context')
+        # Both ends bind exact source/evidence/config/root. Parent also checks
+        # its epoch/key again before updating memory or publishing to disk.
+        if display_context(context['config'], context['data_root']) != context:
+            raise ValueError('Catalog scan context changed before loading')
+        value = projection(_native_catalog_loader(context['config'], refresh=True))
+        if display_context(context['config'], context['data_root']) != context:
+            raise ValueError('Catalog scan context changed during loading')
+        raw = encoded({'protocol': SCAN_PROTOCOL, 'key': request['key'], 'catalog': value})
+        if len(raw) > MAX_BYTES:
+            raise ValueError('Catalog scan response exceeds its byte budget')
+        sys.stdout.buffer.write(raw)
+        sys.stdout.buffer.flush()
+        return 0
+    except Exception as exc:
+        sys.stderr.write((str(exc) or type(exc).__name__)[:1000] + '\n')
+        return 1
 
 
 class DisplayStore:
@@ -281,7 +540,10 @@ class DurableCatalogDisplay:
 
     def _refresh(self, epoch, key, context):
         try:
-            value, error = projection(self._loader(deepcopy(context['config']))), None
+            loaded = (self._loader.load(deepcopy(context), key)
+                      if isinstance(self._loader, CatalogProcessLoader)
+                      else self._loader(deepcopy(context['config'])))
+            value, error = projection(loaded), None
         except BaseException as exc:
             value, error = None, str(exc)[:1000] or type(exc).__name__
         try:
@@ -331,14 +593,18 @@ class DurableCatalogDisplay:
             self._closed = True
             self._epoch += 1
             self._restoring = None
+        if isinstance(self._loader, CatalogProcessLoader):
+            self._loader.close()
 
 
 class DisplayGenerationService(GenerationService):
     """Override presentation/lifecycle only; strict generation methods inherited."""
     def __init__(self, manager, recipe_catalog, *, recipe_resolver=None, display_loader=None):
         super().__init__(manager, recipe_catalog, recipe_resolver=recipe_resolver)
+        loader = (CatalogProcessLoader() if display_loader is _native_catalog_loader
+                  else display_loader or (lambda config: self.catalog()))
         self.display = DurableCatalogDisplay(
-            display_loader or (lambda config: self.catalog()),
+            loader,
             lambda: display_context(manager.config(), manager.directory),
             Path(manager.directory) / 'catalog-display')
 
@@ -346,5 +612,13 @@ class DisplayGenerationService(GenerationService):
         return self.display.read(refresh=refresh)
 
     def close(self):
-        self.display.close()
-        super().close()
+        try:
+            self.display.close()
+        finally:
+            super().close()
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] != ['--catalog-worker']:
+        raise SystemExit('Expected --catalog-worker')
+    raise SystemExit(_catalog_worker())
