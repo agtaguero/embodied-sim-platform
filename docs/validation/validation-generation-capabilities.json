@@ -2388,6 +2388,81 @@
         "sha256": "847f804ac6fdd552b4c3733d4b0e0d51514e7ab67c60e590192765535f9754ce"
       },
       "acceptance_scope": "Twenty fresh randomized native trajectories. Pinned recorder binds exact task actor handles and direct gripper command caches; independent saved-array audit recomputes initial-false/final-true actor-origin predicates. No independent handle observation, physics replay or intermediate-first-success claim."
+    },
+    "libero.libero_spatial.pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 21,
+      "commands": 2224,
+      "dataset_sha256": "3f0294a7da925cbd84ff45363df9aaa3c6fb710446057f2084852919659bdc38",
+      "generation_id": "gen-0e8d9a7e64034dc0806b",
+      "identity_sha256": "b888bf50dd100b058dec0773f17133fc1f510dc599050ee3ae20a39c28ad94c4",
+      "plan_sha256": "a955eea0d091948f1be6b31841a22a5108178750a6fdd9902ec74edd83ab5377",
+      "worker_code_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-001/formal/native-report.json",
+      "report_sha256": "93268b09d1b4ffd2047248d43de4d091e86636922e7a54c5de9839abb02f06b7",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-001/formal/array-audit.json",
+        "sha256": "551430c73b4bb1c9099d6b41a3981c22c13234a22c9c93a84b87d64dc8830fb0"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "3f0294a7da925cbd84ff45363df9aaa3c6fb710446057f2084852919659bdc38",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-001/formal/predicate-audit.json",
+        "sha256": "96a0a1aa0a138714e1ae581b8b198d67a4823fed839e253ace930c4be4888ac2",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave8-20261027.json"
+    },
+    "libero.libero_spatial.pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 21,
+      "commands": 2579,
+      "dataset_sha256": "fd079064083a3cbf706eed677e4cff373951920deac3cfbb2791803a9c7d7a52",
+      "generation_id": "gen-1b16696a2e274c1ab018",
+      "identity_sha256": "358cf7e1aa6f5aff050819a819c9bf86fc76d598dd8af091448ff936f4246dbf",
+      "plan_sha256": "f7fcf68ab68699b102accacfd0da6ed440d1ab633659f8a71b3ddaa906f3a27d",
+      "worker_code_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-004/formal/native-report.json",
+      "report_sha256": "ece7f368e556d49ecead7dadf4c600698079c61e088144141947f906abd2a5c5",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-004/formal/array-audit.json",
+        "sha256": "eb0a25d598adc8e4f0ac384f1403598696d2c39b5812b31fc3659696dd94df57"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "fd079064083a3cbf706eed677e4cff373951920deac3cfbb2791803a9c7d7a52",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-004/formal/predicate-audit.json",
+        "sha256": "029671a5440c8aaa88be8daf0a133870fdd552d14c73f946e1fb8ea8f163080b",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave8-20261027.json"
+    },
+    "libero.libero_spatial.pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate.source_replay.v1": {
+      "accepted_episodes": 20,
+      "attempted_candidates": 21,
+      "commands": 2189,
+      "dataset_sha256": "26d9b0469276b51c88b8f9b0c682a74fc0ab20d96c927c21ed1d3d71319a0102",
+      "generation_id": "gen-3322ee4c46784ea4908b",
+      "identity_sha256": "e2256a290f0e42429976f2b6760ebd617e83f318cdb5c8d436ea43cc167380b9",
+      "plan_sha256": "0de18af9fb5a540801c9a453dc7d7c484537b4da1b6983e2b7df730e063af7ed",
+      "worker_code_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+      "status": "passed",
+      "provider_code_sha256": "ab0cbb57dec92771c46f7defdb078bf6f158ae112ab3d5fa750bc173d7051bd8",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-006/formal/native-report.json",
+      "report_sha256": "46c9fcd5696f5c03656904f89bb2148169ba35a331d164b2afd946a4497bca4d",
+      "array_audit": {
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-006/formal/array-audit.json",
+        "sha256": "0f94fcf8e2c2a627648f5f61aaac4b228a7387a582e18b8152e643ed776814cf"
+      },
+      "saved_predicate_audit": {
+        "dataset_sha256": "26d9b0469276b51c88b8f9b0c682a74fc0ab20d96c927c21ed1d3d71319a0102",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/libero-registry-wave8-preparation-20261027-v1/native-v1/stages/libero-official-spatial-006/formal/predicate-audit.json",
+        "sha256": "8bf17e2148ac2976ff925c2a9e456888c9440df85e369765fef6719935c00fea",
+        "scope": "All published initial/final states: fresh native BDDL false/true and exact six proprio fields; no action replay or rendering."
+      },
+      "validation_evidence": "docs/validation/validation-generation-libero-registry-wave8-20261027.json"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
