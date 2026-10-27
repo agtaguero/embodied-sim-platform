@@ -142,7 +142,7 @@ class DisplayStore:
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             return None
 
-    def write(self, key, catalog, checked_at):
+    def write(self, key, catalog, checked_at, *, publish=None):
         catalog = projection(catalog)
         record = dict(schema_version=SCHEMA, key=key, checked_at=checked_at,
                       catalog=catalog, sha256=digest(catalog))
@@ -162,8 +162,17 @@ class DisplayStore:
             try:
                 with os.fdopen(fd, 'wb') as stream:
                     stream.write(raw); stream.flush(); os.fsync(stream.fileno())
-                os.replace(name, 'last-success.json', src_dir_fd=directory, dst_dir_fd=directory)
-                os.fsync(directory)
+                def replace():
+                    os.replace(name, 'last-success.json', src_dir_fd=directory, dst_dir_fd=directory)
+                # Payload preparation and both fsyncs stay outside the display
+                # state lock. The caller guards only the atomic publication.
+                if publish is None:
+                    replace()
+                    published = True
+                else:
+                    published = publish(replace)
+                if published:
+                    os.fsync(directory)
             finally:
                 try: os.unlink(name, dir_fd=directory)
                 except FileNotFoundError: pass
@@ -178,6 +187,7 @@ class DurableCatalogDisplay:
         self._key = self._value = self._checked_at = self._last_attempt = None
         self._error = self._storage_error = None
         self._epoch = 0
+        self._restoring = None
         self._closed = self._running = self._cached = False
 
     def _reset(self, key):
@@ -186,23 +196,45 @@ class DurableCatalogDisplay:
         self._value = self._checked_at = self._last_attempt = None
         self._error = self._storage_error = None
         self._cached = False
+        self._restoring = None
 
     def invalidate(self):
         with self._lock:
             self._reset(None)
 
+    def _snapshot(self):
+        """Caller holds _lock; this method performs no storage or context I/O."""
+        expired = self._last_attempt is None or self._clock() - self._last_attempt >= self._ttl
+        result = deepcopy(self._value) if self._value is not None else {
+            'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': []}
+        message = '生成能力目录服务已停止' if self._closed else self._error
+        refreshing = (self._running or self._restoring is not None) and not self._closed
+        result['catalog_status'] = {
+            'state': 'error' if message else 'ready' if self._value is not None else 'loading',
+            'checked_at': self._checked_at, 'error': message,
+            'refreshing': refreshing, 'cached': self._cached,
+            'stale': self._cached or expired or bool(message) or refreshing,
+            'storage_error': self._storage_error,
+        }
+        return result
+
     def read(self, *, refresh=False):
-        # A settings invalidation during the bounded key read must not restore
-        # the preceding configuration even for a single display response.
+        # Context remains exact and synchronous. Only one caller restores a new
+        # key; concurrent reads can report loading without waiting for its disk.
         for _ in range(3):
             with self._lock:
+                if self._closed:
+                    return self._snapshot()
                 observed_epoch = self._epoch
             try:
                 context = self._context()
                 key, error = digest(context), None
             except Exception as exc:
                 context, key, error = None, None, str(exc)[:1000] or type(exc).__name__
+            restore = None
             with self._lock:
+                if self._closed:
+                    return self._snapshot()
                 if observed_epoch != self._epoch:
                     continue
                 if error:
@@ -210,34 +242,42 @@ class DurableCatalogDisplay:
                     self._error = error
                 elif self._key != key:
                     self._reset(key)
-                    saved = self._store.read(key)
+                    restore = self._restoring = (self._epoch, key)
+                epoch = self._epoch
+            if restore is not None:
+                saved = self._store.read(key)
+                with self._lock:
+                    if self._closed:
+                        return self._snapshot()
+                    if self._restoring != restore or self._epoch != epoch:
+                        continue
+                    self._restoring = None
                     if saved is not None:
                         self._value, self._checked_at = saved
                         self._cached = True
+            with self._lock:
+                if self._closed:
+                    return self._snapshot()
+                if self._epoch != epoch:
+                    continue
                 expired = self._last_attempt is None or self._clock() - self._last_attempt >= self._ttl
-                if not self._closed and not error and not self._running and (refresh or expired):
+                if (not error and not self._running and self._restoring is None
+                        and (refresh or expired)):
                     self._running = True
                     self._last_attempt = self._clock()
                     self._error = None
                     try:
-                        threading.Thread(target=self._refresh, args=(self._epoch, key, context),
+                        threading.Thread(target=self._refresh, args=(epoch, key, context),
                                          daemon=True, name='generation-catalog-display').start()
                     except RuntimeError as exc:
                         self._running, self._error = False, str(exc)
-                result = deepcopy(self._value) if self._value is not None else {
-                    'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': []}
-                message = '生成能力目录服务已停止' if self._closed else self._error
-                result['catalog_status'] = {
-                    'state': 'error' if message else 'ready' if self._value is not None else 'loading',
-                    'checked_at': self._checked_at, 'error': message,
-                    'refreshing': self._running and not self._closed, 'cached': self._cached,
-                    'stale': self._cached or expired or bool(message) or self._running,
-                    'storage_error': self._storage_error,
-                }
-                return result
+                return self._snapshot()
         return {'schema_version': 'generation-catalog.v1', 'items': [], 'coverage': [],
                 'catalog_status': {'state': 'error', 'checked_at': None, 'error': '目录配置正在变化，请重试',
                     'refreshing': False, 'cached': False, 'stale': True, 'storage_error': None}}
+
+    def _matches(self, epoch, key):
+        return not self._closed and epoch == self._epoch and key == self._key
 
     def _refresh(self, epoch, key, context):
         try:
@@ -249,25 +289,48 @@ class DurableCatalogDisplay:
         except Exception:
             matches = False
         with self._lock:
-            self._running = False
-            if self._closed or epoch != self._epoch or key != self._key or not matches:
+            if not self._matches(epoch, key) or not matches:
+                self._running = False
                 return
             self._last_attempt = self._clock()
             self._error = error
-            if error is None:
-                self._value, self._cached = value, False
-                self._checked_at = datetime.now(timezone.utc).isoformat()
-                self._storage_error = None
-                try:
-                    self._store.write(key, value, self._checked_at)
-                except (OSError, ValueError) as exc:
-                    # Successful in-memory display is useful even on a read-only disk.
+            if error is not None:
+                self._running = False
+                return
+            self._value, self._cached = value, False
+            self._checked_at = checked_at = datetime.now(timezone.utc).isoformat()
+            self._storage_error = None
+
+        def publish(replace):
+            # Recheck after potentially slow preparation/fsync. Invalidation or
+            # close wins over an old writer, including a same-key A→B→A change.
+            try:
+                current = digest(self._context()) == key
+            except Exception:
+                current = False
+            with self._lock:
+                if not current or not self._matches(epoch, key):
+                    return False
+                replace()
+                return True
+
+        try:
+            self._store.write(key, value, checked_at, publish=publish)
+        except (OSError, ValueError) as exc:
+            with self._lock:
+                if self._matches(epoch, key):
                     self._storage_error = str(exc)[:1000]
+        finally:
+            with self._lock:
+                # Keep one worker through persistence; a new key will start its
+                # own refresh on the next read after this worker exits.
+                self._running = False
 
     def close(self):
         with self._lock:
             self._closed = True
             self._epoch += 1
+            self._restoring = None
 
 
 class DisplayGenerationService(GenerationService):

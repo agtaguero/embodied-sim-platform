@@ -175,7 +175,7 @@ def test_store_refuses_symlinks_and_special_files_without_touching_targets(tmp_p
 
 def test_disk_failure_does_not_discard_successful_memory_display(tmp_path, monkeypatch):
     cache = display.DurableCatalogDisplay(lambda cfg: value(), context, tmp_path/'cache')
-    monkeypatch.setattr(cache._store, 'write', lambda *args: (_ for _ in ()).throw(OSError('read-only disk')))
+    monkeypatch.setattr(cache._store, 'write', lambda *args, **kwargs: (_ for _ in ()).throw(OSError('read-only disk')))
     result = settled(cache)
     assert result['items'][0]['available']
     assert result['catalog_status']['state'] == 'ready'
