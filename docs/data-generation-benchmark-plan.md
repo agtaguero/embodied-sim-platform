@@ -31,7 +31,7 @@
 | G1 | DONE | RoboCasa官方MimicGen首项接入：固定fork及依赖，核对官方源格式；按官方模板准备源、生成、提取图像、平台发布。首项候选PickPlaceCounterToSink，20条新场景成功轨迹及导出/读取验收 | G2.0 |
 | G2.0 | DONE | RoboCasa官方模板支持矩阵：沿用G1固定官方版本，逐项核对模板、接口、任务名、机器人、后端、源数据和兼容缺口；冻结首批共享实现及预算。不凭名称猜映射，不启动无源或无明确官方依据的组合 | G2.1 |
 | G2.1 | DONE | OpenDrawer/CloseDrawer官方MimicGen共享接入；使用冻结前10源，各20成功，按每项200候选/2400秒/4GiB累计上限验收；保留G1有效身份与证据 | G2.2 |
-| G2.2 | QUEUED | CloseFridgeDrawer/OpenFridgeDrawer/SlideDishwasherRack官方MimicGen接入；固定官方归档及前10源选择，先核对payload/索引/默认夹爪和prepare，再各20成功验收 | 下一RoboCasa冻结批次 |
+| G2.2 | IN_PROGRESS | CloseFridgeDrawer/OpenFridgeDrawer/SlideDishwasherRack官方MimicGen接入；固定官方归档及前10源选择，先核对payload/索引/默认夹爪和prepare，再各20成功验收 | 下一RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -259,3 +259,10 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   小型文档更新，按共享目录文档例外在main按明确文件提交，不重复原生或全回归。
   下一goal G2.2的三个任务已冻结，payload/索引/默认夹爪解析/官方prepare仍待完成；
   RoboCasa整个阶段尚未交付，RoboTwin与ManiSkill继续按顺序排队。
+
+- **G2.2已启动（2026-10-28）**：G2.1工具goal已complete（累计约71分钟），以收尾
+  主线`76d5cf1`为基点创建`codex/robocasa-mimicgen-g2-fridge-rack`，下一goal已激活。
+  三项官方归档和前10条选择已冻结；下一步验证payload、建立独立源索引、解析官方
+  默认夹爪和prepare。保持G1/G2.1 provider/config/source索引哈希闭包，创建新的worker
+  身份和计划，不能追加旧冻结registry导致既有证据失效。源准备和原生任务串行，
+  按冻结累计预算执行；本次启动记录未运行下一批仿真，也不重复已通过的全回归。

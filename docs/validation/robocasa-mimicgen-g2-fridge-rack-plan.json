@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-batch-freeze.v1",
   "goal_id": "G2.2",
-  "status": "QUEUED_SCOPE_ARCHIVES_SELECTION_AND_BUDGET_FROZEN_INPUT_VALIDATION_PENDING",
+  "status": "IN_PROGRESS_INPUT_VALIDATION_PENDING",
   "sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
@@ -1363,5 +1363,14 @@
       "Progress record and completed branch cleanup before goal completion"
     ],
     "execution_budget": "Cumulative wall time includes submit/retry; no unbounded automatic retries; source preparation and native tasks remain serial"
+  },
+  "execution_start": {
+    "date": "2026-10-28",
+    "base_commit": "76d5cf1",
+    "branch": "codex/robocasa-mimicgen-g2-fridge-rack",
+    "prior_goal": "G2.1 complete;3 total admitted RoboCasa MimicGen tasks",
+    "tool_goal": "active",
+    "pending_first_step": "selected action/state/XML payload validation, independent source index and actual official default gripper resolution before prepare/formal",
+    "prior_native_runs_repeated": 0
   }
 }
