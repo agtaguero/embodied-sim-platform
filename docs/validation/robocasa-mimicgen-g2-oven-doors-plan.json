@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T13:02:15.375494+00:00",
-  "status": "IN_PROGRESS_INPUT_AUDIT_PENDING",
+  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
   "proposed_goal": "G2.4",
   "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.3 completion; this audit does not activate or admit these tasks.",
@@ -48,7 +48,7 @@
       "task_id": "OpenOven",
       "official_task_name": "OpenOven",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "human_source": {
         "date": "20250820",
         "registry_path": "v1.0/pretrain/atomic/OpenOven/20250820",
@@ -59,10 +59,10 @@
         "registry_horizon": 300,
         "registry_evidence": "OpenOven_registry",
         "box_evidence": "OpenOven_box_link",
-        "archive_bytes_verified": false,
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "url_network_verified": false
+        "archive_bytes_verified": true,
+        "archive_sha256": "9bf895d6d647f0e2b4cbe2ad3343105d15a4d401ab63f7e2bc1aa5612cef8839",
+        "archive_size_bytes": 63784960,
+        "url_network_verified": true
       },
       "template": {
         "name": "OpenOven",
@@ -152,16 +152,140 @@
         "success": "all native door normalized joint values >= 0.90",
         "robot_placement": "Official left/right side placement and native random selection; keep task-specific Y offset (.CloseOven Y_OFS=-0.25) unchanged"
       },
-      "robot_id": null,
-      "controller": null,
+      "robot_id": "PandaOmron",
+      "controller": {
+        "type": "HYBRID_MOBILE_BASE",
+        "arm": "OSC_POSE",
+        "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+      },
       "gripper_types": null,
-      "metadata_status": "Unknown: this audit did not inspect any human source payload or metadata; do not infer robot, controller, or absent gripper key from previous tasks"
+      "metadata_status": "Verified actual source metadata; gripper_types remains absent; official initialized default recorded separately.",
+      "gripper_types_present": false,
+      "resolved_gripper_binding": {
+        "robots": [
+          {
+            "default_gripper": {
+              "right": "PandaGripper"
+            },
+            "grippers": {
+              "right": {
+                "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                "dof": 1
+              }
+            },
+            "requested_gripper": {
+              "right": "default"
+            },
+            "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+          }
+        ],
+        "selection": "official_environment_default"
+      },
+      "input_binding": {
+        "source_id": "robocasa-open-oven-pretrain-20250820-mimicgen-v1",
+        "source_index_sha256": "f2c11f553863a642fff00a9db7145e5eeda3a2059c5e30c89fc826003d9a9b5f",
+        "configuration_sha256": "eba1b8538b380af9c5ab9f1ee53e237cbfe549582f5c838c81083b7b553f4c85",
+        "input_sha256": "0ccbb24ab29a666493471ce880120293fd28b3bdc1c61b2dc7d8f18c072f72dd",
+        "provenance_sha256": "e438a6e142f56e4eb7625b0f6bec0361d606a72acf1e91e3dd0c0adcdd1ceadf",
+        "selected_source_episodes": [
+          {
+            "adapted_hdf5_key": "demo_0",
+            "episode_metadata_sha256": "21474715d50984cd7eba4db4cb665f8c7137810e58226712ce6ccb54c1f9f5c7",
+            "source_key": "episode_000000",
+            "state_width": 200,
+            "steps": 178
+          },
+          {
+            "adapted_hdf5_key": "demo_1",
+            "episode_metadata_sha256": "d32c72b57b64f75883a1be052e50f5fc154706627d1c29df4ea0956517b1ad08",
+            "source_key": "episode_000001",
+            "state_width": 252,
+            "steps": 158
+          },
+          {
+            "adapted_hdf5_key": "demo_2",
+            "episode_metadata_sha256": "316104f0f114dd0cb2e1bc8106d74c47d58d073b01e481f9eb0af123a4d3f477",
+            "source_key": "episode_000002",
+            "state_width": 306,
+            "steps": 120
+          },
+          {
+            "adapted_hdf5_key": "demo_3",
+            "episode_metadata_sha256": "d2447e74a5ccb41c25826081fb5355edb64d7c922326ccea445c3723f60fb456",
+            "source_key": "episode_000003",
+            "state_width": 232,
+            "steps": 148
+          },
+          {
+            "adapted_hdf5_key": "demo_4",
+            "episode_metadata_sha256": "06b4f84822db31949afccb9ede6d22c241641c5edc2d60d74373dce5f2a3ebee",
+            "source_key": "episode_000004",
+            "state_width": 188,
+            "steps": 135
+          },
+          {
+            "adapted_hdf5_key": "demo_5",
+            "episode_metadata_sha256": "0952667613bcc1c816efbaf9de24dbe9b855d69512c44ab097413bdc58e1dfd0",
+            "source_key": "episode_000005",
+            "state_width": 304,
+            "steps": 141
+          },
+          {
+            "adapted_hdf5_key": "demo_6",
+            "episode_metadata_sha256": "d6c26dae77a977178eae279e4439c34d01534f622e78aba8f2239a035323102a",
+            "source_key": "episode_000006",
+            "state_width": 252,
+            "steps": 158
+          },
+          {
+            "adapted_hdf5_key": "demo_7",
+            "episode_metadata_sha256": "80d699c2e62788dd7b04b22ab368f3251489273a3822d5e9bb6a6f099c04a095",
+            "source_key": "episode_000007",
+            "state_width": 206,
+            "steps": 139
+          },
+          {
+            "adapted_hdf5_key": "demo_8",
+            "episode_metadata_sha256": "028139f1e2eab794a2d1728dda7344b16025d09aea48f134a5b7dbbd91938d96",
+            "source_key": "episode_000008",
+            "state_width": 257,
+            "steps": 140
+          },
+          {
+            "adapted_hdf5_key": "demo_9",
+            "episode_metadata_sha256": "3bf9add43cda749281d9d1281b95616623ec76b5c279bbfd0f368f31a9e154dc",
+            "source_key": "episode_000009",
+            "state_width": 251,
+            "steps": 147
+          }
+        ],
+        "prepared": {
+          "demo_keys": [
+            "demo_0",
+            "demo_1",
+            "demo_2",
+            "demo_3",
+            "demo_4",
+            "demo_5",
+            "demo_6",
+            "demo_7",
+            "demo_8",
+            "demo_9"
+          ],
+          "interface_name": "MG_OpenOven",
+          "interface_type": "robosuite",
+          "path": ".local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/OpenOven/prepared.hdf5",
+          "sha256": "c72d2b1364ce91068e1f49879913d3453d4ed244036cff37417df8bbae9edc4c",
+          "source_input_sha256": "0ccbb24ab29a666493471ce880120293fd28b3bdc1c61b2dc7d8f18c072f72dd"
+        },
+        "official_valid_source_count": 10
+      }
     },
     {
       "task_id": "CloseOven",
       "official_task_name": "CloseOven",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "human_source": {
         "date": "20250820",
         "registry_path": "v1.0/pretrain/atomic/CloseOven/20250820",
@@ -172,10 +296,10 @@
         "registry_horizon": 450,
         "registry_evidence": "CloseOven_registry",
         "box_evidence": "CloseOven_box_link",
-        "archive_bytes_verified": false,
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "url_network_verified": false
+        "archive_bytes_verified": true,
+        "archive_sha256": "4c054d3e0f7a53c07d4974ea7713323b755c2b4890eed6b0ee170ef367ab5bd3",
+        "archive_size_bytes": 71864320,
+        "url_network_verified": true
       },
       "template": {
         "name": "CloseOven",
@@ -265,10 +389,134 @@
         "success": "all native door normalized joint values <= 0.005",
         "robot_placement": "Official left/right side placement and native random selection; keep task-specific Y offset (.CloseOven Y_OFS=-0.25) unchanged"
       },
-      "robot_id": null,
-      "controller": null,
+      "robot_id": "PandaOmron",
+      "controller": {
+        "type": "HYBRID_MOBILE_BASE",
+        "arm": "OSC_POSE",
+        "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+      },
       "gripper_types": null,
-      "metadata_status": "Unknown: this audit did not inspect any human source payload or metadata; do not infer robot, controller, or absent gripper key from previous tasks"
+      "metadata_status": "Verified actual source metadata; gripper_types remains absent; official initialized default recorded separately.",
+      "gripper_types_present": false,
+      "resolved_gripper_binding": {
+        "robots": [
+          {
+            "default_gripper": {
+              "right": "PandaGripper"
+            },
+            "grippers": {
+              "right": {
+                "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                "dof": 1
+              }
+            },
+            "requested_gripper": {
+              "right": "default"
+            },
+            "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+          }
+        ],
+        "selection": "official_environment_default"
+      },
+      "input_binding": {
+        "source_id": "robocasa-close-oven-pretrain-20250820-mimicgen-v1",
+        "source_index_sha256": "c77918434fe09aa29a1898bdfbefedae3c3cd201a7ebbdb24cf859ef5d1cdeae",
+        "configuration_sha256": "a7485998c915cf7e53ce098a4e456211f2384a0ebc33b63f6b9fe652d7f6b46b",
+        "input_sha256": "5ac6c1805de38e139ca15eebdebb22b92b9ae2e7152f9f0b9f4025a033f9ab23",
+        "provenance_sha256": "de7892ba5712f283a19c84a3b643ce19cbfaf7cb1eaa1f3bee3531e0b05d6337",
+        "selected_source_episodes": [
+          {
+            "adapted_hdf5_key": "demo_0",
+            "episode_metadata_sha256": "6de8a41f5b46d14261f47e548bdcf58e6199378bfbddfc8e1286d8fea08a3181",
+            "source_key": "episode_000000",
+            "state_width": 226,
+            "steps": 169
+          },
+          {
+            "adapted_hdf5_key": "demo_1",
+            "episode_metadata_sha256": "1c9fd915316b26c2f4ad6610c6edb0fc0b0e49cff98943dcf2ff8b5c3128ea5c",
+            "source_key": "episode_000001",
+            "state_width": 254,
+            "steps": 172
+          },
+          {
+            "adapted_hdf5_key": "demo_2",
+            "episode_metadata_sha256": "1844236b01d1e022189712526129bf9050b72db314cfaefe33bc2de411365dc0",
+            "source_key": "episode_000002",
+            "state_width": 227,
+            "steps": 201
+          },
+          {
+            "adapted_hdf5_key": "demo_3",
+            "episode_metadata_sha256": "af21ab2cf11c2cdd71b01fe5436fbd2e906f0004ce02f781fd468da5c894669c",
+            "source_key": "episode_000003",
+            "state_width": 252,
+            "steps": 161
+          },
+          {
+            "adapted_hdf5_key": "demo_4",
+            "episode_metadata_sha256": "add8e0c7265ba7129bce9adf77eb8aea42b8d1e15c4bc2a5685f5bf05411803f",
+            "source_key": "episode_000004",
+            "state_width": 246,
+            "steps": 154
+          },
+          {
+            "adapted_hdf5_key": "demo_5",
+            "episode_metadata_sha256": "c1392fbaba0036eec575653691e01cb59b887dfa6eccf4764cbfb04ea85a868c",
+            "source_key": "episode_000005",
+            "state_width": 245,
+            "steps": 152
+          },
+          {
+            "adapted_hdf5_key": "demo_6",
+            "episode_metadata_sha256": "e4bfe5de3c3d721ce920a21f7bdddd11d311c2ed93eba391324416fcc2d6632c",
+            "source_key": "episode_000006",
+            "state_width": 268,
+            "steps": 146
+          },
+          {
+            "adapted_hdf5_key": "demo_7",
+            "episode_metadata_sha256": "6e830c4d880d5cb3a102f5a049cf7dfc79a0813a01eca72d54599cde17c663e2",
+            "source_key": "episode_000007",
+            "state_width": 209,
+            "steps": 192
+          },
+          {
+            "adapted_hdf5_key": "demo_8",
+            "episode_metadata_sha256": "7d15fef7e774d3725f0a45e3453f351b70ba55564a38ee9936866372d128f50e",
+            "source_key": "episode_000008",
+            "state_width": 249,
+            "steps": 167
+          },
+          {
+            "adapted_hdf5_key": "demo_9",
+            "episode_metadata_sha256": "c306695df2cc3314ac31287ac88d3c942719322cfa2a2b0c8b23634044fb498a",
+            "source_key": "episode_000009",
+            "state_width": 254,
+            "steps": 127
+          }
+        ],
+        "prepared": {
+          "demo_keys": [
+            "demo_0",
+            "demo_1",
+            "demo_2",
+            "demo_3",
+            "demo_4",
+            "demo_5",
+            "demo_6",
+            "demo_7",
+            "demo_8",
+            "demo_9"
+          ],
+          "interface_name": "MG_CloseOven",
+          "interface_type": "robosuite",
+          "path": ".local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/CloseOven/prepared.hdf5",
+          "sha256": "2b83b4a95dc0acaa1f3ed50b60dfd5376d75932cc86f8105920a2841436fe090",
+          "source_input_sha256": "5ac6c1805de38e139ca15eebdebb22b92b9ae2e7152f9f0b9f4025a033f9ab23"
+        },
+        "official_valid_source_count": 10
+      }
     }
   ],
   "evidence": {
@@ -605,22 +853,9 @@
     "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
   },
   "pending_prerequisites": [
-    "Archive bytes/size/hash and complete human-source metadata audit",
-    "Robot/controller and gripper metadata presence/absence confirmation",
-    "Complete retained action/state/XML payload and asset closure validation",
-    "Frozen source index and selected source keys",
-    "Same-name official prepare and at least five valid source demonstrations",
-    "Native actual gripper/default binding and bounded preflight",
-    "Fresh 20-success formal acceptance per task, final-state success separate, T+1 and export/reader checks"
+    "Fresh 20-success formal acceptance per task, final-state success separate, T+1 and export/reader checks",
+    "Main integration, deployment/API/UI, exact cleanup and branch closeout"
   ],
-  "execution": {
-    "downloads": 0,
-    "network_requests": 0,
-    "new_native_runs": 0,
-    "tests_run": 0,
-    "source_metadata_payloads_read": false,
-    "tracked_files_modified": false
-  },
   "goal_id": "G2.4",
   "prerequisite": "G2.3 complete including main/deployment/UI/cleanup",
   "scope_audit": {
@@ -638,11 +873,21 @@
     "sha256": "7d21bab93b14c439daf659cfd2c77af7dbd243144ce1cecab8555a9926d038e8"
   },
   "execution_progress": {
-    "official_input_audit": "pending",
-    "source_preparation": "not_run",
-    "native_preflight_candidates": 0,
+    "official_input_audit": "passed",
+    "source_preparation": "passed",
+    "native_preflight_candidates": 2,
     "formal_candidates": 0,
     "formal_successes": 0,
-    "admission_opened": false
+    "admission_opened": false,
+    "native_preflight_successes": 0,
+    "native_preflight_execution_errors": 0
+  },
+  "execution_at_static_scope_freeze": {
+    "downloads": 0,
+    "network_requests": 0,
+    "new_native_runs": 0,
+    "tests_run": 0,
+    "source_metadata_payloads_read": false,
+    "tracked_files_modified": false
   }
 }

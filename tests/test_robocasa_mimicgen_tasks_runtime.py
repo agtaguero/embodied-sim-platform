@@ -10,7 +10,24 @@ from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation.source_replay import file_hash
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack'])
+@pytest.mark.parametrize('task_id,contact,offset', [
+    ('OpenOven', 'stage_contact_handle', [5, 10]),
+    ('CloseOven', 'stage_contact_door', [10, 20]),
+])
+def test_oven_door_bindings_keep_distinct_official_stages(task_id, contact, offset):
+    definition = runtime.load_task_definition(task_id)
+    assert definition['official_task_name'] == task_id
+    stages = definition['runtime']['official_subtasks']
+    assert len(stages) == 2
+    first, final = (stage['effective'] for stage in stages)
+    assert first['object_ref'] == final['object_ref'] == 'handle'
+    assert first['subtask_term_signal'] == contact
+    assert first['subtask_term_offset_range'] == offset
+    assert final['subtask_term_signal'] is None
+    assert final['subtask_term_offset_range'] == [0, 0]
+
+
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven'])
 def bound_input(tmp_path, monkeypatch, request):
     task_id = request.param
     definition = copy.deepcopy(runtime.load_task_definition(task_id))
