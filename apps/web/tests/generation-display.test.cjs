@@ -63,7 +63,7 @@ function mimicgenForm(selected=officialMimicgen) {
   choose(h,'任务目录','robocasa');choose(h,'生成方法','DEMO_AUGMENT')
   return h
 }
-for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
+for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
   const selected = {...officialMimicgen, id:`robocasa.${task}.mimicgen.v1`, task_id:task}
   const h=mimicgenForm(selected)
   assert.equal(officialMimicgen.provider,undefined)
