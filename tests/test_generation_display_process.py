@@ -222,7 +222,8 @@ def test_fixed_absolute_entry_and_only_native_function_object_is_isolated(tmp_pa
     assert a.display._loader is custom and isinstance(b.display._loader,display.CatalogProcessLoader)
     assert display.DisplayGenerationService.create_plan is GenerationService.create_plan
     assert display.DisplayGenerationService.submit is GenerationService.submit
-    assert display.DisplayGenerationService.catalog is GenerationService.catalog
+    assert a.catalog()==value()
+    assert b._strict_reads is not None and a._strict_reads is None
     a.close();b.close();loader.close()
 
 

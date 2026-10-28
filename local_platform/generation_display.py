@@ -36,6 +36,8 @@ SCHEMA = 'generation-display-cache.v1'
 MAX_BYTES = 4 * 1024**2
 MAX_BINDING_BYTES = 64 * 1024**2
 SCAN_PROTOCOL = 'generation-display-scan.v1'
+STRICT_SCAN_PROTOCOL = 'generation-strict-scan.v1'
+MAX_STRICT_SCAN_BYTES = 16 * 1024**2
 MAX_SCAN_INPUT = 64 * 1024
 MAX_SCAN_STDERR = 64 * 1024
 SCAN_TIMEOUT_SECONDS = 600.
@@ -75,6 +77,23 @@ def projection(value):
     if len(encoded(result)) > MAX_BYTES - 4096:
         raise ValueError('Catalog display exceeds its byte budget')
     return result
+
+
+def strict_catalog(value):
+    """Validate the raw transport shape without projecting away execution fields."""
+    if (not isinstance(value, dict) or value.get('schema_version') != 'generation-catalog.v1'
+            or not isinstance(value.get('items'), list) or len(value['items']) > 4096
+            or not isinstance(value.get('coverage'), list) or len(value['coverage']) > 100):
+        raise ValueError('Invalid strict catalog response')
+    ids = set()
+    for item in value['items']:
+        if (not isinstance(item, dict) or not isinstance(item.get('id'), str)
+                or not item['id'] or item['id'] in ids or type(item.get('available')) is not bool):
+            raise ValueError('Invalid strict catalog recipe')
+        ids.add(item['id'])
+    if any(not isinstance(row, dict) for row in value['coverage']):
+        raise ValueError('Invalid strict catalog coverage')
+    return value
 
 
 def display_context(config, data_root, *, root=ROOT):
@@ -191,13 +210,14 @@ def _terminate_scan(process):
 
 
 class CatalogProcessLoader:
-    """One bounded, cancellable display scan; never generation execution IPC.
+    """One bounded, cancellable catalog scan; never generation execution IPC.
 
     A new interpreter deliberately loses cross-refresh identity/parse caches.
     Every scan still runs the original fresh catalog checks. Catalog metadata
     subprocesses inherit this dedicated process group and are cleaned up too.
     """
-    def __init__(self, *, timeout_seconds=SCAN_TIMEOUT_SECONDS):
+    def __init__(self, *, timeout_seconds=SCAN_TIMEOUT_SECONDS, strict=False):
+        self._protocol = STRICT_SCAN_PROTOCOL if strict else SCAN_PROTOCOL
         self._timeout = timeout_seconds
         self._lock = threading.Lock()
         self._closed = self._active = False
@@ -211,7 +231,8 @@ class CatalogProcessLoader:
         return [sys.executable, '-B', str(Path(__file__).resolve()), '--catalog-worker']
 
     def load(self, context, key):
-        request = encoded({'protocol': SCAN_PROTOCOL, 'key': key, 'context': context})
+        request = encoded({'protocol': self._protocol, 'key': key, 'context': context})
+        limit = MAX_STRICT_SCAN_BYTES if self._protocol == STRICT_SCAN_PROTOCOL else MAX_BYTES
         if len(request) > MAX_SCAN_INPUT:
             raise ValueError('Catalog scan input exceeds its byte budget')
         if key != digest(context):
@@ -267,8 +288,8 @@ class CatalogProcessLoader:
                             if not block:
                                 selector.unregister(pipe); pipe.close()
                                 continue
-                            buffer, limit = (output, MAX_BYTES) if name == 'stdout' else (errors, MAX_SCAN_STDERR)
-                            if len(buffer) + len(block) > limit:
+                            buffer, budget = (output, limit) if name == 'stdout' else (errors, MAX_SCAN_STDERR)
+                            if len(buffer) + len(block) > budget:
                                 raise ValueError('Catalog scan ' + name + ' exceeds its byte budget')
                             buffer.extend(block)
                     # Drain bytes already written, but do not wait indefinitely
@@ -280,8 +301,10 @@ class CatalogProcessLoader:
                         break
             response = _strict_json(output)
             if (not isinstance(response, dict) or set(response) != {'protocol','key','catalog'}
-                    or response['protocol'] != SCAN_PROTOCOL or response['key'] != key):
+                    or response['protocol'] != self._protocol or response['key'] != key):
                 raise ValueError('Invalid catalog scan response binding')
+            if self._protocol == STRICT_SCAN_PROTOCOL:
+                return strict_catalog(response['catalog'])
             value = projection(response['catalog'])
             if value != response['catalog']:
                 raise ValueError('Catalog scan returned nonpublic fields')
@@ -305,10 +328,13 @@ class CatalogProcessLoader:
                     self._active = False
                     self._finished.set()
 
-    def close(self):
+    def stop(self):
         with self._lock:
             self._closed = True
             self._cancel.set()
+
+    def close(self):
+        self.stop()
         # Only the owner thread signals/reaps its child. Concurrent close calls
         # cannot race killpg against a reaped/reused PID.
         if not self._finished.wait(SCAN_TERMINATE_SECONDS + SCAN_REAP_SECONDS + 2):
@@ -326,7 +352,7 @@ def _catalog_worker():
             raise ValueError('Catalog scan request exceeds its byte budget')
         request = _strict_json(raw)
         if (not isinstance(request, dict) or set(request) != {'protocol','key','context'}
-                or request['protocol'] != SCAN_PROTOCOL):
+                or request['protocol'] not in {SCAN_PROTOCOL, STRICT_SCAN_PROTOCOL}):
             raise ValueError('Invalid catalog scan request')
         context = request['context']
         if (not isinstance(context, dict) or set(context) != {'schema','config','runtime_root','data_root','code_and_evidence_sha256'}
@@ -339,11 +365,13 @@ def _catalog_worker():
         # its epoch/key again before updating memory or publishing to disk.
         if display_context(context['config'], context['data_root']) != context:
             raise ValueError('Catalog scan context changed before loading')
-        value = projection(_native_catalog_loader(context['config'], refresh=True))
+        strict = request['protocol'] == STRICT_SCAN_PROTOCOL
+        loaded = _native_catalog_loader(context['config'], refresh=True)
+        value = strict_catalog(loaded) if strict else projection(loaded)
         if display_context(context['config'], context['data_root']) != context:
             raise ValueError('Catalog scan context changed during loading')
-        raw = encoded({'protocol': SCAN_PROTOCOL, 'key': request['key'], 'catalog': value})
-        if len(raw) > MAX_BYTES:
+        raw = encoded({'protocol': request['protocol'], 'key': request['key'], 'catalog': value})
+        if len(raw) > (MAX_STRICT_SCAN_BYTES if strict else MAX_BYTES):
             raise ValueError('Catalog scan response exceeds its byte budget')
         sys.stdout.buffer.write(raw)
         sys.stdout.buffer.flush()
@@ -351,6 +379,86 @@ def _catalog_worker():
     except Exception as exc:
         sys.stderr.write((str(exc) or type(exc).__name__)[:1000] + '\n')
         return 1
+
+
+class StrictCatalogReads:
+    """One strict process at a time, shared only by overlapping same-context reads.
+
+    No completed value is retained for future calls. Display has a separate
+    process/lock, so a strict request cannot block snapshot reads or refreshes.
+    There are at most two catalog children per service (one per channel).
+    """
+    def __init__(self, loader, context):
+        self._loader, self._context = loader, context
+        self._condition = threading.Condition()
+        self._flight = None
+        self._epoch = 0
+        self._closed = False
+
+    def invalidate(self):
+        with self._condition:
+            self._epoch += 1
+            self._condition.notify_all()
+
+    def read(self):
+        context = self._context()
+        key = digest(context)
+        with self._condition:
+            if self._closed:
+                raise RuntimeError('Strict catalog reader is closed')
+            epoch = self._epoch
+            flight = self._flight
+            owner = flight is None
+            if owner:
+                flight = self._flight = dict(key=key, epoch=epoch, done=False, value=None, error=None)
+            elif flight['key'] != key or flight['epoch'] != epoch:
+                raise RuntimeError('Strict catalog configuration changed; retry after the active scan')
+        if owner:
+            try:
+                value = self._loader.load(context, key)
+                if digest(self._context()) != key:
+                    raise RuntimeError('Strict catalog configuration changed during scanning')
+                error = None
+            except BaseException as exc:
+                value, error = None, exc
+            with self._condition:
+                flight.update(value=value, error=error, done=True)
+                self._flight = None
+                self._condition.notify_all()
+        else:
+            with self._condition:
+                self._condition.wait_for(lambda: flight['done'] or self._closed or self._epoch != epoch)
+        with self._condition:
+            if self._closed:
+                raise RuntimeError('Strict catalog reader is closed')
+            if self._epoch != epoch:
+                raise RuntimeError('Strict catalog configuration changed during scanning')
+            if flight['error'] is not None:
+                raise flight['error']
+            value = flight['value']
+        # Every waiter checks current config and receives its own nested copy.
+        if digest(self._context()) != key:
+            raise RuntimeError('Strict catalog configuration changed during scanning')
+        result = deepcopy(value)
+        # Context I/O and copying stay outside the lock. A close/invalidation
+        # during either must still reject this result at its return point.
+        with self._condition:
+            if self._closed:
+                raise RuntimeError('Strict catalog reader is closed')
+            if self._epoch != epoch:
+                raise RuntimeError('Strict catalog configuration changed during scanning')
+            return result
+
+    def stop(self):
+        with self._condition:
+            self._closed = True
+            self._epoch += 1
+            self._condition.notify_all()
+        self._loader.stop()
+
+    def close(self):
+        self.stop()
+        self._loader.close()
 
 
 class DisplayStore:
@@ -438,8 +546,9 @@ class DisplayStore:
 
 
 class DurableCatalogDisplay:
-    def __init__(self, loader, context, directory, *, ttl_seconds=60., clock=time.monotonic):
+    def __init__(self, loader, context, directory, *, ttl_seconds=60., clock=time.monotonic, invalidated=None):
         self._loader, self._context = loader, context
+        self._invalidated = invalidated
         self._store = DisplayStore(directory)
         self._ttl, self._clock = ttl_seconds, clock
         self._lock = threading.Lock()
@@ -460,6 +569,8 @@ class DurableCatalogDisplay:
     def invalidate(self):
         with self._lock:
             self._reset(None)
+        if self._invalidated is not None:
+            self._invalidated()
 
     def _snapshot(self):
         """Caller holds _lock; this method performs no storage or context I/O."""
@@ -588,34 +699,52 @@ class DurableCatalogDisplay:
                 # own refresh on the next read after this worker exits.
                 self._running = False
 
-    def close(self):
+    def stop(self):
         with self._lock:
             self._closed = True
             self._epoch += 1
             self._restoring = None
         if isinstance(self._loader, CatalogProcessLoader):
+            self._loader.stop()
+
+    def close(self):
+        self.stop()
+        if isinstance(self._loader, CatalogProcessLoader):
             self._loader.close()
 
 
 class DisplayGenerationService(GenerationService):
-    """Override presentation/lifecycle only; strict generation methods inherited."""
+    """Isolate full catalog reads; selected plan/submit checks remain inherited."""
     def __init__(self, manager, recipe_catalog, *, recipe_resolver=None, display_loader=None):
         super().__init__(manager, recipe_catalog, recipe_resolver=recipe_resolver)
-        loader = (CatalogProcessLoader() if display_loader is _native_catalog_loader
-                  else display_loader or (lambda config: self.catalog()))
-        self.display = DurableCatalogDisplay(
-            loader,
-            lambda: display_context(manager.config(), manager.directory),
-            Path(manager.directory) / 'catalog-display')
+        context = lambda: display_context(manager.config(), manager.directory)
+        native = display_loader is _native_catalog_loader
+        self._strict_reads = StrictCatalogReads(CatalogProcessLoader(strict=True), context) if native else None
+        loader = CatalogProcessLoader() if native else display_loader or (lambda config: self.catalog())
+        self.display = DurableCatalogDisplay(loader, context,
+            Path(manager.directory) / 'catalog-display',
+            invalidated=self._strict_reads.invalidate if native else None)
+
+    def catalog(self):
+        return self._strict_reads.read() if self._strict_reads is not None else super().catalog()
 
     def catalog_snapshot(self, *, refresh=False):
         return self.display.read(refresh=refresh)
 
     def close(self):
+        # Reject both channels before waiting for either child; failure in one
+        # cleanup must not skip the other loader or GenerationService shutdown.
+        self.display.stop()
+        if self._strict_reads is not None:
+            self._strict_reads.stop()
         try:
             self.display.close()
         finally:
-            super().close()
+            try:
+                if self._strict_reads is not None:
+                    self._strict_reads.close()
+            finally:
+                super().close()
 
 
 if __name__ == '__main__':

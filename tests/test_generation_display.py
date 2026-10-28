@@ -214,7 +214,8 @@ def test_subclass_keeps_strict_methods_and_never_reads_display_for_plan_submit(t
     service=display.DisplayGenerationService(manager, lambda:{'items':[deepcopy(recipe)]}, recipe_resolver=resolver)
     assert display.DisplayGenerationService.create_plan is GenerationService.create_plan
     assert display.DisplayGenerationService.submit is GenerationService.submit
-    assert display.DisplayGenerationService.catalog is GenerationService.catalog
+    assert service.catalog()=={'items':[recipe]}
+    assert service._strict_reads is None
     try:
         settled(service.display)
         service.display.read=lambda **kw:pytest.fail('Strict admission used display cache')

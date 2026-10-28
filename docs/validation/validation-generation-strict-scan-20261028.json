@@ -1,0 +1,70 @@
+{
+  "schema_version": "generation-strict-scan-validation.v1",
+  "goal": "G0",
+  "date": "2026-10-28",
+  "base_commit": "f081ecfdab1edae6f6faadc86d502961f9fb4d2e",
+  "status": "implementation_verified_pending_live_acceptance",
+  "change": "Isolate strict full-catalog reads in an owned bounded process; retain raw fields and fresh checks. Public display remains a separate bounded process. Only overlapping same-context strict callers share a scan; later callers rescan.",
+  "scope": [
+    "local_platform/generation_display.py",
+    "tests/test_generation_display.py",
+    "tests/test_generation_display_process.py",
+    "tests/test_generation_strict_process.py"
+  ],
+  "limits": [
+    "At most one strict and one display catalog child per service; 600 seconds per child.",
+    "Strict JSON transport capped at 16 MiB; public display remains 4 MiB.",
+    "Selected recipe plan/submit and native provider/worker identities unchanged.",
+    "HTTP timings are not browser paint metrics. Initial live-v1 functionality passed, but three 6-7.5 second delays failed performance acceptance; exact cause of those samples was not established."
+  ],
+  "validation": {
+    "related": {
+      "passed": 68,
+      "warnings": 1,
+      "seconds": 6.1,
+      "exit_code": 0,
+      "session": 96397,
+      "chunk": "713157"
+    },
+    "frontend": "No frontend source change; existing successful build reused.",
+    "native": "No native generation rerun: generation/catalog/provider/worker source, official runtimes, admission evidence and selected execution path unchanged.",
+    "previous_full": {
+      "passed": 1722,
+      "warnings": 2,
+      "skipped": 0,
+      "seconds": 93.92,
+      "exit_code": 0,
+      "session": 59960,
+      "chunk": "68e83f",
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-strict-scan-20261028-v1/full-pytest-result-v1.json",
+      "report_sha256": "c5a38b86a1f62ecf48f98cb573a4acdda4d9ee644e3554839759e4d0f0b9f8d9",
+      "files_sha256": {
+        "local_platform/generation_display.py": "68bd4de2097a53b587cac039f03ff831deac614ad624c71146ef629bdfd76c71",
+        "tests/test_generation_display.py": "91519ac5271c026740158ecab0bfe36e2a783b2198931160370ef723e1bbb5c9",
+        "tests/test_generation_display_process.py": "ad0cffe8bdd6429ce8a39146d8183417a05345b59881033a5b1439c6fe813c67",
+        "tests/test_generation_strict_process.py": "05ae27cc31ca5747b69c55b298c76624eb58309bafdf20c3dfb02997bf41d7bd"
+      }
+    },
+    "full": {
+      "passed": 1724,
+      "warnings": 2,
+      "skipped": 0,
+      "seconds": 94.16,
+      "exit_code": 0,
+      "session": 9364,
+      "chunk": "a7b96c",
+      "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-strict-scan-20261028-v1/full-pytest-result-v2.json",
+      "report_sha256": "ee40c466d34280d51dc3e4d7e862b2661b6122961ccbe860b052eb65e2606df2",
+      "files_sha256": {
+        "local_platform/generation_display.py": "2501a031774e2801e1642f1cb9cd3f951695da44fc40ea126fdaed96838dc5f1",
+        "tests/test_generation_display.py": "91519ac5271c026740158ecab0bfe36e2a783b2198931160370ef723e1bbb5c9",
+        "tests/test_generation_display_process.py": "ad0cffe8bdd6429ce8a39146d8183417a05345b59881033a5b1439c6fe813c67",
+        "tests/test_generation_strict_process.py": "5f10b6291322116f0bc258ef3d5c90acfb7199cdaa5c453424f1b442109fc7f0"
+      }
+    }
+  },
+  "main_integration": "pending",
+  "live_verification": "pending",
+  "cleanup": "pending",
+  "review": "Independent review found a final-context close/invalidation race; added final locked epoch/closed check and two event-controlled regressions. Delta review passed."
+}
