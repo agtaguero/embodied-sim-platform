@@ -1,0 +1,290 @@
+"""CPU contract tests; fake native calls are not simulator acceptance evidence."""
+from contextlib import nullcontext
+import copy
+import json
+from types import SimpleNamespace as NS
+
+import numpy as np
+import pytest
+
+from local_platform.generation import robocasa_mimicgen_drawers as provider
+from local_platform.generation.dataset import read_episode
+from local_platform.generation.native import CandidateStop, candidate_seed
+from local_platform.generation.provider_registry import registration, load_provider
+
+
+def plan():
+    return dict(sha256='a' * 64,
+        recipe=dict(id='robocasa.OpenDrawer.mimicgen.v1', task_id='OpenDrawer', provider='robocasa_mimicgen_drawers',
+                    control_mode='HYBRID_MOBILE_BASE_OSC_POSE', release='1'),
+        request=dict(seed=17, max_candidates=2, target_episodes=1, max_steps=5,
+                     max_wall_seconds=30, max_bytes=20 * 1024**2),
+        execution=dict(mimicgen_prepared=dict(path='prepared.hdf5', sha256='p' * 64,
+            demo_keys=[f'demo_{i}' for i in range(10)], interface_name='MG_OpenDrawer', interface_type='robosuite'),
+            mimicgen_input=dict(sha256='i' * 64, source_identity=dict(source=dict(id='source', sha256='s' * 64))),
+            mimicgen_runtime=dict(template=dict(path='template.json', sha256='t' * 64),
+                pretrain_compat=dict(path='official.py', sha256='c' * 64,
+                    kwargs=dict(layout_ids=-2, style_ids=-2, obj_instance_split='pretrain')),
+                sources={name: dict(revision=name) for name in ('mimicgen', 'robomimic', 'robocasa', 'robosuite')})))
+
+
+def config():
+    result = NS(experiment=NS(task=NS(name=None, robot=None, gripper=None,
+        kwargs=dict(layout_ids=-2, style_ids=-2, obj_instance_split='pretrain')),
+        generation=NS(select_src_per_subtask=True, transform_first_robot_pose=True,
+                      interpolate_from_last_target_pose=True)),
+        task=NS(task_spec=NS(dump=lambda: '{}')))
+    result.dump = lambda: json.dumps(dict(official_template=True))
+    return result
+
+
+class FakeEnv:
+    def __init__(self, seed, *, succeeds=True, mutate_forward=False):
+        self.seed, self.succeeds, self.mutate_forward = seed, succeeds, mutate_forward
+        self.steps, self.resets, self.forwards, self.closed = 0, 0, 0, False
+        self.actions = []
+        self.base_env = self
+        self.done = False
+        self.control_freq = 20
+        self.sim = NS(data=NS(time=0., ctrl=np.zeros(12)),
+            model=NS(opt=NS(timestep=.002)),
+            get_state=lambda: NS(flatten=self.state), forward=self.forward)
+
+    def state(self):
+        return np.asarray([self.sim.data.time, self.steps, self.seed], dtype=np.float64)
+
+    def reset(self):
+        self.steps, self.sim.data.time = 0, 0.
+        self.resets += 1
+        return self.get_observation()
+
+    def get_state(self):
+        return dict(states=self.state(), model='<mujoco seed="%s"/>' % self.seed,
+                    ep_meta=json.dumps(dict(scene_seed=self.seed)))
+
+    def get_observation(self):
+        result = {camera + '_image': np.full((128, 128, 3), self.steps, dtype=np.uint8)
+                  for camera in provider.CAMERAS}
+        result.update(robot0_joint_pos=np.asarray([self.steps], dtype=np.float64),
+                      object=np.asarray([100 + self.steps], dtype=np.float64))
+        return result
+
+    def is_success(self):
+        return dict(task=self.succeeds and self.steps == 1)
+
+    def step(self, action):
+        self.actions.append(action.copy())
+        self.steps += 1
+        self.sim.data.time += .05
+        self.done = self.steps == 1  # Native flags do not truncate the official algorithm.
+        return self.get_observation(), .125 * self.steps, False, {}
+
+    def forward(self):
+        self.forwards += 1
+        if self.mutate_forward:
+            self.sim.data.ctrl[0] += 1
+
+    def close(self):
+        self.closed = True
+
+
+def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False, valid_count=9):
+    created, calls, verify_calls = [], [], []
+    def create_env(**kwargs):
+        calls.append(('create', copy.deepcopy(kwargs)))
+        env = FakeEnv(kwargs['seed'], succeeds=succeeds, mutate_forward=mutate_forward)
+        created.append(env)
+        return env
+
+    class Generator:
+        def __init__(self, **kwargs):
+            calls.append(('generator', kwargs))
+            # MimicGen can exclude source demonstrations during annotation parsing.
+            self.demo_keys = kwargs['demo_keys'][1:1 + valid_count]
+
+        def generate(self, *, env, env_interface, **kwargs):
+            calls.append(('generate', kwargs))
+            env.reset()
+            initial = env.get_state()
+            states, observations, actions, successes = [], [], [], []
+            for step in range(2):
+                states.append(env.get_state()['states'])
+                observations.append(env.get_observation())
+                action = np.arange(12, dtype=np.float64) / 16 + step / 100
+                env_interface.get_datagen_info(action=action)
+                env.step(action)
+                actions.append(action.copy())
+                successes.append(env.is_success()['task'])
+            result = dict(initial_state=initial, states=states, observations=observations,
+                actions=np.asarray(actions), success=any(successes),
+                src_demo_inds=[0, 3], src_demo_labels=np.asarray([[0], [3]], dtype=np.int64))
+            if corruption == 'actions':
+                result['actions'][0, 0] += .5
+            elif corruption == 'states':
+                result['states'][0][1] += .5
+            elif corruption == 'indices':
+                result['src_demo_inds'] = [99]
+            elif corruption == 'success':
+                result['success'] = not result['success']
+            elif corruption == 'images':
+                result['observations'][0][provider.CAMERAS[0] + '_image'] = np.zeros((1, 1, 3), np.uint8)
+            return result
+
+    api = NS(create_env=create_env, generator=Generator,
+        make_interface=lambda *a, **kw: NS(get_datagen_info=lambda **kw: NS(eef_pose=np.eye(4), target_pose=np.eye(4))),
+        task_spec=NS(from_json=lambda value: value),
+        demo_keys=lambda *a, **kw: [f'demo_{i}' for i in range(10)],
+        env_metadata=lambda **kw: dict(env_name='OpenDrawer',
+            env_kwargs=dict(controller_configs=dict(type='HYBRID_MOBILE_BASE'))))
+    monkeypatch.setattr(provider, 'verify_execution', lambda spec: verify_calls.append(spec))
+    monkeypatch.setattr(provider, '_official_api', lambda: api)
+    monkeypatch.setattr(provider, '_config', lambda *args: config())
+    return created, calls, verify_calls
+
+
+def test_registered_lazy_provider():
+    assert registration('robocasa_mimicgen_drawers')['module'] == 'robocasa_mimicgen_drawers'
+    assert load_provider('robocasa_mimicgen_drawers') is provider
+
+
+@pytest.mark.parametrize('task_id', ['OpenDrawer', 'CloseDrawer'])
+def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys(tmp_path, monkeypatch, task_id):
+    created, calls, verified = install(monkeypatch)
+    spec, events = plan(), []
+    spec['recipe'].update(id=f'robocasa.{task_id}.mimicgen.v1', task_id=task_id)
+    spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_' + task_id
+    result = provider.generate(spec, tmp_path, lambda kind, **row: events.append((kind, row)))
+    assert verified == [spec] and result['accepted_episodes'] == 1
+    env = created[0]
+    assert env.closed and env.resets == env.forwards == 1 and len(env.actions) == 2
+    assert calls[0][1]['seed'] == candidate_seed(17, 0)
+    assert calls[0][1]['env_meta']['env_kwargs']['obj_instance_split'] == 'pretrain'
+    assert calls[0][1]['camera_names'] == list(provider.CAMERAS)
+    assert len([call for call in calls if call[0] == 'generate']) == 1
+    metadata, arrays = read_episode(tmp_path, result['candidates'][0]['episode_path'])
+    np.testing.assert_array_equal(arrays['command__environment_action'], env.actions)
+    assert arrays['command__environment_action'].dtype == arrays['rewards'].dtype == np.float64
+    assert arrays['obs__robot0_joint_pos'].ravel().tolist() == [0, 1, 2]
+    assert arrays['state__official_obs_object'].ravel().tolist() == [100, 101, 102]
+    assert arrays['sim_time_ns'].tolist() == [0, 50_000_000, 100_000_000]
+    assert arrays['terminated'].tolist() == [False, True]
+    assert arrays['state__native_done'].tolist() == [False, True, False]
+    for camera in provider.CAMERAS:
+        assert arrays['obs__rgb_' + camera].shape == (3, 128, 128, 3)
+        assert arrays['obs__rgb_' + camera][:, 0, 0, 0].tolist() == [0, 1, 2]
+    quality, provenance = metadata['quality'], metadata['provenance']
+    assert provenance['provider'] == 'robocasa_mimicgen_drawers' and provenance['task_id'] == task_id
+    assert quality['native_success'] is True and quality['final_native_success'] is False
+    assert provenance['source_demo_keys'] == ['demo_1', 'demo_4']
+    assert provenance['source_demo_labels'] == [0, 3] and provenance['new_scene'] is True
+    assert provenance['scene']['episode_metadata'] == {'scene_seed': candidate_seed(17, 0)}
+    assert provenance['native_success_after_calls'] == [True, False]
+    assert events[-1][1]['source_demo_keys'] == result['candidates'][0]['source_demo_keys']
+    assert sorted(path.name for path in tmp_path.iterdir()) == ['episodes']
+    assert metadata['profile']['command_fields']['environment_action']['units']
+
+
+def test_failed_candidates_count_and_keep_diagnostics_without_publishing(tmp_path, monkeypatch):
+    created, calls, _ = install(monkeypatch, succeeds=False)
+    result = provider.generate(plan(), tmp_path, lambda *a, **kw: None)
+    assert result['accepted_episodes'] == 0 and result['stopped_reason'] == 'candidate_budget'
+    assert [row['reason'] for row in result['candidates']] == ['native_task_failure'] * 2
+    assert all(row['steps'] == 2 and row['reward_count'] == 2 and not row['official_any_step_success']
+               for row in result['candidates'])
+    assert [env.seed for env in created] == [candidate_seed(17, i) for i in range(2)]
+    assert all(env.closed for env in created) and not list(tmp_path.iterdir())
+    assert len([call for call in calls if call[0] == 'generate']) == 2
+
+
+def test_resume_uses_candidate_seed_independent_of_skipped_attempts(tmp_path, monkeypatch):
+    created, _, _ = install(monkeypatch)
+    spec = plan()
+    spec['resume'] = dict(completed_indices=[0], accepted_episodes=0)
+    result = provider.generate(spec, tmp_path, lambda *a, **kw: None)
+    assert [env.seed for env in created] == [candidate_seed(17, 1)]
+    assert result['candidates'][0]['index'] == 1 and created[0].closed
+
+
+@pytest.mark.parametrize('budget,value,reason,controls', [('max_steps', 1, 'step_budget', 1),
+                                                        ('max_bytes', 100, 'byte_budget', 0)])
+def test_budget_stops_before_an_extra_control_and_closes(tmp_path, monkeypatch, budget, value, reason, controls):
+    created, _, _ = install(monkeypatch)
+    spec = plan()
+    spec['request'].update({budget: value, 'max_candidates': 1})
+    result = provider.generate(spec, tmp_path, lambda *a, **kw: None)
+    assert result['candidates'][0]['reason'] == reason
+    assert len(created[0].actions) == controls and created[0].closed
+    assert not list(tmp_path.iterdir())
+
+
+def test_expired_recorder_never_steps_or_resets():
+    env = FakeEnv(1)
+    recorder = provider.RecordingEnv(env, max_steps=10, max_bytes=1000000, deadline=0)
+    with pytest.raises(CandidateStop, match='wall_time_budget'):
+        recorder.reset()
+    with pytest.raises(CandidateStop, match='wall_time_budget'):
+        recorder.step(np.zeros(12))
+    assert not env.actions and env.resets == 0
+
+
+@pytest.mark.parametrize('corruption', ['actions', 'states', 'indices', 'success', 'images'])
+def test_official_result_corruption_fails_closed(tmp_path, monkeypatch, corruption):
+    created, _, _ = install(monkeypatch, corruption=corruption)
+    spec = plan()
+    spec['request']['max_candidates'] = 1
+    result = provider.generate(spec, tmp_path, lambda *a, **kw: None)
+    assert result['accepted_episodes'] == 0
+    assert result['candidates'][0]['reason'] == 'native_execution_error'
+    assert created[0].closed and not list(tmp_path.iterdir())
+
+
+def test_terminal_refresh_cannot_change_controls(tmp_path, monkeypatch):
+    created, _, _ = install(monkeypatch, mutate_forward=True)
+    spec = plan()
+    spec['request']['max_candidates'] = 1
+    result = provider.generate(spec, tmp_path, lambda *a, **kw: None)
+    assert 'physical state or controls' in result['candidates'][0]['detail']
+    assert created[0].closed and result['accepted_episodes'] == 0
+
+
+def test_identity_verification_precedes_official_imports(tmp_path, monkeypatch):
+    monkeypatch.setattr(provider, 'verify_execution', lambda spec: (_ for _ in ()).throw(ValueError('identity changed')))
+    monkeypatch.setattr(provider, '_official_api', lambda: pytest.fail('Official imports preceded identity verification'))
+    with pytest.raises(ValueError, match='identity changed'):
+        provider.generate(plan(), tmp_path, lambda *a, **kw: None)
+
+
+def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path):
+    original = config()
+    original.experiment.task.kwargs['obj_instance_split'] = 'train'
+    original.experiment.source = NS(dataset_path='old', filter_key='100_demos', n=None)
+    original.values_unlocked = nullcontext
+    external = {'name': 'OpenDrawer', 'type': 'robosuite'}
+    updates = []
+    original.update = updates.append
+    path = tmp_path / 'template.json'
+    path.write_text(json.dumps(external))
+    execution = plan()['execution']
+    execution['mimicgen_runtime']['template']['path'] = str(path)
+    resolved = provider._config(NS(config_factory=lambda *a, **kw: original), execution, 123)
+    assert updates == [external]
+    assert resolved.experiment.task.kwargs == dict(obj_instance_split='pretrain', layout_ids=-2, style_ids=-2)
+    assert resolved.experiment.source.filter_key is None and resolved.experiment.source.n == 10
+    assert resolved.experiment.generation.num_trials == 1 and resolved.experiment.generation.guarantee is False
+    assert resolved.experiment.generation.select_src_per_subtask is True
+    assert resolved.experiment.generation.transform_first_robot_pose is True
+    assert resolved.experiment.generation.interpolate_from_last_target_pose is True
+    assert resolved.experiment.seed == 123
+
+
+@pytest.mark.parametrize('valid_count', [0, 4])
+def test_under_five_official_filtered_sources_fail_closed(tmp_path, monkeypatch, valid_count):
+    created, calls, _ = install(monkeypatch, valid_count=valid_count)
+    spec = plan()
+    spec['request']['max_candidates'] = 1
+    result = provider.generate(spec, tmp_path, lambda *a, **kw: None)
+    assert result['accepted_episodes'] == 0
+    assert result['candidates'][0]['reason'] == 'native_execution_error'
+    assert 'at least five' in result['candidates'][0]['detail']
+    assert not [call for call in calls if call[0] == 'generate']
+    assert created[0].closed and not created[0].actions

@@ -1,0 +1,183 @@
+{
+  "schema_version": "robocasa-mimicgen-drawers-acceptance.v1",
+  "goal": "G2.1",
+  "status": "IN_PROGRESS_FORMAL_NATIVE_PENDING",
+  "date": "2026-10-28",
+  "base_commit": "f2fae0f",
+  "scope": [
+    "OpenDrawer",
+    "CloseDrawer"
+  ],
+  "official_boundary": "docs/robocasa-mimicgen-support-matrix.md",
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028",
+  "tests": {
+    "full_platform": {
+      "passed": 1945,
+      "skipped": 0,
+      "warnings": 2,
+      "seconds": 92.99
+    },
+    "frontend_cases": {
+      "passed": 37,
+      "failed": 0
+    },
+    "frontend_build": {
+      "passed": true,
+      "modules": 1590
+    },
+    "independent_static_review": "no new substantive blocker; cumulative wall budget must be enforced in campaign layer"
+  },
+  "implementation": {
+    "provider": "robocasa_mimicgen_drawers",
+    "shared_helpers": "existing official G1 recorder/config/terminal/arrays/profile and generation loop",
+    "g1_provider_sha256": "4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554",
+    "g1_provider_identity_preserved": true,
+    "public_admission": "both new tasks remain closed until each has20 matching accepted episodes",
+    "source_verification_scope": "first10 selected bytes plus full frozen index and metadata; whole native assets independently freshly verified; archives and unselected episode arrays not rehashed"
+  },
+  "budgets": {
+    "per_task_prepare_seconds": 600,
+    "preflight_candidates": 1,
+    "preflight_seconds": 300,
+    "formal_candidates_cumulative": 200,
+    "formal_wall_seconds_cumulative": 2400,
+    "formal_target_successes": 20,
+    "formal_max_bytes": 4294967296,
+    "minimum_start_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "formal_execution": "serial; campaign counts from submit, no automatic retry; ordinary service.retry alone does not enforce cumulative wall time"
+  },
+  "tasks": {
+    "OpenDrawer": {
+      "source_id": "robocasa-open-drawer-pretrain-20250819-registry-v1",
+      "source_count": 10,
+      "source_steps": 2005,
+      "input_sha256": "06bf394558d76af554f82448939165c41ee3ec34ca028919b2b2bba9ff424f85",
+      "prepared_sha256": "f8105551aac46be552102fc6bee6aa131ef044cd2d64fd6c9f6102d976634a0f",
+      "official_prepare": {
+        "status": "passed",
+        "seconds": 93.01644198014401,
+        "raw_payload_unchanged": true
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "generation_elapsed_seconds": 51.64794051088393,
+        "attempted_candidates": 1,
+        "accepted_episodes": 1,
+        "identity_sha256": "80b31b409bf4c09d7b21b3d9f71d0b04c7a5849ae7ebfa924511064d6e5675cc",
+        "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df"
+      },
+      "preflight_candidates": [
+        {
+          "status": "accepted",
+          "reason": null,
+          "steps": 201,
+          "complete_episode": true,
+          "valid_source_demo_keys": [
+            "demo_0",
+            "demo_1",
+            "demo_2",
+            "demo_3",
+            "demo_4",
+            "demo_5",
+            "demo_6",
+            "demo_7",
+            "demo_8",
+            "demo_9"
+          ],
+          "excluded_source_demo_keys": []
+        }
+      ],
+      "formal_status": "not_started"
+    },
+    "CloseDrawer": {
+      "source_id": "robocasa-close-drawer-pretrain-20250819-registry-v1",
+      "source_count": 10,
+      "source_steps": 1377,
+      "input_sha256": "216a664fd18edad8aac76ca9711e71ee36742162d1d3c52446e3e716c23ab01a",
+      "prepared_sha256": "4ef7fd864faa5092f4a139f66a40b1f1eb2cb9340fa16a25028888aaa0f501e6",
+      "official_prepare": {
+        "status": "passed",
+        "seconds": 92.02220136905089,
+        "raw_payload_unchanged": true
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "generation_elapsed_seconds": 50.639618535060436,
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "identity_sha256": "aaa3b9f50548de37b29c8ea41b3d70885eebce36ace4347174d8e693e8287f4b",
+        "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df"
+      },
+      "preflight_candidates": [
+        {
+          "status": "rejected",
+          "reason": "native_task_failure",
+          "steps": 204,
+          "complete_episode": true,
+          "valid_source_demo_keys": [
+            "demo_0",
+            "demo_1",
+            "demo_2",
+            "demo_3",
+            "demo_4",
+            "demo_5",
+            "demo_6",
+            "demo_7",
+            "demo_8",
+            "demo_9"
+          ],
+          "excluded_source_demo_keys": []
+        }
+      ],
+      "formal_status": "not_started"
+    }
+  },
+  "cleanup": {
+    "input_agent_files": 4608,
+    "input_agent_content_bytes": 2434024,
+    "root_cpu_files": 7195,
+    "root_cpu_content_bytes": 66034272,
+    "cpu_cleanup_recovery": "recorded hardlink ctime change after deleting equivalent fixture alias; bytes rechecked before finishing",
+    "temporary_dependency_links": "retained while validation is active; remove links only at closeout",
+    "official_inputs_assets_caches": "preserved"
+  },
+  "known_intermediate_failures": [
+    {
+      "scope": "frontend launch",
+      "reason": "node/npm absent from shell PATH; no test/build ran; reused existing Node24 path",
+      "resolved": true
+    },
+    {
+      "scope": "runtime input contract",
+      "reason": "CPU fixture used float64 string but actual source dtype.str is <f8; fixed and actual10+10 metadata verified",
+      "resolved": true
+    }
+  ],
+  "integration": {
+    "main_merged": false,
+    "pushed": false
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/full-pytest.log",
+      "sha256": "836fa1336cc7b8a442b484b9a2c6b7e5cfc1c0da6b368ded529a77d446b11a8b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/frontend-cases.log",
+      "sha256": "25de75784511ad8728fee8f28c79b94cc8b8e409e5c0db15a41989ed9b841fc0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/frontend-build.log",
+      "sha256": "100e854c7a18d21d04ab4b665474ab9805515b41112f78ed849e8f49e75ad601"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/input-readback-report.json",
+      "sha256": "2b46cc61ca23b0c8ef0f704c0526369074f7fee58331ac61f617fcad9f6c49f5"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/cpu-test-cleanup-result.json",
+      "sha256": "680277053103390614e22a42ec24a9c52bc1d2f9a8f37b0192f6e6800da7de9a"
+    }
+  ]
+}

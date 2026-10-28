@@ -279,18 +279,23 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 execution[FIELD] = asset_identity(execution["source_path"])
             except (ValueError, OSError, KeyError, TypeError) as exc:
                 source_reason = "adjust_bottle 语义资产不可用：" + str(exc)
-        if recipe.get("provider") == "robocasa_mimicgen" and runtime[runtime_key]["available"]:
+        official_mimicgen = recipe.get("provider") in {"robocasa_mimicgen", "robocasa_mimicgen_drawers"}
+        if official_mimicgen and runtime[runtime_key]["available"]:
             try:
                 if not all(execution.get("versions", {}).get(name) for name in ("mimicgen", "robomimic")):
                     raise ValueError("缺少官方 MimicGen/robomimic 依赖身份")
-                from .robocasa_mimicgen_runtime import execution_binding
-                execution.update(execution_binding(runtime_root()))
+                if recipe["provider"] == "robocasa_mimicgen_drawers":
+                    from .robocasa_mimicgen_drawers_runtime import execution_binding
+                    execution.update(execution_binding(runtime_root(), recipe["task_id"]))
+                else:
+                    from .robocasa_mimicgen_runtime import execution_binding
+                    execution.update(execution_binding(runtime_root()))
             except (ValueError, RuntimeError, OSError, KeyError, subprocess.SubprocessError) as exc:
                 source_reason = "官方 MimicGen 输入或版本绑定不可用：" + str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
         validated = (validation.get("status") == "passed" and validation.get("identity_sha256") == fingerprint
-                     and validation.get("accepted_episodes", 0) >= (20 if recipe.get("provider") == "robocasa_mimicgen" else 1))
+                     and validation.get("accepted_episodes", 0) >= (20 if official_mimicgen else 1))
         reason = runtime[runtime_key].get("reason", "") or port_reason or source_reason
         if not reason and recipe["benchmark_id"] == "maniskill":
             from local_platform.runners.maniskill import missing_assets, task_metadata
@@ -312,7 +317,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                       **({"source_episode_count": len(execution.get("official_source", {}).get("episodes", []))}
                          if recipe["method"] == "SOURCE_REPLAY" and recipe.get("source_kind") != "dataset" else {}),
                       **({"source_episode_count": len(execution.get("mimicgen_input", {}).get("selected_episodes", []))}
-                         if recipe.get("provider") == "robocasa_mimicgen" else {}),
+                         if official_mimicgen else {}),
                       "available": not reason, "reason": reason,
                       "validation_status": "validated" if validated and not reason else
                           "dependencies_checked" if runtime[runtime_key]["available"] else "missing_runtime",
@@ -434,6 +439,16 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
          "sampling_preset": "official_pretrain_mimicgen",
          "official_source_id": "robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2",
          "description": "固定官方源池，经官方子任务标注和 MimicGen 模板生成预训练场景；沿用官方成功判据及源家族划分。"}, "robocasa_mimicgen")
+
+    for task_id, source_id in (
+            ("OpenDrawer", "robocasa-open-drawer-pretrain-20250819-registry-v1"),
+            ("CloseDrawer", "robocasa-close-drawer-pretrain-20250819-registry-v1")):
+        add({"id": f"robocasa.{task_id}.mimicgen.v1", "name": f"{task_id} · 官方 MimicGen",
+             "benchmark_id": "robocasa", "task_id": task_id, "backend_id": "mujoco",
+             "method": "DEMO_AUGMENT", "source_kind": "official", "provider": "robocasa_mimicgen_drawers", "release": "1.0.0",
+             "robot_id": "PandaOmron", "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+             "sampling_preset": "official_pretrain_mimicgen", "official_source_id": source_id,
+             "description": "固定官方源池与同名 MimicGen 模板；保持官方控制、子任务和成功判据，分别验收后开放。"}, "robocasa_mimicgen")
 
     if recipe_ids is not None and recipe_ids - known_recipe_ids:
         raise ValueError("Unknown generation recipe: " + ", ".join(sorted(recipe_ids - known_recipe_ids)))

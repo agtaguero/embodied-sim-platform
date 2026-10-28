@@ -63,8 +63,9 @@ function mimicgenForm(selected=officialMimicgen) {
   choose(h,'任务目录','robocasa');choose(h,'生成方法','DEMO_AUGMENT')
   return h
 }
-test('public official MimicGen recipe without private provider freezes using its fixed source pool', async () => {
-  const h=mimicgenForm()
+for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
+  const selected = {...officialMimicgen, id:`robocasa.${task}.mimicgen.v1`, task_id:task}
+  const h=mimicgenForm(selected)
   assert.equal(officialMimicgen.provider,undefined)
   assert.match(text(h.tree),/固定的\s+10\s+条官方源示范/)
   assert.doesNotMatch(text(h.tree),/源示范数据集/)
@@ -73,7 +74,7 @@ test('public official MimicGen recipe without private provider freezes using its
   const pending=button.props.onClick()
   const request=find(h,'/generation-plans')[0]
   const body=JSON.parse(request.init.body)
-  assert.equal(body.recipe_id,officialMimicgen.id)
+  assert.equal(body.recipe_id,selected.id)
   assert.equal(body.split,'TRAIN')
   assert.equal('source_dataset_id' in body,false)
   request.resolve({id:'plan',status:'BLOCKED',blocked_reasons:['test only']})

@@ -1,0 +1,240 @@
+{
+  "sources": {
+    "robocasa": {
+      "directory": "robocasa-source",
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+    },
+    "robosuite": {
+      "directory": "robocasa-robosuite-source",
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+    },
+    "mimicgen": {
+      "directory": "robocasa-mimicgen-source",
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "robomimic": {
+      "directory": "robocasa-robomimic-source",
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    }
+  },
+  "pretrain_compat": {
+    "source": "robocasa/utils/env_utils.py",
+    "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+    "kwargs": {
+      "obj_instance_split": "pretrain",
+      "layout_ids": -2,
+      "style_ids": -2
+    }
+  },
+  "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+  "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
+  "schema_version": "robocasa-mimicgen-drawers-binding.v1",
+  "tasks": {
+    "OpenDrawer": {
+      "source_id": "robocasa-open-drawer-pretrain-20250819-registry-v1",
+      "source_archive_sha256": "c2d29d888d8dbff2523f21f2a9611498968d569df395bd5e7c5ebd0b36dee633",
+      "source_index_sha256": "1fd0762f32f55552d9e183ab553e292d661bfae6bf39ce8e0a29b6d8aeb4574e",
+      "dataset_meta_sha256": "16bd6d8b55241e10439c2529c10c48dab6b8215a72d63a8c6b9796de7f9794e7",
+      "selected_source_episodes": [
+        {
+          "source_key": "episode_000000",
+          "adapted_hdf5_key": "demo_0",
+          "steps": 185,
+          "state_width": 206,
+          "episode_metadata_sha256": "cb230e846708602a50e956d26f74cfe6e598b0ddbeb093755b3851fed1ea14b4"
+        },
+        {
+          "source_key": "episode_000001",
+          "adapted_hdf5_key": "demo_1",
+          "steps": 203,
+          "state_width": 224,
+          "episode_metadata_sha256": "a90a944d59504854f0f989dc3cdb3539e9405c76c03cdfb71cd43f248732f505"
+        },
+        {
+          "source_key": "episode_000002",
+          "adapted_hdf5_key": "demo_2",
+          "steps": 194,
+          "state_width": 185,
+          "episode_metadata_sha256": "1d7521458dc341f0d158bc36562ae50ca4a69a2a93f4e90c7e4fc55793ed3fd9"
+        },
+        {
+          "source_key": "episode_000003",
+          "adapted_hdf5_key": "demo_3",
+          "steps": 207,
+          "state_width": 243,
+          "episode_metadata_sha256": "b88b9e87cd00dbaad180dec493a36a47c086e7f999187a1fee678f865db99958"
+        },
+        {
+          "source_key": "episode_000004",
+          "adapted_hdf5_key": "demo_4",
+          "steps": 219,
+          "state_width": 219,
+          "episode_metadata_sha256": "09d3a3d8dd6ad4dc36007a36dc0ac4f4419ef1cc7c1af2e5041a9b231cde5e75"
+        },
+        {
+          "source_key": "episode_000005",
+          "adapted_hdf5_key": "demo_5",
+          "steps": 195,
+          "state_width": 244,
+          "episode_metadata_sha256": "5d90049e06fecf9bf5cb9b2d7914bdb74a45c5960385e399bbb690b12fa0f5ee"
+        },
+        {
+          "source_key": "episode_000006",
+          "adapted_hdf5_key": "demo_6",
+          "steps": 211,
+          "state_width": 237,
+          "episode_metadata_sha256": "7e3abc170b51c3e268dead4f96f6203bc1b420e19f1623e8fce693aeee2480f5"
+        },
+        {
+          "source_key": "episode_000007",
+          "adapted_hdf5_key": "demo_7",
+          "steps": 211,
+          "state_width": 223,
+          "episode_metadata_sha256": "186adc56905a51f52f98c1aa305f3b07c71138830a5325df895aceab623d00a5"
+        },
+        {
+          "source_key": "episode_000008",
+          "adapted_hdf5_key": "demo_8",
+          "steps": 176,
+          "state_width": 275,
+          "episode_metadata_sha256": "e235a0f6c357d8ff5059eeb81be9d24880b5e7a3ffce46e37fbb48624a2a09fa"
+        },
+        {
+          "source_key": "episode_000009",
+          "adapted_hdf5_key": "demo_9",
+          "steps": 204,
+          "state_width": 230,
+          "episode_metadata_sha256": "966f45cdf53f7296f3ed25c4c73e7a18c6d3dada240cb07f301037821b63ea19"
+        }
+      ],
+      "recipe_id": "robocasa.OpenDrawer.mimicgen.v1",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/OpenDrawer.json",
+      "template_sha256": "05dfb29fc6b7873504ef7f4182bbc724c3399737a527ff0a1e8f012a93a11115",
+      "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/input/provenance.json",
+      "input_provenance_sha256": "c7cb69d7f52a91c7cd21b5463dbe322c467dfea01021a436844b75db06ed09ae",
+      "input_sha256": "06bf394558d76af554f82448939165c41ee3ec34ca028919b2b2bba9ff424f85",
+      "prepared": {
+        "path": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/prepared.hdf5",
+        "sha256": "f8105551aac46be552102fc6bee6aa131ef044cd2d64fd6c9f6102d976634a0f",
+        "interface_name": "MG_OpenDrawer",
+        "interface_type": "robosuite",
+        "source_input_sha256": "06bf394558d76af554f82448939165c41ee3ec34ca028919b2b2bba9ff424f85",
+        "demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ]
+      }
+    },
+    "CloseDrawer": {
+      "source_id": "robocasa-close-drawer-pretrain-20250819-registry-v1",
+      "source_archive_sha256": "6905cfe14069b11a482defe0097dfd7359e5e53712f867ab5c18baff7d5018bf",
+      "source_index_sha256": "c3bd347f0411615093a633016a8fb251757aafb772285789b2511c06aee6ecfe",
+      "dataset_meta_sha256": "895ef9d89040b9568f7ec2ff21ac86f2d461851f557345b330d6b0814d83bd43",
+      "selected_source_episodes": [
+        {
+          "source_key": "episode_000000",
+          "adapted_hdf5_key": "demo_0",
+          "steps": 201,
+          "state_width": 215,
+          "episode_metadata_sha256": "d44083f1ea6e97b62b738f4e843e4ee1e61a017389d720ac556c21494da5e900"
+        },
+        {
+          "source_key": "episode_000001",
+          "adapted_hdf5_key": "demo_1",
+          "steps": 111,
+          "state_width": 233,
+          "episode_metadata_sha256": "cdcb8d30a54c33a2696824d71d68646b31dd752676cc8cbc510421f7fde119b4"
+        },
+        {
+          "source_key": "episode_000002",
+          "adapted_hdf5_key": "demo_2",
+          "steps": 120,
+          "state_width": 244,
+          "episode_metadata_sha256": "4af0e7d4da56ebfa67bdc3c1b44bd5424849005c920b32800a091afddf2b52b8"
+        },
+        {
+          "source_key": "episode_000003",
+          "adapted_hdf5_key": "demo_3",
+          "steps": 123,
+          "state_width": 216,
+          "episode_metadata_sha256": "9d184065436c4e0f8964251f7faef944fe3a1c2c11e6edcec8d7cd827bfab802"
+        },
+        {
+          "source_key": "episode_000004",
+          "adapted_hdf5_key": "demo_4",
+          "steps": 166,
+          "state_width": 223,
+          "episode_metadata_sha256": "fe2d73ffb190afecda3785e7762c55d5acdad7ffd2d45f635b5d99f4392aaba7"
+        },
+        {
+          "source_key": "episode_000005",
+          "adapted_hdf5_key": "demo_5",
+          "steps": 107,
+          "state_width": 267,
+          "episode_metadata_sha256": "bb1c4bc6a2c33b4d2cb9bec9b6322a122654d6b814e08266b773f4efa2487365"
+        },
+        {
+          "source_key": "episode_000006",
+          "adapted_hdf5_key": "demo_6",
+          "steps": 131,
+          "state_width": 243,
+          "episode_metadata_sha256": "acb016f8c5577e61a0fed311afdbc240975d4e152f1e7ccc2d57caebb77016e0"
+        },
+        {
+          "source_key": "episode_000007",
+          "adapted_hdf5_key": "demo_7",
+          "steps": 157,
+          "state_width": 211,
+          "episode_metadata_sha256": "f2945d3db66fbb889e86ef30d0992dcb87cd165b52ea492fef5def942ce9b3f2"
+        },
+        {
+          "source_key": "episode_000008",
+          "adapted_hdf5_key": "demo_8",
+          "steps": 120,
+          "state_width": 259,
+          "episode_metadata_sha256": "76d0c2d4a9c34017d5a55e9ed87050d13b6afd10bb2b3edd428ddea13929ed96"
+        },
+        {
+          "source_key": "episode_000009",
+          "adapted_hdf5_key": "demo_9",
+          "steps": 141,
+          "state_width": 203,
+          "episode_metadata_sha256": "d698588b46126b263155aede7d8eb9716ff6972aa14decafedd602d599c3949a"
+        }
+      ],
+      "recipe_id": "robocasa.CloseDrawer.mimicgen.v1",
+      "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/CloseDrawer.json",
+      "template_sha256": "fca860216bcb3af3be651750e3350986d781c27ac926fab366e49352208c2332",
+      "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/input/provenance.json",
+      "input_provenance_sha256": "33a6ddc73507a96f29e1a0e732b7c705a5740aa78a1a25340560f6db37e84589",
+      "input_sha256": "216a664fd18edad8aac76ca9711e71ee36742162d1d3c52446e3e716c23ab01a",
+      "prepared": {
+        "path": ".local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/prepared.hdf5",
+        "sha256": "4ef7fd864faa5092f4a139f66a40b1f1eb2cb9340fa16a25028888aaa0f501e6",
+        "interface_name": "MG_CloseDrawer",
+        "interface_type": "robosuite",
+        "source_input_sha256": "216a664fd18edad8aac76ca9711e71ee36742162d1d3c52446e3e716c23ab01a",
+        "demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ]
+      }
+    }
+  }
+}

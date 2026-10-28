@@ -225,3 +225,12 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   catalog/service/页面扩展使用精确任务路由，每项独立20条准入；新增generation
   模块会改变worker身份，必须创建新计划，不能复用旧计划。G1能力身份保持须由
   合同测试确认，不能仅凭架构推断。后续40同名候选和17映射待证项仍排队。
+
+- **G2.1实现及预检完成，正式验收待运行（2026-10-28）**：双任务独立provider/输入/
+  runtime/lineage和目录、调度、页面入口已实现；G1代码摘要保持。各10条官方源的
+  可逆转换及官方prepare均通过，OpenDrawer/CloseDrawer prepare分别约93/92秒。
+  每项1候选预检均完整执行：OpenDrawer成功，CloseDrawer为正常任务失败，未发生
+  执行错误；这不是20条正式准入。全平台1945通过/0跳过，前端37项及构建通过。
+  原生正式预算由campaign累计计时，不能依赖普通retry重新给足时间。无用CPU测试
+  文件已逐项记录清理；正式源、官方标注与安装缓存保留。详见
+  [G2.1验收记录](validation/validation-robocasa-mimicgen-g2-drawers.json)。
