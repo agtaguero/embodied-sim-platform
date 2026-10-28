@@ -27,6 +27,8 @@ MIMICGEN_TASK_BINDINGS = (
     ("CloseFridgeDrawer", "robocasa_mimicgen_close_fridge_drawer", "robocasa-close-fridge-drawer-pretrain-20250821-mimicgen-v1"),
     ("OpenFridgeDrawer", "robocasa_mimicgen_open_fridge_drawer", "robocasa-open-fridge-drawer-pretrain-20250821-mimicgen-v1"),
     ("SlideDishwasherRack", "robocasa_mimicgen_slide_dishwasher_rack", "robocasa-slide-dishwasher-rack-pretrain-20250820-mimicgen-v1"),
+    ("SlideOvenRack", "robocasa_mimicgen_slide_oven_rack", "robocasa-slide-oven-rack-pretrain-20250820-mimicgen-v1"),
+    ("SlideToasterOvenRack", "robocasa_mimicgen_slide_toaster_oven_rack", "robocasa-slide-toaster-oven-rack-pretrain-20250820-mimicgen-v1"),
 )
 MIMICGEN_TASK_PROVIDERS = frozenset(binding[1] for binding in MIMICGEN_TASK_BINDINGS)
 

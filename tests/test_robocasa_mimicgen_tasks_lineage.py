@@ -7,7 +7,7 @@ from local_platform.generation.source_replay import source_family
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation.robocasa_mimicgen_tasks_source import load_task_definition
 
-TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack']
+TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack']
 
 
 @pytest.fixture(autouse=True)
@@ -61,6 +61,16 @@ def test_task_pools_and_individual_families_stay_distinct():
     opened, closed = [lineage.families(bound_plan(task)) for task in TASKS[:2]]
     assert opened['pool_family'] != closed['pool_family']
     assert not set(opened['source_families'].values()) & set(closed['source_families'].values())
+
+
+def test_toaster_same_source_across_stages_preserves_the_whole_pool_family():
+    spec = bound_plan('SlideToasterOvenRack')
+    metadata = episode(spec)
+    metadata['provenance'].update(source_demo_keys=['demo_1', 'demo_1'],
+        source_demo_inds=[0, 0], source_demo_labels=[0, 0, 0])
+    expected = lineage.families(spec)
+    assert lineage.validate_episode(spec, metadata) == expected['pool_family']
+    assert len(expected['source_families']) == 10
 
 
 @pytest.mark.parametrize('field', ['id', 'task_id', 'provider', 'robot_id', 'backend_id', 'source_kind', 'method', 'control_mode'])

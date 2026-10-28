@@ -135,6 +135,8 @@ def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False
             result = dict(initial_state=initial, states=states, observations=observations,
                 actions=np.asarray(actions), success=any(successes),
                 src_demo_inds=[0, 3], src_demo_labels=np.asarray([[0], [3]], dtype=np.int64))
+            if not kwargs['select_src_per_subtask']:
+                result.update(src_demo_inds=[0, 0], src_demo_labels=np.asarray([[0], [0]], dtype=np.int64))
             if corruption == 'actions':
                 result['actions'][0, 0] += .5
             elif corruption == 'states':
@@ -164,13 +166,15 @@ def test_registered_lazy_provider():
     assert load_provider('robocasa_mimicgen_close_fridge_drawer') is provider
 
 
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack'])
 def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys(tmp_path, monkeypatch, task_id):
     created, calls, verified = install(monkeypatch)
     spec, events = plan(), []
     provider_id = {'CloseFridgeDrawer': 'robocasa_mimicgen_close_fridge_drawer',
         'OpenFridgeDrawer': 'robocasa_mimicgen_open_fridge_drawer',
-        'SlideDishwasherRack': 'robocasa_mimicgen_slide_dishwasher_rack'}[task_id]
+        'SlideDishwasherRack': 'robocasa_mimicgen_slide_dishwasher_rack',
+        'SlideOvenRack': 'robocasa_mimicgen_slide_oven_rack',
+        'SlideToasterOvenRack': 'robocasa_mimicgen_slide_toaster_oven_rack'}[task_id]
     spec['recipe'].update(id=f'robocasa.{task_id}.mimicgen.v1', task_id=task_id, provider=provider_id)
     spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_' + task_id
     result = provider.generate(spec, tmp_path, lambda kind, **row: events.append((kind, row)))
@@ -274,8 +278,10 @@ def test_identity_verification_precedes_official_imports(tmp_path, monkeypatch):
         provider.generate(plan(), tmp_path, lambda *a, **kw: None)
 
 
-def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path):
+@pytest.mark.parametrize('select_per_subtask', [True, False])
+def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path, select_per_subtask):
     original = config()
+    original.experiment.generation.select_src_per_subtask = select_per_subtask
     original.experiment.task.kwargs['obj_instance_split'] = 'train'
     original.experiment.source = NS(dataset_path='old', filter_key='100_demos', n=None)
     original.values_unlocked = nullcontext
@@ -291,10 +297,29 @@ def test_config_applies_only_bound_official_pretrain_and_single_candidate_settin
     assert resolved.experiment.task.kwargs == dict(obj_instance_split='pretrain', layout_ids=-2, style_ids=-2)
     assert resolved.experiment.source.filter_key is None and resolved.experiment.source.n == 10
     assert resolved.experiment.generation.num_trials == 1 and resolved.experiment.generation.guarantee is False
-    assert resolved.experiment.generation.select_src_per_subtask is True
+    assert resolved.experiment.generation.select_src_per_subtask is select_per_subtask
     assert resolved.experiment.generation.transform_first_robot_pose is True
     assert resolved.experiment.generation.interpolate_from_last_target_pose is True
     assert resolved.experiment.seed == 123
+
+
+def test_toaster_template_passes_single_source_selection_and_preserves_repeated_stage_indices(tmp_path, monkeypatch):
+    created, calls, _ = install(monkeypatch)
+    frozen = config()
+    frozen.experiment.generation.select_src_per_subtask = False
+    monkeypatch.setattr(provider, '_config', lambda *args: frozen)
+    spec = plan()
+    spec['recipe'].update(id='robocasa.SlideToasterOvenRack.mimicgen.v1',
+                         task_id='SlideToasterOvenRack', provider='robocasa_mimicgen_slide_toaster_oven_rack')
+    spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_SlideToasterOvenRack'
+    result = provider.generate(spec, tmp_path, lambda *a, **kw: None)
+    assert result['accepted_episodes'] == 1
+    assert [kw['select_src_per_subtask'] for kind, kw in calls if kind == 'generate'] == [False]
+    metadata, arrays = read_episode(tmp_path, result['candidates'][0]['episode_path'])
+    assert metadata['provenance']['source_demo_inds'] == [0, 0]
+    assert metadata['provenance']['source_demo_keys'] == ['demo_1', 'demo_1']
+    assert metadata['provenance']['source_demo_labels'] == [0, 0]
+    assert created[0].resets == 1 and len(arrays['command__environment_action']) == 2
 
 
 @pytest.mark.parametrize('valid_count', [0, 4])
@@ -326,6 +351,8 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_close_fridge_drawer', 'CloseFridgeDrawer'),
     ('robocasa_mimicgen_open_fridge_drawer', 'OpenFridgeDrawer'),
     ('robocasa_mimicgen_slide_dishwasher_rack', 'SlideDishwasherRack'),
+    ('robocasa_mimicgen_slide_oven_rack', 'SlideOvenRack'),
+    ('robocasa_mimicgen_slide_toaster_oven_rack', 'SlideToasterOvenRack'),
 ])
 def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_path, identifier, task_id):
     from local_platform.generation import provider_registry as registry

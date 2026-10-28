@@ -1,0 +1,630 @@
+{
+  "schema_version": "robocasa-mimicgen-next-oven-doors-static-scope.v1",
+  "created_at": "2026-10-28T13:02:15.375494+00:00",
+  "status": "QUEUED_OFFICIAL_SCOPE_AND_BUDGET_FROZEN_INPUT_AUDIT_PENDING",
+  "proposed_goal": "G2.4",
+  "goal_activated": false,
+  "activation_boundary": "Only root may activate the next goal after G2.3 completion; this audit does not activate or admit these tasks.",
+  "scope": [
+    "OpenOven",
+    "CloseOven"
+  ],
+  "sources": {
+    "robocasa": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "tracked_clean": true,
+      "official_repository": "https://github.com/robocasa/robocasa"
+    },
+    "robosuite": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robosuite-source",
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c",
+      "tracked_clean": true,
+      "official_repository": "https://github.com/ARISE-Initiative/robosuite"
+    },
+    "mimicgen": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source",
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+      "tracked_clean": true,
+      "official_repository": "https://github.com/robocasa-benchmark/mimicgen"
+    },
+    "robomimic": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robomimic-source",
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1",
+      "tracked_clean": true,
+      "official_repository": "https://github.com/ARISE-Initiative/robomimic"
+    }
+  },
+  "support_matrix": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/robocasa-mimicgen-support-matrix.md",
+    "task_lines": {
+      "OpenOven": 77,
+      "CloseOven": 63
+    },
+    "sha256": "a32a0bdaacb3703b8fd33634aee3382fa0dfa75e9a4843e215b28043cf67f23b"
+  },
+  "tasks": [
+    {
+      "task_id": "OpenOven",
+      "official_task_name": "OpenOven",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "human_source": {
+        "date": "20250820",
+        "registry_path": "v1.0/pretrain/atomic/OpenOven/20250820",
+        "archive_key": "pretrain/atomic/OpenOven/20250820/lerobot.tar",
+        "shared_url": "https://utexas.box.com/s/wm696hf03usgrjsqjkdmnbchfpf6ujvu",
+        "direct_archive_url": "https://utexas.box.com/shared/static/wm696hf03usgrjsqjkdmnbchfpf6ujvu.tar",
+        "published_mg_path": "v1.0/pretrain/atomic/OpenOven/20250820/mg/demo/2025-08-20-21-55-18",
+        "registry_horizon": 300,
+        "registry_evidence": "OpenOven_registry",
+        "box_evidence": "OpenOven_box_link",
+        "archive_bytes_verified": false,
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "url_network_verified": false
+      },
+      "template": {
+        "name": "OpenOven",
+        "type": "robosuite",
+        "evidence": "OpenOven_template",
+        "source_defaults": {
+          "dataset_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenOven/demo.hdf5",
+          "filter_key": "100_demos"
+        },
+        "generation": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenOven/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        }
+      },
+      "config": {
+        "class_name": "KitchenOpenOven_Config",
+        "evidence": "OpenOven_config",
+        "base_class": "KitchenOpenSingleDoor_Config",
+        "base_evidence": "OpenOven_config_base"
+      },
+      "interface": {
+        "class_name": "MG_OpenOven",
+        "interface_type": "robosuite",
+        "evidence": "OpenOven_interface",
+        "base_class": "MG_OpenSingleDoor",
+        "base_evidence": "OpenOven_interface_base",
+        "object_pose": {
+          "key": "handle",
+          "type": "geom",
+          "name": "env.fxtr.naming_prefix + door_handle_main"
+        },
+        "stage_contact": "Right gripper contact with the exact door_handle_main geom",
+        "dynamic_stages": false,
+        "custom_postprocess": false
+      },
+      "stages": [
+        {
+          "stage": "stage_1",
+          "effective": {
+            "object_ref": "handle",
+            "subtask_term_signal": "stage_contact_handle",
+            "subtask_term_offset_range": [
+              5,
+              10
+            ],
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "effective": {
+            "object_ref": "handle",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "source_offset_sanity": "stage_1_end + 10 < source action length; source is excluded by official parser if invalid",
+      "environment": {
+        "class_name": "OpenOven",
+        "evidence": "OpenOven_environment",
+        "fixture": "FixtureType.OVEN via self.fxtr",
+        "behavior": "open",
+        "inherited_base": "OpenDropDownDoor -> ManipulateLowerDoor -> ManipulateDoor",
+        "success": "all native door normalized joint values >= 0.90",
+        "robot_placement": "Official left/right side placement and native random selection; keep task-specific Y offset (.CloseOven Y_OFS=-0.25) unchanged"
+      },
+      "robot_id": null,
+      "controller": null,
+      "gripper_types": null,
+      "metadata_status": "Unknown: this audit did not inspect any human source payload or metadata; do not infer robot, controller, or absent gripper key from previous tasks"
+    },
+    {
+      "task_id": "CloseOven",
+      "official_task_name": "CloseOven",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "human_source": {
+        "date": "20250820",
+        "registry_path": "v1.0/pretrain/atomic/CloseOven/20250820",
+        "archive_key": "pretrain/atomic/CloseOven/20250820/lerobot.tar",
+        "shared_url": "https://utexas.box.com/s/ylq3hkrw6mfhtf9e8cagyb3popophtcc",
+        "direct_archive_url": "https://utexas.box.com/shared/static/ylq3hkrw6mfhtf9e8cagyb3popophtcc.tar",
+        "published_mg_path": "v1.0/pretrain/atomic/CloseOven/20250820/mg/demo/2025-08-20-21-54-06",
+        "registry_horizon": 450,
+        "registry_evidence": "CloseOven_registry",
+        "box_evidence": "CloseOven_box_link",
+        "archive_bytes_verified": false,
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "url_network_verified": false
+      },
+      "template": {
+        "name": "CloseOven",
+        "type": "robosuite",
+        "evidence": "CloseOven_template",
+        "source_defaults": {
+          "dataset_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseOven/demo.hdf5",
+          "filter_key": "100_demos"
+        },
+        "generation": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/CloseOven/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        }
+      },
+      "config": {
+        "class_name": "KitchenCloseOven_Config",
+        "evidence": "CloseOven_config",
+        "base_class": "KitchenCloseSingleDoor_Config",
+        "base_evidence": "CloseOven_config_base"
+      },
+      "interface": {
+        "class_name": "MG_CloseOven",
+        "interface_type": "robosuite",
+        "evidence": "CloseOven_interface",
+        "base_class": "MG_CloseSingleDoor",
+        "base_evidence": "CloseOven_interface_base",
+        "object_pose": {
+          "key": "handle",
+          "type": "geom",
+          "name": "env.fxtr.naming_prefix + door_handle_main"
+        },
+        "stage_contact": "Right gripper contact with geoms of the single door body, found by the sole fixture door joint; assert exactly one door joint",
+        "dynamic_stages": false,
+        "custom_postprocess": false
+      },
+      "stages": [
+        {
+          "stage": "stage_1",
+          "effective": {
+            "object_ref": "handle",
+            "subtask_term_signal": "stage_contact_door",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "effective": {
+            "object_ref": "handle",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "source_offset_sanity": "stage_1_end + 20 < source action length; source is excluded by official parser if invalid",
+      "environment": {
+        "class_name": "CloseOven",
+        "evidence": "CloseOven_environment",
+        "fixture": "FixtureType.OVEN via self.fxtr",
+        "behavior": "close",
+        "inherited_base": "CloseDropDownDoor -> ManipulateLowerDoor -> ManipulateDoor",
+        "success": "all native door normalized joint values <= 0.005",
+        "robot_placement": "Official left/right side placement and native random selection; keep task-specific Y offset (.CloseOven Y_OFS=-0.25) unchanged"
+      },
+      "robot_id": null,
+      "controller": null,
+      "gripper_types": null,
+      "metadata_status": "Unknown: this audit did not inspect any human source payload or metadata; do not infer robot, controller, or absent gripper key from previous tasks"
+    }
+  ],
+  "evidence": {
+    "OpenOven_registry": {
+      "repository": "robocasa",
+      "path": "robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+      "line": 212,
+      "end_line": 218,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry.py#L212"
+    },
+    "OpenOven_box_link": {
+      "repository": "robocasa",
+      "path": "robocasa/models/assets/box_links/box_links_ds.json",
+      "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f",
+      "line": 29,
+      "end_line": 29,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/assets/box_links/box_links_ds.json#L29"
+    },
+    "OpenOven_template": {
+      "repository": "mimicgen",
+      "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenOven.json",
+      "sha256": "8533a9847d7902ae89181c1ffdfcb7f378964bed90db9d159654a0ce3fc221f6",
+      "line": 1,
+      "end_line": 22,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenOven.json#L1"
+    },
+    "OpenOven_config": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_doors.py",
+      "sha256": "b5f465c51967cdbb91e72ce523d2e36c65901f8dd0bd7213f26fd6c310b915c6",
+      "line": 169,
+      "end_line": 170,
+      "class_name": "KitchenOpenOven_Config",
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/configs/robocasa/single_stage/config_doors.py#L169"
+    },
+    "OpenOven_config_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_doors.py",
+      "sha256": "b5f465c51967cdbb91e72ce523d2e36c65901f8dd0bd7213f26fd6c310b915c6",
+      "line": 4,
+      "end_line": 32,
+      "class_name": "KitchenOpenSingleDoor_Config",
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/configs/robocasa/single_stage/config_doors.py#L4"
+    },
+    "OpenOven_interface": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py",
+      "sha256": "b7ffa10cb8b9dbaff15323251f8d4eb2d6c41c10b4281c31463aa11ffbddb466",
+      "line": 409,
+      "end_line": 410,
+      "class_name": "MG_OpenOven",
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py#L409"
+    },
+    "OpenOven_interface_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py",
+      "sha256": "b7ffa10cb8b9dbaff15323251f8d4eb2d6c41c10b4281c31463aa11ffbddb466",
+      "line": 8,
+      "end_line": 38,
+      "class_name": "MG_OpenSingleDoor",
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py#L8"
+    },
+    "OpenOven_environment": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/atomic/kitchen_doors.py",
+      "sha256": "7b19051b1276a780675868257c251cdf715cc700ffd83a7d30e27bcbda3700ec",
+      "line": 284,
+      "end_line": 288,
+      "class_name": "OpenOven",
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/environments/kitchen/atomic/kitchen_doors.py#L284"
+    },
+    "CloseOven_registry": {
+      "repository": "robocasa",
+      "path": "robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+      "line": 89,
+      "end_line": 95,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry.py#L89"
+    },
+    "CloseOven_box_link": {
+      "repository": "robocasa",
+      "path": "robocasa/models/assets/box_links/box_links_ds.json",
+      "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f",
+      "line": 13,
+      "end_line": 13,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/assets/box_links/box_links_ds.json#L13"
+    },
+    "CloseOven_template": {
+      "repository": "mimicgen",
+      "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseOven.json",
+      "sha256": "db99a0a0786262d6b6f6a3298e85b30ace9ffd42a0baf8e8dba6d0f21709c3a7",
+      "line": 1,
+      "end_line": 22,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseOven.json#L1"
+    },
+    "CloseOven_config": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_doors.py",
+      "sha256": "b5f465c51967cdbb91e72ce523d2e36c65901f8dd0bd7213f26fd6c310b915c6",
+      "line": 172,
+      "end_line": 173,
+      "class_name": "KitchenCloseOven_Config",
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/configs/robocasa/single_stage/config_doors.py#L172"
+    },
+    "CloseOven_config_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_doors.py",
+      "sha256": "b5f465c51967cdbb91e72ce523d2e36c65901f8dd0bd7213f26fd6c310b915c6",
+      "line": 84,
+      "end_line": 112,
+      "class_name": "KitchenCloseSingleDoor_Config",
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/configs/robocasa/single_stage/config_doors.py#L84"
+    },
+    "CloseOven_interface": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py",
+      "sha256": "b7ffa10cb8b9dbaff15323251f8d4eb2d6c41c10b4281c31463aa11ffbddb466",
+      "line": 412,
+      "end_line": 413,
+      "class_name": "MG_CloseOven",
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py#L412"
+    },
+    "CloseOven_interface_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py",
+      "sha256": "b7ffa10cb8b9dbaff15323251f8d4eb2d6c41c10b4281c31463aa11ffbddb466",
+      "line": 218,
+      "end_line": 276,
+      "class_name": "MG_CloseSingleDoor",
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py#L218"
+    },
+    "CloseOven_environment": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/atomic/kitchen_doors.py",
+      "sha256": "7b19051b1276a780675868257c251cdf715cc700ffd83a7d30e27bcbda3700ec",
+      "line": 291,
+      "end_line": 296,
+      "class_name": "CloseOven",
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/environments/kitchen/atomic/kitchen_doors.py#L291"
+    },
+    "box_url_derivation": {
+      "repository": "robocasa",
+      "path": "robocasa/scripts/download_datasets.py",
+      "sha256": "1bd9317a1ac2a1cea226f77369f617b15a8fe5c55f663f51a58c77fecd10bc7b",
+      "line": 27,
+      "end_line": 35,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/scripts/download_datasets.py#L27"
+    },
+    "task_imports": {
+      "repository": "robocasa",
+      "path": "robocasa/__init__.py",
+      "sha256": "5be2bcb2be1639d30747ff6382e23611e6e3038721bca7d20ea97fa69d4e36f8",
+      "line": 912,
+      "end_line": 913,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/__init__.py#L912"
+    },
+    "single_door_setup_success": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/atomic/kitchen_doors.py",
+      "sha256": "7b19051b1276a780675868257c251cdf715cc700ffd83a7d30e27bcbda3700ec",
+      "line": 5,
+      "end_line": 72,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/environments/kitchen/atomic/kitchen_doors.py#L5"
+    },
+    "lower_door_placement": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/atomic/kitchen_doors.py",
+      "sha256": "7b19051b1276a780675868257c251cdf715cc700ffd83a7d30e27bcbda3700ec",
+      "line": 119,
+      "end_line": 195,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/environments/kitchen/atomic/kitchen_doors.py#L119"
+    },
+    "oven_fixture": {
+      "repository": "robocasa",
+      "path": "robocasa/models/fixtures/oven.py",
+      "sha256": "47b1e86a7c47c1f59457a166b9df4888a1cfcbeed005104455580143169be192",
+      "line": 6,
+      "end_line": 29,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/fixtures/oven.py#L6"
+    },
+    "native_door_thresholds": {
+      "repository": "robocasa",
+      "path": "robocasa/models/fixtures/fixture.py",
+      "sha256": "6945428028acdcf39b0e139f2cbc95709460ad962d23b9964fbf32563f967c57",
+      "line": 712,
+      "end_line": 732,
+      "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/fixtures/fixture.py#L712"
+    },
+    "task_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/config.py",
+      "sha256": "db0799c5d4c6a6940762a8020c6b35690e838191bf76ae46f889acd00074461e",
+      "line": 122,
+      "end_line": 128,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/configs/config.py#L122"
+    },
+    "stage_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/task_spec.py",
+      "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f",
+      "line": 23,
+      "end_line": 34,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/configs/task_spec.py#L23"
+    },
+    "none_offset_normalization": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/task_spec.py",
+      "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f",
+      "line": 77,
+      "end_line": 79,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/configs/task_spec.py#L77"
+    },
+    "official_source_parse": {
+      "repository": "mimicgen",
+      "path": "mimicgen/utils/file_utils.py",
+      "sha256": "686375588cf140a73e5a6adac3e8b186db33e57bfead5c680b309274f0562e25",
+      "line": 190,
+      "end_line": 233,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/utils/file_utils.py#L190"
+    },
+    "official_selection_count": {
+      "repository": "mimicgen",
+      "path": "mimicgen/datagen/selection_strategy.py",
+      "sha256": "bd1cb0286b6ccd17bf451af8d953eefd79c17fc4d71f108ca9c306f7cad016bb",
+      "line": 399,
+      "end_line": 405,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/datagen/selection_strategy.py#L399"
+    },
+    "base_no_stage_skip": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robosuite.py",
+      "sha256": "9f6e78c506b12120d36346b9de829364f6e7a5cdee8a5ad5440cb9d11c72038c",
+      "line": 17,
+      "end_line": 27,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/env_interfaces/robosuite.py#L17"
+    },
+    "base_no_postprocess": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/base.py",
+      "sha256": "4c3a029fb7449b0722c8651892bbe16f24ca143b2ea109e505e515a9cad41c20",
+      "line": 219,
+      "end_line": 220,
+      "official_source_url": "https://github.com/robocasa-benchmark/mimicgen/blob/b89c3b5e02927ceb8599401cc01551a8da21fbf8/mimicgen/env_interfaces/base.py#L219"
+    },
+    "shared_config_loading": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen.py",
+      "sha256": "752711bb4ec0cf10b3fd0605a4185a88653f545470a30e556364e8d077372ef2",
+      "line": 40,
+      "end_line": 58
+    },
+    "shared_interface_forward": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen.py",
+      "sha256": "752711bb4ec0cf10b3fd0605a4185a88653f545470a30e556364e8d077372ef2",
+      "line": 150,
+      "end_line": 161
+    },
+    "shared_generator_inputs": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks.py",
+      "sha256": "a36583de64552de4596cc3e73bc644aaa5e59fc2f5f7416f07cb4c364b9a82d3",
+      "line": 54,
+      "end_line": 96
+    },
+    "shared_binding": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
+      "sha256": "cde464c3b9446c271d02819c7f2b8dc862a87c93ec11b7fe77989d13b001092b",
+      "line": 25,
+      "end_line": 40
+    },
+    "shared_metadata_gate": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+      "line": 118,
+      "end_line": 130
+    },
+    "shared_source_robot_gate": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+      "line": 52,
+      "end_line": 69
+    },
+    "shared_gripper_observation": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks.py",
+      "sha256": "a36583de64552de4596cc3e73bc644aaa5e59fc2f5f7416f07cb4c364b9a82d3",
+      "line": 23,
+      "end_line": 37
+    }
+  },
+  "shared_adapter_assessment": {
+    "static_blockers_found": [],
+    "expected_work": "Independent per-task source/assets/runtime config and provider registration plus explicit catalog recognition; no shared adapter change identified from official code.",
+    "differences_from_racks": [
+      "Object reference is handle geom, not rack body; shared interface wrapper forwards it generically.",
+      "OpenOven uses stage_contact_handle and offset [5,10]; CloseOven uses stage_contact_door and offset [10,20]. Keep separate official stages.",
+      "Both templates use select_src_per_subtask=true and transform_first_robot_pose=true.",
+      "CloseSingleDoor requires exactly one fixture door joint; expected door_handle_main geom and sole door body must resolve during official prepare/native checks.",
+      "Native drop-down-door placement differs from rack tasks, including CloseOven Y_OFS=-0.25; do not replace initialization or randomization.",
+      "CloseOven success inherits Fixture.is_closed threshold 0.005, not the rack threshold 0.05. OpenOven threshold is 0.90.",
+      "Templates contain historical local pilot HDF5 paths and 100_demos mask; they do not prove a current LeRobot mask. Use frozen official source conversion and same-name prepare without inventing mask/stages."
+    ],
+    "source_guards": "Existing shared source/runtime bindings require PandaOmron, reviewed HYBRID_MOBILE_BASE/OSC_POSE and gripper_types absent. New source metadata is unknown; it must be inspected before deciding compatibility. Do not weaken these guards or infer absent gripper from previous tasks.",
+    "gripper_observation": "If the actual source metadata omits gripper_types, preserve omission and record the initialized gripper instance after the official reset; no extra candidate reset/step.",
+    "identity_preservation": "Keep all earlier G1/G2.1/G2.2/G2.3 provider dependency closures unchanged; do not append new source records to old hashed registries.",
+    "limit": "Static named binding only; no new assets or source payloads were inspected and no native acceptance is claimed."
+  },
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 20,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 40,
+    "formal_max_candidates_total": 400,
+    "formal_max_wall_seconds_total": 4800,
+    "formal_output_max_bytes_total": 8589934592,
+    "native_preflight_additional_candidates_total": 2,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+  },
+  "pending_prerequisites": [
+    "Archive bytes/size/hash and complete human-source metadata audit",
+    "Robot/controller and gripper metadata presence/absence confirmation",
+    "Complete retained action/state/XML payload and asset closure validation",
+    "Frozen source index and selected source keys",
+    "Same-name official prepare and at least five valid source demonstrations",
+    "Native actual gripper/default binding and bounded preflight",
+    "Fresh 20-success formal acceptance per task, final-state success separate, T+1 and export/reader checks"
+  ],
+  "execution": {
+    "downloads": 0,
+    "network_requests": 0,
+    "new_native_runs": 0,
+    "tests_run": 0,
+    "source_metadata_payloads_read": false,
+    "tracked_files_modified": false
+  },
+  "goal_id": "G2.4",
+  "prerequisite": "G2.3 complete including main/deployment/UI/cleanup",
+  "scope_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/next-oven-door-scope-audit.json",
+    "sha256": "ca20b1fd540f0330e5629b2df843474efb6de099449db7a776440cf5922d2633"
+  }
+}

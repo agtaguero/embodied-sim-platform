@@ -17,7 +17,7 @@ from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_tasks_lineage import bound_plan, episode, frozen_bindings
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack'])
 def drawer(request, tmp_path, monkeypatch):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
@@ -96,7 +96,7 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
 
 
 def test_task_binding_catalog_requires_twenty_matching_successes_independently(monkeypatch):
-    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack')}
+    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
     evidence={}
@@ -122,6 +122,15 @@ def test_g1_frozen_provider_identity_is_preserved():
 
 def test_g21_frozen_provider_identity_is_preserved():
     assert code_identity('robocasa_mimicgen_drawers')=='14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa'
+
+
+@pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen_close_fridge_drawer', 'e8fd97e1e233acaa08704e4c7bab9ad9db5320906b20a4429be971821a2bd846'),
+    ('robocasa_mimicgen_open_fridge_drawer', 'ce3324f80d795f02deeecb1ded269a62f849f76e2157e79bad8d88d249821801'),
+    ('robocasa_mimicgen_slide_dishwasher_rack', 'a514325b1464609408ea52ca4957c3a85974587292e6c0af86c83d4b71f791f7'),
+])
+def test_g22_frozen_provider_identity_is_preserved(provider, expected):
+    assert code_identity(provider) == expected
 
 
 def test_unknown_official_augmentation_cannot_inherit_task_route():

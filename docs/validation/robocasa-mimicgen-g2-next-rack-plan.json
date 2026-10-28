@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-rack-plan.v1",
   "created_at": "2026-10-28T11:38:38.426252+00:00",
-  "status": "IN_PROGRESS_OFFICIAL_INPUT_AUDIT_PENDING",
+  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
   "requested_scope": [
     "SlideOvenRack",
     "SlideToasterOvenRack"
@@ -43,7 +43,7 @@
     {
       "task_id": "SlideOvenRack",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "registry": {
           "repository": "robocasa",
@@ -74,9 +74,9 @@
           "end_line": 35,
           "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/scripts/download_datasets.py#L27"
         },
-        "url_resolution_status": "Read only from frozen local official registry; no network request, content download, availability or size verification",
-        "source_archive_sha256": null,
-        "source_archive_size_bytes": null,
+        "url_resolution_status": "Downloaded exact official registry archive; complete retained payload and source index verified",
+        "source_archive_sha256": "ab9350b0b12eb3414e1ff0b479269c65275fb820e0208932571f37a7be3e35ba",
+        "source_archive_size_bytes": 85524480,
         "dataset_registry_horizon": 450,
         "horizon_note": "Official dataset registry metadata; does not replace the platform max_steps ceiling or alter official termination"
       },
@@ -200,20 +200,180 @@
         "extra": "Native Oven returns False when no movable rack keys"
       },
       "unverified_inputs": [
-        "source archive bytes/hash/size",
-        "source payload actions/states/XML and episode metadata",
-        "source robot and controller identity",
-        "source gripper_types presence/absence and actual post-reset gripper default",
-        "asset closure",
-        "selected source keys and complete source index",
-        "official prepare annotations and >=5 valid sources",
         "native preflight and formal acceptance"
-      ]
+      ],
+      "frozen_input": {
+        "source": {
+          "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-next-racks-20261028/SlideOvenRack-20250820-lerobot.tar",
+          "archive_retained": true,
+          "archive_sha256": "ab9350b0b12eb3414e1ff0b479269c65275fb820e0208932571f37a7be3e35ba",
+          "archive_size_bytes": 85524480,
+          "arm_controller": "OSC_POSE",
+          "collection_versions": {
+            "mujoco_version": "3.3.1",
+            "robocasa_version": "0.5.1",
+            "robosuite_version": "1.5.2"
+          },
+          "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+          "controller_type": "HYBRID_MOBILE_BASE",
+          "fps": 20,
+          "full_retained_episode_count": 113,
+          "full_retained_samples": 23958,
+          "gripper_types_present": false,
+          "id": "robocasa-slide-oven-rack-pretrain-20250820-mimicgen-v1",
+          "info_sha256": "237410691900675bc2178ca0f0c61fdbe152f6a91c8d7ab185824cba292ecc76",
+          "installed_bytes": 24843409,
+          "installed_file_count": 460,
+          "metadata_sha256": "ef7005fca7540ac87fd472a62968fe43060a887f5e9f3a702b85e15537443c97",
+          "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+          "robot": "PandaOmron",
+          "source_index_sha256": "f3b96ed8cef5fb43cbb9e345fc6dcd7b4e7fd40ff6843eec7022822c63c9e2a9",
+          "url": "https://utexas.box.com/shared/static/76aplqbkkfxqor0425yk78sp81otjmtx.tar"
+        },
+        "assets": {
+          "bootstrap_resources": 3154,
+          "bootstrap_sha256": "69f1ec27b906d0eb53095352771bbb37c724be6daf980df521ba5ee065064eb0",
+          "exact_existing_full_asset_manifest_subset": true,
+          "new_asset_downloads": 0
+        },
+        "runtime_binding": {
+          "configuration_sha256": "7dd75c4c8ecc48d857fe6c2b4a62801335d688b04f52f6781c2b0628bc6db644",
+          "execution_identity_sha256": "55ac140a5309f0f95e05c3d46698ccf1f6581d0b9163d066daed669f47da9f5f",
+          "official_config_class": "SlideOvenRack_Config",
+          "template_path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_oven/SlideOvenRack.json",
+          "template_sha256": "2d2ffc3600eb914059f0de3aeda71c23eda1be676938cbda43771209130d65d8"
+        },
+        "input_sha256": "2031a80c2053d7880b66a0b16de5ea39e3af6ff40c48e54ea00024d4b8683566",
+        "provenance_sha256": "09f4a05d17fbdcf3f6d92bc7c60285b9858c71e38987de4bdf158e87792c71d2",
+        "selected_source_episodes": [
+          {
+            "adapted_hdf5_key": "demo_0",
+            "episode_metadata_sha256": "33d7532e9c959f35b405143532105902bf3eb023e512207bd89ece117b98cae1",
+            "source_key": "episode_000000",
+            "state_width": 143,
+            "steps": 248
+          },
+          {
+            "adapted_hdf5_key": "demo_1",
+            "episode_metadata_sha256": "d1fec2e7a9bc094b4a7c110217b953c4ce7afc378340d8ac747f0bf944678e53",
+            "source_key": "episode_000001",
+            "state_width": 161,
+            "steps": 216
+          },
+          {
+            "adapted_hdf5_key": "demo_2",
+            "episode_metadata_sha256": "856672f64c7001f597efd479415238218ccf7cc75b2643c8806298e5974bddd8",
+            "source_key": "episode_000002",
+            "state_width": 189,
+            "steps": 182
+          },
+          {
+            "adapted_hdf5_key": "demo_3",
+            "episode_metadata_sha256": "6dad0c437710910aa9fafb8ac96e29d32a14228263eb138a9ecb95bf18593669",
+            "source_key": "episode_000003",
+            "state_width": 225,
+            "steps": 120
+          },
+          {
+            "adapted_hdf5_key": "demo_4",
+            "episode_metadata_sha256": "5b7da7f490127c34dabc99eb6d07905ec62847c7dc54d035cbfa911d618a8c9d",
+            "source_key": "episode_000004",
+            "state_width": 215,
+            "steps": 228
+          },
+          {
+            "adapted_hdf5_key": "demo_5",
+            "episode_metadata_sha256": "a9f678070cf6b91b7843323d04542ccd4a9cd7586bc4d4c7643865d066fea7ef",
+            "source_key": "episode_000005",
+            "state_width": 169,
+            "steps": 184
+          },
+          {
+            "adapted_hdf5_key": "demo_6",
+            "episode_metadata_sha256": "1857378330189092008da71cb751d5ce63e6fbfcdd99f72913958fdcf1d59dee",
+            "source_key": "episode_000006",
+            "state_width": 213,
+            "steps": 198
+          },
+          {
+            "adapted_hdf5_key": "demo_7",
+            "episode_metadata_sha256": "f7b2166fcdc7ed9bf4c2693e0909c1cb6deabb9a0e438dac8fac706874d0791a",
+            "source_key": "episode_000007",
+            "state_width": 153,
+            "steps": 322
+          },
+          {
+            "adapted_hdf5_key": "demo_8",
+            "episode_metadata_sha256": "35c190dc9440c92cb56be18c6b28bd13c464ee09a2866a3383c46a5f58ccfdb4",
+            "source_key": "episode_000008",
+            "state_width": 189,
+            "steps": 235
+          },
+          {
+            "adapted_hdf5_key": "demo_9",
+            "episode_metadata_sha256": "ce67300df04cf52f8c6b68eb4fc27c7dbf4367fae96a8419f5e398d5e085052a",
+            "source_key": "episode_000009",
+            "state_width": 139,
+            "steps": 280
+          }
+        ],
+        "prepared": {
+          "demo_keys": [
+            "demo_0",
+            "demo_1",
+            "demo_2",
+            "demo_3",
+            "demo_4",
+            "demo_5",
+            "demo_6",
+            "demo_7",
+            "demo_8",
+            "demo_9"
+          ],
+          "interface_name": "MG_SlideOvenRack",
+          "interface_type": "robosuite",
+          "path": ".local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideOvenRack/prepared.hdf5",
+          "sha256": "ee3bffa76d0610314e37d751c1ea050b5e26b65d498f7117702b8b8e1371ce38",
+          "source_input_sha256": "2031a80c2053d7880b66a0b16de5ea39e3af6ff40c48e54ea00024d4b8683566"
+        },
+        "resolved_gripper_binding": {
+          "robots": [
+            {
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+            }
+          ],
+          "selection": "official_environment_default"
+        },
+        "valid_demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ]
+      }
     },
     {
       "task_id": "SlideToasterOvenRack",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "registry": {
           "repository": "robocasa",
@@ -244,9 +404,9 @@
           "end_line": 35,
           "official_source_url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/scripts/download_datasets.py#L27"
         },
-        "url_resolution_status": "Read only from frozen local official registry; no network request, content download, availability or size verification",
-        "source_archive_sha256": null,
-        "source_archive_size_bytes": null,
+        "url_resolution_status": "Downloaded exact official registry archive; complete retained payload and source index verified",
+        "source_archive_sha256": "1fdd4449d6c30a868704a4f4b3441e0bfb997115c382c60ce2536eefa293a9ed",
+        "source_archive_size_bytes": 54087680,
         "dataset_registry_horizon": 300,
         "horizon_note": "Official dataset registry metadata; does not replace the platform max_steps ceiling or alter official termination"
       },
@@ -370,21 +530,181 @@
         "extra": "Official task enables toaster_oven fixture and slide_rack returns chosen_toaster_receptacle (rack or tray)"
       },
       "unverified_inputs": [
-        "source archive bytes/hash/size",
-        "source payload actions/states/XML and episode metadata",
-        "source robot and controller identity",
-        "source gripper_types presence/absence and actual post-reset gripper default",
-        "asset closure",
-        "selected source keys and complete source index",
-        "official prepare annotations and >=5 valid sources",
         "native preflight and formal acceptance"
-      ]
+      ],
+      "frozen_input": {
+        "source": {
+          "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-next-racks-20261028/SlideToasterOvenRack-20250820-lerobot.tar",
+          "archive_retained": true,
+          "archive_sha256": "1fdd4449d6c30a868704a4f4b3441e0bfb997115c382c60ce2536eefa293a9ed",
+          "archive_size_bytes": 54087680,
+          "arm_controller": "OSC_POSE",
+          "collection_versions": {
+            "mujoco_version": "3.3.1",
+            "robocasa_version": "0.5.1",
+            "robosuite_version": "1.5.2"
+          },
+          "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+          "controller_type": "HYBRID_MOBILE_BASE",
+          "fps": 20,
+          "full_retained_episode_count": 105,
+          "full_retained_samples": 11496,
+          "gripper_types_present": false,
+          "id": "robocasa-slide-toaster-oven-rack-pretrain-20250820-mimicgen-v1",
+          "info_sha256": "ac187e2d6e12df3eeee71d24f65a2a4e9b9a3ec285291bc06134ba3e4fca32f0",
+          "installed_bytes": 17079367,
+          "installed_file_count": 428,
+          "metadata_sha256": "78187b1e5422ff9468912b1258a0b8870585c7291ffc9b1e16e8bad9d94e3b4a",
+          "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+          "robot": "PandaOmron",
+          "source_index_sha256": "1bfb66125c72820374486955c42b75c4573e5c4f322dd67324ad13f394ae7f42",
+          "url": "https://utexas.box.com/shared/static/6cgnnedgfkpzwbx4mxs2q2qouodd4zik.tar"
+        },
+        "assets": {
+          "bootstrap_resources": 3545,
+          "bootstrap_sha256": "30c7266a8f9684dc2441bf5e47af9d58777225fe1d0738dd3a770b32b19aeedc",
+          "exact_existing_full_asset_manifest_subset": true,
+          "new_asset_downloads": 0
+        },
+        "runtime_binding": {
+          "configuration_sha256": "555f867195ced4a296dea002328057154ad6512a6d716705b246585de0cb4715",
+          "execution_identity_sha256": "1ff3027aa77d7f377924d0e52144071fbd5c7070dbcfd5a264fe33417a092ac3",
+          "official_config_class": "SlideToasterOvenRack_Config",
+          "template_path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster_oven/SlideToasterOvenRack.json",
+          "template_sha256": "7254fc073e77ff5e63b64af0b8bf949f8eba0aa5348fac5337c2045c71cba0a3"
+        },
+        "input_sha256": "203ec433139247b243eeba1856476a66682b794113a21df2dc212cc55606fff1",
+        "provenance_sha256": "2d4d07bb310d537d08b3f95f7484b2555ecd9907307946741f26ed96e1b5aff8",
+        "selected_source_episodes": [
+          {
+            "adapted_hdf5_key": "demo_0",
+            "episode_metadata_sha256": "b4f306cf2f394bc7a2343f5711a6b9d89f4df5102b3095f58573f0e6e9ad0394",
+            "source_key": "episode_000000",
+            "state_width": 193,
+            "steps": 108
+          },
+          {
+            "adapted_hdf5_key": "demo_1",
+            "episode_metadata_sha256": "9d324eca9c8a40bb0a9f26d122bfe74dc5f62647a63d3dbccd2e3309caa30c5d",
+            "source_key": "episode_000001",
+            "state_width": 143,
+            "steps": 89
+          },
+          {
+            "adapted_hdf5_key": "demo_2",
+            "episode_metadata_sha256": "42c5df95667dd41b37f2abe873ea87f29069cd46c2633409c7872948f3207b3a",
+            "source_key": "episode_000002",
+            "state_width": 189,
+            "steps": 92
+          },
+          {
+            "adapted_hdf5_key": "demo_3",
+            "episode_metadata_sha256": "4cd1a0db2c8eaac4597ecb5d0c1386ef44dbc1ee2e8fa3356fc50dba998ba17a",
+            "source_key": "episode_000003",
+            "state_width": 175,
+            "steps": 108
+          },
+          {
+            "adapted_hdf5_key": "demo_4",
+            "episode_metadata_sha256": "c78684b71cf530a001e9d1468a6de2afda141c5057f42e99432a7d7b15157dff",
+            "source_key": "episode_000004",
+            "state_width": 173,
+            "steps": 85
+          },
+          {
+            "adapted_hdf5_key": "demo_5",
+            "episode_metadata_sha256": "3ad7cf916c9bc59085ffcba4d78d3d7d61faf440c5718e04dedf838f5ff3d00d",
+            "source_key": "episode_000005",
+            "state_width": 167,
+            "steps": 97
+          },
+          {
+            "adapted_hdf5_key": "demo_6",
+            "episode_metadata_sha256": "ee93a706fd66f1de7aaada7591b22a69857208871d0084648b3a09326d42abad",
+            "source_key": "episode_000006",
+            "state_width": 171,
+            "steps": 115
+          },
+          {
+            "adapted_hdf5_key": "demo_7",
+            "episode_metadata_sha256": "4fff383b0157ace84fd672a9837bb235d5a9ef04608ae3101dac9b5a3eb34e2c",
+            "source_key": "episode_000007",
+            "state_width": 225,
+            "steps": 119
+          },
+          {
+            "adapted_hdf5_key": "demo_8",
+            "episode_metadata_sha256": "dabee5242fcdacd564d1321f9281491d8d7750351e08504439229b8b862a978a",
+            "source_key": "episode_000008",
+            "state_width": 187,
+            "steps": 110
+          },
+          {
+            "adapted_hdf5_key": "demo_9",
+            "episode_metadata_sha256": "ef1cdef3f15b30dbfc00fe50e9986f20ae01de18485c0d10cb31c32a78a72b72",
+            "source_key": "episode_000009",
+            "state_width": 149,
+            "steps": 108
+          }
+        ],
+        "prepared": {
+          "demo_keys": [
+            "demo_0",
+            "demo_1",
+            "demo_2",
+            "demo_3",
+            "demo_4",
+            "demo_5",
+            "demo_6",
+            "demo_7",
+            "demo_8",
+            "demo_9"
+          ],
+          "interface_name": "MG_SlideToasterOvenRack",
+          "interface_type": "robosuite",
+          "path": ".local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideToasterOvenRack/prepared.hdf5",
+          "sha256": "90bc2416dc3eed98ab92d55ec957b90d38d9679a4b60204f324d554bc710dbc1",
+          "source_input_sha256": "203ec433139247b243eeba1856476a66682b794113a21df2dc212cc55606fff1"
+        },
+        "resolved_gripper_binding": {
+          "robots": [
+            {
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+            }
+          ],
+          "selection": "official_environment_default"
+        },
+        "valid_demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ]
+      }
     }
   ],
   "shared_boundaries": {
     "method": "DEMO_AUGMENT",
     "backend": "robosuite/MuJoCo",
-    "robot_controller_gripper": "Unverified for these source archives; do not inherit prior-batch claims",
+    "robot_controller_gripper": "Observed both official sources: PandaOmron/HYBRID_MOBILE_BASE right OSC_POSE delta/base; gripper_types absent. Actual official default PandaGripper dof1 observed after a separate diagnostic reset with zero controls.",
     "proposed_sampling": {
       "seed": 42,
       "split": "TRAIN",
@@ -398,7 +718,7 @@
       ]
     },
     "default_resolution": "If source metadata omits gripper_types, preserve omission and record actual instantiated robot/gripper after the official generator reset; never infer source identity or add a diagnostic reset inside a candidate",
-    "source_selection": "Not frozen yet: audit metadata/payload before selecting/fixing official source episodes; do not invent masks or subtask signals",
+    "source_selection": "Frozen first10 retained official source episodes; byte-verified reversible conversion and official prepare; no invented masks or subtask labels.",
     "minimum_valid_sources": 5,
     "minimum_note": "Batch gate; upstream nearest-neighbor clips nn_k to available source count",
     "offset_sanity": "Official parser requires stage_1_end + 20 < source action length; failed sources are excluded by official parser",
@@ -434,20 +754,10 @@
     "max_retained_formal_output_bytes_total": 8589934592,
     "accounting": "Count retries cumulatively; sample actual worker/intermediate/publication/final/export directory bytes and retain stage maxima. Protect free disk during preparation, generation and audit/export."
   },
-  "execution": {
-    "network_requests": 0,
-    "downloads": 0,
-    "new_native_runs": 0,
-    "source_metadata_payloads_read": false,
-    "source_default_gripper_resolved": false,
-    "tracked_files_modified": false
-  },
   "pending_next_goal": [
-    "Obtain/freeze official archive bytes and source metadata under authorized input workflow",
-    "Validate complete retained payloads and assets, freeze selected inputs and indices",
-    "Use same-name official prepare; retain at least five valid source demonstrations",
-    "Record actual environment binding after native reset; no gripper override",
-    "Run each bounded native preflight, then each fresh formal campaign and reader/export acceptance before admission"
+    "Complete bounded preflights and independent formal20 acceptance",
+    "Open only identity-matching gates, ff-only integrate, deploy/API/UI verify and clean intermediates",
+    "Record completion and freeze next official RoboCasa batch"
   ],
   "goal_id": "G2.3",
   "prerequisite": "G2.2 complete, main integrated and postchecked; no automatic skip of unmet G2.2 tasks",
@@ -457,8 +767,8 @@
   },
   "selection_policy": {
     "intended": "first10 retained official source episodes, subject to archive/payload identity verification before selection freeze",
-    "selected_pool_frozen": false,
-    "input_ready": false,
+    "selected_pool_frozen": true,
+    "input_ready": true,
     "do_not_infer": "Published source robot/controller/gripper/assets must be read and verified before binding; unavailable or incompatible official sources remain explicit gaps"
   },
   "delivery_requirements": "Inherit docs/data-generation-benchmark-plan.md and prior G2.2 T+1/actual controls/RGB/source-family/scenes/success/HDF5/training-readback/20-admission/main/deployment/cleanup requirements; preserve all already-admitted provider closures.",
@@ -469,5 +779,24 @@
     "previous_goal": "G2.2 complete",
     "native_runs": 0,
     "input_audit": "pending; do not treat static exact-name support as verified input readiness"
+  },
+  "execution_at_static_scope_freeze": {
+    "network_requests": 0,
+    "downloads": 0,
+    "new_native_runs": 0,
+    "source_metadata_payloads_read": false,
+    "source_default_gripper_resolved": false,
+    "tracked_files_modified": false
+  },
+  "execution": {
+    "official_archives_downloaded": 2,
+    "official_prepare_completed": 2,
+    "source_metadata_payloads_read": true,
+    "source_default_gripper_resolved": true,
+    "formal_candidates": 0,
+    "native_preflight": "passed both full official paths",
+    "native_preflight_candidates": 2,
+    "native_preflight_successes": 1,
+    "native_preflight_execution_errors": 0
   }
 }
