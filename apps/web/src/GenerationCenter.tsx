@@ -5,7 +5,7 @@ import { usePolledResource } from './usePolledResource'
 import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
 
-type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'}
+type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; provider?: string; source_episode_count?: number; source_kind?: 'dataset'|'official'}
 type Coverage = {benchmark_id: string; total_tasks: number; implemented_script_tasks: number; validated_script_tasks: number; validated_augmentation_tasks: number; implemented_source_replay_tasks: number; validated_source_replay_tasks: number; remaining_reason: string}
 type CatalogStatus = {state: 'loading'|'ready'|'error'; checked_at: string | null; error: string | null; refreshing: boolean; cached?: boolean; stale?: boolean}
 type Catalog = {items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogStatus}
@@ -134,7 +134,8 @@ function GenerationForm({recipes, datasets, checking, catalogError, historical, 
   const [busy, setBusy] = useState(false)
   const choices = useMemo(() => recipes.filter(recipe => recipe.benchmark_id === benchmark && recipe.method === method), [recipes, benchmark, method])
   const recipe = choices.find(item => item.id === recipeId)
-  const requiresSource = method === 'DEMO_AUGMENT' || (method === 'SOURCE_REPLAY' && recipe?.source_kind === 'dataset')
+  const officialMimicGen = method === 'DEMO_AUGMENT' && recipe?.provider === 'robocasa_mimicgen' && recipe?.source_kind === 'official'
+  const requiresSource = (method === 'DEMO_AUGMENT' && !officialMimicGen) || (method === 'SOURCE_REPLAY' && recipe?.source_kind === 'dataset')
   const sourceCount = recipe?.source_kind === 'dataset' ? datasets.find(item => item.id === source)?.accepted_episodes || 0 : recipe?.source_episode_count || 0
   useEffect(() => {setRecipeId(previous => choices.some(item => item.id === previous) ? previous : choices.find(item => item.available)?.id || choices[0]?.id || '')}, [choices])
   useEffect(() => {setPlan(null)}, [benchmark, method, recipeId, source, target, candidates, seconds, steps, seed, capacity, split])
@@ -161,6 +162,7 @@ function GenerationForm({recipes, datasets, checking, catalogError, historical, 
       <label>生成方法<select value={method} disabled={busy} onChange={event => setMethod(event.target.value)}><option value="SCRIPT_PLANNER">脚本／运动规划</option><option value="DEMO_AUGMENT">示范扩增</option><option value="SOURCE_REPLAY">示范重放</option></select></label>
       <label className="generation-wide">任务与后端配方<select value={recipeId} disabled={busy || !choices.length} onChange={event => setRecipeId(event.target.value)}>{!choices.length && <option value="">{checking ? '正在检查配方…' : catalogError ? '配方检查暂不可用' : '该目录尚无此方法的生成配方'}</option>}{choices.map(item => <option key={item.id} value={item.id}>{item.name} · {item.backend_id}{!item.available ? '（待就绪）' : ''}</option>)}</select></label>
       {requiresSource && <label className="generation-wide">源示范数据集<select value={source} disabled={busy} onChange={event => setSource(event.target.value)}><option value="">选择同任务的合格源示范…</option>{sources.map(dataset => <option key={dataset.id} value={dataset.id}>{dataset.id} · {dataset.accepted_episodes} 条 · {dataset.split}</option>)}</select></label>}
+      {officialMimicGen && <p className="generation-wide">使用配方固定的 {sourceCount} 条官方源示范，通过官方 MimicGen 生成新场景轨迹。整个源池及其原示范始终保持同一 TRAIN/DEV 划分。</p>}
       {method === 'SOURCE_REPLAY' && <p className="generation-wide">{recipe?.source_kind === 'dataset' ? '所选数据集' : '官方源'}包含 {sourceCount} 条示范。种子决定源轨迹的选择起点；候选不重复，场景不扩增。同一源轨迹始终保持同一数据划分。</p>}
       <label>目标合格轨迹<input type="number" min={1} max={1000} value={target} disabled={busy} onChange={event => setTarget(Number(event.target.value))}/></label>
       <label>最多尝试候选<input type="number" min={target} max={method === 'SOURCE_REPLAY' ? sourceCount : 10000} value={candidates} disabled={busy} onChange={event => setCandidates(Number(event.target.value))}/></label>

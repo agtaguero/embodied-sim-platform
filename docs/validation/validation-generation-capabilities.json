@@ -2500,6 +2500,23 @@
       },
       "status": "passed",
       "worker_code_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0"
+    },
+    "robocasa.PickPlaceCounterToSink.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 3878,
+      "cumulative_attempted_candidates": 132,
+      "dataset_sha256": "6827c3e3317b32aeafb6661f52442f32e94c5c86c1e152351bf63c5bafd59d85",
+      "first_batch_generation_id": "gen-10064793ff4a487ead6d",
+      "generation_id": "gen-f9206a5482864cc89bb7",
+      "identity_sha256": "37107645bde522585d010b911265705a62d9c29b957952f0cd27ee7bafebd9bc",
+      "plan_sha256": "917f810f73e1d76881379c7017b8fd205b86df409fe17ce40f24b3ede3d2f3d5",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/continuation-report.json",
+      "resumed_success_count": 14,
+      "status": "passed",
+      "worker_code_sha256": "67a6be8ba7791db16cee09ae32ef27b921ce0b0cf51dc47eb42360afb78a340b",
+      "report_sha256": "9b56a79786f2cea54d1afe76c322299db69d80bf781ae6d68d3399c818bad6bc",
+      "provider_code_sha256": "4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554",
+      "scope": "G1: PickPlaceCounterToSink/PandaOmron official pretrain template; locally validated dependency compatibility stack; 10 adapted official LeRobot inputs, not original published HDF5"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

@@ -222,7 +222,21 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                            for i in range(request["max_candidates"])):
                         reasons.append("所选官方源示范已属于另一数据划分；同源重放不能跨 TRAIN/DEV")
             augmentation = method in {"DEMO_AUGMENT", "SOURCE_AUGMENTATION", "DEMO_AUGMENTATION"}
-            if augmentation or dataset_replay:
+            official_mimicgen = (recipe.get("provider") == "robocasa_mimicgen"
+                                and method == "DEMO_AUGMENT" and recipe.get("source_kind") == "official")
+            if official_mimicgen:
+                if request.get("source_dataset_id"):
+                    raise HTTPException(422, "官方 MimicGen 配方使用固定源池，不能指定已发布源数据集")
+                try:
+                    from .robocasa_mimicgen_lineage import families as source_families
+                    lineage = source_families({"recipe": recipe, "execution": execution})
+                    known = self._families()
+                    owners = [lineage["pool_family"], *lineage["source_families"].values()]
+                    if any(known.get(family, request["split"]) != request["split"] for family in owners):
+                        reasons.append("官方 MimicGen 源池或源示范已属于另一数据划分；同源数据不能跨 TRAIN/DEV")
+                except (ValueError, KeyError, TypeError) as exc:
+                    reasons.append("官方 MimicGen 源池完整性检查失败：" + str(exc))
+            elif augmentation or dataset_replay:
                 if not request.get("source_dataset_id"):
                     reasons.append("示范派生需要选择已发布源数据集")
                 else:
@@ -306,6 +320,18 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             if any(known.get(source_family(plan, i), plan["request"]["split"]) != plan["request"]["split"]
                    for i in range(plan["request"]["max_candidates"])):
                 raise HTTPException(409, "所选官方源示范已属于另一数据划分")
+        if (plan["recipe"].get("provider") == "robocasa_mimicgen"
+                and plan["recipe"].get("method") == "DEMO_AUGMENT"
+                and plan["recipe"].get("source_kind") == "official"):
+            try:
+                from .robocasa_mimicgen_lineage import families as source_families
+                lineage = source_families(plan)
+                known = self._families()
+                owners = [lineage["pool_family"], *lineage["source_families"].values()]
+                if any(known.get(family, plan["request"]["split"]) != plan["request"]["split"] for family in owners):
+                    raise ValueError("官方 MimicGen 源池或源示范已属于另一数据划分")
+            except (ValueError, KeyError, TypeError) as exc:
+                raise HTTPException(409, str(exc)) from exc
         if plan.get("source"):
             source = self.dataset(plan["source"]["dataset_id"])
             if source["sha256"] != plan["source"]["manifest"]["sha256"]:
@@ -596,9 +622,19 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         paths = []
         families = {}
         aliases = self._family_aliases()
+        official_mimicgen = (plan["recipe"].get("provider") == "robocasa_mimicgen"
+                            and plan["recipe"].get("method") == "DEMO_AUGMENT"
+                            and plan["recipe"].get("source_kind") == "official")
         for candidate in accepted:
             metadata, arrays = read_episode(directory, candidate["episode_path"])
-            if plan.get("source"):
+            if official_mimicgen:
+                from .robocasa_mimicgen_lineage import families as source_families, validate_episode
+                family = validate_episode(plan, metadata)
+                lineage = source_families(plan)
+                # Reserve the entire pool, including sources not picked in this episode.
+                for owner in [family, *lineage["source_families"].values()]:
+                    families[owner] = plan["request"]["split"]
+            elif plan.get("source"):
                 sources = plan["source"]["manifest"]["episodes"]
                 family = metadata.get("source_family_id")
                 if plan["recipe"].get("provider") in {"maniskill_native_augmentation", "robotwin_native_augmentation", *NATIVE_DATASET_PORTS}:
@@ -625,8 +661,16 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 family = "family-" + digest({"recipe_id": plan["recipe"]["id"], "release": plan["recipe"].get("release"),
                                              "task_id": plan["recipe"]["task_id"], "seed": candidate["seed"]})
             fingerprint = source_fingerprint(metadata, arrays)
-            family = aliases.get(fingerprint, family)
-            aliases[fingerprint] = family
+            if official_mimicgen:
+                # A preexisting byte alias still owns its split, while published
+                # MimicGen metadata always names the canonical input pool.
+                previous_alias = aliases.get(fingerprint)
+                if previous_alias:
+                    families[previous_alias] = plan["request"]["split"]
+                aliases.setdefault(fingerprint, family)
+            else:
+                family = aliases.get(fingerprint, family)
+                aliases[fingerprint] = family
             split = plan["request"]["split"]
             if family in families and families[family] != split:
                 raise ValueError("A source family cannot cross dataset splits")

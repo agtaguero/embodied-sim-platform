@@ -1,0 +1,330 @@
+{
+  "schema_version": "robocasa-mimicgen-g1-validation.v1",
+  "date": "2026-10-28",
+  "status": "verified_pending_integration",
+  "goal_complete": false,
+  "base_commit": "0ad6de8",
+  "branch": "codex/robocasa-mimicgen-g1",
+  "official_support": {
+    "task": "PickPlaceCounterToSink",
+    "robot": "PandaOmron",
+    "method": "DEMO_AUGMENT",
+    "backend": "robosuite / MuJoCo CPU physics",
+    "tutorial": "https://robocasa.ai/docs/build/html/use_cases/mimicgen.html",
+    "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_pnp/PnPCounterToSink.json",
+    "interface": "MG_PnPCounterToSink",
+    "interface_binding": "official prepare_src_dataset --env_interface argument; tutorial explicitly pairs this task with the old-name template",
+    "no_custom_task_alias": true,
+    "no_algorithm_control_randomization_or_success_changes": true
+  },
+  "runtime": {
+    "schema_version": "robocasa-mimicgen-runtime-audit.v1",
+    "python": "/home/byd/Projects/sim-platform/.runtimes/generation-robocasa-mimicgen/bin/python",
+    "uses_system_site_packages": true,
+    "versions": {
+      "numpy": "2.2.5",
+      "numba": "0.61.2",
+      "scipy": "1.15.3",
+      "mujoco": "3.3.1",
+      "robosuite": "1.5.2",
+      "robocasa": "1.0.1",
+      "mimicgen": "1.0.0",
+      "robomimic": "0.3.0",
+      "h5py": "3.16.0",
+      "pyarrow": "25.0.1",
+      "torch": "2.7.1",
+      "torchvision": "0.22.1",
+      "diffusers": "0.40.0",
+      "tianshou": "0.4.10",
+      "matplotlib": "3.11.2",
+      "tensorboard": "2.20.0",
+      "tensorboardX": "2.6.5",
+      "transformers": "5.21.0",
+      "huggingface_hub": "2.3.0",
+      "gdown": "6.4.2"
+    },
+    "sources": {
+      "robocasa": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
+        "commit": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+        "tracked_clean": true,
+        "setup_sha256": "9bb7055c345a50c69417c9978277f82a0d782ae17cb369939a35e5faaa6a83e5"
+      },
+      "robocasa-robosuite": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robosuite-source",
+        "commit": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c",
+        "tracked_clean": true,
+        "setup_sha256": "ea766f282e0b0e909ff1a0009890de4c5209e2665a403f3a982fc759674881bc"
+      },
+      "robocasa-mimicgen": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source",
+        "commit": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+        "tracked_clean": true,
+        "setup_sha256": "4adc87636b57a35f1979b36405c67d3d05daed59d6f273ee212572ed60ea76f2"
+      },
+      "robocasa-robomimic": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robomimic-source",
+        "commit": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1",
+        "tracked_clean": true,
+        "setup_sha256": "1b841615f29a9d8859ff675812f2804903f65f80e4d6799a70acc6fbcb6f736e"
+      }
+    },
+    "upstream_requirement_conflicts": {
+      "robocasa": "numpy==2.2.5",
+      "robomimic": [
+        "numpy==1.23.2",
+        "torch==2.0.1",
+        "torchvision==0.15.2",
+        "diffusers==0.11.1"
+      ]
+    },
+    "compatibility_state": "native 20 successful episodes passed in isolated local compatibility stack; upstream exact requirement pins are not all satisfied",
+    "native_compatibility": {
+      "official_config_source": "robocasa/utils/env_utils.py:91-95",
+      "source_sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+      "override": {
+        "obj_instance_split": "pretrain"
+      },
+      "unchanged": {
+        "layout_ids": -2,
+        "style_ids": -2
+      },
+      "reason": "Current official pretrain configuration; fork default train is rejected by the current official sampler",
+      "algorithm_modified": false
+    }
+  },
+  "budget": {
+    "schema_version": "robocasa-mimicgen-g1-budget.v1",
+    "status": "completed",
+    "candidate_task": "PickPlaceCounterToSink",
+    "official_template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_pnp/PnPCounterToSink.json",
+    "mimicgen_revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+    "robomimic_revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1",
+    "robocasa_revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+    "robosuite_revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c",
+    "source_count": 10,
+    "source_selection": "first10 LeRobot episodes; filter_key=None; no reconstructed masks",
+    "source_preparation_timeout_seconds": 600,
+    "smoke": {
+      "max_candidates": 1,
+      "timeout_seconds": 300,
+      "max_bytes": 1073741824
+    },
+    "formal_after_smoke": {
+      "target_success": 20,
+      "max_candidates": 80,
+      "timeout_seconds": 1800,
+      "max_bytes": 4294967296
+    },
+    "official_algorithm_modified": false,
+    "runtime_note": "Isolated system-site-packages venv; tutorial dependency pins conflict (RC numpy2.2.5 vs RM1.23.2); testing installed RC numerical stack without claiming all upstream requirements satisfied.",
+    "continuation": {
+      "target_success": 20,
+      "max_candidates_cumulative": 140,
+      "timeout_seconds": 1200,
+      "max_bytes": 4294967296,
+      "reused_successes": 14,
+      "resumed_at_index": 80,
+      "actual_new_candidates": 52,
+      "actual_total_candidates": 132,
+      "actual_new_successes": 6
+    }
+  },
+  "input": {
+    "source_id": "robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2",
+    "classification": "platform_adapted_official_lerobot_input",
+    "original_published_hdf5": false,
+    "retained_source_episodes": 108,
+    "selected_episodes": 10,
+    "filter_key": null,
+    "datagen_info": "computed by unchanged official prepare_src_dataset: 10/10 passed",
+    "preserved": [
+      "float64 simulation states",
+      "bitwise reversible official action ordering",
+      "retained XML and episode metadata",
+      "environment arguments"
+    ],
+    "not_recoverable": [
+      "original HDF5 demo names",
+      "original HDF5 masks",
+      "original XML/JSON serialization bytes"
+    ],
+    "never_fabricated": [
+      "mask/100_demos",
+      "subtask boundaries",
+      "new actions"
+    ]
+  },
+  "checks": {
+    "source_adapter_pytest": {
+      "passed": 13,
+      "failed": 0
+    },
+    "entrypoint_imports": "passed after isolated runtime installation",
+    "native": "passed within declared G1 scope",
+    "platform_publication": "READY in isolated validation data directory",
+    "formal_20_new_scene_trajectories": "passed",
+    "export_readback": "passed; all 520 arrays and all metadata bytewise equal",
+    "provider_pytest": {
+      "passed": 15,
+      "failed": 0
+    },
+    "service_pytest": {
+      "passed": 19,
+      "failed": 0
+    },
+    "assets_pytest": {
+      "passed": 14,
+      "failed": 0
+    },
+    "full_pytest": {
+      "passed": 1793,
+      "skipped": 1,
+      "failed": 0,
+      "errors": 0,
+      "warnings": 2,
+      "seconds": 91.77,
+      "missing_optional_fixture_recheck": {
+        "passed": 1,
+        "skipped": 0,
+        "seconds": 0.07
+      }
+    },
+    "frontend_build": {
+      "passed": true,
+      "modules": 1590
+    },
+    "native_source_preparation": {
+      "passed": true,
+      "prepared_demos": 10,
+      "valid_demos": 10,
+      "seconds": 103.17071720515378
+    },
+    "native_smoke": {
+      "candidate_attempts": 2,
+      "initialization_failures": 1,
+      "complete_trajectories": 1,
+      "official_successes": 0,
+      "steps": 166,
+      "frames": 167,
+      "probe_setup_errors_before_native": 1
+    }
+  },
+  "known_official_code_risks": [
+    "action_to_target_pose and target_pose_to_action use asymmetric base-frame transforms; run unchanged before diagnosing actual failure",
+    "reset_to does not refresh wheeled arm controller origin; do not silently borrow replay controller patch",
+    "official generated HDF5 only has T pre-action states; preserve actual terminal observation in live environment for platform T+1",
+    "official success is any-step OR; final native success is a separate recorded field"
+  ],
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028",
+  "deferred": [
+    "RoboCasa v0.2 legacy PnPCounterToSink is a different identity, not a substitute",
+    "Other official tasks/robots/backends have not been admitted by G1",
+    "G2 official template support matrix and bounded batches next; RoboTwin and ManiSkill remain queued"
+  ],
+  "deployment_changed": false,
+  "cleanup": {
+    "keep": [
+      "official source repositories",
+      "isolated runtime and installation/download caches",
+      "source inputs and native failure reproductions until resolved"
+    ],
+    "removed": []
+  },
+  "assets": {
+    "manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "content_digest": "d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1",
+    "files": 124376,
+    "size_bytes": 24613429560,
+    "initial_hash_seconds": 39.46,
+    "fresh_per_strict_admission_and_worker_start": true,
+    "hash_per_candidate": false
+  },
+  "validation_setup_failures": [
+    {
+      "run": "runtime-catalog-pytest.log",
+      "passed": 33,
+      "failed": 1,
+      "reason": "pytest temporary not_git directory was inside project Git tree; later full run used /tmp outside Git and passed"
+    },
+    {
+      "run": "full-pytest.log",
+      "passed": 1769,
+      "failed": 6,
+      "errors": 7,
+      "skipped": 12,
+      "reason": "new worktree lacked ignored interpreter/runtime links; subsequent complete run and optional fixture recheck cover all1794 tests"
+    }
+  ],
+  "formal": {
+    "status": "passed",
+    "generation_id": "gen-f9206a5482864cc89bb7",
+    "previous_job_id": "gen-10064793ff4a487ead6d",
+    "plan_id": "gplan-a50bdebe24d24fc2b028",
+    "plan_sha256": "917f810f73e1d76881379c7017b8fd205b86df409fe17ce40f24b3ede3d2f3d5",
+    "identity_sha256": "37107645bde522585d010b911265705a62d9c29b957952f0cd27ee7bafebd9bc",
+    "worker_code_sha256": "67a6be8ba7791db16cee09ae32ef27b921ce0b0cf51dc47eb42360afb78a340b",
+    "dataset_id": "dataset-gen-f9206a5482864cc89bb7",
+    "dataset_sha256": "6827c3e3317b32aeafb6661f52442f32e94c5c86c1e152351bf63c5bafd59d85",
+    "accepted_episodes": 20,
+    "attempted_candidates": 132,
+    "new_attempted_candidates": 52,
+    "new_accepted_episodes": 6,
+    "copied_success_count": 14,
+    "commands": 3878,
+    "rgb_observation_samples": 7796,
+    "training_reader_transitions": 3878,
+    "t_plus_one_contract": "passed",
+    "source_fingerprints_unique": true,
+    "initial_states_unique": true,
+    "initial_states_differ_from_all_ten_inputs": true,
+    "original_records_unchanged": true,
+    "first_eighty_candidates_unchanged": true,
+    "original_copied_arrays_and_provenance_unchanged": true,
+    "provenance_checks": "passed",
+    "source_pool_family": "source-pool-94f13ab945ab235e5b14ed95942bbf3ae813c2b6da748fb29ff721074b4ae485",
+    "native_hdf5": {
+      "all_arrays_bitwise_equal": true,
+      "all_metadata_equal": true,
+      "arrays_checked": 520,
+      "dataset_id": "dataset-gen-f9206a5482864cc89bb7",
+      "dataset_sha256": "6827c3e3317b32aeafb6661f52442f32e94c5c86c1e152351bf63c5bafd59d85",
+      "download_url": "/api/dataset-exports/export-274bd975244e462287b920581325d474",
+      "format": "native_hdf5",
+      "id": "export-274bd975244e462287b920581325d474",
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/formal-platform/generation/exports/export-274bd975244e462287b920581325d474.hdf5",
+      "sha256": "2fa0e4f5f3ecc3f25be8654b54c339ac52ebc41669b49d68c6ab2a506fa48fcf",
+      "size_bytes": 137612138,
+      "uncompressed_array_bytes_checked": 393583024
+    },
+    "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/continuation-report.json",
+    "report_sha256": "9b56a79786f2cea54d1afe76c322299db69d80bf781ae6d68d3399c818bad6bc",
+    "dataset_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/formal-platform/datasets/dataset-gen-f9206a5482864cc89bb7",
+    "native_task_failures": 112,
+    "execution_errors": 0,
+    "official_any_step_success": 20,
+    "final_native_success": 20,
+    "first_batch": {
+      "accepted": 14,
+      "attempted": 80,
+      "status": "partial; original failed target report retained unchanged"
+    },
+    "provider_calls_comparison": "np.array_equal for live actions/states; bytewise comparison specifically covers HDF5 export readback"
+  },
+  "gate": {
+    "recipe_id": "robocasa.PickPlaceCounterToSink.mimicgen.v1",
+    "evidence_file": "docs/validation/validation-generation-capabilities.json",
+    "minimum_accepted": 20,
+    "other_entries_unchanged": true
+  },
+  "review": {
+    "status": "passed",
+    "blocking_findings": 0,
+    "scope": "read-only source, actual assertions, all episode metadata, plans/jobs/manifest and evidence identity audit"
+  },
+  "integration": {
+    "state": "pending",
+    "main_base": "0ad6de8",
+    "push": false
+  }
+}

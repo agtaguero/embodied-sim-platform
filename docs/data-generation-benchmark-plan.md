@@ -28,7 +28,7 @@
 | ID | 状态 | 目标与完成标准 | 后续 |
 |---|---|---|---|
 | G0 | DONE | 解释/修复页面合后测试超时；通过适用复核后部署；测量完整后台扫描期间HTTP与页面行为，确认缓存和用户数据保持；清理无用测试产物、完成工作树归档 | G1 |
-| G1 | IN_PROGRESS | RoboCasa官方MimicGen首项接入：固定fork及依赖，核对官方源格式；按官方模板准备源、生成、提取图像、平台发布。首项候选PickPlaceCounterToSink，20条新场景成功轨迹及导出/读取验收 | G2.n |
+| G1 | VERIFIED | RoboCasa官方MimicGen首项接入：固定fork及依赖，核对官方源格式；按官方模板准备源、生成、提取图像、平台发布。首项候选PickPlaceCounterToSink，20条新场景成功轨迹及导出/读取验收 | G2.n |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -51,7 +51,8 @@
 `robocasa-benchmark/mimicgen` fork及`ARISE-Initiative/robomimic`的`robocasa`分支，
 流程为源HDF5 → 子任务元数据 → `generate_dataset_multicore.py` → 图像提取。
 本机固定RoboCasa源码`2ce1aecdd76e29b52d32fdb160436c5a3e230b07`带相同教程；
-当前12/365是官方源重放验收，不是MimicGen已接通。当前环境尚无该链兼容验收。
+既有12/365是官方源重放验收。G1现已验收1项MimicGen组合，不能将二者相加为合成覆盖率；
+其余任务与依赖支持情况按G2冻结矩阵逐项核对。
 
 教程的64/65原子任务与官方数据集的60项合成数据口径不同，均不能外推365任务。
 G1先核实固定fork中的实际模板、源数据/控制器与环境兼容性，采用官方示例及其
@@ -137,3 +138,36 @@ PlugCharger的`xarm6_robotiq`方案。官方3.0.1
 - **G1已启动（2026-10-28）**：G0完成记录`72d34e8`提交后，工具goal已依次完成G0并创建G1。
   当前开始官方fork/依赖兼容与本机原始HDF5源示范审计；尚未运行MimicGen或新增正式数据。
   后续仍按RoboCasa模板扩展、RoboTwin、ManiSkill顺序推进，不混入历史自研扩增目标。
+
+- **G1原生验收完成，待主线收尾（2026-10-28）**：固定官方四仓版本，开放候选仅
+  `PickPlaceCounterToSink / PandaOmron / HYBRID_MOBILE_BASE_OSC_POSE / MuJoCo`，
+  使用官方`PnPCounterToSink.json`和`MG_PnPCounterToSink`，不新增任务别名或专家。
+  官方已有LeRobot归档的前10条示范，经可逆动作顺序/状态格式转换进入官方prepare，
+  10/10标注成功；这是平台适配的官方输入，不是原版发布HDF5，未重建100_demos掩码。
+  官方fork的`train`参数在当前官方环境无效，依固定官方env_utils使用`pretrain`，
+  layout/style仍为-2。官方NumPy/Torch等依赖pin冲突使用隔离兼容环境验收，
+  不宣称完全满足上游全部依赖版本；官方代码、控制、随机化及成功OR语义未改动。
+  首批80候选14成功，使用现有retry续跑索引80–131，仅新增52候选获6成功；累计
+  132候选20成功、112正常任务失败、0执行错误。20条场景/初态唯一，均不同于10源，
+  全部官方成功且最终成功。T+1、3878控制、7796 RGB观察及520数组HDF5字节读回通过。
+  全回归1793通过/1可选fixture跳过，补齐fixture后该1项单独通过；前端构建通过。
+  详见[G1验收](validation/validation-robocasa-mimicgen-g1.json)。下一步只做
+  gate/main/部署冒烟与重复产物清理，不重复原生或全回归。
+
+### G1部署与接续边界
+
+运行绑定保存在`config/generation/robocasa-mimicgen.json`；四仓commit、输入/标注文件、
+官方模板与环境兼容参数、全资产摘要均纳入执行身份。运行环境为
+`.runtimes/generation-robocasa-mimicgen`，复用官方RoboCasa数值栈并隔离补充MimicGen/
+robomimic依赖；版本和差异见G1验收报告。本机冻结清单与安装日志留在该报告的
+`evidence_directory`，环境与安装缓存保留，制作镜像时不得只复制源码或省略依赖数据。
+
+当前准入依赖`.local-data/validation/robocasa-mimicgen-g1-20261028`内`input/`、
+`prepared.hdf5`及原始官方归档，并依赖
+`.local-data/generation-inputs/robocasa-mimicgen/assets-manifest.json`和完整官方资产树。
+这些是有效运行输入，不是可删除的临时测试数据。变动任一冻结身份须重新验证受影响项；
+严格准入及worker启动读取当前资产，候选间复用一次验证结果。页面沿用G0后台缓存。
+
+最终20条READY数据及native HDF5导出保留于隔离验收目录，用于后续读取/训练检查，
+不自动导入常驻用户数据库。单任务准入不意味着所有RoboCasa模板、机器人或引擎支持；
+G2先核对固定官方模板、任务名称映射和源可用性，冻结首批名单与预算再运行。

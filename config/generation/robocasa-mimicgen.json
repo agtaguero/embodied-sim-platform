@@ -1,0 +1,56 @@
+{
+  "schema_version": "robocasa-mimicgen-binding.v1",
+  "source_id": "robocasa-counter-to-sink-pretrain-20250819-bootstrap-v2",
+  "input_provenance": ".local-data/validation/robocasa-mimicgen-g1-20261028/input/provenance.json",
+  "input_sha256": "4b7ffe9a8237a6e981ee3498d2a0dd3bfa93866da81fb2b4c793d4a670eeb220",
+  "prepared": {
+    "path": ".local-data/validation/robocasa-mimicgen-g1-20261028/prepared.hdf5",
+    "sha256": "f522e0d79ba82e9888e2bbd81da15ee15e5d0b4d700f517005e6c9e9ee28e872",
+    "interface_name": "MG_PnPCounterToSink",
+    "interface_type": "robosuite",
+    "source_input_sha256": "4b7ffe9a8237a6e981ee3498d2a0dd3bfa93866da81fb2b4c793d4a670eeb220",
+    "demo_keys": [
+      "demo_0",
+      "demo_1",
+      "demo_2",
+      "demo_3",
+      "demo_4",
+      "demo_5",
+      "demo_6",
+      "demo_7",
+      "demo_8",
+      "demo_9"
+    ]
+  },
+  "sources": {
+    "robocasa": {
+      "directory": "robocasa-source",
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+    },
+    "robosuite": {
+      "directory": "robocasa-robosuite-source",
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+    },
+    "mimicgen": {
+      "directory": "robocasa-mimicgen-source",
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "robomimic": {
+      "directory": "robocasa-robomimic-source",
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    }
+  },
+  "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_pnp/PnPCounterToSink.json",
+  "pretrain_compat": {
+    "source": "robocasa/utils/env_utils.py",
+    "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+    "kwargs": {
+      "obj_instance_split": "pretrain",
+      "layout_ids": -2,
+      "style_ids": -2
+    }
+  },
+  "official_tutorial": "https://robocasa.ai/docs/build/html/use_cases/mimicgen.html",
+  "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
+  "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b"
+}
