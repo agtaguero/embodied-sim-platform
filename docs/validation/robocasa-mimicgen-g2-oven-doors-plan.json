@@ -1,9 +1,9 @@
 {
   "schema_version": "robocasa-mimicgen-next-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T13:02:15.375494+00:00",
-  "status": "QUEUED_OFFICIAL_SCOPE_AND_BUDGET_FROZEN_INPUT_AUDIT_PENDING",
+  "status": "IN_PROGRESS_INPUT_AUDIT_PENDING",
   "proposed_goal": "G2.4",
-  "goal_activated": false,
+  "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.3 completion; this audit does not activate or admit these tasks.",
   "scope": [
     "OpenOven",
@@ -626,5 +626,23 @@
   "scope_audit": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/next-oven-door-scope-audit.json",
     "sha256": "ca20b1fd540f0330e5629b2df843474efb6de099449db7a776440cf5922d2633"
+  },
+  "activated_at": "2026-10-28T14:34:29.971859+00:00",
+  "base_commit": "a87a3b8",
+  "branch": "codex/robocasa-mimicgen-g2-oven-doors",
+  "previous_goal_completion": {
+    "goal": "G2.3",
+    "tool_status": "complete",
+    "main_closeout_commit": "a87a3b8",
+    "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/completion-audit.json",
+    "sha256": "7d21bab93b14c439daf659cfd2c77af7dbd243144ce1cecab8555a9926d038e8"
+  },
+  "execution_progress": {
+    "official_input_audit": "pending",
+    "source_preparation": "not_run",
+    "native_preflight_candidates": 0,
+    "formal_candidates": 0,
+    "formal_successes": 0,
+    "admission_opened": false
   }
 }
