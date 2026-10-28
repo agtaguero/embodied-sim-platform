@@ -19,7 +19,7 @@ MODALITY = {'action': {key: {'original_key': 'action', 'start': start, 'end': en
                       ('gripper_close', 11, 12)]}}
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor'])
 def task_source(tmp_path, monkeypatch, request):
     task = request.param
     config = copy.deepcopy(source.load_task_definition(task))

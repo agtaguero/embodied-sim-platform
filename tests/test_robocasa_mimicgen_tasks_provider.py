@@ -166,7 +166,7 @@ def test_registered_lazy_provider():
     assert load_provider('robocasa_mimicgen_close_fridge_drawer') is provider
 
 
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor'])
 def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys(tmp_path, monkeypatch, task_id):
     created, calls, verified = install(monkeypatch)
     spec, events = plan(), []
@@ -176,7 +176,9 @@ def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys
         'SlideOvenRack': 'robocasa_mimicgen_slide_oven_rack',
         'SlideToasterOvenRack': 'robocasa_mimicgen_slide_toaster_oven_rack',
         'OpenOven': 'robocasa_mimicgen_open_oven',
-        'CloseOven': 'robocasa_mimicgen_close_oven'}[task_id]
+        'CloseOven': 'robocasa_mimicgen_close_oven',
+        'OpenToasterOvenDoor': 'robocasa_mimicgen_open_toaster_oven_door',
+        'CloseToasterOvenDoor': 'robocasa_mimicgen_close_toaster_oven_door'}[task_id]
     spec['recipe'].update(id=f'robocasa.{task_id}.mimicgen.v1', task_id=task_id, provider=provider_id)
     spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_' + task_id
     result = provider.generate(spec, tmp_path, lambda kind, **row: events.append((kind, row)))
@@ -357,6 +359,8 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_slide_toaster_oven_rack', 'SlideToasterOvenRack'),
     ('robocasa_mimicgen_open_oven', 'OpenOven'),
     ('robocasa_mimicgen_close_oven', 'CloseOven'),
+    ('robocasa_mimicgen_open_toaster_oven_door', 'OpenToasterOvenDoor'),
+    ('robocasa_mimicgen_close_toaster_oven_door', 'CloseToasterOvenDoor'),
 ])
 def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_path, identifier, task_id):
     from local_platform.generation import provider_registry as registry

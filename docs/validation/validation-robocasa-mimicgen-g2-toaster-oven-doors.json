@@ -1,0 +1,417 @@
+{
+  "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
+  "goal": "G2.5",
+  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
+  "date": "2026-10-29",
+  "base_commit": "10b91d8",
+  "scope": [
+    "OpenToasterOvenDoor",
+    "CloseToasterOvenDoor"
+  ],
+  "official_boundary": "docs/robocasa-mimicgen-support-matrix.md",
+  "frozen_plan": "docs/validation/robocasa-mimicgen-g2-toaster-oven-doors-plan.json",
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028",
+  "implementation": {
+    "shared_provider": "robocasa_mimicgen_tasks",
+    "shared_runtime_source_lineage_unchanged": true,
+    "task_scoped_registrations": true,
+    "old_provider_closures_byte_identical": true,
+    "old_capabilities_preserved": 10,
+    "old_native_campaigns_repeated": 0,
+    "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898"
+  },
+  "tests": {
+    "full_platform": {
+      "passed": 2458,
+      "failed": 0,
+      "skipped": 0,
+      "summary": "2458 passed, 2 warnings in 124.60s (0:02:04)",
+      "execution_environment": "host"
+    },
+    "final_unique_tests_passed": 2458,
+    "full_suite_repeats": 0,
+    "frontend_cases_passed": 46,
+    "frontend_build_passed": true
+  },
+  "tasks": {
+    "OpenToasterOvenDoor": {
+      "configuration_sha256": "e91e6f1edfaaf62b354cc0f399d09ab6d1a0c00dfce7db8ecab97c367aa56012",
+      "source": {
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-toaster-oven-doors-20261028/OpenToasterOvenDoor-20250820-lerobot.tar",
+        "archive_retained": true,
+        "archive_sha256": "7f64fe090b1ce9b2d001f3e3ebd548388d22e2bb68202ebac08d76f3b2933f15",
+        "archive_size_bytes": 63805440,
+        "arm_controller": "OSC_POSE",
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+        "controller_type": "HYBRID_MOBILE_BASE",
+        "fps": 20,
+        "full_retained_episode_count": 105,
+        "full_retained_samples": 15469,
+        "gripper_types_present": false,
+        "id": "robocasa-open-toaster-oven-door-pretrain-20250820-mimicgen-v1",
+        "info_sha256": "15d56af3092fbf653b028ca5caaffdb8afb17a1952610ce1a8adef8fab4b15ec",
+        "installed_bytes": 19403263,
+        "installed_file_count": 428,
+        "metadata_sha256": "e51ed3bbd73d45362a819b8d6fd26b2b6330d69f1c1e3e906dee3a8842496f5e",
+        "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+        "robot": "PandaOmron",
+        "source_index_sha256": "dcca9098b8a517ee189e66e5b5f421008b2c45330e9fc68b5e3c1ba48aaebfeb",
+        "url": "https://utexas.box.com/shared/static/elr8b557cy5vc0pfgwt4wwt9lwj8sltj.tar"
+      },
+      "assets": {
+        "bootstrap_resources": 3499,
+        "bootstrap_sha256": "87f9210f7f2a8d079fc76cc9b7e280d41814d906562fa43f50c30cd058d501e0",
+        "exact_existing_full_asset_manifest_subset": true,
+        "new_asset_downloads": 0
+      },
+      "input_sha256": "5ac3e5a78da7601512bf238af197885f22225508b345f7bcea2726c9584fd06f",
+      "input_provenance_sha256": "5df21b212eeb2b9063335df9470db19d62a3924382bf0372c3a8536f0c0fa95f",
+      "official_prepared": {
+        "demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ],
+        "interface_name": "MG_OpenToasterOvenDoor",
+        "interface_type": "robosuite",
+        "path": ".local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/prepared.hdf5",
+        "sha256": "c7ff5532485ec382011f2a36490ef86f19c74cefa306afcdc0b9d303cd237d8b",
+        "source_input_sha256": "5ac3e5a78da7601512bf238af197885f22225508b345f7bcea2726c9584fd06f"
+      },
+      "official_prepare_seconds_including_diagnostic": 74.11415094020776,
+      "source_payload_and_conversion_readback": "passed",
+      "original_gripper_key_present": false,
+      "resolved_gripper_binding": {
+        "robots": [
+          {
+            "default_gripper": {
+              "right": "PandaGripper"
+            },
+            "grippers": {
+              "right": {
+                "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                "dof": 1
+              }
+            },
+            "requested_gripper": {
+              "right": "default"
+            },
+            "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+          }
+        ],
+        "selection": "official_environment_default"
+      },
+      "native_initialization_observation": {
+        "classification": "official environment initialization, no generation or rollout",
+        "diagnostic_resets": 1,
+        "native_control_steps": 0,
+        "native_environment_class": "robocasa.environments.kitchen.atomic.kitchen_doors.OpenToasterOvenDoor",
+        "native_fixture": {
+          "class_name": "robocasa.models.fixtures.toaster_oven.ToasterOven",
+          "door_joint_names": [
+            "toaster_oven_front_group_1_door_joint"
+          ],
+          "environment_direct_bases": [
+            "Kitchen"
+          ],
+          "field": "toaster_oven",
+          "handle_geom": "toaster_oven_front_group_1_door_handle_main",
+          "handle_geom_id": 1486
+        },
+        "prepared_sha256": "c7ff5532485ec382011f2a36490ef86f19c74cefa306afcdc0b9d303cd237d8b",
+        "resolved_gripper_binding": {
+          "robots": [
+            {
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+            }
+          ],
+          "selection": "official_environment_default"
+        },
+        "source_gripper_key_present": false,
+        "task_id": "OpenToasterOvenDoor",
+        "template_gripper_override": null
+      },
+      "official_select_src_per_subtask": true,
+      "valid_source_episodes": 8,
+      "formal": "not_run",
+      "admission_opened": false,
+      "native_preflight": {
+        "status": "passed_native_path",
+        "generation_id": "gen-4d478598b7ab4f0682b3",
+        "generation_elapsed_seconds": 48.147772409021854,
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "identity_sha256": "7bdc1f4d3e59435bce47e69593eab6c6914e9598ed3228951953d3896e14bbc0",
+        "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898",
+        "steps": 160,
+        "reason": "native_task_failure",
+        "source_demo_inds": [
+          1,
+          5
+        ],
+        "execution_errors": 0
+      }
+    },
+    "CloseToasterOvenDoor": {
+      "configuration_sha256": "22385493df31376d859b318ad22d450d196b27a343d40743abf461b889288849",
+      "source": {
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-toaster-oven-doors-20261028/CloseToasterOvenDoor-20250820-lerobot.tar",
+        "archive_retained": true,
+        "archive_sha256": "9f27b03ec8ef77ff3f5b334c74c7ebe3a54e754ffda59568841f4b83e05645e4",
+        "archive_size_bytes": 75059200,
+        "arm_controller": "OSC_POSE",
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+        "controller_type": "HYBRID_MOBILE_BASE",
+        "fps": 20,
+        "full_retained_episode_count": 110,
+        "full_retained_samples": 19815,
+        "gripper_types_present": false,
+        "id": "robocasa-close-toaster-oven-door-pretrain-20250820-mimicgen-v1",
+        "info_sha256": "54d81bfba475fd23088f4e375652cf09b60188d38e4e54231409988f08c87e35",
+        "installed_bytes": 22736289,
+        "installed_file_count": 448,
+        "metadata_sha256": "62d32d988f2a8be9f6f67f467ccebe866e533b9229eb15e5f5f426b2e0184e1e",
+        "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+        "robot": "PandaOmron",
+        "source_index_sha256": "aa5994c9f12349a228d86e4ead940fc690fdfa6d0b2f29ac826a949d94d1c04e",
+        "url": "https://utexas.box.com/shared/static/tvqrihp393juqfv1a2715cuennr1m2g2.tar"
+      },
+      "assets": {
+        "bootstrap_resources": 3722,
+        "bootstrap_sha256": "0e47c42c3f07351d3fde7c2a27b592eb9d5f35063de855839886385e2ae14887",
+        "exact_existing_full_asset_manifest_subset": true,
+        "new_asset_downloads": 0
+      },
+      "input_sha256": "dd918fe8f837a9ba225f465c0f1f626f58421ceb48617199adf8e13e7d9cd7c2",
+      "input_provenance_sha256": "d961391394dd78f68dd97bdbbf42d84d07476c5297059120b4bb46e570022fa3",
+      "official_prepared": {
+        "demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ],
+        "interface_name": "MG_CloseToasterOvenDoor",
+        "interface_type": "robosuite",
+        "path": ".local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/CloseToasterOvenDoor/prepared.hdf5",
+        "sha256": "18f0086b823b1e29f97f818073d86979a9bc2a79ca4fa7817b07e38284e9fa23",
+        "source_input_sha256": "dd918fe8f837a9ba225f465c0f1f626f58421ceb48617199adf8e13e7d9cd7c2"
+      },
+      "official_prepare_seconds_including_diagnostic": 83.11132172099315,
+      "source_payload_and_conversion_readback": "passed",
+      "original_gripper_key_present": false,
+      "resolved_gripper_binding": {
+        "robots": [
+          {
+            "default_gripper": {
+              "right": "PandaGripper"
+            },
+            "grippers": {
+              "right": {
+                "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                "dof": 1
+              }
+            },
+            "requested_gripper": {
+              "right": "default"
+            },
+            "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+          }
+        ],
+        "selection": "official_environment_default"
+      },
+      "native_initialization_observation": {
+        "classification": "official environment initialization, no generation or rollout",
+        "diagnostic_resets": 1,
+        "native_control_steps": 0,
+        "native_environment_class": "robocasa.environments.kitchen.atomic.kitchen_doors.CloseToasterOvenDoor",
+        "native_fixture": {
+          "class_name": "robocasa.models.fixtures.toaster_oven.ToasterOven",
+          "door_joint_names": [
+            "toaster_oven_front_group_1_door_joint"
+          ],
+          "environment_direct_bases": [
+            "Kitchen"
+          ],
+          "field": "toaster_oven",
+          "handle_geom": "toaster_oven_front_group_1_door_handle_main",
+          "handle_geom_id": 1486
+        },
+        "prepared_sha256": "18f0086b823b1e29f97f818073d86979a9bc2a79ca4fa7817b07e38284e9fa23",
+        "resolved_gripper_binding": {
+          "robots": [
+            {
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+            }
+          ],
+          "selection": "official_environment_default"
+        },
+        "source_gripper_key_present": false,
+        "task_id": "CloseToasterOvenDoor",
+        "template_gripper_override": null
+      },
+      "official_select_src_per_subtask": true,
+      "valid_source_episodes": 10,
+      "formal": "not_run",
+      "admission_opened": false,
+      "native_preflight": {
+        "status": "passed_native_path",
+        "generation_id": "gen-a2b6612bf4da4bd28573",
+        "generation_elapsed_seconds": 47.13984799105674,
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "identity_sha256": "a45a09bf644cab7eea217be498069eddd6cb4ad0acf59fbc37c204c291397753",
+        "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898",
+        "steps": 208,
+        "reason": "native_task_failure",
+        "source_demo_inds": [
+          9,
+          2
+        ],
+        "execution_errors": 0
+      }
+    }
+  },
+  "budgets": {
+    "per_task": {
+      "source_preparation_timeout_seconds": 600,
+      "native_preflight_max_candidates": 1,
+      "native_preflight_timeout_seconds": 300,
+      "native_preflight_max_bytes": 1073741824,
+      "formal_target_accepted_episodes": 20,
+      "formal_max_candidates_including_retries": 200,
+      "formal_max_wall_seconds_including_retries": 2400,
+      "formal_max_output_bytes": 4294967296,
+      "max_steps_per_candidate": 1000
+    },
+    "batch": {
+      "source_preparation_serial": true,
+      "native_tasks_serial": true,
+      "formal_target_accepted_total": 40,
+      "formal_max_candidates_total": 400,
+      "formal_max_wall_seconds_total": 4800,
+      "formal_output_max_bytes_total": 8589934592,
+      "native_preflight_additional_candidates_total": 2,
+      "capacity_preflight_min_free_bytes": 34359738368,
+      "stop_below_free_bytes": 8589934592,
+      "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+    }
+  },
+  "integration": {
+    "main_merged": false,
+    "pushed": false
+  },
+  "cleanup": {
+    "cpu": {
+      "status": "completed",
+      "entries_removed": 19762,
+      "content_bytes_removed": 78187940,
+      "symlink_targets_untouched": true,
+      "hardlink_ctime_changes_after_alias_removal": [
+        "/tmp/g25-full-regression-host/test_plan_preview_and_repeated0/.local-data/source-replay/libero-official-goal-000/trajectory.h5",
+        "/tmp/g25-full-regression-host/test_preview_is_read_only_and_0/project/.runtimes/policy-groot17/lib/installed.bin",
+        "/tmp/g25-full-regression-host/test_source_index_provider_and0/.local-data/source-replay/suite-unit/trajectory.h5",
+        "/tmp/g25-full-regression-host/test_hardlink_install_preserve0/.local-data/source-replay/suite-unit/trajectory.h5",
+        "/tmp/g25-full-regression-host/test_resume_paths_are_owned_an2/.cache/downloads/groot17-cosmos/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/model.safetensors"
+      ],
+      "plan_sha256": "d9e34d2dccaceae27e662dc8feec73927b2c1648f8d59a78b4cb20701a0e44ed",
+      "free_bytes_after": 475997130752,
+      "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
+    },
+    "native_outputs": "Retained pending formal acceptance; no native data removed"
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/official-boundary-audit.json",
+      "sha256": "a94c2d9db5cf817d7a7f74f2b5954e13353b9fa34f6f0e187f0fdc12ddff42e7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/input-preparation-summary.json",
+      "sha256": "8e84078505d410419e2bed3cd774f361b5b1bece76cb3695d6aa94378684e1d6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/input-retention-audit.json",
+      "sha256": "2f20d2e5bb9540879337d66c7de49a4c68591123a08644d78a43ba486d737b4b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/full-pytest.log",
+      "sha256": "06717bf1a44d6d305a1b4c4b244fc943c22d9584a2d584a269eb888cb9fc4607"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/frontend-cases.log",
+      "sha256": "a35e9389a3f32f95b3be319b8300f89dea1e868ebff2795546d3c5a908c644ee"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/frontend-build.log",
+      "sha256": "43e62544cbb84b4eef18817b858288ceade46f1e77aef74c1b48cea7922027a4"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/preflight-capacity-final.json",
+      "sha256": "0c3d8ac9d3b9ae433b2799e727ff4bf6dcfd00f2c1d6f9309f1b9d9a7cc487f5"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/preflight-report.json",
+      "sha256": "b6666910c74dc2e2c132563227e5e980c55f70b08a4795b6a14956efdb6ead62"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/CloseToasterOvenDoor/preflight-report.json",
+      "sha256": "a9486aec38a81cd43d8d8d0ca42875d47a27498676a77274c425ef6e9944ae4c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/implementation-review.json",
+      "sha256": "c28f538bf6712fe6dc93689d8ef68e26198f022659c20f092290548fa49291c4"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/parser-exclusion-audit.json",
+      "sha256": "4494f5b3c4481210e565058ba26a082a00479192841c7605f2861159bd6b64d8"
+    }
+  ],
+  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-dishwasher-doors-plan.json"
+}

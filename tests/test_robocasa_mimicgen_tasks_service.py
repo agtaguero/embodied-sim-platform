@@ -17,7 +17,7 @@ from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_tasks_lineage import bound_plan, episode, frozen_bindings
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor'])
 def drawer(request, tmp_path, monkeypatch):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
@@ -96,7 +96,7 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
 
 
 def test_task_binding_catalog_requires_twenty_matching_successes_independently(monkeypatch):
-    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven')}
+    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
     evidence={}
@@ -143,4 +143,12 @@ def test_unknown_official_augmentation_cannot_inherit_task_route():
     ('robocasa_mimicgen_slide_toaster_oven_rack', 'f3b396ec3c6bd37223a67f8997b13b49a570730f0b9b389ca80af10f04d5a618'),
 ])
 def test_g23_frozen_provider_identity_is_preserved(provider, expected):
+    assert code_identity(provider) == expected
+
+
+@pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen_open_oven', 'b26d378edbcbf7722aadd96db48bb986219ce618eac3f666c5ebb5530caa20a0'),
+    ('robocasa_mimicgen_close_oven', 'd63a8b6b63a73f19c277bc5417b4802bc5efb6c70ad9438ec7f5495ea2ccea7d'),
+])
+def test_g24_frozen_provider_identity_is_preserved(provider, expected):
     assert code_identity(provider) == expected

@@ -13,6 +13,8 @@ from local_platform.generation.source_replay import file_hash
 @pytest.mark.parametrize('task_id,contact,offset', [
     ('OpenOven', 'stage_contact_handle', [5, 10]),
     ('CloseOven', 'stage_contact_door', [10, 20]),
+    ('OpenToasterOvenDoor', 'stage_contact_handle', [5, 10]),
+    ('CloseToasterOvenDoor', 'stage_contact_door', [10, 20]),
 ])
 def test_oven_door_bindings_keep_distinct_official_stages(task_id, contact, offset):
     definition = runtime.load_task_definition(task_id)
@@ -27,7 +29,7 @@ def test_oven_door_bindings_keep_distinct_official_stages(task_id, contact, offs
     assert final['subtask_term_offset_range'] == [0, 0]
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor'])
 def bound_input(tmp_path, monkeypatch, request):
     task_id = request.param
     definition = copy.deepcopy(runtime.load_task_definition(task_id))

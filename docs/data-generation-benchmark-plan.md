@@ -35,6 +35,7 @@
 | G2.3 | DONE | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
 | G2.4 | DONE | OpenOven/CloseOven官方MimicGen接入；各20条官方any-step成功，分别报告终态20/18；主线、部署、页面及清理完成 | G2.5 |
 | G2.5 | IN_PROGRESS | OpenToasterOvenDoor/CloseToasterOvenDoor官方范围已冻结；从已完成G2.4继续，先审计实际源机器人/控制/夹爪和官方prepare | 下一RoboCasa冻结批次 |
+| G2.6 | QUEUED | OpenDishwasher/CloseDishwasher同名官方范围已静态核对；源数据与实际控制配置待审，G2.5完成后才激活 | 下一RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -410,3 +411,17 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   缺省夹爪与归档摘要仍待实际输入核对；不复制下开式Oven放置偏移，不改官方任务名。
   当前只完成启动记录，尚无本批输入下载、prepare或新原生结果；前10项MimicGen
   准入保持，不重复G2.4原生及完整回归。见[G2.5计划](validation/robocasa-mimicgen-g2-toaster-oven-doors-plan.json)。
+
+- **G2.5输入、实现和预检通过（2026-10-29）**：两项官方归档共215条源、35284帧，
+  全retained payload/索引/资产及各前10条转换读回通过；实际PandaOmron控制与缺省
+  gripper字段保持，原生默认PandaGripper、Kitchen/toaster_oven/handle geom/唯一门
+  joint均已核实，不复制lowerdoor放置偏移。Open官方parser有效8/10，原样排除接触
+  信号全0的demo_0、demo_7；Close10/10有效。完整10条源池均保留，过滤后索引映射
+  回原demo键，未改标注或阶段。prepare含诊断约74/83秒，配置与共享适配器边界一致。
+  宿主完整回归2458通过/0跳过，前端46项及构建通过；CPU临时19762条、78187940
+  内容字节已按清单清理。两项各1候选预检完整执行、正常任务失败、0执行错误，
+  均约48秒；正式20条尚未运行，未新增准入。旧10项gate及9个provider闭包保持。
+  下一步按每项累计200候选/2400秒/4GiB串行正式验收，不重复全回归和旧原生。
+  见[G2.5验收](validation/validation-robocasa-mimicgen-g2-toaster-oven-doors.json)。
+  [G2.6洗碗机门计划](validation/robocasa-mimicgen-g2-dishwasher-doors-plan.json)仅冻结
+  下一组官方同名范围和预算，源payload/机器人/控制/夹爪未知，未激活或运行。
