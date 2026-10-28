@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.3",
-  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
+  "status": "DONE",
   "date": "2026-10-28",
   "base_commit": "9488ed4",
   "scope": [
@@ -346,8 +346,18 @@
     }
   },
   "integration": {
-    "main_merged": false,
-    "pushed": false
+    "main_merged": true,
+    "pushed": false,
+    "main_admission_commit": "2a493b5",
+    "implementation_commit": "f69f2e5",
+    "merge_mode": "ff-only",
+    "deployed_commit": "2a493b5",
+    "postcheck": "passed",
+    "ui": "passed",
+    "completed_branch": "codex/robocasa-mimicgen-g2-next-racks",
+    "completed_branch_deleted": true,
+    "worktree": "Primary checkout retained clean for reuse; detached main after task branch removal",
+    "closeout_documentation": "Uncontested small documentation update on clean main, committed by explicit paths; implementation unchanged so no repeat full/native checks."
   },
   "cleanup": {
     "cpu": {
@@ -393,7 +403,17 @@
         "journal_sha256": "5eb63a778be06cfd4e405b69101c095931a6cf5f43a586ec3c20987db22fdac6"
       }
     },
-    "process_check": "Host user-owned task cmdline/cwd/fd clear after session23994 exited0. Protected system processes reviewed through UID/argv; their cwd/fd were not inspectable. Original stricter check and follow-up evidence preserved."
+    "process_check": "Host user-owned task cmdline/cwd/fd clear after session23994 exited0. Protected system processes reviewed through UID/argv; their cwd/fd were not inspectable. Original stricter check and follow-up evidence preserved.",
+    "worktree_build": {
+      "status": "completed",
+      "links_removed": 4,
+      "files_removed": 4,
+      "content_bytes_removed": 450032,
+      "plan_sha256": "78a156d12f52ee0ef1823070f6fb1c3ca383cf5d10319d9124005599865a4fe2",
+      "retained_files_match": true,
+      "free_bytes_after": 477042839552
+    },
+    "total_content_bytes_removed": 556751874
   },
   "evidence_files": [
     {
@@ -455,6 +475,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/closeout-script-review.json",
       "sha256": "063ffcc3cc7c993b034c6ca4b9c4bff099b41ce674e3a9bc2f7512e66c34e693"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/independent-closeout-review.json",
+      "sha256": "97ff4c9e852a72419ba0040d3aaab45d5b613ad81c0c868c5ae66d7f2f55a6d8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/deploy-postcheck.json",
+      "sha256": "e1a2702d2a6be8d212a5ec6b7d13dcf250b12ec7069e105cb4b1d14de1aadb6d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/ui-postcheck.json",
+      "sha256": "dd432538fe5fba45192cf91b918fb57fcfcb539a4e61e49ebc5966c4ae3a83c9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/worktree-build-cleanup-plan.json",
+      "sha256": "78a156d12f52ee0ef1823070f6fb1c3ca383cf5d10319d9124005599865a4fe2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/worktree-build-cleanup-result.json",
+      "sha256": "b22538cf650a8a9d93cb35611695a8410e75e08febda1cd8da3676f1df81282d"
     }
   ],
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-oven-doors-plan.json",
@@ -468,5 +508,52 @@
     "hdf5_arrays_checked": 1000,
     "training_reader_transitions": 7086,
     "content_bytes_removed": 483613886
-  }
+  },
+  "deployment": {
+    "catalog_total": 281,
+    "catalog_available": 137,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "persisted_catalog_matches": true,
+    "background_check_seconds": 430.6556130370591,
+    "latency_ms": {
+      "samples": 142,
+      "max": 92.67060202546418,
+      "min": 44.58166495896876
+    },
+    "dist_index_sha256": "87fb920fd805fa92f0950eee07a99671e74ba4933afae0ffd268cf9696184205",
+    "robocasa_mimicgen_admitted": 8,
+    "records": {
+      "generations": 8,
+      "datasets": 8,
+      "runs": 56,
+      "training_jobs": 2
+    },
+    "timing_scope": "One explicit deployment scan. HTTP timing is not browser paint. UI subsequently used the successful snapshot during normal automatic background refresh."
+  },
+  "ui": {
+    "status": "passed",
+    "checked_at": "2026-10-28T14:31:26.909141+00:00",
+    "tasks": {
+      "SlideOvenRack": {
+        "selected_official_mimicgen": true,
+        "fixed_official_source_count": 10,
+        "extra_source_dataset_selector": false,
+        "plan_button_enabled": true,
+        "ax_sha256": "e111c045d6fa9a4bb227328dfb8f578a908092370215d1d6370c3789e9f0ad50"
+      },
+      "SlideToasterOvenRack": {
+        "selected_official_mimicgen": true,
+        "fixed_official_source_count": 10,
+        "extra_source_dataset_selector": false,
+        "plan_button_enabled": true,
+        "ax_sha256": "e000682bb782eadbe828ce374a52ab37e324c3c9ea74e4f0e3581a526ab9c7c7"
+      }
+    },
+    "user_job_submitted": false,
+    "screenshot": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/ui-final.jpg",
+    "screenshot_sha256": "e4a18a060a01c2fbab7a6c2783cb39725046cb2f5bd97d3363018035beb8545f",
+    "note": "UI displays the successful22:28 snapshot while its normal background refresh runs; no extra manual refresh or job submission. Browser connection was restored after stale control handle, without changing app code."
+  },
+  "completion_audit_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/completion-audit.json"
 }

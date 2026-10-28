@@ -32,7 +32,7 @@
 | G2.0 | DONE | RoboCasa官方模板支持矩阵：沿用G1固定官方版本，逐项核对模板、接口、任务名、机器人、后端、源数据和兼容缺口；冻结首批共享实现及预算。不凭名称猜映射，不启动无源或无明确官方依据的组合 | G2.1 |
 | G2.1 | DONE | OpenDrawer/CloseDrawer官方MimicGen共享接入；使用冻结前10源，各20成功，按每项200候选/2400秒/4GiB累计上限验收；保留G1有效身份与证据 | G2.2 |
 | G2.2 | DONE | CloseFridgeDrawer/OpenFridgeDrawer/SlideDishwasherRack官方MimicGen接入；固定官方归档及前10源选择，各20成功，主线/页面/清理收尾完成 | G2.3 |
-| G2.3 | IN_PROGRESS | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
+| G2.3 | DONE | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
 | G2.4 | QUEUED | OpenOven/CloseOven同名官方模板静态边界已冻结；G2.3完成后核验官方输入、控制及默认夹爪，再按冻结累计预算接入 | 下一RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
@@ -56,7 +56,7 @@
 `robocasa-benchmark/mimicgen` fork及`ARISE-Initiative/robomimic`的`robocasa`分支，
 流程为源HDF5 → 子任务元数据 → `generate_dataset_multicore.py` → 图像提取。
 本机固定RoboCasa源码`2ce1aecdd76e29b52d32fdb160436c5a3e230b07`带相同教程；
-既有12/365是官方源重放验收。G1至G2.2合计已验收6项MimicGen组合，不能将二者相加为合成覆盖率；
+既有12/365是官方源重放验收。G1至G2.3合计已验收8项MimicGen组合，不能将二者相加为合成覆盖率；
 其余任务与依赖支持情况按G2冻结矩阵逐项核对。
 
 教程的64/65原子任务与官方数据集的60项合成数据口径不同，均不能外推365任务。
@@ -344,3 +344,15 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   两任务退出后，按宿主可见域进程核对和逐文件清单删除83份中间数组（483613886内容
   字节）；保留正式40条、HDF5、官方源/资产/归档/安装缓存。历史中间目录仅剩元数据，
   不再声称可完整遍历。下一批G2.4仅冻结OpenOven/CloseOven官方边界，未执行新批仿真。
+
+- **G2.3 DONE（2026-10-28）**：实现`f69f2e5`与准入`2a493b5`已ff-only合入main并部署。
+  两项页面固定10源、无需额外源数据集、计划按钮可用均已核对，未提交用户作业。
+  目录281项/137可用，RoboCasa官方MimicGen累计8项；旧配方身份/可用性与8生成、
+  8数据集、56运行、2训练记录保持。一次部署后台核验430.66秒，142次HTTP响应
+  44.58–92.67ms，不代表页面渲染耗时；页面正常后台刷新时继续使用本次有效快照。
+  本轮合计删除556751874内容字节，包括CPU临时文件、83份中间数组、4份构建副本；
+  4个临时链接已移除，目标环境/缓存未动。正式40条/HDF5、官方源/资产/安装归档保留。
+  完成分支已删除，主checkout保留干净目录复用；未推送。收尾仅更新main无交叉文档，
+  按明确路径提交，不重复完整回归或原生。下一批G2.4为OpenOven/CloseOven，仍须先
+  核验源数据/机器人控制/默认夹爪和官方prepare；整个RoboCasa阶段尚未交付，后续
+  RoboTwin、ManiSkill继续排队。详见[G2.3验收](validation/validation-robocasa-mimicgen-g2-next-racks.json)。
