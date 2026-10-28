@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-g1-validation.v1",
   "date": "2026-10-28",
-  "status": "verified_pending_integration",
-  "goal_complete": false,
+  "status": "passed",
+  "goal_complete": true,
   "base_commit": "0ad6de8",
   "branch": "codex/robocasa-mimicgen-g1",
   "official_support": {
@@ -236,14 +236,44 @@
     "Other official tasks/robots/backends have not been admitted by G1",
     "G2 official template support matrix and bounded batches next; RoboTwin and ManiSkill remain queued"
   ],
-  "deployment_changed": false,
+  "deployment_changed": true,
   "cleanup": {
+    "status": "completed",
+    "test_temporaries": {
+      "removed_regular_filenames": 6956,
+      "filename_size_bytes": 98356373,
+      "unique_inode_content_bytes": 98284215,
+      "removed_symlinks": 1478,
+      "removed_fifos": 10,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/cleanup-test-continuation-completed-summary.json"
+    },
+    "formal_intermediate_outputs": {
+      "removed_files": 82,
+      "content_bytes": 658703616,
+      "allocated_bytes_for_single_link_files": 658829312,
+      "byte_identical_files": 48,
+      "array_equivalent_obsolete_files": 34,
+      "metadata_files_unchanged": 119,
+      "reports": [
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/cleanup-formal-duplicates-completed.json",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/cleanup-formal-worker-equivalence-completed.json"
+      ],
+      "historical_state": "Both workers, both publications and original PARTIAL dataset are metadata-only; cannot fully traverse/export or resume old workers. Final READY20 remains fully readable."
+    },
+    "worktree_outputs": {
+      "removed_files": 9,
+      "links_removed_without_following": 4,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/cleanup-worktree-outputs-result.json",
+      "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/worktree-retirement-manifest.json"
+    },
     "keep": [
-      "official source repositories",
-      "isolated runtime and installation/download caches",
-      "source inputs and native failure reproductions until resolved"
+      "Full final READY20 dataset and native HDF5 export",
+      "Official original source archive, adapted input/provenance and prepared HDF5",
+      "Complete pinned official repositories, runtime asset trees and asset manifest",
+      "Isolated runtime, installation/download/build caches",
+      "Unique attempt-v3 native failure reproduction and compact original reports/ledgers"
     ],
-    "removed": []
+    "space_note": "Content and allocated-file totals are not asserted as a filesystem free-space delta"
   },
   "assets": {
     "manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
@@ -337,8 +367,63 @@
     "scope": "read-only source, actual assertions, all episode metadata, plans/jobs/manifest and evidence identity audit"
   },
   "integration": {
-    "state": "pending",
+    "state": "completed",
     "main_base": "0ad6de8",
-    "push": false
+    "feature_commit": "1199614297cd40a829e281c77a669963d26e7c61",
+    "frontend_followup_commit": "aecf4cea8b589d83f4810d0234a74b240448979d",
+    "merge": "ff-only; no merge commits added",
+    "main_matches_validated_code": true,
+    "push": false,
+    "local_g1_branch_deleted": true,
+    "worktree": {
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform",
+      "archived": false,
+      "archive_tool_result": "The task's primary checkout cannot be removed.",
+      "disposition": "Primary checkout retained for reuse by G2; released G1 branch via detached main; no native/test/build output dependency remains"
+    },
+    "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/main-integration-review.json",
+    "closeout_documentation": "Non-overlapping task-owned plan and validation documents updated directly on clean main after feature integration; exact-path commit under repository documentation exception."
+  },
+  "deployment": {
+    "backend_commit": "1199614",
+    "frontend_commit": "aecf4ce",
+    "service_pid": 1323503,
+    "records_unchanged": true,
+    "counts": {
+      "/api/generations": 8,
+      "/api/datasets": 8,
+      "/api/runs?page=1&page_size=200": 56,
+      "/api/training/jobs": 2
+    },
+    "catalog_total": 274,
+    "catalog_available": 130,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "new_recipe_available": true,
+    "background_check_seconds": 164.37241564597934,
+    "http_latency_ms": {
+      "samples": 55,
+      "max": 53.44527889974415,
+      "min": 32.67536195926368
+    },
+    "http_not_browser_paint": true,
+    "final_ui": {
+      "public_catalog_has_provider": false,
+      "exact_official_recipe_selected": true,
+      "fixed_ten_source_pool_visible": true,
+      "source_dataset_selector_absent": true,
+      "freeze_plan_button_enabled": true,
+      "no_job_or_plan_submitted": true,
+      "background_refresh_keeps_usable_snapshot": true,
+      "screenshot": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/ui-final.png",
+      "screenshot_sha256": "0a250983544c1c478fa55190436a6a7049812db8e28306e6ce1f6cee2f9540a9"
+    },
+    "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/deploy-postcheck.json",
+    "ui_report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/final-ui-postcheck.json",
+    "frontend_only_fix_did_not_restart_backend_or_repeat_native": true
+  },
+  "next_goal": {
+    "id": "G2.0",
+    "scope": "Freeze official RoboCasa MimicGen template/task/source support matrix and bounded batch plan; G1 remains admitted only for its verified combination",
+    "g2_native_batch_started": false
   }
 }
