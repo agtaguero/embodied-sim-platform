@@ -1343,5 +1343,25 @@
     "sha256": "b53399006374c179671cfcf2ed5cb638722ca95bc6e2d346335286997316be48",
     "inspection": "archive members and declared metadata only; no selected action/state/model payload validation or native simulation yet"
   },
-  "new_native_runs": 0
+  "new_native_runs": 0,
+  "delivery_requirements": {
+    "canonical_plan": "docs/data-generation-benchmark-plan.md",
+    "new_execution": "New worker identity and fresh plans; never relabel old evidence for changed code",
+    "identity_protection": "Preserve G1 and G2.1 provider/config/source-index hash closures; do not append to existing frozen hashed registry",
+    "per_task_acceptance": [
+      "20 official any-step successes; report final-state successes separately",
+      "T actions with T+1 synchronized state and two-camera RGB observations",
+      "20 distinct new scenes/initial states different from selected official sources",
+      "Whole selected source pool and each source family retain consistent TRAIN/DEV ownership",
+      "Native HDF5 all-array byte readback and training reader acceptance",
+      "Only exact matching task identity with20 accepted episodes may open public admission"
+    ],
+    "closeout": [
+      "Relevant tests and one applicable full regression/build; no repeated old native campaigns without identity change",
+      "Local commits, ff-only main integration, deployed API/UI checks preserving user records",
+      "Exact post-validation cleanup with ledger; preserve official sources/assets/install caches and valid evidence",
+      "Progress record and completed branch cleanup before goal completion"
+    ],
+    "execution_budget": "Cumulative wall time includes submit/retry; no unbounded automatic retries; source preparation and native tasks remain serial"
+  }
 }

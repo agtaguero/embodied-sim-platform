@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-drawers-acceptance.v1",
   "goal": "G2.1",
-  "status": "VERIFIED_PENDING_MAIN_INTEGRATION",
+  "status": "DONE",
   "date": "2026-10-28",
   "base_commit": "f2fae0f",
   "scope": [
@@ -32,7 +32,7 @@
     "shared_helpers": "existing official G1 recorder/config/terminal/arrays/profile and generation loop",
     "g1_provider_sha256": "4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554",
     "g1_provider_identity_preserved": true,
-    "public_admission": "Each new recipe now has20 matching formal accepted episodes; live deployment pending",
+    "public_admission": "Both recipes deployed and available with20 identity-matching accepted episodes each; browser fixed10-source notice and enabled plan control verified; no browser job submitted",
     "source_verification_scope": "first10 selected bytes plus full frozen index and metadata; whole native assets independently freshly verified; archives and unselected episode arrays not rehashed",
     "provider_code_sha256": "14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa"
   },
@@ -226,8 +226,17 @@
     "root_cpu_files": 7195,
     "root_cpu_content_bytes": 66034272,
     "cpu_cleanup_recovery": "recorded hardlink ctime change after deleting equivalent fixture alias; bytes rechecked before finishing",
-    "temporary_dependency_links": "retained while validation is active; remove links only at closeout",
-    "official_inputs_assets_caches": "preserved"
+    "temporary_dependency_links": "4 temporary links removed; all environment/package/fixture targets preserved",
+    "official_inputs_assets_caches": "preserved",
+    "checkout_outputs": {
+      "status": "completed",
+      "files_removed": 4,
+      "content_bytes": 449970,
+      "links_removed": 4,
+      "retained_targets_verified": true,
+      "plan_sha256": "89f26d82a72cbb3ac77c2d5f3eb704df81c9d9a28ec75eb528a0e8cb5fefc714",
+      "free_after": 479309246464
+    }
   },
   "known_intermediate_failures": [
     {
@@ -242,8 +251,16 @@
     }
   ],
   "integration": {
-    "main_merged": false,
-    "pushed": false
+    "main_merged": true,
+    "implementation_commit": "0e3fb45",
+    "admission_commit": "89fd0ce",
+    "merge_method": "ff-only",
+    "pushed": false,
+    "main_postcheck": "passed; deployed code is identical to verified branch",
+    "completed_branch": "codex/robocasa-mimicgen-g2-drawers",
+    "completed_branch_deleted": true,
+    "checkout": "primary checkout retained clean and detached for next goal because app disallows archiving it",
+    "closeout_documentation_exception": "small uncontested documentation updates made on main with explicit path-only commit after implementation branch cleanup"
   },
   "evidence_files": [
     {
@@ -265,6 +282,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/cpu-test-cleanup-result.json",
       "sha256": "680277053103390614e22a42ec24a9c52bc1d2f9a8f37b0192f6e6800da7de9a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/deploy-postcheck.json",
+      "sha256": "10059679639113b93516500c2dd02ae4813e793456c5ceabcdbf9f7e5009d311"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/checkout-cleanup-plan.json",
+      "sha256": "89f26d82a72cbb3ac77c2d5f3eb704df81c9d9a28ec75eb528a0e8cb5fefc714"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/checkout-cleanup-result.json",
+      "sha256": "0ca3cbc1804e4af52eeb9b1d0ae1f6ed30e728cd6f2542a57e7e6162f8420382"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/ui-final.jpg",
+      "sha256": "3871b3bdadc08f8bde581105c904788ea2e5fd9653afa3d0566628d532286b24"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/ui-final.txt",
+      "sha256": "df368b64480381942a9ea1a1a99f6248be0fd0153de15e394431f7d2edd0a76f"
     }
   ],
   "implementation_commit": "0e3fb45",
@@ -289,5 +326,37 @@
       "SlideDishwasherRack"
     ],
     "payload_index_and_official_prepare_still_pending": true
+  },
+  "deployment": {
+    "status": "passed",
+    "commit": "89fd0ce",
+    "catalog_total": 276,
+    "catalog_available": 132,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "persisted_catalog_matches": true,
+    "background_check_seconds": 237.4359117578715,
+    "latency_ms": {
+      "samples": 79,
+      "max": 80.52835986018181,
+      "min": 34.30957207456231
+    },
+    "dist_index_sha256": "93fd5088748a6673766ccb3a4207eb2c93edc79c021faa912b5179ac1129a035",
+    "scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing.",
+    "service_pid": 1386936,
+    "ui": {
+      "status": "passed",
+      "tasks": [
+        "OpenDrawer",
+        "CloseDrawer"
+      ],
+      "fixed_official_sources": 10,
+      "plan_control_enabled": true,
+      "source_dataset_selector_present": false,
+      "jobs_submitted": 0,
+      "screenshot": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/ui-final.jpg",
+      "ax_state": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/ui-final.txt",
+      "note": "UI may show cached results while background verification runs; HTTP timings are not browser paint timings"
+    }
   }
 }
