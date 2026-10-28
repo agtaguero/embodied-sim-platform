@@ -5,7 +5,7 @@ import { usePolledResource } from './usePolledResource'
 import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
 
-type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; provider?: string; source_episode_count?: number; source_kind?: 'dataset'|'official'}
+type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'|'official'}
 type Coverage = {benchmark_id: string; total_tasks: number; implemented_script_tasks: number; validated_script_tasks: number; validated_augmentation_tasks: number; implemented_source_replay_tasks: number; validated_source_replay_tasks: number; remaining_reason: string}
 type CatalogStatus = {state: 'loading'|'ready'|'error'; checked_at: string | null; error: string | null; refreshing: boolean; cached?: boolean; stale?: boolean}
 type Catalog = {items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogStatus}
@@ -134,7 +134,7 @@ function GenerationForm({recipes, datasets, checking, catalogError, historical, 
   const [busy, setBusy] = useState(false)
   const choices = useMemo(() => recipes.filter(recipe => recipe.benchmark_id === benchmark && recipe.method === method), [recipes, benchmark, method])
   const recipe = choices.find(item => item.id === recipeId)
-  const officialMimicGen = method === 'DEMO_AUGMENT' && recipe?.provider === 'robocasa_mimicgen' && recipe?.source_kind === 'official'
+  const officialMimicGen = method === 'DEMO_AUGMENT' && recipe?.id === 'robocasa.PickPlaceCounterToSink.mimicgen.v1' && recipe?.source_kind === 'official'
   const requiresSource = (method === 'DEMO_AUGMENT' && !officialMimicGen) || (method === 'SOURCE_REPLAY' && recipe?.source_kind === 'dataset')
   const sourceCount = recipe?.source_kind === 'dataset' ? datasets.find(item => item.id === source)?.accepted_episodes || 0 : recipe?.source_episode_count || 0
   useEffect(() => {setRecipeId(previous => choices.some(item => item.id === previous) ? previous : choices.find(item => item.available)?.id || choices[0]?.id || '')}, [choices])

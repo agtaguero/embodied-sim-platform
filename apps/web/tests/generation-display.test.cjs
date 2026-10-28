@@ -52,3 +52,40 @@ test('historical blocked recipes still cannot freeze or submit', () => {
   assert.equal(h.requests.length,0)
   h.unmount()
 })
+
+const officialMimicgen = {...recipe,id:'robocasa.PickPlaceCounterToSink.mimicgen.v1',benchmark_id:'robocasa',task_id:'PickPlaceCounterToSink',method:'DEMO_AUGMENT',source_kind:'official',source_episode_count:10}
+function choose(h, label, value) {
+  const field=nodes(h.tree).find(n=>n?.type==='label'&&text(n).startsWith(label))
+  nodes(field).find(n=>n?.type==='select').props.onChange({target:{value}})
+}
+function mimicgenForm(selected=officialMimicgen) {
+  const h=harness('GenerationCenter.tsx',{...props,recipes:[selected],checking:false,historical:false,refreshing:false},undefined,'GenerationForm')
+  choose(h,'任务目录','robocasa');choose(h,'生成方法','DEMO_AUGMENT')
+  return h
+}
+test('public official MimicGen recipe without private provider freezes using its fixed source pool', async () => {
+  const h=mimicgenForm()
+  assert.equal(officialMimicgen.provider,undefined)
+  assert.match(text(h.tree),/固定的\s+10\s+条官方源示范/)
+  assert.doesNotMatch(text(h.tree),/源示范数据集/)
+  const button=nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
+  assert.equal(button.props.disabled,false)
+  const pending=button.props.onClick()
+  const request=find(h,'/generation-plans')[0]
+  const body=JSON.parse(request.init.body)
+  assert.equal(body.recipe_id,officialMimicgen.id)
+  assert.equal(body.split,'TRAIN')
+  assert.equal('source_dataset_id' in body,false)
+  request.resolve({id:'plan',status:'BLOCKED',blocked_reasons:['test only']})
+  await pending;h.unmount()
+})
+test('other augmentation recipes still require a published source dataset', () => {
+  for (const selected of [{...officialMimicgen,id:'other.official.augmentation'}, {...officialMimicgen,source_kind:'dataset'}]) {
+    const h=mimicgenForm(selected)
+    assert.match(text(h.tree),/源示范数据集/)
+    const button=nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
+    assert.equal(button.props.disabled,true)
+    assert.equal(h.requests.length,0)
+    h.unmount()
+  }
+})

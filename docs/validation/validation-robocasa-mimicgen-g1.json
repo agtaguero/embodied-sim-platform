@@ -208,6 +208,20 @@
       "steps": 166,
       "frames": 167,
       "probe_setup_errors_before_native": 1
+    },
+    "ui_public_recipe_followup": {
+      "finding": "Live public catalog omits private provider; initial UI incorrectly required a published source dataset",
+      "fix": "UI matches exact public recipe id + DEMO_AUGMENT + official; backend and execution identity unchanged",
+      "tests": {
+        "generation_display": 5,
+        "polling": 30,
+        "failed": 0
+      },
+      "build": "passed1590 modules",
+      "native_repeated": false,
+      "full_backend_regression_repeated": false,
+      "rationale": "Only frontend predicate and regression tests changed; backend/native byte identities match validated1199614",
+      "test_setup_note": "Initial new test whitespace regex was too strict for component harness; corrected to whitespace-insensitive matching, all assertions now pass"
     }
   },
   "known_official_code_risks": [
