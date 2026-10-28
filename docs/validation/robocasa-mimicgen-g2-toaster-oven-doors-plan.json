@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-toaster-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T14:40:58.536295+00:00",
-  "status": "ACCEPTANCE_V2_PASSED_MAIN_DEPLOY_PENDING",
+  "status": "DONE",
   "proposed_goal": "G2.5",
   "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.4 completes; this scope record does not activate or admit tasks.",
@@ -162,9 +162,7 @@
         "status": "Actual metadata verified; missing gripper_types remains absent. Initialized default recorded separately.",
         "gripper_types_present": false
       },
-      "input_gaps": [
-        "Acceptance-v2 passed; main/API/UI/cleanup closeout pending"
-      ],
+      "input_gaps": [],
       "resolved_gripper_binding": {
         "robots": [
           {
@@ -403,9 +401,7 @@
         "status": "Actual metadata verified; missing gripper_types remains absent. Initialized default recorded separately.",
         "gripper_types_present": false
       },
-      "input_gaps": [
-        "Acceptance-v2 passed; main/API/UI/cleanup closeout pending"
-      ],
+      "input_gaps": [],
       "resolved_gripper_binding": {
         "robots": [
           {
@@ -820,11 +816,13 @@
     ],
     "original_target20_coordinator_terminal": true,
     "original_target20_coordinator_exit_code": 1,
-    "original_target20_terminal_recorded_at": "2026-10-28T17:09:13.783217+00:00"
+    "original_target20_terminal_recorded_at": "2026-10-28T17:09:13.783217+00:00",
+    "main_merged": true,
+    "deployment_and_ui": "passed",
+    "exact_cleanup": "completed",
+    "completed_branch_deleted": true
   },
-  "pending_prerequisites": [
-    "Main integration, deployment/API/UI, exact cleanup and branch closeout"
-  ],
+  "pending_prerequisites": [],
   "acceptance_revision": {
     "authorized_at": "2026-10-28T22:26:35.875920+00:00",
     "user_instruction": "追加预算200次候选，以后所有验收成功标准改为10条即可，重启goal",
@@ -845,5 +843,21 @@
       "formal_max_candidates_including_retries": 400,
       "reason": "Original200 plus user-authorized200; no new candidates used"
     }
+  },
+  "completed_at": "2026-10-29T06:55:42.181717+08:00",
+  "completion": {
+    "implementation_commit": "0dd1fb9",
+    "current_verified_commit": "a3f1dcd61db53b2ee3081e44ea602a128e0b5ed5",
+    "main_admission_commit": "9587cc9",
+    "acceptance_policy": "generation-formal-10.v1",
+    "minimum_accepted_episodes": 10,
+    "retained_accepted_episodes": {
+      "OpenToasterOvenDoor": 20,
+      "CloseToasterOvenDoor": 11
+    },
+    "acceptance_document": "docs/validation/validation-robocasa-mimicgen-g2-toaster-oven-doors.json",
+    "completion_audit": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/completion-audit.json",
+    "next_goal": "G2.6",
+    "next_goal_activated": false
   }
 }

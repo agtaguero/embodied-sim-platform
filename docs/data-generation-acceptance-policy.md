@@ -26,7 +26,7 @@ RoboCasa MimicGen 仍使用未改动的官方 any-step OR 成功定义，最终�
 执行报告保持原样，新验收须引用原始身份、数据与新的验收政策，不能只改一个 count
 或 status 就宣称通过。阶段 DONE 仍要求本地提交、主线集成、部署／页面复核和清理。
 
-## 当前 G2.5 的接续边界
+## G2.5 政策调整时的接续边界
 
 OpenToasterOvenDoor 已有 138 候选／20 条官方 any-step 成功，终态成功 19 条；
 保留实际 20 条和已完成的导出／训练证据。CloseToasterOvenDoor 原正式批次在
@@ -44,3 +44,10 @@ OpenToasterOvenDoor 已有 138 候选／20 条官方 any-step 成功，终态成
 候选，须先冻结追加计划及继承样本身份，记录剩余时间／容量和跨批累计使用量，
 只在这些既有边界内执行。当前 G2.5 仍未完成，G2.6 不提前激活；具体接续状态见
 [G2.5 验收记录](validation/validation-robocasa-mimicgen-g2-toaster-oven-doors.json)。
+
+## G2.5 完成记录
+
+按本政策完成 Open20／Close11 的全部适用验收、主线部署与页面复核；原目标20的
+Close失败记录保留。追加候选使用0次。完整证据、清理和下一goal状态见
+[G2.5验收记录](validation/validation-robocasa-mimicgen-g2-toaster-oven-doors.json)与
+[阶段账本](data-generation-benchmark-plan.md)。上节描述政策调整时的接续条件，非当前未完成状态。

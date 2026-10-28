@@ -39,7 +39,7 @@
 | G2.2 | DONE | CloseFridgeDrawer/OpenFridgeDrawer/SlideDishwasherRack官方MimicGen接入；固定官方归档及前10源选择，各20成功，主线/页面/清理收尾完成 | G2.3 |
 | G2.3 | DONE | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
 | G2.4 | DONE | OpenOven/CloseOven官方MimicGen接入；各20条官方any-step成功，分别报告终态20/18；主线、部署、页面及清理完成 | G2.5 |
-| G2.5 | IN_PROGRESS | 按新政策每项至少10条；Open保留20成功/终态19，Close保留200候选所得11条，待离线完整性/HDF5/训练读回后准入；Close另获200候选授权尚未使用，时间/磁盘上限不变 | G2.6暂不激活 |
+| G2.5 | DONE | 按至少10条政策完成Open20/Close11全部实际成功数据验收及主线、页面、清理；原20目标记录保持，追加候选未使用 | G2.6 |
 | G2.6 | QUEUED | OpenDishwasher/CloseDishwasher同名官方范围已静态核对；每项目标10成功，源数据与实际控制配置待审，G2.5完成后才激活 | 下一RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
@@ -63,7 +63,7 @@
 `robocasa-benchmark/mimicgen` fork及`ARISE-Initiative/robomimic`的`robocasa`分支，
 流程为源HDF5 → 子任务元数据 → `generate_dataset_multicore.py` → 图像提取。
 本机固定RoboCasa源码`2ce1aecdd76e29b52d32fdb160436c5a3e230b07`带相同教程；
-既有12/365是官方源重放验收。G1至G2.4合计已验收10项MimicGen组合，不能将二者相加为合成覆盖率；
+既有12/365是官方源重放验收。G1至G2.5合计已验收12项MimicGen组合，不能将二者相加为合成覆盖率；
 其余任务与依赖支持情况按G2冻结矩阵逐项核对。
 
 教程的64/65原子任务与官方数据集的60项合成数据口径不同，均不能外推365任务。
@@ -463,3 +463,20 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   原累计2400秒、4GiB及磁盘停止条件不变，不能采用旧提案中的额外2400秒。
   优先验收已有11条，达到新标准后无需继续生成；G2.5仍待准入/主线/页面/清理收尾，
   G2.6不提前激活，未来目标已改为每项10条。详见[统一验收政策](data-generation-acceptance-policy.md)。
+
+- **G2.5 DONE（2026-10-29，按generation-formal-10.v1）**：原生生成版本`0dd1fb9`保留，
+  当前政策代码`a3f1dcd61db53b2ee3081e44ea602a128e0b5ed5`经完整回归后，准入`9587cc9`已ff-only合入main并部署。
+  Open保留20条官方any-step成功/终态19，
+  Close保留11条成功/终态11，均通过离线完整性、HDF5与训练读回。
+  Close原target20的partial/failed报告和PARTIAL manifest保持不变；新政策验收单独留证，
+  未追加native候选，不宣称原20目标完成或当前worker重新生成过历史数据。
+  两项页面固定10条原始源池、计划入口及无需额外源数据集均通过，未提交用户作业。
+  Open有效8条/Close10条来源差别保留；全部源池同TRAIN。目录285项/141可用，
+  RoboCasa官方MimicGen累计12项；旧配方身份/可用性及用户记录保持。
+  一次后台核验582.09秒，191次HTTP响应
+  53.78–106.32ms，不代表页面渲染耗时。当前政策完整回归
+  2466项通过，未改前端复用46项及构建结果。
+  合计清理570932656内容字节，全部31条有效数据/HDF5及官方源、资产、缓存保留。
+  完成分支已删除，checkout保留干净复用，未推送；收尾仅按文件提交无交叉文档。
+  下一goal G2.6为OpenDishwasher/CloseDishwasher，每项目标10条，尚未激活；
+  整个RoboCasa阶段尚未完成，RoboTwin与ManiSkill按顺序排队。

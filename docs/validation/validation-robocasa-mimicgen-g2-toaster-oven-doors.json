@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.5",
-  "status": "ACCEPTANCE_V2_PASSED_MAIN_DEPLOY_PENDING",
+  "status": "DONE",
   "date": "2026-10-29",
   "base_commit": "10b91d8",
   "scope": [
@@ -655,11 +655,21 @@
     }
   },
   "integration": {
-    "main_merged": false,
+    "main_merged": true,
     "pushed": false,
-    "deployed": false,
-    "branch_retained": true,
-    "reason": "User revised minimum10; finish retained-data audit and policy checks before joint admission/main/deploy"
+    "deployed": true,
+    "branch_retained": false,
+    "main_admission_commit": "9587cc9",
+    "implementation_commit": "0dd1fb9",
+    "current_verified_commit": "a3f1dcd61db53b2ee3081e44ea602a128e0b5ed5",
+    "merge_mode": "ff-only",
+    "deployed_commit": "9587cc9",
+    "postcheck": "passed",
+    "ui": "passed",
+    "completed_branch": "codex/robocasa-mimicgen-g2-toaster-oven-doors",
+    "completed_branch_deleted": true,
+    "worktree": "Primary checkout retained clean for reuse; detached main after task branch removal",
+    "closeout_documentation": "Uncontested explicit-path documentation update on clean main. Historical generation used0dd1fb9; current policy code was separately tested; no new-worker native generation claimed."
   },
   "cleanup": {
     "cpu": {
@@ -705,8 +715,8 @@
         "journal_sha256": "739acf64b2f5681f6fa26a32e2864bf47b521bb4106918689b93cfdfa866b942"
       }
     },
-    "total_content_bytes_removed": 570482556,
-    "worktree_dependencies": "Keep the four task-owned dependency links and existing built output for this unfinished goal; do not delete their retained targets or repeat build.",
+    "total_content_bytes_removed": 570932656,
+    "worktree_dependencies": "Task-owned links and build duplicates removed after retained targets were verified; runtime/package caches remain.",
     "policy_cpu": {
       "status": "completed",
       "entries_removed": 19768,
@@ -723,7 +733,16 @@
       "free_bytes_after": 475498569728,
       "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
     },
-    "process_check": "Open and Close each used their recorded host cmdline/cwd/fd check immediately before their own cleanup. These are two historical per-task checks, not a new simultaneous global scan; protected system visibility limitations remain disclosed."
+    "process_check": "Open and Close each used their recorded host cmdline/cwd/fd check immediately before their own cleanup. These are two historical per-task checks, not a new simultaneous global scan; protected system visibility limitations remain disclosed.",
+    "worktree_build": {
+      "status": "completed",
+      "links_removed": 4,
+      "files_removed": 4,
+      "content_bytes_removed": 450100,
+      "plan_sha256": "99cb8929e5ec1a7714141d9d7ed4306e2650633a1894e0bed27cf9dc3b6d3648",
+      "retained_files_match": true,
+      "free_bytes_after": 475495157760
+    }
   },
   "evidence_files": [
     {
@@ -845,6 +864,34 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/close-only-cleanup-process-check-v2.json",
       "sha256": "521b406b099ae6999f13a9921da3ba77a6350ed1f5bb07c58c425fb463da190f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/independent-closeout-review.json",
+      "sha256": "9c83787e084536e89aaaadbcc1912120f047cc3a580e856ed5992a4ca901cd2a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/deploy-postcheck.json",
+      "sha256": "57f795e8a25c56d0e76ee40bf1142ba8ff8fa5c843ec36daa5a0817b68f4aeba"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/ui-postcheck.json",
+      "sha256": "838e7ff30171f1d2991668df6b213e4daa0431803e4b55968c0a33917cc277ee"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/worktree-build-cleanup-plan.json",
+      "sha256": "99cb8929e5ec1a7714141d9d7ed4306e2650633a1894e0bed27cf9dc3b6d3648"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/worktree-build-cleanup-result.json",
+      "sha256": "09869ecef4b253299a3d98f4d6c23f7b6dde0cb4f19958de57e4f58106c6ae41"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/policy-plan-smoke.json",
+      "sha256": "c8860b8b65ac14df2a85227a101d45e80185529539864136aa42f2ec1645580c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/policy-independent-review.json",
+      "sha256": "14b8ea404c593b6d94c013becc0d188d65a7843ad566e9416de44f8956aff6ca"
     }
   ],
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-dishwasher-doors-plan.json",
@@ -886,8 +933,8 @@
     }
   },
   "next_action": {
-    "status": "main_integration_deployment_ui_cleanup_pending",
-    "current_goal_complete": false,
+    "status": "completed_under_minimum10_policy",
+    "current_goal_complete": true,
     "next_goal_activated": false,
     "additional_candidates_used": 0,
     "original_close_target20_not_reached": true
@@ -921,5 +968,65 @@
     "exit_code": 1,
     "failure_location": "run-batch.py:96 formal20 assertion; native worker completed normally",
     "running_task": null
-  }
+  },
+  "completed_at": "2026-10-29T06:55:42.181717+08:00",
+  "deployment": {
+    "catalog_total": 285,
+    "catalog_available": 141,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "persisted_catalog_matches": true,
+    "background_check_seconds": 582.0874718062114,
+    "latency_ms": {
+      "samples": 191,
+      "max": 106.32385103963315,
+      "min": 53.78356692381203
+    },
+    "dist_index_sha256": "69e816be7375fa618e0648c59119d55e2d551376e5477c16dee786dcde78222a",
+    "robocasa_mimicgen_admitted": 12,
+    "records": {
+      "generations": 8,
+      "datasets": 8,
+      "runs": 56,
+      "training_jobs": 2
+    },
+    "timing_scope": "One explicit deployment scan. HTTP timing is not browser paint. UI may use the successful snapshot during normal automatic refresh."
+  },
+  "ui": {
+    "status": "passed",
+    "checked_at": "2026-10-28T22:54:32.418Z",
+    "url": "http://127.0.0.1:8080/",
+    "tasks": [
+      {
+        "task_id": "OpenToasterOvenDoor",
+        "selected": true,
+        "validated": true,
+        "fixed_official_source_count": 10,
+        "extra_source_dataset_selector": false,
+        "plan_button_enabled": true,
+        "target_episodes_set_in_form": 10,
+        "ax_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/ui-OpenToasterOvenDoor.txt",
+        "ax_sha256": "85f81f5e31fa5f142578b17b66a3983f59a12c55079509b5c162d059b1ce12c5"
+      },
+      {
+        "task_id": "CloseToasterOvenDoor",
+        "selected": true,
+        "validated": true,
+        "fixed_official_source_count": 10,
+        "extra_source_dataset_selector": false,
+        "plan_button_enabled": true,
+        "target_episodes_set_in_form": 10,
+        "ax_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/ui-CloseToasterOvenDoor.txt",
+        "ax_sha256": "6f1b19e3b1d2ceb62a881d20f8bf8ccfd9cdbd43f24c47716d686b531e64f773"
+      }
+    ],
+    "user_job_submitted": false,
+    "live_plan_submitted": false,
+    "screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/ui-final.png",
+      "sha256": "7e296569583863567e9985ad1c48b2cab2a163c3fb4f7427b1d315bc9f98d655"
+    },
+    "notes": "Used the completed deployment catalog; no manual recipe refresh. Target10 was set in the form for this UI check, not claimed as the generic production form default. Browser automation binding required one reset; no application reload loop or native run."
+  },
+  "completion_audit_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/completion-audit.json"
 }
