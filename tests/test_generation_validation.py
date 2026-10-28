@@ -47,6 +47,60 @@ def test_validation_cli_refuses_live_control_directory(tmp_path):
     assert result.value.code == 2
 
 
+@pytest.mark.parametrize("count", [1, 2, 9])
+def test_diagnostics_cannot_emit_formal_admission_evidence(tmp_path, count):
+    with pytest.raises(SystemExit) as result:
+        validation.main(["--recipe-id", "test-task", "--data-dir", str(tmp_path / "data"),
+                         "--episodes", str(count), "--evidence-output", str(tmp_path / "evidence.json")])
+    assert result.value.code == 2
+    assert not (tmp_path / "data").exists() and not (tmp_path / "evidence.json").exists()
+
+
+@pytest.mark.parametrize("target", [None, 1])
+def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path, monkeypatch, target):
+    import json
+    from local_platform.generation import catalog, service
+    from local_platform.generation.acceptance import FORMAL_POLICY
+    count = 10 if target is None else target
+    requests = []
+    item = {"id": "test-task", "available": True, "identity_sha256": "recipe-id",
+            "execution": {}, "method": "SCRIPT_PLANNER"}
+    monkeypatch.setattr(catalog, "get_catalog", lambda *a, **kw: {"items": [item]})
+
+    class FakeService:
+        def __init__(self, *args): pass
+        def start(self): pass
+        def close(self): pass
+        def create_plan(self, request):
+            requests.append(request)
+            return {"id": "plan", "sha256": "plan-id", "worker_code_sha256": "worker-id"}
+        def submit(self, plan_id): return self.job("job")
+        def job(self, job_id):
+            return {"id": "job", "status": "succeeded", "attempted_candidates": count,
+                    "accepted_episodes": count, "rejected_candidates": 0, "dataset_id": "dataset"}
+        def _candidates(self, job_id): return []
+        def dataset_directory(self, dataset_id): return tmp_path
+
+    monkeypatch.setattr(service, "GenerationService", FakeService)
+    monkeypatch.setattr(validation, "check_dataset", lambda directory:
+                        {"accepted_episodes": count, "dataset_sha256": "dataset-id", "commands": count})
+    report = tmp_path / "report.json"
+    args = ["--recipe-id", "test-task", "--data-dir", str(tmp_path / "data"), "--report", str(report)]
+    if target is None:
+        args += ["--evidence-output", str(tmp_path / "evidence.json")]
+    else:
+        args += ["--episodes", str(target)]
+    assert validation.main(args) == 0
+    assert requests[0]["target_episodes"] == count
+    result = json.loads(report.read_text())
+    if target is None:
+        entry = json.loads((tmp_path / "evidence.json").read_text())["recipes"]["test-task"]
+        assert result["validation_scope"] == "formal" and entry["accepted_episodes"] == 10
+        assert entry["acceptance_policy"] == FORMAL_POLICY
+    else:
+        assert result["validation_scope"] == "diagnostic" and "acceptance_policy" not in result
+
+
 def test_validation_cli_unknown_recipe_is_selected_and_cannot_start_worker(tmp_path, monkeypatch):
     import json
     from local_platform.generation import catalog, service

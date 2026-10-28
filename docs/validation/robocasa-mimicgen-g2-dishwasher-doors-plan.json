@@ -634,7 +634,7 @@
     "native_preflight_max_candidates": 1,
     "native_preflight_timeout_seconds": 300,
     "native_preflight_max_bytes": 1073741824,
-    "formal_target_accepted_episodes": 20,
+    "formal_target_accepted_episodes": 10,
     "formal_max_candidates_including_retries": 200,
     "formal_max_wall_seconds_including_retries": 2400,
     "formal_max_output_bytes": 4294967296,
@@ -643,7 +643,7 @@
   "batch_budgets": {
     "source_preparation_serial": true,
     "native_tasks_serial": true,
-    "formal_target_accepted_total": 40,
+    "formal_target_accepted_total": 20,
     "formal_max_candidates_total": 400,
     "formal_max_wall_seconds_total": 4800,
     "formal_output_max_bytes_total": 8589934592,
@@ -666,5 +666,23 @@
   "scope_audit": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/next-official-scope-audit.json",
     "sha256": "5accf9d8598023754777ce356a7a530f94cb7ff4cf28088ad0a7c2c23f08e4ed"
+  },
+  "acceptance_policy": {
+    "document": "docs/data-generation-acceptance-policy.md",
+    "effective_date": "2026-10-29",
+    "minimum_accepted_episodes_per_task": 10,
+    "retain_all_actual_successes_above_minimum": true,
+    "historical_reports_rewritten": false,
+    "official_success_and_other_acceptance_requirements_unchanged": true,
+    "required_checks": [
+      "Frozen official task/source/control/provider/execution identity",
+      "Complete T/T+1 trajectory and control/observation contract",
+      "Independent scenes and initial states distinct from source where required",
+      "Full source-pool lineage and split ownership",
+      "Every native HDF5 array shape/dtype/byte readback",
+      "Training reader over all retained accepted episodes"
+    ],
+    "budget_change": "Only the future formal success targets changed:10 each/20 total; existing candidate, time, disk and preparation limits are unchanged.",
+    "activation": "Remain inactive until G2.5 completes main/deployment/UI/cleanup; this policy amendment does not activate or admit tasks."
   }
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-toaster-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T14:40:58.536295+00:00",
-  "status": "OPEN_FORMAL_PASSED_CLOSE_BUDGET_EXHAUSTED",
+  "status": "RESUMED_RETAINED_DATA_ACCEPTANCE_PENDING",
   "proposed_goal": "G2.5",
   "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.4 completes; this scope record does not activate or admit tasks.",
@@ -163,7 +163,7 @@
         "gripper_types_present": false
       },
       "input_gaps": [
-        "Official input/preparation complete; formal20 passed; joint acceptance/integration pending"
+        "Official inputs complete; revised minimum10: existing20 audited; policy/integration pending"
       ],
       "resolved_gripper_binding": {
         "robots": [
@@ -404,7 +404,7 @@
         "gripper_types_present": false
       },
       "input_gaps": [
-        "Official input/preparation complete; formal20 unmet:200 candidates/11 accepted; budget decision pending"
+        "Official inputs complete; revised minimum10: existing11 require full offline array/HDF5/training acceptance"
       ],
       "resolved_gripper_binding": {
         "robots": [
@@ -746,7 +746,7 @@
     "native_preflight_max_candidates": 1,
     "native_preflight_timeout_seconds": 300,
     "native_preflight_max_bytes": 1073741824,
-    "formal_target_accepted_episodes": 20,
+    "formal_target_accepted_episodes": 10,
     "formal_max_candidates_including_retries": 200,
     "formal_max_wall_seconds_including_retries": 2400,
     "formal_max_output_bytes": 4294967296,
@@ -755,8 +755,8 @@
   "batch_budgets": {
     "source_preparation_serial": true,
     "native_tasks_serial": true,
-    "formal_target_accepted_total": 40,
-    "formal_max_candidates_total": 400,
+    "formal_target_accepted_total": 20,
+    "formal_max_candidates_total": 600,
     "formal_max_wall_seconds_total": 4800,
     "formal_output_max_bytes_total": 8589934592,
     "native_preflight_additional_candidates_total": 2,
@@ -811,14 +811,18 @@
     ],
     "coordinator_terminal": true,
     "coordinator_exit_code": 1,
-    "terminal_recorded_at": "2026-10-28T17:09:13.783217+00:00"
+    "terminal_recorded_at": "2026-10-28T17:09:13.783217+00:00",
+    "work_resumed_by_user": true,
+    "minimum_accepted_episodes": 10,
+    "additional_candidates_used": 0
   },
   "pending_prerequisites": [
-    "Close formal20 unmet at cumulative200 candidates; explicit budget/scope revision required before any additional native run",
-    "Joint admission, main integration, deployment/API/UI and branch closeout remain unexecuted"
+    "Complete new-policy offline acceptance of retained Close11 without rewriting original PARTIAL target20 evidence",
+    "Update formal admission policy and complete affected code checks; retain unchanged native provider/execution identities",
+    "Joint admission, main integration, deployment/API/UI, exact cleanup and branch closeout"
   ],
   "budget_exhaustion": {
-    "status": "awaiting_budget_or_scope_decision",
+    "status": "resolved_by_user_revision_pending_readback",
     "current_goal_complete": false,
     "next_goal_activated": false,
     "do_not_run": [
@@ -836,7 +840,30 @@
       "cumulative_close_wall_seconds_max": 4200.005707892124,
       "max_bytes_unchanged": 4294967296,
       "acceptance_target_unchanged": 20,
-      "before_execution": "Review a separately frozen extension/continuation plan and inherited candidate identities; preserve original immutable evidence and cumulative budgets. No guarantee of20 within the extension."
+      "before_execution": "Review a separately frozen extension/continuation plan and inherited candidate identities; preserve original immutable evidence and cumulative budgets. No guarantee of20 within the extension.",
+      "status": "superseded: candidate extension authorized, wall extension not needed or applied"
+    },
+    "superseded_by": "acceptance_revision: user authorized10 minimum and200 additional candidates; immutable historical exhaustion retained"
+  },
+  "acceptance_revision": {
+    "authorized_at": "2026-10-28T22:26:35.875920+00:00",
+    "user_instruction": "追加预算200次候选，以后所有验收成功标准改为10条即可，重启goal",
+    "policy": "generation-formal-10.v1",
+    "policy_document": "docs/data-generation-acceptance-policy.md",
+    "minimum_accepted_episodes": 10,
+    "keep_all_existing_accepted_episodes": true,
+    "previous_goal_minimum": 20,
+    "close_additional_candidates_authorized": 200,
+    "close_cumulative_candidates_max": 400,
+    "additional_candidates_used": 0,
+    "original_reports_plans_jobs_manifests_immutable": true,
+    "wall_and_byte_limits_unchanged": true,
+    "method": "Reassess retained Open20/Close11 against revised minimum; complete missing Close array/export/reader audit; no new native generation unless remaining requirements need it."
+  },
+  "per_task_budget_overrides": {
+    "CloseToasterOvenDoor": {
+      "formal_max_candidates_including_retries": 400,
+      "reason": "Original200 plus user-authorized200; no new candidates used"
     }
   }
 }

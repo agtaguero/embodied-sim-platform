@@ -42,6 +42,26 @@ def test_exact_recipe_runtime_and_code_evidence_required(monkeypatch):
     assert not catalog.get_catalog()["items"][0]["available"]
 
 
+def test_new_formal_policy_requires_ten_without_revoking_legacy_evidence(monkeypatch):
+    from local_platform.generation.acceptance import FORMAL_POLICY
+    monkeypatch.setattr(catalog, "_runtime", ready_runtime)
+    evidence = {}
+    monkeypatch.setattr(catalog, "_evidence", lambda: evidence)
+    item = catalog.get_catalog()["items"][0]
+    entry = {"status": "passed", "identity_sha256": item["identity_sha256"], "accepted_episodes": 1}
+    evidence[item["id"]] = entry
+    assert catalog.get_catalog()["items"][0]["available"]
+    entry.update(acceptance_policy=FORMAL_POLICY, accepted_episodes=9)
+    assert not catalog.get_catalog()["items"][0]["available"]
+    entry["accepted_episodes"] = 10
+    assert catalog.get_catalog()["items"][0]["available"]
+    entry["acceptance_policy"] = "unknown-policy"
+    assert not catalog.get_catalog()["items"][0]["available"]
+    entry.pop("acceptance_policy")
+    entry["validation_scope"] = "diagnostic"
+    assert not catalog.get_catalog()["items"][0]["available"]
+
+
 def test_unreadable_robotwin_checkout_does_not_abort_catalog(monkeypatch):
     from local_platform.runners import robotwin
     monkeypatch.setattr(catalog, "_runtime", ready_runtime)

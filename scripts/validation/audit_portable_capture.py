@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from local_platform.generation.dataset import atomic_json, digest, iter_episodes, read_json, read_manifest, source_fingerprint
+from local_platform.generation.acceptance import MIN_FORMAL_EPISODES, formal_evidence_fields, validation_scope
 
 
 def sha(path):
@@ -33,7 +34,7 @@ def exact(actual, expected, name):
 
 
 def validate_batch_shape(batch, expected_count):
-    require(expected_count in (2, 20), 'Expected an independent 2 or 20 episode batch')
+    require(expected_count in (2, 10, 20), 'Expected an independent 2, 10 or historical 20 episode batch')
     require(batch.get('passed') is True and batch.get('status') == 'passed', 'Batch did not pass')
     require(batch.get('accepted_episodes') == batch.get('target_episodes') == expected_count,
             'Batch accepted/target counts differ')
@@ -248,7 +249,9 @@ def audit_batch(directory, expected_count):
         require(placement not in placements, 'Initial placement repeated')
         families.add(row['source_family_id']);placements.add(placement);rows.append(row)
     require(len(rows) == expected_count, 'Missing audited candidates')
+    policy = formal_evidence_fields(len(rows)) if expected_count >= MIN_FORMAL_EPISODES else {}
     return {'schema_version': 'independent-portable-capture-audit.v2', 'passed': True,
+            'validation_scope': validation_scope(expected_count), **policy,
             'count': len(rows), 'batch_sha256': sha(directory / 'report.json'), 'audit_code_sha256': sha(__file__),
             'capture_code_sha256': batch['capture_code_sha256'], 'identity_sha256': batch['identity_sha256'],
             'episodes': rows, 'hardware_validated': [], 'scope': 'Protocol transcript, current saved-frame FK, independent raw MuJoCo replay, final success and publication chain; no renderer or hardware.',
@@ -259,7 +262,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--batch', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
-    parser.add_argument('--count', type=int, choices=(2, 20), required=True)
+    parser.add_argument('--count', type=int, choices=(2, 10, 20), required=True)
     args = parser.parse_args()
     if args.report.exists():
         parser.error('Use a new output; historical evidence is immutable')

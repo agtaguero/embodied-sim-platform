@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Serial, bounded capture acceptance campaign; no physical-device claims.
 
-Run a 2-episode batch before an independent 20-episode batch. This validator
+Run a 2-episode diagnostic before an independent formal batch (default 10 episodes).
+Explicit 20-episode batches remain supported. This validator
 never writes capability gates and never retries or hides a rejected episode.
 Create STOP in the batch directory to stop after the current candidate closes.
 """
@@ -20,6 +21,8 @@ import numpy as np
 from local_platform.generation.capture_catalog import get_catalog as capture_catalog
 from local_platform.generation.catalog import get_catalog
 from local_platform.generation.dataset import atomic_json, iter_episodes, read_manifest
+from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
+    formal_evidence_fields, validation_scope)
 from audit_native_capture import audit
 from audit_portable_capture import audit_candidate
 from validate_data_capture import PORTABLE_RECIPE_IDS
@@ -34,9 +37,11 @@ def generation_catalog_for_task(task):
 
 
 def policy_identity():
-    return {name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
+    files = {name: hashlib.sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
             for name in ('validate_capture_batch.py', 'validate_native_capture.py',
                          'validate_data_capture.py', 'audit_native_capture.py', 'audit_portable_capture.py')}
+    files['acceptance.py'] = hashlib.sha256((ROOT / 'local_platform/generation/acceptance.py').read_bytes()).hexdigest()
+    return files
 
 
 def verified_result(report, recipe, data_dir):
@@ -73,7 +78,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, required=True)
     parser.add_argument('--task', choices=TASKS, required=True)
-    parser.add_argument('--count', type=int, choices=(2, 20), required=True)
+    parser.add_argument('--count', type=int, choices=(2, 10, 20), default=MIN_FORMAL_EPISODES,
+                        help='Formal target defaults to 10; use 2 for a diagnostic batch')
     parser.add_argument('--seed-start', type=int, required=True)
     parser.add_argument('--max-wall-seconds', type=int, default=2400)
     parser.add_argument('--max-bytes', type=int, default=2 * 1024**3)
@@ -89,7 +95,8 @@ def main():
               'capture_code_sha256': recipe['execution']['code_sha256'], 'policy_files': policy_identity(),
               'target_episodes': args.count, 'seeds': list(range(args.seed_start, args.seed_start + args.count)),
               'max_wall_seconds': args.max_wall_seconds, 'max_bytes': args.max_bytes,
-              'candidates': [], 'accepted_episodes': 0}
+              'candidates': [], 'accepted_episodes': 0,
+              'validation_scope': validation_scope(args.count)}
     started = time.monotonic()
     path = args.directory / 'report.json'
     child = None
@@ -149,6 +156,8 @@ def main():
             print(json.dumps({'seed': seed, 'accepted': report['accepted_episodes'], 'target': args.count}), flush=True)
         if report['accepted_episodes'] == args.count:
             report.update(status='passed', passed=True)
+            if args.count >= MIN_FORMAL_EPISODES:
+                report.update(formal_evidence_fields(report['accepted_episodes']))
     except BaseException as exc:
         report.update(status='failed', error_type=type(exc).__name__, error=str(exc)[:2000])
         raise

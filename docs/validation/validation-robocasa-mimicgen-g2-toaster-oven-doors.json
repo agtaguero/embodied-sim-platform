@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.5",
-  "status": "OPEN_FORMAL_PASSED_CLOSE_BUDGET_EXHAUSTED",
+  "status": "RESUMED_RETAINED_DATA_ACCEPTANCE_PENDING",
   "date": "2026-10-29",
   "base_commit": "10b91d8",
   "scope": [
@@ -19,7 +19,9 @@
     "old_capabilities_preserved": 10,
     "old_native_campaigns_repeated": 0,
     "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898",
-    "commit": "0dd1fb9"
+    "commit": "0dd1fb9",
+    "current_worker_code_sha256": "10a9e205bdb4e3f699c999c5c7baa6910b9762661fab04bf54fdec4baa18d65e",
+    "identity_note": "Historical native generation used0dd1fb9 and original worker935be23; current policy edits change the global worker digest but all31 provider and3 capture identities remain unchanged. New plans must use the new worker; no new-worker native generation is claimed."
   },
   "tests": {
     "full_platform": {
@@ -32,7 +34,20 @@
     "final_unique_tests_passed": 2458,
     "full_suite_repeats": 0,
     "frontend_cases_passed": 46,
-    "frontend_build_passed": true
+    "frontend_build_passed": true,
+    "policy_revision": {
+      "status": "passed",
+      "full_platform": {
+        "passed": 2466,
+        "failed": 0,
+        "skipped": 0,
+        "summary": "2466 passed, 2 warnings in 122.00s (0:02:02)",
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/policy-full-pytest.log"
+      },
+      "worker_code_sha256": "10a9e205bdb4e3f699c999c5c7baa6910b9762661fab04bf54fdec4baa18d65e",
+      "frontend_repeated": false,
+      "scope": "One complete host regression after the policy-only code change; existing frontend46/build reused because frontend sources are unchanged."
+    }
   },
   "tasks": {
     "OpenToasterOvenDoor": {
@@ -453,7 +468,7 @@
     "pushed": false,
     "deployed": false,
     "branch_retained": true,
-    "reason": "Close formal20 not achieved; preserve unmerged task branch and existing live10 admissions"
+    "reason": "User revised minimum10; finish retained-data audit and policy checks before joint admission/main/deploy"
   },
   "cleanup": {
     "cpu": {
@@ -490,7 +505,23 @@
       }
     },
     "total_content_bytes_removed": 342595774,
-    "worktree_dependencies": "Keep the four task-owned dependency links and existing built output for this unfinished goal; do not delete their retained targets or repeat build."
+    "worktree_dependencies": "Keep the four task-owned dependency links and existing built output for this unfinished goal; do not delete their retained targets or repeat build.",
+    "policy_cpu": {
+      "status": "completed",
+      "entries_removed": 19768,
+      "content_bytes_removed": 78188850,
+      "symlink_targets_untouched": true,
+      "hardlink_ctime_changes_after_alias_removal": [
+        "/tmp/g25-policy-regression/test_plan_preview_and_repeated0/.local-data/source-replay/libero-official-goal-000/trajectory.h5",
+        "/tmp/g25-policy-regression/test_preview_is_read_only_and_0/project/.runtimes/policy-groot17/lib/installed.bin",
+        "/tmp/g25-policy-regression/test_source_index_provider_and0/.local-data/source-replay/suite-unit/trajectory.h5",
+        "/tmp/g25-policy-regression/test_hardlink_install_preserve0/.local-data/source-replay/suite-unit/trajectory.h5",
+        "/tmp/g25-policy-regression/test_resume_paths_are_owned_an2/.cache/downloads/groot17-cosmos/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/model.safetensors"
+      ],
+      "plan_sha256": "ce62f3eaaa4823ed4978f7b87de0f5dfa40eeb1249ea13af8a9464d608f0c52d",
+      "free_bytes_after": 475498569728,
+      "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
+    }
   },
   "evidence_files": [
     {
@@ -568,6 +599,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/final-budget-review.json",
       "sha256": "429a31287b42eb6298f9cb89c5616147ff616ad56e597e4dfab366df7903c942"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/policy-full-pytest.log",
+      "sha256": "f88a4b306685055b3383873559508e8a19ef4d2a0ae7290d22d47eb994b4e0f3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/policy-code-change-review.json",
+      "sha256": "e616bbc7209d00dd5caf2f2f8ceeeb6ea95bdce515c99f5c3760b133f5c59275"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/acceptance-summary-v2.json",
+      "sha256": "9083241a97aec8525a957424916691847d77c9d70c44180c803cc5032a637340"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/policy-cpu-cleanup-plan.json",
+      "sha256": "ce62f3eaaa4823ed4978f7b87de0f5dfa40eeb1249ea13af8a9464d608f0c52d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/policy-cpu-cleanup-result.json",
+      "sha256": "fd62137b97dcd3be6363024af4fcf8baebd90d980a2146d0e1989f337018ca2a"
     }
   ],
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-dishwasher-doors-plan.json",
@@ -586,7 +637,22 @@
     "failure_location": "run-batch.py:96 formal20 assertion; native worker completed normally",
     "running_task": null
   },
-  "next_action": {
+  "acceptance_revision": {
+    "authorized_at": "2026-10-28T22:26:35.875920+00:00",
+    "user_instruction": "追加预算200次候选，以后所有验收成功标准改为10条即可，重启goal",
+    "policy": "generation-formal-10.v1",
+    "policy_document": "docs/data-generation-acceptance-policy.md",
+    "minimum_accepted_episodes": 10,
+    "keep_all_existing_accepted_episodes": true,
+    "previous_goal_minimum": 20,
+    "close_additional_candidates_authorized": 200,
+    "close_cumulative_candidates_max": 400,
+    "additional_candidates_used": 0,
+    "original_reports_plans_jobs_manifests_immutable": true,
+    "wall_and_byte_limits_unchanged": true,
+    "method": "Reassess retained Open20/Close11 against revised minimum; complete missing Close array/export/reader audit; no new native generation unless remaining requirements need it."
+  },
+  "previous_budget_block": {
     "status": "awaiting_budget_or_scope_decision",
     "current_goal_complete": false,
     "next_goal_activated": false,
@@ -607,5 +673,13 @@
       "acceptance_target_unchanged": 20,
       "before_execution": "Review a separately frozen extension/continuation plan and inherited candidate identities; preserve original immutable evidence and cumulative budgets. No guarantee of20 within the extension."
     }
+  },
+  "next_action": {
+    "status": "reassess_retained_data_under_authorized_minimum10",
+    "current_goal_complete": false,
+    "next_goal_activated": false,
+    "additional_candidates_used": 0,
+    "original_close_target20_not_reached": true,
+    "required": "Close11 complete array/export/reader acceptance plus updated policy checks; no automatic native rerun"
   }
 }

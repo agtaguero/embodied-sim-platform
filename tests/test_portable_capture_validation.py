@@ -90,12 +90,12 @@ def transcript_fixture():
     return report, arrays, initial
 
 
-@pytest.mark.parametrize("count", [2, 20])
+@pytest.mark.parametrize("count", [2, 10, 20])
 def test_batch_shape_accepts_only_complete_ordered_batches(audit, count):
     audit.validate_batch_shape(batch_record(count), count)
 
 
-@pytest.mark.parametrize("count", [0, 1, 19, 21])
+@pytest.mark.parametrize("count", [0, 1, 9, 19, 21])
 def test_batch_shape_rejects_other_acceptance_targets(audit, count):
     with pytest.raises(ValueError):
         audit.validate_batch_shape(batch_record(count), count)

@@ -109,7 +109,8 @@ def batch_plan(tmp_path,monkeypatch):
 
 def test_plan_freezes_two_phases_current_source_and_all_retained_output_attempts(batch_plan):
     plan,recipe=batch_plan;row=plan['sources'][0]
-    assert row['requests']['small']['target_episodes']==2 and row['requests']['formal']['target_episodes']==20
+    assert row['requests']['small']['target_episodes']==2 and row['requests']['formal']['target_episodes']==10
+    assert plan['acceptance_policy']=='generation-formal-10.v1'
     assert row['requests']['formal']['max_candidates']==50 and row['requests']['formal']['max_steps']==15
     assert row['identity_sha256']==recipe['identity_sha256']
     assert plan['limits']['reserved_execution_seconds']==6480

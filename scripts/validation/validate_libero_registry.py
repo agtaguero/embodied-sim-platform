@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Freeze and resume isolated LIBERO source 2-then-20 software-rendered validation."""
+"""Freeze and resume isolated LIBERO source 2-then-10 software-rendered validation."""
 from pathlib import Path
 import argparse
 import json

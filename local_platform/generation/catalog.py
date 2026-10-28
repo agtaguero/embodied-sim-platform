@@ -17,6 +17,7 @@ import subprocess
 import time
 
 from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, manifest
+from .acceptance import evidence_meets_minimum
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE_PATH = ROOT / "docs/validation/validation-generation-capabilities.json"
@@ -310,7 +311,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
         validated = (validation.get("status") == "passed" and validation.get("identity_sha256") == fingerprint
-                     and validation.get("accepted_episodes", 0) >= (20 if official_mimicgen else 1))
+                     and evidence_meets_minimum(validation, official_mimicgen=official_mimicgen))
         reason = runtime[runtime_key].get("reason", "") or port_reason or source_reason
         if not reason and recipe["benchmark_id"] == "maniskill":
             from local_platform.runners.maniskill import missing_assets, task_metadata

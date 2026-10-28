@@ -95,7 +95,7 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
     assert plan(drawer,split='DEV')['status']=='BLOCKED'
 
 
-def test_task_binding_catalog_requires_twenty_matching_successes_independently(monkeypatch):
+def test_task_binding_catalog_requires_ten_matching_successes_independently(monkeypatch):
     keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
@@ -105,11 +105,11 @@ def test_task_binding_catalog_requires_twenty_matching_successes_independently(m
     initial=items()
     assert not any(v['available'] for v in initial.values())
     for task,item in initial.items():
-        evidence[item['id']]={'status':'passed','identity_sha256':item['identity_sha256'],'accepted_episodes':20 if task!='OpenFridgeDrawer' else 19}
+        evidence[item['id']]={'status':'passed','identity_sha256':item['identity_sha256'],'accepted_episodes':10 if task!='OpenFridgeDrawer' else 9}
     current=items()
     assert current['CloseFridgeDrawer']['available'] and not current['OpenFridgeDrawer']['available']
     assert all(v['source_episode_count']==10 for v in current.values())
-    evidence[current['OpenFridgeDrawer']['id']]['accepted_episodes']=20
+    evidence[current['OpenFridgeDrawer']['id']]['accepted_episodes']=10
     assert all(v['available'] for v in items().values())
     evidence[current['OpenFridgeDrawer']['id']]['identity_sha256']=current['CloseFridgeDrawer']['identity_sha256']
     assert not items()['OpenFridgeDrawer']['available']

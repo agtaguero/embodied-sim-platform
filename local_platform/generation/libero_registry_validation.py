@@ -1,4 +1,4 @@
-"""Offline, durable 2-then-20 native validation of prepared LIBERO sources.
+"""Offline, durable 2-then-10 native validation of prepared LIBERO sources.
 
 This supervisor never changes the HTTP gate. Interrupted work is resumed only
 explicitly, with the existing finite candidate ledger and no live orphan worker.
@@ -14,6 +14,7 @@ import threading
 import time
 
 from .dataset import atomic_json, digest, file_digest, read_json
+from .acceptance import FORMAL_POLICY, MIN_FORMAL_EPISODES, formal_evidence_fields
 from .libero_registry_sources import PROVIDER, definition, source_identity
 from .models import GenerationRequest
 from .source_downloads import exclusive, ordinary_directory
@@ -25,6 +26,7 @@ EVIDENCE_REASON = '该任务／方法／后端尚未完成当前版本的完整�
 
 def validation_identity():
     paths = ['local_platform/generation/libero_registry_validation.py',
+             'local_platform/generation/acceptance.py',
              'scripts/validation/validate_libero_registry.py',
              'scripts/validation/audit_libero_source_replay.py',
              'scripts/validation/validate_source_replay.py',
@@ -71,7 +73,7 @@ def make_plan(source_ids, runtime_root, directory, *, max_attempts=2, max_execut
         if count < 20 or steps > 2000:
             raise ValueError('Registry batch requires at least 20 finite sources with at most 2000 steps')
         requests = {}
-        for phase,target,candidates,seconds,bytes_ in [('small',2,min(8,count),600,128*1024**2),('formal',20,count,2400,512*1024**2)]:
+        for phase,target,candidates,seconds,bytes_ in [('small',2,min(8,count),600,128*1024**2),('formal',MIN_FORMAL_EPISODES,count,2400,512*1024**2)]:
             requests[phase] = GenerationRequest.model_validate(dict(recipe_id=selected['id'],target_episodes=target,
                 max_candidates=candidates,max_steps=steps,max_wall_seconds=seconds,max_bytes=bytes_,seed=42,split='TRAIN')).model_dump()
         rows.append(dict(source_id=source_id,recipe_id=selected['id'],identity_sha256=selected['identity_sha256'],
@@ -88,6 +90,7 @@ def make_plan(source_ids, runtime_root, directory, *, max_attempts=2, max_execut
         raise ValueError('Validation output reservation violates the disk floor')
     plan = dict(schema_version='generation-libero-validation-plan.v1',created_at=datetime.now(timezone.utc).isoformat(),
         runtime_root=str(runtime_root),directory=str(directory),sources=rows,validation_code_sha256=validation_identity(),
+        acceptance_policy=FORMAL_POLICY,
         limits=dict(workers=2,max_attempts=max_attempts,max_execution_seconds=max_execution_seconds,
                     reserved_execution_seconds=execution_seconds,output_reserved_bytes=output_bytes,
                     minimum_free_bytes=minimum_free_bytes,other_reserved_bytes=other_reserved_bytes,pending_source_bytes=pending_source_bytes),
@@ -204,6 +207,9 @@ def run_phase(row, phase, root, *, resume_interrupted, max_attempts, stop):
             audit_path = directory/('audit-'+job['id']+'.json')
             atomic_json(audit_path,audit_report)
             report.update(status='passed',audit=str(audit_path),audit_sha256=file_digest(audit_path),dataset_directory=str(dataset))
+            report['validation_scope'] = 'formal' if phase == 'formal' else 'diagnostic'
+            if phase == 'formal':
+                report.update(formal_evidence_fields(report['accepted_episodes']))
         else:
             report['error'] = job.get('error') or 'Validation did not meet its complete native target: '+job['status']
         atomic_json(report_path,report)
@@ -215,7 +221,8 @@ def run_phase(row, phase, root, *, resume_interrupted, max_attempts, stop):
 def apply_plan(plan, *, resume_interrupted=False):
     if (plan.get('schema_version') != 'generation-libero-validation-plan.v1' or
             plan.get('sha256') != digest({k:v for k,v in plan.items() if k!='sha256'}) or
-            plan.get('validation_code_sha256') != validation_identity()):
+            plan.get('validation_code_sha256') != validation_identity() or
+            plan.get('acceptance_policy') != FORMAL_POLICY):
         raise ValueError('Validation plan or supervisor code changed')
     limits = plan['limits']
     if (any(type(n) is not int or n < 0 for n in limits.values()) or limits['workers'] != 2 or
@@ -226,7 +233,7 @@ def apply_plan(plan, *, resume_interrupted=False):
         definition(row['source_id'])
         if set(row['requests']) != {'small','formal'}:
             raise ValueError('Validation must retain both small and formal phases')
-        for phase,target,seconds,bytes_ in [('small',2,600,128*1024**2),('formal',20,2400,512*1024**2)]:
+        for phase,target,seconds,bytes_ in [('small',2,600,128*1024**2),('formal',MIN_FORMAL_EPISODES,2400,512*1024**2)]:
             request = row['requests'][phase]
             if (GenerationRequest.model_validate(request).model_dump() != request or request['recipe_id'] != row['recipe_id'] or
                     request['target_episodes'] != target or request['max_wall_seconds'] != seconds or request['max_bytes'] != bytes_ or
@@ -298,6 +305,7 @@ def apply_plan(plan, *, resume_interrupted=False):
             report = state['sources'].get(row['source_id'],{}).get('formal',{})
             if state['sources'].get(row['source_id'],{}).get('current_status') == 'passed' and report.get('status') == 'passed':
                 evidence['recipes'][row['recipe_id']] = {key:report[key] for key in ('status','identity_sha256','accepted_episodes','generation_id','plan_sha256','dataset_sha256','commands','worker_code_sha256')}
+                evidence['recipes'][row['recipe_id']].update(formal_evidence_fields(report['accepted_episodes']))
                 evidence['recipes'][row['recipe_id']]['report'] = str(root/row['source_id']/'formal'/('validation-'+report['generation_id']+'.json'))
         atomic_json(root/'evidence-for-review.json',evidence)
         return state

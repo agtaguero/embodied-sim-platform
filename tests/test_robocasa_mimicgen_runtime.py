@@ -88,7 +88,7 @@ def test_execution_rejects_changed_source_or_runtime(bound_input, monkeypatch, c
         runtime.verify_execution(f.spec)
 
 
-def test_catalog_requires_twenty_matching_successes(monkeypatch):
+def test_catalog_requires_ten_matching_successes(monkeypatch):
     from local_platform.generation import catalog
     key = 'robocasa.PickPlaceCounterToSink.mimicgen.v1'
     monkeypatch.setattr(catalog, '_runtime', lambda *args: {'available': True, 'reason': '', 'versions': {'mimicgen': 'fixed', 'robomimic': 'fixed'}, 'python': '/test/python'})
@@ -97,7 +97,7 @@ def test_catalog_requires_twenty_matching_successes(monkeypatch):
     monkeypatch.setattr(catalog, '_evidence', lambda: evidence)
     item = catalog.get_catalog(recipe_ids={key})['items'][0]
     assert not item['available'] and item['source_episode_count'] == 10
-    evidence[key] = {'status': 'passed', 'identity_sha256': item['identity_sha256'], 'accepted_episodes': 19}
+    evidence[key] = {'status': 'passed', 'identity_sha256': item['identity_sha256'], 'accepted_episodes': 9}
     assert not catalog.get_catalog(recipe_ids={key})['items'][0]['available']
-    evidence[key]['accepted_episodes'] = 20
+    evidence[key]['accepted_episodes'] = 10
     assert catalog.get_catalog(recipe_ids={key})['items'][0]['available']

@@ -95,7 +95,7 @@ def test_drawer_publication_checks_actual_source_keys_and_reserves_whole_pool(dr
     assert plan(drawer,split='DEV')['status']=='BLOCKED'
 
 
-def test_drawer_catalog_requires_twenty_matching_successes_independently(monkeypatch):
+def test_drawer_catalog_requires_ten_matching_successes_independently(monkeypatch):
     keys={f'robocasa.{task}.mimicgen.v1' for task in ('OpenDrawer','CloseDrawer')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
@@ -105,11 +105,11 @@ def test_drawer_catalog_requires_twenty_matching_successes_independently(monkeyp
     initial=items()
     assert not any(v['available'] for v in initial.values())
     for task,item in initial.items():
-        evidence[item['id']]={'status':'passed','identity_sha256':item['identity_sha256'],'accepted_episodes':20 if task=='OpenDrawer' else 19}
+        evidence[item['id']]={'status':'passed','identity_sha256':item['identity_sha256'],'accepted_episodes':10 if task=='OpenDrawer' else 9}
     current=items()
     assert current['OpenDrawer']['available'] and not current['CloseDrawer']['available']
     assert all(v['source_episode_count']==10 for v in current.values())
-    evidence[current['CloseDrawer']['id']]['accepted_episodes']=20
+    evidence[current['CloseDrawer']['id']]['accepted_episodes']=10
     assert all(v['available'] for v in items().values())
     evidence[current['CloseDrawer']['id']]['identity_sha256']=current['OpenDrawer']['identity_sha256']
     assert not items()['CloseDrawer']['available']

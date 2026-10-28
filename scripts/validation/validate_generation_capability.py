@@ -3,6 +3,8 @@
 
 This CLI never changes HTTP admission and never writes the repository's capability
 gate. Evidence is emitted to a separate file for review and deliberate merging.
+Formal evidence requires at least 10 successful episodes. Smaller explicit
+targets remain diagnostics and cannot emit capability admission evidence.
 """
 from __future__ import annotations
 
@@ -19,6 +21,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
+    formal_evidence_fields, validation_scope)
 
 
 class ValidationManager:
@@ -84,7 +88,8 @@ def main(argv=None):
     parser.add_argument("--recipe-id", required=True)
     parser.add_argument("--data-dir", type=Path, required=True, help="Dedicated validation data directory; never the live platform directory")
     parser.add_argument("--runtime-root", type=Path, default=ROOT)
-    parser.add_argument("--episodes", type=int, default=1)
+    parser.add_argument("--episodes", type=int, default=MIN_FORMAL_EPISODES,
+                        help="Formal target (default 10); smaller explicit targets are diagnostics only")
     parser.add_argument("--max-candidates", type=int, default=10)
     parser.add_argument("--max-wall-seconds", type=int, default=600)
     parser.add_argument("--max-steps", type=int, default=1000)
@@ -95,6 +100,8 @@ def main(argv=None):
     parser.add_argument("--report", type=Path)
     parser.add_argument("--evidence-output", type=Path, help="Optional separate evidence JSON to merge after review")
     args = parser.parse_args(argv)
+    if args.evidence_output and args.episodes < MIN_FORMAL_EPISODES:
+        parser.error("Formal evidence requires at least 10 episodes; omit --evidence-output for a diagnostic")
     data_dir, runtime_root = args.data_dir.resolve(), args.runtime_root.resolve()
     if (data_dir / "platform.sqlite3").exists() or data_dir == runtime_root / ".local-data":
         parser.error("Use a dedicated validation directory, not the live platform data directory")
@@ -109,7 +116,8 @@ def main(argv=None):
     started = datetime.now(timezone.utc).isoformat()
     report = {"schema_version": "generation-capability-validation.v1", "created_at": started,
               "recipe_id": args.recipe_id, "status": "failed", "data_directory": str(data_dir),
-              "runtime_root": str(runtime_root), "gate_modified": False}
+              "runtime_root": str(runtime_root), "gate_modified": False,
+              "validation_scope": validation_scope(args.episodes)}
 
     def internal_catalog():
         current = catalog.get_catalog({}, refresh=True, recipe_ids=[args.recipe_id])
@@ -160,11 +168,14 @@ def main(argv=None):
         if report["accepted_episodes"] != args.episodes:
             raise ValueError("Accepted episode count differs from the requested validation scope")
         report["status"] = "passed"
+        if args.episodes >= MIN_FORMAL_EPISODES:
+            report.update(formal_evidence_fields(report["accepted_episodes"]))
         if args.evidence_output:
             evidence = read_json(args.evidence_output) if args.evidence_output.exists() else {"schema_version": "generation-capability-evidence.v1", "recipes": {}}
             if evidence.get("schema_version") != "generation-capability-evidence.v1":
                 raise ValueError("Evidence output has an incompatible schema")
             evidence["recipes"][args.recipe_id] = {"status": "passed", "identity_sha256": report["identity_sha256"],
+                **formal_evidence_fields(report["accepted_episodes"]),
                 "accepted_episodes": report["accepted_episodes"], "report": str(report_path.resolve()),
                 "generation_id": job_id, "plan_sha256": report["plan_sha256"], "dataset_sha256": report["dataset_sha256"],
                 "commands": report["commands"], "worker_code_sha256": report["worker_code_sha256"]}
