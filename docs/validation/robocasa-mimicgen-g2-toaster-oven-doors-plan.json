@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-toaster-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T14:40:58.536295+00:00",
-  "status": "RESUMED_RETAINED_DATA_ACCEPTANCE_PENDING",
+  "status": "ACCEPTANCE_V2_PASSED_MAIN_DEPLOY_PENDING",
   "proposed_goal": "G2.5",
   "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.4 completes; this scope record does not activate or admit tasks.",
@@ -163,7 +163,7 @@
         "gripper_types_present": false
       },
       "input_gaps": [
-        "Official inputs complete; revised minimum10: existing20 audited; policy/integration pending"
+        "Acceptance-v2 passed; main/API/UI/cleanup closeout pending"
       ],
       "resolved_gripper_binding": {
         "robots": [
@@ -404,7 +404,7 @@
         "gripper_types_present": false
       },
       "input_gaps": [
-        "Official inputs complete; revised minimum10: existing11 require full offline array/HDF5/training acceptance"
+        "Acceptance-v2 passed; main/API/UI/cleanup closeout pending"
       ],
       "resolved_gripper_binding": {
         "robots": [
@@ -795,56 +795,36 @@
     "native_preflight_candidates": 2,
     "formal_candidates": 338,
     "formal_successes": 31,
-    "admission_opened": false,
+    "admission_opened": true,
     "native_preflight_successes": 0,
     "native_preflight_execution_errors": 0,
-    "formal_completed_tasks": [
-      "OpenToasterOvenDoor"
-    ],
     "formal_execution_errors": 0,
     "formal_terminated_tasks": [
       "OpenToasterOvenDoor",
       "CloseToasterOvenDoor"
     ],
-    "formal_failed_tasks": [
-      "CloseToasterOvenDoor"
-    ],
-    "coordinator_terminal": true,
-    "coordinator_exit_code": 1,
-    "terminal_recorded_at": "2026-10-28T17:09:13.783217+00:00",
     "work_resumed_by_user": true,
     "minimum_accepted_episodes": 10,
-    "additional_candidates_used": 0
+    "additional_candidates_used": 0,
+    "acceptance_policy": "generation-formal-10.v1",
+    "acceptance_completed_tasks": [
+      "OpenToasterOvenDoor",
+      "CloseToasterOvenDoor"
+    ],
+    "acceptance_failed_tasks": [],
+    "original_target20_formal_completed_tasks": [
+      "OpenToasterOvenDoor"
+    ],
+    "original_target20_formal_failed_tasks": [
+      "CloseToasterOvenDoor"
+    ],
+    "original_target20_coordinator_terminal": true,
+    "original_target20_coordinator_exit_code": 1,
+    "original_target20_terminal_recorded_at": "2026-10-28T17:09:13.783217+00:00"
   },
   "pending_prerequisites": [
-    "Complete new-policy offline acceptance of retained Close11 without rewriting original PARTIAL target20 evidence",
-    "Update formal admission policy and complete affected code checks; retain unchanged native provider/execution identities",
-    "Joint admission, main integration, deployment/API/UI, exact cleanup and branch closeout"
+    "Main integration, deployment/API/UI, exact cleanup and branch closeout"
   ],
-  "budget_exhaustion": {
-    "status": "resolved_by_user_revision_pending_readback",
-    "current_goal_complete": false,
-    "next_goal_activated": false,
-    "do_not_run": [
-      "old run-batch.py formal",
-      "record-formal-admission.py",
-      "deploy-and-smoke.py",
-      "record-closeout.py"
-    ],
-    "reason": "Current frozen per-task200 candidate limit exhausted. Plain service.retry reuses the exhausted plan and cannot add candidates. Do not alter original plan/report, reset seed/budget, downgrade20, or count11 as full acceptance.",
-    "proposed_addendum_not_approved": {
-      "scope": "CloseToasterOvenDoor only; retain Open proof and Close11; official template/source/control/algorithm unchanged",
-      "additional_candidates_max": 200,
-      "additional_wall_seconds_max": 2400,
-      "cumulative_close_candidates_max": 400,
-      "cumulative_close_wall_seconds_max": 4200.005707892124,
-      "max_bytes_unchanged": 4294967296,
-      "acceptance_target_unchanged": 20,
-      "before_execution": "Review a separately frozen extension/continuation plan and inherited candidate identities; preserve original immutable evidence and cumulative budgets. No guarantee of20 within the extension.",
-      "status": "superseded: candidate extension authorized, wall extension not needed or applied"
-    },
-    "superseded_by": "acceptance_revision: user authorized10 minimum and200 additional candidates; immutable historical exhaustion retained"
-  },
   "acceptance_revision": {
     "authorized_at": "2026-10-28T22:26:35.875920+00:00",
     "user_instruction": "追加预算200次候选，以后所有验收成功标准改为10条即可，重启goal",

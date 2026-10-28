@@ -2652,6 +2652,54 @@
       "report_sha256": "9acfb6c5bc7031be0daecd24158fff475dde26057cccec9eceb8a545e681b283",
       "scope": "CloseOven/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final18/20",
       "status": "passed"
+    },
+    "robocasa.OpenToasterOvenDoor.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 3459,
+      "cumulative_attempted_candidates": 138,
+      "dataset_sha256": "6a32228e37b1ecb864a686bbf7672982396dd7069c8ed082dd5e5b1a722b13cd",
+      "generation_id": "gen-033fa1cb08ab49c4b766",
+      "identity_sha256": "7bdc1f4d3e59435bce47e69593eab6c6914e9598ed3228951953d3896e14bbc0",
+      "plan_sha256": "161f5b100415640bfe994e3e9245e16011296e50f18cee01714f5e05f3a95eb2",
+      "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898",
+      "provider_code_sha256": "a6f603de6f3ad67d0da352f3a95242bb01343c46cbb634ea35588b582e8d761f",
+      "acceptance_policy": "generation-formal-10.v1",
+      "minimum_successful_episodes": 10,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/acceptance-report-v2.json",
+      "report_sha256": "191145d5d4192bed8f35b9d192604c37508de2f75ef23dc54abd74fcf41be830",
+      "original_report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/formal-report.json",
+        "sha256": "2b95361532d4e8d61af1e4aa4bfe7432b39bdf210088c3d1f94cd8d244d2c01e",
+        "status": "passed"
+      },
+      "original_target_reached": true,
+      "original_dataset_status": "READY",
+      "scope": "OpenToasterOvenDoor/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; default PandaGripper; official any-step 20, final19/20; minimum10 offline acceptance, original target20/status unchanged",
+      "status": "passed"
+    },
+    "robocasa.CloseToasterOvenDoor.mimicgen.v1": {
+      "accepted_episodes": 11,
+      "commands": 2224,
+      "cumulative_attempted_candidates": 200,
+      "dataset_sha256": "12e41d7e3589bb92515456991e4565092c431181a230cb065bb47e9681a89e11",
+      "generation_id": "gen-610acb75f68d4806ae29",
+      "identity_sha256": "a45a09bf644cab7eea217be498069eddd6cb4ad0acf59fbc37c204c291397753",
+      "plan_sha256": "8024bc4ca0b95d40875ad8b26046647f72e8c65640037174a82df8b832f9059c",
+      "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898",
+      "provider_code_sha256": "44c34a516a34b16542a9aec7dcf723cb09f2d929147675accf4e8f5a8e297832",
+      "acceptance_policy": "generation-formal-10.v1",
+      "minimum_successful_episodes": 10,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/CloseToasterOvenDoor/acceptance-report-v2.json",
+      "report_sha256": "ba56f0c574c9ddbe0c7d38ead06d422ee22c553deebf4c4a468b5c166f77fb66",
+      "original_report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/CloseToasterOvenDoor/formal-report.json",
+        "sha256": "bd3532e553ec117b8ec0a5bc30d41fd562805f81b6bcd0565012de0e7b3c0d64",
+        "status": "failed"
+      },
+      "original_target_reached": false,
+      "original_dataset_status": "PARTIAL",
+      "scope": "CloseToasterOvenDoor/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; default PandaGripper; official any-step 11, final11/11; minimum10 offline acceptance, original target20/status unchanged",
+      "status": "passed"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
