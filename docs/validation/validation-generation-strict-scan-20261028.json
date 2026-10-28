@@ -3,7 +3,7 @@
   "goal": "G0",
   "date": "2026-10-28",
   "base_commit": "f081ecfdab1edae6f6faadc86d502961f9fb4d2e",
-  "status": "implementation_verified_pending_live_acceptance",
+  "status": "passed",
   "change": "Isolate strict full-catalog reads in an owned bounded process; retain raw fields and fresh checks. Public display remains a separate bounded process. Only overlapping same-context strict callers share a scan; later callers rescan.",
   "scope": [
     "local_platform/generation_display.py",
@@ -63,8 +63,84 @@
       }
     }
   },
-  "main_integration": "pending",
-  "live_verification": "pending",
-  "cleanup": "pending",
+  "main_integration": {
+    "commit": "ec3fad23dc4a6e1bc956cb64b6815949cf12ecb3",
+    "method": "ff-only",
+    "tested_code_sha256_matches_main": true,
+    "pushed": false,
+    "feature_worktree_archived": true,
+    "feature_branch_deleted": true
+  },
+  "live_verification": {
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-display-closeout-20261028-v1/live-deployment-v2/live-verification-result-recovered-v1.json",
+      "sha256": "b05f1b895f3e90c62d77eb55237d954973369c8c673100ef1e2ab0eb5b8b0721"
+    },
+    "actual_exit_code": 0,
+    "actual_chunk": "bf525a",
+    "service_pid": 1243391,
+    "service_start": 140292639,
+    "background_samples": 42,
+    "background_latency_ms": {
+      "min": 32.74299413897097,
+      "median": 33.60846661962569,
+      "max": 93.66439888253808
+    },
+    "health_samples": 43,
+    "health_latency_max_ms": 1.3799830339848995,
+    "strict_request_ms": 125913.59652695246,
+    "catalog_total": 273,
+    "available": 129,
+    "all_prior_id_available_identity_equal": true,
+    "user_records_unchanged": {
+      "generations": 8,
+      "datasets": 8,
+      "runs": 56,
+      "training": 2
+    },
+    "cache_matches_strict_projection": true,
+    "browser": {
+      "during_scan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-display-closeout-20261028-v1/browser-during-concurrent-scan-v2.txt",
+        "sha256": "16b563c2d19536771d92ff4d44eeedfeac88fb1f358f2bf3e4f3af0c981f8339"
+      },
+      "final_state": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-display-closeout-20261028-v1/browser-final-v2.txt",
+        "sha256": "260804fb0e5aeae7b834db358e8df538fed1ed441743be594d99bd39e0ba46b7"
+      },
+      "screenshot": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-display-closeout-20261028-v1/browser-final-v2.png",
+        "sha256": "dfe5317c5442f198e3e010e2a3b2f5996a5f944bbf7aee59eb718350aabc5bb8"
+      },
+      "observed": "8 jobs and 8 datasets accessible during scan; latest checked recipes and plan-check button shown afterward. Final normal page navigation triggered existing TTL refresh using the checked snapshot. No generation was submitted."
+    },
+    "recovery_notes": [
+      "Old service exited normally after the 60s graceful wait; original rollout exit1 retained. Continued only startup/verification after old PID gone and port free.",
+      "Continuation verification reached both completed requests then failed on an omitted cache variable; original exit1 retained. A separate read-only postcondition audit exited0, using durable cache and saved response/status, without repeating catalog requests.",
+      "Prior full process environment was unavailable after exit; inherited host environment plus identical explicit runtime/data/PYTHONPATH roots was used. All273 prior identities and availability remained identical."
+    ],
+    "limits": "Full cold strict inspection still takes about126s in the background; HTTP timing is not browser paint timing."
+  },
+  "cleanup": {
+    "status": "completed",
+    "preserved": "Official source data/assets, model/runtime/package caches, valid formal datasets, fixture and concise failure/acceptance records.",
+    "proofs": [
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-strict-scan-20261028-v1/test-temp-cleanup-independent-readback-v1.json",
+        "sha256": "675ebfaf2027488a616e032d5f0714a34caff61607139be6123f08ac2e8804aa"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-strict-scan-20261028-v1/full-v2-temp-cleanup-independent-readback-v1.json",
+        "sha256": "b253be38796844f23ae691ee923ef6fe3b8c1d71404c8dcb9972a801bf3336db"
+      },
+      {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-strict-scan-20261028-v1/worktree-dependency-independent-readback-v1.json",
+        "sha256": "c984a3adabac9f073d3604f492cda7057fce476e0a85dd4888735c99ab69ca6b"
+      }
+    ],
+    "temporary_regular_final_unlink_allocated_bytes": 153833472,
+    "older_G0_temp_cleanup_regular_final_unlink_allocated_bytes": 89001984,
+    "allocated_numbers_are_not_df_deltas": true
+  },
   "review": "Independent review found a final-context close/invalidation race; added final locked epoch/closed check and two event-controlled regressions. Delta review passed."
 }
