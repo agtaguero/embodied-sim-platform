@@ -40,7 +40,7 @@
 | G2.3 | DONE | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
 | G2.4 | DONE | OpenOven/CloseOven官方MimicGen接入；各20条官方any-step成功，分别报告终态20/18；主线、部署、页面及清理完成 | G2.5 |
 | G2.5 | DONE | 按至少10条政策完成Open20/Close11全部实际成功数据验收及主线、页面、清理；原20目标记录保持，追加候选未使用 | G2.6 |
-| G2.6 | QUEUED | OpenDishwasher/CloseDishwasher同名官方范围已静态核对；每项目标10成功，源数据与实际控制配置待审，G2.5完成后才激活 | 下一RoboCasa冻结批次 |
+| G2.6 | ACTIVE | OpenDishwasher/CloseDishwasher同名官方接入；每项目标10成功，已从 ef126c0 激活，正在核对真实官方源与控制配置 | 下一RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -480,3 +480,14 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   完成分支已删除，checkout保留干净复用，未推送；收尾仅按文件提交无交叉文档。
   下一goal G2.6为OpenDishwasher/CloseDishwasher，每项目标10条，尚未激活；
   整个RoboCasa阶段尚未完成，RoboTwin与ManiSkill按顺序排队。
+
+### G2.6 激活（2026-10-29）
+
+G2.5 完成记录已合入 `ef126c0`，旧 goal 已结束。按用户重启与顺序推进授权，
+新 goal 为 OpenDishwasher/CloseDishwasher；正式成功门槛每项 10 条，
+原有每项 200 候选、2400 秒、4 GiB 上限不变。G2.5 追加的 200 次候选未使用，
+不自动转作本批额外预算。先核对真实官方源，再完成独立同名注册和必要验证；
+来源、控制和成功语义严格采用冻结官方版本。
+
+工作分支 `codex/robocasa-mimicgen-g2-dishwasher-doors` 基于 `ef126c0`；
+本批记录目录 `.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029`。

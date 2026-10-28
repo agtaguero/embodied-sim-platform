@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "created_at": "2026-10-28T16:04:16.875468+00:00",
-  "status": "proposed_static_scope_only",
+  "status": "active_input_preparation",
   "proposed_goal": "G2.6",
-  "goal_activated": false,
-  "activation_boundary": "Only root may activate after current G2.5 acceptance. This file does not activate a goal or register a task.",
+  "goal_activated": true,
+  "activation_boundary": "G2.5 completed main, deployment, UI and cleanup at ef126c0; new G2.6 goal created active on explicit user authorization.",
   "scope": [
     "OpenDishwasher",
     "CloseDishwasher"
@@ -683,6 +683,10 @@
       "Training reader over all retained accepted episodes"
     ],
     "budget_change": "Only the future formal success targets changed:10 each/20 total; existing candidate, time, disk and preparation limits are unchanged.",
-    "activation": "Remain inactive until G2.5 completes main/deployment/UI/cleanup; this policy amendment does not activate or admit tasks."
-  }
+    "activation": "Active; minimum10 applies to both tasks. No native candidates executed at activation."
+  },
+  "activated_at": "2026-10-28T23:00:54.485135+00:00",
+  "base_commit": "ef126c0f724658de724c716bb96af8d12eaf9698",
+  "branch": "codex/robocasa-mimicgen-g2-dishwasher-doors",
+  "validation_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029"
 }
