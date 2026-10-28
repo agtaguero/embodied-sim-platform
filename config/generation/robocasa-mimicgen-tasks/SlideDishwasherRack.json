@@ -1,0 +1,249 @@
+{
+  "official_task_name": "SlideDishwasherRack",
+  "runtime": {
+    "provider_id": "robocasa_mimicgen_slide_dishwasher_rack",
+    "recipe_id": "robocasa.SlideDishwasherRack.mimicgen.v1",
+    "sources": {
+      "robocasa": {
+        "directory": "robocasa-source",
+        "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+      },
+      "robosuite": {
+        "directory": "robocasa-robosuite-source",
+        "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+      },
+      "mimicgen": {
+        "directory": "robocasa-mimicgen-source",
+        "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+      },
+      "robomimic": {
+        "directory": "robocasa-robomimic-source",
+        "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+      }
+    },
+    "pretrain_compat": {
+      "source": "robocasa/utils/env_utils.py",
+      "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+      "kwargs": {
+        "obj_instance_split": "pretrain",
+        "layout_ids": -2,
+        "style_ids": -2
+      }
+    },
+    "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
+    "selected_source_episodes": [
+      {
+        "source_key": "episode_000000",
+        "adapted_hdf5_key": "demo_0",
+        "steps": 191,
+        "state_width": 201,
+        "episode_metadata_sha256": "7e98bf260539050620d6391420b0b8c273a345183beeb85bfac2ba6405483201"
+      },
+      {
+        "source_key": "episode_000001",
+        "adapted_hdf5_key": "demo_1",
+        "steps": 204,
+        "state_width": 175,
+        "episode_metadata_sha256": "08539a2f120d433e444fb26c477612294829bbae7b62dddf618e4885f9352ad0"
+      },
+      {
+        "source_key": "episode_000002",
+        "adapted_hdf5_key": "demo_2",
+        "steps": 243,
+        "state_width": 193,
+        "episode_metadata_sha256": "68344800667ba9a2e9a36381d93a2db853f942a72161bbfc1261daa0e1a687b6"
+      },
+      {
+        "source_key": "episode_000003",
+        "adapted_hdf5_key": "demo_3",
+        "steps": 222,
+        "state_width": 165,
+        "episode_metadata_sha256": "faa53f2a54e27de96f82cf4b0ef886cad7dbfcd8ca6b3ddb34ff95cc77ac42ac"
+      },
+      {
+        "source_key": "episode_000004",
+        "adapted_hdf5_key": "demo_4",
+        "steps": 196,
+        "state_width": 119,
+        "episode_metadata_sha256": "96d452cfab082bca834b79e229bcfd86742dc96b6d831d69f2b05c1b94c30819"
+      },
+      {
+        "source_key": "episode_000005",
+        "adapted_hdf5_key": "demo_5",
+        "steps": 155,
+        "state_width": 171,
+        "episode_metadata_sha256": "fe1786253432b37b25052e807245d06e952ba91f466a0ed68a37e32a7fa8f1e8"
+      },
+      {
+        "source_key": "episode_000006",
+        "adapted_hdf5_key": "demo_6",
+        "steps": 152,
+        "state_width": 191,
+        "episode_metadata_sha256": "31075246c751cba9b0c3dadb0295220b6319bacea1f72d9a6acf545a999d60bc"
+      },
+      {
+        "source_key": "episode_000007",
+        "adapted_hdf5_key": "demo_7",
+        "steps": 209,
+        "state_width": 183,
+        "episode_metadata_sha256": "c7d23756894adf62dcd5a19e60fde96fd3d7f8b37ec2c9789f558b64be6b8dd0"
+      },
+      {
+        "source_key": "episode_000008",
+        "adapted_hdf5_key": "demo_8",
+        "steps": 213,
+        "state_width": 177,
+        "episode_metadata_sha256": "7199adb9db85afce06a138c9b1ac6c021ccd3686fab8390d1826edc41e7280ac"
+      },
+      {
+        "source_key": "episode_000009",
+        "adapted_hdf5_key": "demo_9",
+        "steps": 206,
+        "state_width": 217,
+        "episode_metadata_sha256": "fbdfdbc6ec6c85f72c3f91bf7c39b2e81fcbb6cbd13bb2ce881d0326221ac530"
+      }
+    ],
+    "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/SlideDishwasherRack.json",
+    "template_sha256": "ca2e386c584bbbc3d1d84257d48b5ea4b708737bd8df74313969790ecc9907b4",
+    "official_config_class": "KitchenSlideDiswasherRack_Config",
+    "official_subtasks": [
+      {
+        "stage": "stage_1",
+        "effective": {
+          "subtask_term_offset_range": [
+            10,
+            20
+          ],
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "action_noise": 0.05,
+          "num_interpolation_steps": 5,
+          "num_fixed_steps": 0,
+          "apply_noise_during_interpolation": false,
+          "pad_zero": null,
+          "object_ref": "rack",
+          "subtask_term_signal": "stage_contact_rack"
+        }
+      },
+      {
+        "stage": "stage_2",
+        "effective": {
+          "subtask_term_offset_range": [
+            0,
+            0
+          ],
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "action_noise": 0.05,
+          "num_interpolation_steps": 5,
+          "num_fixed_steps": 0,
+          "apply_noise_during_interpolation": false,
+          "pad_zero": null,
+          "object_ref": "rack",
+          "subtask_term_signal": null
+        }
+      }
+    ],
+    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/SlideDishwasherRack/input/provenance.json",
+    "input_provenance_sha256": "06430f6dfc2f3eb9d8e5ed8195583668f17b7c01c17c463ca2dc3c79c01e11e5",
+    "input_sha256": "774130af0d0060c98ba5418e865b14155eb01542394b2a8e69c3af35bb77c797",
+    "resolved_gripper_binding": {
+      "selection": "official_environment_default",
+      "robots": [
+        {
+          "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+          "default_gripper": {
+            "right": "PandaGripper"
+          },
+          "requested_gripper": {
+            "right": "default"
+          },
+          "grippers": {
+            "right": {
+              "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+              "dof": 1
+            }
+          }
+        }
+      ]
+    },
+    "prepared": {
+      "path": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/SlideDishwasherRack/prepared.hdf5",
+      "sha256": "83bd6474fe0333a2a31a04d75032b8550221f59f9228ff40093872235effda2b",
+      "interface_name": "MG_SlideDishwasherRack",
+      "interface_type": "robosuite",
+      "source_input_sha256": "774130af0d0060c98ba5418e865b14155eb01542394b2a8e69c3af35bb77c797",
+      "demo_keys": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ]
+    }
+  },
+  "schema_version": "robocasa-mimicgen-task.v1",
+  "source": {
+    "archive": "tar",
+    "benchmark_id": "robocasa",
+    "bootstrap_assets_sha256": "543e08a6d3eba870dc7e7209819725a43b5cb5c901e6c40bfb90564b39404db2",
+    "bootstrap_manifest": "assets/SlideDishwasherRack.json",
+    "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+    "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+    "dataset_meta_sha256": "af86e6700be519d43e57a9a68213c070f5f824634e9eb7d4e3b5965c92b6c2b6",
+    "episode_count": 100,
+    "frozen_selected_episode_keys": [
+      "episode_000000",
+      "episode_000001",
+      "episode_000002",
+      "episode_000003",
+      "episode_000004",
+      "episode_000005",
+      "episode_000006",
+      "episode_000007",
+      "episode_000008",
+      "episode_000009"
+    ],
+    "gripper_types_status": "absent in original source; preserve official default",
+    "id": "robocasa-slide-dishwasher-rack-pretrain-20250820-mimicgen-v1",
+    "info_sha256": "bdf76a2f2f0d95095e3ccfeb772d775ff3daf0cf166240be79f7e8a046ddecfa",
+    "method": "SOURCE_REPLAY",
+    "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+    "native_action_permutation": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "robot_id": "PandaOmron",
+    "sha256": "74fef3bb299b0ecb0f07e6b39bee3669f60375ce803abe709f0efdff434a4b8a",
+    "size_bytes": 93491200,
+    "source_collection_versions": {
+      "mujoco_version": "3.3.1",
+      "robocasa_version": "0.5.1",
+      "robosuite_version": "1.5.2"
+    },
+    "source_index_sha256": "b3322b426f38a6020e26169b832d4ab34a16d334af6fa121afc6ae7ebba7bd52",
+    "task_id": "SlideDishwasherRack",
+    "url": "https://utexas.box.com/shared/static/chykvqtpqe7nk63tfvq93y7fq1d36f0x.tar"
+  },
+  "task_id": "SlideDishwasherRack"
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-batch-freeze.v1",
   "goal_id": "G2.2",
-  "status": "IN_PROGRESS_INPUT_VALIDATION_PENDING",
+  "status": "IN_PROGRESS_FORMAL_ACCEPTANCE_PENDING",
   "sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
@@ -70,9 +70,9 @@
         "episode_count": 111,
         "frames": 14946,
         "selected_input_pool_frozen": true,
-        "prepared_source_available": false,
+        "prepared_source_available": true,
         "native_admission": false,
-        "selected_payload_semantics_validated": false
+        "selected_payload_semantics_validated": true
       },
       "observed_metadata_identity": {
         "task_id": "CloseFridgeDrawer",
@@ -466,7 +466,7 @@
           "object_cfgs_count": 2
         }
       ],
-      "input_readiness": "payload/index/preparation/native checks pending; selected keys and containing archive bytes frozen"
+      "input_readiness": "Complete installed payload/index and first10 input/official prepare passed; native preflight path passed; formal20 pending"
     },
     {
       "task_id": "OpenFridgeDrawer",
@@ -489,9 +489,9 @@
         "episode_count": 107,
         "frames": 18517,
         "selected_input_pool_frozen": true,
-        "prepared_source_available": false,
+        "prepared_source_available": true,
         "native_admission": false,
-        "selected_payload_semantics_validated": false
+        "selected_payload_semantics_validated": true
       },
       "observed_metadata_identity": {
         "task_id": "OpenFridgeDrawer",
@@ -885,7 +885,7 @@
           "object_cfgs_count": 2
         }
       ],
-      "input_readiness": "payload/index/preparation/native checks pending; selected keys and containing archive bytes frozen"
+      "input_readiness": "Complete installed payload/index and first10 input/official prepare passed; native preflight path passed; formal20 pending"
     },
     {
       "task_id": "SlideDishwasherRack",
@@ -908,9 +908,9 @@
         "episode_count": 100,
         "frames": 19052,
         "selected_input_pool_frozen": true,
-        "prepared_source_available": false,
+        "prepared_source_available": true,
         "native_admission": false,
-        "selected_payload_semantics_validated": false
+        "selected_payload_semantics_validated": true
       },
       "observed_metadata_identity": {
         "task_id": "SlideDishwasherRack",
@@ -1304,7 +1304,7 @@
           "object_cfgs_count": 0
         }
       ],
-      "input_readiness": "payload/index/preparation/native checks pending; selected keys and containing archive bytes frozen"
+      "input_readiness": "Complete installed payload/index and first10 input/official prepare passed; native preflight path passed; formal20 pending"
     }
   ],
   "per_task_budgets": {
@@ -1343,7 +1343,6 @@
     "sha256": "b53399006374c179671cfcf2ed5cb638722ca95bc6e2d346335286997316be48",
     "inspection": "archive members and declared metadata only; no selected action/state/model payload validation or native simulation yet"
   },
-  "new_native_runs": 0,
   "delivery_requirements": {
     "canonical_plan": "docs/data-generation-benchmark-plan.md",
     "new_execution": "New worker identity and fresh plans; never relabel old evidence for changed code",
@@ -1372,5 +1371,16 @@
     "tool_goal": "active",
     "pending_first_step": "selected action/state/XML payload validation, independent source index and actual official default gripper resolution before prepare/formal",
     "prior_native_runs_repeated": 0
+  },
+  "native_runs_at_scope_freeze": 0,
+  "execution_progress": {
+    "source_payload_index_validated": true,
+    "selected_inputs_and_official_prepare_passed": true,
+    "native_preflight_candidates": 3,
+    "native_preflight_successes": 0,
+    "native_preflight_execution_errors": 0,
+    "formal_candidates": 0,
+    "admission_opened": false,
+    "evidence": "docs/validation/validation-robocasa-mimicgen-g2-fridge-rack.json"
   }
 }

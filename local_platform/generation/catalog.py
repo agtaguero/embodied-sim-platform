@@ -23,6 +23,12 @@ EVIDENCE_PATH = ROOT / "docs/validation/validation-generation-capabilities.json"
 SOLVERS = ("PickCube-v1", "PushCube-v1", "StackCube-v1", "PegInsertionSide-v1",
            "PlugCharger-v1", "PlaceSphere-v1", "PullCubeTool-v1", "LiftPegUpright-v1",
            "PullCube-v1", "DrawTriangle-v1", "DrawSVG-v1", "StackPyramid-v1")
+MIMICGEN_TASK_BINDINGS = (
+    ("CloseFridgeDrawer", "robocasa_mimicgen_close_fridge_drawer", "robocasa-close-fridge-drawer-pretrain-20250821-mimicgen-v1"),
+    ("OpenFridgeDrawer", "robocasa_mimicgen_open_fridge_drawer", "robocasa-open-fridge-drawer-pretrain-20250821-mimicgen-v1"),
+    ("SlideDishwasherRack", "robocasa_mimicgen_slide_dishwasher_rack", "robocasa-slide-dishwasher-rack-pretrain-20250820-mimicgen-v1"),
+)
+MIMICGEN_TASK_PROVIDERS = frozenset(binding[1] for binding in MIMICGEN_TASK_BINDINGS)
 
 
 def canonical_hash(value):
@@ -279,12 +285,15 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 execution[FIELD] = asset_identity(execution["source_path"])
             except (ValueError, OSError, KeyError, TypeError) as exc:
                 source_reason = "adjust_bottle 语义资产不可用：" + str(exc)
-        official_mimicgen = recipe.get("provider") in {"robocasa_mimicgen", "robocasa_mimicgen_drawers"}
+        official_mimicgen = recipe.get("provider") in ({"robocasa_mimicgen", "robocasa_mimicgen_drawers"} | MIMICGEN_TASK_PROVIDERS)
         if official_mimicgen and runtime[runtime_key]["available"]:
             try:
                 if not all(execution.get("versions", {}).get(name) for name in ("mimicgen", "robomimic")):
                     raise ValueError("缺少官方 MimicGen/robomimic 依赖身份")
-                if recipe["provider"] == "robocasa_mimicgen_drawers":
+                if recipe["provider"] in MIMICGEN_TASK_PROVIDERS:
+                    from .robocasa_mimicgen_tasks_runtime import execution_binding
+                    execution.update(execution_binding(runtime_root(), recipe["task_id"]))
+                elif recipe["provider"] == "robocasa_mimicgen_drawers":
                     from .robocasa_mimicgen_drawers_runtime import execution_binding
                     execution.update(execution_binding(runtime_root(), recipe["task_id"]))
                 else:
@@ -446,6 +455,14 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         add({"id": f"robocasa.{task_id}.mimicgen.v1", "name": f"{task_id} · 官方 MimicGen",
              "benchmark_id": "robocasa", "task_id": task_id, "backend_id": "mujoco",
              "method": "DEMO_AUGMENT", "source_kind": "official", "provider": "robocasa_mimicgen_drawers", "release": "1.0.0",
+             "robot_id": "PandaOmron", "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+             "sampling_preset": "official_pretrain_mimicgen", "official_source_id": source_id,
+             "description": "固定官方源池与同名 MimicGen 模板；保持官方控制、子任务和成功判据，分别验收后开放。"}, "robocasa_mimicgen")
+
+    for task_id, provider, source_id in MIMICGEN_TASK_BINDINGS:
+        add({"id": f"robocasa.{task_id}.mimicgen.v1", "name": f"{task_id} · 官方 MimicGen",
+             "benchmark_id": "robocasa", "task_id": task_id, "backend_id": "mujoco",
+             "method": "DEMO_AUGMENT", "source_kind": "official", "provider": provider, "release": "1.0.0",
              "robot_id": "PandaOmron", "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
              "sampling_preset": "official_pretrain_mimicgen", "official_source_id": source_id,
              "description": "固定官方源池与同名 MimicGen 模板；保持官方控制、子任务和成功判据，分别验收后开放。"}, "robocasa_mimicgen")

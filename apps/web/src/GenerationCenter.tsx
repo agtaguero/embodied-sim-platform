@@ -134,7 +134,10 @@ function GenerationForm({recipes, datasets, checking, catalogError, historical, 
   const [busy, setBusy] = useState(false)
   const choices = useMemo(() => recipes.filter(recipe => recipe.benchmark_id === benchmark && recipe.method === method), [recipes, benchmark, method])
   const recipe = choices.find(item => item.id === recipeId)
-  const officialMimicGen = method === 'DEMO_AUGMENT' && ['robocasa.PickPlaceCounterToSink.mimicgen.v1', 'robocasa.OpenDrawer.mimicgen.v1', 'robocasa.CloseDrawer.mimicgen.v1'].includes(recipe?.id || '') && recipe?.source_kind === 'official'
+  const officialMimicGen = method === 'DEMO_AUGMENT' && [
+    'PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer',
+    'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack',
+  ].some(task => recipe?.id === `robocasa.${task}.mimicgen.v1`) && recipe?.source_kind === 'official'
   const requiresSource = (method === 'DEMO_AUGMENT' && !officialMimicGen) || (method === 'SOURCE_REPLAY' && recipe?.source_kind === 'dataset')
   const sourceCount = recipe?.source_kind === 'dataset' ? datasets.find(item => item.id === source)?.accepted_episodes || 0 : recipe?.source_episode_count || 0
   useEffect(() => {setRecipeId(previous => choices.some(item => item.id === previous) ? previous : choices.find(item => item.available)?.id || choices[0]?.id || '')}, [choices])

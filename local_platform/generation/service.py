@@ -41,6 +41,10 @@ def _official_mimicgen_lineage(recipe):
     if recipe.get("provider") == "robocasa_mimicgen_drawers":
         from . import robocasa_mimicgen_drawers_lineage
         return robocasa_mimicgen_drawers_lineage
+    from .catalog import MIMICGEN_TASK_PROVIDERS
+    if recipe.get("provider") in MIMICGEN_TASK_PROVIDERS:
+        from . import robocasa_mimicgen_tasks_lineage
+        return robocasa_mimicgen_tasks_lineage
     return None
 
 

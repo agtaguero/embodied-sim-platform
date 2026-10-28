@@ -1,0 +1,249 @@
+{
+  "official_task_name": "CloseFridgeDrawer",
+  "runtime": {
+    "provider_id": "robocasa_mimicgen_close_fridge_drawer",
+    "recipe_id": "robocasa.CloseFridgeDrawer.mimicgen.v1",
+    "sources": {
+      "robocasa": {
+        "directory": "robocasa-source",
+        "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+      },
+      "robosuite": {
+        "directory": "robocasa-robosuite-source",
+        "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+      },
+      "mimicgen": {
+        "directory": "robocasa-mimicgen-source",
+        "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+      },
+      "robomimic": {
+        "directory": "robocasa-robomimic-source",
+        "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+      }
+    },
+    "pretrain_compat": {
+      "source": "robocasa/utils/env_utils.py",
+      "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+      "kwargs": {
+        "obj_instance_split": "pretrain",
+        "layout_ids": -2,
+        "style_ids": -2
+      }
+    },
+    "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
+    "selected_source_episodes": [
+      {
+        "source_key": "episode_000000",
+        "adapted_hdf5_key": "demo_0",
+        "steps": 117,
+        "state_width": 193,
+        "episode_metadata_sha256": "1fdc651c6d3d7d8950d2acbd3ed654445ed607fadac9704753f800a4d0b273e6"
+      },
+      {
+        "source_key": "episode_000001",
+        "adapted_hdf5_key": "demo_1",
+        "steps": 150,
+        "state_width": 215,
+        "episode_metadata_sha256": "58e4935be5ea9683e711e3b30d9396d51dcf68a41a2af7036691449ff1895be3"
+      },
+      {
+        "source_key": "episode_000002",
+        "adapted_hdf5_key": "demo_2",
+        "steps": 131,
+        "state_width": 197,
+        "episode_metadata_sha256": "2cb5d36aa7d9c40d67e254b23e48609f0e63b034ca1ce1ec747ee4866b5521e7"
+      },
+      {
+        "source_key": "episode_000003",
+        "adapted_hdf5_key": "demo_3",
+        "steps": 140,
+        "state_width": 175,
+        "episode_metadata_sha256": "e522e54dd2af23689b13bcf0992cf5684057415bfaeca9e916f3e3ad3ea80bcd"
+      },
+      {
+        "source_key": "episode_000004",
+        "adapted_hdf5_key": "demo_4",
+        "steps": 139,
+        "state_width": 233,
+        "episode_metadata_sha256": "8455b0223e95692ae90cb0d65709cce297e1429152244857b0651b66a07e5dc3"
+      },
+      {
+        "source_key": "episode_000005",
+        "adapted_hdf5_key": "demo_5",
+        "steps": 144,
+        "state_width": 237,
+        "episode_metadata_sha256": "b3bfdfc6890cb6cf93859f3ba2b559123bb9cbdc052aa64c060dc35485bf069b"
+      },
+      {
+        "source_key": "episode_000006",
+        "adapted_hdf5_key": "demo_6",
+        "steps": 114,
+        "state_width": 245,
+        "episode_metadata_sha256": "ffc7e1d7cc9bd81c3d3358a92b196faf3498da7f05e73e6e82538a4408830855"
+      },
+      {
+        "source_key": "episode_000007",
+        "adapted_hdf5_key": "demo_7",
+        "steps": 115,
+        "state_width": 203,
+        "episode_metadata_sha256": "42de2080c50b786bdaf177d5e275fd76a195296067a06e860d6a0b72350a1fa2"
+      },
+      {
+        "source_key": "episode_000008",
+        "adapted_hdf5_key": "demo_8",
+        "steps": 94,
+        "state_width": 211,
+        "episode_metadata_sha256": "15cff111bd39daa626b5a436249ebf78f7ffaff08d495335ffdb88a1c798d657"
+      },
+      {
+        "source_key": "episode_000009",
+        "adapted_hdf5_key": "demo_9",
+        "steps": 119,
+        "state_width": 221,
+        "episode_metadata_sha256": "5b23c774d3613f137968c7226aeb425c40e5c5c5a19ab62a02be5296bcc6ba2c"
+      }
+    ],
+    "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/CloseFridgeDrawer.json",
+    "template_sha256": "5fe9ddfe8b4df3b1b3b299e2313bc46a49707488ffb07d1f15a3083641b768e4",
+    "official_config_class": "KitchenCloseFridgeDrawer_Config",
+    "official_subtasks": [
+      {
+        "stage": "stage_1",
+        "effective": {
+          "subtask_term_offset_range": [
+            10,
+            20
+          ],
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "action_noise": 0.05,
+          "num_interpolation_steps": 5,
+          "num_fixed_steps": 0,
+          "apply_noise_during_interpolation": false,
+          "pad_zero": null,
+          "object_ref": "drawer",
+          "subtask_term_signal": "stage_contact_drawer"
+        }
+      },
+      {
+        "stage": "stage_2",
+        "effective": {
+          "subtask_term_offset_range": [
+            0,
+            0
+          ],
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "action_noise": 0.05,
+          "num_interpolation_steps": 5,
+          "num_fixed_steps": 0,
+          "apply_noise_during_interpolation": false,
+          "pad_zero": null,
+          "object_ref": "drawer",
+          "subtask_term_signal": null
+        }
+      }
+    ],
+    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/CloseFridgeDrawer/input/provenance.json",
+    "input_provenance_sha256": "7bdaeb47d8da5a8281a2334698d1154a02e05511d4129165ca8aef3907ae53d8",
+    "input_sha256": "988307d3ecf2190dd25e1be7298a32cc779dd8a8249269d9a35230e7c52f54ca",
+    "resolved_gripper_binding": {
+      "selection": "official_environment_default",
+      "robots": [
+        {
+          "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+          "default_gripper": {
+            "right": "PandaGripper"
+          },
+          "requested_gripper": {
+            "right": "default"
+          },
+          "grippers": {
+            "right": {
+              "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+              "dof": 1
+            }
+          }
+        }
+      ]
+    },
+    "prepared": {
+      "path": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/CloseFridgeDrawer/prepared.hdf5",
+      "sha256": "e5b70bbb97b4fc015ebbb5d61fc39f4e5788a41ccad0514c7f88b6d0edebb197",
+      "interface_name": "MG_CloseFridgeDrawer",
+      "interface_type": "robosuite",
+      "source_input_sha256": "988307d3ecf2190dd25e1be7298a32cc779dd8a8249269d9a35230e7c52f54ca",
+      "demo_keys": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ]
+    }
+  },
+  "schema_version": "robocasa-mimicgen-task.v1",
+  "source": {
+    "archive": "tar",
+    "benchmark_id": "robocasa",
+    "bootstrap_assets_sha256": "8d99da60a5adb8b80f87f40b66cab7c814718a029e246c3d0c58a426f218f2fe",
+    "bootstrap_manifest": "assets/CloseFridgeDrawer.json",
+    "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+    "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+    "dataset_meta_sha256": "1a6cba4e28715222d864222efb16ab4c5a6142a966ecbf56250e8b2fee2044fc",
+    "episode_count": 111,
+    "frozen_selected_episode_keys": [
+      "episode_000000",
+      "episode_000001",
+      "episode_000002",
+      "episode_000003",
+      "episode_000004",
+      "episode_000005",
+      "episode_000006",
+      "episode_000007",
+      "episode_000008",
+      "episode_000009"
+    ],
+    "gripper_types_status": "absent in original source; preserve official default",
+    "id": "robocasa-close-fridge-drawer-pretrain-20250821-mimicgen-v1",
+    "info_sha256": "843a237ff35eb415a1ec49bfabf59760783e2100606afe239f4534a1bd6f3a14",
+    "method": "SOURCE_REPLAY",
+    "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+    "native_action_permutation": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "robot_id": "PandaOmron",
+    "sha256": "4ce31e99b52f7e60dd6d95d3f245787d862f470e91e3eab90aeebe74b3b29f65",
+    "size_bytes": 62771200,
+    "source_collection_versions": {
+      "mujoco_version": "3.3.1",
+      "robocasa_version": "0.5.1",
+      "robosuite_version": "1.5.2"
+    },
+    "source_index_sha256": "f98be528ce793e330e66a2548bb464b577cbc67ef30557d077bb596272f18918",
+    "task_id": "CloseFridgeDrawer",
+    "url": "https://utexas.box.com/shared/static/qrz4lv549vz3eln4u1xx99i5kxfksmjo.tar"
+  },
+  "task_id": "CloseFridgeDrawer"
+}

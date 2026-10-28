@@ -1,0 +1,444 @@
+{
+  "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
+  "goal": "G2.2",
+  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
+  "date": "2026-10-28",
+  "base_commit": "126e4ad",
+  "scope": [
+    "CloseFridgeDrawer",
+    "OpenFridgeDrawer",
+    "SlideDishwasherRack"
+  ],
+  "official_boundary": "docs/robocasa-mimicgen-support-matrix.md",
+  "frozen_plan": "docs/validation/robocasa-mimicgen-g2-fridge-rack-plan.json",
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028",
+  "implementation": {
+    "shared_provider": "robocasa_mimicgen_tasks",
+    "task_scoped_registrations": true,
+    "old_provider_closures_byte_identical": true,
+    "new_worker_identity_required": true,
+    "old_native_campaigns_repeated": 0,
+    "worker_code_sha256": "a5f02bfa4a145779b91027800be13343ff284db230eda2516ba7137428cd94be"
+  },
+  "tests": {
+    "source_cases_passed": 73,
+    "provider_runtime_lineage_initial_passed": 112,
+    "lazy_robot_fix_affected_cases_passed": 82,
+    "service_integration_passed": 31,
+    "counts_overlap_do_not_sum": true,
+    "full_platform": {
+      "passed": 2150,
+      "skipped": 0,
+      "warnings": 2,
+      "seconds": 102.35,
+      "execution_environment": "host"
+    },
+    "frontend_cases_passed": 40,
+    "frontend_build_passed": true
+  },
+  "tasks": {
+    "CloseFridgeDrawer": {
+      "source_id": "robocasa-close-fridge-drawer-pretrain-20250821-mimicgen-v1",
+      "installed_source_episodes": 111,
+      "selected_source_episodes": 10,
+      "selected_steps": 1263,
+      "input_sha256": "988307d3ecf2190dd25e1be7298a32cc779dd8a8249269d9a35230e7c52f54ca",
+      "input_provenance_sha256": "7bdaeb47d8da5a8281a2334698d1154a02e05511d4129165ca8aef3907ae53d8",
+      "prepared_sha256": "e5b70bbb97b4fc015ebbb5d61fc39f4e5788a41ccad0514c7f88b6d0edebb197",
+      "prepare": {
+        "status": "passed",
+        "raw_payload_unchanged": true,
+        "cumulative_native_seconds": 97.76463320292532
+      },
+      "resolved_gripper_binding": {
+        "selection": "official_environment_default",
+        "robots": [
+          {
+            "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+            "default_gripper": {
+              "right": "PandaGripper"
+            },
+            "requested_gripper": {
+              "right": "default"
+            },
+            "grippers": {
+              "right": {
+                "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                "dof": 1
+              }
+            }
+          }
+        ]
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "generation_id": "gen-fad6799dc0e24f03ba20",
+        "identity_sha256": "a9c7a589c2cf3cc0113bb38e238126a875a2b88b4314c06dab3458cf694a5167",
+        "worker_code_sha256": "a5f02bfa4a145779b91027800be13343ff284db230eda2516ba7137428cd94be",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 46.13313821516931,
+        "candidates": [
+          {
+            "status": "rejected",
+            "reason": "native_task_failure",
+            "steps": 154,
+            "complete_episode": true,
+            "valid_source_demo_keys": [
+              "demo_0",
+              "demo_1",
+              "demo_2",
+              "demo_3",
+              "demo_5",
+              "demo_6",
+              "demo_7",
+              "demo_8",
+              "demo_9"
+            ],
+            "excluded_source_demo_keys": [
+              "demo_4"
+            ],
+            "resolved_gripper_binding": {
+              "robots": [
+                {
+                  "default_gripper": {
+                    "right": "PandaGripper"
+                  },
+                  "grippers": {
+                    "right": {
+                      "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                      "dof": 1
+                    }
+                  },
+                  "requested_gripper": {
+                    "right": "default"
+                  },
+                  "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+                }
+              ],
+              "selection": "official_environment_default"
+            }
+          }
+        ]
+      },
+      "formal": "not_run",
+      "admission_opened": false
+    },
+    "OpenFridgeDrawer": {
+      "source_id": "robocasa-open-fridge-drawer-pretrain-20250821-mimicgen-v1",
+      "installed_source_episodes": 107,
+      "selected_source_episodes": 10,
+      "selected_steps": 1565,
+      "input_sha256": "205fa7026e122e9ac328567573cd9b7d58c195a29ad4ed194be366c9cef05511",
+      "input_provenance_sha256": "a4c8c0af6ba83b4ea80b07963c3d3cb3e6b18ad91f3b5fbbdf69144898e4adac",
+      "prepared_sha256": "dce7e065753a84a734e71529c385b014ae49b87331855190fd7ce9f5f0b2b85f",
+      "prepare": {
+        "status": "passed",
+        "raw_payload_unchanged": true,
+        "cumulative_native_seconds": 88.17081523290835
+      },
+      "resolved_gripper_binding": {
+        "selection": "official_environment_default",
+        "robots": [
+          {
+            "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+            "default_gripper": {
+              "right": "PandaGripper"
+            },
+            "requested_gripper": {
+              "right": "default"
+            },
+            "grippers": {
+              "right": {
+                "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                "dof": 1
+              }
+            }
+          }
+        ]
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "generation_id": "gen-54d0a03c67b5475f9561",
+        "identity_sha256": "4fbf9b5c5c698809bb4e7939aeee6e19f804ae43aa7918a00f245730267ea2af",
+        "worker_code_sha256": "a5f02bfa4a145779b91027800be13343ff284db230eda2516ba7137428cd94be",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 45.130990744102746,
+        "candidates": [
+          {
+            "status": "rejected",
+            "reason": "native_task_failure",
+            "steps": 127,
+            "complete_episode": true,
+            "valid_source_demo_keys": [
+              "demo_0",
+              "demo_1",
+              "demo_2",
+              "demo_3",
+              "demo_4",
+              "demo_5",
+              "demo_6",
+              "demo_7",
+              "demo_8",
+              "demo_9"
+            ],
+            "excluded_source_demo_keys": [],
+            "resolved_gripper_binding": {
+              "robots": [
+                {
+                  "default_gripper": {
+                    "right": "PandaGripper"
+                  },
+                  "grippers": {
+                    "right": {
+                      "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                      "dof": 1
+                    }
+                  },
+                  "requested_gripper": {
+                    "right": "default"
+                  },
+                  "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+                }
+              ],
+              "selection": "official_environment_default"
+            }
+          }
+        ]
+      },
+      "formal": "not_run",
+      "admission_opened": false
+    },
+    "SlideDishwasherRack": {
+      "source_id": "robocasa-slide-dishwasher-rack-pretrain-20250820-mimicgen-v1",
+      "installed_source_episodes": 100,
+      "selected_source_episodes": 10,
+      "selected_steps": 1991,
+      "input_sha256": "774130af0d0060c98ba5418e865b14155eb01542394b2a8e69c3af35bb77c797",
+      "input_provenance_sha256": "06430f6dfc2f3eb9d8e5ed8195583668f17b7c01c17c463ca2dc3c79c01e11e5",
+      "prepared_sha256": "83bd6474fe0333a2a31a04d75032b8550221f59f9228ff40093872235effda2b",
+      "prepare": {
+        "status": "passed",
+        "raw_payload_unchanged": true,
+        "cumulative_native_seconds": 80.37494838796556
+      },
+      "resolved_gripper_binding": {
+        "selection": "official_environment_default",
+        "robots": [
+          {
+            "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+            "default_gripper": {
+              "right": "PandaGripper"
+            },
+            "requested_gripper": {
+              "right": "default"
+            },
+            "grippers": {
+              "right": {
+                "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                "dof": 1
+              }
+            }
+          }
+        ]
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "generation_id": "gen-44727806949d428e9fe7",
+        "identity_sha256": "080fa2dada316834a656d316ffc2978cde9976b7847d39cede2e8e69292cf92d",
+        "worker_code_sha256": "a5f02bfa4a145779b91027800be13343ff284db230eda2516ba7137428cd94be",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 46.63107937388122,
+        "candidates": [
+          {
+            "status": "rejected",
+            "reason": "native_task_failure",
+            "steps": 175,
+            "complete_episode": true,
+            "valid_source_demo_keys": [
+              "demo_0",
+              "demo_1",
+              "demo_2",
+              "demo_3",
+              "demo_4",
+              "demo_5",
+              "demo_6",
+              "demo_7",
+              "demo_8",
+              "demo_9"
+            ],
+            "excluded_source_demo_keys": [],
+            "resolved_gripper_binding": {
+              "robots": [
+                {
+                  "default_gripper": {
+                    "right": "PandaGripper"
+                  },
+                  "grippers": {
+                    "right": {
+                      "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                      "dof": 1
+                    }
+                  },
+                  "requested_gripper": {
+                    "right": "default"
+                  },
+                  "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+                }
+              ],
+              "selection": "official_environment_default"
+            }
+          }
+        ]
+      },
+      "formal": "not_run",
+      "admission_opened": false
+    }
+  },
+  "budgets": {
+    "per_task": {
+      "source_preparation_timeout_seconds": 600,
+      "native_preflight_max_candidates": 1,
+      "native_preflight_timeout_seconds": 300,
+      "native_preflight_max_bytes": 1073741824,
+      "formal_target_accepted_episodes": 20,
+      "formal_max_candidates_including_retries": 200,
+      "formal_max_wall_seconds_including_retries": 2400,
+      "max_steps_per_candidate": 1000,
+      "formal_max_output_bytes": 4294967296
+    },
+    "batch": {
+      "native_tasks_serial": true,
+      "formal_target_accepted_total": 60,
+      "formal_max_candidates_total": 600,
+      "formal_max_wall_seconds_total": 7200,
+      "max_retained_formal_output_bytes_total": 12884901888,
+      "native_preflight_additional_candidates_total": 3,
+      "capacity_preflight_min_free_bytes": 51539607552,
+      "stop_below_free_bytes": 8589934592
+    },
+    "supervisor": "Existing service/readback audit reused; cumulative wall time from submit, no automatic retries; directory aggregate bytes sampled every5s and before/after HDF5 export"
+  },
+  "intermediate_findings": [
+    {
+      "problem": "Official environment defers robot initialization until reset; actual gripper observation before reset failed",
+      "status": "fixed; actual native preflight passed for all3 tasks without extra reset/step",
+      "fix": "Observe actual gripper after the official generator reset, without adding reset/step/random call; diagnostic resolves default with one separate reset and zero control steps",
+      "official_prepare_repeated": false,
+      "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/CloseFridgeDrawer/prepare-initial-stage-report.json"
+    },
+    {
+      "problem": "Restricted execution repeated the already-documented G0 FastAPI TestClient wait in the first fixture",
+      "status": "resolved_by_host_execution; no product change",
+      "product_code_changed_for_this_wait": false,
+      "completed_tests_in_restricted_attempt": 0,
+      "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/full-regression-restricted-wait.json",
+      "future_action": "Run platform TestClient/full regression on host directly; do not repeat restricted-environment comparison"
+    }
+  ],
+  "integration": {
+    "main_merged": false,
+    "pushed": false
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/source-input-summary.json",
+      "sha256": "16d5d1d3b4f1be8846ccc74fa26e2b788c039e4885e9e446dbed22a6b1451610"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/source-input-readback.json",
+      "sha256": "79696e9bb336f838b1e229d7ba842a9678bf3a60a097a9968994e5f9b96d3547"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/source-tests.json",
+      "sha256": "6c834efee33d286f52e81985549a17be043ec8614da676a868e3e7bf743568ae"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/provider-cpu-report.json",
+      "sha256": "80ae9ea05a52166eb48d2d50227e89a77c72a793a181901e44c815b04bd57789"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/official-boundary-audit.json",
+      "sha256": "52b6d1e5edc9c24b5225c8752ac05ce39cfb3effdaff026a5da749d71995d050"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/prior-provider-identities.json",
+      "sha256": "2262ac5994a57db42c199e12e15d20567ab3b954316b4436d590c2ca6465b16a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/frontend-cases.log",
+      "sha256": "d51735007936dd182a2fc2da220c1f6f38b960f7242f60d1f303b92682f0a1be"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/frontend-build.log",
+      "sha256": "393c6d90cc53cffa96078d9303ada89d1f867b6052a1876dda13b9aef20ae40b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/service-tests.log",
+      "sha256": "42fa8098c2d7886e19bde984c8719abfe2aef6d4a3e7a2f8171837f251098d74"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/source-test-cleanup.json",
+      "sha256": "64e4baafa41e8709cbf99ece424ab94caae561b43c5fc556d9f02c3153d0c580"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/provider-cpu-cleanup.json",
+      "sha256": "1a3604c2a1bdf94b44af917a45f6acbfe1ffeeb00f0017758047c656bd3bd535"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/provider-lazy-robot-cleanup.json",
+      "sha256": "9dddacbb006769bf9801e9fe4b8f41743391f5c58642abc85e6bf520691e7241"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/full-pytest.log",
+      "sha256": "2313d72eed8103e88291668261efd426d04d8c90defa89a3fe9c10196e5ca42c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/full-regression-restricted-wait.json",
+      "sha256": "4aba7a64eb1763660ca55c0bd77ac13fcfd00d7e57d34566afab08706b4cb035"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/CloseFridgeDrawer/preflight-report.json",
+      "sha256": "bf4eeef38937c57fa66cf7c7cfc2292ce7cfbb2e9b4e96475718811feea5ea87"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/OpenFridgeDrawer/preflight-report.json",
+      "sha256": "2d8935a983a265d466764874fcef4077d55cda7510b9814459d2a662caef49bd"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/SlideDishwasherRack/preflight-report.json",
+      "sha256": "a371837ae9a9fb876a9e5fefbc38d8dbe1d37bfa9362b4ebe4d4138973a440e2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/root-cpu-cleanup-result.json",
+      "sha256": "d6b4e9dbf221025d6b58f88dc7faa957af934c8a96b41ba40f531e8d5a92067d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/preflight-capacity-final.json",
+      "sha256": "4b9863c8676ee75314fe5158dfcbb262c620b83ca3209a136ed18b3d22d73cc6"
+    }
+  ],
+  "cleanup": {
+    "root_cpu": {
+      "status": "completed",
+      "entries_removed": 11395,
+      "content_bytes_removed": 70559779,
+      "symlink_targets_untouched": true,
+      "hardlink_ctime_changes_after_alias_removal": [
+        "/tmp/g22-full-regression-host/test_plan_preview_and_repeated0/.local-data/source-replay/libero-official-goal-000/trajectory.h5",
+        "/tmp/g22-full-regression-host/test_preview_is_read_only_and_0/project/.runtimes/policy-groot17/lib/installed.bin",
+        "/tmp/g22-full-regression-host/test_source_index_provider_and0/.local-data/source-replay/suite-unit/trajectory.h5",
+        "/tmp/g22-full-regression-host/test_hardlink_install_preserve0/.local-data/source-replay/suite-unit/trajectory.h5",
+        "/tmp/g22-full-regression-host/test_resume_paths_are_owned_an2/.cache/downloads/groot17-cosmos/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/model.safetensors"
+      ],
+      "plan_sha256": "1595e03240d2e6025e2aa0d29334a7310f59af08dec9092293faf0c5ffc99ada",
+      "free_bytes_after": 479146426368,
+      "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
+    },
+    "source_cpu_content_bytes": 2794924,
+    "provider_cpu_content_bytes": 4232118,
+    "native_outputs": "retained pending formal replacement/readback; official archives/assets/caches preserved"
+  }
+}

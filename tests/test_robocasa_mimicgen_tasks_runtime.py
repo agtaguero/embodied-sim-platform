@@ -1,0 +1,174 @@
+import copy
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import h5py
+import pytest
+
+from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
+from local_platform.generation.source_replay import file_hash
+
+
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack'])
+def bound_input(tmp_path, monkeypatch, request):
+    task_id = request.param
+    definition = copy.deepcopy(runtime.load_task_definition(task_id))
+    task = definition['runtime']
+    source = definition['source']
+    task['resolved_gripper_binding'] = dict(selection='official_environment_default',
+        robots=[dict(grippers={'right': {'class_name': 'fixture.PandaGripper', 'dof': 1}})])
+    for name, record in task['sources'].items():
+        directory = tmp_path / '.runtimes' / record['directory']
+        module = directory / name / '__init__.py'
+        module.parent.mkdir(parents=True, exist_ok=True)
+        module.write_text('# fixed fixture module\n')
+    template = tmp_path / '.runtimes/robocasa-mimicgen-source' / task['template']
+    template.parent.mkdir(parents=True, exist_ok=True)
+    template.write_text('{}')
+    task['template_sha256'] = file_hash(template)
+    compat = tmp_path / '.runtimes/robocasa-source' / task['pretrain_compat']['source']
+    compat.parent.mkdir(parents=True, exist_ok=True)
+    compat.write_text('# official pretrain fixture\n')
+    task['pretrain_compat']['sha256'] = file_hash(compat)
+    raw = tmp_path / 'input.hdf5'
+    raw.write_bytes(b'fixed retained source')
+    prepared = tmp_path / task['prepared']['path']
+    prepared.parent.mkdir(parents=True)
+    with h5py.File(prepared, 'w') as out:
+        for label in task['prepared']['demo_keys']:
+            info = out.create_group(f'data/{label}/datagen_info')
+            info.attrs.update(env_interface_name='MG_' + task_id, env_interface_type='robosuite')
+    task['input_sha256'] = file_hash(raw)
+    task['prepared'].update(sha256=file_hash(prepared), source_input_sha256=file_hash(raw))
+    official = dict(source=copy.deepcopy(source), episodes=[])
+    rows = []
+    for row in task['selected_source_episodes']:
+        official['episodes'].append(dict(key=row['source_key'], steps=row['steps'],
+            state_width=row['state_width'], metadata_sha256=row['episode_metadata_sha256']))
+        rows.append(dict(hdf5_demo=row['adapted_hdf5_key'], source_episode=row['source_key'],
+            samples=row['steps'], ep_meta_sha256=row['episode_metadata_sha256'],
+            official_forward_roundtrip_bitwise=True,
+            # _array_record serializes dtype.str; these match converted inputs.
+            states=dict(shape=[row['steps'], row['state_width']], dtype='<f8'),
+            actions=dict(shape=[row['steps'], 12], dtype='<f8')))
+    provenance = dict(schema_version='robocasa-mimicgen-input.v1', task_id=task_id, source_id=source['id'],
+        sha256=file_hash(raw), source_identity=official, selection=dict(n=10, filter_key=None),
+        original_published_hdf5=False, hdf5_path=str(raw), selected_episodes=rows)
+    provenance_path = tmp_path / task['input_provenance']
+    provenance_path.parent.mkdir(parents=True)
+    provenance_path.write_text(json.dumps(provenance))
+    task['input_provenance_sha256'] = file_hash(provenance_path)
+    config = tmp_path / 'binding.json'
+    config.write_text(json.dumps(definition))
+    monkeypatch.setattr(runtime, 'load_task_definition', lambda _: json.loads(config.read_text()))
+    monkeypatch.setattr(runtime.robocasa_mimicgen_assets, 'identity',
+        lambda *a, **kw: {'manifest_sha256': kw['expected_manifest_sha256'], 'assets_verified': kw['fresh']})
+    fresh_calls = []
+    def source(selected_task, root, *, fresh):
+        assert selected_task == task_id
+        fresh_calls.append(fresh)
+        return copy.deepcopy(official)
+    monkeypatch.setattr(runtime, 'source_identity', source)
+    def git(command, **kwargs):
+        if command[3] == 'status':
+            return ''
+        directory = Path(command[2]).name
+        return next(record['revision'] for record in task['sources'].values() if record['directory'] == directory)
+    monkeypatch.setattr(runtime.subprocess, 'check_output', git)
+    recipe = dict(id=f'robocasa.{task_id}.mimicgen.v1', provider=task['provider_id'],
+        benchmark_id='robocasa', task_id=task_id, robot_id='PandaOmron', method='DEMO_AUGMENT',
+        source_kind='official', backend_id='mujoco', control_mode='HYBRID_MOBILE_BASE_OSC_POSE')
+    execution = dict(runtime_root=str(tmp_path), versions={'numpy': 'fixed'},
+        **runtime.execution_binding(tmp_path, task_id))
+    monkeypatch.setattr(runtime.importlib.metadata, 'version', lambda name: 'fixed')
+    monkeypatch.setattr(runtime.importlib, 'import_module', lambda name: SimpleNamespace(
+        __file__=str(Path(execution['mimicgen_runtime']['sources'][name]['path']) / name / '__init__.py')))
+    monkeypatch.setattr(runtime.sys, 'path', list(runtime.sys.path))
+    for key in ('MUJOCO_GL', 'NUMBA_CACHE_DIR', 'MPLCONFIGDIR'):
+        monkeypatch.setenv(key, str(tmp_path / key))
+    return SimpleNamespace(spec={'recipe': recipe, 'execution': execution}, root=tmp_path,
+        raw=raw, prepared=prepared, provenance=provenance_path, template=template,
+        config=config, task_id=task_id, fresh_calls=fresh_calls)
+
+
+def test_execution_rechecks_task_source_and_pinned_import_paths(bound_input):
+    binding = runtime.verify_execution(bound_input.spec)
+    assert binding['mimicgen_prepared']['source_input_sha256'] == file_hash(bound_input.raw)
+    assert binding['mimicgen_runtime']['task_id'] == bound_input.task_id
+    assert bound_input.fresh_calls == [False, True]
+
+
+@pytest.mark.parametrize('changed', ['raw', 'prepared', 'template', 'provenance', 'package', 'import',
+                                    'task', 'recipe_id', 'robot', 'null_prepared'])
+def test_execution_rejects_changed_source_or_runtime(bound_input, monkeypatch, changed):
+    f = bound_input
+    if changed in ('raw', 'prepared', 'template', 'provenance'):
+        getattr(f, changed).write_bytes(b'changed')
+    elif changed == 'package':
+        monkeypatch.setattr(runtime.importlib.metadata, 'version', lambda name: 'different')
+    elif changed == 'import':
+        monkeypatch.setattr(runtime.importlib, 'import_module', lambda name: SimpleNamespace(__file__='/tmp/other/module.py'))
+    elif changed == 'null_prepared':
+        value = json.loads(f.config.read_text())
+        value['runtime']['prepared']['sha256'] = None
+        f.config.write_text(json.dumps(value))
+    else:
+        field = {'task': 'task_id', 'recipe_id': 'id', 'robot': 'robot_id'}[changed]
+        f.spec['recipe'][field] = 'Different'
+    with pytest.raises(ValueError):
+        runtime.verify_execution(f.spec)
+
+
+@pytest.mark.parametrize('changed', ['source_key', 'metadata', 'shape', 'dtype', 'interface', 'extra_demo', 'mask'])
+def test_binding_rejects_wrong_provenance_or_annotations_even_before_plan(bound_input, changed):
+    f = bound_input
+    definition = json.loads(f.config.read_text())
+    task = definition['runtime']
+    if changed in ('source_key', 'metadata', 'shape', 'dtype'):
+        provenance = json.loads(f.provenance.read_text())
+        row = provenance['selected_episodes'][0]
+        if changed == 'source_key':
+            row['source_episode'] = 'episode_000010'
+        elif changed == 'metadata':
+            row['ep_meta_sha256'] = 'f' * 64
+        elif changed == 'shape':
+            row['states']['shape'][1] += 1
+        else:
+            row['actions']['dtype'] = '<f4'
+        f.provenance.write_text(json.dumps(provenance))
+        task['input_provenance_sha256'] = file_hash(f.provenance)
+    else:
+        with h5py.File(f.prepared, 'a') as out:
+            if changed == 'interface':
+                out['data/demo_0/datagen_info'].attrs['env_interface_name'] = 'MG_Other'
+            elif changed == 'extra_demo':
+                out.create_group('data/demo_10')
+            else:
+                out.create_group('mask')
+        task['prepared']['sha256'] = file_hash(f.prepared)
+    f.config.write_text(json.dumps(definition))
+    with pytest.raises(ValueError):
+        runtime.execution_binding(f.root, f.task_id)
+
+
+def test_unprepared_binding_fails_before_source_or_asset_work(tmp_path, monkeypatch):
+    definition = copy.deepcopy(runtime.load_task_definition('CloseFridgeDrawer'))
+    definition['runtime']['input_sha256'] = None
+    monkeypatch.setattr(runtime, 'load_task_definition', lambda _: definition)
+    monkeypatch.setattr(runtime, 'source_identity', lambda *a, **kw: pytest.fail('Unready input must fail first'))
+    with pytest.raises(ValueError, match='not ready'):
+        runtime.execution_binding(tmp_path, 'CloseFridgeDrawer')
+
+
+@pytest.mark.parametrize('changed', ['provider_id', 'recipe_id', 'official_task_name'])
+def test_registration_must_bind_exact_local_task(tmp_path, monkeypatch, changed):
+    value = copy.deepcopy(runtime.load_task_definition('CloseFridgeDrawer'))
+    if changed == 'official_task_name':
+        value[changed] = 'Other'
+    else:
+        value['runtime'][changed] = ('robocasa_mimicgen_open_fridge_drawer'
+                                    if changed == 'provider_id' else 'other')
+    monkeypatch.setattr(runtime, 'load_task_definition', lambda _: value)
+    with pytest.raises(ValueError):
+        runtime.task_binding('CloseFridgeDrawer')

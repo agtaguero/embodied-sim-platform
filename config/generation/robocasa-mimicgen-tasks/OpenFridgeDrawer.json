@@ -1,0 +1,249 @@
+{
+  "official_task_name": "OpenFridgeDrawer",
+  "runtime": {
+    "provider_id": "robocasa_mimicgen_open_fridge_drawer",
+    "recipe_id": "robocasa.OpenFridgeDrawer.mimicgen.v1",
+    "sources": {
+      "robocasa": {
+        "directory": "robocasa-source",
+        "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+      },
+      "robosuite": {
+        "directory": "robocasa-robosuite-source",
+        "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+      },
+      "mimicgen": {
+        "directory": "robocasa-mimicgen-source",
+        "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+      },
+      "robomimic": {
+        "directory": "robocasa-robomimic-source",
+        "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+      }
+    },
+    "pretrain_compat": {
+      "source": "robocasa/utils/env_utils.py",
+      "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+      "kwargs": {
+        "obj_instance_split": "pretrain",
+        "layout_ids": -2,
+        "style_ids": -2
+      }
+    },
+    "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
+    "selected_source_episodes": [
+      {
+        "source_key": "episode_000000",
+        "adapted_hdf5_key": "demo_0",
+        "steps": 142,
+        "state_width": 235,
+        "episode_metadata_sha256": "5494176e616ef0c56fa76e8cf5b8ab0286f0cf14a14c8a6f83829746550b74b1"
+      },
+      {
+        "source_key": "episode_000001",
+        "adapted_hdf5_key": "demo_1",
+        "steps": 159,
+        "state_width": 241,
+        "episode_metadata_sha256": "1172b3a059fb3ca52c43a08bf624405ae6ca8adaaea6771dfa7e2633c6c7f4eb"
+      },
+      {
+        "source_key": "episode_000002",
+        "adapted_hdf5_key": "demo_2",
+        "steps": 163,
+        "state_width": 191,
+        "episode_metadata_sha256": "d8609b529eb9e76175ed74395ecf8fcf62b3165de0a93f45c3355b9f72d0052a"
+      },
+      {
+        "source_key": "episode_000003",
+        "adapted_hdf5_key": "demo_3",
+        "steps": 181,
+        "state_width": 175,
+        "episode_metadata_sha256": "555290bf3e04bd5d5235589f05b546288e4dc6657e18dc55c5c73fbd14d109ed"
+      },
+      {
+        "source_key": "episode_000004",
+        "adapted_hdf5_key": "demo_4",
+        "steps": 123,
+        "state_width": 193,
+        "episode_metadata_sha256": "c69674c9e56814d6fab406d276330b290b9802f362ceac622bc08f1208e39f0f"
+      },
+      {
+        "source_key": "episode_000005",
+        "adapted_hdf5_key": "demo_5",
+        "steps": 123,
+        "state_width": 215,
+        "episode_metadata_sha256": "94325adf40b040ad023cc4d0b2961cc9a3207e6f86ce5f01755336452ef5f5bd"
+      },
+      {
+        "source_key": "episode_000006",
+        "adapted_hdf5_key": "demo_6",
+        "steps": 185,
+        "state_width": 205,
+        "episode_metadata_sha256": "5d656e481dc397f901099b1c2f7942e482a254dc3933b03bf46c5445bfe87639"
+      },
+      {
+        "source_key": "episode_000007",
+        "adapted_hdf5_key": "demo_7",
+        "steps": 122,
+        "state_width": 225,
+        "episode_metadata_sha256": "b554d25babcfa4aa234f4efe380cfba3fbda7f94edc4b12094b70bc46eb6f6d5"
+      },
+      {
+        "source_key": "episode_000008",
+        "adapted_hdf5_key": "demo_8",
+        "steps": 163,
+        "state_width": 211,
+        "episode_metadata_sha256": "a2cf7502836fa9aa338e9b6d26e1ede9fcf2dcb40eae06ff29c22be2eb534407"
+      },
+      {
+        "source_key": "episode_000009",
+        "adapted_hdf5_key": "demo_9",
+        "steps": 204,
+        "state_width": 203,
+        "episode_metadata_sha256": "338fbe32b3c2facf63865a4f01a1ffe593618ed4d903e830bdbd5c037963c7b0"
+      }
+    ],
+    "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_drawer/OpenFridgeDrawer.json",
+    "template_sha256": "67bbeea5fafaa70cb3fbd45e1dceaff2b5fe9e36986b2863929ce310d20a4e29",
+    "official_config_class": "KitchenOpenFridgeDrawer_Config",
+    "official_subtasks": [
+      {
+        "stage": "stage_1",
+        "effective": {
+          "subtask_term_offset_range": [
+            10,
+            20
+          ],
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "action_noise": 0.05,
+          "num_interpolation_steps": 5,
+          "num_fixed_steps": 0,
+          "apply_noise_during_interpolation": false,
+          "pad_zero": null,
+          "object_ref": "drawer",
+          "subtask_term_signal": "stage_contact_drawer"
+        }
+      },
+      {
+        "stage": "stage_2",
+        "effective": {
+          "subtask_term_offset_range": [
+            0,
+            0
+          ],
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "action_noise": 0.05,
+          "num_interpolation_steps": 5,
+          "num_fixed_steps": 0,
+          "apply_noise_during_interpolation": false,
+          "pad_zero": null,
+          "object_ref": "drawer",
+          "subtask_term_signal": null
+        }
+      }
+    ],
+    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/OpenFridgeDrawer/input/provenance.json",
+    "input_provenance_sha256": "a4c8c0af6ba83b4ea80b07963c3d3cb3e6b18ad91f3b5fbbdf69144898e4adac",
+    "input_sha256": "205fa7026e122e9ac328567573cd9b7d58c195a29ad4ed194be366c9cef05511",
+    "resolved_gripper_binding": {
+      "selection": "official_environment_default",
+      "robots": [
+        {
+          "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+          "default_gripper": {
+            "right": "PandaGripper"
+          },
+          "requested_gripper": {
+            "right": "default"
+          },
+          "grippers": {
+            "right": {
+              "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+              "dof": 1
+            }
+          }
+        }
+      ]
+    },
+    "prepared": {
+      "path": ".local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/OpenFridgeDrawer/prepared.hdf5",
+      "sha256": "dce7e065753a84a734e71529c385b014ae49b87331855190fd7ce9f5f0b2b85f",
+      "interface_name": "MG_OpenFridgeDrawer",
+      "interface_type": "robosuite",
+      "source_input_sha256": "205fa7026e122e9ac328567573cd9b7d58c195a29ad4ed194be366c9cef05511",
+      "demo_keys": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ]
+    }
+  },
+  "schema_version": "robocasa-mimicgen-task.v1",
+  "source": {
+    "archive": "tar",
+    "benchmark_id": "robocasa",
+    "bootstrap_assets_sha256": "436c7d824688687830c0a59c7435cd702260bb0b27ebc8c85427b7d0615cbe99",
+    "bootstrap_manifest": "assets/OpenFridgeDrawer.json",
+    "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+    "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+    "dataset_meta_sha256": "ee8ece107ac1f38f78b35e133736ac62b439173f345ff8783e05798d860bf9e2",
+    "episode_count": 107,
+    "frozen_selected_episode_keys": [
+      "episode_000000",
+      "episode_000001",
+      "episode_000002",
+      "episode_000003",
+      "episode_000004",
+      "episode_000005",
+      "episode_000006",
+      "episode_000007",
+      "episode_000008",
+      "episode_000009"
+    ],
+    "gripper_types_status": "absent in original source; preserve official default",
+    "id": "robocasa-open-fridge-drawer-pretrain-20250821-mimicgen-v1",
+    "info_sha256": "1a3609d3b953cc358d10c21cb8b0715f129bc2f371eea8b88feb73c360ac038c",
+    "method": "SOURCE_REPLAY",
+    "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+    "native_action_permutation": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "robot_id": "PandaOmron",
+    "sha256": "488ff858c9cb3dc01fd01cce439b35ef38112094f78cb10097bca1714c692492",
+    "size_bytes": 66519040,
+    "source_collection_versions": {
+      "mujoco_version": "3.3.1",
+      "robocasa_version": "0.5.1",
+      "robosuite_version": "1.5.2"
+    },
+    "source_index_sha256": "1ae3159f4a297894139e964edc618d88adb47a995c1a2dcdd07e8c8a0f959a08",
+    "task_id": "OpenFridgeDrawer",
+    "url": "https://utexas.box.com/shared/static/zfes13imtdxt0csy46cga4b0qi3ipr2w.tar"
+  },
+  "task_id": "OpenFridgeDrawer"
+}
