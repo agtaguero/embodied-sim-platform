@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.5",
-  "status": "OPEN_FORMAL_PASSED_CLOSE_FORMAL_RUNNING",
+  "status": "OPEN_FORMAL_PASSED_CLOSE_BUDGET_EXHAUSTED",
   "date": "2026-10-29",
   "base_commit": "10b91d8",
   "scope": [
@@ -367,15 +367,42 @@
       "official_select_src_per_subtask": true,
       "valid_source_episodes": 10,
       "formal": {
-        "status": "running",
+        "accepted_episodes": 11,
+        "attempted_candidates": 200,
+        "catalog_verification": "one fresh phase snapshot; worker revalidates frozen binding before native calls",
+        "dataset_id": "dataset-gen-610acb75f68d4806ae29",
+        "error": "{'accepted_episodes': 11, 'attempted_candidates': 200, 'created_at': '2026-10-28T16:34:37.397748+00:00', 'dataset_id': 'dataset-gen-610acb75f68d4806ae29', 'error': None, 'finished_at': '2026-10-28T17:04:37.024903+00:00', 'id': 'gen-610acb75f68d4806ae29', 'lineage_id': 'gen-610acb75f68d4806ae29', 'plan_id': 'gplan-edddcf53f52d412395dc', 'recipe_id': 'robocasa.CloseToasterOvenDoor.mimicgen.v1', 'rejected_candidates': 189, 'requested_episodes': 20, 'retry_of': None, 'started_at': '2026-10-28T16:34:37.429299+00:00', 'status': 'partial', 'stopped_reason': 'candidate_budget'}",
+        "error_type": "AssertionError",
+        "finished_at": "2026-10-28T17:04:37.397172+00:00",
+        "gate_modified": false,
+        "generation_elapsed_seconds": 1800.0057078921236,
         "generation_id": "gen-610acb75f68d4806ae29",
-        "coordinator_session_id": 15312,
-        "last_observed_progress": {
-          "attempted_candidates": 15,
-          "accepted_episodes": 3,
-          "recorded_at": "2026-10-28T16:38:16.414575+00:00"
-        },
-        "resume_rule": "Re-poll session15312 or inspect its authoritative terminal state; do not restart or reset cumulative budgets."
+        "identity_sha256": "a45a09bf644cab7eea217be498069eddd6cb4ad0acf59fbc37c204c291397753",
+        "job_error": null,
+        "job_status": "partial",
+        "latest_output_bytes": 156374697,
+        "max_bytes": 4294967296,
+        "max_candidates_cumulative": 200,
+        "max_wall_seconds_cumulative": 2400,
+        "maximum_observed_output_bytes": 156374697,
+        "minimum_observed_free_bytes": 475279228928,
+        "phase": "formal",
+        "plan_id": "gplan-edddcf53f52d412395dc",
+        "plan_sha256": "8024bc4ca0b95d40875ad8b26046647f72e8c65640037174a82df8b832f9059c",
+        "retry_count": 0,
+        "schema_version": "robocasa-mimicgen-tasks-validation.v1",
+        "started_at": "2026-10-28T16:33:59.116665+00:00",
+        "status": "failed",
+        "stop_reason": "candidate_budget",
+        "task_id": "CloseToasterOvenDoor",
+        "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898",
+        "official_any_step_successes": 11,
+        "final_native_successes": 11,
+        "normal_native_task_failures": 189,
+        "native_execution_errors": 0,
+        "formal20_audit": "not_run: candidate budget exhausted before the formal20 audit/export/reader step",
+        "native_hdf5": "not_created",
+        "provider_code_sha256": "44c34a516a34b16542a9aec7dcf723cb09f2d929147675accf4e8f5a8e297832"
       },
       "admission_opened": false,
       "native_preflight": {
@@ -423,7 +450,10 @@
   },
   "integration": {
     "main_merged": false,
-    "pushed": false
+    "pushed": false,
+    "deployed": false,
+    "branch_retained": true,
+    "reason": "Close formal20 not achieved; preserve unmerged task branch and existing live10 admissions"
   },
   "cleanup": {
     "cpu": {
@@ -442,7 +472,25 @@
       "free_bytes_after": 475997130752,
       "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
     },
-    "native_outputs": "Retained pending formal acceptance; no native data removed"
+    "native_outputs": "Only completed Open intermediate arrays retired; canonical Open20/HDF5 and all Close partial11/retry dependencies retained. Historical worker/publication metadata with retired arrays cannot be fully traversed.",
+    "native_tasks": {
+      "OpenToasterOvenDoor": {
+        "files_removed": 40,
+        "content_bytes_removed": 264407834,
+        "retained": [
+          "canonical READY20 dataset",
+          "native HDF5 export",
+          "official sources/prepared/assets/caches"
+        ],
+        "retirement_note": "preflight and formal worker/publication arrays retired; historical metadata is not fully traversable or resumable; canonical READY20 and HDF5 remain intact"
+      },
+      "CloseToasterOvenDoor": {
+        "files_removed": 0,
+        "reason": "Unfinished acceptance and possible explicit retry depend on original worker/publication data; retain11 accepted samples and all diagnostic metadata"
+      }
+    },
+    "total_content_bytes_removed": 342595774,
+    "worktree_dependencies": "Keep the four task-owned dependency links and existing built output for this unfinished goal; do not delete their retained targets or repeat build."
   },
   "evidence_files": [
     {
@@ -492,7 +540,72 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/formal-report.json",
       "sha256": "2b95361532d4e8d61af1e4aa4bfe7432b39bdf210088c3d1f94cd8d244d2c01e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/CloseToasterOvenDoor/formal-report.json",
+      "sha256": "bd3532e553ec117b8ec0a5bc30d41fd562805f81b6bcd0565012de0e7b3c0d64"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/cleanup-plan.json",
+      "sha256": "c213ce0bca13249a4f57bde2defe71163ae5cc734c3ac61220675c44c7357a70"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/cleanup-journal.jsonl",
+      "sha256": "89bade637c189720d8876c12e8c549480b7944203eeda6b9bcfe4562c72df264"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/open-only-cleanup-process-check.json",
+      "sha256": "35e091c4f8a3c1daaac003685cd242098c4e262d2e3093f285f20c943b104716"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/closeout-script-review.json",
+      "sha256": "b7bd7e8e177b8136266d4708e6a013d581875e9f045c681467947c8804cbeb1f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/close-toaster-failure-observation.json",
+      "sha256": "e1066b40a929e0edfabfbc54b1f7bff24b50d2737516139d74ab10ca74dbe934"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/final-budget-review.json",
+      "sha256": "429a31287b42eb6298f9cb89c5616147ff616ad56e597e4dfab366df7903c942"
     }
   ],
-  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-dishwasher-doors-plan.json"
+  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-dishwasher-doors-plan.json",
+  "formal_totals": {
+    "attempted_candidates": 338,
+    "accepted_episodes": 31,
+    "native_execution_errors": 0,
+    "normal_native_task_failures": 307,
+    "generation_elapsed_seconds": 2924.0668616909534,
+    "whole_batch_passed": false
+  },
+  "coordinator": {
+    "session_id": 15312,
+    "terminal": true,
+    "exit_code": 1,
+    "failure_location": "run-batch.py:96 formal20 assertion; native worker completed normally",
+    "running_task": null
+  },
+  "next_action": {
+    "status": "awaiting_budget_or_scope_decision",
+    "current_goal_complete": false,
+    "next_goal_activated": false,
+    "do_not_run": [
+      "old run-batch.py formal",
+      "record-formal-admission.py",
+      "deploy-and-smoke.py",
+      "record-closeout.py"
+    ],
+    "reason": "Current frozen per-task200 candidate limit exhausted. Plain service.retry reuses the exhausted plan and cannot add candidates. Do not alter original plan/report, reset seed/budget, downgrade20, or count11 as full acceptance.",
+    "proposed_addendum_not_approved": {
+      "scope": "CloseToasterOvenDoor only; retain Open proof and Close11; official template/source/control/algorithm unchanged",
+      "additional_candidates_max": 200,
+      "additional_wall_seconds_max": 2400,
+      "cumulative_close_candidates_max": 400,
+      "cumulative_close_wall_seconds_max": 4200.005707892124,
+      "max_bytes_unchanged": 4294967296,
+      "acceptance_target_unchanged": 20,
+      "before_execution": "Review a separately frozen extension/continuation plan and inherited candidate identities; preserve original immutable evidence and cumulative budgets. No guarantee of20 within the extension."
+    }
+  }
 }

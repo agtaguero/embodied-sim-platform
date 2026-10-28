@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-toaster-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T14:40:58.536295+00:00",
-  "status": "OPEN_FORMAL_PASSED_CLOSE_FORMAL_RUNNING",
+  "status": "OPEN_FORMAL_PASSED_CLOSE_BUDGET_EXHAUSTED",
   "proposed_goal": "G2.5",
   "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.4 completes; this scope record does not activate or admit tasks.",
@@ -163,7 +163,7 @@
         "gripper_types_present": false
       },
       "input_gaps": [
-        "Formal20 acceptance and main/API/UI/cleanup closeout"
+        "Official input/preparation complete; formal20 passed; joint acceptance/integration pending"
       ],
       "resolved_gripper_binding": {
         "robots": [
@@ -404,7 +404,7 @@
         "gripper_types_present": false
       },
       "input_gaps": [
-        "Formal20 acceptance and main/API/UI/cleanup closeout"
+        "Official input/preparation complete; formal20 unmet:200 candidates/11 accepted; budget decision pending"
       ],
       "resolved_gripper_binding": {
         "robots": [
@@ -793,20 +793,50 @@
     "official_input_audit": "passed",
     "source_preparation": "passed",
     "native_preflight_candidates": 2,
-    "formal_candidates": 153,
-    "formal_successes": 23,
+    "formal_candidates": 338,
+    "formal_successes": 31,
     "admission_opened": false,
     "native_preflight_successes": 0,
     "native_preflight_execution_errors": 0,
-    "formal_observation_recorded_at": "2026-10-28T16:38:16.414575+00:00",
-    "formal_counts_note": "Checkpoint only: Open final138/20 plus last live Close15/3; Close continues in session15312.",
     "formal_completed_tasks": [
       "OpenToasterOvenDoor"
     ],
-    "formal_running_task": "CloseToasterOvenDoor"
+    "formal_execution_errors": 0,
+    "formal_terminated_tasks": [
+      "OpenToasterOvenDoor",
+      "CloseToasterOvenDoor"
+    ],
+    "formal_failed_tasks": [
+      "CloseToasterOvenDoor"
+    ],
+    "coordinator_terminal": true,
+    "coordinator_exit_code": 1,
+    "terminal_recorded_at": "2026-10-28T17:09:13.783217+00:00"
   },
   "pending_prerequisites": [
-    "Fresh formal20 per task including T+1, new scenes, full pool split and all-array export/readback",
-    "Main integration, deployment/API/UI, exact cleanup and branch closeout"
-  ]
+    "Close formal20 unmet at cumulative200 candidates; explicit budget/scope revision required before any additional native run",
+    "Joint admission, main integration, deployment/API/UI and branch closeout remain unexecuted"
+  ],
+  "budget_exhaustion": {
+    "status": "awaiting_budget_or_scope_decision",
+    "current_goal_complete": false,
+    "next_goal_activated": false,
+    "do_not_run": [
+      "old run-batch.py formal",
+      "record-formal-admission.py",
+      "deploy-and-smoke.py",
+      "record-closeout.py"
+    ],
+    "reason": "Current frozen per-task200 candidate limit exhausted. Plain service.retry reuses the exhausted plan and cannot add candidates. Do not alter original plan/report, reset seed/budget, downgrade20, or count11 as full acceptance.",
+    "proposed_addendum_not_approved": {
+      "scope": "CloseToasterOvenDoor only; retain Open proof and Close11; official template/source/control/algorithm unchanged",
+      "additional_candidates_max": 200,
+      "additional_wall_seconds_max": 2400,
+      "cumulative_close_candidates_max": 400,
+      "cumulative_close_wall_seconds_max": 4200.005707892124,
+      "max_bytes_unchanged": 4294967296,
+      "acceptance_target_unchanged": 20,
+      "before_execution": "Review a separately frozen extension/continuation plan and inherited candidate identities; preserve original immutable evidence and cumulative budgets. No guarantee of20 within the extension."
+    }
+  }
 }
