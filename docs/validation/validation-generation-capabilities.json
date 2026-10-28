@@ -2547,6 +2547,51 @@
       "scope": "CloseDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official any-step OR, final19/20",
       "status": "passed",
       "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df"
+    },
+    "robocasa.CloseFridgeDrawer.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 2825,
+      "cumulative_attempted_candidates": 93,
+      "dataset_sha256": "cb6ffe09ffe5345032f917d18cb0adb7c239550399cd347fa00d3ecd3627b3ff",
+      "generation_id": "gen-ca59bc5b5f4d4485b79e",
+      "identity_sha256": "a9c7a589c2cf3cc0113bb38e238126a875a2b88b4314c06dab3458cf694a5167",
+      "plan_sha256": "16a54c212d3a1ad8177edf10bb90fc194794a259a5c75bee8b8635f6c89d04ac",
+      "worker_code_sha256": "a5f02bfa4a145779b91027800be13343ff284db230eda2516ba7137428cd94be",
+      "provider_code_sha256": "e8fd97e1e233acaa08704e4c7bab9ad9db5320906b20a4429be971821a2bd846",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/CloseFridgeDrawer/formal-report.json",
+      "report_sha256": "72f667cb0d1ddd8839b974bf1c349c0e5b244e6db4d795ba080d202df0fb4014",
+      "scope": "CloseFridgeDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final19/20",
+      "status": "passed"
+    },
+    "robocasa.OpenFridgeDrawer.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 3049,
+      "cumulative_attempted_candidates": 181,
+      "dataset_sha256": "d2a36b3f1e1bb66b286a2fb4f837f20027d1d6a9b11c841152e9f06629e83db3",
+      "generation_id": "gen-216ca423934140ddbc4e",
+      "identity_sha256": "4fbf9b5c5c698809bb4e7939aeee6e19f804ae43aa7918a00f245730267ea2af",
+      "plan_sha256": "31f09894ec2e77fb2fd51a06542a2b2f74e809ba2216d64cc09efd479cc73bb1",
+      "worker_code_sha256": "a5f02bfa4a145779b91027800be13343ff284db230eda2516ba7137428cd94be",
+      "provider_code_sha256": "ce3324f80d795f02deeecb1ded269a62f849f76e2157e79bad8d88d249821801",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/OpenFridgeDrawer/formal-report.json",
+      "report_sha256": "39a622c07908b97f76a65622cc89ab4a1fbed2e491471eb0bffd0f4ba4d45c56",
+      "scope": "OpenFridgeDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
+      "status": "passed"
+    },
+    "robocasa.SlideDishwasherRack.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 4339,
+      "cumulative_attempted_candidates": 102,
+      "dataset_sha256": "602af2748f84d64175dca73c963958fa2781fbf9a09760b941de474e66eeb141",
+      "generation_id": "gen-5f8359f58a6e4f63a039",
+      "identity_sha256": "080fa2dada316834a656d316ffc2978cde9976b7847d39cede2e8e69292cf92d",
+      "plan_sha256": "e89910374f253e08373998bcb5e0f1d8849eeafb453e37d63faf195a0ba2c5ab",
+      "worker_code_sha256": "a5f02bfa4a145779b91027800be13343ff284db230eda2516ba7137428cd94be",
+      "provider_code_sha256": "a514325b1464609408ea52ca4957c3a85974587292e6c0af86c83d4b71f791f7",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/SlideDishwasherRack/formal-report.json",
+      "report_sha256": "23ed18194cc0acec4599196fbcfc167e9fd940b284188ec09d1654fb538d6492",
+      "scope": "SlideDishwasherRack/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
+      "status": "passed"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

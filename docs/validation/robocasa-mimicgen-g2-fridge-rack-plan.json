@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-batch-freeze.v1",
   "goal_id": "G2.2",
-  "status": "IN_PROGRESS_FORMAL_ACCEPTANCE_PENDING",
+  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
   "sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
@@ -71,7 +71,7 @@
         "frames": 14946,
         "selected_input_pool_frozen": true,
         "prepared_source_available": true,
-        "native_admission": false,
+        "native_admission": true,
         "selected_payload_semantics_validated": true
       },
       "observed_metadata_identity": {
@@ -490,7 +490,7 @@
         "frames": 18517,
         "selected_input_pool_frozen": true,
         "prepared_source_available": true,
-        "native_admission": false,
+        "native_admission": true,
         "selected_payload_semantics_validated": true
       },
       "observed_metadata_identity": {
@@ -909,7 +909,7 @@
         "frames": 19052,
         "selected_input_pool_frozen": true,
         "prepared_source_available": true,
-        "native_admission": false,
+        "native_admission": true,
         "selected_payload_semantics_validated": true
       },
       "observed_metadata_identity": {
@@ -1379,8 +1379,10 @@
     "native_preflight_candidates": 3,
     "native_preflight_successes": 0,
     "native_preflight_execution_errors": 0,
-    "formal_candidates": 0,
-    "admission_opened": false,
-    "evidence": "docs/validation/validation-robocasa-mimicgen-g2-fridge-rack.json"
+    "formal_candidates": 376,
+    "admission_opened": true,
+    "evidence": "docs/validation/validation-robocasa-mimicgen-g2-fridge-rack.json",
+    "formal_successes": 60,
+    "formal_execution_errors": 0
   }
 }
