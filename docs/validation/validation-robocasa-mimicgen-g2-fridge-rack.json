@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.2",
-  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
+  "status": "DONE",
   "date": "2026-10-28",
   "base_commit": "126e4ad",
   "scope": [
@@ -542,8 +542,17 @@
     }
   ],
   "integration": {
-    "main_merged": false,
-    "pushed": false
+    "implementation_commit": "a826281",
+    "admission_commit": "7297879",
+    "main_merged": true,
+    "merge_strategy": "ff-only",
+    "whole_branch_review_passed": true,
+    "main_api_and_ui_postcheck": "passed",
+    "pushed": false,
+    "completed_branch": "codex/robocasa-mimicgen-g2-fridge-rack",
+    "completed_branch_deleted": true,
+    "primary_checkout": "detached at validated main; retained for next goal because app-managed primary checkout cannot be archived",
+    "shared_main_document_exception": "Only uncontested closeout documents are updated on main with explicit --only paths after branch deletion; implementation and admission already validated and merged."
   },
   "evidence_files": [
     {
@@ -637,6 +646,30 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/independent-closeout-review.json",
       "sha256": "db102874f5a1f867b041a1e338b7331475ed13ceaeae1fa7875391e3e5298e4a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/formal-admission-summary.json",
+      "sha256": "692c0c352cb5f400d79ed9a7a971f648d6eaee43169b449f33ee79e4502bfea6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/deploy-postcheck.json",
+      "sha256": "9fba44009122642bdc5645c06da0dd24bfc8173ac3d1f1486cd76696acab76e3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/ui-check.json",
+      "sha256": "327ee9848fe7ae74f634c17cbab41fba10e16bfc87b4b9f5654e0160b827f726"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/ui-final.jpg",
+      "sha256": "b79f5e7d51b3a7546a6f83369f7b8899c5f6709a6fa2ae281cc4e549336c5dab"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/worktree-build-cleanup-plan.json",
+      "sha256": "23eda5dc61cae1f615ff61693b4ab83b7a8bc5a1e6610947b873ae42fe4f0629"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/worktree-build-cleanup-result.json",
+      "sha256": "fd896c5f3d75313176a565e6430aaf42c3fbea47c27384070236ae7024571fdf"
     }
   ],
   "cleanup": {
@@ -696,6 +729,15 @@
         "plan_sha256": "df03baeeb4a1f683c700d71a133f316000ed04f317e270121203821b49906f1c",
         "journal_sha256": "bce521f7f9c4117fa19e721bdee328bebbc43fbe080fb50fabbf6d921ff8ada4"
       }
+    },
+    "worktree_build": {
+      "status": "completed",
+      "links_removed": 4,
+      "files_removed": 4,
+      "content_bytes_removed": 449993,
+      "plan_sha256": "23eda5dc61cae1f615ff61693b4ab83b7a8bc5a1e6610947b873ae42fe4f0629",
+      "retained_files_match": true,
+      "free_bytes_after": 478370988032
     }
   },
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-next-rack-plan.json",
@@ -712,5 +754,60 @@
     "generation_seconds": 3402.657952942187,
     "native_intermediate_files_removed": 120,
     "native_intermediate_content_bytes_removed": 666307442
+  },
+  "deployment": {
+    "commit": "7297879",
+    "catalog_total": 279,
+    "catalog_available": 135,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "persisted_catalog_matches": true,
+    "background_check_seconds": 353.8939587259665,
+    "latency_ms": {
+      "samples": 117,
+      "max": 90.47765494324267,
+      "min": 40.742205223068595
+    },
+    "scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing.",
+    "robocasa_mimicgen_available": 6,
+    "records": {
+      "generation_jobs": 8,
+      "datasets": 8,
+      "runs": 56,
+      "training_jobs": 2
+    }
+  },
+  "ui": {
+    "status": "passed",
+    "tasks": [
+      {
+        "task_id": "CloseFridgeDrawer",
+        "selected": true,
+        "official_fixed_pool": 10,
+        "source_selector_absent": true,
+        "plan_button_enabled": true,
+        "state_sha256": "d3c3318481e3e1f5833088ff513a429195a25c6c7645451e0c956ec605b60ebd"
+      },
+      {
+        "task_id": "OpenFridgeDrawer",
+        "selected": true,
+        "official_fixed_pool": 10,
+        "source_selector_absent": true,
+        "plan_button_enabled": true,
+        "state_sha256": "8422daef016f5f35253bdc1faff857bbafe54ce0b65b3a2ec8041dcb50ff4665"
+      },
+      {
+        "task_id": "SlideDishwasherRack",
+        "selected": true,
+        "official_fixed_pool": 10,
+        "source_selector_absent": true,
+        "plan_button_enabled": true,
+        "state_sha256": "3012f03b7f0805bc10a77507aaff5f1266f728cc013fb568f4f844088d091f62"
+      }
+    ],
+    "job_submitted": false,
+    "screenshot": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/ui-final.jpg",
+    "screenshot_sha256": "b79f5e7d51b3a7546a6f83369f7b8899c5f6709a6fa2ae281cc4e549336c5dab",
+    "connection_recovery": "stale browser runtime reset; same user tab retained"
   }
 }

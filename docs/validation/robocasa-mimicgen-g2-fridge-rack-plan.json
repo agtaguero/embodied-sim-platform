@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-batch-freeze.v1",
   "goal_id": "G2.2",
-  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
+  "status": "DONE",
   "sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
@@ -1383,6 +1383,11 @@
     "admission_opened": true,
     "evidence": "docs/validation/validation-robocasa-mimicgen-g2-fridge-rack.json",
     "formal_successes": 60,
-    "formal_execution_errors": 0
+    "formal_execution_errors": 0,
+    "main_merged": true,
+    "deployed": true,
+    "api_ui_postcheck_passed": true,
+    "cleanup_complete": true,
+    "completed_branch_deleted": true
   }
 }

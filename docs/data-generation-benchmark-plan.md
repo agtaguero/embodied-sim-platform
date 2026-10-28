@@ -301,3 +301,14 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   源归档/payload/机器人控制/夹爪/资产仍待审计，未猜测支持范围或启动下一批仿真。
   详见[G2.2验收](validation/validation-robocasa-mimicgen-g2-fridge-rack.json)与
   [G2.3冻结计划](validation/robocasa-mimicgen-g2-next-rack-plan.json)。
+
+- **G2.2 DONE（2026-10-28）**：实现`a826281`和准入`7297879`已ff-only合入main并
+  部署。三项页面固定10源、无需额外源数据集、计划按钮可用均通过，未提交用户作业。
+  目录279项/135可用，RoboCasa官方MimicGen累计6项；旧配方身份/可用性及8生成、
+  8数据集、56运行、2训练记录保持。一次后台核验353.89秒，117次HTTP响应
+  40.74–90.48ms；不代表页面渲染耗时。全部60条正式数据/原生HDF5、官方输入、
+  资产与安装下载缓存保留；额外清理4个临时链接及4份构建副本449993内容字节。
+  完成分支已删除，主checkout保留干净目录复用，未推送；收尾按main无交叉小型
+  文档例外逐文件提交，不重复已通过的原生、全回归或前端构建。下一批G2.3为
+  SlideOvenRack/SlideToasterOvenRack，先做官方输入和控制边界审计，再独立20条验收；
+  整个RoboCasa阶段尚未完成，RoboTwin、ManiSkill仍按既定顺序排队。
