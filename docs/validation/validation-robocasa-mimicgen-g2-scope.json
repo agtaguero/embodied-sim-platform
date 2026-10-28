@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-support-matrix.v1",
   "goal_id": "G2.0",
   "date": "2026-10-28",
-  "status": "VERIFIED_DOCUMENTATION_ONLY_PENDING_MAIN_CLOSEOUT",
+  "status": "DONE_STATIC_SCOPE_AUDIT_NOT_NATIVE_ADMISSION",
   "base_commit": "bb36676",
   "sources": {
     "robocasa": {
@@ -6282,5 +6282,15 @@
       "/tmp/build_g2_scope_docs.py",
       "/tmp/check_g2_scope.py"
     ]
+  },
+  "integration": {
+    "main_commit": "58388faa13c2cd9b69c88735ff643841b40b5dc2",
+    "method": "ff-only",
+    "main_post_checks": "147 passed; identical report hash and commit to reviewed branch",
+    "completed_branch": "codex/robocasa-mimicgen-g2-scope",
+    "completed_branch_deleted": true,
+    "checkout_retained_reason": "current task primary checkout cannot be archived; reused after detaching completed branch",
+    "pushed": false,
+    "next_goal": "G2.1 OpenDrawer and CloseDrawer"
   }
 }
