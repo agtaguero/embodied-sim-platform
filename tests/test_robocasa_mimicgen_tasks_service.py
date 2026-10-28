@@ -17,7 +17,7 @@ from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_tasks_lineage import bound_plan, episode, frozen_bindings
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher'])
 def drawer(request, tmp_path, monkeypatch):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
@@ -96,7 +96,7 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
 
 
 def test_task_binding_catalog_requires_ten_matching_successes_independently(monkeypatch):
-    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor')}
+    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor','OpenDishwasher','CloseDishwasher')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
     evidence={}
@@ -151,4 +151,12 @@ def test_g23_frozen_provider_identity_is_preserved(provider, expected):
     ('robocasa_mimicgen_close_oven', 'd63a8b6b63a73f19c277bc5417b4802bc5efb6c70ad9438ec7f5495ea2ccea7d'),
 ])
 def test_g24_frozen_provider_identity_is_preserved(provider, expected):
+    assert code_identity(provider) == expected
+
+
+@pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen_open_toaster_oven_door', 'a6f603de6f3ad67d0da352f3a95242bb01343c46cbb634ea35588b582e8d761f'),
+    ('robocasa_mimicgen_close_toaster_oven_door', '44c34a516a34b16542a9aec7dcf723cb09f2d929147675accf4e8f5a8e297832'),
+])
+def test_g25_frozen_provider_identity_is_preserved(provider, expected):
     assert code_identity(provider) == expected

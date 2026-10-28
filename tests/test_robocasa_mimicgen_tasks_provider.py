@@ -161,12 +161,14 @@ def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False
     return created, calls, verify_calls
 
 
-def test_registered_lazy_provider():
-    assert registration('robocasa_mimicgen_close_fridge_drawer')['module'] == 'robocasa_mimicgen_tasks'
-    assert load_provider('robocasa_mimicgen_close_fridge_drawer') is provider
+@pytest.mark.parametrize('provider_id', ['robocasa_mimicgen_close_fridge_drawer',
+    'robocasa_mimicgen_open_dishwasher', 'robocasa_mimicgen_close_dishwasher'])
+def test_registered_lazy_provider(provider_id):
+    assert registration(provider_id)['module'] == 'robocasa_mimicgen_tasks'
+    assert load_provider(provider_id) is provider
 
 
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher'])
 def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys(tmp_path, monkeypatch, task_id):
     created, calls, verified = install(monkeypatch)
     spec, events = plan(), []
@@ -178,7 +180,9 @@ def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys
         'OpenOven': 'robocasa_mimicgen_open_oven',
         'CloseOven': 'robocasa_mimicgen_close_oven',
         'OpenToasterOvenDoor': 'robocasa_mimicgen_open_toaster_oven_door',
-        'CloseToasterOvenDoor': 'robocasa_mimicgen_close_toaster_oven_door'}[task_id]
+        'CloseToasterOvenDoor': 'robocasa_mimicgen_close_toaster_oven_door',
+        'OpenDishwasher': 'robocasa_mimicgen_open_dishwasher',
+        'CloseDishwasher': 'robocasa_mimicgen_close_dishwasher'}[task_id]
     spec['recipe'].update(id=f'robocasa.{task_id}.mimicgen.v1', task_id=task_id, provider=provider_id)
     spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_' + task_id
     result = provider.generate(spec, tmp_path, lambda kind, **row: events.append((kind, row)))

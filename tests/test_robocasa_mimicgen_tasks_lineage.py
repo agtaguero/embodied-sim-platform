@@ -7,7 +7,7 @@ from local_platform.generation.source_replay import source_family
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation.robocasa_mimicgen_tasks_source import load_task_definition
 
-TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor']
+TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher']
 
 
 @pytest.fixture(autouse=True)
@@ -57,8 +57,9 @@ def test_ownership_matches_official_replay_and_actual_filtered_demo_keys(task_id
         assert source_family(replay, index) in family['source_families'].values()
 
 
-def test_task_pools_and_individual_families_stay_distinct():
-    opened, closed = [lineage.families(bound_plan(task)) for task in TASKS[:2]]
+@pytest.mark.parametrize('tasks', [TASKS[:2], ['OpenDishwasher', 'CloseDishwasher']])
+def test_task_pools_and_individual_families_stay_distinct(tasks):
+    opened, closed = [lineage.families(bound_plan(task)) for task in tasks]
     assert opened['pool_family'] != closed['pool_family']
     assert not set(opened['source_families'].values()) & set(closed['source_families'].values())
 

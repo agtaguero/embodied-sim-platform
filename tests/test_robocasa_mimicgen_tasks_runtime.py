@@ -15,8 +15,10 @@ from local_platform.generation.source_replay import file_hash
     ('CloseOven', 'stage_contact_door', [10, 20]),
     ('OpenToasterOvenDoor', 'stage_contact_handle', [5, 10]),
     ('CloseToasterOvenDoor', 'stage_contact_door', [10, 20]),
+    ('OpenDishwasher', 'stage_contact_handle', [5, 10]),
+    ('CloseDishwasher', 'stage_contact_door', [10, 20]),
 ])
-def test_oven_door_bindings_keep_distinct_official_stages(task_id, contact, offset):
+def test_door_bindings_keep_distinct_official_stages(task_id, contact, offset):
     definition = runtime.load_task_definition(task_id)
     assert definition['official_task_name'] == task_id
     stages = definition['runtime']['official_subtasks']
@@ -29,7 +31,21 @@ def test_oven_door_bindings_keep_distinct_official_stages(task_id, contact, offs
     assert final['subtask_term_offset_range'] == [0, 0]
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor'])
+@pytest.mark.parametrize('task_id', ['OpenDishwasher', 'CloseDishwasher'])
+def test_dishwasher_has_its_own_exact_official_binding(task_id):
+    definition, task = runtime.task_binding(task_id)
+    assert task['official_config_class'] == 'Kitchen' + task_id + '_Config'
+    assert task['template'] == f'mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/{task_id}.json'
+    assert task['prepared']['interface_name'] == 'MG_' + task_id
+    assert definition['source']['task_id'] == task_id
+    assert definition['source']['bootstrap_manifest'] == f'assets/{task_id}.json'
+    binding = runtime.registration(task['provider_id'])
+    assert [p for p in binding['sources'] if '/robocasa-mimicgen-tasks/' in p] == [
+        f'config/generation/robocasa-mimicgen-tasks/{task_id}.json',
+        f'config/generation/robocasa-mimicgen-tasks/assets/{task_id}.json']
+
+
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher'])
 def bound_input(tmp_path, monkeypatch, request):
     task_id = request.param
     definition = copy.deepcopy(runtime.load_task_definition(task_id))
