@@ -1,9 +1,9 @@
 {
   "schema_version": "robocasa-mimicgen-next-toaster-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T14:40:58.536295+00:00",
-  "status": "proposed_static_same_name_scope_confirmed_inputs_not_ready",
+  "status": "IN_PROGRESS_INPUT_AUDIT_PENDING",
   "proposed_goal": "G2.5",
-  "goal_activated": false,
+  "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.4 completes; this scope record does not activate or admit tasks.",
   "scope": [
     "OpenToasterOvenDoor",
@@ -526,7 +526,24 @@
     "stop_below_free_bytes": 8589934592,
     "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
   },
-  "execution": {
+  "goal_id": "G2.5",
+  "prerequisite": "G2.4 complete including main/deployment/UI/cleanup",
+  "scope_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/next-toaster-oven-door-scope-audit.json",
+    "sha256": "ae2020636202a300a9f0c42b3716ece74be4fc3845752e696c1e720a9f87a68c"
+  },
+  "activated_at": "2026-10-28T15:54:43.237517+00:00",
+  "base_commit": "7498b2d",
+  "branch": "codex/robocasa-mimicgen-g2-toaster-oven-doors",
+  "previous_goal_completion": {
+    "goal": "G2.4",
+    "tool_status": "complete",
+    "main_closeout_commit": "7498b2d",
+    "time_used_seconds": 4773,
+    "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/completion-audit.json",
+    "sha256": "536baac12444b69d88266b46b36dc9380e543fbb4b0c90fa84e6368e0a53e8f3"
+  },
+  "execution_at_static_scope_freeze": {
     "downloads": 0,
     "network_requests": 0,
     "new_native_runs": 0,
@@ -534,10 +551,12 @@
     "source_metadata_payloads_read": false,
     "tracked_files_modified": false
   },
-  "goal_id": "G2.5",
-  "prerequisite": "G2.4 complete including main/deployment/UI/cleanup",
-  "scope_audit": {
-    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/next-toaster-oven-door-scope-audit.json",
-    "sha256": "ae2020636202a300a9f0c42b3716ece74be4fc3845752e696c1e720a9f87a68c"
+  "execution_progress": {
+    "official_input_audit": "pending",
+    "source_preparation": "pending",
+    "native_preflight_candidates": 0,
+    "formal_candidates": 0,
+    "formal_successes": 0,
+    "admission_opened": false
   }
 }

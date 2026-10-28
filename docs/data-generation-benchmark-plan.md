@@ -34,7 +34,7 @@
 | G2.2 | DONE | CloseFridgeDrawer/OpenFridgeDrawer/SlideDishwasherRack官方MimicGen接入；固定官方归档及前10源选择，各20成功，主线/页面/清理收尾完成 | G2.3 |
 | G2.3 | DONE | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
 | G2.4 | DONE | OpenOven/CloseOven官方MimicGen接入；各20条官方any-step成功，分别报告终态20/18；主线、部署、页面及清理完成 | G2.5 |
-| G2.5 | QUEUED | OpenToasterOvenDoor/CloseToasterOvenDoor同名官方模板已静态核对；当前源机器人/控制/夹爪未知，待G2.4完成后审计输入并接入 | 下一RoboCasa冻结批次 |
+| G2.5 | IN_PROGRESS | OpenToasterOvenDoor/CloseToasterOvenDoor官方范围已冻结；从已完成G2.4继续，先审计实际源机器人/控制/夹爪和官方prepare | 下一RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -402,3 +402,11 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   文档并按明确路径提交，不重复全回归和原生。下一goal G2.5为官方
   OpenToasterOvenDoor/CloseToasterOvenDoor，实际源机器人/控制/夹爪仍待核验；
   整个RoboCasa阶段尚未完成，RoboTwin与ManiSkill仍按既定顺序排队。
+
+- **G2.5已启动（2026-10-28）**：G2.4工具goal已complete，累计4773秒（约80分钟），
+  完成审计与收尾主线`7498b2d`一致；从该基点创建
+  `codex/robocasa-mimicgen-g2-toaster-oven-doors`，复用干净checkout。
+  仅激活OpenToasterOvenDoor/CloseToasterOvenDoor官方冻结范围，源机器人、控制器、
+  缺省夹爪与归档摘要仍待实际输入核对；不复制下开式Oven放置偏移，不改官方任务名。
+  当前只完成启动记录，尚无本批输入下载、prepare或新原生结果；前10项MimicGen
+  准入保持，不重复G2.4原生及完整回归。见[G2.5计划](validation/robocasa-mimicgen-g2-toaster-oven-doors-plan.json)。
