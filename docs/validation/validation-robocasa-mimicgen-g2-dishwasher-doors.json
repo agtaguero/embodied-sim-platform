@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "goal_id": "G2.6",
+  "status": "PREFLIGHT_PASSED_FORMAL_RUNNING",
+  "recorded_at": "2026-10-28T23:17:05.439483+00:00",
+  "branch": "codex/robocasa-mimicgen-g2-dishwasher-doors",
+  "base_commit": "ef126c0f724658de724c716bb96af8d12eaf9698",
+  "validation_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029",
+  "official_boundary": {
+    "same_name_tasks": [
+      "OpenDishwasher",
+      "CloseDishwasher"
+    ],
+    "sources": {
+      "robocasa": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "robosuite": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c",
+      "mimicgen": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+      "robomimic": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    },
+    "official_controls_stages_placement_randomization_unchanged": true,
+    "official_success": "any-step OR; final native success recorded separately",
+    "source_selection": "first10 official retained LeRobot episodes, reversible format conversion; full selected pool and families TRAIN",
+    "source_gripper_types": "absent; preserved absence and verified actual official default PandaGripper",
+    "algorithm_modified": false,
+    "backend": "mujoco",
+    "robot": "PandaOmron"
+  },
+  "acceptance_policy": {
+    "id": "generation-formal-10.v1",
+    "minimum_accepted_episodes_per_task": 10,
+    "retain_all_successes": true
+  },
+  "budgets": {
+    "per_task": {
+      "source_preparation_timeout_seconds": 600,
+      "native_preflight_max_candidates": 1,
+      "native_preflight_timeout_seconds": 300,
+      "native_preflight_max_bytes": 1073741824,
+      "formal_target_accepted_episodes": 10,
+      "formal_max_candidates_including_retries": 200,
+      "formal_max_wall_seconds_including_retries": 2400,
+      "formal_max_output_bytes": 4294967296,
+      "max_steps_per_candidate": 1000
+    },
+    "batch": {
+      "source_preparation_serial": true,
+      "native_tasks_serial": true,
+      "formal_target_accepted_total": 20,
+      "formal_max_candidates_total": 400,
+      "formal_max_wall_seconds_total": 4800,
+      "formal_output_max_bytes_total": 8589934592,
+      "native_preflight_additional_candidates_total": 2,
+      "capacity_preflight_min_free_bytes": 34359738368,
+      "stop_below_free_bytes": 8589934592,
+      "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+    }
+  },
+  "implementation": {
+    "commit": "d8e8bd1df32f64bda35f9a2ae11eac713e82e8ee",
+    "worker_code_sha256": "7f245346eb07c4d18b1a48bdef0f5c011a257d27d9e5b8df804d2019f582e60e",
+    "shared_adapter_unchanged": true,
+    "prior_provider_identities_unchanged": 31,
+    "prior_mimicgen_gates_unchanged": 12,
+    "review": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/implementation-review.json",
+    "backend_commit": "b10957daf92eabc4c04a83420304df5059ed0064",
+    "frontend_fix": "Append OpenDishwasher/CloseDishwasher exact recipe IDs to official-source UI binding; backend/provider/worker unchanged."
+  },
+  "tests": {
+    "full_platform": {
+      "status": "passed",
+      "passed": 2571,
+      "failed": 0,
+      "skipped": 0,
+      "warnings": 2,
+      "seconds": 129.31,
+      "summary": "2571 passed, 2 warnings in 129.31s (0:02:09)",
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/full-pytest.log",
+      "tested_backend_commit": "b10957daf92eabc4c04a83420304df5059ed0064"
+    },
+    "frontend": {
+      "status": "passed",
+      "test_entry_files_passed": 2,
+      "failed": 0,
+      "cases_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/frontend-cases.log",
+      "build_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/frontend-build.log",
+      "build_modules": 1590,
+      "build_seconds": 0.82,
+      "source_fix_verified_by_cases": "Both new official recipe IDs freeze fixed10 source pool with no source_dataset_id; unrecognized augmentation still requires dataset",
+      "prior_dist_reuse_abandoned": "Original deployed dist lacks these two recipe IDs; initial reuse manifest retained as historical prechange evidence only"
+    }
+  },
+  "tasks": {
+    "OpenDishwasher": {
+      "input": {
+        "episode_count": 111,
+        "frames": 18086,
+        "archive_sha256": "9abdb816b6253cf331070b60711313a17580a85fa93fd3f8ab1d6c3ce98973e5",
+        "archive_bytes": 69376000,
+        "input_sha256": "6589fbfa524751a2c4dd873d422754ec922bc0e74735d150f261f4a9dd67d31e",
+        "full_payload_audit": "passed",
+        "actual_source_robot": "PandaOmron",
+        "gripper_types_present": false,
+        "new_asset_downloads": 0
+      },
+      "preparation": {
+        "task": "OpenDishwasher",
+        "valid_sources": 10,
+        "elapsed_seconds_including_initialization": 111.05393958301283,
+        "prepared_sha256": "003755d6062935e3c2904e71b029976a32ac4c66a43f2879848ee9360f4b5c88",
+        "gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "fxtr",
+          "class_name": "robocasa.models.fixtures.dishwasher.Dishwasher",
+          "handle_geom": "dishwasher_island_group_door_handle_main",
+          "handle_geom_id": 1624,
+          "door_joint_names": [
+            "dishwasher_island_group_door_joint"
+          ],
+          "environment_direct_bases": [
+            "OpenDropDownDoor"
+          ],
+          "native_placement_offsets": {
+            "X_OFS": 0.275,
+            "Y_OFS": -0.1
+          }
+        }
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 45.64548257109709,
+        "identity_sha256": "df7db4ef72370accf862ec9f3129f7d1486c4b5075401133f4e774b2377f6c5b",
+        "worker_code_sha256": "7f245346eb07c4d18b1a48bdef0f5c011a257d27d9e5b8df804d2019f582e60e",
+        "scope": "one complete diagnostic candidate; not formal admission"
+      },
+      "formal": "pending",
+      "admission_opened": false
+    },
+    "CloseDishwasher": {
+      "input": {
+        "episode_count": 111,
+        "frames": 15781,
+        "archive_sha256": "d7f337078d97a8d95fcf3e0b1441feb2495f751389709dd77346937f428a7fba",
+        "archive_bytes": 67338240,
+        "input_sha256": "6a6001561f7697d55b628f8b490fdf3a8c3b68cd6768ef9af5acc9b5521e3cae",
+        "full_payload_audit": "passed",
+        "actual_source_robot": "PandaOmron",
+        "gripper_types_present": false,
+        "new_asset_downloads": 0
+      },
+      "preparation": {
+        "task": "CloseDishwasher",
+        "valid_sources": 10,
+        "elapsed_seconds_including_initialization": 113.03845082200132,
+        "prepared_sha256": "69a160b469328cb0186475ddda3f64f74e0fd5cfc5a4eeaf47ccf3ddfa423793",
+        "gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "fxtr",
+          "class_name": "robocasa.models.fixtures.dishwasher.Dishwasher",
+          "handle_geom": "dishwasher_island_group_door_handle_main",
+          "handle_geom_id": 1624,
+          "door_joint_names": [
+            "dishwasher_island_group_door_joint"
+          ],
+          "environment_direct_bases": [
+            "CloseDropDownDoor"
+          ],
+          "native_placement_offsets": {
+            "X_OFS": 0.25,
+            "Y_OFS": -0.25
+          }
+        }
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 46.125289211981,
+        "identity_sha256": "3ed4efdb12ba39a2f15195ff62a0f835ad1f5eff39ed84f979df68bb4894f8ea",
+        "worker_code_sha256": "7f245346eb07c4d18b1a48bdef0f5c011a257d27d9e5b8df804d2019f582e60e",
+        "scope": "one complete diagnostic candidate; not formal admission"
+      },
+      "formal": "pending",
+      "admission_opened": false
+    }
+  },
+  "cleanup": {
+    "cpu": {
+      "status": "completed",
+      "entries_removed": 22544,
+      "content_bytes_removed": 80936872,
+      "symlink_targets_untouched": true,
+      "hardlink_ctime_changes_after_alias_removal": [
+        "/tmp/g26-platform-regression/test_plan_preview_and_repeated0/.local-data/source-replay/libero-official-goal-000/trajectory.h5",
+        "/tmp/g26-platform-regression/test_preview_is_read_only_and_0/project/.runtimes/policy-groot17/lib/installed.bin",
+        "/tmp/g26-platform-regression/test_source_index_provider_and0/.local-data/source-replay/suite-unit/trajectory.h5",
+        "/tmp/g26-platform-regression/test_hardlink_install_preserve0/.local-data/source-replay/suite-unit/trajectory.h5",
+        "/tmp/g26-platform-regression/test_resume_paths_are_owned_an2/.cache/downloads/groot17-cosmos/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/model.safetensors"
+      ],
+      "plan_sha256": "7c48c1326b37f032ae782609fdd07f7ed2126e5d52e7b4e4cb0c2ea1b4065529",
+      "free_bytes_after": 475233062912,
+      "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
+    },
+    "native": "protected while validation active"
+  },
+  "next_action": "Two serial formal10 runs and full retained dataset audit are running; public gates remain closed.",
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/input-readiness-summary.json",
+      "sha256": "5b3d6f296b0cf0e6fd6b02d5f24e05fab0ab63d4033aeef9e03b571431faad43"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/input-retention-audit.json",
+      "sha256": "9c2c2ead580fbe1711abd0cc469204fabac181f223f11d8d9a9a9eb41b8ae25c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/input-official-source-verification.json",
+      "sha256": "1b4adc04ad00ec6b5c2bb9c02df728c64982ac7fab9ca3703af4ed72836f8fe9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/input-preparation-summary.json",
+      "sha256": "449bdd4733e61d86033186d8c3e262153ba64f3f23a77f3a466ac12ef351f106"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/implementation-review.json",
+      "sha256": "1aebfd0ac537e30e90138f0e1b64b5a77a56f1c16697db63e86f57a5c1ec4942"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/implementation-provider-baseline.json",
+      "sha256": "8e387f0549a6e290ab61b012a26a4226f444f2340b45b4bf4764a1ee3c0cbaa7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/coordinator-script-review.json",
+      "sha256": "85b7bab6e0f25e4f3c029a2f57e5b860474e2d890d1dcab35b851d5820b4cd4b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/reused-validation-tools.json",
+      "sha256": "11a4652706194ff67503ae7daa1141e662925b2ed45739d24133277235c14033"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/frontend-reuse-dist-manifest.json",
+      "sha256": "504b924a72544f09ef126757b1f5a3e4e9dc0ed66b19c04ba22aba4fb91f18c6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/full-pytest.log",
+      "sha256": "e3cf01b78a600d30a4d5e93e26107c3c5df51278b0e3bf7d46c52129f1eab9d8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/frontend-cases.log",
+      "sha256": "8ba4a23eb660688901913e6db4ec072b9795551dd8ef3c97122b1b62aade5fdb"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/frontend-build.log",
+      "sha256": "576c4524c0949c762fd2b0d0490f9c8712866099d4f24dc8d09ad56803176e84"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/cpu-cleanup-plan.json",
+      "sha256": "7c48c1326b37f032ae782609fdd07f7ed2126e5d52e7b4e4cb0c2ea1b4065529"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/cpu-cleanup-result.json",
+      "sha256": "b53144c9f56ab288cda586841d40b15d1408be2ea19ceb5bdaa5336397c715c3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/preflight-report.json",
+      "sha256": "7d9eb933372bbb12610eb5da80bb9fe7d6dc5244b8d304ab6642369f005f7f8c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/CloseDishwasher/preflight-report.json",
+      "sha256": "76229b73d9662f6f2aaf70742b8f6564a621ca09f64baf1fbf6613b6ccfde2c4"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/open-failure-observation.json",
+      "sha256": "f34e58c40095fdbb40182fd9b17ee7ea98e67b2b2e1fe495cc805196f6ed5172"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/admission-script-review.json",
+      "sha256": "f012e7b2650b92005c4dc0fff685000b6deb607bcbe42188155fc958df76c543"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/deployment-cleanup-script-review.json",
+      "sha256": "25867e69da9862a4b19e56d4a0c741a32c978d2ce67c627874291efe7fb3c77f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/frontend-build-dist-manifest.json",
+      "sha256": "134e40eb0401f8d1eb436216808e19511878caff7dec4da846772bfb717d0575"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/next-official-scope-audit.json",
+      "sha256": "6179a868093e6b93249ba72fafb285565e8db8f335708a08216af53a9627cda1"
+    }
+  ],
+  "progress_checkpoint": {
+    "observed_at": "2026-10-28T23:32:37.865376+00:00",
+    "coordinator_session_id": 70328,
+    "formal_report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/formal-report.json",
+    "generation_id": "gen-493e234fd64c4e7395b1",
+    "task": "OpenDishwasher",
+    "snapshot_attempted_candidates": 93,
+    "snapshot_accepted_episodes": 1,
+    "snapshot_reason_counts": {
+      "native_task_failure": 92,
+      "None": 1
+    },
+    "terminal": false,
+    "resume_rule": "First inspect coordinator/job/host processes and existing reports; never rerun an existing formal phase. Maximum200 candidates/2400sec per task inclusive of retries. The current coordinator starts Close only if Open succeeds; if Open exhausts, inspect its terminal report before starting the still-unstarted Close formal phase."
+  },
+  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-microwave-doors-plan.json",
+  "next_goal_activated": false
+}
