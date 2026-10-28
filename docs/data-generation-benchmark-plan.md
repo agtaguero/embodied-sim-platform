@@ -31,7 +31,9 @@
 | G1 | DONE | RoboCasa官方MimicGen首项接入：固定fork及依赖，核对官方源格式；按官方模板准备源、生成、提取图像、平台发布。首项候选PickPlaceCounterToSink，20条新场景成功轨迹及导出/读取验收 | G2.0 |
 | G2.0 | DONE | RoboCasa官方模板支持矩阵：沿用G1固定官方版本，逐项核对模板、接口、任务名、机器人、后端、源数据和兼容缺口；冻结首批共享实现及预算。不凭名称猜映射，不启动无源或无明确官方依据的组合 | G2.1 |
 | G2.1 | DONE | OpenDrawer/CloseDrawer官方MimicGen共享接入；使用冻结前10源，各20成功，按每项200候选/2400秒/4GiB累计上限验收；保留G1有效身份与证据 | G2.2 |
-| G2.2 | IN_PROGRESS | CloseFridgeDrawer/OpenFridgeDrawer/SlideDishwasherRack官方MimicGen接入；固定官方归档及前10源选择，先核对payload/索引/默认夹爪和prepare，再各20成功验收 | 下一RoboCasa冻结批次 |
+| G2.2 | DONE | CloseFridgeDrawer/OpenFridgeDrawer/SlideDishwasherRack官方MimicGen接入；固定官方归档及前10源选择，各20成功，主线/页面/清理收尾完成 | G2.3 |
+| G2.3 | IN_PROGRESS | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
+| G2.4 | QUEUED | OpenOven/CloseOven同名官方模板静态边界已冻结；G2.3完成后核验官方输入、控制及默认夹爪，再按冻结累计预算接入 | 下一RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -54,7 +56,7 @@
 `robocasa-benchmark/mimicgen` fork及`ARISE-Initiative/robomimic`的`robocasa`分支，
 流程为源HDF5 → 子任务元数据 → `generate_dataset_multicore.py` → 图像提取。
 本机固定RoboCasa源码`2ce1aecdd76e29b52d32fdb160436c5a3e230b07`带相同教程；
-既有12/365是官方源重放验收。G1与G2.1合计已验收3项MimicGen组合，不能将二者相加为合成覆盖率；
+既有12/365是官方源重放验收。G1至G2.2合计已验收6项MimicGen组合，不能将二者相加为合成覆盖率；
 其余任务与依赖支持情况按G2冻结矩阵逐项核对。
 
 教程的64/65原子任务与官方数据集的60项合成数据口径不同，均不能外推365任务。
@@ -333,3 +335,12 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   原生任务失败，0执行错误。Toaster实际两阶段源索引相同，保留官方False选源语义。
   两项均在300秒/1GiB内，尚未开放正式准入。接下来串行正式各20成功，保持累计
   200候选/2400秒/4GiB上限；当前worker/配置/输入身份冻结。
+
+- **G2.3正式验收完成，待主线收尾（2026-10-28）**：Oven/Toaster分别88/84候选获得
+  20条官方any-step成功，约1054/585秒；终态分别18/20、20/20，0执行错误，预算均未超。
+  40个新场景/初态、7086控制步、14252双相机RGB观察、1000数组HDF5字节读回及
+  训练读取通过；Toaster全部成功轨迹保留官方跨阶段同源。两项独立身份准入已写入gate，
+  旧六项准入及provider闭包保持，不重复已通过的2254项回归、42项前端检查或旧原生。
+  两任务退出后，按宿主可见域进程核对和逐文件清单删除83份中间数组（483613886内容
+  字节）；保留正式40条、HDF5、官方源/资产/归档/安装缓存。历史中间目录仅剩元数据，
+  不再声称可完整遍历。下一批G2.4仅冻结OpenOven/CloseOven官方边界，未执行新批仿真。

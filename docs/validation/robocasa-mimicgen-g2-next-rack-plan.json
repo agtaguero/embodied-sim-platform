@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-rack-plan.v1",
   "created_at": "2026-10-28T11:38:38.426252+00:00",
-  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
+  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
   "requested_scope": [
     "SlideOvenRack",
     "SlideToasterOvenRack"
@@ -798,5 +798,11 @@
     "native_preflight_candidates": 2,
     "native_preflight_successes": 1,
     "native_preflight_execution_errors": 0
+  },
+  "execution_progress": {
+    "formal_candidates": 172,
+    "formal_successes": 40,
+    "formal_execution_errors": 0,
+    "admission_opened": true
   }
 }

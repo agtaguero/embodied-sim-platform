@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.3",
-  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
+  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
   "date": "2026-10-28",
   "base_commit": "9488ed4",
   "scope": [
@@ -17,7 +17,8 @@
     "task_scoped_registrations": true,
     "old_provider_closures_byte_identical": true,
     "old_native_campaigns_repeated": 0,
-    "worker_code_sha256": "5fd63eaf9de1aacc315e18b98d015ad6f53f57937c8ef31c57e480be758abaec"
+    "worker_code_sha256": "5fd63eaf9de1aacc315e18b98d015ad6f53f57937c8ef31c57e480be758abaec",
+    "commit": "f69f2e5"
   },
   "tests": {
     "full_platform": {
@@ -67,8 +68,77 @@
       },
       "official_select_src_per_subtask": true,
       "valid_source_episodes": 10,
-      "formal": "not_run",
-      "admission_opened": false,
+      "formal": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 88,
+        "catalog_verification": "one fresh phase snapshot; worker revalidates frozen binding before native calls",
+        "commands": 4776,
+        "dataset_id": "dataset-gen-cf6a92e8497046cd8d6e",
+        "dataset_sha256": "903264039d4b9103105365e934f4cb9bb81e20ffc31513eadbe9c2d61cfec861",
+        "distinct_initial_states": 20,
+        "distinct_scenes": 20,
+        "finished_at": "2026-10-28T13:44:45.114114+00:00",
+        "gate_modified": false,
+        "generation_elapsed_seconds": 1054.0519364390057,
+        "generation_id": "gen-cf6a92e8497046cd8d6e",
+        "identity_sha256": "08fccef530db5b6d340b4ab5dabb305557aa83535a377ddb39a436695741f5cb",
+        "job_error": null,
+        "job_status": "succeeded",
+        "latest_output_bytes": 637161672,
+        "max_bytes": 4294967296,
+        "max_candidates_cumulative": 200,
+        "max_wall_seconds_cumulative": 2400,
+        "maximum_observed_output_bytes": 637161672,
+        "minimum_observed_free_bytes": 477020971008,
+        "official_select_src_per_subtask": true,
+        "phase": "formal",
+        "plan_id": "gplan-00a13a56eb8c41b8a398",
+        "plan_sha256": "6e1774483126ad0764a79e868a1c7ffe9a3646220d9cf554dde6416c845e8080",
+        "retry_count": 0,
+        "rgb_observation_samples": 9592,
+        "schema_version": "robocasa-mimicgen-tasks-validation.v1",
+        "single_source_across_stages_verified": false,
+        "source_pool_family": "source-pool-dcbf163de1bf824334a76d1960b470ffab8ada7d3e83b96178e3c951cda06d12",
+        "started_at": "2026-10-28T13:26:16.485565+00:00",
+        "status": "passed",
+        "stop_reason": "target_reached",
+        "t_plus_one_contract": "passed",
+        "task_id": "SlideOvenRack",
+        "training_reader_transitions": 4776,
+        "whole_pool_split_verified": true,
+        "worker_code_sha256": "5fd63eaf9de1aacc315e18b98d015ad6f53f57937c8ef31c57e480be758abaec",
+        "final_native_successes": 18,
+        "official_any_step_successes": 20,
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 68,
+        "native_hdf5": {
+          "arrays_checked": 500,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-cf6a92e8497046cd8d6e",
+          "dataset_sha256": "903264039d4b9103105365e934f4cb9bb81e20ffc31513eadbe9c2d61cfec861",
+          "download_url": "/api/dataset-exports/export-38eec8c6a7e24631a0209a2fe9a1c0a4",
+          "format": "native_hdf5",
+          "id": "export-38eec8c6a7e24631a0209a2fe9a1c0a4",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideOvenRack/formal-platform/generation/exports/export-38eec8c6a7e24631a0209a2fe9a1c0a4.hdf5",
+          "sha256": "0c26a5b780dc1edacbfe0fd1f4989055d7ec4eac959f62c8ec6bd77d40fec04c",
+          "size_bytes": 148658871
+        },
+        "provider_code_sha256": "c632c29f24607ab81fec6958e2a7159f9c0d9d123167f5af87b6b51ab89da634",
+        "valid_source_demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ],
+        "excluded_source_demo_keys": []
+      },
+      "admission_opened": true,
       "native_preflight": {
         "status": "passed_native_path",
         "generation_id": "gen-b77a10f2524e4c998f08",
@@ -141,8 +211,77 @@
       },
       "official_select_src_per_subtask": false,
       "valid_source_episodes": 10,
-      "formal": "not_run",
-      "admission_opened": false,
+      "formal": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 84,
+        "catalog_verification": "one fresh phase snapshot; worker revalidates frozen binding before native calls",
+        "commands": 2310,
+        "dataset_id": "dataset-gen-8a4854f5625446558214",
+        "dataset_sha256": "eb713ed99ea4a6034d8ae3c15c444cab54b8b634f74b37f7192a6e1020825619",
+        "distinct_initial_states": 20,
+        "distinct_scenes": 20,
+        "finished_at": "2026-10-28T13:55:17.256817+00:00",
+        "gate_modified": false,
+        "generation_elapsed_seconds": 584.9982386860065,
+        "generation_id": "gen-8a4854f5625446558214",
+        "identity_sha256": "4acc9999fb139d27826db47a5b0678a23acaa46a6520576e4a7e0a98c785f947",
+        "job_error": null,
+        "job_status": "succeeded",
+        "latest_output_bytes": 365727659,
+        "max_bytes": 4294967296,
+        "max_candidates_cumulative": 200,
+        "max_wall_seconds_cumulative": 2400,
+        "maximum_observed_output_bytes": 365727659,
+        "minimum_observed_free_bytes": 476653555712,
+        "official_select_src_per_subtask": false,
+        "phase": "formal",
+        "plan_id": "gplan-8c1d03aaeeed4867ab30",
+        "plan_sha256": "8cf37a8d6e3178f8b126dc21f9d871c994d91efa6f69daa77973dee054151ba8",
+        "retry_count": 0,
+        "rgb_observation_samples": 4660,
+        "schema_version": "robocasa-mimicgen-tasks-validation.v1",
+        "single_source_across_stages_verified": true,
+        "source_pool_family": "source-pool-c66eec41501fe56adc592175a7accd73ee8679c44b0d7b94216be19b5807ffa6",
+        "started_at": "2026-10-28T13:44:45.131153+00:00",
+        "status": "passed",
+        "stop_reason": "target_reached",
+        "t_plus_one_contract": "passed",
+        "task_id": "SlideToasterOvenRack",
+        "training_reader_transitions": 2310,
+        "whole_pool_split_verified": true,
+        "worker_code_sha256": "5fd63eaf9de1aacc315e18b98d015ad6f53f57937c8ef31c57e480be758abaec",
+        "final_native_successes": 20,
+        "official_any_step_successes": 20,
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 64,
+        "native_hdf5": {
+          "arrays_checked": 500,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-8a4854f5625446558214",
+          "dataset_sha256": "eb713ed99ea4a6034d8ae3c15c444cab54b8b634f74b37f7192a6e1020825619",
+          "download_url": "/api/dataset-exports/export-75208c190dd94ccf9253109b6773e599",
+          "format": "native_hdf5",
+          "id": "export-75208c190dd94ccf9253109b6773e599",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideToasterOvenRack/formal-platform/generation/exports/export-75208c190dd94ccf9253109b6773e599.hdf5",
+          "sha256": "9fbb24c8c5218de136876f2cb37c00488e49ac479d859b667b07b032f0822d49",
+          "size_bytes": 82168784
+        },
+        "provider_code_sha256": "f3b396ec3c6bd37223a67f8997b13b49a570730f0b9b389ca80af10f04d5a618",
+        "valid_source_demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ],
+        "excluded_source_demo_keys": []
+      },
+      "admission_opened": true,
       "native_preflight": {
         "status": "passed_native_path",
         "generation_id": "gen-3722e4dbbf2c4c5998f2",
@@ -227,7 +366,34 @@
       "free_bytes_after": 477683875840,
       "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
     },
-    "native_outputs": "retained until formal acceptance replaces preflight and completes readback"
+    "native_outputs": "Completed intermediate arrays retired with exact plans; canonical READY20 and HDF5 per task retained; original reports remain immutable.",
+    "native_tasks": {
+      "SlideOvenRack": {
+        "files_removed": 43,
+        "content_bytes_removed": 318174260,
+        "retained": [
+          "canonical READY20 dataset",
+          "native HDF5 export",
+          "official inputs/prepared/source archive/assets/caches"
+        ],
+        "retirement_note": "preflight and formal worker/publication arrays retired; historical metadata is not fully traversable or resumable; canonical READY20 and HDF5 remain intact",
+        "plan_sha256": "a471ed61da81eea41a87c149a10673a77fb3d4af3fa3756418831f874cc4f7d4",
+        "journal_sha256": "2cfb7db7b94401bd60d4009160a853f0f853de8e0b546a1ce7a0de9168b5dd60"
+      },
+      "SlideToasterOvenRack": {
+        "files_removed": 40,
+        "content_bytes_removed": 165439626,
+        "retained": [
+          "canonical READY20 dataset",
+          "native HDF5 export",
+          "official inputs/prepared/source archive/assets/caches"
+        ],
+        "retirement_note": "preflight and formal worker/publication arrays retired; historical metadata is not fully traversable or resumable; canonical READY20 and HDF5 remain intact",
+        "plan_sha256": "4cea93032b4ef5c38bcd9e39d8dfd9c305b6277076b82a80aa261204088c00eb",
+        "journal_sha256": "5eb63a778be06cfd4e405b69101c095931a6cf5f43a586ec3c20987db22fdac6"
+      }
+    },
+    "process_check": "Host user-owned task cmdline/cwd/fd clear after session23994 exited0. Protected system processes reviewed through UID/argv; their cwd/fd were not inspectable. Original stricter check and follow-up evidence preserved."
   },
   "evidence_files": [
     {
@@ -273,6 +439,34 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/preflight-capacity-final.json",
       "sha256": "678598dccba2c3bf13b9704ae9d477a951baeb9783a4e617e12317d201325b71"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideOvenRack/formal-report.json",
+      "sha256": "7e4f5b8e4c5228b6e5b64944b29346445dfb64c3fd64078f568f3424a800cd5b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideToasterOvenRack/formal-report.json",
+      "sha256": "f5580c518c90b12aa316e5f7489c6f5106c644ddb9a38597884bf1b177c3593a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/native-cleanup-process-check-v2.json",
+      "sha256": "f4e3626d2fab3dae1b76e95f437d57b96688706ce0d06073703341b8d30a6333"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/closeout-script-review.json",
+      "sha256": "063ffcc3cc7c993b034c6ca4b9c4bff099b41ce674e3a9bc2f7512e66c34e693"
     }
-  ]
+  ],
+  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-oven-doors-plan.json",
+  "formal_totals": {
+    "accepted_episodes": 40,
+    "attempted_candidates": 172,
+    "normal_native_task_failures": 132,
+    "native_execution_errors": 0,
+    "commands": 7086,
+    "rgb_observation_samples": 14252,
+    "hdf5_arrays_checked": 1000,
+    "training_reader_transitions": 7086,
+    "content_bytes_removed": 483613886
+  }
 }

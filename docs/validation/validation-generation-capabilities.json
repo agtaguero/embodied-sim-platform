@@ -2592,6 +2592,36 @@
       "report_sha256": "23ed18194cc0acec4599196fbcfc167e9fd940b284188ec09d1654fb538d6492",
       "scope": "SlideDishwasherRack/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
       "status": "passed"
+    },
+    "robocasa.SlideOvenRack.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 4776,
+      "cumulative_attempted_candidates": 88,
+      "dataset_sha256": "903264039d4b9103105365e934f4cb9bb81e20ffc31513eadbe9c2d61cfec861",
+      "generation_id": "gen-cf6a92e8497046cd8d6e",
+      "identity_sha256": "08fccef530db5b6d340b4ab5dabb305557aa83535a377ddb39a436695741f5cb",
+      "plan_sha256": "6e1774483126ad0764a79e868a1c7ffe9a3646220d9cf554dde6416c845e8080",
+      "worker_code_sha256": "5fd63eaf9de1aacc315e18b98d015ad6f53f57937c8ef31c57e480be758abaec",
+      "provider_code_sha256": "c632c29f24607ab81fec6958e2a7159f9c0d9d123167f5af87b6b51ab89da634",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideOvenRack/formal-report.json",
+      "report_sha256": "7e4f5b8e4c5228b6e5b64944b29346445dfb64c3fd64078f568f3424a800cd5b",
+      "scope": "SlideOvenRack/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final18/20",
+      "status": "passed"
+    },
+    "robocasa.SlideToasterOvenRack.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 2310,
+      "cumulative_attempted_candidates": 84,
+      "dataset_sha256": "eb713ed99ea4a6034d8ae3c15c444cab54b8b634f74b37f7192a6e1020825619",
+      "generation_id": "gen-8a4854f5625446558214",
+      "identity_sha256": "4acc9999fb139d27826db47a5b0678a23acaa46a6520576e4a7e0a98c785f947",
+      "plan_sha256": "8cf37a8d6e3178f8b126dc21f9d871c994d91efa6f69daa77973dee054151ba8",
+      "worker_code_sha256": "5fd63eaf9de1aacc315e18b98d015ad6f53f57937c8ef31c57e480be758abaec",
+      "provider_code_sha256": "f3b396ec3c6bd37223a67f8997b13b49a570730f0b9b389ca80af10f04d5a618",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideToasterOvenRack/formal-report.json",
+      "report_sha256": "f5580c518c90b12aa316e5f7489c6f5106c644ddb9a38597884bf1b177c3593a",
+      "scope": "SlideToasterOvenRack/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
+      "status": "passed"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
