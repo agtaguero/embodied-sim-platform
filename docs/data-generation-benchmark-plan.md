@@ -425,3 +425,11 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   见[G2.5验收](validation/validation-robocasa-mimicgen-g2-toaster-oven-doors.json)。
   [G2.6洗碗机门计划](validation/robocasa-mimicgen-g2-dishwasher-doors-plan.json)仅冻结
   下一组官方同名范围和预算，源payload/机器人/控制/夹爪未知，未激活或运行。
+
+- **G2.5正式批次接续点（2026-10-29）**：实现`0dd1fb9`已本地提交，仍未合入main。
+  OpenToasterOvenDoor正式138候选取得20条官方any-step成功，终态19/20，约1124秒；
+  20个新场景/初态、3459控制步、6958双相机RGB观察、500数组HDF5字节读回及训练
+  读取通过，完整源池同TRAIN。CloseToasterOvenDoor正在同一串行协调器session15312
+  运行，最近观察为15候选/3成功；不得因观察中断重启或重置预算。两项新准入尚未
+  开放，正式数组保留到联合验收结束。接续时先核对该句柄或权威终态，完成Close后
+  才做联合准入、清理、主线与页面收尾；不重复Open原生或已通过的回归。

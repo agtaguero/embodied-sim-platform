@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.5",
-  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
+  "status": "OPEN_FORMAL_PASSED_CLOSE_FORMAL_RUNNING",
   "date": "2026-10-29",
   "base_commit": "10b91d8",
   "scope": [
@@ -18,7 +18,8 @@
     "old_provider_closures_byte_identical": true,
     "old_capabilities_preserved": 10,
     "old_native_campaigns_repeated": 0,
-    "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898"
+    "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898",
+    "commit": "0dd1fb9"
   },
   "tests": {
     "full_platform": {
@@ -157,7 +158,73 @@
       },
       "official_select_src_per_subtask": true,
       "valid_source_episodes": 8,
-      "formal": "not_run",
+      "formal": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 138,
+        "catalog_verification": "one fresh phase snapshot; worker revalidates frozen binding before native calls",
+        "commands": 3459,
+        "dataset_id": "dataset-gen-033fa1cb08ab49c4b766",
+        "dataset_sha256": "6a32228e37b1ecb864a686bbf7672982396dd7069c8ed082dd5e5b1a722b13cd",
+        "distinct_initial_states": 20,
+        "distinct_scenes": 20,
+        "finished_at": "2026-10-28T16:33:59.099076+00:00",
+        "gate_modified": false,
+        "generation_elapsed_seconds": 1124.0611537988298,
+        "generation_id": "gen-033fa1cb08ab49c4b766",
+        "identity_sha256": "7bdc1f4d3e59435bce47e69593eab6c6914e9598ed3228951953d3896e14bbc0",
+        "job_error": null,
+        "job_status": "succeeded",
+        "latest_output_bytes": 556092881,
+        "max_bytes": 4294967296,
+        "max_candidates_cumulative": 200,
+        "max_wall_seconds_cumulative": 2400,
+        "maximum_observed_output_bytes": 556092881,
+        "minimum_observed_free_bytes": 475438645248,
+        "official_select_src_per_subtask": true,
+        "phase": "formal",
+        "plan_id": "gplan-bf97901436b54334854f",
+        "plan_sha256": "161f5b100415640bfe994e3e9245e16011296e50f18cee01714f5e05f3a95eb2",
+        "retry_count": 0,
+        "rgb_observation_samples": 6958,
+        "schema_version": "robocasa-mimicgen-tasks-validation.v1",
+        "single_source_across_stages_verified": false,
+        "source_pool_family": "source-pool-2936700c7d860a265ca10054c040fb34f9cfbad2eda49c806ff1654c4d0263d5",
+        "started_at": "2026-10-28T16:14:23.953399+00:00",
+        "status": "passed",
+        "stop_reason": "target_reached",
+        "t_plus_one_contract": "passed",
+        "task_id": "OpenToasterOvenDoor",
+        "training_reader_transitions": 3459,
+        "whole_pool_split_verified": true,
+        "worker_code_sha256": "935be23b5912b26189bf988b5d956e1e722de365e63bb75ec4346f2d266d4898",
+        "final_native_successes": 19,
+        "native_hdf5": {
+          "arrays_checked": 500,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-033fa1cb08ab49c4b766",
+          "dataset_sha256": "6a32228e37b1ecb864a686bbf7672982396dd7069c8ed082dd5e5b1a722b13cd",
+          "download_url": "/api/dataset-exports/export-9e17a37d28854b80ba4d8cd7b6b0dda9",
+          "format": "native_hdf5",
+          "id": "export-9e17a37d28854b80ba4d8cd7b6b0dda9",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/formal-platform/generation/exports/export-9e17a37d28854b80ba4d8cd7b6b0dda9.hdf5",
+          "sha256": "deee5536553d605597305e35cf7874ddc823a62556b1a0f94564afe933208925",
+          "size_bytes": 125616101
+        },
+        "valid_source_demo_keys": [
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_8",
+          "demo_9"
+        ],
+        "excluded_source_demo_keys": [
+          "demo_0",
+          "demo_7"
+        ]
+      },
       "admission_opened": false,
       "native_preflight": {
         "status": "passed_native_path",
@@ -299,7 +366,17 @@
       },
       "official_select_src_per_subtask": true,
       "valid_source_episodes": 10,
-      "formal": "not_run",
+      "formal": {
+        "status": "running",
+        "generation_id": "gen-610acb75f68d4806ae29",
+        "coordinator_session_id": 15312,
+        "last_observed_progress": {
+          "attempted_candidates": 15,
+          "accepted_episodes": 3,
+          "recorded_at": "2026-10-28T16:38:16.414575+00:00"
+        },
+        "resume_rule": "Re-poll session15312 or inspect its authoritative terminal state; do not restart or reset cumulative budgets."
+      },
       "admission_opened": false,
       "native_preflight": {
         "status": "passed_native_path",
@@ -411,6 +488,10 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/parser-exclusion-audit.json",
       "sha256": "4494f5b3c4481210e565058ba26a082a00479192841c7605f2861159bd6b64d8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/formal-report.json",
+      "sha256": "2b95361532d4e8d61af1e4aa4bfe7432b39bdf210088c3d1f94cd8d244d2c01e"
     }
   ],
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-dishwasher-doors-plan.json"

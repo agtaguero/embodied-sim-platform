@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-toaster-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T14:40:58.536295+00:00",
-  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
+  "status": "OPEN_FORMAL_PASSED_CLOSE_FORMAL_RUNNING",
   "proposed_goal": "G2.5",
   "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.4 completes; this scope record does not activate or admit tasks.",
@@ -793,11 +793,17 @@
     "official_input_audit": "passed",
     "source_preparation": "passed",
     "native_preflight_candidates": 2,
-    "formal_candidates": 0,
-    "formal_successes": 0,
+    "formal_candidates": 153,
+    "formal_successes": 23,
     "admission_opened": false,
     "native_preflight_successes": 0,
-    "native_preflight_execution_errors": 0
+    "native_preflight_execution_errors": 0,
+    "formal_observation_recorded_at": "2026-10-28T16:38:16.414575+00:00",
+    "formal_counts_note": "Checkpoint only: Open final138/20 plus last live Close15/3; Close continues in session15312.",
+    "formal_completed_tasks": [
+      "OpenToasterOvenDoor"
+    ],
+    "formal_running_task": "CloseToasterOvenDoor"
   },
   "pending_prerequisites": [
     "Fresh formal20 per task including T+1, new scenes, full pool split and all-array export/readback",
