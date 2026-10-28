@@ -1,5 +1,7 @@
 # 数据合成后续推进记录
 
+2026-10-28起按用户批准的[官方接入阶段goal](data-generation-benchmark-plan.md)执行：页面收尾→RoboCasa→RoboTwin→ManiSkill。仅接入官方明确支持的组合；下方更大范围和旧暂停状态为历史记录，以新goal账本为准。
+
 最新额度收尾与线上待部署事项见 [2026-10-27 检查点](generation-checkpoint-20261027-quota.md)；其状态优先于下方历史快照。
 
 本轮于 2026-10-24 从 `main` 的 `fe0b38f` 开始，用户授权持续推进此前列明的全部
