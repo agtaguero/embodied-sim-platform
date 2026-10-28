@@ -312,3 +312,10 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   文档例外逐文件提交，不重复已通过的原生、全回归或前端构建。下一批G2.3为
   SlideOvenRack/SlideToasterOvenRack，先做官方输入和控制边界审计，再独立20条验收；
   整个RoboCasa阶段尚未完成，RoboTwin、ManiSkill仍按既定顺序排队。
+
+- **G2.3已启动（2026-10-28）**：G2.2工具goal已complete，累计约109分钟。下一goal
+  已创建，从收尾主线`78c0097`建立`codex/robocasa-mimicgen-g2-next-racks`，复用干净
+  checkout。先审计SlideOvenRack/SlideToasterOvenRack官方归档和前10条payload、
+  机器人/控制器/默认夹爪及资产，再补独立任务配置与registration；不重复旧原生。
+  前者官方逐阶段选源、后者跨阶段使用同一源的差别必须保留。当前仅完成静态支持
+  和预算冻结，尚无新原生结果；G1/G2.1/G2.2共6项MimicGen准入保持。
