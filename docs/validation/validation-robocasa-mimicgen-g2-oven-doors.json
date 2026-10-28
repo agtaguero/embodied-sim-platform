@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.4",
-  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
+  "status": "DONE",
   "date": "2026-10-28",
   "base_commit": "ec066be",
   "scope": [
@@ -411,8 +411,18 @@
     }
   },
   "integration": {
-    "main_merged": false,
-    "pushed": false
+    "main_merged": true,
+    "pushed": false,
+    "main_admission_commit": "aca3c54",
+    "implementation_commit": "a5c7cbd",
+    "merge_mode": "ff-only",
+    "deployed_commit": "aca3c54",
+    "postcheck": "passed",
+    "ui": "passed",
+    "completed_branch": "codex/robocasa-mimicgen-g2-oven-doors",
+    "completed_branch_deleted": true,
+    "worktree": "Primary checkout retained clean for reuse; detached main after task branch removal",
+    "closeout_documentation": "Uncontested small documentation update on clean main, committed by explicit paths; implementation unchanged so no repeat full/native checks."
   },
   "cleanup": {
     "cpu": {
@@ -458,7 +468,17 @@
         "journal_sha256": "70cf5221b065f3de05faa94262acc182afb060eb37d1e2eb75326f8d5191b71f"
       }
     },
-    "process_check": "Native session35669 exited0 before cleanup; host task cmdline/cwd/fd had no active references. Protected unrelated system processes reviewed by UID/argv; their cwd/fd not claimed inspected."
+    "process_check": "Native session35669 exited0 before cleanup; host task cmdline/cwd/fd had no active references. Protected unrelated system processes reviewed by UID/argv; their cwd/fd not claimed inspected.",
+    "worktree_build": {
+      "status": "completed",
+      "links_removed": 4,
+      "files_removed": 4,
+      "content_bytes_removed": 450055,
+      "plan_sha256": "a205ccf0490c4f0f038f58a92789e28db6d8323739e5c5c8ada8aedd9e879a24",
+      "retained_files_match": true,
+      "free_bytes_after": 476241018880
+    },
+    "total_content_bytes_removed": 522766044
   },
   "evidence_files": [
     {
@@ -520,6 +540,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/formal-admission-summary.json",
       "sha256": "930782e14a8b67ad7f90b3a7f65af71bddd726e345619aab201f8c1371e67ae8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/independent-closeout-review.json",
+      "sha256": "531add89384bf72bda4e4a2d8ba085102558539e5f3d912a0cc8bf497c1ffc66"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/deploy-postcheck.json",
+      "sha256": "6fded12ba5e2a1b8ca7c174ad87b529858debf6e1947df9c42fb16d9fd63b769"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/ui-postcheck.json",
+      "sha256": "03c485469e573a5830fd670528d76156db049ea7d5936abe003344b683cab23e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/worktree-build-cleanup-plan.json",
+      "sha256": "a205ccf0490c4f0f038f58a92789e28db6d8323739e5c5c8ada8aedd9e879a24"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/worktree-build-cleanup-result.json",
+      "sha256": "2af688e7f12491ae6805c73542ca32bfbe8943d16e6ce0e83bedadb421d7a521"
     }
   ],
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-toaster-oven-doors-plan.json",
@@ -533,5 +573,53 @@
     "native_execution_errors": 0,
     "hdf5_arrays_checked": 1040,
     "content_bytes_removed": 446885326
-  }
+  },
+  "completed_at": "2026-10-28T15:53:03.638288+00:00",
+  "deployment": {
+    "catalog_total": 283,
+    "catalog_available": 139,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "persisted_catalog_matches": true,
+    "background_check_seconds": 504.7075994319748,
+    "latency_ms": {
+      "samples": 166,
+      "max": 103.9529349654913,
+      "min": 49.488825956359506
+    },
+    "dist_index_sha256": "edcd34e420fa6c7d341243a77a560fabbc16c9f4071b2485f6dbcde0bee71b65",
+    "robocasa_mimicgen_admitted": 10,
+    "records": {
+      "generations": 8,
+      "datasets": 8,
+      "runs": 56,
+      "training_jobs": 2
+    },
+    "timing_scope": "One explicit deployment scan. HTTP timing is not browser paint. UI may use the successful snapshot during its normal automatic background refresh."
+  },
+  "ui": {
+    "status": "passed",
+    "checked_at": "2026-10-28T15:52:40.535115+00:00",
+    "tasks": {
+      "OpenOven": {
+        "selected_official_mimicgen": true,
+        "fixed_official_source_count": 10,
+        "extra_source_dataset_selector": false,
+        "plan_button_enabled": true,
+        "ax_sha256": "f01d7e14636aeae43cd764b1c62d3aedbc397c1499518e83406edadbf4523eda"
+      },
+      "CloseOven": {
+        "selected_official_mimicgen": true,
+        "fixed_official_source_count": 10,
+        "extra_source_dataset_selector": false,
+        "plan_button_enabled": true,
+        "ax_sha256": "1ca18cfe85e57c1f4363362b15aaab85f8abf68051f646a55d5f10c0aa799746"
+      }
+    },
+    "user_job_submitted": false,
+    "screenshot": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/ui-final.jpg",
+    "screenshot_sha256": "95f1dc0c3850d12c34ddac0d71e17081496142fa6a0d8a1d04c046a304fb6152",
+    "note": "Loaded deployed frontend and successful23:50 catalog snapshot; no manual catalog refresh or job submission. Reconnected stale browser control handle without app changes. HTTP measurements are not browser paint."
+  },
+  "completion_audit_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/completion-audit.json"
 }

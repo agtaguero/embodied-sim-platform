@@ -33,7 +33,7 @@
 | G2.1 | DONE | OpenDrawer/CloseDrawer官方MimicGen共享接入；使用冻结前10源，各20成功，按每项200候选/2400秒/4GiB累计上限验收；保留G1有效身份与证据 | G2.2 |
 | G2.2 | DONE | CloseFridgeDrawer/OpenFridgeDrawer/SlideDishwasherRack官方MimicGen接入；固定官方归档及前10源选择，各20成功，主线/页面/清理收尾完成 | G2.3 |
 | G2.3 | DONE | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
-| G2.4 | IN_PROGRESS | OpenOven/CloseOven同名官方模板静态边界已冻结；当前核验官方输入、控制及默认夹爪，再按冻结累计预算接入 | 下一RoboCasa冻结批次 |
+| G2.4 | DONE | OpenOven/CloseOven官方MimicGen接入；各20条官方any-step成功，分别报告终态20/18；主线、部署、页面及清理完成 | G2.5 |
 | G2.5 | QUEUED | OpenToasterOvenDoor/CloseToasterOvenDoor同名官方模板已静态核对；当前源机器人/控制/夹爪未知，待G2.4完成后审计输入并接入 | 下一RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
@@ -57,7 +57,7 @@
 `robocasa-benchmark/mimicgen` fork及`ARISE-Initiative/robomimic`的`robocasa`分支，
 流程为源HDF5 → 子任务元数据 → `generate_dataset_multicore.py` → 图像提取。
 本机固定RoboCasa源码`2ce1aecdd76e29b52d32fdb160436c5a3e230b07`带相同教程；
-既有12/365是官方源重放验收。G1至G2.3合计已验收8项MimicGen组合，不能将二者相加为合成覆盖率；
+既有12/365是官方源重放验收。G1至G2.4合计已验收10项MimicGen组合，不能将二者相加为合成覆盖率；
 其余任务与依赖支持情况按G2冻结矩阵逐项核对。
 
 教程的64/65原子任务与官方数据集的60项合成数据口径不同，均不能外推365任务。
@@ -389,3 +389,16 @@ G2先核对固定官方模板、任务名称映射和源可用性，冻结首批
   正式40条、HDF5、官方源/资产/归档/安装缓存保留。中间目录仅剩历史元数据，不能
   完整遍历或续跑。下一批G2.5仅冻结OpenToasterOvenDoor/CloseToasterOvenDoor官方
   范围；本批完成主线、部署、页面和清理复核前，不激活下一goal。
+
+- **G2.4 DONE（2026-10-28）**：实现`a5c7cbd`与准入`aca3c54`已ff-only合入main并部署。
+  两项页面固定10源、无需额外源数据集、计划按钮可用均通过，未提交用户作业。
+  目录283项/139可用，RoboCasa官方MimicGen累计10项；旧配方身份/可用性及8生成、
+  8数据集、56运行、2训练记录保持。一次后台核验504.71秒，166次HTTP响应
+  49.49–103.95ms，不代表页面渲染耗时。CloseOven正式198候选接近200上限，
+  官方any-step成功20/20与终态18/20分别保留，不推断其他任务成功率或放宽未来预算。
+  本批合计清理522766044内容字节，包括CPU临时产物、80份中间数组、4份构建副本；
+  4个临时链接已移除，正式40条/HDF5、官方源/资产/安装归档及缓存保留。
+  完成分支已删除，主checkout保留干净目录复用，未推送；收尾仅更新main无交叉
+  文档并按明确路径提交，不重复全回归和原生。下一goal G2.5为官方
+  OpenToasterOvenDoor/CloseToasterOvenDoor，实际源机器人/控制/夹爪仍待核验；
+  整个RoboCasa阶段尚未完成，RoboTwin与ManiSkill仍按既定顺序排队。
