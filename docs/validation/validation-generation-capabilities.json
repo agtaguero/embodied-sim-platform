@@ -2517,6 +2517,36 @@
       "report_sha256": "9b56a79786f2cea54d1afe76c322299db69d80bf781ae6d68d3399c818bad6bc",
       "provider_code_sha256": "4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554",
       "scope": "G1: PickPlaceCounterToSink/PandaOmron official pretrain template; locally validated dependency compatibility stack; 10 adapted official LeRobot inputs, not original published HDF5"
+    },
+    "robocasa.OpenDrawer.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 4243,
+      "cumulative_attempted_candidates": 82,
+      "dataset_sha256": "e2b1c1c77907aa25f036fdbe319e3ce41ac4cef4f8015b2290c2308a2428f5b4",
+      "generation_id": "gen-abd2572cfab84b03b91b",
+      "identity_sha256": "80b31b409bf4c09d7b21b3d9f71d0b04c7a5849ae7ebfa924511064d6e5675cc",
+      "plan_sha256": "d0408896438d88aab486e535c50ce3c35b0e5fde7881521138f24954844eaee1",
+      "provider_code_sha256": "14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/formal-report.json",
+      "report_sha256": "a74de1d15ecefce8a3b568b28495d003bac3dfdd478ce78f3a753a67c74f2da4",
+      "scope": "OpenDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official any-step OR, final19/20",
+      "status": "passed",
+      "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df"
+    },
+    "robocasa.CloseDrawer.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 2813,
+      "cumulative_attempted_candidates": 46,
+      "dataset_sha256": "e0eb17e14ca82e875676f34e16e68041a7b4cbab9730e5637580ba4b9008b7a7",
+      "generation_id": "gen-0999b86c13f549a59ab5",
+      "identity_sha256": "aaa3b9f50548de37b29c8ea41b3d70885eebce36ace4347174d8e693e8287f4b",
+      "plan_sha256": "ad59f3c68c1486f82da399de590bd5e9183e7263409e8349b7b9d02d304fef5e",
+      "provider_code_sha256": "14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/formal-report.json",
+      "report_sha256": "a9032491286aad7b3915b6ef26eeee1e10ffcfb82cafaea2d04879db40fb7eaa",
+      "scope": "CloseDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official any-step OR, final19/20",
+      "status": "passed",
+      "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

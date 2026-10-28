@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-drawers-acceptance.v1",
   "goal": "G2.1",
-  "status": "IN_PROGRESS_FORMAL_NATIVE_PENDING",
+  "status": "VERIFIED_PENDING_MAIN_INTEGRATION",
   "date": "2026-10-28",
   "base_commit": "f2fae0f",
   "scope": [
@@ -32,8 +32,9 @@
     "shared_helpers": "existing official G1 recorder/config/terminal/arrays/profile and generation loop",
     "g1_provider_sha256": "4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554",
     "g1_provider_identity_preserved": true,
-    "public_admission": "both new tasks remain closed until each has20 matching accepted episodes",
-    "source_verification_scope": "first10 selected bytes plus full frozen index and metadata; whole native assets independently freshly verified; archives and unselected episode arrays not rehashed"
+    "public_admission": "Each new recipe now has20 matching formal accepted episodes; live deployment pending",
+    "source_verification_scope": "first10 selected bytes plus full frozen index and metadata; whole native assets independently freshly verified; archives and unselected episode arrays not rehashed",
+    "provider_code_sha256": "14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa"
   },
   "budgets": {
     "per_task_prepare_seconds": 600,
@@ -88,7 +89,50 @@
           "excluded_source_demo_keys": []
         }
       ],
-      "formal_status": "not_started"
+      "formal_status": "passed",
+      "formal": {
+        "generation_id": "gen-abd2572cfab84b03b91b",
+        "plan_id": "gplan-3df11d94873345168000",
+        "plan_sha256": "d0408896438d88aab486e535c50ce3c35b0e5fde7881521138f24954844eaee1",
+        "dataset_id": "dataset-gen-abd2572cfab84b03b91b",
+        "dataset_sha256": "e2b1c1c77907aa25f036fdbe319e3ce41ac4cef4f8015b2290c2308a2428f5b4",
+        "identity_sha256": "80b31b409bf4c09d7b21b3d9f71d0b04c7a5849ae7ebfa924511064d6e5675cc",
+        "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df",
+        "generation_elapsed_seconds": 931.8094276681077,
+        "attempted_candidates": 82,
+        "accepted_episodes": 20,
+        "commands": 4243,
+        "rgb_observation_samples": 8526,
+        "distinct_initial_states": 20,
+        "distinct_scenes": 20,
+        "source_pool_family": "source-pool-a8b4499e067fd9f6ddfb8d5994923c81e6893ed5325939b18320af2e100c8fd5",
+        "whole_pool_split_verified": true,
+        "native_hdf5": {
+          "arrays_checked": 520,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-abd2572cfab84b03b91b",
+          "dataset_sha256": "e2b1c1c77907aa25f036fdbe319e3ce41ac4cef4f8015b2290c2308a2428f5b4",
+          "download_url": "/api/dataset-exports/export-fbde4922b175435a8520b1ff660fa9f7",
+          "format": "native_hdf5",
+          "id": "export-fbde4922b175435a8520b1ff660fa9f7",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/formal-platform/generation/exports/export-fbde4922b175435a8520b1ff660fa9f7.hdf5",
+          "sha256": "ebcdd5d018f4a1ba7c34d2e83f692d998cc33e34bce8161f4a02fa17bb61c675",
+          "size_bytes": 136502819
+        },
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/formal-report.json",
+        "report_sha256": "a74de1d15ecefce8a3b568b28495d003bac3dfdd478ce78f3a753a67c74f2da4",
+        "final_state_successes": 19,
+        "initial_state_successes": 0,
+        "success_rule": "Unmodified official any-step OR; final state recorded separately"
+      },
+      "cleanup": {
+        "files_removed": 43,
+        "content_bytes": 356260349,
+        "plan": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/cleanup-plan.json",
+        "plan_sha256": "0a5d6239e69b5a40c13b91b442d9d7bdfbf5e8c7abdb11263929641eae227d57",
+        "journal": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/cleanup-journal.jsonl",
+        "retirement_note": "preflight and formal worker/publication arrays retired; historical metadata is not fully traversable or resumable; canonical READY20 and HDF5 remain intact"
+      }
     },
     "CloseDrawer": {
       "source_id": "robocasa-close-drawer-pretrain-20250819-registry-v1",
@@ -130,7 +174,50 @@
           "excluded_source_demo_keys": []
         }
       ],
-      "formal_status": "not_started"
+      "formal_status": "passed",
+      "formal": {
+        "generation_id": "gen-0999b86c13f549a59ab5",
+        "plan_id": "gplan-c91a76220e874cfa8312",
+        "plan_sha256": "ad59f3c68c1486f82da399de590bd5e9183e7263409e8349b7b9d02d304fef5e",
+        "dataset_id": "dataset-gen-0999b86c13f549a59ab5",
+        "dataset_sha256": "e0eb17e14ca82e875676f34e16e68041a7b4cbab9730e5637580ba4b9008b7a7",
+        "identity_sha256": "aaa3b9f50548de37b29c8ea41b3d70885eebce36ace4347174d8e693e8287f4b",
+        "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df",
+        "generation_elapsed_seconds": 457.7602511330042,
+        "attempted_candidates": 46,
+        "accepted_episodes": 20,
+        "commands": 2813,
+        "rgb_observation_samples": 5666,
+        "distinct_initial_states": 20,
+        "distinct_scenes": 20,
+        "source_pool_family": "source-pool-068d368bf084dffbae03777a9bcef5141423e427c2485fafd44ec777ad82aec3",
+        "whole_pool_split_verified": true,
+        "native_hdf5": {
+          "arrays_checked": 520,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-0999b86c13f549a59ab5",
+          "dataset_sha256": "e0eb17e14ca82e875676f34e16e68041a7b4cbab9730e5637580ba4b9008b7a7",
+          "download_url": "/api/dataset-exports/export-c702d3a21a1641eb8ec258396dbbd063",
+          "format": "native_hdf5",
+          "id": "export-c702d3a21a1641eb8ec258396dbbd063",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/formal-platform/generation/exports/export-c702d3a21a1641eb8ec258396dbbd063.hdf5",
+          "sha256": "ddf19b4b1de045158db82122f33e81ac23394882101353660532954a3b8a705e",
+          "size_bytes": 93975555
+        },
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/formal-report.json",
+        "report_sha256": "a9032491286aad7b3915b6ef26eeee1e10ffcfb82cafaea2d04879db40fb7eaa",
+        "final_state_successes": 19,
+        "initial_state_successes": 0,
+        "success_rule": "Unmodified official any-step OR; final state recorded separately"
+      },
+      "cleanup": {
+        "files_removed": 40,
+        "content_bytes": 236284250,
+        "plan": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/cleanup-plan.json",
+        "plan_sha256": "c475e9aaba825bae3b42a1d3034048c90d7a56a54f1cf8c6f67c1d9750bd65c6",
+        "journal": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/cleanup-journal.jsonl",
+        "retirement_note": "preflight and formal worker/publication arrays retired; historical metadata is not fully traversable or resumable; canonical READY20 and HDF5 remain intact"
+      }
     }
   },
   "cleanup": {
@@ -179,5 +266,28 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/cpu-test-cleanup-result.json",
       "sha256": "680277053103390614e22a42ec24a9c52bc1d2f9a8f37b0192f6e6800da7de9a"
     }
-  ]
+  ],
+  "implementation_commit": "0e3fb45",
+  "formal_totals": {
+    "accepted": 40,
+    "attempted_candidates": 128,
+    "normal_task_failures": 88,
+    "execution_errors": 0,
+    "commands": 7056,
+    "rgb_observations": 14192,
+    "native_hdf5_arrays_checked": 1040,
+    "final_state_successes": 38,
+    "official_any_step_successes": 40
+  },
+  "next_batch": {
+    "plan": "docs/validation/robocasa-mimicgen-g2-fridge-rack-plan.json",
+    "goal": "G2.2",
+    "official_archives_retained_bytes": 222781440,
+    "tasks": [
+      "CloseFridgeDrawer",
+      "OpenFridgeDrawer",
+      "SlideDishwasherRack"
+    ],
+    "payload_index_and_official_prepare_still_pending": true
+  }
 }
