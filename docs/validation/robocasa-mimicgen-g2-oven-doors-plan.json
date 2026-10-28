@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-next-oven-doors-static-scope.v1",
   "created_at": "2026-10-28T13:02:15.375494+00:00",
-  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
+  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
   "proposed_goal": "G2.4",
   "goal_activated": true,
   "activation_boundary": "Only root may activate the next goal after G2.3 completion; this audit does not activate or admit these tasks.",
@@ -876,11 +876,12 @@
     "official_input_audit": "passed",
     "source_preparation": "passed",
     "native_preflight_candidates": 2,
-    "formal_candidates": 0,
-    "formal_successes": 0,
-    "admission_opened": false,
+    "formal_candidates": 238,
+    "formal_successes": 40,
+    "admission_opened": true,
     "native_preflight_successes": 0,
-    "native_preflight_execution_errors": 0
+    "native_preflight_execution_errors": 0,
+    "formal_execution_errors": 0
   },
   "execution_at_static_scope_freeze": {
     "downloads": 0,

@@ -2622,6 +2622,36 @@
       "report_sha256": "f5580c518c90b12aa316e5f7489c6f5106c644ddb9a38597884bf1b177c3593a",
       "scope": "SlideToasterOvenRack/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
       "status": "passed"
+    },
+    "robocasa.OpenOven.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 3118,
+      "cumulative_attempted_candidates": 40,
+      "dataset_sha256": "9cc9792bc2d05141e896873ce4b20955827cd56bdfb09d219d6f2f01a9a28471",
+      "generation_id": "gen-bdadd658063141aeaf07",
+      "identity_sha256": "68f2088321a4cae4a5fa2101c26eb5e7a223cf50b00123cbf7230ca7c33d6e98",
+      "plan_sha256": "a92b8bd6667f606eaf202e4d7ef6e36f77d06dd4d1cf4a06980ade9c734e9dd0",
+      "worker_code_sha256": "5d02340b22b16977d9fcedab00a0b17a1fb3473e2779cd94b1e84b6957f1b3c8",
+      "provider_code_sha256": "b26d378edbcbf7722aadd96db48bb986219ce618eac3f666c5ebb5530caa20a0",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/OpenOven/formal-report.json",
+      "report_sha256": "8f3bbcd8bde6ab2fa0e81ce5896063fd885371c3f0d17b0586c2b99dd9548861",
+      "scope": "OpenOven/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
+      "status": "passed"
+    },
+    "robocasa.CloseOven.mimicgen.v1": {
+      "accepted_episodes": 20,
+      "commands": 3718,
+      "cumulative_attempted_candidates": 198,
+      "dataset_sha256": "0acb028873e290e5947f478a2606362108c606cf500ecd769e76a7d8703ff1c7",
+      "generation_id": "gen-34289725cd034e4eadff",
+      "identity_sha256": "06511b2b3c3f71830215ad6658124b32f9da3eebc0e850062dfd778991438362",
+      "plan_sha256": "c696173d9e68bd5bc7233fce95b35aedeadf1a7537a6e588943cabdde7795de9",
+      "worker_code_sha256": "5d02340b22b16977d9fcedab00a0b17a1fb3473e2779cd94b1e84b6957f1b3c8",
+      "provider_code_sha256": "d63a8b6b63a73f19c277bc5417b4802bc5efb6c70ad9438ec7f5495ea2ccea7d",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/CloseOven/formal-report.json",
+      "report_sha256": "9acfb6c5bc7031be0daecd24158fff475dde26057cccec9eceb8a545e681b283",
+      "scope": "CloseOven/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final18/20",
+      "status": "passed"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

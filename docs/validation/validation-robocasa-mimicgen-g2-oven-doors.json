@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-tasks-acceptance.v1",
   "goal": "G2.4",
-  "status": "NATIVE_PREFLIGHT_PASSED_FORMAL_PENDING",
+  "status": "FORMAL_ACCEPTANCE_PASSED_MAIN_DEPLOY_PENDING",
   "date": "2026-10-28",
   "base_commit": "ec066be",
   "scope": [
@@ -18,7 +18,8 @@
     "old_provider_closures_byte_identical": true,
     "old_capabilities_preserved": 8,
     "old_native_campaigns_repeated": 0,
-    "worker_code_sha256": "5d02340b22b16977d9fcedab00a0b17a1fb3473e2779cd94b1e84b6957f1b3c8"
+    "worker_code_sha256": "5d02340b22b16977d9fcedab00a0b17a1fb3473e2779cd94b1e84b6957f1b3c8",
+    "commit": "a5c7cbd"
   },
   "tests": {
     "full_platform": {
@@ -125,8 +126,77 @@
       "native_y_ofs_observed": -0.1,
       "official_select_src_per_subtask": true,
       "valid_source_episodes": 10,
-      "formal": "not_run",
-      "admission_opened": false,
+      "formal": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 40,
+        "catalog_verification": "one fresh phase snapshot; worker revalidates frozen binding before native calls",
+        "commands": 3118,
+        "dataset_id": "dataset-gen-bdadd658063141aeaf07",
+        "dataset_sha256": "9cc9792bc2d05141e896873ce4b20955827cd56bdfb09d219d6f2f01a9a28471",
+        "distinct_initial_states": 20,
+        "distinct_scenes": 20,
+        "finished_at": "2026-10-28T15:02:47.516087+00:00",
+        "gate_modified": false,
+        "generation_elapsed_seconds": 443.8110918197781,
+        "generation_id": "gen-bdadd658063141aeaf07",
+        "identity_sha256": "68f2088321a4cae4a5fa2101c26eb5e7a223cf50b00123cbf7230ca7c33d6e98",
+        "job_error": null,
+        "job_status": "succeeded",
+        "latest_output_bytes": 412896925,
+        "max_bytes": 4294967296,
+        "max_candidates_cumulative": 200,
+        "max_wall_seconds_cumulative": 2400,
+        "maximum_observed_output_bytes": 412896925,
+        "minimum_observed_free_bytes": 476356345856,
+        "official_select_src_per_subtask": true,
+        "phase": "formal",
+        "plan_id": "gplan-8a7f4ed0daba4ee09ae4",
+        "plan_sha256": "a92b8bd6667f606eaf202e4d7ef6e36f77d06dd4d1cf4a06980ade9c734e9dd0",
+        "retry_count": 0,
+        "rgb_observation_samples": 6276,
+        "schema_version": "robocasa-mimicgen-tasks-validation.v1",
+        "single_source_across_stages_verified": false,
+        "source_pool_family": "source-pool-3b1c3be0c4d0c4a0cdf4826988c162f44a9733e256347019d54ffb6e5ef13a17",
+        "started_at": "2026-10-28T14:54:34.670856+00:00",
+        "status": "passed",
+        "stop_reason": "target_reached",
+        "t_plus_one_contract": "passed",
+        "task_id": "OpenOven",
+        "training_reader_transitions": 3118,
+        "whole_pool_split_verified": true,
+        "worker_code_sha256": "5d02340b22b16977d9fcedab00a0b17a1fb3473e2779cd94b1e84b6957f1b3c8",
+        "final_native_successes": 20,
+        "official_any_step_successes": 20,
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 20,
+        "native_hdf5": {
+          "arrays_checked": 520,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-bdadd658063141aeaf07",
+          "dataset_sha256": "9cc9792bc2d05141e896873ce4b20955827cd56bdfb09d219d6f2f01a9a28471",
+          "download_url": "/api/dataset-exports/export-18af26ecbdd540ec84e31b778dffa9ae",
+          "format": "native_hdf5",
+          "id": "export-18af26ecbdd540ec84e31b778dffa9ae",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/OpenOven/formal-platform/generation/exports/export-18af26ecbdd540ec84e31b778dffa9ae.hdf5",
+          "sha256": "c6a9c27dde3371d6e1c4106a0d1388a9f7927e9945b3362b8e916038540358c9",
+          "size_bytes": 95235122
+        },
+        "provider_code_sha256": "b26d378edbcbf7722aadd96db48bb986219ce618eac3f666c5ebb5530caa20a0",
+        "valid_source_demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ],
+        "excluded_source_demo_keys": []
+      },
+      "admission_opened": true,
       "native_preflight": {
         "status": "passed_native_path",
         "generation_id": "gen-156853ecf90a4919b83b",
@@ -226,8 +296,77 @@
       "native_y_ofs_observed": -0.25,
       "official_select_src_per_subtask": true,
       "valid_source_episodes": 10,
-      "formal": "not_run",
-      "admission_opened": false,
+      "formal": {
+        "accepted_episodes": 20,
+        "attempted_candidates": 198,
+        "catalog_verification": "one fresh phase snapshot; worker revalidates frozen binding before native calls",
+        "commands": 3718,
+        "dataset_id": "dataset-gen-34289725cd034e4eadff",
+        "dataset_sha256": "0acb028873e290e5947f478a2606362108c606cf500ecd769e76a7d8703ff1c7",
+        "distinct_initial_states": 20,
+        "distinct_scenes": 20,
+        "finished_at": "2026-10-28T15:39:05.508648+00:00",
+        "gate_modified": false,
+        "generation_elapsed_seconds": 2126.925343292998,
+        "generation_id": "gen-34289725cd034e4eadff",
+        "identity_sha256": "06511b2b3c3f71830215ad6658124b32f9da3eebc0e850062dfd778991438362",
+        "job_error": null,
+        "job_status": "succeeded",
+        "latest_output_bytes": 552459171,
+        "max_bytes": 4294967296,
+        "max_candidates_cumulative": 200,
+        "max_wall_seconds_cumulative": 2400,
+        "maximum_observed_output_bytes": 552459171,
+        "minimum_observed_free_bytes": 475802247168,
+        "official_select_src_per_subtask": true,
+        "phase": "formal",
+        "plan_id": "gplan-18070b89472f4e659247",
+        "plan_sha256": "c696173d9e68bd5bc7233fce95b35aedeadf1a7537a6e588943cabdde7795de9",
+        "retry_count": 0,
+        "rgb_observation_samples": 7476,
+        "schema_version": "robocasa-mimicgen-tasks-validation.v1",
+        "single_source_across_stages_verified": false,
+        "source_pool_family": "source-pool-0634e46312d2720caec8d608d6dcc4165cdc1b4ba124c1cad96b1b46e3569361",
+        "started_at": "2026-10-28T15:02:47.532752+00:00",
+        "status": "passed",
+        "stop_reason": "target_reached",
+        "t_plus_one_contract": "passed",
+        "task_id": "CloseOven",
+        "training_reader_transitions": 3718,
+        "whole_pool_split_verified": true,
+        "worker_code_sha256": "5d02340b22b16977d9fcedab00a0b17a1fb3473e2779cd94b1e84b6957f1b3c8",
+        "final_native_successes": 18,
+        "official_any_step_successes": 20,
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 178,
+        "native_hdf5": {
+          "arrays_checked": 520,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-34289725cd034e4eadff",
+          "dataset_sha256": "0acb028873e290e5947f478a2606362108c606cf500ecd769e76a7d8703ff1c7",
+          "download_url": "/api/dataset-exports/export-95c7bd163d684f798f45b81e6e1fd4b6",
+          "format": "native_hdf5",
+          "id": "export-95c7bd163d684f798f45b81e6e1fd4b6",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/CloseOven/formal-platform/generation/exports/export-95c7bd163d684f798f45b81e6e1fd4b6.hdf5",
+          "sha256": "325f579b6717eb76c0352f16df5207a55ec968a25b99e4f6c13c3f87289b6cf0",
+          "size_bytes": 116161246
+        },
+        "provider_code_sha256": "d63a8b6b63a73f19c277bc5417b4802bc5efb6c70ad9438ec7f5495ea2ccea7d",
+        "valid_source_demo_keys": [
+          "demo_0",
+          "demo_1",
+          "demo_2",
+          "demo_3",
+          "demo_4",
+          "demo_5",
+          "demo_6",
+          "demo_7",
+          "demo_8",
+          "demo_9"
+        ],
+        "excluded_source_demo_keys": []
+      },
+      "admission_opened": true,
       "native_preflight": {
         "status": "passed_native_path",
         "generation_id": "gen-761d5b3b9cde41a1af43",
@@ -292,7 +431,34 @@
       "free_bytes_after": 476772728832,
       "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
     },
-    "native_outputs": "Retained pending formal acceptance; no native data removed"
+    "native_outputs": "Completed intermediate arrays retired with exact plans; canonical READY20 and HDF5 per task retained; original reports remain immutable.",
+    "native_tasks": {
+      "OpenOven": {
+        "files_removed": 40,
+        "content_bytes_removed": 183943106,
+        "retained": [
+          "canonical READY20 dataset",
+          "native HDF5 export",
+          "official inputs/prepared/source archive/assets/caches"
+        ],
+        "retirement_note": "preflight and formal worker/publication arrays retired; historical metadata is not fully traversable or resumable; canonical READY20 and HDF5 remain intact",
+        "plan_sha256": "4d4365d73283398f46ebd538cbdc5415f9344973ee19cf9fb40a12d8871f4609",
+        "journal_sha256": "0691ad3f0dfca1d573ab7337d15d7777a428e7695be35089db4d18a7ecca80f5"
+      },
+      "CloseOven": {
+        "files_removed": 40,
+        "content_bytes_removed": 262942220,
+        "retained": [
+          "canonical READY20 dataset",
+          "native HDF5 export",
+          "official inputs/prepared/source archive/assets/caches"
+        ],
+        "retirement_note": "preflight and formal worker/publication arrays retired; historical metadata is not fully traversable or resumable; canonical READY20 and HDF5 remain intact",
+        "plan_sha256": "fbe34775eafa15a82256c1df9492224ec1c7f9670500d13c9a6fe59713b7f9e7",
+        "journal_sha256": "70cf5221b065f3de05faa94262acc182afb060eb37d1e2eb75326f8d5191b71f"
+      }
+    },
+    "process_check": "Native session35669 exited0 before cleanup; host task cmdline/cwd/fd had no active references. Protected unrelated system processes reviewed by UID/argv; their cwd/fd not claimed inspected."
   },
   "evidence_files": [
     {
@@ -338,7 +504,34 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/implementation-review.json",
       "sha256": "6159f625471211d646ed34052a9dc1d27accea6a2ab4626ccecb1fa118593075"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/OpenOven/formal-report.json",
+      "sha256": "8f3bbcd8bde6ab2fa0e81ce5896063fd885371c3f0d17b0586c2b99dd9548861"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/CloseOven/formal-report.json",
+      "sha256": "9acfb6c5bc7031be0daecd24158fff475dde26057cccec9eceb8a545e681b283"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/native-cleanup-process-check-v2.json",
+      "sha256": "3048957aeaa2e943e7f3b3bc12e83e897682685135be177c986a95d0ded24e0e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/formal-admission-summary.json",
+      "sha256": "930782e14a8b67ad7f90b3a7f65af71bddd726e345619aab201f8c1371e67ae8"
     }
   ],
-  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-toaster-oven-doors-plan.json"
+  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-toaster-oven-doors-plan.json",
+  "formal_totals": {
+    "accepted_episodes": 40,
+    "attempted_candidates": 238,
+    "commands": 6836,
+    "rgb_observation_samples": 13752,
+    "training_reader_transitions": 6836,
+    "normal_native_task_failures": 198,
+    "native_execution_errors": 0,
+    "hdf5_arrays_checked": 1040,
+    "content_bytes_removed": 446885326
+  }
 }
