@@ -555,4 +555,6 @@ G2.8实现`bb9ed3f`验证记录保持不变；OpenStandMixerHead 10/10，99候�
 <!-- g28-final-progress:end -->
 
 
-G2.9从已完成主线`58a3d06`启动：仅接入官方`OpenElectricKettleLid`与`CloseElectricKettleLid`，先核对真实payload，再实现、验证与准入。当前仅静态官方边界审查通过，尚无新下载、prepare、原生候选或准入；每项目标10条，正成功部分准入及200候选/2400秒上限保持。详见[计划](validation/robocasa-mimicgen-g2-electric-kettle-lids-plan.json)与[进度](validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json)。
+G2.9从已完成主线`58a3d06`启动：仅接入官方`OpenElectricKettleLid`与`CloseElectricKettleLid`，先核对真实payload，再实现、验证与准入。真实官方输入、prepare和运行绑定已通过，尚无原生候选或准入；每项目标10条，正成功部分准入及200候选/2400秒上限保持。详见[计划](validation/robocasa-mimicgen-g2-electric-kettle-lids-plan.json)与[进度](validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json)。
+
+G2.9实现已通过一次2979项完整回归、69项前端用例与构建。固定首10源池保持，官方解析有效源分别为Open9/Close8，均满足NN5；实际默认PandaGripper和button/lid geom已绑定。尚未原生生成或新增准入，下一步在原预算内串行预检和正式验收。

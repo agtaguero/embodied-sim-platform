@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.9",
   "title": "Official OpenElectricKettleLid / CloseElectricKettleLid",
-  "status": "ACTIVE_INPUT_PREREQUISITES_PENDING",
+  "status": "IMPLEMENTATION_VERIFIED_NATIVE_PREFLIGHT_PENDING",
   "created_at": "2026-10-29T03:03:47.490992+00:00",
   "scope": [
     "OpenElectricKettleLid",
@@ -37,7 +37,7 @@
       "task_id": "OpenElectricKettleLid",
       "official_task_name": "OpenElectricKettleLid",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/OpenElectricKettleLid/20250820",
         "published_mg_path": "v1.0/pretrain/atomic/OpenElectricKettleLid/20250820/mg/demo/2025-08-20-21-55-09",
@@ -45,8 +45,8 @@
         "archive_key": "pretrain/atomic/OpenElectricKettleLid/20250820/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/xywmovoafrygd4ry2mxdy56o9y3pt805",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/xywmovoafrygd4ry2mxdy56o9y3pt805.tar",
-        "network_verified": false,
-        "payload_status": "pending; no archive or metadata read"
+        "network_verified": true,
+        "payload_status": "downloaded_and_audited"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/OpenElectricKettleLid.json",
@@ -130,26 +130,75 @@
         "success": "electric_kettle.get_state(self)[lid] >= 0.95"
       },
       "source_metadata": {
-        "status": "pending",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "source_episode_count": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "action_layout": null,
-        "state_layout": null,
-        "post_reset_gripper": null,
-        "prepared_source_count": null
+        "status": "actual_source_prepare_and_gripper_verified",
+        "archive_sha256": "6a60b1f40d54af05a65cdbf71e315de9086a6fe13ffa67f25d30a22dfbb45db9",
+        "archive_size_bytes": 45424640,
+        "source_episode_count": 110,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types": {
+          "present": false,
+          "official_default_observed_separately": true
+        },
+        "fixture_refs": {
+          "verified_shape": "electric_kettle maps to original nonempty per-episode string",
+          "all_source_episodes_checked": true
+        },
+        "object_cfgs": [],
+        "action_layout": {
+          "parquet_dtype": "float64",
+          "parquet_width": 12,
+          "fps": 20
+        },
+        "state_layout": {
+          "parquet_observation_dtype": "float64",
+          "parquet_observation_width": 16,
+          "full_sim_state_widths": [
+            181,
+            183,
+            185,
+            189,
+            193,
+            195,
+            203,
+            213,
+            237,
+            247
+          ]
+        },
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 9,
+        "frozen_source_pool_count": 10
       }
     },
     {
       "task_id": "CloseElectricKettleLid",
       "official_task_name": "CloseElectricKettleLid",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/CloseElectricKettleLid/20250820",
         "published_mg_path": "v1.0/pretrain/atomic/CloseElectricKettleLid/20250820/mg/demo/2025-08-20-21-53-23",
@@ -157,8 +206,8 @@
         "archive_key": "pretrain/atomic/CloseElectricKettleLid/20250820/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/oz6gswnxtuov5smcaty1k6bsbpwaa7pa",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/oz6gswnxtuov5smcaty1k6bsbpwaa7pa.tar",
-        "network_verified": false,
-        "payload_status": "pending; no archive or metadata read"
+        "network_verified": true,
+        "payload_status": "downloaded_and_audited"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/CloseElectricKettleLid.json",
@@ -242,19 +291,67 @@
         "success": "electric_kettle.get_state(self)[lid] <= 0.01"
       },
       "source_metadata": {
-        "status": "pending",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "source_episode_count": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "action_layout": null,
-        "state_layout": null,
-        "post_reset_gripper": null,
-        "prepared_source_count": null
+        "status": "actual_source_prepare_and_gripper_verified",
+        "archive_sha256": "2b3c92291939a9f3acc09001e6cf1bbda2f2728ff39cd265afdb9a5ee5d5c34f",
+        "archive_size_bytes": 36771840,
+        "source_episode_count": 102,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types": {
+          "present": false,
+          "official_default_observed_separately": true
+        },
+        "fixture_refs": {
+          "verified_shape": "electric_kettle maps to original nonempty per-episode string",
+          "all_source_episodes_checked": true
+        },
+        "object_cfgs": [],
+        "action_layout": {
+          "parquet_dtype": "float64",
+          "parquet_width": 12,
+          "fps": 20
+        },
+        "state_layout": {
+          "parquet_observation_dtype": "float64",
+          "parquet_observation_width": 16,
+          "full_sim_state_widths": [
+            139,
+            163,
+            175,
+            181,
+            183,
+            197,
+            205,
+            223,
+            233
+          ]
+        },
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 8,
+        "frozen_source_pool_count": 10
       }
     }
   ],
@@ -485,5 +582,7 @@
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029",
   "actual_base_commit": "58a3d066acae81f3e4cc213e84dc8acd8ec80a39",
   "progress_record": "docs/validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json",
-  "next_action": "Inspect real official payload, preserve exact metadata, bind source preparation and actual default gripper before implementation/native validation."
+  "next_action": "Run each bounded native preflight once, then serial formal batches and independent v2 admission under original budgets.",
+  "current_progress": "Actual inputs, official prepare and default-gripper observations bound before one full regression and frontend build; no native generation candidates yet.",
+  "implementation_commit": "cadc3cca33a2b3a87d9c38a314851bd2b25116c5"
 }

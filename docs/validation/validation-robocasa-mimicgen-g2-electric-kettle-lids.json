@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.9",
-  "status": "ACTIVE_INPUT_PREREQUISITES_PENDING",
-  "updated_at": "2026-10-29T03:44:18.692741+00:00",
+  "status": "IMPLEMENTATION_VERIFIED_NATIVE_PREFLIGHT_PENDING",
+  "updated_at": "2026-10-29T04:04:02.419345+00:00",
   "scope": [
     "OpenElectricKettleLid",
     "CloseElectricKettleLid"
@@ -22,7 +22,11 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/next-official-scope-audit.json",
       "sha256": "b496d4fa95abaae28b8efb6f8a11980fad5fbd2fa57117fdb793647892e30398"
     },
-    "preserve": "Official button/lid geom, progressive opening, lid hold, cached-state success, controller and robot/gripper defaults; never fabricate source refs."
+    "preserve": "Official button/lid geom, progressive opening, lid hold, cached-state success, controller and robot/gripper defaults; never fabricate source refs.",
+    "current_verification": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/official-boundary-verification.json",
+      "sha256": "1383d5f0376cfdfd0b732a5679d0f1e71b705e141b200d2b9b7124e07f311b17"
+    }
   },
   "admission_policy": {
     "id": "generation-positive-success.v1",
@@ -69,34 +73,659 @@
   },
   "tasks": {
     "OpenElectricKettleLid": {
-      "official_payload": "not_started",
-      "source_prepare": "not_started",
-      "default_gripper_observation": "not_started",
-      "native_preflight": "not_started",
-      "formal": "not_started",
+      "official_payload": {
+        "status": "SOURCE_AUDIT_AND_FIRST10_INPUT_PASSED",
+        "source": {
+          "id": "robocasa-open-electric-kettle-lid-pretrain-20250820-mimicgen-v1",
+          "url": "https://utexas.box.com/shared/static/xywmovoafrygd4ry2mxdy56o9y3pt805.tar",
+          "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-electric-kettle-lids-20261029/OpenElectricKettleLid-20250820-lerobot.tar",
+          "archive_sha256": "6a60b1f40d54af05a65cdbf71e315de9086a6fe13ffa67f25d30a22dfbb45db9",
+          "archive_size_bytes": 45424640,
+          "archive_retained": true,
+          "source_index_sha256": "cd6d973429a9e89865ca1007b5f197159783d792db1b5d1bb2a54e0fb66faa55",
+          "full_retained_episode_count": 110,
+          "full_retained_samples": 10928,
+          "installed_bytes": 17225114,
+          "installed_file_count": 448,
+          "robot": "PandaOmron",
+          "controller_type": "HYBRID_MOBILE_BASE",
+          "arm_controller": "OSC_POSE",
+          "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+          "gripper_types_present": false,
+          "collection_versions": {
+            "mujoco_version": "3.3.1",
+            "robocasa_version": "0.5.1",
+            "robosuite_version": "1.5.2"
+          },
+          "fps": 20,
+          "metadata_sha256": "fda59305778ad8244d4cf3433b81da1b3d6e7fa2c1cc8abb569c4536beedee15",
+          "info_sha256": "939f5a2632cdf01eedbe91632b53e1fd6a58cd34b9d1bb59c3908aaf15c2cdfd",
+          "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb"
+        },
+        "assets": {
+          "bootstrap_resources": 3652,
+          "bootstrap_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/input-configs/assets/OpenElectricKettleLid.json",
+          "bootstrap_sha256": "476e591f83ad7139b5d0f4b98fb776bdb74c27fd45af6823abeb2502213dec6c",
+          "exact_existing_full_asset_manifest_subset": true,
+          "new_asset_downloads": 0
+        },
+        "first10_steps": 1111,
+        "full_sim_state_widths": [
+          181,
+          183,
+          185,
+          189,
+          193,
+          195,
+          203,
+          213,
+          237,
+          247
+        ],
+        "generic_source_adapter_unchanged": true
+      },
+      "source_prepare": {
+        "task_id": "OpenElectricKettleLid",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/OpenElectricKettleLid.json",
+          "sha256": "64a8e29930ead534a60877c88542caaf4d925331f27c8728bd6da534b2d733d5"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/OpenElectricKettleLid.json",
+          "sha256": "476e591f83ad7139b5d0f4b98fb776bdb74c27fd45af6823abeb2502213dec6c"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/prepare-result.json",
+          "sha256": "ac6582038323b17165af9c621fcc9df406eab48382407ce6186b5d6b9368acb4"
+        },
+        "prepared_sha256": "85e17dbe169aaba9f321a2b43806b6c4ce3061f336adfd65eeed0005647ade7e",
+        "input_sha256": "df4d105d094a9f16922bc13a5006b2867affe9e05212d05fd3a48405ecab06e0",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/official-parser.json",
+          "sha256": "472d2be4c1e2f99935bf1646c5f6f1c536e13dd9b5056f1260a197dcd7b52f2e"
+        },
+        "valid_source_count": 9,
+        "prepare_seconds": 84.0891083618626,
+        "total_preparation_seconds": 92.12915676087141,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "electric_kettle",
+          "class_name": "robocasa.models.fixtures.electric_kettle.ElectricKettle",
+          "registered_fixture_ref": "electric_kettle",
+          "registered_fixture_reference_matches": true,
+          "object_ref": "button",
+          "pose_type": "geom",
+          "pose_and_contact_geom": "electric_kettle_island_group_button_lid_main",
+          "pose_and_contact_geom_id": 1851,
+          "contact_gripper": "right",
+          "joints": {
+            "lid": {
+              "name": "electric_kettle_island_group_lid_joint",
+              "id": 105,
+              "qpos_after_reset": -0.0006438617814394784
+            },
+            "switch": {
+              "name": "electric_kettle_island_group_switch_joint",
+              "id": 106,
+              "qpos_after_reset": -0.00021032066726133004
+            },
+            "lid_button": {
+              "name": "electric_kettle_island_group_button_lid_joint",
+              "id": 104,
+              "qpos_after_reset": -0.00021065260944741178
+            }
+          },
+          "cached_state_after_reset": {
+            "lid": 0.0,
+            "switch": 0.0,
+            "lid_button": 0.0,
+            "turned_on": false
+          },
+          "lid_dynamics_after_reset": {
+            "_lid_speed": 0.5,
+            "_target_lid_angle": null,
+            "_last_lid_update": null,
+            "_num_steps_on": 0,
+            "_cooldown_time": 0
+          },
+          "environment_direct_bases": [
+            "Kitchen"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at electric_kettle",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": [
+            "electric_kettle"
+          ],
+          "registered_fixture_refs": [
+            "electric_kettle"
+          ],
+          "native_object_names": [],
+          "state_observation": "Official cached get_state and live joint qpos recorded separately; no update_state, set_lid or extra physics step"
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0
+      },
+      "default_gripper_observation": {
+        "status": "passed",
+        "binding": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "electric_kettle",
+          "class_name": "robocasa.models.fixtures.electric_kettle.ElectricKettle",
+          "registered_fixture_ref": "electric_kettle",
+          "registered_fixture_reference_matches": true,
+          "object_ref": "button",
+          "pose_type": "geom",
+          "pose_and_contact_geom": "electric_kettle_island_group_button_lid_main",
+          "pose_and_contact_geom_id": 1851,
+          "contact_gripper": "right",
+          "joints": {
+            "lid": {
+              "name": "electric_kettle_island_group_lid_joint",
+              "id": 105,
+              "qpos_after_reset": -0.0006438617814394784
+            },
+            "switch": {
+              "name": "electric_kettle_island_group_switch_joint",
+              "id": 106,
+              "qpos_after_reset": -0.00021032066726133004
+            },
+            "lid_button": {
+              "name": "electric_kettle_island_group_button_lid_joint",
+              "id": 104,
+              "qpos_after_reset": -0.00021065260944741178
+            }
+          },
+          "cached_state_after_reset": {
+            "lid": 0.0,
+            "switch": 0.0,
+            "lid_button": 0.0,
+            "turned_on": false
+          },
+          "lid_dynamics_after_reset": {
+            "_lid_speed": 0.5,
+            "_target_lid_angle": null,
+            "_last_lid_update": null,
+            "_num_steps_on": 0,
+            "_cooldown_time": 0
+          },
+          "environment_direct_bases": [
+            "Kitchen"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at electric_kettle",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": [
+            "electric_kettle"
+          ],
+          "registered_fixture_refs": [
+            "electric_kettle"
+          ],
+          "native_object_names": [],
+          "state_observation": "Official cached get_state and live joint qpos recorded separately; no update_state, set_lid or extra physics step"
+        }
+      },
+      "native_preflight": {
+        "status": "not_started"
+      },
+      "formal": {
+        "status": "not_started"
+      },
       "admission_opened": false
     },
     "CloseElectricKettleLid": {
-      "official_payload": "not_started",
-      "source_prepare": "not_started",
-      "default_gripper_observation": "not_started",
-      "native_preflight": "not_started",
-      "formal": "not_started",
+      "official_payload": {
+        "status": "SOURCE_AUDIT_AND_FIRST10_INPUT_PASSED",
+        "source": {
+          "id": "robocasa-close-electric-kettle-lid-pretrain-20250820-mimicgen-v1",
+          "url": "https://utexas.box.com/shared/static/oz6gswnxtuov5smcaty1k6bsbpwaa7pa.tar",
+          "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-electric-kettle-lids-20261029/CloseElectricKettleLid-20250820-lerobot.tar",
+          "archive_sha256": "2b3c92291939a9f3acc09001e6cf1bbda2f2728ff39cd265afdb9a5ee5d5c34f",
+          "archive_size_bytes": 36771840,
+          "archive_retained": true,
+          "source_index_sha256": "87515c01ea7fcc6f234e4f17ba9b4a2609664bfd9af56fdce690ffa80a51c4a1",
+          "full_retained_episode_count": 102,
+          "full_retained_samples": 7530,
+          "installed_bytes": 14287015,
+          "installed_file_count": 416,
+          "robot": "PandaOmron",
+          "controller_type": "HYBRID_MOBILE_BASE",
+          "arm_controller": "OSC_POSE",
+          "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+          "gripper_types_present": false,
+          "collection_versions": {
+            "mujoco_version": "3.3.1",
+            "robocasa_version": "0.5.1",
+            "robosuite_version": "1.5.2"
+          },
+          "fps": 20,
+          "metadata_sha256": "810412001d79c379edf98c2e167ced781d141c36a75b7daff6bc5766d3f9e501",
+          "info_sha256": "3d1cad9f04d430d5b322dfc6240484d443d4cca78dcda62f05f48b4ce8bd12b9",
+          "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb"
+        },
+        "assets": {
+          "bootstrap_resources": 3528,
+          "bootstrap_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/input-configs/assets/CloseElectricKettleLid.json",
+          "bootstrap_sha256": "b6623b9758eb17dea6dede967b180d6199b92e0f9a3373e5874e2e3eaf2377fe",
+          "exact_existing_full_asset_manifest_subset": true,
+          "new_asset_downloads": 0
+        },
+        "first10_steps": 789,
+        "full_sim_state_widths": [
+          139,
+          163,
+          175,
+          181,
+          183,
+          197,
+          205,
+          223,
+          233
+        ],
+        "generic_source_adapter_unchanged": true
+      },
+      "source_prepare": {
+        "task_id": "CloseElectricKettleLid",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/CloseElectricKettleLid.json",
+          "sha256": "d23eccfb842c010fec5e34980faaffdc750301a19d0bdd43d06560c57e6283e5"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/CloseElectricKettleLid.json",
+          "sha256": "b6623b9758eb17dea6dede967b180d6199b92e0f9a3373e5874e2e3eaf2377fe"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/prepare-result.json",
+          "sha256": "77c9c08c4843fb10dedbf3b3dec81fbc28bf79b60b21746ea0eef9fe59707dbf"
+        },
+        "prepared_sha256": "34a1fad08c6001be855750d4ca81fe48b3df672a327f5db9c5c9cc8405c23a26",
+        "input_sha256": "e6c8722c9b900631d05a09129a9165c7b900df63cedae1260562905d9f887484",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/official-parser.json",
+          "sha256": "7f3c7633bda3a73ab6a3307c1f2f40e91ccbaac7a5f4a88fa0cd57316d024d67"
+        },
+        "valid_source_count": 8,
+        "prepare_seconds": 88.09259610180743,
+        "total_preparation_seconds": 96.12574493396096,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "electric_kettle",
+          "class_name": "robocasa.models.fixtures.electric_kettle.ElectricKettle",
+          "registered_fixture_ref": "electric_kettle",
+          "registered_fixture_reference_matches": true,
+          "object_ref": "lid",
+          "pose_type": "geom",
+          "pose_and_contact_geom": "electric_kettle_island_group_lid_main",
+          "pose_and_contact_geom_id": 1853,
+          "contact_gripper": "right",
+          "joints": {
+            "lid": {
+              "name": "electric_kettle_island_group_lid_joint",
+              "id": 105,
+              "qpos_after_reset": 1.2649586178825698
+            },
+            "switch": {
+              "name": "electric_kettle_island_group_switch_joint",
+              "id": 106,
+              "qpos_after_reset": -0.0002103206672613301
+            },
+            "lid_button": {
+              "name": "electric_kettle_island_group_button_lid_joint",
+              "id": 104,
+              "qpos_after_reset": -0.00021065260944741165
+            }
+          },
+          "cached_state_after_reset": {
+            "lid": 0.9227910763666917,
+            "switch": 0.0,
+            "lid_button": 0.0,
+            "turned_on": false
+          },
+          "lid_dynamics_after_reset": {
+            "_lid_speed": 0.5,
+            "_target_lid_angle": 1.0,
+            "_last_lid_update": 0.5000000000000003,
+            "_num_steps_on": 0,
+            "_cooldown_time": 0
+          },
+          "environment_direct_bases": [
+            "Kitchen"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at electric_kettle",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": [
+            "electric_kettle"
+          ],
+          "registered_fixture_refs": [
+            "electric_kettle"
+          ],
+          "native_object_names": [],
+          "state_observation": "Official cached get_state and live joint qpos recorded separately; no update_state, set_lid or extra physics step"
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0
+      },
+      "default_gripper_observation": {
+        "status": "passed",
+        "binding": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "electric_kettle",
+          "class_name": "robocasa.models.fixtures.electric_kettle.ElectricKettle",
+          "registered_fixture_ref": "electric_kettle",
+          "registered_fixture_reference_matches": true,
+          "object_ref": "lid",
+          "pose_type": "geom",
+          "pose_and_contact_geom": "electric_kettle_island_group_lid_main",
+          "pose_and_contact_geom_id": 1853,
+          "contact_gripper": "right",
+          "joints": {
+            "lid": {
+              "name": "electric_kettle_island_group_lid_joint",
+              "id": 105,
+              "qpos_after_reset": 1.2649586178825698
+            },
+            "switch": {
+              "name": "electric_kettle_island_group_switch_joint",
+              "id": 106,
+              "qpos_after_reset": -0.0002103206672613301
+            },
+            "lid_button": {
+              "name": "electric_kettle_island_group_button_lid_joint",
+              "id": 104,
+              "qpos_after_reset": -0.00021065260944741165
+            }
+          },
+          "cached_state_after_reset": {
+            "lid": 0.9227910763666917,
+            "switch": 0.0,
+            "lid_button": 0.0,
+            "turned_on": false
+          },
+          "lid_dynamics_after_reset": {
+            "_lid_speed": 0.5,
+            "_target_lid_angle": 1.0,
+            "_last_lid_update": 0.5000000000000003,
+            "_num_steps_on": 0,
+            "_cooldown_time": 0
+          },
+          "environment_direct_bases": [
+            "Kitchen"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at electric_kettle",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": [
+            "electric_kettle"
+          ],
+          "registered_fixture_refs": [
+            "electric_kettle"
+          ],
+          "native_object_names": [],
+          "state_observation": "Official cached get_state and live joint qpos recorded separately; no update_state, set_lid or extra physics step"
+        }
+      },
+      "native_preflight": {
+        "status": "not_started"
+      },
+      "formal": {
+        "status": "not_started"
+      },
       "admission_opened": false
     }
   },
   "execution": {
     "native_runs": 0,
     "native_generation_candidates": 0,
-    "new_capability_gates": 0
+    "new_capability_gates": 0,
+    "official_prepare_runs": 2,
+    "default_gripper_observation_resets": 2
   },
   "tests": {
-    "status": "not_started",
-    "note": "G2.8 tests are historical dependency evidence only, not G2.9 acceptance."
+    "status": "passed",
+    "integration": {
+      "status": "passed",
+      "tested_product_commit": "cadc3cca33a2b3a87d9c38a314851bd2b25116c5",
+      "full_platform": {
+        "status": "passed",
+        "passed": 2979,
+        "failed": 0,
+        "skipped": 0,
+        "warnings": 2,
+        "summary": "2979 passed, 2 warnings in 157.37s (0:02:37)",
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/full-pytest.log",
+        "log_sha256": "e2a85bc31159128982054c0e6b19369c293391c7754bfeaf2250c05e04f52bb2",
+        "command": "PYTHONDONTWRITEBYTECODE=1 R/.venv/bin/python -B -m pytest -q --basetemp=/tmp/g29-platform-regression",
+        "runs": 1
+      },
+      "frontend": {
+        "status": "passed",
+        "failed": 0,
+        "cases_passed": 69,
+        "test_entry_files_passed": 2,
+        "cases_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/frontend-cases.log",
+        "build_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/frontend-build.log",
+        "build_modules": 1590,
+        "build_ms": 933,
+        "dist_manifest": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/frontend-dist-manifest.json",
+          "sha256": "f4f450fdb9e6cd5368c89c1e4788848983e08a3b4a309ab4cf00d74943a06973"
+        },
+        "runs": 1
+      }
+    }
   },
   "cleanup": {
-    "status": "no_test_outputs_yet",
-    "preserve_official_inputs_and_install_caches": true
+    "status": "cpu_tests_finished_cleanup_pending",
+    "preserve_official_inputs_and_install_caches": true,
+    "cpu_test_root": "/tmp/g29-platform-regression"
   },
-  "next_action": "Inspect real official payload, preserve exact metadata, bind source preparation and actual default gripper before implementation/native validation."
+  "next_action": "Run each bounded native preflight once, then serial formal batches and independent v2 admission under original budgets.",
+  "baseline": {
+    "old_providers": 37,
+    "old_capture_backends": 3,
+    "protected_closure_files": 162,
+    "old_gate_entries": 148,
+    "execution_identity": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/execution-identity-baseline.json",
+      "sha256": "63acf18bdbf60d704ba748bf18d2db44535141aa8a3d55f2329768d42f413984"
+    },
+    "capability_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/deploy-prior-gates.json",
+      "sha256": "55e32dd0c88ea0f957136209e253a84d669784732570a2f05ff1eb16820b3767"
+    }
+  },
+  "temporary_validation_links": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/temporary-validation-links.json",
+    "sha256": "6c26bf5a010da4e5243a5bbccaae46a9c3e166f6efd0a4335604cf7541dc5e00"
+  },
+  "progress": "Actual inputs, official prepare and default-gripper observations bound before one full regression and frontend build; no native generation candidates yet.",
+  "input_evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/input-readiness-summary.json",
+      "sha256": "d7c9a8400b38c6a87c0dd9b19f35659c4f8e1440057fe3fc21198e21cebcdc34"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/input-config-handoff.json",
+      "sha256": "7541d78f28ec677040b9a4939acc141a3ff57c13930dc55e62e75344e60a95e1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/input-script-reuse.json",
+      "sha256": "0546db772dfb0da2128e27286af4095d9ac979971c4f0bbba2e2a139faa246da"
+    }
+  ],
+  "implementation": {
+    "commit": "cadc3cca33a2b3a87d9c38a314851bd2b25116c5",
+    "current_verified_commit": "cadc3cca33a2b3a87d9c38a314851bd2b25116c5",
+    "worker_code_sha256": "0d6f8520709dc1b0feb61de8d30c494ab1a913a6fafdecd506121978654fb106",
+    "current_worker_code_sha256": "0d6f8520709dc1b0feb61de8d30c494ab1a913a6fafdecd506121978654fb106",
+    "previous_capability_gates": 148,
+    "previous_providers": 37,
+    "previous_capture_backends": 3,
+    "previous_closure_files": 162,
+    "previous_identities_unchanged": true,
+    "shared_algorithm_controller_success_modified": false,
+    "new_provider_count": 2,
+    "product_tree_sha256": "f7e6f7b0b91d512a481d62bcf65e2265ef0f795e54af43f9308b62d2e4b40f86"
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/official-boundary-verification.json",
+      "sha256": "1383d5f0376cfdfd0b732a5679d0f1e71b705e141b200d2b9b7124e07f311b17"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/execution-identity-baseline.json",
+      "sha256": "63acf18bdbf60d704ba748bf18d2db44535141aa8a3d55f2329768d42f413984"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/deploy-prior-gates.json",
+      "sha256": "55e32dd0c88ea0f957136209e253a84d669784732570a2f05ff1eb16820b3767"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/input-readiness-summary.json",
+      "sha256": "d7c9a8400b38c6a87c0dd9b19f35659c4f8e1440057fe3fc21198e21cebcdc34"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/input-config-handoff.json",
+      "sha256": "7541d78f28ec677040b9a4939acc141a3ff57c13930dc55e62e75344e60a95e1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/input-preparation-summary.json",
+      "sha256": "de94cf7d4fad9b0cb0c0dc90fe2a036359e458b3db988c3756a61357f6462497"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/final-independent-review.json",
+      "sha256": "29d106726ea07d9ed6f8643a2af3127806d827eac1e131058edd9a6e710aedc3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/coordinator-script-review.json",
+      "sha256": "e669f8e12a8999e93ab7b09a91c15d3586d7e7f391cee3b4efd11fe331be72de"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/cleanup-tools-review.json",
+      "sha256": "bcc42fa143904d22beafb1b24108c840fdaba748899ed48b1c4203c81ec74179"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/closeout-script-review.json",
+      "sha256": "0669c5251c29c8bd67bb5967569c454280445e3ea3064a1138d89291d58a6536"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/product-tree-before-validation.json",
+      "sha256": "25aec8b2808d1a6e22c7508885d29de7d3919136df156ae8ddd0fe2ff675a39f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/product-freeze.json",
+      "sha256": "2eaa57025e6c0bd3c33eab6c04a095ad09bf904018423231f32e21e175be6661"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/frontend-dist-manifest.json",
+      "sha256": "f4f450fdb9e6cd5368c89c1e4788848983e08a3b4a309ab4cf00d74943a06973"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/full-pytest.log",
+      "sha256": "e2a85bc31159128982054c0e6b19369c293391c7754bfeaf2250c05e04f52bb2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/frontend-cases.log",
+      "sha256": "6b6edf3bdc9143866ac550cbaa2ac654b447a327202e18008d57229639454473"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/frontend-build.log",
+      "sha256": "171f5695cbaa780bdff1dcbb803dbe1ab4e4e5ea622e4e0f1c7155a2b961fd96"
+    }
+  ]
 }
