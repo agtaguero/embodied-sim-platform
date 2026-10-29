@@ -565,4 +565,8 @@ G2.9实现`cadc3cc`验证记录保持不变；OpenElectricKettleLid 10/10，15�
 
 G2.9另修复页面目录扫描对同一24.6GB共享资产的重复校验：advisory单次扫描由20次完整hash改为首尾各1次，严格目录/所选配方/原生执行路径保持。独立实现`475fa23`通过2996项完整回归；原生2979项与前端69项/构建证据保持。部署后台检查218.969秒、接口70.894–101.577毫秒（非页面绘制耗时）；上一批18项后台871.313秒，当前20项。所有清理阶段共删除373781305字节文件内容，保留正式数据、官方下载和安装缓存。
 
-G2.10从已完成主线`90869df`启动，仅接入官方`TurnOnElectricKettle`；当前真实payload/prepare/原生验证均未开始。沿用10条目标、正成功部分准入与200候选/2400秒上限，不转入旧候选。详见[计划](validation/robocasa-mimicgen-g2-electric-kettle-power-plan.json)和[进度](validation/validation-robocasa-mimicgen-g2-electric-kettle-power.json)。
+<!-- g210-final-progress:start -->
+G2.10实现`26bdb10`验证记录保持不变；TurnOnElectricKettle 10/10，13候选，139.873秒，v2=passed，原job=succeeded，stop=target_reached。共核验250个HDF5数组、1238条训练转换；官方any-step成功10，final-state成功10。
+
+已按实际清理报告删除23个中间数组文件，含CPU临时树共198749571字节文件内容；保留10条canonical轨迹和1份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.10验收记录](validation/validation-robocasa-mimicgen-g2-electric-kettle-power.json)。
+<!-- g210-final-progress:end -->

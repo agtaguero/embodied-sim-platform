@@ -1,0 +1,624 @@
+{
+  "schema_version": 1,
+  "goal_id": "G2.11",
+  "title": "Official TurnOnSinkFaucet / TurnOffSinkFaucet",
+  "status": "INACTIVE_PENDING_G2_10_CLOSEOUT",
+  "created_at": "2026-10-29T05:00:34.451642+00:00",
+  "scope": [
+    "TurnOnSinkFaucet",
+    "TurnOffSinkFaucet"
+  ],
+  "activation": {
+    "required_previous_goal": "G2.10",
+    "condition": "G2.10 input/native/formal/admission evidence, final regression/build, local linear main integration, deployment/API/UI review, artifact and temporary-link/dist cleanup, and safe completed-branch cleanup must all finish before activation.",
+    "automatic_activation": false,
+    "previous_goal_completed": false,
+    "previous_goal_record": "docs/validation/validation-robocasa-mimicgen-g2-electric-kettle-power.json",
+    "goal_created": false,
+    "activated_after_verified_closeout": false
+  },
+  "selection_reason": "Small fixed two-task family already listed in the G2.0 matrix. Exact same-name registry, template, config, interface and environment definitions agree. Both use one fixed handle geom and the same two-stage contact/terminal sequence. No per-episode target knob selection or power-cache state is added by these two task classes. Source conversion readiness is explicitly pending.",
+  "frozen_official_sources": {
+    "robocasa": {
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+    },
+    "robosuite": {
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+    },
+    "mimicgen": {
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "robomimic": {
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    }
+  },
+  "shared_adapter_assessment": {
+    "status": "static fixed-stage/geom boundary consistent; actual source compatibility pending",
+    "fixed_stage_count": 2,
+    "geom_poses_supported": "existing generic execution forwards the exact official geom interfaces; actual reset/prepare remains pending",
+    "source_contract": "No payload or network read. Task path uses get_fixture only; archive fixture_refs may be empty. Actual metadata, complete distractor object_cfgs and byte-preserving index/conversion must be audited before selecting a converter.",
+    "offline_converter": "pending actual source audit; generic only if its unchanged contract is met; otherwise independently review a task-limited adapter with provenance. Do not extend the StandMixer-only empty-object converter by assumption.",
+    "official_defaults": "Preserve source robot/gripper requests and all official control, two-stage config, fixture/base/distractor placement, initial handle RNG and water state checks. Observe the default gripper only after actual official reset.",
+    "modifications": "Future minimal task-local registration/binding/tests only after evidence. No algorithm/controller/success changes or fabricated fixture metadata."
+  },
+  "tasks": [
+    {
+      "task_id": "TurnOnSinkFaucet",
+      "official_task_name": "TurnOnSinkFaucet",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/TurnOnSinkFaucet/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/TurnOnSinkFaucet/20250819/mg/demo/2025-08-21-12-24-03",
+        "dataset_registry_horizon": 600,
+        "archive_key": "pretrain/atomic/TurnOnSinkFaucet/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/3anr1aa9obr6surhz83npcsz77fevfsb",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/3anr1aa9obr6surhz83npcsz77fevfsb.tar",
+        "network_verified": false,
+        "payload_status": "pending_not_read_or_downloaded",
+        "archive_sha256": null,
+        "archive_size_bytes": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/TurnOnSinkFaucet.json",
+        "sha256": "9bae9a1d3438c9df4c66e09f647190352b61f37215e3ebc3324143b5e9466dfb",
+        "name": "TurnOnSinkFaucet",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_sink/TurnOnSinkFaucet/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_sink/TurnOnSinkFaucet/2024-04-25/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "TurnOnSinkFaucet_Config",
+        "registered_NAME": "TurnOnSinkFaucet",
+        "base_class": "MG_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_TurnOnSinkFaucet",
+        "object_ref": "handle",
+        "pose_type": "geom",
+        "pose_and_contact_name": "env.sink.name + \"_handle_main\"",
+        "contact_gripper": "right",
+        "dynamic_stages": false,
+        "skip_stage": false,
+        "custom_postprocess": false
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "effective": {
+            "object_ref": "handle",
+            "subtask_term_signal": "stage_contact_handle",
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "effective": {
+            "object_ref": "handle",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "base_class": "ManipulateSinkFaucet(Kitchen)",
+        "fixture_type": "FixtureType.SINK",
+        "reference_registration": "get_fixture only; no register_fixture_ref in the task path",
+        "fixture_refs_actual": "pending_archive_metadata_audit",
+        "init_robot_base_ref": "self.sink",
+        "behavior": "turn_on",
+        "initial_handle": "off via official set_handle_state",
+        "success": "sink.get_handle_state(env)[water_on]",
+        "placement": "Preserve 1-3 counter distractors and one washable sink distractor with official object_cfgs, regions and scene/base randomization.",
+        "fixture_state": "Keep official get_handle_state and water_on predicate after modulo 2*pi; also retain spout/temperature reads and native water site updates. No threshold replacement or extra state forcing."
+      },
+      "source_metadata": {
+        "status": "pending_real_payload",
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types": null,
+        "gripper_types_present": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "prepared_source_count": null,
+        "official_parser_valid_source_count": null
+      }
+    },
+    {
+      "task_id": "TurnOffSinkFaucet",
+      "official_task_name": "TurnOffSinkFaucet",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/TurnOffSinkFaucet/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/TurnOffSinkFaucet/20250819/mg/demo/2025-08-21-10-27-00",
+        "dataset_registry_horizon": 300,
+        "archive_key": "pretrain/atomic/TurnOffSinkFaucet/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/rad2425851i9eehaoumh1op71mxrnh8z",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/rad2425851i9eehaoumh1op71mxrnh8z.tar",
+        "network_verified": false,
+        "payload_status": "pending_not_read_or_downloaded",
+        "archive_sha256": null,
+        "archive_size_bytes": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/TurnOffSinkFaucet.json",
+        "sha256": "4f449a9ac3a5cb2cf464b95b4935e7b3eeaca259ba508843f44050094b1e8e78",
+        "name": "TurnOffSinkFaucet",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_sink/TurnOffSinkFaucet/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_sink/TurnOffSinkFaucet/2024-04-25/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "TurnOffSinkFaucet_Config",
+        "registered_NAME": "TurnOffSinkFaucet",
+        "base_class": "MG_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_TurnOffSinkFaucet",
+        "object_ref": "handle",
+        "pose_type": "geom",
+        "pose_and_contact_name": "env.sink.name + \"_handle_main\"",
+        "contact_gripper": "right",
+        "dynamic_stages": false,
+        "skip_stage": false,
+        "custom_postprocess": false
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "effective": {
+            "object_ref": "handle",
+            "subtask_term_signal": "stage_contact_handle",
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "effective": {
+            "object_ref": "handle",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "base_class": "ManipulateSinkFaucet(Kitchen)",
+        "fixture_type": "FixtureType.SINK",
+        "reference_registration": "get_fixture only; no register_fixture_ref in the task path",
+        "fixture_refs_actual": "pending_archive_metadata_audit",
+        "init_robot_base_ref": "self.sink",
+        "behavior": "turn_off",
+        "initial_handle": "on via official set_handle_state and RNG",
+        "success": "not sink.get_handle_state(env)[water_on]",
+        "placement": "Preserve 1-3 counter distractors and one washable sink distractor with official object_cfgs, regions and scene/base randomization.",
+        "fixture_state": "Keep official get_handle_state and water_on predicate after modulo 2*pi; also retain spout/temperature reads and native water site updates. No threshold replacement or extra state forcing."
+      },
+      "source_metadata": {
+        "status": "pending_real_payload",
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types": null,
+        "gripper_types_present": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "prepared_source_count": null,
+        "official_parser_valid_source_count": null
+      }
+    }
+  ],
+  "template_source_note": "Historical template dataset paths and filter_key=100_demos are provenance only; they are not evidence that the newly selected official pretrain archives were read. No alternate task or dataset name mapping is authorized.",
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "input_audit",
+      "requirements": [
+        "Verify exact same-name official archives and all retained arrays/XML/metadata/assets.",
+        "Read real robot/controller/gripper, fixture_refs/object_cfgs and action/state layouts; do not infer them from current source.",
+        "Freeze first10 inputs and byte-preserving provenance; if generic offline source checks fail, review a task-local converter without changing old providers.",
+        "If actual fixture_refs is empty, stop generic conversion and review a task-limited offline converter retaining original refs and nonempty object_cfgs; do not borrow the StandMixer empty-object contract or relax old source checks."
+      ]
+    },
+    {
+      "step": 2,
+      "name": "official_prepare_and_actual_reset",
+      "requirements": [
+        "Run each same-name official prepare serially within its preparation limit.",
+        "Observe actual gripper, raw fixture_refs, selected sink, handle_main geom, handle_joint/spout_joint/handle_temp_joint and water site; preserve official reset_to/update_state and native distractor placement.",
+        "Require at least five unique valid first10 source keys; do not add a contact offset or substitute a different task/interface if source parsing fails."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "complete_tracked_runtime_bindings",
+      "requirements": [
+        "Fill runtime.prepared and resolved_gripper_binding from actual evidence before regression.",
+        "Freeze prepared/input/provenance/template/stage/asset identities independently for each task."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "freeze_product_tree",
+      "requirements": [
+        "Complete minimal task-local registration and meaningful tests, then freeze product/config and worker identities.",
+        "Compare every previous provider/capture closure; any necessary shared change needs its own identity review and revalidation."
+      ]
+    },
+    {
+      "step": 5,
+      "name": "one_final_regression_and_frontend_build",
+      "requirements": [
+        "Run one complete platform regression, frontend tests and build only after prepare and tracked runtime bindings are complete.",
+        "Do not run final regression concurrently with prepare; later product/runtime changes invalidate this boundary."
+      ]
+    },
+    {
+      "step": 6,
+      "name": "diagnostic_then_formal",
+      "requirements": [
+        "After final checks pass, run one bounded preflight per task followed by serial formal attempts.",
+        "Count all retries against original per-task budgets; retain and audit every qualified success."
+      ]
+    },
+    {
+      "step": 7,
+      "name": "close_and_integrate",
+      "requirements": [
+        "Record actual/target/stop reason and independent admission without rewriting formal job history.",
+        "Complete local linear main integration, post-merge review, file-accounted cleanup and safe completed-branch cleanup.",
+        "Complete deployed API/UI verification, retained-evidence-safe file cleanup and temporary link/dist cleanup before safe completed-branch deletion."
+      ]
+    }
+  ],
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 20,
+    "formal_max_candidates_total": 400,
+    "formal_max_wall_seconds_total": 4800,
+    "formal_output_max_bytes_total": 8589934592,
+    "native_preflight_additional_candidates_total": 2,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "required_acceptance_checks": [
+    "Frozen exact same-name source/template/config/MG/provider/execution identity",
+    "Official control and any-step success semantics; final success reported separately",
+    "Complete T/T+1 actions/observations/states/rewards and terminal control preservation",
+    "New scene/initial-state evidence and full frozen-source-pool lineage/split ownership",
+    "Every retained native HDF5 array shape/dtype/byte readback",
+    "Training reader over every retained accepted episode and independent export readback",
+    "Earlier provider/capture closures unchanged unless separately revalidated"
+  ],
+  "static_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/next-goal-official-review.json",
+    "sha256": "c5c7284ce342feb7b4d23df9fff8cb012e0c3b82b67a0d741e6711ba1247ff35",
+    "status": "static_only_no_payload_or_native_admission"
+  },
+  "evidence": {
+    "registry": {
+      "repository": "robocasa",
+      "path": "robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+      "reviewed_lines": [
+        [
+          442,
+          448
+        ],
+        [
+          492,
+          503
+        ]
+      ]
+    },
+    "official_box_mapping": {
+      "repository": "robocasa",
+      "path": "robocasa/models/assets/box_links/box_links_ds.json",
+      "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f"
+    },
+    "config": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_sink.py",
+      "sha256": "ad0bfa059abd9a538ba0eac863b70d8666125e8cc82e023e8c89c79593dd61d6",
+      "reviewed_lines": [
+        [
+          3,
+          63
+        ]
+      ]
+    },
+    "interface": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_sink.py",
+      "sha256": "fb45d997f831147019731917533e6597ab83a138e185901a9fa1e8a3d827a355",
+      "reviewed_lines": [
+        [
+          6,
+          70
+        ]
+      ]
+    },
+    "environment": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/atomic/kitchen_sink.py",
+      "sha256": "dcf8748a2d395139a4dcc16b2ae142dd181a7c587dc3a4c9ebc5875f3e6ca51a",
+      "reviewed_lines": [
+        [
+          4,
+          123
+        ]
+      ]
+    },
+    "fixture": {
+      "repository": "robocasa",
+      "path": "robocasa/models/fixtures/sink.py",
+      "sha256": "714d0e2962d3cb7cfcecbe2268e5c0db969c38168c959e6d066a0acae8de86d4",
+      "reviewed_lines": [
+        [
+          73,
+          116
+        ],
+        [
+          142,
+          220
+        ],
+        [
+          330,
+          341
+        ]
+      ]
+    },
+    "task_spec_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/task_spec.py",
+      "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f",
+      "reviewed_lines": [
+        [
+          26,
+          38
+        ],
+        [
+          77,
+          94
+        ],
+        [
+          98,
+          117
+        ]
+      ]
+    },
+    "interface_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robosuite.py",
+      "sha256": "9f6e78c506b12120d36346b9de829364f6e7a5cdee8a5ad5440cb9d11c72038c",
+      "reviewed_lines": [
+        [
+          19,
+          29
+        ]
+      ]
+    },
+    "identity_postprocess": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/base.py",
+      "sha256": "4c3a029fb7449b0722c8651892bbe16f24ca143b2ea109e505e515a9cad41c20",
+      "reviewed_lines": [
+        [
+          219,
+          220
+        ]
+      ]
+    },
+    "kitchen_metadata": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/kitchen.py",
+      "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56",
+      "reviewed_lines": [
+        [
+          999,
+          1008
+        ],
+        [
+          1167,
+          1215
+        ],
+        [
+          1476,
+          1503
+        ],
+        [
+          1747,
+          1769
+        ]
+      ]
+    },
+    "official_reset_to": {
+      "repository": "robomimic",
+      "path": "robomimic/envs/env_robosuite.py",
+      "sha256": "4a65bf1ddb574be55cb3c7fee3ae985d45b44d1b8b5c3def8579522660c73337",
+      "reviewed_lines": [
+        [
+          156,
+          216
+        ]
+      ]
+    },
+    "shared_recording_config": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen.py",
+      "sha256": "752711bb4ec0cf10b3fd0605a4185a88653f545470a30e556364e8d077372ef2",
+      "reviewed_lines": [
+        [
+          40,
+          61
+        ],
+        [
+          150,
+          161
+        ]
+      ]
+    },
+    "generic_provider": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks.py",
+      "sha256": "a36583de64552de4596cc3e73bc644aaa5e59fc2f5f7416f07cb4c364b9a82d3",
+      "reviewed_lines": [
+        [
+          39,
+          91
+        ]
+      ]
+    },
+    "generic_source": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+      "reviewed_lines": [
+        [
+          145,
+          153
+        ],
+        [
+          215,
+          222
+        ]
+      ]
+    },
+    "stand_mixer_source_constraint": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_stand_mixer_source.py",
+      "sha256": "71ae089ea442b8f7ce777b69dbdd086c52495db8a79b1dd73e22eb6c95a39e74",
+      "reviewed_lines": [
+        [
+          60,
+          65
+        ]
+      ]
+    },
+    "TurnOnSinkFaucet_template": {
+      "repository": "mimicgen",
+      "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/TurnOnSinkFaucet.json",
+      "sha256": "9bae9a1d3438c9df4c66e09f647190352b61f37215e3ebc3324143b5e9466dfb"
+    },
+    "TurnOffSinkFaucet_template": {
+      "repository": "mimicgen",
+      "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/TurnOffSinkFaucet.json",
+      "sha256": "4f449a9ac3a5cb2cf464b95b4935e7b3eeaca259ba508843f44050094b1e8e78"
+    }
+  },
+  "next_action": "Remain inactive until G2.10 complete closeout; on activation independently audit both exact official payloads and decide fixture_refs conversion compatibility before prepare or native execution.",
+  "independent_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/next-goal-plan-independent-review.json",
+    "sha256": "011a16475657f0dec902642376ee25235de86523243700e7c8139efc3b37ea65"
+  }
+}

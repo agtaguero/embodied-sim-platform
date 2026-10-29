@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.10",
   "title": "Official TurnOnElectricKettle",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T04:13:29.816687+00:00",
   "scope": [
     "TurnOnElectricKettle"
@@ -23,22 +23,28 @@
   "frozen_official_sources": {
     "robocasa": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
     "mimicgen": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
-    "robomimic": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    "robomimic": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1",
+    "robosuite": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
   },
   "shared_adapter_assessment": {
-    "status": "conditional static reuse; not input or native acceptance",
+    "status": "actual source contract verified for existing generic offline converter; native preparation pending",
     "fixed_stage_count": 2,
     "geom_poses_supported": true,
-    "source_contract": "Audit this task archive independently. Static registered electric_kettle refs do not prove actual ep_meta or other generic source prerequisites.",
+    "source_contract": "All108 current-task episodes have nonempty electric_kettle string refs, empty object_cfgs and byte-preserved UTF8. Complete actions/full simulator states/XML and first10 conversion passed independently.",
     "official_defaults": "Preserve robot/gripper None; observe actual reset binding. Keep cached turned_on, official update_state call counting/cooldown, reset_to, EXCLUDE_STYLES and fixture/base placement.",
-    "modifications": "Only minimal task-local bindings/registration/tests after evidence. No shared algorithm/controller/success change or borrowed Lid/StandMixer metadata."
+    "modifications": "Only minimal task-local bindings/registration/tests after evidence. No shared algorithm/controller/success change or borrowed Lid/StandMixer metadata.",
+    "offline_converter": {
+      "module_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "module_sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+      "stand_mixer_converter_used": false
+    }
   },
   "tasks": [
     {
       "task_id": "TurnOnElectricKettle",
       "official_task_name": "TurnOnElectricKettle",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/TurnOnElectricKettle/20250820",
         "published_mg_path": "v1.0/pretrain/atomic/TurnOnElectricKettle/20250820/mg/demo/2025-08-21-09-59-45",
@@ -46,8 +52,11 @@
         "archive_key": "pretrain/atomic/TurnOnElectricKettle/20250820/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/183i98pu2opkn92cpihhhwiv0xiek9bc",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/183i98pu2opkn92cpihhhwiv0xiek9bc.tar",
-        "network_verified": false,
-        "payload_status": "pending; no archive or metadata read"
+        "network_verified": true,
+        "payload_status": "complete current-task source audit and frozen first10 conversion passed; native preparation running",
+        "archive_sha256": "647f1d59abec4decf32b821410d86283b28ca3b3c5eb37a0de0786c56ab15ef4",
+        "archive_size_bytes": 53125632,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-electric-kettle-power-20261029/TurnOnElectricKettle-20250820-lerobot.tar"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/TurnOnElectricKettle.json",
@@ -133,25 +142,132 @@
           49
         ],
         "enabled_fixtures": "append electric_kettle to supplied list",
-        "initial_power": "official fixture default; actual reset pending",
+        "initial_power": "Observed official reset: turned_on false, counter 0, cooldown 0; no extra update_state or control action.",
         "success": "electric_kettle.get_state(self)[turned_on]",
         "power_dynamics": "Cached switch>=0.95 triggers power; 500 update_state calls, including applicable reset_to refreshes, govern automatic shutdown and cooldown. This is not 500 control steps. Preserve all official cache, lid, placement and state-update behavior."
       },
       "source_metadata": {
-        "status": "pending",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "source_episode_count": null,
-        "robot_id": null,
-        "controller": null,
+        "status": "passed_real_input_prepare_and_reset",
+        "archive_sha256": "647f1d59abec4decf32b821410d86283b28ca3b3c5eb37a0de0786c56ab15ef4",
+        "archive_size_bytes": 53125632,
+        "source_episode_count": 108,
+        "source_samples": 12460,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
         "gripper_types": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "action_layout": null,
-        "state_layout": null,
-        "post_reset_gripper": null,
-        "prepared_source_count": null
-      }
+        "gripper_types_present": false,
+        "gripper_note": "Absent in original metadata; preserve official default until actual reset observation",
+        "fixture_refs": {
+          "keys": [
+            "electric_kettle"
+          ],
+          "all_nonempty_string_mappings": true,
+          "audited_episode_count": 108
+        },
+        "object_cfgs": [],
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            133,
+            135,
+            145,
+            149,
+            151,
+            153,
+            159,
+            163,
+            167,
+            169,
+            175,
+            177,
+            179,
+            181,
+            183,
+            185,
+            187,
+            189,
+            191,
+            193,
+            195,
+            197,
+            199,
+            201,
+            203,
+            205,
+            207,
+            209,
+            211,
+            213,
+            217,
+            221,
+            223,
+            227,
+            229,
+            235,
+            281,
+            285
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "fc9bef1cf2d237ce3ad4e82c16b74a06b5912e4b3032aaaf76621eba9722c4ee",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 1186,
+        "input_sha256": "580d2c42312e231d705c31675e9c47ec2fea11dd83b5debb5b58d2e750f7c894",
+        "input_provenance_sha256": "08f71ed83d2ba82e0da57946bf196377b12307dcaf65cf8168b921e0a02b7cd2",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10
+      },
+      "input_readiness": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/input-readiness-summary.json",
+        "sha256": "541103c2d4e1f6df6828ba9e203d3163e5121e63779b8c89408c6cd51723c9c7"
+      },
+      "source_prepare": {
+        "status": "running",
+        "session_id": 91717,
+        "terminal_result_recorded": false
+      },
+      "input_gaps": []
     }
   ],
   "template_source_note": "Historical template paths/filter names identify the official template, not local input readiness. Freeze and byte-audit this task full source and first10 independently.",
@@ -270,7 +386,14 @@
   "static_audit": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/next-official-scope-audit.json",
     "sha256": "fee86206460b0d923d1d93c2972aa0fe2fb8f1c3941b27bc8d074f731b88d1cf",
-    "not_admission_evidence": true
+    "not_admission_evidence": true,
+    "current_boundary_verification": {
+      "status": "passed_static_only",
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/official-boundary-verification.json",
+      "sha256": "f0b2cec26d23c533afca456f3c62c3941ccdbb8b857ee184589589fc3c844523",
+      "not_native_or_admission_evidence": true
+    },
+    "status": "passed_static_only"
   },
   "evidence": {
     "registry": {
@@ -372,6 +495,54 @@
       }
     }
   },
-  "updated_at": "2026-10-29T04:44:36.301331+00:00",
-  "next_action": "Audit TurnOnElectricKettle real official payload independently; no native/admission claims before own full verification."
+  "updated_at": "2026-10-29T04:57:30.407570+00:00",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "baseline": {
+    "old_providers": 39,
+    "capture_backends": 3,
+    "closure_files": 168,
+    "prior_gate_entries": 150,
+    "execution_identity": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/execution-identity-baseline.json",
+      "sha256": "43dbe75e75d17c3680eedb257e7c8486df87e9a2241f891f46ad095ea11808f6"
+    },
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/deploy-prior-gates.json",
+      "sha256": "c60f48d7c86c76d160efee6e02e9b94647c1be6e3b9416b469df3b22f3172317"
+    },
+    "status": "captured_before_task_implementation",
+    "captured_at": "2026-10-29T04:46:58.299092+00:00",
+    "captured_commit": "f4fc756ccca485fc6ed7c8785bf4181834834a52"
+  },
+  "input_preparation": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/input-preparation-summary.json",
+    "sha256": "7aed51c02c18f1c4700be3af02853aa2e1077ff6e4ce639dd5bb75382105030b"
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "TurnOnElectricKettle"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 13,
+    "formal_successes": 10,
+    "formal_targets_by_task": {
+      "TurnOnElectricKettle": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 1,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "execution": {
+    "native_runs": 2,
+    "native_generation_candidates": 14
+  }
 }

@@ -2864,6 +2864,26 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/admission-report-v2.json",
       "report_sha256": "2a03a45332e47a08fcda3e5600f169e2fbdc1a3a9765ea311cf60fdacb445102",
       "scope": "CloseElectricKettleLid/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+    },
+    "robocasa.TurnOnElectricKettle.mimicgen.v1": {
+      "status": "passed",
+      "accepted_episodes": 10,
+      "commands": 1238,
+      "dataset_sha256": "bc4d0fc0fc47f949735f5796138beafb769dbdfee6e9f61ee1d9bf0e608805a0",
+      "generation_id": "gen-34da20edb17d41ef8986",
+      "identity_sha256": "00d8e74a68745c76656f7b6c2ee6c61294b14cc7de3ef8f1254b4a1bb6180831",
+      "plan_sha256": "36ba8a6904620603c9c058978c2086f2ac2204743b3153f6483c5c1bb9b7f8e8",
+      "worker_code_sha256": "f28c2300d0023b58db549ad2830aae7028f9c4ec8320c2403ab158c503e5b085",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": true,
+      "quantity_shortfall": null,
+      "provider_code_sha256": "9131ebdd6ce40ad41a21e7b8f26224fda4dde5efa9c94d5f70afeff5a33b9cdb",
+      "cumulative_attempted_candidates": 13,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/TurnOnElectricKettle/admission-report-v2.json",
+      "report_sha256": "ac5e382faecd8217c3c9cfafa8f802d62705b2023473b06f261c2d4bebb028fb",
+      "scope": "TurnOnElectricKettle/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
