@@ -42,6 +42,7 @@ MIMICGEN_TASK_BINDINGS = (
     ("CloseStandMixerHead", "robocasa_mimicgen_close_stand_mixer_head", "robocasa-close-stand-mixer-head-pretrain-20250820-mimicgen-v1"),
     ("OpenElectricKettleLid", "robocasa_mimicgen_open_electric_kettle_lid", "robocasa-open-electric-kettle-lid-pretrain-20250820-mimicgen-v1"),
     ("CloseElectricKettleLid", "robocasa_mimicgen_close_electric_kettle_lid", "robocasa-close-electric-kettle-lid-pretrain-20250820-mimicgen-v1"),
+    ("TurnOnElectricKettle", "robocasa_mimicgen_turn_on_electric_kettle", "robocasa-turn-on-electric-kettle-pretrain-20250820-mimicgen-v1"),
 )
 MIMICGEN_TASK_PROVIDERS = frozenset(binding[1] for binding in MIMICGEN_TASK_BINDINGS)
 
