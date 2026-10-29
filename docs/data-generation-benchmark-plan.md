@@ -580,5 +580,5 @@ G2.11实现`cd50f64`验证记录保持不变；TurnOnSinkFaucet 10/10，51候选
 <!-- g212-final-progress:start -->
 G2.12实现`b9ca026`验证记录保持不变；TurnOnMicrowave 10/10，15候选，156.396秒，v2=passed，原job=succeeded，stop=target_reached；TurnOffMicrowave 10/10，20候选，211.530秒，v2=passed，原job=succeeded，stop=target_reached。共核验520个HDF5数组、2834条训练转换；官方any-step成功20，final-state成功20。
 
-已按实际清理报告删除43个中间数组文件，含CPU临时树共272204046字节文件内容；保留20条canonical轨迹和2份HDF5。部署`a67c383`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.12验收记录](validation/validation-robocasa-mimicgen-g2-microwave-power.json)。
+已按实际清理报告删除43个中间数组文件，含CPU临时树与重复构建共272655175字节文件内容；保留20条canonical轨迹、2份HDF5及官方输入和安装缓存。部署`a67c383`、API/页面、临时链接清理均通过，收尾文档已ff-only合入`a4fa2de`，完成分支已安全删除，未推送。G2.12已完成；下一G2.13官方TurnOnStove/TurnOffStove静态边界已独立审核，待单独激活，真实payload/prepare/native尚未执行。详见[G2.12验收记录](validation/validation-robocasa-mimicgen-g2-microwave-power.json)。
 <!-- g212-final-progress:end -->

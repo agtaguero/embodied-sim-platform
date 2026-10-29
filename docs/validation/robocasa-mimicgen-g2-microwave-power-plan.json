@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.12",
   "title": "Official TurnOnMicrowave / TurnOffMicrowave",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "created_at": "2026-10-29T05:34:57.660135+00:00",
   "scope": [
     "TurnOnMicrowave",
@@ -1305,13 +1305,13 @@
       "sha256": "f01fcfd1ddc83b41897a1a4f18b426d837018641cfcd30b5badb0764056af6f5"
     }
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "G2.12 completed; separately activate reviewed G2.13 stove power tasks.",
   "independent_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/next-goal-root-static-review.json",
     "sha256": "9f9a776aece641b2c1e6094972fb1912be35344794545e61cdc7472964b1c84c",
     "status": "passed_static_no_payload"
   },
-  "updated_at": "2026-10-29T06:34:47.978529+00:00",
+  "updated_at": "2026-10-29T07:03:03.374027+00:00",
   "execution_progress": {
     "formal_target_reached_tasks": [
       "TurnOnMicrowave",
@@ -1331,12 +1331,11 @@
     "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": true
+    "build_links_cleanup_completed": true,
+    "completed_branch_deleted": true
   },
-  "pending_prerequisites": [
-    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
-  ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
+  "pending_prerequisites": [],
+  "current_progress": "Both tasks accepted 10/10; formal/admission, regression/build, main integration, deployment/API/UI, exact cleanup and completed branch deletion verified.",
   "execution": {
     "native_runs": 4,
     "native_generation_candidates": 37
