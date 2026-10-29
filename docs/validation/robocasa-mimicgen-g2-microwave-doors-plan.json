@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "created_at": "2026-10-28T23:14:35.217100+00:00",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "proposed_goal": "G2.7: official OpenMicrowave and CloseMicrowave MimicGen acceptance",
   "goal_activated": true,
   "goal_id": "G2.7",
@@ -41,7 +41,7 @@
       "task_id": "OpenMicrowave",
       "official_task_name": "OpenMicrowave",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "human_source": {
         "registry_path": "v1.0/pretrain/atomic/OpenMicrowave/20250819",
         "date": "20250819",
@@ -154,13 +154,14 @@
         "controller": null,
         "gripper_types": null,
         "status": "pending payload audit; actual default gripper pending official post-reset observation"
-      }
+      },
+      "input_gaps": []
     },
     {
       "task_id": "CloseMicrowave",
       "official_task_name": "CloseMicrowave",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "human_source": {
         "registry_path": "v1.0/pretrain/atomic/CloseMicrowave/20250819",
         "date": "20250819",
@@ -273,7 +274,8 @@
         "controller": null,
         "gripper_types": null,
         "status": "pending payload audit; actual default gripper pending official post-reset observation"
-      }
+      },
+      "input_gaps": []
     }
   ],
   "evidence": {
@@ -679,11 +681,33 @@
     "zero_success_blocked": true,
     "unused_previous_additional_candidates_transferred": 0
   },
-  "next_action": "Inspect retained official source/archives and verify actual human payload; reuse current asset subsets where complete. Bind only exact official same-name tasks after input audit.",
+  "next_action": "Local ff-only main integration, post-merge/deployment/UI checks and exact artifact cleanup; G2.8 remains inactive until G2.7 closeout.",
   "prior_goal_runtime_metrics": {
     "goal": "G2.6",
     "time_used_seconds": 6191,
     "tokens_used_tool_counter": 1226234,
     "note": "Cumulative goal tool counters including prior work; not account billing usage"
-  }
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "OpenMicrowave",
+      "CloseMicrowave"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 79,
+    "formal_successes": 20,
+    "formal_targets_by_task": {
+      "OpenMicrowave": 10,
+      "CloseMicrowave": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0
+  },
+  "pending_prerequisites": [
+    "Main/deployment/UI/cleanup closeout"
+  ]
 }

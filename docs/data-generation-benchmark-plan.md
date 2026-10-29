@@ -524,3 +524,11 @@ G2.5 完成记录已合入 `ef126c0`，旧 goal 已结束。按用户重启与�
 先核对OpenMicrowave/CloseMicrowave真实官方payload，严格复用同名官方配置、接口和环境；
 每项目标10、最多200候选/2400秒/4GiB，沿用最新正成功部分准入规则，不转入旧追加预算。
 激活时尚未下载新数据或执行原生候选，详见[G2.7计划](validation/robocasa-mimicgen-g2-microwave-doors-plan.json)。
+
+### G2.7 原生验收完成，待部署收尾（2026-10-29）
+
+- OpenMicrowave：41候选、10/10条官方any-step成功，终态成功10条；CloseMicrowave：38候选、10/10条官方any-step成功，终态成功8条。两项原正式报告均passed，无额外重跑；独立v2准入记录复用正式逐数组检查。
+- 合计20条有效轨迹、5052训练转换、520个HDF5数组，完整源池TRAIN和T/T+1契约通过；仍保留目标10、正成功可部分准入、0成功阻止准入的统一规则。
+- 产品提交`47c212f`通过2734项平台回归、57项前端检查及构建；最初因准备配置尚未写入导致的测试失败日志保留，最终完整回归通过。旧144条准入记录和既有provider执行身份不变。
+- 已清理40个中间NPZ和两轮CPU临时树，删除文件内容469200230字节；canonical20、2份HDF5、官方源/准备数据及安装缓存保留。主线部署、页面复核和构建临时链接清理尚待完成。
+- G2.8预定OpenStandMixerHead/CloseStandMixerHead；当前仅静态计划，待G2.7收尾后激活。详见[G2.7验收记录](validation/validation-robocasa-mimicgen-g2-microwave-doors.json)。
