@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.14",
-  "status": "NATIVE_VALIDATION_RUNNING",
-  "updated_at": "2026-10-29T08:44:22.525787+00:00",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "updated_at": "2026-10-29T09:43:38.457084+00:00",
   "scope": [
     "OpenBlenderLid",
     "CloseBlenderLid"
@@ -16,7 +16,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json",
-    "sha256": "8a7d39dc07c5d3ae7ed4101a2d5dc3c954e0fddc7cf063cac2e174694bf0a59a"
+    "sha256": "8ec93206a4f5fe80e224b9da5fa0556615eab7363a6758e5d9c2e82ef12be186"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json",
   "tracked_plan_written": true,
@@ -193,14 +193,46 @@
         "status": "passed_native_path",
         "attempted_candidates": 1,
         "accepted_episodes": 1,
+        "identity_sha256": "287ceabf462f0bfeed022ae74cd73f32224a1c0bc2d53c8fe18329ee62474a3b",
+        "worker_code_sha256": "7ff564dac1af5e550c2adf7a024ca4ad431ad2a44529af0d00d82a9a210df5a2",
+        "job_status": "succeeded",
+        "generation_elapsed_seconds": 51.14113789703697,
+        "stop_reason": "target_reached",
+        "formal_admission": false,
         "report": {
           "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/preflight-report.json",
           "sha256": "96839dd59ac735903d62f33107eba7000230e20572f08159a6a8f4ca6dc193fa"
         },
-        "formal_admission": false
+        "retention_note": "Diagnostic arrays retired after same-identity formal audit; report metadata retained."
       },
-      "formal": "not_started",
-      "admission_opened": false,
+      "formal": {
+        "status": "passed",
+        "job_status": "succeeded",
+        "accepted_episodes": 10,
+        "attempted_candidates": 16,
+        "generation_elapsed_seconds": 209.0319338280242,
+        "stop_reason": "target_reached",
+        "dataset_id": "dataset-gen-8d0cd3e481dc4ad7b5e9",
+        "generation_id": "gen-8d0cd3e481dc4ad7b5e9",
+        "identity_sha256": "287ceabf462f0bfeed022ae74cd73f32224a1c0bc2d53c8fe18329ee62474a3b",
+        "worker_code_sha256": "7ff564dac1af5e550c2adf7a024ca4ad431ad2a44529af0d00d82a9a210df5a2",
+        "maximum_observed_output_bytes": 322232992,
+        "minimum_observed_free_bytes": 468062212096,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-report.json",
+        "report_sha256": "316bc98d49127fd71b91b7a89b4c6aabd9b5e19ec9b318139fdadb645b07ed0a",
+        "formal_target_episodes": 10,
+        "formal10_target_reached": true,
+        "original_dataset_status": "READY",
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 6,
+        "candidate_rejection_reasons": {
+          "native_task_failure": 6
+        },
+        "supervisor_wall_cancellation_verified": false,
+        "supervisor_cancellation": null,
+        "audit_note": "Original outcome retained; separate v2 audit covers every retained success under the same actual native worker."
+      },
+      "admission_opened": true,
       "canonical_retained_episodes": null,
       "official_parser_valid_source_count": 10,
       "official_payload": {
@@ -390,6 +422,43 @@
           "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/resolved-gripper-recovery.json",
           "sha256": "c4b2872f236325566412bd0c3c4f6d56926fbf423533147e1fc1f7edd754dfd6"
         }
+      },
+      "admission_v2": {
+        "status": "passed",
+        "accepted_episodes": 10,
+        "commands": 2079,
+        "dataset_sha256": "cfdd6ba735589111e804fce3d45c0f3bfd396353ba8424a3e57b8ccc80dceab4",
+        "generation_id": "gen-8d0cd3e481dc4ad7b5e9",
+        "identity_sha256": "287ceabf462f0bfeed022ae74cd73f32224a1c0bc2d53c8fe18329ee62474a3b",
+        "plan_sha256": "7c577cb888e8eeaf9180a4da8a0af643e1a2a9d5e70068d140e8c53c26a45204",
+        "worker_code_sha256": "7ff564dac1af5e550c2adf7a024ca4ad431ad2a44529af0d00d82a9a210df5a2",
+        "acceptance_policy": "generation-positive-success.v1",
+        "minimum_successful_episodes": 1,
+        "formal_target_episodes": 10,
+        "target_reached": true,
+        "quantity_shortfall": null,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/admission-report-v2.json",
+        "report_sha256": "e2766e8ae86d4147dc5074561834bcdc1f8392fd67a1b48b783732e046542bfd",
+        "audit_status": "passed",
+        "actual_dataset_status": "READY",
+        "native_hdf5": {
+          "arrays_checked": 250,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-8d0cd3e481dc4ad7b5e9",
+          "dataset_sha256": "cfdd6ba735589111e804fce3d45c0f3bfd396353ba8424a3e57b8ccc80dceab4",
+          "download_url": "/api/dataset-exports/export-08e79d89c32d43ba8bd9092b3b69cd8d",
+          "format": "native_hdf5",
+          "id": "export-08e79d89c32d43ba8bd9092b3b69cd8d",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/generation/exports/export-08e79d89c32d43ba8bd9092b3b69cd8d.hdf5",
+          "sha256": "f5c4ff40d17756c5b4f0610816247d6340c375794e7477eee1c62b41d80fa782",
+          "size_bytes": 67653556
+        },
+        "rgb_observation_samples": 4178,
+        "training_reader_transitions": 2079,
+        "official_any_step_successes": 10,
+        "final_state_successes": 8,
+        "original_records_byte_unchanged": true,
+        "additional_native_candidates": 0
       }
     },
     "CloseBlenderLid": {
@@ -517,9 +586,56 @@
           "scope": "One fresh official environment reset, separate from official source preparation"
         }
       },
-      "native_preflight": "not_started",
-      "formal": "not_started",
-      "admission_opened": false,
+      "native_preflight": {
+        "status": "passed_native_path",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "identity_sha256": "5508be93e6b4c9b1c213a45215025f1523a5b9542c585121e89f8d34299adb13",
+        "worker_code_sha256": "7ff564dac1af5e550c2adf7a024ca4ad431ad2a44529af0d00d82a9a210df5a2",
+        "job_status": "failed",
+        "generation_elapsed_seconds": 52.64195775799453,
+        "stop_reason": "candidate_budget",
+        "formal_admission": false,
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/preflight-report.json",
+          "sha256": "239a716ee3df39c4ed808d2fcb18169d5fc5dbc28f4b55487bbfcd81ee9ff98c"
+        },
+        "retention_note": "Diagnostic arrays retired after same-identity formal audit; report metadata retained."
+      },
+      "formal": {
+        "status": "failed",
+        "job_status": "cancelled",
+        "accepted_episodes": 1,
+        "attempted_candidates": 155,
+        "generation_elapsed_seconds": 2401.417293153936,
+        "stop_reason": "cumulative_wall_budget",
+        "dataset_id": "dataset-gen-5d00dc7c056443fe99c1",
+        "generation_id": "gen-5d00dc7c056443fe99c1",
+        "identity_sha256": "5508be93e6b4c9b1c213a45215025f1523a5b9542c585121e89f8d34299adb13",
+        "worker_code_sha256": "7ff564dac1af5e550c2adf7a024ca4ad431ad2a44529af0d00d82a9a210df5a2",
+        "maximum_observed_output_bytes": 53479464,
+        "minimum_observed_free_bytes": 468002013184,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-report.json",
+        "report_sha256": "e2d909966c52e78f49c9190f059b8c80eb19e706cd682329ca87021582b33892",
+        "formal_target_episodes": 10,
+        "formal10_target_reached": false,
+        "original_dataset_status": "PARTIAL",
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 154,
+        "candidate_rejection_reasons": {
+          "native_task_failure": 154
+        },
+        "supervisor_wall_cancellation_verified": true,
+        "supervisor_cancellation": {
+          "elapsed_seconds": 2400.388373517897,
+          "job_status_before": "running",
+          "max_wall_seconds": 2400,
+          "reason": "cumulative_wall_budget",
+          "requested_at": "2026-10-29T09:34:30.361412+00:00"
+        },
+        "audit_note": "Original outcome retained; separate v2 audit covers every retained success under the same actual native worker."
+      },
+      "admission_opened": true,
       "canonical_retained_episodes": null,
       "official_parser_valid_source_count": 10,
       "official_payload": {
@@ -720,7 +836,65 @@
         "native_fixture_report": {
           "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/resolved-gripper-recovery.json",
           "sha256": "ce77195af38c6cb20dd73cf2159f6dc2904ec568203b5ba2ad087f2c281496f5"
+        },
+        "prepared_success_signal_observation": {
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/close-native-failure-static-review.json",
+            "sha256": "db1866192648b24a2114ad2d1199b0bcd545eb82322dce7fbe0dc40f829e929f"
+          },
+          "scope": "Read existing original preparation success/contact signals; no new native replay",
+          "parser_valid_sources": 10,
+          "sources_with_any_success": 1,
+          "sources_with_final_success": 1,
+          "successful_demo_keys": [
+            "demo_7"
+          ],
+          "interpretation": "Parser-valid contact segmentation does not establish source native success. Low source success fraction is observed, not proof of an adapter defect or unsupported task.",
+          "source_pool_unchanged": true,
+          "additional_native_calls": 0
         }
+      },
+      "admission_v2": {
+        "status": "accepted_partial",
+        "accepted_episodes": 1,
+        "commands": 291,
+        "dataset_sha256": "d37ae7329edfbefee962e28af41de96bc07cb7ce32279b11269d2110ddcd50bd",
+        "generation_id": "gen-5d00dc7c056443fe99c1",
+        "identity_sha256": "5508be93e6b4c9b1c213a45215025f1523a5b9542c585121e89f8d34299adb13",
+        "plan_sha256": "35d96abc174c0550f92b4b7b638ee659c18fc0f60a9090904faf72164e5dec00",
+        "worker_code_sha256": "7ff564dac1af5e550c2adf7a024ca4ad431ad2a44529af0d00d82a9a210df5a2",
+        "acceptance_policy": "generation-positive-success.v1",
+        "minimum_successful_episodes": 1,
+        "formal_target_episodes": 10,
+        "target_reached": false,
+        "quantity_shortfall": {
+          "actual": 1,
+          "reason": "cumulative_wall_budget",
+          "target": 10
+        },
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/admission-report-v2.json",
+        "report_sha256": "23cb19a157eea657b36ad813f03f66bacae4789b1baf7e09694747ec5efbb699",
+        "audit_status": "passed",
+        "actual_dataset_status": "PARTIAL",
+        "native_hdf5": {
+          "arrays_checked": 25,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-5d00dc7c056443fe99c1",
+          "dataset_sha256": "d37ae7329edfbefee962e28af41de96bc07cb7ce32279b11269d2110ddcd50bd",
+          "download_url": "/api/dataset-exports/export-82cae9f91af64bde91f1dcbfb292ad40",
+          "embedded_original_manifest_status": "PARTIAL",
+          "format": "native_hdf5",
+          "id": "export-82cae9f91af64bde91f1dcbfb292ad40",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/generation/exports/export-82cae9f91af64bde91f1dcbfb292ad40.hdf5",
+          "sha256": "5daf78316097562046fec0cc32f073e3e24bc5c64beed74b46299a6f1759c630",
+          "size_bytes": 11549028
+        },
+        "rgb_observation_samples": 584,
+        "training_reader_transitions": 291,
+        "official_any_step_successes": 1,
+        "final_state_successes": 1,
+        "original_records_byte_unchanged": true,
+        "additional_native_candidates": 0
       }
     }
   },
@@ -770,28 +944,27 @@
     }
   },
   "execution": {
-    "native_runs": 0,
-    "native_generation_candidates": 0,
-    "new_capability_gates": 0,
+    "native_runs": 4,
+    "native_generation_candidates": 173,
+    "new_capability_gates": 2,
     "old_extra_candidates_transferred": 0,
-    "additional_native_candidates_authorized": 0
+    "additional_native_candidates_authorized": 0,
+    "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   },
   "cleanup": {
-    "status": "not_started_no_candidate_artifacts",
-    "retention_policy": "Retain all actual qualified canonical data/exports/source/prepared/archive/cache; only retire accounted terminal intermediates after retained evidence verification and fresh process-reference check.",
-    "cpu": {
-      "status": "passed",
-      "postcheck": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/cpu-cleanup-postcheck.json",
-        "sha256": "ac7b2a1f0dcb78f1fe279e76cb0e8dba932fb45264ba833bc4e0f7a1f116faaf"
-      },
-      "regular_file_content_bytes_removed": 99051527,
-      "entries_removed_by_kind": {
-        "file": 36327,
-        "symlink": 842,
-        "fifo": 5
-      }
-    }
+    "status": "native_and_cpu_completed_build_links_pending",
+    "summary": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/cleanup-summary.json",
+      "sha256": "e0897d0da43f8506b0b124de3bf2b13edb25fc5d02f42796d7374778db860541"
+    },
+    "removed_task_array_files": 25,
+    "removed_cpu_entries": 37174,
+    "total_content_bytes_removed": 312939674,
+    "canonical_episodes_retained": 11,
+    "hdf5_files_retained": 2,
+    "source_prepared_archives_caches_retained": true,
+    "original_isolated_jobs_retry_resume_supported": false,
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
   },
   "deployment": {
     "status": "not_started"
@@ -801,7 +974,7 @@
     "main_commit": null,
     "branch_cleanup": null
   },
-  "next_action": "Observe existing session50405 without restarting phases; record immutable terminal results, cleanup and main deployment after applicable admission.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
     "sha256": "db0d38dbd1f0f88a7f67fa7e3c4387f841fa22b51f21be6fb802b51715d9d490"
@@ -830,16 +1003,198 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/temporary-validation-links.json",
       "sha256": "48b32e38ecb7e392224e348b069326f328dba0877e4a068e5c9b53970600bf80"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/admission-report-v2.json",
+      "sha256": "e2766e8ae86d4147dc5074561834bcdc1f8392fd67a1b48b783732e046542bfd"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-report.json",
+      "sha256": "316bc98d49127fd71b91b7a89b4c6aabd9b5e19ec9b318139fdadb645b07ed0a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/admission-report-v2.json",
+      "sha256": "23cb19a157eea657b36ad813f03f66bacae4789b1baf7e09694747ec5efbb699"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-report.json",
+      "sha256": "e2d909966c52e78f49c9190f059b8c80eb19e706cd682329ca87021582b33892"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/product-freeze.json",
+      "sha256": "2e5c3896d74650635b0837d6f6dfca545207acedf9735ffb1645f05dc817f012"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/admission-summary-v2.json",
+      "sha256": "0f45fb86b93c61068e4c20c430654333fe60b8ef46fb62e4ce1e273c7702b6ab"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/preflight-report.json",
+      "sha256": "96839dd59ac735903d62f33107eba7000230e20572f08159a6a8f4ca6dc193fa"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/generation/plans/gplan-43d9c15354db41d08784.json",
+      "sha256": "b56e12e0deb62f36db59006d05587e2278d4146d95b17355dde9fef72515b886"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/generation/jobs/gen-8d0cd3e481dc4ad7b5e9.json",
+      "sha256": "c1cf25e472c617b5476d0fd40c289843d932b49de822cb8be27e8020b806adc9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/datasets/dataset-gen-8d0cd3e481dc4ad7b5e9/manifest.json",
+      "sha256": "49f7ea9bb67ea603aa17d50f920ef1937bfa63ae7972e06424048d1c2786d55c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/generation/source-families.json",
+      "sha256": "07b05f25b31534797edb9e806189a6abc67df915fa76a6dc9c148df6719684fe"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/generation/source-family-aliases.json",
+      "sha256": "cc0a70f7a9bcc3634752e013ce8b543632c6971a0ba3b8fd0812dc4b1f2c0459"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/preflight-report.json",
+      "sha256": "239a716ee3df39c4ed808d2fcb18169d5fc5dbc28f4b55487bbfcd81ee9ff98c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/generation/plans/gplan-21fb96f605814cf5b833.json",
+      "sha256": "f89b47e3df75fdebfcafc3b86d39d2f8570c3a7c8b0f6800dca618b686d7ca85"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/generation/jobs/gen-5d00dc7c056443fe99c1.json",
+      "sha256": "a63340c4539a0b3c06a56fd2d269bb8dc225f862baefe7acaae81589713ed225"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/datasets/dataset-gen-5d00dc7c056443fe99c1/manifest.json",
+      "sha256": "220c29b7cb8f45273e37e18a923499946de76192301126285da4722468acafc2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/generation/source-families.json",
+      "sha256": "d93bd614caf5ac830d3b1b2d346b02ee9352119c572224884e48a71c7800cbf1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/generation/source-family-aliases.json",
+      "sha256": "062795f8654bd5e637cbef0754ea425d28a9d48e9b8277a60f86ec3c918c4457"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/cleanup-summary.json",
+      "sha256": "e0897d0da43f8506b0b124de3bf2b13edb25fc5d02f42796d7374778db860541"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/cleanup-result.json",
+      "sha256": "2a9f2a9da035ff3d13d76a14359146ad1087b49e4dfd8dccaa92b5f3fc7fb8c6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/cleanup-result.json",
+      "sha256": "d47d8b153b3c070c336b839ce5d74fd70d058c3a535bfe32544ce4c4f9d4d00e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/cleanup-plan.json",
+      "sha256": "dd7c7da80d27e5e05231032fd189696b27faab4874a5b45e0ff8bbac3379d016"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/cleanup-execute.json",
+      "sha256": "047f914b065191f6597f3d67e5bb76efebdaf9661e8b4d728fb5cf6c9bf8e456"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/task-cleanup-retention-before.json",
+      "sha256": "b26a8debfab962dd2145607a21d64f6ed48452689f63fe093a6ea1e49f0f0501"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/cleanup-plan.json",
+      "sha256": "980baf2672e99c82426e9f5eea435f213042b441a046834d6ed984fc97dc3af7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/cleanup-execute.json",
+      "sha256": "b58cdfd83b560a07d1fee13e09030b37e5e0890f58b9cd471c93105f716e27e6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/cpu-cleanup-result.json",
+      "sha256": "03b848d468dfd6579499cfa8c761185f92d485d263ca00340781d94e978d3483"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/cpu-cleanup-postcheck.json",
+      "sha256": "ac7b2a1f0dcb78f1fe279e76cb0e8dba932fb45264ba833bc4e0f7a1f116faaf"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/formal-coordinator-terminal.json",
+      "sha256": "85db384660d3b2012f2cb7437b8de995a4cd036cc60d9398007b1e6d22289a70"
     }
   ],
   "active_coordinator": {
-    "status": "running",
+    "status": "completed",
+    "reports": [
+      {
+        "task": "OpenBlenderLid",
+        "formal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-report.json",
+          "sha256": "316bc98d49127fd71b91b7a89b4c6aabd9b5e19ec9b318139fdadb645b07ed0a"
+        },
+        "job": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/generation/jobs/gen-8d0cd3e481dc4ad7b5e9.json",
+          "sha256": "c1cf25e472c617b5476d0fd40c289843d932b49de822cb8be27e8020b806adc9"
+        },
+        "admission": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/admission-report-v2.json",
+          "sha256": "e2766e8ae86d4147dc5074561834bcdc1f8392fd67a1b48b783732e046542bfd"
+        }
+      },
+      {
+        "task": "CloseBlenderLid",
+        "formal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-report.json",
+          "sha256": "e2d909966c52e78f49c9190f059b8c80eb19e706cd682329ca87021582b33892"
+        },
+        "job": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/generation/jobs/gen-5d00dc7c056443fe99c1.json",
+          "sha256": "a63340c4539a0b3c06a56fd2d269bb8dc225f862baefe7acaae81589713ed225"
+        },
+        "admission": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/admission-report-v2.json",
+          "sha256": "23cb19a157eea657b36ad813f03f66bacae4789b1baf7e09694747ec5efbb699"
+        }
+      }
+    ],
+    "process_exit_claimed": true,
+    "restart_authorized": false,
     "session_id": 50405,
-    "started_observed_at": "2026-10-29T08:47:00.658187+00:00",
-    "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/formal-coordinator.log",
-    "wrapper": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/formal-coordinator.py",
-    "wrapper_sha256": "199678c946b39c66774f34ca23fdb77920c8985788d01500b50448cfbfc2bf23",
-    "scope": "Serial once-only task preflight/formal/offline admission; no restart authorized",
-    "process_exit_claimed": false
+    "observed_exit_code": 0,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/formal-coordinator-terminal.json",
+      "sha256": "85db384660d3b2012f2cb7437b8de995a4cd036cc60d9398007b1e6d22289a70"
+    }
+  },
+  "formal_totals": {
+    "accepted_episodes": 11,
+    "attempted_candidates": 171,
+    "commands": 2370,
+    "rgb_observation_samples": 4762,
+    "training_reader_transitions": 2370,
+    "official_any_step_successes": 11,
+    "final_state_successes": 9,
+    "all_formal_targets_reached": false,
+    "all_tasks_admissible_under_current_policy": true,
+    "native_execution_errors": 0,
+    "hdf5_arrays_checked": 275,
+    "diagnostic_candidates_additional": 2,
+    "additional_candidates_after_user_revision": 0
+  },
+  "coordinator_history": [
+    {
+      "status": "running",
+      "session_id": 50405,
+      "started_observed_at": "2026-10-29T08:47:00.658187+00:00",
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/formal-coordinator.log",
+      "wrapper": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/formal-coordinator.py",
+      "wrapper_sha256": "199678c946b39c66774f34ca23fdb77920c8985788d01500b50448cfbfc2bf23",
+      "scope": "Serial once-only task preflight/formal/offline admission; no restart authorized",
+      "process_exit_claimed": false
+    }
+  ],
+  "next_goal_activated": false,
+  "closeout": {
+    "status": "pending",
+    "completed_branch_deleted": false,
+    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
   }
 }

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.14",
   "title": "Official OpenBlenderLid / CloseBlenderLid",
-  "status": "NATIVE_VALIDATION_RUNNING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T07:21:55.804268+00:00",
   "scope": [
     "OpenBlenderLid",
@@ -483,7 +483,8 @@
       "input_readiness": {
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/input-readiness-summary.json",
         "sha256": "496c1f63449eb8e3c9c1a1d3d22b21b5eddf8eecf6c5d0888940bc5ef670173a"
-      }
+      },
+      "input_gaps": []
     },
     {
       "task_id": "CloseBlenderLid",
@@ -789,6 +790,22 @@
         "native_fixture_report": {
           "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/resolved-gripper-recovery.json",
           "sha256": "ce77195af38c6cb20dd73cf2159f6dc2904ec568203b5ba2ad087f2c281496f5"
+        },
+        "prepared_success_signal_observation": {
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/close-native-failure-static-review.json",
+            "sha256": "db1866192648b24a2114ad2d1199b0bcd545eb82322dce7fbe0dc40f829e929f"
+          },
+          "scope": "Read existing original preparation success/contact signals; no new native replay",
+          "parser_valid_sources": 10,
+          "sources_with_any_success": 1,
+          "sources_with_final_success": 1,
+          "successful_demo_keys": [
+            "demo_7"
+          ],
+          "interpretation": "Parser-valid contact segmentation does not establish source native success. Low source success fraction is observed, not proof of an adapter defect or unsupported task.",
+          "source_pool_unchanged": true,
+          "additional_native_calls": 0
         }
       },
       "source_prepare": {
@@ -918,7 +935,8 @@
       "input_readiness": {
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/input-readiness-summary.json",
         "sha256": "496c1f63449eb8e3c9c1a1d3d22b21b5eddf8eecf6c5d0888940bc5ef670173a"
-      }
+      },
+      "input_gaps": []
     }
   ],
   "template_source_note": "Historical v0.1 2024-04-24 HDF5 paths/filter100_demos/num_trials3010 are template evidence, not this campaign input or budget. Actual future input is separately audited frozenfirst10 from same-name 20250822 human data.",
@@ -1229,7 +1247,7 @@
       "sha256": "515c3d3271f3c7f3db3d707ea4f6c2e726f59a3b13bdd3adeb3e051a375c819f"
     }
   },
-  "next_action": "Observe existing session50405 without restarting phases; record immutable terminal results, cleanup and main deployment after applicable admission.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "independent_review": {
     "status": "passed_static_no_payload",
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/next-goal-root-static-review.json",
@@ -1254,5 +1272,36 @@
   "activation_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
     "sha256": "db0d38dbd1f0f88a7f67fa7e3c4387f841fa22b51f21be6fb802b51715d9d490"
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "OpenBlenderLid"
+    ],
+    "partial_admitted_tasks": [
+      "CloseBlenderLid"
+    ],
+    "formal_candidates": 171,
+    "formal_successes": 11,
+    "formal_targets_by_task": {
+      "OpenBlenderLid": 10,
+      "CloseBlenderLid": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "execution": {
+    "native_runs": 4,
+    "native_generation_candidates": 173,
+    "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   }
 }

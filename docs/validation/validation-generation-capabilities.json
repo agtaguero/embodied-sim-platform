@@ -3004,6 +3004,50 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOffStove/admission-report-v2.json",
       "report_sha256": "3e1ae6c45db6d0be167bfcc2913195538cf7bbdbf8a4a6cd266469d6c24147a1",
       "scope": "TurnOffStove/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+    },
+    "robocasa.OpenBlenderLid.mimicgen.v1": {
+      "status": "passed",
+      "accepted_episodes": 10,
+      "commands": 2079,
+      "dataset_sha256": "cfdd6ba735589111e804fce3d45c0f3bfd396353ba8424a3e57b8ccc80dceab4",
+      "generation_id": "gen-8d0cd3e481dc4ad7b5e9",
+      "identity_sha256": "287ceabf462f0bfeed022ae74cd73f32224a1c0bc2d53c8fe18329ee62474a3b",
+      "plan_sha256": "7c577cb888e8eeaf9180a4da8a0af643e1a2a9d5e70068d140e8c53c26a45204",
+      "worker_code_sha256": "7ff564dac1af5e550c2adf7a024ca4ad431ad2a44529af0d00d82a9a210df5a2",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": true,
+      "quantity_shortfall": null,
+      "provider_code_sha256": "798d7c848654f3f5db16142effb0eb37913d7634387d2fbfd656b3136491feaf",
+      "cumulative_attempted_candidates": 16,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/admission-report-v2.json",
+      "report_sha256": "e2766e8ae86d4147dc5074561834bcdc1f8392fd67a1b48b783732e046542bfd",
+      "scope": "OpenBlenderLid/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+    },
+    "robocasa.CloseBlenderLid.mimicgen.v1": {
+      "status": "accepted_partial",
+      "accepted_episodes": 1,
+      "commands": 291,
+      "dataset_sha256": "d37ae7329edfbefee962e28af41de96bc07cb7ce32279b11269d2110ddcd50bd",
+      "generation_id": "gen-5d00dc7c056443fe99c1",
+      "identity_sha256": "5508be93e6b4c9b1c213a45215025f1523a5b9542c585121e89f8d34299adb13",
+      "plan_sha256": "35d96abc174c0550f92b4b7b638ee659c18fc0f60a9090904faf72164e5dec00",
+      "worker_code_sha256": "7ff564dac1af5e550c2adf7a024ca4ad431ad2a44529af0d00d82a9a210df5a2",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 1,
+        "reason": "cumulative_wall_budget",
+        "target": 10
+      },
+      "provider_code_sha256": "200c34020514bf57532a138b0c6d1b7c51edde52cefc2c61f0958af95fbef3e7",
+      "cumulative_attempted_candidates": 155,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/admission-report-v2.json",
+      "report_sha256": "23cb19a157eea657b36ad813f03f66bacae4789b1baf7e09694747ec5efbb699",
+      "scope": "CloseBlenderLid/PandaOmron official same-name MimicGen; 1/10 audited native successes; 25 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

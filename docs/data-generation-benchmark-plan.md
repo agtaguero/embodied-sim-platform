@@ -610,5 +610,7 @@ G2.13实现`238ee23`验证记录保持不变；TurnOnStove 10/10，32候选，34
 从完成 G2.13 的 main `d016a35` 创建独立分支 `codex/robocasa-mimicgen-g2-blender-lids`。仅推进官方 `OpenBlenderLid` / `CloseBlenderLid`，已核对两者不同阶段、自由辅助盖体及官方缓存/接触/距离判据。两份20250822官方数据各106条，实际空refs/objects和缺失字段均保留；固定首10已通过官方准备和parser，实际默认PandaGripper已绑定。每项目标10、最多200候选/2400秒/4GiB，正成功部分准入规则保持。
 
 <!-- g214-final-progress:start -->
-两项输入与准备通过：各一次官方源准备、两次独立fresh-reset尝试（各含一次验收工具恢复），累计约91/102秒，均未重跑源准备。原始失败报告保留：Open修复NumPy值JSON序列化，Close修正官方parent_region展开后字典的观测断言；官方代码/姿态/缓存未改。旧46个provider、3个capture、192个闭包文件保持。完整平台回归及前端验证进行中，尚无生成候选或新准入。详见[执行计划](validation/robocasa-mimicgen-g2-blender-lids-plan.json)和[进度记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
+G2.14实现`04e1b2a`验证记录保持不变；OpenBlenderLid 10/10，16候选，209.032秒，v2=passed，原job=succeeded，stop=target_reached；CloseBlenderLid 1/10，155候选，2401.417秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget。共核验275个HDF5数组、2370条训练转换；官方any-step成功11，final-state成功9。
+
+已按实际清理报告删除25个中间数组文件，含CPU临时树共312939674字节文件内容；保留11条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.14验收记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
 <!-- g214-final-progress:end -->
