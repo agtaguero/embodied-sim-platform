@@ -1,0 +1,142 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.14",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "updated_at": "2026-10-29T08:05:06.943189+00:00",
+  "scope": [
+    "OpenBlenderLid",
+    "CloseBlenderLid"
+  ],
+  "branch": "codex/robocasa-mimicgen-g2-blender-lids",
+  "base_commit": "d016a3567d3dd522598feefdd9a2ad2491446be2",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029",
+  "previous_goal": "G2.13",
+  "previous_goal_completed": true,
+  "goal_created": true,
+  "activation_authorized": true,
+  "plan": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json",
+    "sha256": "18ebbb3781f384258ee611767035f930fe62a99c150d9fc1caee1dcf5f34a5e2"
+  },
+  "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json",
+  "tracked_plan_written": true,
+  "static_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/next-goal-official-review.json",
+    "sha256": "44e90ad6bfbf44a7a06749bb493d6e7028550baeede7055a0ce9c6559601d2e6"
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "implementation": {
+    "status": "not_started",
+    "expected_commit": null,
+    "worker_code_sha256": null
+  },
+  "baseline": {
+    "status": "captured_before_product_edits",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/execution-identity-baseline.json",
+      "sha256": "9b693c734c3c0a32420eab197780f4d19dd9ec38828550a7dd8ff284d8516d48"
+    },
+    "providers": 46,
+    "capture": 3,
+    "closure_files": 192,
+    "gates": 157
+  },
+  "tasks": {
+    "OpenBlenderLid": {
+      "official_static_boundary": "independently_reviewed_actual_payload_pending",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    },
+    "CloseBlenderLid": {
+      "official_static_boundary": "independently_reviewed_actual_payload_pending",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    }
+  },
+  "tests": {
+    "status": "not_started"
+  },
+  "execution": {
+    "native_runs": 0,
+    "native_generation_candidates": 0,
+    "new_capability_gates": 0,
+    "old_extra_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "cleanup": {
+    "status": "not_started_no_candidate_artifacts",
+    "retention_policy": "Retain all actual qualified canonical data/exports/source/prepared/archive/cache; only retire accounted terminal intermediates after retained evidence verification and fresh process-reference check."
+  },
+  "deployment": {
+    "status": "not_started"
+  },
+  "integration": {
+    "status": "not_started",
+    "main_commit": null,
+    "branch_cleanup": null
+  },
+  "next_action": "Audit both exact20250822 official human archives and full payload/metadata/assets, fixed first10 unchanged; review actual source-converter contract before product implementation or original prepare. Temporary validation links are not yet created; create and record only when needed. Bind real prepare/reset evidence before one final regression/build.",
+  "activation": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
+    "sha256": "db0d38dbd1f0f88a7f67fa7e3c4387f841fa22b51f21be6fb802b51715d9d490"
+  },
+  "temporary_test_links": null,
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
+      "sha256": "db0d38dbd1f0f88a7f67fa7e3c4387f841fa22b51f21be6fb802b51715d9d490"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/execution-identity-baseline.json",
+      "sha256": "9b693c734c3c0a32420eab197780f4d19dd9ec38828550a7dd8ff284d8516d48"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/deploy-prior-gates.json",
+      "sha256": "9480fd40003784fc1e4e628d38f0bef267a018a070ccffbfd8ab8f8a5abd8387"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/next-goal-root-static-review.json",
+      "sha256": "6456e8471bb653c46be681972573716e68ebf7199e6c090d78e2310ee5ad9b5e"
+    }
+  ]
+}

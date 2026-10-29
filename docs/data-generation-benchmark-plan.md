@@ -594,5 +594,14 @@ G2.12实现`b9ca026`验证记录保持不变；TurnOnMicrowave 10/10，15候选�
 <!-- g213-final-progress:start -->
 G2.13实现`238ee23`验证记录保持不变；TurnOnStove 10/10，32候选，347.943秒，v2=passed，原job=succeeded，stop=target_reached；TurnOffStove 10/10，73候选，1046.305秒，v2=passed，原job=succeeded，stop=target_reached。共核验520个HDF5数组、5314条训练转换；官方any-step成功20，final-state成功19。
 
-已按实际清理报告删除43个中间数组文件，含CPU临时树共447355242字节文件内容；保留20条canonical轨迹和2份HDF5。部署`8ed6133`、API/页面及临时链接清理均通过；收尾文档已ff-only合入`f1cbed0`，完成分支已安全删除，未推送。本轮含重复构建共清理447806400字节文件内容。G2.14官方Blender开盖/关盖已独立审核，等待本goal关闭后单独激活。详见[G2.13验收记录](validation/validation-robocasa-mimicgen-g2-stove-power.json)。
+已按实际清理报告删除43个中间数组文件，含CPU临时树共447355242字节文件内容；保留20条canonical轨迹和2份HDF5。部署`8ed6133`、API/页面及临时链接清理均通过；收尾文档已ff-only合入`f1cbed0`，完成分支已安全删除，未推送。本轮含重复构建共清理447806400字节文件内容。G2.14官方Blender开盖/关盖已独立审核，并在本goal全部收尾后单独激活。详见[G2.13验收记录](validation/validation-robocasa-mimicgen-g2-stove-power.json)。
 <!-- g213-final-progress:end -->
+
+
+### G2.14 — 官方 Blender 开盖/关盖（输入审计待开始）
+
+从完成 G2.13 的 main `d016a35` 创建独立分支 `codex/robocasa-mimicgen-g2-blender-lids`。仅推进官方 `OpenBlenderLid` / `CloseBlenderLid`，已核对两者不同阶段、自由辅助盖体及官方缓存/接触/距离判据。实际20250822官方payload、元数据和默认夹爪仍待核验，不能套用炉灶数据契约。每项目标10、最多200候选/2400秒/4GiB，正成功部分准入规则保持。
+
+<!-- g214-final-progress:start -->
+新goal已激活；已保存46个provider、3个capture和192个闭包文件基线及157条旧准入记录。尚无新下载、prepare、原生候选或新增准入，临时验证链接尚未创建。详见[执行计划](validation/robocasa-mimicgen-g2-blender-lids-plan.json)和[进度记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
+<!-- g214-final-progress:end -->

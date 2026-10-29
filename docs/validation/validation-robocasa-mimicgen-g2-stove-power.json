@@ -1326,7 +1326,7 @@
     "previous_closure_files": 185,
     "new_provider_count": 2
   },
-  "next_action": "Activate separately reviewed G2.14 official OpenBlenderLid/CloseBlenderLid after marking G2.13 complete.",
+  "next_action": "Continue independently activated G2.14; G2.13 product and admission evidence remain complete.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/activation.json",
     "sha256": "aaf92844fa3b128ed2ebac65fbb1eedfa532868ae104c67ac1c6d5e136dfa45b"
@@ -1502,7 +1502,7 @@
       "sha256": "2f63d583d697ac50fd28fd150a12ceeb46c5ed4c659899cf247feb1654071e57"
     }
   ],
-  "next_goal_activated": false,
+  "next_goal_activated": true,
   "active_coordinator": {
     "status": "completed",
     "session_id": 69591,
@@ -1604,14 +1604,20 @@
       "OpenBlenderLid",
       "CloseBlenderLid"
     ],
-    "status": "reviewed_not_activated",
+    "status": "active",
     "review": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/next-goal-root-static-review.json",
       "sha256": "6456e8471bb653c46be681972573716e68ebf7199e6c090d78e2310ee5ad9b5e"
-    }
+    },
+    "activation": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
+      "sha256": "db0d38dbd1f0f88a7f67fa7e3c4387f841fa22b51f21be6fb802b51715d9d490"
+    },
+    "plan": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json"
   },
   "completion_audit": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/goal-completion-audit.json",
     "sha256": "2f63d583d697ac50fd28fd150a12ceeb46c5ed4c659899cf247feb1654071e57"
-  }
+  },
+  "elapsed_seconds_recorded_at_goal_completion": 3536
 }
