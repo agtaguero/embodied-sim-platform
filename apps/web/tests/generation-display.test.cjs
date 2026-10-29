@@ -63,7 +63,7 @@ function mimicgenForm(selected=officialMimicgen) {
   choose(h,'任务目录','robocasa');choose(h,'生成方法','DEMO_AUGMENT')
   return h
 }
-for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
+for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
   const selected = {...officialMimicgen, id:`robocasa.${task}.mimicgen.v1`, task_id:task}
   const h=mimicgenForm(selected)
   assert.equal(officialMimicgen.provider,undefined)
@@ -91,8 +91,8 @@ test('other augmentation recipes still require a published source dataset', () =
   }
 })
 
-for (const historical of [false, true]) test(`partial-success admission shows shortfall and remains usable (historical=${historical})`, async () => {
-  const selected={...officialMimicgen,id:'robocasa.OpenDishwasher.mimicgen.v1',task_id:'OpenDishwasher',validation_status:'validated_partial',validation_quantity_shortfall:true,validation_accepted_episodes:6,validation_target_episodes:10}
+for (const task of ['OpenDishwasher', 'OpenMicrowave', 'CloseMicrowave']) for (const historical of [false, true]) test(`${task} partial-success admission shows shortfall and remains usable (historical=${historical})`, async () => {
+  const selected={...officialMimicgen,id:`robocasa.${task}.mimicgen.v1`,task_id:task,validation_status:'validated_partial',validation_quantity_shortfall:true,validation_accepted_episodes:6,validation_target_episodes:10}
   const h=mimicgenForm(selected)
   h.update({historical})
   assert.match(text(h.tree),/按部分成功准入（数量未达标）/)

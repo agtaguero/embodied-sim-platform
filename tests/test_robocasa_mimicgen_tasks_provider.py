@@ -162,13 +162,14 @@ def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False
 
 
 @pytest.mark.parametrize('provider_id', ['robocasa_mimicgen_close_fridge_drawer',
-    'robocasa_mimicgen_open_dishwasher', 'robocasa_mimicgen_close_dishwasher'])
+    'robocasa_mimicgen_open_dishwasher', 'robocasa_mimicgen_close_dishwasher',
+    'robocasa_mimicgen_open_microwave', 'robocasa_mimicgen_close_microwave'])
 def test_registered_lazy_provider(provider_id):
     assert registration(provider_id)['module'] == 'robocasa_mimicgen_tasks'
     assert load_provider(provider_id) is provider
 
 
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave'])
 def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys(tmp_path, monkeypatch, task_id):
     created, calls, verified = install(monkeypatch)
     spec, events = plan(), []
@@ -182,7 +183,9 @@ def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys
         'OpenToasterOvenDoor': 'robocasa_mimicgen_open_toaster_oven_door',
         'CloseToasterOvenDoor': 'robocasa_mimicgen_close_toaster_oven_door',
         'OpenDishwasher': 'robocasa_mimicgen_open_dishwasher',
-        'CloseDishwasher': 'robocasa_mimicgen_close_dishwasher'}[task_id]
+        'CloseDishwasher': 'robocasa_mimicgen_close_dishwasher',
+        'OpenMicrowave': 'robocasa_mimicgen_open_microwave',
+        'CloseMicrowave': 'robocasa_mimicgen_close_microwave'}[task_id]
     spec['recipe'].update(id=f'robocasa.{task_id}.mimicgen.v1', task_id=task_id, provider=provider_id)
     spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_' + task_id
     result = provider.generate(spec, tmp_path, lambda kind, **row: events.append((kind, row)))
@@ -287,22 +290,29 @@ def test_identity_verification_precedes_official_imports(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('select_per_subtask', [True, False])
-def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path, select_per_subtask):
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave'])
+def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path, select_per_subtask, task_id):
     original = config()
     original.experiment.generation.select_src_per_subtask = select_per_subtask
     original.experiment.task.kwargs['obj_instance_split'] = 'train'
     original.experiment.source = NS(dataset_path='old', filter_key='100_demos', n=None)
     original.values_unlocked = nullcontext
-    external = {'name': 'CloseFridgeDrawer', 'type': 'robosuite'}
+    external = {'name': task_id, 'type': 'robosuite'}
     updates = []
     original.update = updates.append
     path = tmp_path / 'template.json'
     path.write_text(json.dumps(external))
     execution = plan()['execution']
     execution['mimicgen_runtime']['template']['path'] = str(path)
-    resolved = provider._config(NS(config_factory=lambda *a, **kw: original), execution, 123)
+    factories = []
+    def factory(name, *, config_type):
+        factories.append((name, config_type))
+        return original
+    resolved = provider._config(NS(config_factory=factory), execution, 123)
+    assert factories == [(task_id, 'robosuite')]
     assert updates == [external]
     assert resolved.experiment.task.kwargs == dict(obj_instance_split='pretrain', layout_ids=-2, style_ids=-2)
+    assert resolved.experiment.task.robot is None and resolved.experiment.task.gripper is None
     assert resolved.experiment.source.filter_key is None and resolved.experiment.source.n == 10
     assert resolved.experiment.generation.num_trials == 1 and resolved.experiment.generation.guarantee is False
     assert resolved.experiment.generation.select_src_per_subtask is select_per_subtask
@@ -365,6 +375,10 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_close_oven', 'CloseOven'),
     ('robocasa_mimicgen_open_toaster_oven_door', 'OpenToasterOvenDoor'),
     ('robocasa_mimicgen_close_toaster_oven_door', 'CloseToasterOvenDoor'),
+    ('robocasa_mimicgen_open_dishwasher', 'OpenDishwasher'),
+    ('robocasa_mimicgen_close_dishwasher', 'CloseDishwasher'),
+    ('robocasa_mimicgen_open_microwave', 'OpenMicrowave'),
+    ('robocasa_mimicgen_close_microwave', 'CloseMicrowave'),
 ])
 def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_path, identifier, task_id):
     from local_platform.generation import provider_registry as registry

@@ -17,7 +17,7 @@ from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_tasks_lineage import bound_plan, episode, frozen_bindings
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave'])
 def drawer(request, tmp_path, monkeypatch):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
@@ -95,8 +95,13 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
     assert plan(drawer,split='DEV')['status']=='BLOCKED'
 
 
-def test_task_binding_catalog_requires_ten_matching_successes_independently(monkeypatch):
-    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor','OpenDishwasher','CloseDishwasher')}
+@pytest.mark.parametrize('selected,sibling', [
+    ('OpenFridgeDrawer', 'CloseFridgeDrawer'),
+    ('OpenMicrowave', 'CloseMicrowave'),
+    ('CloseMicrowave', 'OpenMicrowave'),
+])
+def test_task_binding_catalog_requires_current_evidence_independently(monkeypatch, selected, sibling):
+    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor','OpenDishwasher','CloseDishwasher','OpenMicrowave','CloseMicrowave')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
     evidence={}
@@ -105,19 +110,22 @@ def test_task_binding_catalog_requires_ten_matching_successes_independently(monk
     initial=items()
     assert not any(v['available'] for v in initial.values())
     for task,item in initial.items():
-        evidence[item['id']]={'status':'passed','identity_sha256':item['identity_sha256'],'accepted_episodes':10 if task!='OpenFridgeDrawer' else 9}
+        evidence[item['id']]={'status':'passed','identity_sha256':item['identity_sha256'],'accepted_episodes':10 if task!=selected else 9}
     current=items()
-    assert current['CloseFridgeDrawer']['available'] and not current['OpenFridgeDrawer']['available']
+    assert current[sibling]['available'] and not current[selected]['available']
     assert all(v['source_episode_count']==10 for v in current.values())
-    evidence[current['OpenFridgeDrawer']['id']]['accepted_episodes']=10
+    selected_evidence=evidence[current[selected]['id']]
+    selected_evidence['accepted_episodes']=10
     assert all(v['available'] for v in items().values())
     from local_platform.generation.acceptance import admission_evidence_fields
-    evidence[current['OpenFridgeDrawer']['id']].update(accepted_episodes=6,
-        **admission_evidence_fields(6, shortfall_reason='candidate_budget'))
-    assert items()['OpenFridgeDrawer']['available']
-    assert items()['OpenFridgeDrawer']['validation_status']=='validated_partial'
-    evidence[current['OpenFridgeDrawer']['id']]['identity_sha256']=current['CloseFridgeDrawer']['identity_sha256']
-    assert not items()['OpenFridgeDrawer']['available']
+    selected_evidence.update(accepted_episodes=1,
+        **admission_evidence_fields(1, shortfall_reason='candidate_budget'))
+    assert items()[selected]['available']
+    assert items()[selected]['validation_status']=='validated_partial'
+    selected_evidence['accepted_episodes']=0
+    assert not items()[selected]['available'] and items()[sibling]['available']
+    selected_evidence.update(accepted_episodes=1, identity_sha256=current[sibling]['identity_sha256'])
+    assert not items()[selected]['available']
 
 
 def test_g1_frozen_provider_identity_is_preserved():
@@ -164,4 +172,12 @@ def test_g24_frozen_provider_identity_is_preserved(provider, expected):
     ('robocasa_mimicgen_close_toaster_oven_door', '44c34a516a34b16542a9aec7dcf723cb09f2d929147675accf4e8f5a8e297832'),
 ])
 def test_g25_frozen_provider_identity_is_preserved(provider, expected):
+    assert code_identity(provider) == expected
+
+
+@pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen_open_dishwasher', '4943d4b5926223a449477ac992e82b4d79627e3a007b18452d04e4b9109ac444'),
+    ('robocasa_mimicgen_close_dishwasher', 'fd14471d48c0717e5b9486ed92e24f52e0c1dbcf8ea467bedcfccdc123a15352'),
+])
+def test_g26_frozen_provider_identity_is_preserved(provider, expected):
     assert code_identity(provider) == expected
