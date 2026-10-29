@@ -568,5 +568,5 @@ G2.9另修复页面目录扫描对同一24.6GB共享资产的重复校验：advi
 <!-- g210-final-progress:start -->
 G2.10实现`26bdb10`验证记录保持不变；TurnOnElectricKettle 10/10，13候选，139.873秒，v2=passed，原job=succeeded，stop=target_reached。共核验250个HDF5数组、1238条训练转换；官方any-step成功10，final-state成功10。
 
-已按实际清理报告删除23个中间数组文件，含CPU临时树共198749571字节文件内容；保留10条canonical轨迹和1份HDF5。部署`f864be1`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.10验收记录](validation/validation-robocasa-mimicgen-g2-electric-kettle-power.json)。
+已按实际清理报告删除23个中间数组文件，含CPU临时树共198749571字节文件内容；保留10条canonical轨迹和1份HDF5。部署`f864be1`、页面与临时链接/重复构建清理已验证；最终文档已线性合入main，完成分支已安全删除。本轮含重复构建共清理199200624字节文件内容。G2.11官方水龙头开关计划已审核，待独立激活。详见[G2.10验收记录](validation/validation-robocasa-mimicgen-g2-electric-kettle-power.json)。
 <!-- g210-final-progress:end -->
