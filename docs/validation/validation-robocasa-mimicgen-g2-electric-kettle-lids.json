@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.9",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
-  "updated_at": "2026-10-29T04:42:37.067881+00:00",
+  "status": "COMPLETED",
+  "updated_at": "2026-10-29T04:43:28.916045+00:00",
   "scope": [
     "OpenElectricKettleLid",
     "CloseElectricKettleLid"
@@ -787,7 +787,7 @@
     "display_cpu_content_bytes_removed": 92980715,
     "total_content_bytes_removed_all_phases": 373781305
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.10 inactive.",
+  "next_action": "G2.9 complete; activate reviewed G2.10 TurnOnElectricKettle plan as a separate goal.",
   "baseline": {
     "old_providers": 37,
     "old_capture_backends": 3,
@@ -1119,9 +1119,9 @@
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-electric-kettle-power-plan.json",
   "next_goal_activated": false,
   "closeout": {
-    "status": "pending",
-    "completed_branch_deleted": false,
-    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.10 inactive."
+    "status": "completed",
+    "completed_branch_deleted": true,
+    "completed_at": "2026-10-29T04:43:28.916045+00:00"
   },
   "deployment": {
     "status": "passed",
@@ -1164,5 +1164,16 @@
     "both_fixed_official10_and_freeze_enabled": true,
     "live_jobs_submitted": 0,
     "live_plans_created": 0
+  },
+  "git": {
+    "branch": "codex/robocasa-mimicgen-g2-electric-kettle-lids",
+    "integrated_tip": "06c4b61f95889b5628430b966415637f18ec159f",
+    "main_fast_forward_only": true,
+    "post_merge_review": "Passed: same tested product tree, actual deployment/API/UI and cleanup complete; final closeout documents only.",
+    "completed_branch_deleted": true,
+    "worktree_retained_for_next_goal": true,
+    "uncommitted_files_after_cleanup": [],
+    "pushed": false,
+    "shared_main_document_exception": "Only this completed goal three uncontested progress documents changed on clean main to record actual branch deletion; explicit-path commit."
   }
 }
