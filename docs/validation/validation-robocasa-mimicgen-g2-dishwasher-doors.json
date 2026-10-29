@@ -782,11 +782,17 @@
     "admission_commit": "ea323d9a8a312f599c7e76b2a35b44e2266ac702",
     "main_fast_forwarded": true,
     "remote_push": false,
-    "branch_cleanup": "Final documentation commit and ff-only, then detach retained primary worktree and safe branch deletion; final outcome in completion-audit.json"
+    "branch_cleanup": "Completed: safely deleted codex/robocasa-mimicgen-g2-dishwasher-doors after ff-only integration; primary worktree retained detached and clean for reuse",
+    "closeout_commit": "69c7540efe2647b87b72989bf9342387d990344d",
+    "final_documentation_exception": "Small exclusive-file main maintenance after branch deletion; records actual cleanup outcome, no product changes."
   },
   "remaining_scope": [
     "OpenDishwasher formal quantity remains6/10; no additional budget or native retry requested.",
     "One cold background catalog scan took671.924s; HTTP responses were57.96..126.06ms. This revision does not claim a cold-scan speed improvement; per-task/shared-asset hashing should be profiled if future task growth threatens the900s bound.",
     "Other RoboCasa tasks, RoboTwin and ManiSkill remain separate goals; no new official task/engine support is implied."
-  ]
+  ],
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/completion-audit.json",
+    "sha256": "ee3a6ca7277edd54cd98719189493e0941b51df3df8aebfd6538e99ea61d4676"
+  }
 }
