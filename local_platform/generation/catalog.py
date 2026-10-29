@@ -62,6 +62,11 @@ MIMICGEN_DYNAMIC_DOOR_BINDINGS = (
     ("CloseFridge", "robocasa_mimicgen_close_fridge", "robocasa-close-fridge-pretrain-20250819-mimicgen-v1"),
 )
 MIMICGEN_DYNAMIC_DOOR_PROVIDERS = frozenset(binding[1] for binding in MIMICGEN_DYNAMIC_DOOR_BINDINGS)
+MIMICGEN_OPEN_DYNAMIC_DOOR_BINDINGS = (
+    ("OpenCabinet", "robocasa_mimicgen_open_cabinet", "robocasa-open-cabinet-pretrain-20250819-mimicgen-v1"),
+    ("OpenFridge", "robocasa_mimicgen_open_fridge", "robocasa-open-fridge-pretrain-20250819-mimicgen-v1"),
+)
+MIMICGEN_OPEN_DYNAMIC_DOOR_PROVIDERS = frozenset(binding[1] for binding in MIMICGEN_OPEN_DYNAMIC_DOOR_BINDINGS)
 
 
 def canonical_hash(value):
@@ -318,12 +323,15 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 execution[FIELD] = asset_identity(execution["source_path"])
             except (ValueError, OSError, KeyError, TypeError) as exc:
                 source_reason = "adjust_bottle 语义资产不可用：" + str(exc)
-        official_mimicgen = recipe.get("provider") in ({"robocasa_mimicgen", "robocasa_mimicgen_drawers"} | MIMICGEN_TASK_PROVIDERS | MIMICGEN_DYNAMIC_DOOR_PROVIDERS)
+        official_mimicgen = recipe.get("provider") in ({"robocasa_mimicgen", "robocasa_mimicgen_drawers"} | MIMICGEN_TASK_PROVIDERS | MIMICGEN_DYNAMIC_DOOR_PROVIDERS | MIMICGEN_OPEN_DYNAMIC_DOOR_PROVIDERS)
         if official_mimicgen and runtime[runtime_key]["available"]:
             try:
                 if not all(execution.get("versions", {}).get(name) for name in ("mimicgen", "robomimic")):
                     raise ValueError("缺少官方 MimicGen/robomimic 依赖身份")
-                if recipe["provider"] in MIMICGEN_DYNAMIC_DOOR_PROVIDERS:
+                if recipe["provider"] in MIMICGEN_OPEN_DYNAMIC_DOOR_PROVIDERS:
+                    from .robocasa_mimicgen_open_multi_door_runtime import execution_binding
+                    execution.update(execution_binding(runtime_root(), recipe["task_id"]))
+                elif recipe["provider"] in MIMICGEN_DYNAMIC_DOOR_PROVIDERS:
                     from .robocasa_mimicgen_multi_door_runtime import execution_binding
                     execution.update(execution_binding(runtime_root(), recipe["task_id"]))
                 elif recipe["provider"] in MIMICGEN_TASK_PROVIDERS:
@@ -496,7 +504,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "sampling_preset": "official_pretrain_mimicgen", "official_source_id": source_id,
              "description": "固定官方源池与同名 MimicGen 模板；保持官方控制、子任务和成功判据，分别验收后开放。"}, "robocasa_mimicgen")
 
-    for task_id, provider, source_id in (*MIMICGEN_TASK_BINDINGS, *MIMICGEN_DYNAMIC_DOOR_BINDINGS):
+    for task_id, provider, source_id in (*MIMICGEN_TASK_BINDINGS, *MIMICGEN_DYNAMIC_DOOR_BINDINGS, *MIMICGEN_OPEN_DYNAMIC_DOOR_BINDINGS):
         add({"id": f"robocasa.{task_id}.mimicgen.v1", "name": f"{task_id} · 官方 MimicGen",
              "benchmark_id": "robocasa", "task_id": task_id, "backend_id": "mujoco",
              "method": "DEMO_AUGMENT", "source_kind": "official", "provider": provider, "release": "1.0.0",
