@@ -170,7 +170,8 @@ def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False
     'robocasa_mimicgen_open_electric_kettle_lid', 'robocasa_mimicgen_close_electric_kettle_lid',
     'robocasa_mimicgen_turn_on_electric_kettle',
     'robocasa_mimicgen_turn_on_sink_faucet', 'robocasa_mimicgen_turn_off_sink_faucet',
-    'robocasa_mimicgen_turn_on_microwave', 'robocasa_mimicgen_turn_off_microwave'])
+    'robocasa_mimicgen_turn_on_microwave', 'robocasa_mimicgen_turn_off_microwave',
+    'robocasa_mimicgen_turn_on_stove', 'robocasa_mimicgen_turn_off_stove'])
 def test_registered_lazy_provider(provider_id):
     assert registration(provider_id)['module'] == 'robocasa_mimicgen_tasks'
     assert load_provider(provider_id) is provider
@@ -342,19 +343,24 @@ def test_config_applies_only_bound_official_pretrain_and_single_candidate_settin
     assert resolved.experiment.seed == 123
 
 
-def test_toaster_template_passes_single_source_selection_and_preserves_repeated_stage_indices(tmp_path, monkeypatch):
+@pytest.mark.parametrize('task_id,provider_id', [
+    ('SlideToasterOvenRack', 'robocasa_mimicgen_slide_toaster_oven_rack'),
+    ('TurnOnStove', 'robocasa_mimicgen_turn_on_stove'),
+    ('TurnOffStove', 'robocasa_mimicgen_turn_off_stove'),
+])
+def test_template_passes_single_source_selection_and_preserves_repeated_stage_indices(tmp_path, monkeypatch, task_id, provider_id):
     created, calls, _ = install(monkeypatch)
     frozen = config()
     frozen.experiment.generation.select_src_per_subtask = False
     monkeypatch.setattr(provider, '_config', lambda *args: frozen)
     spec = plan()
-    spec['recipe'].update(id='robocasa.SlideToasterOvenRack.mimicgen.v1',
-                         task_id='SlideToasterOvenRack', provider='robocasa_mimicgen_slide_toaster_oven_rack')
-    spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_SlideToasterOvenRack'
+    spec['recipe'].update(id=f'robocasa.{task_id}.mimicgen.v1', task_id=task_id, provider=provider_id)
+    spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_' + task_id
     result = provider.generate(spec, tmp_path, lambda *a, **kw: None)
     assert result['accepted_episodes'] == 1
     assert [kw['select_src_per_subtask'] for kind, kw in calls if kind == 'generate'] == [False]
     metadata, arrays = read_episode(tmp_path, result['candidates'][0]['episode_path'])
+    assert metadata['provenance']['task_id'] == task_id
     assert metadata['provenance']['source_demo_inds'] == [0, 0]
     assert metadata['provenance']['source_demo_keys'] == ['demo_1', 'demo_1']
     assert metadata['provenance']['source_demo_labels'] == [0, 0]
@@ -409,6 +415,8 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_turn_off_sink_faucet', 'TurnOffSinkFaucet'),
     ('robocasa_mimicgen_turn_on_microwave', 'TurnOnMicrowave'),
     ('robocasa_mimicgen_turn_off_microwave', 'TurnOffMicrowave'),
+    ('robocasa_mimicgen_turn_on_stove', 'TurnOnStove'),
+    ('robocasa_mimicgen_turn_off_stove', 'TurnOffStove'),
 ])
 def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_path, identifier, task_id):
     from local_platform.generation import provider_registry as registry
@@ -418,6 +426,8 @@ def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_pa
         task_id in {'TurnOnSinkFaucet', 'TurnOffSinkFaucet'})
     assert ('local_platform/generation/robocasa_mimicgen_microwave_power_source.py' in entry['sources']) == (
         task_id in {'TurnOnMicrowave', 'TurnOffMicrowave'})
+    assert ('local_platform/generation/robocasa_mimicgen_stove_source.py' in entry['sources']) == (
+        task_id in {'TurnOnStove', 'TurnOffStove'})
     if task_id not in {'OpenStandMixerHead', 'CloseStandMixerHead'}:
         assert 'local_platform/generation/robocasa_mimicgen_stand_mixer_source.py' not in entry['sources']
     assert [name for name in entry['sources']

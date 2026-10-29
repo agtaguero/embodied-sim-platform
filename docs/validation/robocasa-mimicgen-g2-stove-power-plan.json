@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.13",
   "title": "Official RoboCasa MimicGen stove power pair",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
   "created_at": "2026-10-29T06:34:46.445541+00:00",
   "scope": [
     "TurnOnStove",
@@ -36,7 +36,7 @@
     }
   },
   "shared_adapter_assessment": {
-    "status": "static_algorithm_compatible_pending_input_and_native",
+    "status": "actual source contract, isolated Stove power conversion and effective official prepare/reset passed",
     "shared_runtime_change_expected": false,
     "reasons": [
       "Two ordinary fixed stages; inherited DYNAMIC_STAGE_INDS empty, skip_stage false and no custom postprocess.",
@@ -50,7 +50,7 @@
     "conditional_risks": [
       {
         "id": "official_nonrandom_knob_branch",
-        "status": "pending_actual_payload_and_reset",
+        "status": "not_triggered_by_frozen_inputs_or_default_reset; nonrandom path remains unvalidated",
         "evidence": "environment",
         "line": 39,
         "finding": "Without task_refs, nonrandom knob_id passes membership assertion then assigns self.knob = self.knob. Initial construction may have no self.knob. Random and restored task_refs paths are separate official branches.",
@@ -58,24 +58,35 @@
       },
       {
         "id": "source_fixture_refs_contract",
-        "status": "pending_actual_payload",
+        "status": "resolved_exact_pair_converter_preserving_all_original_metadata",
         "finding": "This environment uses get_fixture and serializes task_refs separately; empty fixture_refs is plausible but not observed from payload. Generic offline tasks_source requires nonempty string-valued fixture_refs.",
         "required_action": "Read real full payload; if refs is empty, review a task-limited exact-pair offline converter preserving {} plus nonempty actual object configs, task_refs and all XML/object MJCF resource membership. Do not reuse another pair source ID or weaken existing providers."
       },
       {
         "id": "episode_selected_knob_and_cookware",
-        "status": "pending_actual_payload_and_reset",
+        "status": "source_task_refs_preserved_in_official_prepare; fresh_reset_geometry_observed",
         "finding": "knob and cookware_burner are per-episode task_refs. Cookware is on selected knob with probability branch <=0.50, otherwise a random valid knob that may still be the same.",
         "required_action": "Preserve all task_refs and cookware assets/placement; verify selected pose geom, contact body/geoms, target joint and burner site on actual reset. Do not hardcode a location or treat the scene-dependent target as dynamic stages."
       }
-    ]
+    ],
+    "source_contract": "Both source pools retain original empty fixture_refs, per-episode knob/cookware_burner task_refs and nonempty original object_cfgs; absent knob_id stays absent and the official default random constructor succeeds. All referenced XML and object MJCF assets and first10 bytes passed independent audit.",
+    "offline_converter": {
+      "base_module_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "base_module_sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+      "episode_metadata_contract": "official_empty_fixture_refs_knob_cookware_task_refs_and_nonempty_object_cfgs",
+      "module_path": "local_platform/generation/robocasa_mimicgen_stove_source.py",
+      "module_sha256": "5f1c12fd01bd40acf1f705f66b7ef4e540a937e4110cd3a8fa527bfab66606cf",
+      "stand_mixer_converter_used": false,
+      "sink_converter_used": false,
+      "microwave_power_converter_used": false
+    }
   },
   "tasks": [
     {
       "task_id": "TurnOnStove",
       "official_task_name": "TurnOnStove",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/TurnOnStove/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/TurnOnStove/20250819/mg/demo/2025-08-21-12-08-41",
@@ -83,11 +94,11 @@
         "archive_key": "pretrain/atomic/TurnOnStove/20250819/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/l8my16o129y0yjyo5t16t6ijud2kmz7g",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/l8my16o129y0yjyo5t16t6ijud2kmz7g.tar",
-        "network_verified": false,
-        "payload_status": "not_downloaded_or_read",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "archive_path": null
+        "network_verified": true,
+        "payload_status": "complete source audit, first10 conversion and effective official prepare/reset passed",
+        "archive_sha256": "b38bf6c3765813e297f232f390762113c61c32362ea243235c0e4e9da54ee417",
+        "archive_size_bytes": 64216064,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-stove-power-20261029/TurnOnStove-20250819-lerobot.tar"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOnStove.json",
@@ -213,38 +224,469 @@
         "state_semantics": "read actual target knob joint and burner site; update_state affects burner visualization from qpos, no microwave _turned_on cache; preserve official setup/reset_to/update_state"
       },
       "source_metadata": {
-        "status": "pending_real_payload_audit",
-        "source_episode_count": null,
-        "source_samples": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types_present": null,
-        "gripper_types": null,
-        "post_reset_gripper": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "task_refs": null,
-        "knob_id": null,
-        "action_layout": null,
-        "state_layout": null,
-        "fps": null,
-        "collection_versions": null,
-        "frozen_input_pool": null,
-        "official_parser_valid_source_count": null,
-        "input_sha256": null,
-        "prepared_sha256": null
+        "status": "passed_real_input_prepare_and_reset",
+        "source_episode_count": 104,
+        "source_samples": 17910,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
+        "fixture_refs": {
+          "all_empty": true,
+          "audited_episode_count": 104
+        },
+        "object_cfgs": {
+          "counts": {
+            "1": 104
+          },
+          "all_mjcf_paths_present": true,
+          "original_bytes_preserved": true
+        },
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            130,
+            138,
+            142,
+            150,
+            152,
+            154,
+            160,
+            164,
+            166,
+            168,
+            170,
+            172,
+            174,
+            176,
+            178,
+            180,
+            182,
+            184,
+            186,
+            188,
+            190,
+            192,
+            194,
+            196,
+            198,
+            200,
+            202,
+            204,
+            206,
+            208,
+            210,
+            212,
+            214,
+            216,
+            218,
+            220,
+            222,
+            224,
+            226,
+            228,
+            230,
+            232,
+            234,
+            236,
+            246,
+            250,
+            288,
+            296
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "2d5d0dba7181f182e887961e1ec39bd44b5e476390850180ef4827a200dcf55c",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 1733,
+        "input_sha256": "8cb2c889e9e4118e53b353ccb6e953eaa8f7e9009b25ee2f69abcf81ddcbd8fd",
+        "input_provenance_sha256": "ad5e6455a2c7536e05444e4685272d84664a1839b713d1037154bb4f8ffde631",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10,
+        "task_refs": {
+          "keys": [
+            "cookware_burner",
+            "knob"
+          ],
+          "all_target_strings": true,
+          "knob_counts": {
+            "rear_left": 26,
+            "front_right": 21,
+            "front_left": 25,
+            "center": 1,
+            "rear_center": 8,
+            "rear_right": 18,
+            "front_center": 5
+          },
+          "cookware_burner_counts": {
+            "rear_left": 26,
+            "front_right": 21,
+            "front_left": 24,
+            "rear_right": 19,
+            "rear_center": 10,
+            "front_center": 4
+          },
+          "original_bytes_preserved": true
+        },
+        "knob_id": {
+          "source_key_present": false,
+          "official_default": "random",
+          "actual_fresh_reset_value": "random",
+          "nonrandom_branch_exercised": false
+        },
+        "reset_evidence_scope": "Official prepare processes all fixed first10 through original reset_to with preserved ep_meta; separate one fresh reset observes random target/geometry/default gripper, not a source replay."
       },
       "source_prepare": {
-        "status": "not_started"
+        "task_id": "TurnOnStove",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/TurnOnStove.json",
+          "sha256": "a18cd5e043ccc863b0ba94fc8e0ea32c48b202d543d11775df4a589ec04cf24a"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/TurnOnStove.json",
+          "sha256": "14619cb88a7e148b8fa4a5cc5d99cefd63b303fdef8a627d3a3f324c24b31a24"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOnStove/prepare-result.json",
+          "sha256": "04f1a9c1343965fc5fe76b6f3ef999247fb8231d6153c54d93142118bffe1a90"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOnStove/resolved-gripper.json",
+          "sha256": "5f4dbfd5dc45c08a8fb290bb472c32ce8c7a5292a1dacc63050b8c59c1bd2213"
+        },
+        "original_prepare_failure": null,
+        "diagnostic_resets": 1,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "prepared_sha256": "b147450517fdb61ca3023cbc995cfc50b99fbcca9f792aa7bb961b143fd0b68d",
+        "input_sha256": "8cb2c889e9e4118e53b353ccb6e953eaa8f7e9009b25ee2f69abcf81ddcbd8fd",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOnStove/official-parser.json",
+          "sha256": "3116718f5a45278fa744b750a4a0bc4043f50a3a6c552e51e02974a952cc2250"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 78.08255643607117,
+        "total_preparation_seconds": 86.119482093025,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "stove",
+          "class_name": "robocasa.models.fixtures.stove.Stovetop",
+          "fixture_selection_method": "get_fixture(FixtureType.STOVE)",
+          "fixture_present_in_scene": true,
+          "init_robot_base_ref_matches": true,
+          "object_ref": "knob",
+          "pose_type": "geom",
+          "knob": "front_right",
+          "cookware_burner": "front_right",
+          "source_knob_id_present": false,
+          "source_knob_id": null,
+          "effective_knob_id": "random",
+          "nonrandom_knob_id": false,
+          "nonrandom_branch_risk": "Official nonrandom/no-task_refs branch assigns self.knob=self.knob; no input override or official fix applied. This report exists only after original creation/reset succeeded.",
+          "source_task_refs": [
+            {
+              "demo_key": "demo_0",
+              "ep_meta_sha256": "f1ba808a375abe0037bca83c0a19428878b8012cca543da94865d940dd2dcaa2",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_left",
+                "cookware_burner": "rear_left"
+              }
+            },
+            {
+              "demo_key": "demo_1",
+              "ep_meta_sha256": "81e244086b29cdd890e8d31bf55c1eb885bcf05ee60d9becff44bb19bd3871f0",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_right",
+                "cookware_burner": "front_right"
+              }
+            },
+            {
+              "demo_key": "demo_2",
+              "ep_meta_sha256": "77b9a557d44f0c5f8b20b63995a15085c6987f06e675c8e5b906761760573e12",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_left",
+                "cookware_burner": "front_left"
+              }
+            },
+            {
+              "demo_key": "demo_3",
+              "ep_meta_sha256": "f0f0967f7bfabaa9ec8fbbb97dc6c8e39fe0b79d7debc7bafe1c6c78001cf6f6",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_right",
+                "cookware_burner": "front_right"
+              }
+            },
+            {
+              "demo_key": "demo_4",
+              "ep_meta_sha256": "fcaa8d2c6d0ec5eb7e70f94edc7549fb950bb6c61bb7ae0e6a0538ed57536720",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_left",
+                "cookware_burner": "rear_left"
+              }
+            },
+            {
+              "demo_key": "demo_5",
+              "ep_meta_sha256": "9a9f1f68999c10c4c482cc1ce11cc68294f38d843c4a08d6f9a2ce6d65f99016",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_left",
+                "cookware_burner": "front_left"
+              }
+            },
+            {
+              "demo_key": "demo_6",
+              "ep_meta_sha256": "2c073a15073c6154db7072fdffaca0332b04c672b5060d6dd08c19f38b6e59fe",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "center",
+                "cookware_burner": "rear_right"
+              }
+            },
+            {
+              "demo_key": "demo_7",
+              "ep_meta_sha256": "80d0d27a5a3fd845d876dd99cdd9cb5e497b358dcdf5a55aaccbdb7af52cea05",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_left",
+                "cookware_burner": "rear_left"
+              }
+            },
+            {
+              "demo_key": "demo_8",
+              "ep_meta_sha256": "bb8522640709647445549d0b8d1436448fc7c9e7879a10b841b3aeb1fcd81c15",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_center",
+                "cookware_burner": "rear_center"
+              }
+            },
+            {
+              "demo_key": "demo_9",
+              "ep_meta_sha256": "335fbcf99bece6a518d192b760883dfccd57fc722e46327f3539d996ab187175",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_right",
+                "cookware_burner": "rear_right"
+              }
+            }
+          ],
+          "actual_task_refs": {
+            "knob": "front_right",
+            "cookware_burner": "front_right"
+          },
+          "pose_and_contact_geom": "stovetop_1_left_group_1_knob_front_right_main",
+          "geom_id": 785,
+          "geom_position": [
+            0.5254664722896933,
+            -2.915240950478123,
+            0.9328734461748784
+          ],
+          "contact_body": "stovetop_1_left_group_1_knob_front_right",
+          "contact_body_id": 151,
+          "contact_geoms": [
+            "stovetop_1_left_group_1_g25",
+            "stovetop_1_left_group_1_g26",
+            "stovetop_1_left_group_1_knob_front_right_main"
+          ],
+          "contact_geom_ids": [
+            783,
+            784,
+            785
+          ],
+          "right_gripper_contact": false,
+          "knob_joint": {
+            "name": "stovetop_1_left_group_1_knob_front_right_joint",
+            "id": 45,
+            "qpos_after_reset": 0.0,
+            "normalized_qpos": 0.0,
+            "range": [
+              0.0,
+              3.141592653589793
+            ]
+          },
+          "burner_site": {
+            "name": "stovetop_1_left_group_1_burner_on_front_right",
+            "id": 159,
+            "position": [
+              0.37453189512235496,
+              -2.8721499753438335,
+              0.9188314128928681
+            ],
+            "rgba": [
+              0.30000001192092896,
+              0.4000000059604645,
+              1.0,
+              0.0
+            ]
+          },
+          "all_knobs_state": {
+            "rear_left": 0.0,
+            "rear_right": 0.0,
+            "front_left": 0.0,
+            "front_right": 0.0,
+            "center": 0.0
+          },
+          "official_burner_on": false,
+          "native_behavior": "turn_on",
+          "official_success_after_reset": false,
+          "environment_direct_bases": [
+            "ManipulateStoveKnob"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at stove; original cookware_burner selection and full cookware configurations/placement preserved",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": null,
+          "registered_fixture_refs": {},
+          "native_object_names": [
+            "cookware"
+          ],
+          "native_object_configs": [
+            {
+              "name": "cookware",
+              "obj_groups": "cookware",
+              "placement": {
+                "fixture": "stovetop_1_left_group_1",
+                "ensure_object_boundary_in_range": false,
+                "sample_region_kwargs": {
+                  "locs": [
+                    "front_right"
+                  ]
+                },
+                "size": [
+                  0.02,
+                  0.02
+                ],
+                "rotation": [
+                  [
+                    -1.1780972450961724,
+                    -0.7853981633974483
+                  ],
+                  [
+                    0.7853981633974483,
+                    1.1780972450961724
+                  ]
+                ]
+              },
+              "type": "object",
+              "info": {
+                "groups_containing_sampled_obj": [
+                  "all",
+                  "pot",
+                  "receptacle",
+                  "cookware",
+                  "pots_and_pans"
+                ],
+                "groups": [
+                  "cookware"
+                ],
+                "cat": "pot",
+                "split": "pretrain",
+                "mjcf_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/pot/Pot053/model.xml"
+              },
+              "reset_region": {
+                "offset": [
+                  0.21585003747584525,
+                  -0.07953177139130535,
+                  0.0087095887489308
+                ],
+                "size": [
+                  0.1,
+                  0.1
+                ],
+                "name": "front_right"
+              }
+            }
+          ],
+          "native_object_config_names": [
+            "cookware"
+          ],
+          "state_observation": "Read selected knob main geom/contact body/all geoms/joint/burner site, original task_refs, qpos-derived success and full object configs only; original reset/reset_to/update_state retained, no state assignment or extra control step added"
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "official_annotation_status": "passed"
       },
       "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "admission_status": "not_evaluated",
+      "input_readiness": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/input-readiness-summary.json",
+        "sha256": "b2b702983d6ec7c5e289ab4f4c16959e4c0c3a5e0ec15383ea65c0b310faf3e0"
+      }
     },
     {
       "task_id": "TurnOffStove",
       "official_task_name": "TurnOffStove",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/TurnOffStove/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/TurnOffStove/20250819/mg/demo/2025-08-21-10-12-48",
@@ -252,11 +694,11 @@
         "archive_key": "pretrain/atomic/TurnOffStove/20250819/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/felqfh6109b36y3b0q8a9w742csojtlk",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/felqfh6109b36y3b0q8a9w742csojtlk.tar",
-        "network_verified": false,
-        "payload_status": "not_downloaded_or_read",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "archive_path": null
+        "network_verified": true,
+        "payload_status": "complete source audit, first10 conversion and effective official prepare/reset passed",
+        "archive_sha256": "0698a4286d3e5c97f9ad9dbcbe5b078fb13b76329d4e8e9955d58c79224497a1",
+        "archive_size_bytes": 103813120,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-stove-power-20261029/TurnOffStove-20250819-lerobot.tar"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOffStove.json",
@@ -382,32 +824,461 @@
         "state_semantics": "read actual target knob joint and burner site; update_state affects burner visualization from qpos, no microwave _turned_on cache; preserve official setup/reset_to/update_state"
       },
       "source_metadata": {
-        "status": "pending_real_payload_audit",
-        "source_episode_count": null,
-        "source_samples": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types_present": null,
-        "gripper_types": null,
-        "post_reset_gripper": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "task_refs": null,
-        "knob_id": null,
-        "action_layout": null,
-        "state_layout": null,
-        "fps": null,
-        "collection_versions": null,
-        "frozen_input_pool": null,
-        "official_parser_valid_source_count": null,
-        "input_sha256": null,
-        "prepared_sha256": null
+        "status": "passed_real_input_prepare_and_reset",
+        "source_episode_count": 109,
+        "source_samples": 32741,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
+        "fixture_refs": {
+          "all_empty": true,
+          "audited_episode_count": 109
+        },
+        "object_cfgs": {
+          "counts": {
+            "1": 109
+          },
+          "all_mjcf_paths_present": true,
+          "original_bytes_preserved": true
+        },
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            134,
+            138,
+            148,
+            152,
+            158,
+            160,
+            162,
+            164,
+            166,
+            168,
+            170,
+            172,
+            174,
+            176,
+            178,
+            180,
+            182,
+            184,
+            186,
+            188,
+            190,
+            192,
+            194,
+            196,
+            198,
+            200,
+            202,
+            204,
+            206,
+            208,
+            210,
+            212,
+            214,
+            216,
+            218,
+            220,
+            222,
+            228,
+            230,
+            232,
+            234,
+            240,
+            246,
+            248,
+            288
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "994ec5bb840a6158f1df4569744a7bd3b1d6a8a2d57de2b558fae35c912e442c",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 3160,
+        "input_sha256": "c27747f1ed8d57ffd83f7c34a7f2ad6b2b8860771aadb7acb6811b66a506201e",
+        "input_provenance_sha256": "546b07362b466ce4884673f81eab0c3cbc92729f10aa245693983a3c202732f2",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10,
+        "task_refs": {
+          "keys": [
+            "cookware_burner",
+            "knob"
+          ],
+          "all_target_strings": true,
+          "knob_counts": {
+            "center": 2,
+            "front_left": 36,
+            "rear_right": 25,
+            "front_right": 21,
+            "rear_left": 19,
+            "front_center": 4,
+            "rear_center": 2
+          },
+          "cookware_burner_counts": {
+            "front_right": 23,
+            "front_left": 33,
+            "rear_right": 29,
+            "rear_left": 18,
+            "rear_center": 4,
+            "front_center": 1,
+            "center": 1
+          },
+          "original_bytes_preserved": true
+        },
+        "knob_id": {
+          "source_key_present": false,
+          "official_default": "random",
+          "actual_fresh_reset_value": "random",
+          "nonrandom_branch_exercised": false
+        },
+        "reset_evidence_scope": "Official prepare processes all fixed first10 through original reset_to with preserved ep_meta; separate one fresh reset observes random target/geometry/default gripper, not a source replay."
       },
       "source_prepare": {
-        "status": "not_started"
+        "task_id": "TurnOffStove",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/TurnOffStove.json",
+          "sha256": "600baf0acae65d692ee1514ca53832ee636fba51305259bfc21fbbf30002d891"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/TurnOffStove.json",
+          "sha256": "e5e373f3ee4a40f515ee2065f6db38c0d435160f4a1d56b5410d25c0af5d3a4f"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOffStove/prepare-result.json",
+          "sha256": "0ed50663080420c047465df6e1bc36a06ca79e111ec1b5351d4ac1f28867e653"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOffStove/resolved-gripper.json",
+          "sha256": "3c8372e193587f269876921742650da50033afb115c67faeb803f1305245093d"
+        },
+        "original_prepare_failure": null,
+        "diagnostic_resets": 1,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "prepared_sha256": "e7a67ef42e56c1b2382bd970d99024f3593c5cf2a4ff6e7a8a4313b14e64d28c",
+        "input_sha256": "c27747f1ed8d57ffd83f7c34a7f2ad6b2b8860771aadb7acb6811b66a506201e",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOffStove/official-parser.json",
+          "sha256": "d5fce61a440a3351fe88df93f94f7ed5aff697b6a1f8152ebac97df889db6ec1"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 76.08186677191406,
+        "total_preparation_seconds": 84.11655783699825,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "stove",
+          "class_name": "robocasa.models.fixtures.stove.Stovetop",
+          "fixture_selection_method": "get_fixture(FixtureType.STOVE)",
+          "fixture_present_in_scene": true,
+          "init_robot_base_ref_matches": true,
+          "object_ref": "knob",
+          "pose_type": "geom",
+          "knob": "front_right",
+          "cookware_burner": "front_right",
+          "source_knob_id_present": false,
+          "source_knob_id": null,
+          "effective_knob_id": "random",
+          "nonrandom_knob_id": false,
+          "nonrandom_branch_risk": "Official nonrandom/no-task_refs branch assigns self.knob=self.knob; no input override or official fix applied. This report exists only after original creation/reset succeeded.",
+          "source_task_refs": [
+            {
+              "demo_key": "demo_0",
+              "ep_meta_sha256": "5668e2670649594507779e29973ae7134abdd5007543f67efd5485144e03de8e",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "center",
+                "cookware_burner": "front_right"
+              }
+            },
+            {
+              "demo_key": "demo_1",
+              "ep_meta_sha256": "0a1fbbf84e9acac536a36b0cdfad608d5c468a321f68c5d94ede78bd64bd9f27",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_left",
+                "cookware_burner": "front_left"
+              }
+            },
+            {
+              "demo_key": "demo_2",
+              "ep_meta_sha256": "fe6c7e3205f82a0d2e7973ecf8922c7de3c23fe1c5a0cd62b55e1e1100304b79",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_left",
+                "cookware_burner": "front_left"
+              }
+            },
+            {
+              "demo_key": "demo_3",
+              "ep_meta_sha256": "93d67d6848673126cad48bece764ed54dfebb6557bfba679735fc393be4e91cd",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_left",
+                "cookware_burner": "front_right"
+              }
+            },
+            {
+              "demo_key": "demo_4",
+              "ep_meta_sha256": "ca2d52700b8624f428105325be71cb41f6e18b0bb1678f357b0b63949e997fe5",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_right",
+                "cookware_burner": "rear_right"
+              }
+            },
+            {
+              "demo_key": "demo_5",
+              "ep_meta_sha256": "b274111863179dec16463a0f27c77d26d89cf7e474f55fafa5fc6fd6b1fb625a",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_right",
+                "cookware_burner": "front_right"
+              }
+            },
+            {
+              "demo_key": "demo_6",
+              "ep_meta_sha256": "67c4f758ba1ca89857e1369cbdfb6aee51e280b4765a904759a1de60af553b52",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_left",
+                "cookware_burner": "front_left"
+              }
+            },
+            {
+              "demo_key": "demo_7",
+              "ep_meta_sha256": "eec379462b69939904b5b3a1688c00654531cc908b8714544c92977a538a274e",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_left",
+                "cookware_burner": "rear_right"
+              }
+            },
+            {
+              "demo_key": "demo_8",
+              "ep_meta_sha256": "af217057158e253aafc3961c2515da63fc547a3f620e1870334b70a2dba3ba92",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "rear_right",
+                "cookware_burner": "rear_left"
+              }
+            },
+            {
+              "demo_key": "demo_9",
+              "ep_meta_sha256": "358ec512dc40c5dc0e34bcb314da1d47f801deed1aabe11a7c1e1be6e83d63d5",
+              "task_refs_present": true,
+              "task_refs": {
+                "knob": "front_right",
+                "cookware_burner": "rear_right"
+              }
+            }
+          ],
+          "actual_task_refs": {
+            "knob": "front_right",
+            "cookware_burner": "front_right"
+          },
+          "pose_and_contact_geom": "stovetop_1_left_group_1_knob_front_right_main",
+          "geom_id": 785,
+          "geom_position": [
+            0.525546539937753,
+            -2.914378030477084,
+            0.9328734461748784
+          ],
+          "contact_body": "stovetop_1_left_group_1_knob_front_right",
+          "contact_body_id": 151,
+          "contact_geoms": [
+            "stovetop_1_left_group_1_g25",
+            "stovetop_1_left_group_1_g26",
+            "stovetop_1_left_group_1_knob_front_right_main"
+          ],
+          "contact_geom_ids": [
+            783,
+            784,
+            785
+          ],
+          "right_gripper_contact": false,
+          "knob_joint": {
+            "name": "stovetop_1_left_group_1_knob_front_right_joint",
+            "id": 45,
+            "qpos_after_reset": 1.0345615777987918,
+            "normalized_qpos": 1.0345615777987918,
+            "range": [
+              0.0,
+              3.141592653589793
+            ]
+          },
+          "burner_site": {
+            "name": "stovetop_1_left_group_1_burner_on_front_right",
+            "id": 159,
+            "position": [
+              0.37453189512235496,
+              -2.8721499753438335,
+              0.9188314128928681
+            ],
+            "rgba": [
+              0.30000001192092896,
+              0.4000000059604645,
+              1.0,
+              0.5
+            ]
+          },
+          "all_knobs_state": {
+            "rear_left": 0.0,
+            "rear_right": 0.0,
+            "front_left": 0.0,
+            "front_right": 1.0345615777987918,
+            "center": 0.0
+          },
+          "official_burner_on": true,
+          "native_behavior": "turn_off",
+          "official_success_after_reset": false,
+          "environment_direct_bases": [
+            "ManipulateStoveKnob"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at stove; original cookware_burner selection and full cookware configurations/placement preserved",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": null,
+          "registered_fixture_refs": {},
+          "native_object_names": [
+            "cookware"
+          ],
+          "native_object_configs": [
+            {
+              "name": "cookware",
+              "obj_groups": "cookware",
+              "placement": {
+                "fixture": "stovetop_1_left_group_1",
+                "ensure_object_boundary_in_range": false,
+                "sample_region_kwargs": {
+                  "locs": [
+                    "front_right"
+                  ]
+                },
+                "size": [
+                  0.02,
+                  0.02
+                ],
+                "rotation": [
+                  [
+                    -1.1780972450961724,
+                    -0.7853981633974483
+                  ],
+                  [
+                    0.7853981633974483,
+                    1.1780972450961724
+                  ]
+                ]
+              },
+              "type": "object",
+              "info": {
+                "groups_containing_sampled_obj": [
+                  "all",
+                  "pot",
+                  "receptacle",
+                  "cookware",
+                  "pots_and_pans"
+                ],
+                "groups": [
+                  "cookware"
+                ],
+                "cat": "pot",
+                "split": "pretrain",
+                "mjcf_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/pot/Pot053/model.xml"
+              },
+              "reset_region": {
+                "offset": [
+                  0.21585003747584525,
+                  -0.07953177139130535,
+                  0.0087095887489308
+                ],
+                "size": [
+                  0.1,
+                  0.1
+                ],
+                "name": "front_right"
+              }
+            }
+          ],
+          "native_object_config_names": [
+            "cookware"
+          ],
+          "state_observation": "Read selected knob main geom/contact body/all geoms/joint/burner site, original task_refs, qpos-derived success and full object configs only; original reset/reset_to/update_state retained, no state assignment or extra control step added"
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "official_annotation_status": "passed"
       },
       "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "admission_status": "not_evaluated",
+      "input_readiness": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/input-readiness-summary.json",
+        "sha256": "b2b702983d6ec7c5e289ab4f4c16959e4c0c3a5e0ec15383ea65c0b310faf3e0"
+      }
     }
   ],
   "template_source_note": "Historical v0.1 2024-05-02 paths/filter100_demos and num_trials3010 remain official template evidence; actual integration must use the independently audited fixed first10 20250819 human source under the stated per-task budgets.",
@@ -679,7 +1550,7 @@
       "sha256": "d036caab75dfabfbc9dc149e4ba3530b74a45cc7aeece53b0c56e6a0d7565fc2"
     }
   },
-  "next_action": "Capture unchanged provider/gate baseline, verify actual official 20250819 archives and complete payload/assets; audit fixed first10, task_refs/knob_id and actual reset contracts before prepare, product bindings or any native candidate.",
+  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
   "independent_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/next-goal-root-static-review.json",
     "sha256": "2e5f4c5178589bba34679080e66245d33de4d8e151dd6fb9c08f2333bc3810bc",
@@ -688,10 +1559,16 @@
   "execution_identity": {
     "expected_commit": null,
     "worker_code_sha256": null,
-    "baseline": null,
-    "temporary_links": null
+    "baseline": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/execution-identity-baseline.json",
+      "sha256": "f3497a326111dba9668a6005bc58f2ed380f4e86a55d2ffef9e3e31f81fd780f"
+    },
+    "temporary_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/temporary-validation-links.json",
+      "sha256": "e2ac9e3427beba86cd0e5c2e8b46c104d30c8ce9674e8f98a1918ee1303edbfc"
+    }
   },
-  "updated_at": "2026-10-29T07:04:55.096945+00:00",
+  "updated_at": "2026-10-29T07:18:41.756406+00:00",
   "activation_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/activation.json",
     "sha256": "aaf92844fa3b128ed2ebac65fbb1eedfa532868ae104c67ac1c6d5e136dfa45b"

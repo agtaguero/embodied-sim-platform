@@ -26,6 +26,8 @@ from local_platform.generation.source_replay import file_hash
     ('TurnOnElectricKettle', 'switch', 'stage_contact_switch', [0, 5], 0.0),
     ('TurnOnSinkFaucet', 'handle', 'stage_contact_handle', [0, 0], 0.0),
     ('TurnOffSinkFaucet', 'handle', 'stage_contact_handle', [0, 0], 0.0),
+    ('TurnOnStove', 'knob', 'stage_contact_knob', [10, 20], 0.0),
+    ('TurnOffStove', 'knob', 'stage_contact_knob', [10, 20], 0.0),
 ])
 def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contact, offset, noise):
     definition = runtime.load_task_definition(task_id)
@@ -59,6 +61,8 @@ def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contac
     ('TurnOffSinkFaucet', 'kitchen_sink', 'TurnOffSinkFaucet_Config'),
     ('TurnOnMicrowave', 'kitchen_microwave', 'TurnOnMicrowave_Config'),
     ('TurnOffMicrowave', 'kitchen_microwave', 'TurnOffMicrowave_Config'),
+    ('TurnOnStove', 'kitchen_stove', 'TurnOnStove_Config'),
+    ('TurnOffStove', 'kitchen_stove', 'TurnOffStove_Config'),
 ])
 def test_task_has_its_own_exact_official_binding(task_id, template_group, config_class):
     definition, task = runtime.task_binding(task_id)
@@ -75,7 +79,7 @@ def test_task_has_its_own_exact_official_binding(task_id, template_group, config
         f'config/generation/robocasa-mimicgen-tasks/assets/{task_id}.json']
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove'])
 def bound_input(tmp_path, monkeypatch, request):
     task_id = request.param
     definition = copy.deepcopy(runtime.load_task_definition(task_id))

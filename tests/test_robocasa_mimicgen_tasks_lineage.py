@@ -7,7 +7,7 @@ from local_platform.generation.source_replay import source_family
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation.robocasa_mimicgen_tasks_source import load_task_definition
 
-TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave']
+TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove']
 
 
 @pytest.fixture(autouse=True)
@@ -39,11 +39,13 @@ def bound_plan(task_id='CloseFridgeDrawer'):
 def episode(spec):
     source = spec['execution']['official_source']['source']
     single = len(load_task_definition(source['task_id'])['runtime']['official_subtasks']) == 1
+    repeated = source['task_id'] in ('SlideToasterOvenRack', 'TurnOnStove', 'TurnOffStove')
+    indices = [0] if single else [0, 0] if repeated else [0, 3]
     return dict(task_id=source['task_id'], quality=dict(steps=3), provenance=dict(
         provider=spec['recipe']['provider'], generation_method='DEMO_AUGMENT', task_id=source['task_id'],
         source_id=source['id'], source_sha256=source['sha256'], input_sha256='b' * 64,
-        prepared_sha256='c' * 64, source_demo_keys=['demo_1'] if single else ['demo_1', 'demo_4'],
-        source_demo_inds=[0] if single else [0, 3], source_demo_labels=[0, 0, 0] if single else [0, 0, 3],
+        prepared_sha256='c' * 64, source_demo_keys=[f'demo_{index+1}' for index in indices],
+        source_demo_inds=indices, source_demo_labels=[indices[0], indices[0], indices[-1]],
         valid_source_demo_keys=[f'demo_{i}' for i in range(1, 10)],
         excluded_source_demo_keys=['demo_0']))
 
@@ -59,15 +61,16 @@ def test_ownership_matches_official_replay_and_actual_filtered_demo_keys(task_id
         assert source_family(replay, index) in family['source_families'].values()
 
 
-@pytest.mark.parametrize('tasks', [TASKS[:2], ['OpenDishwasher', 'CloseDishwasher'], ['OpenMicrowave', 'CloseMicrowave'], ['OpenStandMixerHead', 'CloseStandMixerHead'], ['OpenElectricKettleLid', 'CloseElectricKettleLid'], ['TurnOnElectricKettle', 'OpenElectricKettleLid'], ['TurnOnElectricKettle', 'CloseElectricKettleLid'], ['TurnOnSinkFaucet', 'TurnOffSinkFaucet'], ['TurnOnMicrowave', 'TurnOffMicrowave'], ['TurnOnMicrowave', 'OpenMicrowave']])
+@pytest.mark.parametrize('tasks', [TASKS[:2], ['OpenDishwasher', 'CloseDishwasher'], ['OpenMicrowave', 'CloseMicrowave'], ['OpenStandMixerHead', 'CloseStandMixerHead'], ['OpenElectricKettleLid', 'CloseElectricKettleLid'], ['TurnOnElectricKettle', 'OpenElectricKettleLid'], ['TurnOnElectricKettle', 'CloseElectricKettleLid'], ['TurnOnSinkFaucet', 'TurnOffSinkFaucet'], ['TurnOnMicrowave', 'TurnOffMicrowave'], ['TurnOnMicrowave', 'OpenMicrowave'], ['TurnOnStove', 'TurnOffStove']])
 def test_task_pools_and_individual_families_stay_distinct(tasks):
     opened, closed = [lineage.families(bound_plan(task)) for task in tasks]
     assert opened['pool_family'] != closed['pool_family']
     assert not set(opened['source_families'].values()) & set(closed['source_families'].values())
 
 
-def test_toaster_same_source_across_stages_preserves_the_whole_pool_family():
-    spec = bound_plan('SlideToasterOvenRack')
+@pytest.mark.parametrize('task_id', ['SlideToasterOvenRack', 'TurnOnStove', 'TurnOffStove'])
+def test_same_source_across_stages_preserves_the_whole_pool_family(task_id):
+    spec = bound_plan(task_id)
     metadata = episode(spec)
     metadata['provenance'].update(source_demo_keys=['demo_1', 'demo_1'],
         source_demo_inds=[0, 0], source_demo_labels=[0, 0, 0])
