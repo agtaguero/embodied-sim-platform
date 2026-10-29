@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.15",
   "title": "Official TurnOnBlender",
-  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
+  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
   "created_at": "2026-10-29T09:53:32.158589+00:00",
   "scope": [
     "TurnOnBlender"
@@ -642,7 +642,7 @@
       "sha256": "aab5da8f8067fb7abdabb477972d2448ab00e0bfae005b1ab6509af57c9802cb"
     }
   },
-  "next_action": "Freeze the final product tree and run one full platform regression plus frontend cases/build, then one diagnostic and bounded formal generation.",
+  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
   "independent_review": {
     "status": "approved",
     "review": {
@@ -670,5 +670,5 @@
   "branch": "codex/robocasa-mimicgen-g2-blender-power",
   "base_commit": "6592477523d19b3912a100b54f32caf77620153a",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029",
-  "updated_at": "2026-10-29T10:08:53.206170+00:00"
+  "updated_at": "2026-10-29T10:14:26.228159+00:00"
 }
