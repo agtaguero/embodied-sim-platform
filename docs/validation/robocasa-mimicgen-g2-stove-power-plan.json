@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.13",
   "title": "Official RoboCasa MimicGen stove power pair",
-  "status": "NATIVE_FORMAL_RUNNING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T06:34:46.445541+00:00",
   "scope": [
     "TurnOnStove",
@@ -680,7 +680,8 @@
       "input_readiness": {
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/input-readiness-summary.json",
         "sha256": "b2b702983d6ec7c5e289ab4f4c16959e4c0c3a5e0ec15383ea65c0b310faf3e0"
-      }
+      },
+      "input_gaps": []
     },
     {
       "task_id": "TurnOffStove",
@@ -1278,7 +1279,8 @@
       "input_readiness": {
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/input-readiness-summary.json",
         "sha256": "b2b702983d6ec7c5e289ab4f4c16959e4c0c3a5e0ec15383ea65c0b310faf3e0"
-      }
+      },
+      "input_gaps": []
     }
   ],
   "template_source_note": "Historical v0.1 2024-05-02 paths/filter100_demos and num_trials3010 remain official template evidence; actual integration must use the independently audited fixed first10 20250819 human source under the stated per-task budgets.",
@@ -1550,7 +1552,7 @@
       "sha256": "d036caab75dfabfbc9dc149e4ba3530b74a45cc7aeece53b0c56e6a0d7565fc2"
     }
   },
-  "next_action": "Observe existing formal coordinator session69591; then audit all actual successes into independent admission-v2, preserve original reports and finish cleanup/main/deploy/UI/branch closeout.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "independent_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/next-goal-root-static-review.json",
     "sha256": "2e5f4c5178589bba34679080e66245d33de4d8e151dd6fb9c08f2333bc3810bc",
@@ -1573,5 +1575,33 @@
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/activation.json",
     "sha256": "aaf92844fa3b128ed2ebac65fbb1eedfa532868ae104c67ac1c6d5e136dfa45b"
   },
-  "current_progress": "Both source prepares passed;3326 backend and82 frontend cases/build passed;diagnostics1/1 and0/1 valid native path. Formal coordinator session69591 active, no admission yet."
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "TurnOnStove",
+      "TurnOffStove"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 105,
+    "formal_successes": 20,
+    "formal_targets_by_task": {
+      "TurnOnStove": 10,
+      "TurnOffStove": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "execution": {
+    "native_runs": 4,
+    "native_generation_candidates": 107
+  }
 }

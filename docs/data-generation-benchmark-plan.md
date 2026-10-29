@@ -583,14 +583,16 @@ G2.12实现`b9ca026`验证记录保持不变；TurnOnMicrowave 10/10，15候选�
 已按实际清理报告删除43个中间数组文件，含CPU临时树与重复构建共272655175字节文件内容；保留20条canonical轨迹、2份HDF5及官方输入和安装缓存。部署`a67c383`、API/页面、临时链接清理均通过，收尾文档已ff-only合入`a4fa2de`，完成分支已安全删除，未推送。G2.12已完成；G2.13官方TurnOnStove/TurnOffStove静态边界已独立审核并于收尾后单独激活，真实payload/prepare/native尚未执行。详见[G2.12验收记录](validation/validation-robocasa-mimicgen-g2-microwave-power.json)。
 <!-- g212-final-progress:end -->
 
-### G2.13 — 官方炉灶开关（统一验证通过，正式验收进行中）
+### G2.13 — 官方炉灶开关（正式验收通过，部署收尾中）
 
 仅推进官方同名 `TurnOnStove` / `TurnOffStove`，基点为 G2.12 收尾主线 `dd352c3`。详见[执行计划](validation/robocasa-mimicgen-g2-stove-power-plan.json)和[进度记录](validation/validation-robocasa-mimicgen-g2-stove-power.json)。
 
 保留官方两阶段旋钮接触→终止、offset `[10,20]` / `[0,0]`、noise 0、NN5、interp5、`select_src_per_subtask=false` 和旋钮关节成功判据。两项全源实测 refs 为空、每集含完整 `task_refs.knob/cookware_burner` 和锅具资源；原始 `knob_id`/`gripper_types` 缺失均保留。官方prepare与各一次fresh reset通过，默认PandaGripper和随机旋钮路径已确认；非随机且缺少task_refs的官方分支未被本批触发，不据此宣称该路径已验证。
 
-每项目标10条，完整审计后有成功但不足10条允许部分准入并记录实际/目标/原因；0条保持阻止。每项正式最多200候选/2400秒/4GiB，另有1候选诊断；不转入旧追加预算。先核验固定首10官方源及prepare/reset，绑定后统一验证，验收后清理、记录及线性合入。诊断与正式进度以本节末尾和JSON实时记录为准；新增准入尚未开放。
+每项目标10条，完整审计后有成功但不足10条允许部分准入并记录实际/目标/原因；0条保持阻止。每项正式最多200候选/2400秒/4GiB，另有1候选诊断；不转入旧追加预算。先核验固定首10官方源及prepare/reset，绑定后统一验证，验收后清理、记录及线性合入。两项正式验收均达到10/10，独立v2准入已记录；主线部署与页面复核待完成，详见本节末尾和JSON记录。
 
 <!-- g213-final-progress:start -->
-G2.13全213条官方源示范及固定首10输入已完成审计，原始task_refs和缺失knob_id/gripper_types保持原样；4729/4788项资产均复用。两项官方prepare及各一次fresh reset已通过，固定首10中均有10条有效源；实现`238ee23`经3326后端、82前端用例与build验证。各1候选诊断完整执行（On成功1，Off正常任务失败0成功，无执行异常），正式验收已在session69591串行启动，新准入尚未开放。已精确清理97070696字节CPU临时fixture；接续须先观察现有句柄/权威job状态，不因观察超时重启。
+G2.13实现`238ee23`验证记录保持不变；TurnOnStove 10/10，32候选，347.943秒，v2=passed，原job=succeeded，stop=target_reached；TurnOffStove 10/10，73候选，1046.305秒，v2=passed，原job=succeeded，stop=target_reached。共核验520个HDF5数组、5314条训练转换；官方any-step成功20，final-state成功19。
+
+已按实际清理报告删除43个中间数组文件，含CPU临时树共447355242字节文件内容；保留20条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.13验收记录](validation/validation-robocasa-mimicgen-g2-stove-power.json)。
 <!-- g213-final-progress:end -->
