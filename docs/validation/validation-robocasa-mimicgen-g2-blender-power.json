@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.15",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-29T10:23:10.417300+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-29T10:29:51.791363+00:00",
   "scope": [
     "TurnOnBlender"
   ],
@@ -15,7 +15,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-blender-power-plan.json",
-    "sha256": "66f725e7b4a87f1b2d22f9e44828399f4ac32192cebd626c7fda3c344d5f5677"
+    "sha256": "fa2e225b72dace518d69d8c8e81f886253d8d257899474c95d3983bc27d563a9"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-blender-power-plan.json",
   "tracked_plan_written": true,
@@ -433,7 +433,7 @@
     "completed_runs_scope": "1 completed diagnostic reports and 1 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/cleanup-summary.json",
       "sha256": "7cd3fb876c2bdb5ac0aaff3904a5603e08d4ae649bfb4d80804b142a55a45b99"
@@ -445,17 +445,41 @@
     "hdf5_files_retained": 1,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/build-links-cleanup-result.json",
+      "sha256": "3e2d89ab5f799408e503ab0f9d5e07ac2c9ef23b672a98e4a7cb86a3da148e59"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 204302394
   },
   "deployment": {
-    "status": "not_started"
+    "status": "passed",
+    "commit": "00d1f20110e9a21e8fe26d1e418a8061c3f9da22",
+    "catalog_total": 303,
+    "catalog_available": 159,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 227.21751093002968,
+    "latency_ms": {
+      "samples": 74,
+      "max": 213.09393201954663,
+      "min": 95.8337641786784
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "98d141b8b6d23a0507d27c382cd62935568f7d7a",
+    "new_worker_native_execution_claimed": true,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/deploy-postcheck.json",
+      "sha256": "5cc9ab8634997a105cbc18891541f37b0143210819a3f05ee54030ef0fb0b579"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
   },
   "integration": {
     "status": "not_started",
     "main_commit": null,
     "branch_cleanup": null
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/activation.json",
     "sha256": "d152528e5208b6d48d4728b58cb1df4617a99789ffb118d111a48da2831907c2"
@@ -580,6 +604,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/formal-coordinator-terminal.json",
       "sha256": "2008ddd5b1151ef948373c5e99399a636b87a8dd415146ccac1736c1ae5a24a3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/deploy-postcheck.json",
+      "sha256": "5cc9ab8634997a105cbc18891541f37b0143210819a3f05ee54030ef0fb0b579"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/ui-postcheck.json",
+      "sha256": "e296a9515d85d1c1bde2432ced9cfa0e2623ad53a78eaeb93c2d54616ed1a789"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/build-links-cleanup-result.json",
+      "sha256": "3e2d89ab5f799408e503ab0f9d5e07ac2c9ef23b672a98e4a7cb86a3da148e59"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/build-links-cleanup-plan.json",
+      "sha256": "98a48478487523e43d486d088826c494ddfd5db098582eeb8097a9c0e612144f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/frontend-dist-manifest.json",
+      "sha256": "27ae8e9af485fa6217959790bc198420650dcbeee38855838d6026824ccd8243"
     }
   ],
   "active_coordinator": {
@@ -637,6 +681,20 @@
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/ui-postcheck.json",
+      "sha256": "e296a9515d85d1c1bde2432ced9cfa0e2623ad53a78eaeb93c2d54616ed1a789"
+    },
+    "screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/ui-turn-on-blender.png",
+      "sha256": "ebfdf5781cd0daa20f4b3d6a8620a59ab9fb0029e8189224e1df6f4b1a063403"
+    },
+    "all_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0
   }
 }
