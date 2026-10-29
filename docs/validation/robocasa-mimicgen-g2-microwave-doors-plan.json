@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "created_at": "2026-10-28T23:14:35.217100+00:00",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "DEPLOYED_VALIDATED_BRANCH_CLOSEOUT_PENDING",
   "proposed_goal": "G2.7: official OpenMicrowave and CloseMicrowave MimicGen acceptance",
   "goal_activated": true,
   "goal_id": "G2.7",
@@ -681,7 +681,7 @@
     "zero_success_blocked": true,
     "unused_previous_additional_candidates_transferred": 0
   },
-  "next_action": "Local ff-only main integration, post-merge/deployment/UI checks and exact artifact cleanup; G2.8 remains inactive until G2.7 closeout.",
+  "next_action": "Record local completed-branch deletion, mark G2.7 complete, activate G2.8 official stand-mixer heads plan.",
   "prior_goal_runtime_metrics": {
     "goal": "G2.6",
     "time_used_seconds": 6191,
@@ -704,10 +704,14 @@
     "preflight_candidates": 2,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
-    "additional_candidates": 0
+    "deployed": true,
+    "additional_candidates": 0,
+    "ui_verified": true,
+    "cleanup_completed": true,
+    "formal_any_step_successes": 20,
+    "formal_final_state_successes": 18
   },
   "pending_prerequisites": [
-    "Main/deployment/UI/cleanup closeout"
+    "Record completed local branch cleanup"
   ]
 }
