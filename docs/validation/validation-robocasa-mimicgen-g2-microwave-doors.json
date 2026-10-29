@@ -352,8 +352,8 @@
     "total_content_bytes_removed_including_duplicate_build": 469651168
   },
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-stand-mixer-heads-plan.json",
-  "next_goal_activated": false,
-  "next_action": "Activate G2.8 official OpenStandMixerHead/CloseStandMixerHead with the same target10/positive-success policy.",
+  "next_goal_activated": true,
+  "next_action": "G2.8 active on codex/robocasa-mimicgen-g2-stand-mixer-heads; actual official input audit is next.",
   "evidence_files": [
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/input-readiness-summary.json",

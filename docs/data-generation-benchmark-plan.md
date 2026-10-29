@@ -533,3 +533,12 @@ G2.5 完成记录已合入 `ef126c0`，旧 goal 已结束。按用户重启与�
 - 已清理40个中间NPZ和两轮CPU临时树，删除文件内容469200230字节；canonical20、2份HDF5、官方源/准备数据及安装缓存保留。另删除450938字节重复构建和4个临时链接；主线部署及页面复核均通过。
 - 准入提交`98784b8`已ff-only合入main并部署；唯一目录检查768.404秒，251次HTTP采样63.60–138.22毫秒，用户记录不变。页面两项固定官方源10、冻结按钮可用，未提交线上计划或作业。
 - G2.8预定OpenStandMixerHead/CloseStandMixerHead；G2.7已完成主线复核和本地分支删除，未推送；接下来激活该计划。详见[G2.7验收记录](validation/validation-robocasa-mimicgen-g2-microwave-doors.json)。
+
+### G2.8 激活（2026-10-29）
+
+G2.7已完成并记录在main `77db09d`，完成分支已删除。下一goal已创建，
+从该基点建立`codex/robocasa-mimicgen-g2-stand-mixer-heads`，仅推进官方
+OpenStandMixerHead/CloseStandMixerHead。先核对真实官方payload、完成prepare及实际默认gripper绑定，
+然后冻结实现并做一次最终回归/前端构建，避免G2.7准备配置未齐时提前测试的重复开销。
+每项目标10、最多200候选/2400秒/4GiB，沿用正成功部分准入规则，不转入旧追加预算；
+激活时尚无新下载、prepare、原生候选或准入。详见[G2.8计划](validation/robocasa-mimicgen-g2-stand-mixer-heads-plan.json)。

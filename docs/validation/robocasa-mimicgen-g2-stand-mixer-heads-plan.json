@@ -2,14 +2,22 @@
   "schema_version": 1,
   "goal_id": "G2.8",
   "title": "Official OpenStandMixerHead / CloseStandMixerHead",
-  "status": "INACTIVE_G27_COMPLETION_REQUIRED",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
   "created_at": "2026-10-29T01:31:13.501624+00:00",
-  "activated_at": null,
-  "scope": "Static same-name fixed-two-stage boundary review and inactive execution plan; not registration, source readiness or native admission.",
+  "activated_at": "2026-10-29T02:22:02.122107+00:00",
+  "scope": [
+    "OpenStandMixerHead",
+    "CloseStandMixerHead"
+  ],
   "activation": {
     "required_previous_goal": "G2.7",
     "condition": "G2.7 source/native/formal/admission evidence, final regression/build, local linear main integration, post-merge review, artifact cleanup and safe completed-branch cleanup must finish before activation",
-    "automatic_activation": false
+    "automatic_activation": false,
+    "previous_goal_completed": true,
+    "previous_goal_closeout_commit": "77db09dbf00d582de8ede2d6f13284adfe530181",
+    "previous_goal_record": "docs/validation/validation-robocasa-mimicgen-g2-microwave-doors.json",
+    "authorization": "User requested completion of G2.7 followed by entry into the next goal; G2.7 local branch cleanup is complete.",
+    "goal_created": true
   },
   "selection_reason": "Both task names have exact official environment, config, template and MG interface entries. Their fixed two-stage output matches the existing task adapter; cabinet dynamic-stage support is deferred as a separate adapter assessment.",
   "deferred_scope": {
@@ -670,5 +678,10 @@
     "task_registrations_added": 0,
     "large_source_arrays_parsed": 0
   },
-  "not_admission_evidence": true
+  "not_admission_evidence": true,
+  "goal_activated": true,
+  "base_commit": "77db09dbf00d582de8ede2d6f13284adfe530181",
+  "branch": "codex/robocasa-mimicgen-g2-stand-mixer-heads",
+  "next_action": "Audit actual official payload and frozen source/asset support; no runtime metadata is assumed. Follow required_execution_order before one final regression.",
+  "current_progress": "Goal activated and branch recorded only; no G2.8 download, preparation, native candidate or new admission yet."
 }
