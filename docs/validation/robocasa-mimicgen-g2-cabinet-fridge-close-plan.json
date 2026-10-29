@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.17",
   "title": "Official CloseCabinet / CloseFridge dynamic door batch",
-  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T10:59:26.902140+00:00",
   "scope": [
     "CloseCabinet",
@@ -738,7 +738,7 @@
   "branch": "codex/robocasa-mimicgen-g2-cabinet-fridge-close",
   "base_commit": "e9d3bda52432dd9dd402bde2ec21f056e9743b52",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029",
-  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "required_execution_order": [
     {
       "step": 1,
@@ -793,5 +793,36 @@
   "implementation_design_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/dynamic-stage-design-root-review.json",
     "sha256": "2dfbe3f43fa4809511598833f084ee35706805bcbc70cf66f5f41e69e660a082"
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "CloseFridge"
+    ],
+    "partial_admitted_tasks": [
+      "CloseCabinet"
+    ],
+    "formal_candidates": 297,
+    "formal_successes": 15,
+    "formal_targets_by_task": {
+      "CloseCabinet": 10,
+      "CloseFridge": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "execution": {
+    "native_runs": 4,
+    "native_generation_candidates": 299,
+    "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   }
 }

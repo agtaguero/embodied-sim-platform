@@ -3128,6 +3128,50 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/StartCoffeeMachine/admission-report-v2.json",
       "report_sha256": "e253722c0e276e51cb940d323c2023d91d22ef449274c0be2008374fd2128a6f",
       "scope": "StartCoffeeMachine/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+    },
+    "robocasa.CloseCabinet.mimicgen.v1": {
+      "status": "accepted_partial",
+      "accepted_episodes": 5,
+      "commands": 1308,
+      "dataset_sha256": "52ed7be0a6f9ff072ca829016dcd7ff45519012eb2b36a8310a647bca76f237a",
+      "generation_id": "gen-05df05e546c941a3b090",
+      "identity_sha256": "444983e06e3957f9dccbee34c81b0a47fa4461026220a308d25748527b21edb5",
+      "plan_sha256": "5025001bdb236c1757bd6e3c6f923c311b66cde818fb74734b5ee2c40b2d5554",
+      "worker_code_sha256": "eb9a7257f2319a573f43bbdcac6b0794cf81f0defda7ffdf2d5d7b7f658e4453",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 5,
+        "reason": "cumulative_wall_budget",
+        "target": 10
+      },
+      "provider_code_sha256": "2489f130568f7ab3133d7b05e7920ff52e2fbe8a6f37e649860b9d6b37b0a4de",
+      "cumulative_attempted_candidates": 166,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/admission-report-v2.json",
+      "report_sha256": "474a6b6bccf4224f7ffcc3f3fd84d7d68a3802b716e15572492a9a5fd62f47a3",
+      "scope": "CloseCabinet/PandaOmron official same-name MimicGen; 5/10 audited native successes; 130 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained"
+    },
+    "robocasa.CloseFridge.mimicgen.v1": {
+      "status": "passed",
+      "accepted_episodes": 10,
+      "commands": 1380,
+      "dataset_sha256": "a9608c08b80457fd8a4b080051800344dd305f6c8947328c84bc00534b0f6fc5",
+      "generation_id": "gen-f9c22ff0af284faf933f",
+      "identity_sha256": "a99cf5a8c772e08b7c72750724014b0483dd408a1becbfb987b76922c43024d3",
+      "plan_sha256": "a5794bf4694c7c3ae1ee568bc7120b5f20e6c0a571f117f8c15ce42673b09a7a",
+      "worker_code_sha256": "eb9a7257f2319a573f43bbdcac6b0794cf81f0defda7ffdf2d5d7b7f658e4453",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": true,
+      "quantity_shortfall": null,
+      "provider_code_sha256": "97f328c0af17bf21873efdf7ea779be1c03f2961974d34a878a65e22069f0fcc",
+      "cumulative_attempted_candidates": 131,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/admission-report-v2.json",
+      "report_sha256": "c10d3aa730165f13ba6fb71d77b7b596a58ace4e864d4e403eb960e4c154a678",
+      "scope": "CloseFridge/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

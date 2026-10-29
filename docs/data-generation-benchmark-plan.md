@@ -642,5 +642,7 @@ G2.16 验收与既有分支收口已核实：CoffeeServeMug 10/10, 27 candidates
 从完成 G2.16 的 main `e9d3bda` 创建 `codex/robocasa-mimicgen-g2-cabinet-fridge-close`。按原队列顺序接入两项同名官方柜门/冰箱门关闭任务；重新核对 26 份源码证据与 4 个官方仓库，现场捕获 52 个 provider、3 个 capture、213 个闭包文件和 163 条旧准入。真实 payload、机器人、夹爪、refs、对象与资产均待审计。保留官方四阶段、单门动态 skip、null stage 与 door-order postprocess；隔离的新 provider/lineage/binding 设计已审定，实现与验证仍待完成，旧身份不得失效。每项目标 10、累计 200 候选 / 2400 秒 / 4 GiB，正成功部分准入；不转移旧任务剩余额度。
 
 <!-- g217-final-progress:start -->
-上述为激活时边界快照。当前实际输入及官方 prepare 完成；绑定真实输入后完整回归 3616 项、前端 90 项与构建通过。CloseCabinet 原正式批次 166 次候选、5/10 成功，在累计 2400 秒上限由监督器结束；独立 v2 审计通过，保留原 failed/cancelled/PARTIAL 及真实停止依据，待发布部分准入。CloseFridge 由原协调器继续执行，无重启、追加或转移候选。详见[执行计划](validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-close.json)。
+G2.17实现`00cfe37`验证记录保持不变；CloseCabinet 5/10，166候选，2403.967秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget；CloseFridge 10/10，131候选，1507.392秒，v2=passed，原job=succeeded，stop=target_reached。共核验390个HDF5数组、2688条训练转换；官方any-step成功15，final-state成功14。
+
+已按实际清理报告删除30个中间数组文件，含CPU临时树共288773080字节文件内容；保留15条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.17验收记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-close.json)。
 <!-- g217-final-progress:end -->
