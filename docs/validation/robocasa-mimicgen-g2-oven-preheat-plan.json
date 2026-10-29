@@ -1,0 +1,532 @@
+{
+  "schema_version": 1,
+  "goal_id": "G2.19",
+  "title": "Official PreheatOven fixed two-stage knob task",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "created_at": "2026-10-29T13:58:44.017723+00:00",
+  "scope": [
+    "PreheatOven"
+  ],
+  "activation": {
+    "required_previous_goal": "G2.18",
+    "condition": "Actual G2.18 goal complete, final regression/build and native/admission evidence, linear main integration/review, deployment/API/UI, exact artifact/link/dist cleanup and safe completed-branch deletion must all finish; then root independently approves this plan and explicitly activates it.",
+    "automatic_activation": false,
+    "previous_goal_completed": true,
+    "goal_created": true,
+    "branch_created": true,
+    "baseline_captured": true,
+    "activated_after_verified_closeout": true,
+    "activated_at": "2026-10-29T15:43:13.817859+00:00",
+    "base_commit": "332fac4b75ec8baa71939a6f82793ae51f79ef0e",
+    "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029",
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/activation.json",
+      "sha256": "8d3cb6a19f4f16a9f85b10a97f6d22279a0364277691d933bfad538464521552"
+    },
+    "goal_tool": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/goal-tool-created.json",
+      "sha256": "950f1bf50b4e234c55c591c279dffc9092f558bd9ed94c921da2c3ac5c9092d5"
+    },
+    "initial_record_scope": "activation.json is the pre-goal-tool snapshot; actual creation is recorded separately."
+  },
+  "selection_reason": "Earliest remaining original G2.0 batch index8 kitchen_oven; SlideOvenRack already registered. Keep the single PreheatOven remainder before later sink/toaster tasks; RoboTwin and ManiSkill remain queued after RoboCasa scope settlement.",
+  "frozen_official_sources": {
+    "robocasa": {
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+    },
+    "mimicgen": {
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "robosuite": {
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+    },
+    "robomimic": {
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    }
+  },
+  "shared_adapter_assessment": {
+    "status": "static_fixed_stage_compatible_pending_actual_input_and_native",
+    "shared_runtime_change_expected": false,
+    "new_task_local_registration_required": true,
+    "existing_task_native_identity_change_authorized": false,
+    "reasons": [
+      "Exact published human/MG registry, template, config NAME, MG interface and environment match PreheatOven.",
+      "Two fixed knob stages with select_src_per_subtask=false already fit generic source-index lineage, including repeated same-source indices.",
+      "MG inherits empty dynamic stages, skip_stage=False and identity postprocess; no Open/Close dynamic-stage provider needed."
+    ],
+    "source_converter_decision": "Pending complete actual source metadata audit. Static register_fixture_ref and inherited empty object config are not payload proof. Use generic converter only if actual contract passes; otherwise independently review a bounded exact-task converter while preserving older module bytes and identities.",
+    "conditional_risks": [
+      "Actual source robot/controller/default gripper, missing/null kwargs, fixture_refs/object_cfgs and complete model/object assets remain unknown.",
+      "Actual reset must establish temperature geom/joint, full knob body contact geometry, rack cache availability and initialized default gripper; native acceptance remains unproven.",
+      "Preserve normalized cached temperature threshold and official update sequence; do not substitute raw qpos, Celsius, direct contact success, forced temperature or extra native observations."
+    ]
+  },
+  "tasks": [
+    {
+      "task_id": "PreheatOven",
+      "official_task_name": "PreheatOven",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/PreheatOven/20250903",
+        "published_mg_path": "v1.0/pretrain/atomic/PreheatOven/20250903/mg/demo/2025-09-04-10-51-08",
+        "dataset_registry_horizon": 450,
+        "archive_key": "pretrain/atomic/PreheatOven/20250903/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/pt3b31shfqc7cfl5b5eubv1tp49bzp12",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/pt3b31shfqc7cfl5b5eubv1tp49bzp12.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_oven/PreheatOven.json",
+        "sha256": "d918d87ea815cd785ee8147e95a84426c102199f8064d5fbf27e3044d9a6fb4d",
+        "name": "PreheatOven",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_oven/PreheatOven/mg",
+          "select_src_per_subtask": false,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_oven/PreheatOven/2024-05-02/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "PreheatOven_Config",
+        "registered_NAME": "PreheatOven",
+        "base_class": "ManipulateKnob_Config",
+        "task_config_owner": "ManipulateKnob_Config",
+        "evidence": "config",
+        "inherited_task_config_evidence": "config_base"
+      },
+      "interface": {
+        "class_name": "MG_PreheatOven",
+        "base_class": "RobosuiteInterface",
+        "pose_type": "geom",
+        "poses": {
+          "knob": "env.oven.name + \"_knob_temp_main\""
+        },
+        "signals": [
+          "stage_contact_knob",
+          "success"
+        ],
+        "contact": "Original right gripper against every nested geom of body env.oven.name + \"_knob_temp\"; do not reduce contact set to the pose geom.",
+        "dynamic_stages": false,
+        "skip_stage": false,
+        "custom_postprocess": false
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "knob",
+            "subtask_term_signal": "stage_contact_knob",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "knob",
+            "subtask_term_signal": "stage_contact_knob",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "raw": {
+            "object_ref": "knob",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "knob",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "base_class": "Kitchen",
+        "fixture_type": "FixtureType.OVEN",
+        "reference_registration": "register_fixture_ref(\"oven\", dict(id=FixtureType.OVEN))",
+        "init_robot_base_ref": "self.oven",
+        "excluded_layouts": "Preserve Kitchen.OVEN_EXCLUDED_LAYOUTS without replacement or fixture forcing.",
+        "scene_setup": "Original _setup_scene delegates to Kitchen; no task-specific temperature setter or additional placement.",
+        "object_configuration": "Static inherited _get_obj_cfgs returns []; this is not an observation of source object_cfgs.",
+        "success": "Only self.oven.get_state()[\"temperature\"] >= 0.25, a normalized cached value; not a Celsius target or replacement direct-qpos predicate.",
+        "cached_state": "Oven starts _door/_timer/_temperature at 0 and _rack as {}; update_state reads original normalized door/timer/temperature joints and rebuilds rack state. get_state first requires a rack entry, then returns cached temperature. Preserve original reset_to/forward/update_state and post-action update call sequence.",
+        "temperature_joint": "oven.naming_prefix + \"knob_temp_joint\"",
+        "actual_fixture_refs": null,
+        "actual_task_refs": null,
+        "actual_refs": null,
+        "actual_objects": null,
+        "actual_temperature_state": null,
+        "actual_rack_state": null
+      },
+      "source_metadata": {
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "refs": null,
+        "enable_fixtures": null,
+        "update_fxtr_cfg_dict": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "input_sha256": null,
+        "prepared_sha256": null,
+        "assets_manifest_sha256": null,
+        "status": "pending_actual_archive_audit",
+        "unknown_fields_not_inferred_from_code": true
+      },
+      "source_prepare": {
+        "status": "not_started",
+        "prepared_sha256": null,
+        "valid_source_count": null,
+        "resolved_gripper_binding": null,
+        "actual_report": null
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated"
+    }
+  ],
+  "template_source_note": "Historical v0.1 2024-05-02 HDF5 path,100_demos mask and num_trials3010 are template evidence, not the campaign source or budget. Audit same-name 20250903 human data and freeze first10 without fabricated mask.",
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "input_audit",
+      "requirements": [
+        "Verify exact same-name 20250903 official human archive and full episode pool arrays, model XML, original UTF-8 metadata and referenced assets; published MG is source-existence evidence, not substituted input.",
+        "Read actual robot/controller/default-gripper presence, fixture_refs/object_cfgs/task_refs/refs and all kwargs without filling omitted values from code or previous Oven/Stove sources.",
+        "Freeze unchanged first10. Reuse generic converter only if actual source contract passes; otherwise review an exact-task isolated converter preserving every original field and all model/object MJCF references. Never weaken an existing source closure."
+      ]
+    },
+    {
+      "step": 2,
+      "name": "official_prepare_and_actual_reset",
+      "requirements": [
+        "Use one official prepare plus one actual default-gripper/fresh-reset diagnostic within a cumulative600s per-task budget. Record all actual invocations, failures and recoveries without overwriting original reports or resetting the budget.",
+        "Preserve two knob stages: contact signal offset[10,20], terminal None/[0,0], noise0/interp5/NN5 and select_src_per_subtask=false. The original generator reuses its source across both stages.",
+        "Observe actual oven/temperature pose geom, full knob-body contact geom set/right gripper, normalized temperature joint and cached temperature/rack state. Do not set temperature, force a fixture, replace success or add control/update_state/reset_to calls.",
+        "Require at least5 unique official parser-valid keys within unchanged first10 and preserve exclusions without source replacement; prepare owns the original source reset_to restoration."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "complete_tracked_runtime_bindings",
+      "requirements": [
+        "Fill runtime.prepared and resolved_gripper_binding only from actual successful evidence before regression.",
+        "Freeze exact task input/provenance/prepared/template/stage/asset identities; preserve original absent source fields."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "freeze_product_tree",
+      "requirements": [
+        "Complete minimal task-local registration and meaningful tests, then freeze the actual product/config and worker identities.",
+        "Capture and compare the actual baseline after G2.18 closeout; preserve every previous provider/capture closure. Any necessary shared change requires separate identity review and revalidation."
+      ]
+    },
+    {
+      "step": 5,
+      "name": "one_final_regression_and_frontend_build",
+      "requirements": [
+        "After actual prepare/bindings, run one full host platform regression with isolated exact tmp root, frontend tests with actual entry list and build. Record real terminal logs/counts and actual Node path.",
+        "Do not overlap final regression with preparation; later product/runtime changes invalidate this validation boundary."
+      ]
+    },
+    {
+      "step": 6,
+      "name": "diagnostic_then_formal",
+      "requirements": [
+        "After checks pass, run at most one diagnostic candidate within300s/1GiB, then a separate formal target10 with at most200 candidates/2400s/4GiB and1000 candidate steps.",
+        "All retries count against the same formal per-task budget; no transfer or extra200. Preserve original any-step success and record final-state success separately; audit every actual accepted episode."
+      ]
+    },
+    {
+      "step": 7,
+      "name": "close_and_integrate",
+      "requirements": [
+        "Verify terminal original job/formal and separate positive-success admission; keep original statuses and stop reason, and report actual/target quantity.",
+        "After no live references, exact task intermediates cleanup with canonical/export fingerprints, independent CPU cleanup; only explicitly superseded diagnostic data may retire.",
+        "Record admission and pre-deploy progress after cleanup; terminalize active_coordinator from real root session record or finished_reports_verified without invented exit.",
+        "Root commits and ff-only integrates, performs main review, deploys and checks API/UI, then cleans exact duplicate dist/temporary links and records post-deploy progress.",
+        "Only after verified cleanup/integration may root safely delete completed branch and finish this goal; subsequent goals require separate review/activation."
+      ]
+    }
+  ],
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 10,
+    "formal_max_candidates_total": 200,
+    "formal_max_wall_seconds_total": 2400,
+    "formal_output_max_bytes_total": 4294967296,
+    "native_preflight_additional_candidates_total": 1,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Independent cumulative task budget including retries; no carryover of prior candidates, time or output and no additional200. Track worker/publication/canonical/export byte usage and capacity guard."
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "required_acceptance_checks": [
+    "Frozen exact same-name source/template/config/MG/provider/execution identity",
+    "Official control and any-step success semantics; final success reported separately",
+    "Complete T/T+1 actions/observations/states/rewards and terminal control preservation",
+    "New scene/initial-state evidence and full frozen-source-pool lineage/split ownership",
+    "Every retained native HDF5 array shape/dtype/byte readback",
+    "Training reader over every retained accepted episode and independent export readback",
+    "Earlier provider/capture closures unchanged unless separately revalidated"
+  ],
+  "static_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/next-goal-candidate-review.json",
+    "sha256": "813a033a34a95c5879df1d9843d63021adf19b01bd213658aa32b4db8a04eea6",
+    "status": "static_candidate_review_complete_not_native_acceptance"
+  },
+  "evidence": {
+    "registry": {
+      "repository": "robocasa",
+      "path": "robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+      "lines": [
+        395,
+        401
+      ]
+    },
+    "source_link": {
+      "repository": "robocasa",
+      "path": "robocasa/models/assets/box_links/box_links_ds.json",
+      "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f",
+      "lines": null
+    },
+    "template": {
+      "repository": "mimicgen",
+      "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_oven/PreheatOven.json",
+      "sha256": "d918d87ea815cd785ee8147e95a84426c102199f8064d5fbf27e3044d9a6fb4d",
+      "lines": [
+        1,
+        22
+      ]
+    },
+    "config": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_oven.py",
+      "sha256": "bf243a9497c1696acfbe9051f8b73fc8a54408c486546603f2973bea2bd43440",
+      "lines": [
+        7,
+        8
+      ]
+    },
+    "config_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_stove.py",
+      "sha256": "6267bc264e11dee0d97541926d9becd3c87b4498c7bdb2a930bf3ab2517d2da0",
+      "lines": [
+        3,
+        30
+      ]
+    },
+    "interface": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_oven.py",
+      "sha256": "a2bdd81ebb4aee9acb694c6bf8667d41183367d909c6c5bb67ae2d2e431b6ca0",
+      "lines": [
+        14,
+        54
+      ]
+    },
+    "interface_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robosuite.py",
+      "sha256": "9f6e78c506b12120d36346b9de829364f6e7a5cdee8a5ad5440cb9d11c72038c",
+      "lines": [
+        16,
+        27
+      ]
+    },
+    "postprocess_default": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/base.py",
+      "sha256": "4c3a029fb7449b0722c8651892bbe16f24ca143b2ea109e505e515a9cad41c20",
+      "lines": [
+        219,
+        220
+      ]
+    },
+    "environment": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/atomic/kitchen_oven.py",
+      "sha256": "792f5aa6350abfc6349db7e7e73a4dfe73d5f3588a7dd0624cf8f3c4699bfa2a",
+      "lines": [
+        4,
+        28
+      ]
+    },
+    "fixture": {
+      "repository": "robocasa",
+      "path": "robocasa/models/fixtures/oven.py",
+      "sha256": "47b1e86a7c47c1f59457a166b9df4888a1cfcbeed005104455580143169be192",
+      "lines": [
+        [
+          15,
+          29
+        ],
+        [
+          134,
+          150
+        ],
+        [
+          189,
+          201
+        ]
+      ]
+    },
+    "kitchen": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/kitchen.py",
+      "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56",
+      "lines": [
+        [
+          222,
+          257
+        ],
+        [
+          1155,
+          1165
+        ],
+        [
+          1476,
+          1503
+        ]
+      ]
+    },
+    "official_reset": {
+      "repository": "robomimic",
+      "path": "robomimic/envs/env_robosuite.py",
+      "sha256": "4a65bf1ddb574be55cb3c7fee3ae985d45b44d1b8b5c3def8579522660c73337",
+      "lines": [
+        156,
+        216
+      ]
+    }
+  },
+  "execution_identity": {
+    "status": "baseline_captured",
+    "provider_count": 56,
+    "capture_count": 3,
+    "closure_file_count": 231,
+    "gate_count": 167,
+    "baseline_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/execution-identity-baseline.json",
+      "sha256": "e6469385b695b58defb45efb3a1d38aa098418d74d0b7de741eca1c0c7ba6e6e"
+    },
+    "product_commit": null,
+    "worker_sha256": null,
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/deploy-prior-gates.json",
+      "sha256": "91626d08bf2b77c11d7e156fb93d11f94003668bdcd71dcb67f8263ce26975a1"
+    }
+  },
+  "branch": "codex/robocasa-mimicgen-g2-oven-preheat",
+  "base_commit": "332fac4b75ec8baa71939a6f82793ae51f79ef0e",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029",
+  "next_action": "Audit exact official 20250903 PreheatOven human archive and actual metadata before conversion/prepare; follow reviewed plan order and fixed budgets. No previous extra candidates transferred.",
+  "updated_at": "2026-10-29T15:43:13.817859+00:00",
+  "independent_review": {
+    "status": "approved_static_draft_reverified",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/next-goal-plan-independent-review.json",
+      "sha256": "3d308be0875ac0813c329ce67d837ba251d6cb12c6140d6a0826e3ce74e404e4"
+    },
+    "root_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/next-goal-root-static-review.json",
+      "sha256": "ffaa327db96fc3c59253eb1b92b997bf0d32a560aa71a8deccf38aa122c27ca6"
+    },
+    "implementation_and_native_pending": true
+  },
+  "previous_final_integration": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/final-integration-record.json",
+    "sha256": "54ddddcfdaa5cd1fdf083cd3a06633c3307a19e45d18f1fb7640166861927a5e"
+  }
+}
