@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.13",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-29T07:54:36.262665+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-29T08:00:53.628743+00:00",
   "scope": [
     "TurnOnStove",
     "TurnOffStove"
@@ -1265,7 +1265,7 @@
     }
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/cleanup-summary.json",
       "sha256": "189a6a45b425296e73515cc9c99b9528c5123ba50e802447272455d25129ce4e"
@@ -1277,7 +1277,12 @@
     "hdf5_files_retained": 2,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/build-links-cleanup-result.json",
+      "sha256": "c0b6f61018c60c6e6103755624c413bf60e2af175e6b0db80064536fd386c042"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 447806400
   },
   "baseline": {
     "status": "captured_before_product_edits",
@@ -1321,7 +1326,7 @@
     "previous_closure_files": 185,
     "new_provider_count": 2
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/activation.json",
     "sha256": "aaf92844fa3b128ed2ebac65fbb1eedfa532868ae104c67ac1c6d5e136dfa45b"
@@ -1467,6 +1472,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/cpu-cleanup-postcheck.json",
       "sha256": "c9dd08de2240e8327d573e61fb37bf7211f5a07e3f470b5360b8f34b17c59c3b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/deploy-postcheck.json",
+      "sha256": "59926edd5363bf97b03fef0e59a190a91b4a1b1648474df349a5e5c0ba298c8c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/ui-postcheck.json",
+      "sha256": "01143e199348051bd54b6fe6ccd888e158af5721a9fa644db82cd591c7183c9f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/build-links-cleanup-result.json",
+      "sha256": "c0b6f61018c60c6e6103755624c413bf60e2af175e6b0db80064536fd386c042"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/build-links-cleanup-plan.json",
+      "sha256": "921d336fa8186b5f678dd2057e6ff9599ea7cfe120ff755020577bea2bbb1edc"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/frontend-dist-manifest.json",
+      "sha256": "027b6f337747b1c68ea89291cb361ab38f71f041b879798b414ae7304acec2e7"
     }
   ],
   "next_goal_activated": false,
@@ -1498,6 +1523,42 @@
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+  },
+  "deployment": {
+    "status": "passed",
+    "commit": "8ed6133ba168ae9939489f9528daac77d060aa16",
+    "catalog_total": 300,
+    "catalog_available": 156,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 242.21376282186247,
+    "latency_ms": {
+      "samples": 79,
+      "max": 192.05720396712422,
+      "min": 91.22562501579523
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "238ee236a49e961ef75ca8b1fc25d9d1f755fbb0",
+    "new_worker_native_execution_claimed": true,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/deploy-postcheck.json",
+      "sha256": "59926edd5363bf97b03fef0e59a190a91b4a1b1648474df349a5e5c0ba298c8c"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/ui-postcheck.json",
+      "sha256": "01143e199348051bd54b6fe6ccd888e158af5721a9fa644db82cd591c7183c9f"
+    },
+    "screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/ui-final.jpg",
+      "sha256": "7450ad22778c14faf322ed7adf821ac809d6f6b0f9581c69b61b178b151e1f80"
+    },
+    "all_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0
   }
 }

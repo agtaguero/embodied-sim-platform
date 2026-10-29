@@ -594,5 +594,5 @@ G2.12实现`b9ca026`验证记录保持不变；TurnOnMicrowave 10/10，15候选�
 <!-- g213-final-progress:start -->
 G2.13实现`238ee23`验证记录保持不变；TurnOnStove 10/10，32候选，347.943秒，v2=passed，原job=succeeded，stop=target_reached；TurnOffStove 10/10，73候选，1046.305秒，v2=passed，原job=succeeded，stop=target_reached。共核验520个HDF5数组、5314条训练转换；官方any-step成功20，final-state成功19。
 
-已按实际清理报告删除43个中间数组文件，含CPU临时树共447355242字节文件内容；保留20条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.13验收记录](validation/validation-robocasa-mimicgen-g2-stove-power.json)。
+已按实际清理报告删除43个中间数组文件，含CPU临时树共447355242字节文件内容；保留20条canonical轨迹和2份HDF5。部署`8ed6133`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.13验收记录](validation/validation-robocasa-mimicgen-g2-stove-power.json)。
 <!-- g213-final-progress:end -->
