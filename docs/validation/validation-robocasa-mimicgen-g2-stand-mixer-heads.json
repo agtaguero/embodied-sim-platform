@@ -740,7 +740,7 @@
       "sha256": "2a09b51e09631a1ebd7a0d67f752cfede8907330b6116b1f873d028b9a0ab2f6"
     }
   ],
-  "next_action": "G2.8 complete; activate the reviewed G2.9 official electric-kettle-lid plan as a separate goal.",
+  "next_action": "G2.9 official electric-kettle-lid goal activated from completed main 58a3d06; see its separate progress record.",
   "formal_totals": {
     "accepted_episodes": 20,
     "attempted_candidates": 121,
@@ -767,7 +767,7 @@
     }
   ],
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-electric-kettle-lids-plan.json",
-  "next_goal_activated": false,
+  "next_goal_activated": true,
   "closeout": {
     "status": "completed",
     "completed_branch_deleted": true,

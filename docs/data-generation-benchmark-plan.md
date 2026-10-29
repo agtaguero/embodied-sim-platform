@@ -551,5 +551,8 @@ G2.8真实数据审计发现：两项共219集官方`fixture_refs={}`、`object_
 <!-- g28-final-progress:start -->
 G2.8实现`bb9ed3f`验证记录保持不变；OpenStandMixerHead 10/10，99候选，794.842秒，v2=passed，原job=succeeded，stop=target_reached；CloseStandMixerHead 10/10，22候选，181.981秒，v2=passed，原job=succeeded，stop=target_reached。共核验500个HDF5数组、2302条训练转换；官方any-step成功20，final-state成功20。
 
-已按实际清理报告删除43个中间数组文件，含CPU临时树共307327462字节文件内容；保留20条canonical轨迹和2份HDF5。部署`c84bd88`、页面与临时链接/重复构建清理已验证；最终文档已线性合入main，完成分支已安全删除。G2.9电水壶盖计划保持inactive。详见[G2.8验收记录](validation/validation-robocasa-mimicgen-g2-stand-mixer-heads.json)。
+已按实际清理报告删除43个中间数组文件，含CPU临时树共307327462字节文件内容；保留20条canonical轨迹和2份HDF5。部署`c84bd88`、页面与临时链接/重复构建清理已验证；最终文档已线性合入main，完成分支已安全删除。G2.9电水壶盖goal已在全部收尾后独立激活。详见[G2.8验收记录](validation/validation-robocasa-mimicgen-g2-stand-mixer-heads.json)。
 <!-- g28-final-progress:end -->
+
+
+G2.9从已完成主线`58a3d06`启动：仅接入官方`OpenElectricKettleLid`与`CloseElectricKettleLid`，先核对真实payload，再实现、验证与准入。当前仅静态官方边界审查通过，尚无新下载、prepare、原生候选或准入；每项目标10条，正成功部分准入及200候选/2400秒上限保持。详见[计划](validation/robocasa-mimicgen-g2-electric-kettle-lids-plan.json)与[进度](validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json)。

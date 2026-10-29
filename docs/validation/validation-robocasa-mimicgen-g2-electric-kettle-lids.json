@@ -1,0 +1,102 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.9",
+  "status": "ACTIVE_INPUT_PREREQUISITES_PENDING",
+  "updated_at": "2026-10-29T03:44:18.692741+00:00",
+  "scope": [
+    "OpenElectricKettleLid",
+    "CloseElectricKettleLid"
+  ],
+  "actual_base_commit": "58a3d066acae81f3e4cc213e84dc8acd8ec80a39",
+  "branch": "codex/robocasa-mimicgen-g2-electric-kettle-lids",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029",
+  "previous_goal": {
+    "id": "G2.8",
+    "status": "COMPLETED",
+    "main_commit": "58a3d066acae81f3e4cc213e84dc8acd8ec80a39",
+    "completed_branch_deleted": true
+  },
+  "official_boundary": {
+    "static_review": "passed; actual payload and native validation still pending",
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/next-official-scope-audit.json",
+      "sha256": "b496d4fa95abaae28b8efb6f8a11980fad5fbd2fa57117fdb793647892e30398"
+    },
+    "preserve": "Official button/lid geom, progressive opening, lid hold, cached-state success, controller and robot/gripper defaults; never fabricate source refs."
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 20,
+    "formal_max_candidates_total": 400,
+    "formal_max_wall_seconds_total": 4800,
+    "formal_output_max_bytes_total": 8589934592,
+    "native_preflight_additional_candidates_total": 2,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+  },
+  "tasks": {
+    "OpenElectricKettleLid": {
+      "official_payload": "not_started",
+      "source_prepare": "not_started",
+      "default_gripper_observation": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false
+    },
+    "CloseElectricKettleLid": {
+      "official_payload": "not_started",
+      "source_prepare": "not_started",
+      "default_gripper_observation": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false
+    }
+  },
+  "execution": {
+    "native_runs": 0,
+    "native_generation_candidates": 0,
+    "new_capability_gates": 0
+  },
+  "tests": {
+    "status": "not_started",
+    "note": "G2.8 tests are historical dependency evidence only, not G2.9 acceptance."
+  },
+  "cleanup": {
+    "status": "no_test_outputs_yet",
+    "preserve_official_inputs_and_install_caches": true
+  },
+  "next_action": "Inspect real official payload, preserve exact metadata, bind source preparation and actual default gripper before implementation/native validation."
+}
