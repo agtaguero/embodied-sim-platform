@@ -1,0 +1,501 @@
+{
+  "schema_version": 1,
+  "goal_id": "G2.15",
+  "title": "Official TurnOnBlender",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "created_at": "2026-10-29T09:53:32.158589+00:00",
+  "scope": [
+    "TurnOnBlender"
+  ],
+  "activation": {
+    "required_previous_goal": "G2.14",
+    "condition": "G2.14 input/native/formal/admission evidence, final regression/build, local linear main integration, deployment/API/UI, exact artifact/link/dist cleanup and safe completed-branch cleanup must all finish, followed by root independent review and explicit activation.",
+    "automatic_activation": false,
+    "previous_goal_completed": true,
+    "previous_goal_record": "docs/validation/validation-robocasa-mimicgen-g2-blender-lids.json",
+    "goal_created": true,
+    "activated_after_verified_closeout": true,
+    "activated_at": "2026-10-29T09:53:32.158589+00:00",
+    "base_commit": "6592477523d19b3912a100b54f32caf77620153a",
+    "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029",
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/activation.json",
+      "sha256": "d152528e5208b6d48d4728b58cb1df4617a99789ffb118d111a48da2831907c2"
+    }
+  },
+  "selection_reason": "Existing G2.0 kitchen_blender queue has this exact single remaining task. Static algorithm boundary fits current generic flow; input/source adapter and native evidence remain pending.",
+  "frozen_official_sources": {
+    "robocasa": {
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+    },
+    "robosuite": {
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+    },
+    "mimicgen": {
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "robomimic": {
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    }
+  },
+  "shared_adapter_assessment": {
+    "status": "static_algorithm_compatible_pending_input_and_native",
+    "shared_runtime_change_expected": false,
+    "reasons": [
+      "Exact registered task, published human source, template, config NAME, MG interface and environment import all match TurnOnBlender.",
+      "Single terminal stage with NN5/noise0.05/interpolation5 is already supported by the generic task-spec flow; no fabricated contact segment is needed.",
+      "MG inherits empty dynamic stages, skip_stage=False and identity postprocess.",
+      "Template select_src_per_subtask=true and transform_first_robot_pose=true are retained; template num_trials3010 is not campaign budget."
+    ],
+    "source_converter_decision": "Pending actual all-episode metadata. If empty fixture_refs with nonempty object_cfgs is confirmed, review a new exact-task bounded offline source converter with full XML and every object MJCF subset checks. Do not reuse the BlenderLid empty-object contract or change older source IDs/closures.",
+    "new_task_local_registration_required": true,
+    "existing_task_native_identity_change_authorized": false,
+    "conditional_risks": [
+      {
+        "id": "empty_refs_with_fruit_assets",
+        "status": "pending_actual_payload",
+        "finding": "Task resolves Blender via get_fixture and declares fruit object placement. Empty refs with nonempty objects is plausible, not observed. Shared tasks_source rejects empty refs; current BlenderLid pair requires empty objects.",
+        "required_action": "Audit every episode and preserve original ep_meta bytes/refs/task_refs/objects; scope any dedicated converter to exact TurnOnBlender identity without imposing inferred object count/name."
+      },
+      {
+        "id": "release_edge_cache_and_auxiliary_lid",
+        "status": "pending_actual_prepare_and_reset",
+        "finding": "Button release toggles cached power only with lid in place; repeated reads/extra update calls or forced lid state can alter semantics.",
+        "required_action": "Use official prepare reset_to sequence and one fresh reset observation; record actual power-button geom/right-gripper contact and cached flags/lid body/joints without injected controls or extra state updates."
+      },
+      {
+        "id": "source_robot_and_native_compatibility",
+        "status": "pending_real_input_and_native",
+        "finding": "Historical template supplies no actual robot/gripper overrides. Current batch source metadata cannot be borrowed.",
+        "required_action": "Freeze real input robot/controller/action/state layouts and actual initialized default gripper, then require >=5 parser-valid keys in unchanged first10."
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "task_id": "TurnOnBlender",
+      "official_task_name": "TurnOnBlender",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/TurnOnBlender/20250822",
+        "published_mg_path": "v1.0/pretrain/atomic/TurnOnBlender/20250822/mg/demo/2025-08-22-13-37-52",
+        "dataset_registry_horizon": 300,
+        "archive_key": "pretrain/atomic/TurnOnBlender/20250822/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/76lkwmzhcekpffs3cq7hbybsvdd55btl",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/76lkwmzhcekpffs3cq7hbybsvdd55btl.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_blender/TurnOnBlender.json",
+        "sha256": "aab5da8f8067fb7abdabb477972d2448ab00e0bfae005b1ab6509af57c9802cb",
+        "name": "TurnOnBlender",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_blender/TurnOnBlender/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_blender/TurnOnBlender/2024-04-25/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "KitchenTurnOnBlender_Config",
+        "registered_NAME": "TurnOnBlender",
+        "base_class": "MG_Config",
+        "task_config_owner": "KitchenTurnOnBlender_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_TurnOnBlender",
+        "base_class": "RobosuiteInterface",
+        "pose_type": "geom",
+        "poses": {
+          "button": "env.blender.name + \"_power_button_main\""
+        },
+        "signals": [
+          "success"
+        ],
+        "contact_stage_signal": null,
+        "dynamic_stages": false,
+        "skip_stage": false,
+        "custom_postprocess": false
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "button",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "button",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "base_class": "Kitchen",
+        "fixture_type": "FixtureType.BLENDER",
+        "reference_registration": "get_fixture only; task does not register_fixture_ref or add task_refs/refs; Kitchen may restore fixture_refs from original ep_meta.",
+        "init_robot_base_ref": "self.blender",
+        "enabled_fixtures": "Original constructor uses list(enable_fixtures or []) + [\"blender\"]; preserve raw source presence/null/value.",
+        "auxiliary_fixture": "BlenderLid via Blender.add_auxiliary_fixture; free joints by BlenderLid default; actual source model and constructor settings pending.",
+        "placement": "No TurnOnBlender-specific lid placement override; preserve original scene/model.",
+        "object_configuration": "_get_obj_cfgs declares one obj in group fruit, object_scale=0.80, placement fixture=self.blender,size=(0.40,0.40),pos=(0,0). This is static source code, not observed payload shape/count.",
+        "success": "Only self.blender.get_state()[\"turned_on\"]; no additional gripper-distance, object-placement or direct-contact success predicate.",
+        "cached_state": "update_state derives lid_on_blender from lid main body distance to closed anchor <0.04m and absolute roll/pitch each <7 degrees. On right-gripper power-button release (previous contact true, current false), toggle turned_on only while lid_on_blender; lid absent forces off. Preserve _button_contact_prev_timestep, _turned_on, _lid_on_blender and original reset_to/forward/update_state call sequence.",
+        "actual_fixture_refs": null,
+        "actual_task_refs": null,
+        "actual_refs": null
+      },
+      "source_metadata": {
+        "status": "pending_real_payload_audit",
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "refs": null,
+        "enable_fixtures": null,
+        "update_fxtr_cfg_dict": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "input_sha256": null,
+        "prepared_sha256": null
+      },
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated"
+    }
+  ],
+  "template_source_note": "Historical v0.1 2024-04-25 HDF5 path/filter100_demos/num_trials3010 are template evidence, not this campaign input or budget. Future input must audit same-name 20250822 human data and freeze first10.",
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "input_audit",
+      "requirements": [
+        "Verify exact same-name 20250822 official human archive and complete pool arrays/model XML/metadata/assets; published MG is reference evidence only.",
+        "Read actual robot/controller/gripper, fixture_refs/object_cfgs/task_refs/refs and all auxiliary-fixture kwargs; do not borrow current BlenderLid metadata.",
+        "Freeze first10 unchanged. If actual empty refs require a dedicated source converter, review exact-task conversion with full model/object resource checks, preserving original metadata."
+      ]
+    },
+    {
+      "step": 2,
+      "name": "official_prepare_and_actual_reset",
+      "requirements": [
+        "Run official prepare and one default-gripper/fresh-reset observation within total600s; original prepare owns source reset_to restoration.",
+        "Observe actual Blender/auxiliary lid, power_button_main geom, right-gripper contact, all model joints/objects and cached lid_on_blender/turned_on/_button_contact_prev_timestep.",
+        "Preserve single button terminal stage None/[0,0],noise0.05/interp5/NN5 and template select_src_per_subtask=true. No invented contact segment or gripper-distance success threshold.",
+        "Preserve original reset_to/forward/update_state call count and release-edge cache; do not force lid/power or add control/state updates to obtain success.",
+        "Require >=5 unique parser-valid keys within unchanged first10; preserve full-pool lineage and all exclusions without replacing episodes."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "complete_tracked_runtime_bindings",
+      "requirements": [
+        "Fill runtime.prepared and resolved_gripper_binding from actual evidence before regression.",
+        "Freeze prepared/input/provenance/template/stage/asset identities independently for each task."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "freeze_product_tree",
+      "requirements": [
+        "Complete minimal task-local registration and meaningful tests, then freeze product/config and worker identities.",
+        "Compare every previous provider/capture closure; any necessary shared change needs its own identity review and revalidation."
+      ]
+    },
+    {
+      "step": 5,
+      "name": "one_final_regression_and_frontend_build",
+      "requirements": [
+        "After actual prepare/bindings, run one full host platform regression with isolated exact tmp root, frontend node --test --test-isolation=none with actual entry list, and build. Record real terminal logs/counts and actual Node path.",
+        "Do not run final regression concurrently with prepare; later product/runtime changes invalidate this boundary."
+      ]
+    },
+    {
+      "step": 6,
+      "name": "diagnostic_then_formal",
+      "requirements": [
+        "After final checks pass, run one bounded diagnostic candidate followed by formal generation for this single task.",
+        "Count all retries against original task budgets; no additional200 or carryover; retain/audit every actual successful episode."
+      ]
+    },
+    {
+      "step": 7,
+      "name": "close_and_integrate",
+      "requirements": [
+        "Verify terminal original job/formal and separate positive-success admission; keep original statuses and stop reason, and report actual/target quantity.",
+        "After no live references, exact task intermediates cleanup with canonical/export fingerprints, independent CPU cleanup; only explicitly superseded diagnostic data may retire.",
+        "Record admission and pre-deploy progress after cleanup; terminalize active_coordinator from real root session record or finished_reports_verified without invented exit.",
+        "Root commits and ff-only integrates, performs main review, deploys and checks API/UI, then cleans exact duplicate dist/temporary links and records post-deploy progress.",
+        "Only after verified cleanup/integration may root safely delete completed branch and finish this goal; subsequent goals require separate review/activation."
+      ]
+    }
+  ],
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 10,
+    "formal_max_candidates_total": 200,
+    "formal_max_wall_seconds_total": 2400,
+    "formal_output_max_bytes_total": 4294967296,
+    "native_preflight_additional_candidates_total": 1,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "required_acceptance_checks": [
+    "Frozen exact same-name source/template/config/MG/provider/execution identity",
+    "Official control and any-step success semantics; final success reported separately",
+    "Complete T/T+1 actions/observations/states/rewards and terminal control preservation",
+    "New scene/initial-state evidence and full frozen-source-pool lineage/split ownership",
+    "Every retained native HDF5 array shape/dtype/byte readback",
+    "Training reader over every retained accepted episode and independent export readback",
+    "Earlier provider/capture closures unchanged unless separately revalidated"
+  ],
+  "static_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/next-goal-static-review.json",
+    "sha256": "263e9398bda4493e61ad34f715510554a91906971cce1fa0beeb349f1d58b93b"
+  },
+  "evidence": {
+    "registry": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/utils/dataset_registry.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b"
+    },
+    "archive_links": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/models/assets/box_links/box_links_ds.json",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/box_links/box_links_ds.json",
+      "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f"
+    },
+    "environment_registration": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/__init__.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/__init__.py",
+      "sha256": "5be2bcb2be1639d30747ff6382e23611e6e3038721bca7d20ea97fa69d4e36f8"
+    },
+    "environment": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/environments/kitchen/atomic/kitchen_blender.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/environments/kitchen/atomic/kitchen_blender.py",
+      "sha256": "3499f5235b777915a1243fbaa4fb6b22494c26bef5a7dd79319da0e707e64cd3",
+      "class_lines": {
+        "TurnOnBlender": {
+          "start": 94,
+          "end": 134
+        }
+      }
+    },
+    "fixture": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/models/fixtures/blender.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/fixtures/blender.py",
+      "sha256": "8a0beaf46081c94a5ca07d7a6a55ebf8cba57ba50ff90c244ee5a5c6b7f0c0e6",
+      "class_lines": {
+        "Blender": {
+          "start": 6,
+          "end": 73
+        },
+        "BlenderLid": {
+          "start": 76,
+          "end": 94
+        }
+      }
+    },
+    "fixture_base": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/models/fixtures/fixture.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/fixtures/fixture.py",
+      "sha256": "6945428028acdcf39b0e139f2cbc95709460ad962d23b9964fbf32563f967c57"
+    },
+    "kitchen_metadata_and_state": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/environments/kitchen/kitchen.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/environments/kitchen/kitchen.py",
+      "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56"
+    },
+    "object_utils": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/utils/object_utils.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/utils/object_utils.py",
+      "sha256": "3a7ddb8ba503c5f397baa1513b7b5f370c3c3b2a6a67fa723e83c9472c58af4a"
+    },
+    "config": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/configs/robocasa/single_stage/config_blender.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/configs/robocasa/single_stage/config_blender.py",
+      "sha256": "e5c131bdaee315b8c3570031a11b7d55fb2f9f780e4a2c984780c10af1a8b5a4",
+      "class_lines": {
+        "KitchenTurnOnBlender_Config": {
+          "start": 65,
+          "end": 84
+        }
+      }
+    },
+    "interface": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/env_interfaces/robocasa/single_stage/mg_blender.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/robocasa/single_stage/mg_blender.py",
+      "sha256": "6ffc99b30e0ff92ddc70093a509eec933baa1848231ec15b58e6226c07de9bbf",
+      "class_lines": {
+        "MG_TurnOnBlender": {
+          "start": 46,
+          "end": 56
+        }
+      }
+    },
+    "interface_base": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/env_interfaces/base.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/base.py",
+      "sha256": "4c3a029fb7449b0722c8651892bbe16f24ca143b2ea109e505e515a9cad41c20"
+    },
+    "robosuite_interface": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/env_interfaces/robosuite.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/robosuite.py",
+      "sha256": "9f6e78c506b12120d36346b9de829364f6e7a5cdee8a5ad5440cb9d11c72038c"
+    },
+    "task_spec": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/configs/task_spec.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/configs/task_spec.py",
+      "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f"
+    },
+    "generator": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/datagen/data_generator.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/datagen/data_generator.py",
+      "sha256": "6aa0f8e0c117a2813b4b353a5eddc6fcc5fa959e0eaf7a8747596541adb62cd5"
+    },
+    "reset_to": {
+      "repository": "robomimic",
+      "relative_path": "robomimic/envs/env_robosuite.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robomimic-source/robomimic/envs/env_robosuite.py",
+      "sha256": "4a65bf1ddb574be55cb3c7fee3ae985d45b44d1b8b5c3def8579522660c73337"
+    },
+    "platform_tasks": {
+      "repository": "platform",
+      "relative_path": "local_platform/generation/robocasa_mimicgen_tasks.py",
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_tasks.py",
+      "sha256": "a36583de64552de4596cc3e73bc644aaa5e59fc2f5f7416f07cb4c364b9a82d3"
+    },
+    "platform_runtime": {
+      "repository": "platform",
+      "relative_path": "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
+      "sha256": "cde464c3b9446c271d02819c7f2b8dc862a87c93ec11b7fe77989d13b001092b"
+    },
+    "platform_source": {
+      "repository": "platform",
+      "relative_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d"
+    },
+    "template_TurnOnBlender": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_blender/TurnOnBlender.json",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/exps/templates/robocasa/single_stage/kitchen_blender/TurnOnBlender.json",
+      "sha256": "aab5da8f8067fb7abdabb477972d2448ab00e0bfae005b1ab6509af57c9802cb"
+    }
+  },
+  "next_action": "Audit actual official TurnOnBlender 20250822 human archive, all source metadata/arrays/MJCF/assets and fixed first10; decide exact bounded source conversion only from observed payload. No previous-task metadata assumptions or repeated validation.",
+  "independent_review": {
+    "status": "approved",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/next-goal-root-review.json",
+      "sha256": "ad1b731d1fe715a832ac52fbe05315336927333679293998a66129b1b97b3295"
+    },
+    "static_files_reverified": 19
+  },
+  "execution_identity": {
+    "expected_commit": null,
+    "worker_code_sha256": null,
+    "baseline": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/execution-identity-baseline.json",
+      "sha256": "b63def9f8bf2884075353b87954cac41e5dc65694380b26d4b476bcbcdd87806"
+    },
+    "temporary_links": null,
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/deploy-prior-gates.json",
+      "sha256": "3c60b01acef8021a8ed4bdfd27b4378fa4ac837b5b968323ec421f8ade9efeee"
+    }
+  },
+  "branch": "codex/robocasa-mimicgen-g2-blender-power",
+  "base_commit": "6592477523d19b3912a100b54f32caf77620153a",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029"
+}

@@ -998,7 +998,7 @@
     "main_commit": null,
     "branch_cleanup": null
   },
-  "next_action": "Activate separately reviewed G2.15 official TurnOnBlender with fresh execution baseline.",
+  "next_action": "Continue independently activated G2.15; G2.14 product and admission evidence remain complete.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
     "sha256": "db0d38dbd1f0f88a7f67fa7e3c4387f841fa22b51f21be6fb802b51715d9d490"
@@ -1247,7 +1247,7 @@
       "process_exit_claimed": false
     }
   ],
-  "next_goal_activated": false,
+  "next_goal_activated": true,
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
@@ -1296,10 +1296,16 @@
     "scope": [
       "TurnOnBlender"
     ],
-    "status": "reviewed_not_activated",
+    "status": "active",
     "review": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/next-goal-root-review.json",
       "sha256": "ad1b731d1fe715a832ac52fbe05315336927333679293998a66129b1b97b3295"
-    }
-  }
+    },
+    "activation": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/activation.json",
+      "sha256": "d152528e5208b6d48d4728b58cb1df4617a99789ffb118d111a48da2831907c2"
+    },
+    "plan": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-blender-power-plan.json"
+  },
+  "elapsed_seconds_recorded_at_goal_completion": 3496
 }
