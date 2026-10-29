@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.14",
   "title": "Official OpenBlenderLid / CloseBlenderLid",
-  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
+  "status": "NATIVE_VALIDATION_RUNNING",
   "created_at": "2026-10-29T07:21:55.804268+00:00",
   "scope": [
     "OpenBlenderLid",
@@ -1229,7 +1229,7 @@
       "sha256": "515c3d3271f3c7f3db3d707ea4f6c2e726f59a3b13bdd3adeb3e051a375c819f"
     }
   },
-  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
+  "next_action": "Observe existing session50405 without restarting phases; record immutable terminal results, cleanup and main deployment after applicable admission.",
   "independent_review": {
     "status": "passed_static_no_payload",
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/next-goal-root-static-review.json",
@@ -1247,7 +1247,7 @@
       "sha256": "48b32e38ecb7e392224e348b069326f328dba0877e4a068e5c9b53970600bf80"
     }
   },
-  "updated_at": "2026-10-29T08:39:45.542591+00:00",
+  "updated_at": "2026-10-29T08:48:49.319177+00:00",
   "base_commit": "d016a3567d3dd522598feefdd9a2ad2491446be2",
   "branch": "codex/robocasa-mimicgen-g2-blender-lids",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029",
