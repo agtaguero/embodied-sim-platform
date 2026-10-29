@@ -17,7 +17,7 @@ import subprocess
 import time
 
 from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, manifest
-from .acceptance import evidence_meets_minimum
+from .acceptance import admission_display_fields, evidence_meets_minimum
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE_PATH = ROOT / "docs/validation/validation-generation-capabilities.json"
@@ -312,7 +312,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 source_reason = "官方 MimicGen 输入或版本绑定不可用：" + str(exc)
         fingerprint = canonical_hash({"recipe": recipe, "execution": execution})
         validation = evidence.get(recipe["id"], {})
-        validated = (validation.get("status") == "passed" and validation.get("identity_sha256") == fingerprint
+        validated = (validation.get("identity_sha256") == fingerprint
                      and evidence_meets_minimum(validation, official_mimicgen=official_mimicgen))
         reason = runtime[runtime_key].get("reason", "") or port_reason or source_reason
         if not reason and recipe["benchmark_id"] == "maniskill":
@@ -337,8 +337,9 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                       **({"source_episode_count": len(execution.get("mimicgen_input", {}).get("selected_episodes", []))}
                          if official_mimicgen else {}),
                       "available": not reason, "reason": reason,
-                      "validation_status": "validated" if validated and not reason else
+                      "validation_status": ("validated_partial" if validation.get("status") == "accepted_partial" else "validated") if validated and not reason else
                           "dependencies_checked" if runtime[runtime_key]["available"] else "missing_runtime",
+                      **(admission_display_fields(validation) if validated else {}),
                       "validation_evidence": validation if validated else None})
 
     task_map = {task["id"]: task for task in manifest("maniskill")["tasks"]}

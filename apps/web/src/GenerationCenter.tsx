@@ -5,7 +5,7 @@ import { usePolledResource } from './usePolledResource'
 import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
 
-type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'|'official'}
+type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'|'official'; validation_accepted_episodes?: number; validation_target_episodes?: number; validation_quantity_shortfall?: boolean; validation_note?: string}
 type Coverage = {benchmark_id: string; total_tasks: number; implemented_script_tasks: number; validated_script_tasks: number; validated_augmentation_tasks: number; implemented_source_replay_tasks: number; validated_source_replay_tasks: number; remaining_reason: string}
 type CatalogStatus = {state: 'loading'|'ready'|'error'; checked_at: string | null; error: string | null; refreshing: boolean; cached?: boolean; stale?: boolean}
 type Catalog = {items: Recipe[]; coverage: Coverage[]; catalog_status: CatalogStatus}
@@ -103,7 +103,7 @@ export default function GenerationCenter({view, refreshToken, showNotice}: {view
         {logError && <p className="generation-error" role="alert">{logError}</p>}
         <pre className="generation-logs" aria-label="生成日志">{logs.length ? logs.map(line => `[${line.time}] ${line.message}`).join('\n') : '等待作业日志…'}</pre>
       </div></section>}
-      <section className="section-panel generation-section"><div className="section-heading"><div><h2>已有任务的合成覆盖</h2><p>只有完整轨迹验收通过的组合开放运行；可移植任务独立登记。</p></div></div><div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>Benchmark</th><th>任务数</th><th>已实现脚本</th><th>脚本已验收</th><th>扩增已验收</th><th>重放已实现／验收</th></tr></thead><tbody>{coverage.map(row => <tr key={row.benchmark_id}><td>{row.benchmark_id}</td><td>{row.total_tasks}</td><td>{row.implemented_script_tasks}</td><td>{row.validated_script_tasks}</td><td>{row.validated_augmentation_tasks}</td><td>{row.implemented_source_replay_tasks || 0} / {row.validated_source_replay_tasks || 0}</td></tr>)}</tbody></table></div></section>
+      <section className="section-panel generation-section"><div className="section-heading"><div><h2>已有任务的合成覆盖</h2><p>成功轨迹完整性验证通过的组合可运行；数量不足会单独标注。</p></div></div><div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>Benchmark</th><th>任务数</th><th>已实现脚本</th><th>脚本已准入</th><th>扩增已准入</th><th>重放已实现／准入</th></tr></thead><tbody>{coverage.map(row => <tr key={row.benchmark_id}><td>{row.benchmark_id}</td><td>{row.total_tasks}</td><td>{row.implemented_script_tasks}</td><td>{row.validated_script_tasks}</td><td>{row.validated_augmentation_tasks}</td><td>{row.implemented_source_replay_tasks || 0} / {row.validated_source_replay_tasks || 0}</td></tr>)}</tbody></table></div></section>
     </>}
     {view === 'datasets' && <section className="section-panel generation-section"><div className="section-heading"><div><h2><Database size={18}/>数据集版本</h2><p>已发布数据独立保留；导入示范需符合平台 ZIP 数据格式。</p></div><label className="button secondary generation-upload">{importing ? <LoaderCircle size={14} className="spin"/> : <Upload size={14}/>}导入示范<input type="file" accept=".zip,application/zip" disabled={importing} onChange={event => {void importFile(event.target.files?.[0]); event.target.value = ''}}/></label></div>
       {datasetResource.loading && <p className="generation-empty" role="status">正在读取数据集…</p>}
@@ -134,6 +134,10 @@ function GenerationForm({recipes, datasets, checking, catalogError, historical, 
   const [busy, setBusy] = useState(false)
   const choices = useMemo(() => recipes.filter(recipe => recipe.benchmark_id === benchmark && recipe.method === method), [recipes, benchmark, method])
   const recipe = choices.find(item => item.id === recipeId)
+  const quantityShortfall = recipe?.validation_status === 'validated_partial' || recipe?.validation_quantity_shortfall === true
+  const quantityNote = recipe?.validation_note || (recipe?.validation_accepted_episodes !== undefined && recipe?.validation_target_episodes !== undefined
+    ? `已验证 ${recipe.validation_accepted_episodes} / ${recipe.validation_target_episodes} 条成功轨迹，数量目标未达成。`
+    : '已有合格成功轨迹，数量目标尚未达成。')
   const officialMimicGen = method === 'DEMO_AUGMENT' && [
     'PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer',
     'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack',
@@ -179,7 +183,7 @@ function GenerationForm({recipes, datasets, checking, catalogError, historical, 
       <label>数据容量预算（MiB）<input type="number" min={1} max={8192} value={capacity} disabled={busy} onChange={event => setCapacity(Number(event.target.value))}/></label>
       <label>数据划分<select value={split} disabled={busy || requiresSource} onChange={event => setSplit(event.target.value as 'TRAIN'|'DEV')}><option value="TRAIN">TRAIN · 训练</option><option value="DEV">DEV · 开发验证</option></select><small>{requiresSource ? '派生数据继承源示范的划分。' : '同源派生数据保持同一划分。'}</small></label>
     </div>
-    {recipe && <div className={`generation-recipe-note ${recipe.available ? '' : 'unavailable'}`}><strong>{recipe.available ? historical ? '上次检查此组合已通过生成验收' : '此组合已通过生成验收' : '此组合暂不可提交'}</strong><p>{recipe.available ? recipe.description : recipe.reason}</p><small>{recipe.robot_id} · {recipe.control_mode} · {recipe.sampling_preset}</small></div>}
+    {recipe && <div className={`generation-recipe-note ${recipe.available ? quantityShortfall ? 'partial' : '' : 'unavailable'}`}><strong>{!recipe.available ? '此组合暂不可提交' : quantityShortfall ? historical ? '上次检查此组合按部分成功准入（数量未达标）' : '此组合按部分成功准入（数量未达标）' : historical ? '上次检查此组合已通过生成验收' : '此组合已通过生成验收'}</strong>{recipe.available && quantityShortfall && <p>{quantityNote}</p>}<p>{recipe.available ? recipe.description : recipe.reason}</p><small>{recipe.robot_id} · {recipe.control_mode} · {recipe.sampling_preset}</small></div>}
     {!choices.length && !checking && !catalogError && <p className="generation-empty">该任务目录的生成方法尚未接入。已有任务评测能力与数据合成能力分别验收。</p>}
     <div className="generation-actions"><button className="button secondary" disabled={!valid || busy} onClick={() => void check()}>{busy ? <LoaderCircle size={15} className="spin"/> : <CheckCircle2 size={15}/>}检查并冻结计划</button>{plan && <><span className="generation-plan-status">{plan.status === 'READY' ? '计划就绪，执行版本已固定' : plan.reasons.join('；')}</span><button className="button primary" disabled={plan.status !== 'READY' || busy} onClick={() => void start()}><Play size={14}/>开始生成</button></>}</div>
   </div></section>

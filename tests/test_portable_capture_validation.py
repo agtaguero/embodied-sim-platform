@@ -95,6 +95,26 @@ def test_batch_shape_accepts_only_complete_ordered_batches(audit, count):
     audit.validate_batch_shape(batch_record(count), count)
 
 
+def test_partial_capture_shape_keeps_failed_batch_and_audits_only_qualified_successes(audit):
+    batch = batch_record(10)
+    batch.update(status='failed', passed=False, accepted_episodes=1)
+    batch['candidates'] = batch['candidates'][:2]
+    batch['candidates'][0]['dataset_path'] = '/retained/success'
+    batch['candidates'][1].update(passed=False, returncode=1)
+    original = copy.deepcopy(batch)
+    selected = audit.validate_batch_shape(batch, 10, allow_partial=True)
+    assert selected == [batch['candidates'][0]] and batch == original
+    with pytest.raises(ValueError):
+        audit.validate_batch_shape(batch, 10)
+    batch['accepted_episodes'] = 0
+    with pytest.raises(ValueError, match='qualified'):
+        audit.validate_batch_shape(batch, 10, allow_partial=True)
+    batch['accepted_episodes'] = 1
+    batch['status'] = 'running'
+    with pytest.raises(ValueError, match='terminal'):
+        audit.validate_batch_shape(batch, 10, allow_partial=True)
+
+
 @pytest.mark.parametrize("count", [0, 1, 9, 19, 21])
 def test_batch_shape_rejects_other_acceptance_targets(audit, count):
     with pytest.raises(ValueError):

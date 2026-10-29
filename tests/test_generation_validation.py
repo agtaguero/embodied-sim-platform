@@ -12,7 +12,7 @@ validation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(validation)
 
 
-def recorded_dataset(tmp_path, *, constant=False):
+def recorded_dataset(tmp_path, *, constant=False, status='READY'):
     rgb = np.arange(3 * 4 * 4 * 3, dtype=np.uint8).reshape(3, 4, 4, 3)
     if constant:
         rgb[:] = 0
@@ -23,7 +23,7 @@ def recorded_dataset(tmp_path, *, constant=False):
     metadata = {"task_id": "test-task", "profile": {"units": "rad"}, "provenance": {},
                 "source_family_id": "family-test", "quality": {"native_success": True, "accepted": True}}
     relative = write_episode(tmp_path / "raw", "candidate-000000", arrays, metadata)
-    publish_dataset(tmp_path / "raw", tmp_path / "datasets", {"id": "dataset-test", "status": "READY", "native_success_verified": True}, [relative])
+    publish_dataset(tmp_path / "raw", tmp_path / "datasets", {"id": "dataset-test", "status": status, "native_success_verified": True}, [relative])
     return tmp_path / "datasets/dataset-test"
 
 
@@ -38,6 +38,16 @@ def test_validation_independently_consumes_training_reader_and_rgb(tmp_path):
 def test_validation_rejects_constant_rgb(tmp_path):
     with pytest.raises(ValueError, match="constant image"):
         validation.check_dataset(recorded_dataset(tmp_path, constant=True))
+
+
+def test_partial_readback_is_explicit_and_does_not_rewrite_manifest(tmp_path):
+    directory = recorded_dataset(tmp_path, status='PARTIAL')
+    original = (directory/'manifest.json').read_bytes()
+    with pytest.raises(ValueError, match='admitted-state'):
+        validation.check_dataset(directory)
+    result = validation.check_dataset(directory, allow_partial=True)
+    assert result['accepted_episodes'] == 1 and result['training_reader_transitions'] == 2
+    assert (directory/'manifest.json').read_bytes() == original
 
 
 def test_validation_cli_refuses_live_control_directory(tmp_path):
@@ -60,7 +70,7 @@ def test_diagnostics_cannot_emit_formal_admission_evidence(tmp_path, count):
 def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path, monkeypatch, target):
     import json
     from local_platform.generation import catalog, service
-    from local_platform.generation.acceptance import FORMAL_POLICY
+    from local_platform.generation.acceptance import ADMISSION_POLICY
     count = 10 if target is None else target
     requests = []
     item = {"id": "test-task", "available": True, "identity_sha256": "recipe-id",
@@ -96,9 +106,55 @@ def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path,
     if target is None:
         entry = json.loads((tmp_path / "evidence.json").read_text())["recipes"]["test-task"]
         assert result["validation_scope"] == "formal" and entry["accepted_episodes"] == 10
-        assert entry["acceptance_policy"] == FORMAL_POLICY
+        assert entry["acceptance_policy"] == ADMISSION_POLICY
     else:
         assert result["validation_scope"] == "diagnostic" and "acceptance_policy" not in result
+
+
+@pytest.mark.parametrize('count,native_error', [(6, False), (0, False), (6, True)])
+def test_formal_shortfall_writes_separate_admission_only_after_positive_clean_readback(tmp_path, monkeypatch, count, native_error):
+    import json
+    from local_platform.generation import catalog, service
+    item = {'id': 'test-task', 'available': True, 'identity_sha256': 'recipe-id',
+            'execution': {}, 'method': 'SCRIPT_PLANNER'}
+    monkeypatch.setattr(catalog, 'get_catalog', lambda *a, **k: {'items': [item]})
+    original_job = {'id': 'job', 'status': 'partial' if count else 'failed', 'attempted_candidates': 20,
+        'accepted_episodes': count, 'rejected_candidates': 20-count, 'dataset_id': 'dataset',
+        'stopped_reason': 'candidate_budget'}
+    reads = []
+
+    class FakeService:
+        def __init__(self, *a): pass
+        def start(self): pass
+        def close(self): pass
+        def create_plan(self, request):
+            assert request['target_episodes'] == 10
+            return {'id': 'plan', 'sha256': 'plan-id', 'worker_code_sha256': 'old-worker'}
+        def submit(self, _): return original_job.copy()
+        def job(self, _): return original_job.copy()
+        def _candidates(self, _): return [{'reason': 'native_execution_error'}] if native_error else []
+        def dataset_directory(self, _): return tmp_path/'dataset'
+
+    def readback(directory, *, allow_partial=False):
+        reads.append((directory, allow_partial))
+        return {'accepted_episodes': count, 'dataset_sha256': 'partial-dataset', 'commands': 12}
+
+    monkeypatch.setattr(service, 'GenerationService', FakeService)
+    monkeypatch.setattr(validation, 'check_dataset', readback)
+    report, evidence = tmp_path/'report.json', tmp_path/'evidence.json'
+    rc = validation.main(['--recipe-id', 'test-task', '--data-dir', str(tmp_path/'data'),
+        '--report', str(report), '--evidence-output', str(evidence)])
+    result = json.loads(report.read_text())
+    assert original_job['status'] == ('partial' if count else 'failed')
+    if count and not native_error:
+        assert rc == 0 and reads == [(tmp_path/'dataset', True)]
+        assert result['status'] == 'partial' and result['job_status'] == 'partial'
+        assert result['admission_status'] == 'accepted_partial'
+        entry = json.loads(evidence.read_text())['recipes']['test-task']
+        assert entry['status'] == 'accepted_partial' and entry['worker_code_sha256'] == 'old-worker'
+        assert entry['quantity_shortfall'] == {'actual': 6, 'target': 10, 'reason': 'candidate_budget'}
+    else:
+        assert rc == 1 and not reads and not evidence.exists() and result['status'] == 'failed'
 
 
 def test_validation_cli_unknown_recipe_is_selected_and_cannot_start_worker(tmp_path, monkeypatch):

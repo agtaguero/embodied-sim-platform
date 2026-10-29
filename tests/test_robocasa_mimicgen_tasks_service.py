@@ -111,6 +111,11 @@ def test_task_binding_catalog_requires_ten_matching_successes_independently(monk
     assert all(v['source_episode_count']==10 for v in current.values())
     evidence[current['OpenFridgeDrawer']['id']]['accepted_episodes']=10
     assert all(v['available'] for v in items().values())
+    from local_platform.generation.acceptance import admission_evidence_fields
+    evidence[current['OpenFridgeDrawer']['id']].update(accepted_episodes=6,
+        **admission_evidence_fields(6, shortfall_reason='candidate_budget'))
+    assert items()['OpenFridgeDrawer']['available']
+    assert items()['OpenFridgeDrawer']['validation_status']=='validated_partial'
     evidence[current['OpenFridgeDrawer']['id']]['identity_sha256']=current['CloseFridgeDrawer']['identity_sha256']
     assert not items()['OpenFridgeDrawer']['available']
 

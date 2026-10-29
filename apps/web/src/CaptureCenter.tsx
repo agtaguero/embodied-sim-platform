@@ -4,7 +4,7 @@ import { api } from './api'
 import './capture.css'
 
 type Controls = {protocol: string; arms: string[]; angular_velocity_supported: boolean; gripper_supported: boolean; control_window: string}
-type Choice = {id: string; task_id: string; capture_backend: string; available: boolean; reason?: string; controls: Controls}
+type Choice = {id: string; task_id: string; capture_backend: string; available: boolean; reason?: string; controls: Controls; validation_status?: string; validation_quantity_shortfall?: boolean; validation_accepted_episodes?: number; validation_target_episodes?: number; validation_note?: string}
 type Options = {items: Choice[]; lease_seconds: number}
 type Capture = {id: string; token?: string; status: string; steps: number; sequence?: number; frame_jpeg?: string; target_m?: number[]; goal_m?: number[]; elapsed_seconds?: number; dataset_id?: string; reason?: string; recovery_directory?: string; quality?: {native_success: boolean; goal_distance_m: number}}
 const terminal = new Set(['saved', 'rejected', 'cancelled', 'expired', 'failed', 'interrupted'])
@@ -134,6 +134,7 @@ export default function CaptureCenter() {
       <button className="button primary" disabled={busy || !available || !valid} onClick={() => void create()}>{busy ? <LoaderCircle size={16} className="spin"/> : <Play size={16}/>}开始采集</button>
     </div>}
     {!available && options && <p className="capture-note">{choice?.reason || '当前任务尚未通过独立采集验收。'}</p>}
+    {available && (choice?.validation_status === 'validated_partial' || choice?.validation_quantity_shortfall) && <p className="capture-note"><strong>部分成功准入（数量未达标）</strong> · {choice?.validation_note || `已验证 ${choice?.validation_accepted_episodes ?? '未记录'} / ${choice?.validation_target_episodes ?? '未记录'} 条成功轨迹。`}</p>}
     <div className="capture-layout">
       <div className="capture-view">{session?.frame_jpeg ? <img src={`data:image/jpeg;base64,${session.frame_jpeg}`} alt="原生任务相机实时画面"/> : <div className="empty-state"><Gamepad2 size={36}/><strong>{running ? '正在读取原生画面' : '开始会话后显示真实相机画面'}</strong><p>按任务要求移动物体；保持启用可推进零速度控制，让物体停稳后保存。</p></div>}<div className="capture-metrics"><span>控制步 <b>{session?.steps || 0} / 1200</b></span><span>已用时间 <b>{session?.elapsed_seconds?.toFixed(1) || '0'} s</b></span></div></div>
       <div className="capture-controls">

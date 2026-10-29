@@ -976,11 +976,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
     from .generation.preview import mount_preview_api
     from .generation_display import DisplayGenerationService
-    from .generation.capture import CaptureService, mount_capture_api
+    from .generation.capture import mount_capture_api
+    from .generation.capture_admission import AdmissionCaptureService, get_catalog as capture_admission_catalog
     generation = DisplayGenerationService(manager, lambda: generation_catalog(manager.config()),
         recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id),
         display_loader=generation_catalog)
-    capture = CaptureService(manager, generation)
+    capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog()))
 
     @asynccontextmanager
     async def lifespan(app):

@@ -16,6 +16,21 @@ from local_platform.generation.catalog_snapshot import CatalogSnapshot
 from local_platform.generation.service import GenerationService
 
 
+def test_partial_quantity_survives_public_projection_without_private_evidence():
+    from local_platform.generation.catalog_snapshot import public_catalog
+    from local_platform.generation_display import projection
+    value = {'items': [{'id': 'partial', 'available': True, 'validation_status': 'validated_partial',
+        'validation_accepted_episodes': 6, 'validation_target_episodes': 10,
+        'validation_quantity_shortfall': True, 'validation_note': '已验证6条成功轨迹，未达到10条目标；已按部分成功准入。',
+        'validation_evidence': {'quantity_shortfall': {'actual': 6, 'target': 10, 'reason': 'candidate_budget'}}}], 'coverage': []}
+    public = public_catalog(value)
+    assert projection(value)['items'] == public['items']
+    item = public['items'][0]
+    assert item['validation_quantity_shortfall'] is True and item['validation_accepted_episodes'] == 6
+    assert item['validation_target_episodes'] == 10 and item['validation_status'] == 'validated_partial'
+    assert 'validation_evidence' not in item and all(not isinstance(v, (dict, list)) for v in item.values())
+
+
 def value(name="recipe"):
     return {"items": [{"id": name, "available": True, "execution": {"private": "large-index"},
                        "validation_evidence": {"large": [1, 2, 3]}}],

@@ -18,11 +18,11 @@ import sys
 import time
 import numpy as np
 
-from local_platform.generation.capture_catalog import get_catalog as capture_catalog
+from local_platform.generation.capture_admission import get_catalog as capture_catalog
 from local_platform.generation.catalog import get_catalog
 from local_platform.generation.dataset import atomic_json, iter_episodes, read_manifest
 from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
-    formal_evidence_fields, validation_scope)
+    admission_evidence_fields, validation_scope)
 from audit_native_capture import audit
 from audit_portable_capture import audit_candidate
 from validate_data_capture import PORTABLE_RECIPE_IDS
@@ -41,6 +41,7 @@ def policy_identity():
             for name in ('validate_capture_batch.py', 'validate_native_capture.py',
                          'validate_data_capture.py', 'audit_native_capture.py', 'audit_portable_capture.py')}
     files['acceptance.py'] = hashlib.sha256((ROOT / 'local_platform/generation/acceptance.py').read_bytes()).hexdigest()
+    files['capture_admission.py'] = hashlib.sha256((ROOT / 'local_platform/generation/capture_admission.py').read_bytes()).hexdigest()
     return files
 
 
@@ -156,8 +157,6 @@ def main():
             print(json.dumps({'seed': seed, 'accepted': report['accepted_episodes'], 'target': args.count}), flush=True)
         if report['accepted_episodes'] == args.count:
             report.update(status='passed', passed=True)
-            if args.count >= MIN_FORMAL_EPISODES:
-                report.update(formal_evidence_fields(report['accepted_episodes']))
     except BaseException as exc:
         report.update(status='failed', error_type=type(exc).__name__, error=str(exc)[:2000])
         raise
@@ -172,6 +171,11 @@ def main():
                 child.terminate()
                 child.wait(timeout=10)
         report['elapsed_seconds'] = round(time.monotonic() - started, 2)
+        if args.count >= MIN_FORMAL_EPISODES and report['accepted_episodes'] > 0:
+            admission = admission_evidence_fields(report['accepted_episodes'], args.count,
+                shortfall_reason=report.get('error') or report['status'])
+            report.update({key:value for key,value in admission.items() if key != 'status'})
+            report['admission_status'] = admission['status']
         atomic_json(path, report)
     print(str(path), flush=True)
     return 0 if report['passed'] else 1

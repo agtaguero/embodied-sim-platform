@@ -14,7 +14,7 @@ import threading
 import time
 
 from .dataset import atomic_json, digest, file_digest, read_json
-from .acceptance import FORMAL_POLICY, MIN_FORMAL_EPISODES, formal_evidence_fields
+from .acceptance import ADMISSION_POLICY, MIN_FORMAL_EPISODES, admission_evidence_fields
 from .libero_registry_sources import PROVIDER, definition, source_identity
 from .models import GenerationRequest
 from .source_downloads import exclusive, ordinary_directory
@@ -90,7 +90,7 @@ def make_plan(source_ids, runtime_root, directory, *, max_attempts=2, max_execut
         raise ValueError('Validation output reservation violates the disk floor')
     plan = dict(schema_version='generation-libero-validation-plan.v1',created_at=datetime.now(timezone.utc).isoformat(),
         runtime_root=str(runtime_root),directory=str(directory),sources=rows,validation_code_sha256=validation_identity(),
-        acceptance_policy=FORMAL_POLICY,
+        acceptance_policy=ADMISSION_POLICY,
         limits=dict(workers=2,max_attempts=max_attempts,max_execution_seconds=max_execution_seconds,
                     reserved_execution_seconds=execution_seconds,output_reserved_bytes=output_bytes,
                     minimum_free_bytes=minimum_free_bytes,other_reserved_bytes=other_reserved_bytes,pending_source_bytes=pending_source_bytes),
@@ -173,9 +173,13 @@ def run_phase(row, phase, root, *, resume_interrupted, max_attempts, stop):
         report_path = directory/('validation-'+job['id']+'.json')
         if report_path.exists():
             report = read_json(report_path)
-            if report.get('status') == 'passed':
-                check_dataset(service.dataset_directory(job['dataset_id']))
-                audit(service.dataset_directory(job['dataset_id']))
+            if report.get('status') == 'passed' or report.get('admission_status') == 'accepted_partial':
+                dataset = service.dataset_directory(job['dataset_id'])
+                if report.get('admission_status') == 'accepted_partial':
+                    check_dataset(dataset, allow_partial=True)
+                else:
+                    check_dataset(dataset)
+                audit(dataset)
             return report
         deadline = time.monotonic()+row['requests'][phase]['max_wall_seconds']+120
         previous = None
@@ -198,18 +202,26 @@ def run_phase(row, phase, root, *, resume_interrupted, max_attempts, stop):
             attempted_candidates=job['attempted_candidates'],accepted_episodes=job['accepted_episodes'],
             rejected_candidates=job['rejected_candidates'],stopped_reason=job.get('stopped_reason'),
             candidate_results=service._candidates(job['id']),gate_modified=False)
-        if job['status'] == 'succeeded' and job.get('dataset_id'):
+        partial = phase == 'formal' and job['status'] == 'partial' and job['accepted_episodes'] > 0
+        native_error = any(item.get('reason') == 'native_execution_error' for item in report['candidate_results'])
+        if ((job['status'] == 'succeeded' or partial) and job.get('dataset_id')
+                and not job.get('error') and not native_error):
             dataset = service.dataset_directory(job['dataset_id'])
-            report.update(check_dataset(dataset))
+            report.update(check_dataset(dataset, allow_partial=True) if partial else check_dataset(dataset))
             audit_report = audit(dataset)
-            if report['accepted_episodes'] != row['requests'][phase]['target_episodes']:
+            if report['accepted_episodes'] != job['accepted_episodes']:
+                raise ValueError('Readback count differs from the native job')
+            if not partial and report['accepted_episodes'] != row['requests'][phase]['target_episodes']:
                 raise ValueError('Native validation did not meet its exact target')
             audit_path = directory/('audit-'+job['id']+'.json')
             atomic_json(audit_path,audit_report)
-            report.update(status='passed',audit=str(audit_path),audit_sha256=file_digest(audit_path),dataset_directory=str(dataset))
+            report.update(status='partial' if partial else 'passed',audit=str(audit_path),audit_sha256=file_digest(audit_path),dataset_directory=str(dataset))
             report['validation_scope'] = 'formal' if phase == 'formal' else 'diagnostic'
             if phase == 'formal':
-                report.update(formal_evidence_fields(report['accepted_episodes']))
+                admission = admission_evidence_fields(report['accepted_episodes'], row['requests'][phase]['target_episodes'],
+                    shortfall_reason=job.get('stopped_reason') or 'target_not_reached')
+                report.update({key:value for key,value in admission.items() if key != 'status'})
+                report['admission_status'] = admission['status']
         else:
             report['error'] = job.get('error') or 'Validation did not meet its complete native target: '+job['status']
         atomic_json(report_path,report)
@@ -222,7 +234,7 @@ def apply_plan(plan, *, resume_interrupted=False):
     if (plan.get('schema_version') != 'generation-libero-validation-plan.v1' or
             plan.get('sha256') != digest({k:v for k,v in plan.items() if k!='sha256'}) or
             plan.get('validation_code_sha256') != validation_identity() or
-            plan.get('acceptance_policy') != FORMAL_POLICY):
+            plan.get('acceptance_policy') != ADMISSION_POLICY):
         raise ValueError('Validation plan or supervisor code changed')
     limits = plan['limits']
     if (any(type(n) is not int or n < 0 for n in limits.values()) or limits['workers'] != 2 or
@@ -274,13 +286,13 @@ def apply_plan(plan, *, resume_interrupted=False):
                     with lock:
                         state['sources'].setdefault(row['source_id'],{})[phase] = report
                         atomic_json(state_path,state)
-                    if report['status'] != 'passed':
+                    if report['status'] != 'passed' and not (phase == 'formal' and report.get('admission_status') == 'accepted_partial'):
                         with lock:
                             entry['current_status'] = 'failed'
                             atomic_json(state_path,state)
                         return
                 with lock:
-                    entry['current_status'] = 'passed'
+                    entry['current_status'] = report.get('admission_status', 'passed')
                     atomic_json(state_path,state)
             except Exception as exc:
                 with lock:
@@ -298,14 +310,17 @@ def apply_plan(plan, *, resume_interrupted=False):
         finally:
             pool.shutdown(wait=True,cancel_futures=True)
             passed = all(state['sources'].get(row['source_id'],{}).get('current_status')=='passed' for row in plan['sources'])
-            state['status'] = 'completed' if passed else 'partial'
+            admitted = all(state['sources'].get(row['source_id'],{}).get('current_status') in {'passed','accepted_partial'} for row in plan['sources'])
+            state['status'] = 'completed' if passed else 'accepted_partial' if admitted else 'partial'
             atomic_json(state_path,state)
         evidence = {'schema_version':'generation-capability-evidence.v1','recipes':{}}
         for row in plan['sources']:
             report = state['sources'].get(row['source_id'],{}).get('formal',{})
-            if state['sources'].get(row['source_id'],{}).get('current_status') == 'passed' and report.get('status') == 'passed':
-                evidence['recipes'][row['recipe_id']] = {key:report[key] for key in ('status','identity_sha256','accepted_episodes','generation_id','plan_sha256','dataset_sha256','commands','worker_code_sha256')}
-                evidence['recipes'][row['recipe_id']].update(formal_evidence_fields(report['accepted_episodes']))
+            if (state['sources'].get(row['source_id'],{}).get('current_status') in {'passed','accepted_partial'}
+                    and (report.get('status') == 'passed' or report.get('admission_status') == 'accepted_partial')):
+                evidence['recipes'][row['recipe_id']] = {key:report[key] for key in ('identity_sha256','accepted_episodes','generation_id','plan_sha256','dataset_sha256','commands','worker_code_sha256')}
+                evidence['recipes'][row['recipe_id']].update(admission_evidence_fields(report['accepted_episodes'],
+                    row['requests']['formal']['target_episodes'], shortfall_reason=report.get('stopped_reason') or 'target_not_reached'))
                 evidence['recipes'][row['recipe_id']]['report'] = str(root/row['source_id']/'formal'/('validation-'+report['generation_id']+'.json'))
         atomic_json(root/'evidence-for-review.json',evidence)
         return state

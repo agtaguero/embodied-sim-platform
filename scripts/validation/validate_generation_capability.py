@@ -3,8 +3,9 @@
 
 This CLI never changes HTTP admission and never writes the repository's capability
 gate. Evidence is emitted to a separate file for review and deliberate merging.
-Formal evidence requires at least 10 successful episodes. Smaller explicit
-targets remain diagnostics and cannot emit capability admission evidence.
+Formal targets remain at least 10 episodes. Positive audited results below that
+target can emit separate partial admission evidence. Smaller explicit targets
+remain diagnostics and cannot emit capability admission evidence.
 """
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from local_platform.generation.acceptance import (MIN_FORMAL_EPISODES,
-    formal_evidence_fields, validation_scope)
+    admission_evidence_fields, validation_scope)
 
 
 class ValidationManager:
@@ -47,14 +48,18 @@ class ValidationManager:
             pass
 
 
-def check_dataset(directory):
+def check_dataset(directory, *, allow_partial=False):
     import numpy as np
     from local_platform.generation.dataset import iter_episodes, iter_transitions, read_manifest
     manifest = read_manifest(directory)
-    if manifest["status"] != "READY" or not manifest.get("native_success_verified"):
-        raise ValueError("Validation requires a READY dataset verified by native execution")
+    states = {"READY", "PARTIAL"} if allow_partial else {"READY"}
+    if (manifest["status"] not in states or manifest.get("native_success_verified") is not True
+            or not manifest.get("accepted_episodes")):
+        raise ValueError("Validation requires a nonempty admitted-state dataset verified by native execution")
     episodes, command_count, image_samples = [], 0, 0
     for metadata, arrays in iter_episodes(directory, manifest):
+        if metadata["quality"].get("accepted") is not True or metadata["quality"].get("native_success") is not True:
+            raise ValueError("Validation requires successful accepted native episodes")
         steps = metadata["T"]
         commands = [name for name in arrays if name.startswith("command__")]
         observations = [name for name in arrays if name.startswith("obs__")]
@@ -101,7 +106,7 @@ def main(argv=None):
     parser.add_argument("--evidence-output", type=Path, help="Optional separate evidence JSON to merge after review")
     args = parser.parse_args(argv)
     if args.evidence_output and args.episodes < MIN_FORMAL_EPISODES:
-        parser.error("Formal evidence requires at least 10 episodes; omit --evidence-output for a diagnostic")
+        parser.error("Admission evidence requires a formal target of at least 10; omit --evidence-output for a diagnostic")
     data_dir, runtime_root = args.data_dir.resolve(), args.runtime_root.resolve()
     if (data_dir / "platform.sqlite3").exists() or data_dir == runtime_root / ".local-data":
         parser.error("Use a dedicated validation directory, not the live platform data directory")
@@ -162,20 +167,30 @@ def main(argv=None):
                       accepted_episodes=job["accepted_episodes"],
                       rejected_candidates=job["rejected_candidates"], stopped_reason=job.get("stopped_reason"))
         report["candidate_results"] = service._candidates(job_id)
-        if job["status"] != "succeeded" or not job.get("dataset_id"):
-            raise ValueError(job.get("error") or "Generation did not meet its complete target: " + job["status"])
-        report.update(check_dataset(service.dataset_directory(job["dataset_id"])))
-        if report["accepted_episodes"] != args.episodes:
+        formal = args.episodes >= MIN_FORMAL_EPISODES
+        partial = formal and job["status"] == "partial" and job["accepted_episodes"] > 0
+        if ((job["status"] != "succeeded" and not partial) or not job.get("dataset_id")
+                or job.get("error") or any(row.get("reason") == "native_execution_error"
+                                          for row in report["candidate_results"])):
+            raise ValueError(job.get("error") or "Generation has no admissible completed result: " + job["status"])
+        directory = service.dataset_directory(job["dataset_id"])
+        report.update(check_dataset(directory, allow_partial=True) if partial else check_dataset(directory))
+        if report["accepted_episodes"] != job["accepted_episodes"]:
+            raise ValueError("Readback count differs from the native job")
+        if not partial and report["accepted_episodes"] != args.episodes:
             raise ValueError("Accepted episode count differs from the requested validation scope")
-        report["status"] = "passed"
-        if args.episodes >= MIN_FORMAL_EPISODES:
-            report.update(formal_evidence_fields(report["accepted_episodes"]))
+        report["status"] = "partial" if partial else "passed"
+        admission = None
+        if formal:
+            admission = admission_evidence_fields(report["accepted_episodes"], args.episodes,
+                shortfall_reason=job.get("stopped_reason") or "target_not_reached")
+            report.update({key: value for key, value in admission.items() if key != "status"})
+            report["admission_status"] = admission["status"]
         if args.evidence_output:
             evidence = read_json(args.evidence_output) if args.evidence_output.exists() else {"schema_version": "generation-capability-evidence.v1", "recipes": {}}
             if evidence.get("schema_version") != "generation-capability-evidence.v1":
                 raise ValueError("Evidence output has an incompatible schema")
-            evidence["recipes"][args.recipe_id] = {"status": "passed", "identity_sha256": report["identity_sha256"],
-                **formal_evidence_fields(report["accepted_episodes"]),
+            evidence["recipes"][args.recipe_id] = {**admission, "identity_sha256": report["identity_sha256"],
                 "accepted_episodes": report["accepted_episodes"], "report": str(report_path.resolve()),
                 "generation_id": job_id, "plan_sha256": report["plan_sha256"], "dataset_sha256": report["dataset_sha256"],
                 "commands": report["commands"], "worker_code_sha256": report["worker_code_sha256"]}
@@ -190,7 +205,7 @@ def main(argv=None):
         report["finished_at"] = datetime.now(timezone.utc).isoformat()
         atomic_json(report_path, report)
     print(json.dumps({"status": report["status"], "report": str(report_path.resolve()), "error": report.get("error")}, ensure_ascii=False), flush=True)
-    return 0 if report["status"] == "passed" else 1
+    return 0 if report["status"] in {"passed", "partial"} and report.get("error") is None else 1
 
 
 if __name__ == "__main__":

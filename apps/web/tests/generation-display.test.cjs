@@ -90,3 +90,32 @@ test('other augmentation recipes still require a published source dataset', () =
     h.unmount()
   }
 })
+
+for (const historical of [false, true]) test(`partial-success admission shows shortfall and remains usable (historical=${historical})`, async () => {
+  const selected={...officialMimicgen,id:'robocasa.OpenDishwasher.mimicgen.v1',task_id:'OpenDishwasher',validation_status:'validated_partial',validation_quantity_shortfall:true,validation_accepted_episodes:6,validation_target_episodes:10}
+  const h=mimicgenForm(selected)
+  h.update({historical})
+  assert.match(text(h.tree),/按部分成功准入（数量未达标）/)
+  assert.match(text(h.tree),/6 \/ 10 条成功轨迹/)
+  assert.doesNotMatch(text(h.tree),/此组合已通过生成验收|源示范数据集/)
+  if (historical) assert.match(text(h.tree),/上次检查此组合/)
+  const button=nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划'))
+  assert.equal(button.props.disabled,false)
+  const pending=button.props.onClick();const request=find(h,'/generation-plans')[0]
+  assert.equal(JSON.parse(request.init.body).recipe_id,selected.id)
+  assert.equal('source_dataset_id' in JSON.parse(request.init.body),false)
+  request.resolve({id:'plan',status:'BLOCKED',blocked_reasons:['test only']})
+  await pending;h.unmount()
+})
+test('partial admission applies to other benchmarks and cannot override unavailable runtime', () => {
+  const selected={...recipe,validation_status:'validated_partial',validation_quantity_shortfall:true,validation_accepted_episodes:1,validation_target_episodes:10,validation_note:'已验证1条成功轨迹，未达到10条目标。'}
+  const h=harness('GenerationCenter.tsx',{...props,recipes:[selected],checking:false,historical:false,refreshing:false},undefined,'GenerationForm')
+  assert.match(text(h.tree),/已验证1条成功轨迹，未达到10条目标/)
+  assert.doesNotMatch(text(h.tree),/此组合已通过生成验收/)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,false)
+  h.update({recipes:[{...selected,available:false,reason:'runtime unavailable'}]})
+  assert.match(text(h.tree),/此组合暂不可提交/)
+  assert.doesNotMatch(text(h.tree),/按部分成功准入/)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,true)
+  h.unmount()
+})

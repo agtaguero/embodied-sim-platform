@@ -110,7 +110,7 @@ def batch_plan(tmp_path,monkeypatch):
 def test_plan_freezes_two_phases_current_source_and_all_retained_output_attempts(batch_plan):
     plan,recipe=batch_plan;row=plan['sources'][0]
     assert row['requests']['small']['target_episodes']==2 and row['requests']['formal']['target_episodes']==10
-    assert plan['acceptance_policy']=='generation-formal-10.v1'
+    assert plan['acceptance_policy']=='generation-positive-success.v1'
     assert row['requests']['formal']['max_candidates']==50 and row['requests']['formal']['max_steps']==15
     assert row['identity_sha256']==recipe['identity_sha256']
     assert plan['limits']['reserved_execution_seconds']==6480
@@ -143,6 +143,30 @@ def test_failed_current_recheck_never_reuses_prior_passed_evidence(batch_plan,mo
     assert state['status']=='partial' and state['sources'][row['source_id']]['formal']['status']=='passed'
     assert 'changed current identity' in state['sources'][row['source_id']]['error']
     assert read_json(directory/'evidence-for-review.json')['recipes']=={}
+
+
+def test_formal_shortfall_is_admitted_without_relabelling_target_or_phase(batch_plan, monkeypatch):
+    from local_platform.generation.acceptance import admission_evidence_fields
+    plan, _ = batch_plan
+    calls = []
+    def phase(row, name, *a, **k):
+        calls.append(name)
+        if name == 'small':
+            return {'status': 'passed', 'accepted_episodes': 2}
+        admission = admission_evidence_fields(6, shortfall_reason='candidate_budget')
+        return {**{key:value for key,value in admission.items() if key != 'status'},
+            'status': 'partial', 'admission_status': admission['status'],
+            'identity_sha256': row['identity_sha256'], 'accepted_episodes': 6,
+            'generation_id': 'old-job', 'plan_sha256': 'old-plan', 'dataset_sha256': 'partial-data',
+            'commands': 60, 'worker_code_sha256': 'old-worker', 'stopped_reason': 'candidate_budget'}
+    monkeypatch.setattr(batch, 'run_phase', phase)
+    state = batch.apply_plan(plan)
+    assert calls == ['small', 'formal'] and state['status'] == 'accepted_partial'
+    row = plan['sources'][0]
+    assert state['sources'][row['source_id']]['formal']['status'] == 'partial'
+    evidence = read_json(Path(plan['directory'])/'evidence-for-review.json')['recipes'][row['recipe_id']]
+    assert evidence['status'] == 'accepted_partial' and evidence['accepted_episodes'] == 6
+    assert evidence['formal_target_episodes'] == 10 and evidence['worker_code_sha256'] == 'old-worker'
 
 
 def test_recomputed_plan_digest_cannot_hide_larger_native_attempt_budgets(batch_plan):

@@ -62,6 +62,25 @@ def test_new_formal_policy_requires_ten_without_revoking_legacy_evidence(monkeyp
     assert not catalog.get_catalog()["items"][0]["available"]
 
 
+def test_positive_partial_admission_keeps_identity_and_runtime_guards(monkeypatch):
+    from local_platform.generation.acceptance import admission_evidence_fields
+    monkeypatch.setattr(catalog, "_runtime", ready_runtime)
+    evidence = {}
+    monkeypatch.setattr(catalog, "_evidence", lambda: evidence)
+    item = catalog.get_catalog()["items"][0]
+    evidence[item['id']] = dict(identity_sha256=item['identity_sha256'], accepted_episodes=6,
+        **admission_evidence_fields(6, shortfall_reason='candidate_budget'))
+    actual = catalog.get_catalog()['items'][0]
+    assert actual['available'] and actual['validation_status'] == 'validated_partial'
+    assert actual['validation_accepted_episodes'] == 6 and actual['validation_target_episodes'] == 10
+    assert actual['validation_quantity_shortfall'] is True
+    evidence[item['id']]['identity_sha256'] = 'different'
+    assert not catalog.get_catalog()['items'][0]['available']
+    evidence[item['id']]['identity_sha256'] = item['identity_sha256']
+    monkeypatch.setattr(catalog, '_runtime', lambda *a: {**ready_runtime(), 'available': False, 'reason': 'missing assets'})
+    assert not catalog.get_catalog()['items'][0]['available']
+
+
 def test_unreadable_robotwin_checkout_does_not_abort_catalog(monkeypatch):
     from local_platform.runners import robotwin
     monkeypatch.setattr(catalog, "_runtime", ready_runtime)

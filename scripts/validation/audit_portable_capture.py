@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from local_platform.generation.dataset import atomic_json, digest, iter_episodes, read_json, read_manifest, source_fingerprint
-from local_platform.generation.acceptance import MIN_FORMAL_EPISODES, formal_evidence_fields, validation_scope
+from local_platform.generation.acceptance import MIN_FORMAL_EPISODES, admission_evidence_fields, validation_scope
 
 
 def sha(path):
@@ -33,8 +33,22 @@ def exact(actual, expected, name):
             and actual.tobytes() == expected.tobytes(), name + ' changed numeric bytes')
 
 
-def validate_batch_shape(batch, expected_count):
+def validate_batch_shape(batch, expected_count, *, allow_partial=False):
     require(expected_count in (2, 10, 20), 'Expected an independent 2, 10 or historical 20 episode batch')
+    if allow_partial:
+        require(expected_count >= MIN_FORMAL_EPISODES, 'Partial admission requires a formal target')
+        require(batch.get('status') in {'passed', 'failed', 'partial', 'stopped_at_candidate_boundary',
+                'wall_budget_before_next_candidate', 'byte_budget_before_next_candidate'}, 'Batch is not terminal')
+        seeds, candidates = batch.get('seeds', []), batch.get('candidates', [])
+        require(batch.get('target_episodes') == expected_count and len(seeds) == len(set(seeds)) == expected_count,
+                'Batch target or planned seeds differ')
+        require(len(candidates) <= expected_count and [c.get('seed') for c in candidates] == seeds[:len(candidates)],
+                'Candidate seed order differs')
+        selected = [c for c in candidates if c.get('dataset_path')]
+        require(selected and len(selected) == batch.get('accepted_episodes'), 'Missing qualified successful candidates')
+        require(all(c.get('passed') is True and c.get('returncode') == 0 for c in selected),
+                'Qualified candidate did not pass')
+        return selected
     require(batch.get('passed') is True and batch.get('status') == 'passed', 'Batch did not pass')
     require(batch.get('accepted_episodes') == batch.get('target_episodes') == expected_count,
             'Batch accepted/target counts differ')
@@ -44,6 +58,7 @@ def validate_batch_shape(batch, expected_count):
     require([c.get('seed') for c in candidates] == seeds, 'Candidate seed order differs')
     require(all(c.get('passed') is True and c.get('returncode') == 0 for c in candidates),
             'Batch includes a failed candidate')
+    return candidates
 
 
 def audit_transcript(report, arrays, initial_target):
@@ -227,12 +242,12 @@ def audit_candidate(report_path, dataset_path=None, *, expected_seed=None, expec
                             'Augmentation READY is a plan check, not an executed augmentation or hardware acceptance.']}
 
 
-def audit_batch(directory, expected_count):
+def audit_batch(directory, expected_count, *, allow_partial=False):
     directory = Path(directory)
     batch = read_json(directory / 'report.json')
-    validate_batch_shape(batch, expected_count)
+    candidates = validate_batch_shape(batch, expected_count, allow_partial=allow_partial)
     rows, families, placements = [], set(), set()
-    for candidate in batch['candidates']:
+    for candidate in candidates:
         report_path = directory / f"seed-{candidate['seed']}.json"
         require(Path(candidate['report_path']).resolve() == report_path.resolve(), 'Batch child path differs')
         child = read_json(report_path)
@@ -248,11 +263,13 @@ def audit_batch(directory, expected_count):
         placement = hashlib.sha256(arrays['state__cube_position_m'][0].tobytes()).hexdigest()
         require(placement not in placements, 'Initial placement repeated')
         families.add(row['source_family_id']);placements.add(placement);rows.append(row)
-    require(len(rows) == expected_count, 'Missing audited candidates')
-    policy = formal_evidence_fields(len(rows)) if expected_count >= MIN_FORMAL_EPISODES else {}
+    require(len(rows) == batch['accepted_episodes'], 'Missing audited candidates')
+    policy = admission_evidence_fields(len(rows), expected_count,
+        shortfall_reason=batch.get('error') or batch['status']) if expected_count >= MIN_FORMAL_EPISODES else {}
     return {'schema_version': 'independent-portable-capture-audit.v2', 'passed': True,
             'validation_scope': validation_scope(expected_count), **policy,
-            'count': len(rows), 'batch_sha256': sha(directory / 'report.json'), 'audit_code_sha256': sha(__file__),
+            'count': len(rows), 'accepted_episodes': len(rows), 'original_batch_status': batch['status'],
+            'batch_sha256': sha(directory / 'report.json'), 'audit_code_sha256': sha(__file__),
             'capture_code_sha256': batch['capture_code_sha256'], 'identity_sha256': batch['identity_sha256'],
             'episodes': rows, 'hardware_validated': [], 'scope': 'Protocol transcript, current saved-frame FK, independent raw MuJoCo replay, final success and publication chain; no renderer or hardware.',
             'limitations': result['limitations']}
@@ -263,11 +280,12 @@ def main():
     parser.add_argument('--batch', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--count', type=int, choices=(2, 10, 20), required=True)
+    parser.add_argument('--allow-partial', action='store_true', help='Audit all qualified successes from an incomplete formal batch without rewriting it')
     args = parser.parse_args()
     if args.report.exists():
         parser.error('Use a new output; historical evidence is immutable')
     try:
-        result = audit_batch(args.batch, args.count)
+        result = audit_batch(args.batch, args.count, allow_partial=args.allow_partial)
     except Exception as exc:
         result = {'passed': False, 'error': f'{type(exc).__name__}: {exc}'}
     atomic_json(args.report, result)

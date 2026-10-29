@@ -12,6 +12,8 @@ PUBLIC_FIELDS = frozenset({
     "control_mode", "description", "available", "reason", "validation_status",
     "sampling_preset", "source_episode_count", "source_kind", "release",
     "identity_sha256", "official_benchmark_score",
+    "validation_accepted_episodes", "validation_target_episodes",
+    "validation_quantity_shortfall", "validation_note",
 })
 
 
