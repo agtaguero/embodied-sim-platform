@@ -644,5 +644,5 @@ G2.16 验收与既有分支收口已核实：CoffeeServeMug 10/10, 27 candidates
 <!-- g217-final-progress:start -->
 G2.17实现`00cfe37`验证记录保持不变；CloseCabinet 5/10，166候选，2403.967秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget；CloseFridge 10/10，131候选，1507.392秒，v2=passed，原job=succeeded，stop=target_reached。共核验390个HDF5数组、2688条训练转换；官方any-step成功15，final-state成功14。
 
-已按实际清理报告删除30个中间数组文件，含CPU临时树共288773080字节文件内容；保留15条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.17验收记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-close.json)。
+已按实际清理报告删除30个中间数组文件，含CPU临时树共288773080字节文件内容；保留15条canonical轨迹和2份HDF5。部署`cde70bd`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.17验收记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-close.json)。
 <!-- g217-final-progress:end -->

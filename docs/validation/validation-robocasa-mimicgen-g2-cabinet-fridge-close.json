@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.17",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-29T13:08:58.147460+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-29T13:17:15.611854+00:00",
   "scope": [
     "CloseCabinet",
     "CloseFridge"
@@ -16,7 +16,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json",
-    "sha256": "81f606cb9da4b9fb9240ffbc0d5bd8e5fdbf9aa5ed054167256e9014cf44b939"
+    "sha256": "c327dc6398f3beb9d4bc82f246ea9fdf0d6a47c524597c6754377b51320ec9cc"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json",
   "tracked_plan_written": true,
@@ -562,7 +562,7 @@
     "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/cleanup-summary.json",
       "sha256": "8e714a9588f4f2e4f9e9f6103b43e4ea2c6d7e2aef5ca21e68642c58a390dbec"
@@ -574,15 +574,39 @@
     "hdf5_files_retained": 2,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/build-links-cleanup-result.json",
+      "sha256": "e8f9800d0ee05e19522a46cc9c95fcd776b3d7375be4bd62883bb6755736c6fb"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 289224373
   },
   "deployment": {
-    "status": "not_started"
+    "status": "passed",
+    "commit": "cde70bd5a63bd1636f4bc6e2bb2b5ca288b93ce2",
+    "catalog_total": 308,
+    "catalog_available": 164,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 227.94629836687818,
+    "latency_ms": {
+      "samples": 74,
+      "max": 192.67709087580442,
+      "min": 106.43495805561543
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "00cfe3777b7b2b979dec4f93919188035fb62b72",
+    "new_worker_native_execution_claimed": true,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/deploy-postcheck.json",
+      "sha256": "de3fd099586c6b2ce1b3f36c9c079d7d21032c200d717cf29b52efc2594f4496"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
   },
   "integration": {
     "status": "not_started"
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/activation.json",
     "sha256": "0ea9108466087d80230d96c122a2b78eaf39b005e2944ae1b797ee5071f1fcf6"
@@ -829,6 +853,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/formal-coordinator-terminal.json",
       "sha256": "4d9d2122d3f9cce78e6e2e87e7e5bb0f0aeb1929f07a1073bfa54bcfdc7d31e4"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/deploy-postcheck.json",
+      "sha256": "de3fd099586c6b2ce1b3f36c9c079d7d21032c200d717cf29b52efc2594f4496"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/ui-postcheck.json",
+      "sha256": "c84e233376ea211a4172a6ed6444931ce145f769939b58ba8e444e052210fa63"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/build-links-cleanup-result.json",
+      "sha256": "e8f9800d0ee05e19522a46cc9c95fcd776b3d7375be4bd62883bb6755736c6fb"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/build-links-cleanup-plan.json",
+      "sha256": "73cb888c29bead0edb7ac59131f7217202a4e29159f72f7060bfc708f983f901"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/frontend-dist-manifest.json",
+      "sha256": "1c3e754f73f067581996deee76a469f45d58b8bd19c8d76024f8f4d21cd3d443"
     }
   ],
   "formal_totals": {
@@ -858,6 +902,20 @@
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/ui-postcheck.json",
+      "sha256": "c84e233376ea211a4172a6ed6444931ce145f769939b58ba8e444e052210fa63"
+    },
+    "screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/ui-close-cabinet.png",
+      "sha256": "b00aebbf7af49478fc87e0412b4316020139cf52dcabf1a8df890c420d93a838"
+    },
+    "all_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0
   }
 }
