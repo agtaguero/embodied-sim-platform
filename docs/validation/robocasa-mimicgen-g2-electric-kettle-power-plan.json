@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.10",
   "title": "Official TurnOnElectricKettle",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
   "created_at": "2026-10-29T04:13:29.816687+00:00",
   "scope": [
     "TurnOnElectricKettle"
@@ -496,7 +496,7 @@
     }
   },
   "updated_at": "2026-10-29T04:57:30.407570+00:00",
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "baseline": {
     "old_providers": 39,
     "capture_backends": 3,
@@ -532,15 +532,15 @@
     "preflight_candidates": 1,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
+    "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": false
+    "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
   "execution": {
     "native_runs": 2,
     "native_generation_candidates": 14
