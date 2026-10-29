@@ -65,7 +65,7 @@ G2.7及后续已完成批次见下方队列；G2.14已完成，当前推进G2.15
 | G2.12 | DONE | TurnOnMicrowave/TurnOffMicrowave各10/10，完整收尾完成 | G2.13 |
 | G2.13 | DONE | TurnOnStove/TurnOffStove各10/10，完整收尾完成 | G2.14 |
 | G2.14 | DONE | OpenBlenderLid 10/10、CloseBlenderLid 1/10部分准入；主线、页面和清理完成 | G2.15 |
-| G2.15 | ACTIVE | TurnOnBlender官方边界已审核，新基线已捕获，实际源输入待核验 | 下一独立审核批次 |
+| G2.15 | ACTIVE | TurnOnBlender官方107条源与首10准备已通过，等待统一回归和正式验证 | 下一独立审核批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -617,10 +617,10 @@ G2.14实现`04e1b2a`验证记录保持不变；OpenBlenderLid 10/10，16候选�
 <!-- g214-final-progress:end -->
 
 
-### G2.15 — 官方 TurnOnBlender（输入审计待开始）
+### G2.15 — 官方 TurnOnBlender（输入与准备通过）
 
 从完成 G2.14 的 main `6592477` 创建 `codex/robocasa-mimicgen-g2-blender-power`。仅接入官方同名 TurnOnBlender，19份边界文件重新核对，实际捕获48个provider、3个capture、199个闭包文件及159项旧准入基线。20250822 human数据及真实机器人、夹爪、refs、对象与资产仍待审计，不复用开盖/关盖的空对象假设。单终结button阶段、盖到位后的接触释放沿与官方turned_on缓存判据保持；目标10、200候选/2400秒/4GiB、正成功部分准入规则保持。
 
 <!-- g215-final-progress:start -->
-已激活独立goal，尚未下载新源、执行原生准备或候选，未新增准入。详见[执行计划](validation/robocasa-mimicgen-g2-blender-power-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-blender-power.json)。
+官方源107条/11698帧全部审计，固定首10共1010帧已完成无损转换、官方准备与一次fresh-reset；累计94.127秒，10/10源有效，实际默认PandaGripper。保留空refs与非空对象，3914资源复用，新资源下载0。单button及官方缓存成功语义不改；10文件产品实现完成，实际输入绑定后统一回归待执行；原生生成候选/新准入仍为0。详见[执行计划](validation/robocasa-mimicgen-g2-blender-power-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-blender-power.json)。
 <!-- g215-final-progress:end -->

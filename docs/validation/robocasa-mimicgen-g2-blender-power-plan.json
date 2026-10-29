@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.15",
   "title": "Official TurnOnBlender",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
   "created_at": "2026-10-29T09:53:32.158589+00:00",
   "scope": [
     "TurnOnBlender"
@@ -76,7 +76,7 @@
       "task_id": "TurnOnBlender",
       "official_task_name": "TurnOnBlender",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/TurnOnBlender/20250822",
         "published_mg_path": "v1.0/pretrain/atomic/TurnOnBlender/20250822/mg/demo/2025-08-22-13-37-52",
@@ -84,11 +84,11 @@
         "archive_key": "pretrain/atomic/TurnOnBlender/20250822/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/76lkwmzhcekpffs3cq7hbybsvdd55btl",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/76lkwmzhcekpffs3cq7hbybsvdd55btl.tar",
-        "network_verified": false,
-        "payload_status": "not_downloaded_or_read",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "archive_path": null
+        "network_verified": true,
+        "payload_status": "audited_and_prepared",
+        "archive_sha256": "a8769749bd0732f053c9e8b3e151728faaef632681331812e3489461d0bf48f8",
+        "archive_size_bytes": 48691200,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-blender-power-20261029/TurnOnBlender-20250822-lerobot.tar"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_blender/TurnOnBlender.json",
@@ -172,39 +172,208 @@
         "object_configuration": "_get_obj_cfgs declares one obj in group fruit, object_scale=0.80, placement fixture=self.blender,size=(0.40,0.40),pos=(0,0). This is static source code, not observed payload shape/count.",
         "success": "Only self.blender.get_state()[\"turned_on\"]; no additional gripper-distance, object-placement or direct-contact success predicate.",
         "cached_state": "update_state derives lid_on_blender from lid main body distance to closed anchor <0.04m and absolute roll/pitch each <7 degrees. On right-gripper power-button release (previous contact true, current false), toggle turned_on only while lid_on_blender; lid absent forces off. Preserve _button_contact_prev_timestep, _turned_on, _lid_on_blender and original reset_to/forward/update_state call sequence.",
-        "actual_fixture_refs": null,
-        "actual_task_refs": null,
-        "actual_refs": null
+        "actual_fixture_refs": {},
+        "actual_task_refs": {
+          "present": false
+        },
+        "actual_refs": {
+          "present": false
+        }
       },
       "source_metadata": {
-        "status": "pending_real_payload_audit",
-        "source_episode_count": null,
-        "source_samples": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types_present": null,
+        "status": "passed",
+        "source_episode_count": 107,
+        "source_samples": 11698,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
         "gripper_types": null,
-        "post_reset_gripper": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "task_refs": null,
-        "refs": null,
-        "enable_fixtures": null,
-        "update_fxtr_cfg_dict": null,
-        "action_layout": null,
-        "state_layout": null,
-        "fps": null,
-        "collection_versions": null,
-        "frozen_input_pool": null,
-        "official_parser_valid_source_count": null,
-        "input_sha256": null,
-        "prepared_sha256": null
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "fixture_refs": {},
+        "object_cfgs": {
+          "observed_counts": {
+            "1": 107
+          },
+          "all_object_mjcf_paths_present": true,
+          "original_full_metadata_report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/TurnOnBlender/source-metadata-contract-observation.json",
+            "sha256": "0a2e00809f9278323621702c2743f2d6b0850244bef69fba58d8db49c1896f16"
+          }
+        },
+        "task_refs": {
+          "present": false
+        },
+        "refs": {
+          "present": false
+        },
+        "enable_fixtures": {
+          "present": false
+        },
+        "update_fxtr_cfg_dict": {
+          "present": false
+        },
+        "action_layout": "source float64 T×12, exact official reversible order",
+        "state_layout": {
+          "action": {
+            "dtype": "float64",
+            "shape": [
+              94,
+              12
+            ],
+            "all_finite": true
+          },
+          "observation.state": {
+            "dtype": "float64",
+            "shape": [
+              94,
+              16
+            ],
+            "all_finite": true
+          },
+          "simulator_states": {
+            "dtype": "float64",
+            "shape": [
+              94,
+              229
+            ],
+            "all_finite": true
+          }
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "frozen_input_pool": [
+          "episode_000000",
+          "episode_000001",
+          "episode_000002",
+          "episode_000003",
+          "episode_000004",
+          "episode_000005",
+          "episode_000006",
+          "episode_000007",
+          "episode_000008",
+          "episode_000009"
+        ],
+        "official_parser_valid_source_count": 10,
+        "input_sha256": "71b42a3b57632c7af4079f6f20ad287ef3f18857898bb035b566630ef19d6948",
+        "prepared_sha256": "ee568183a28707b41ca1ba8694dde3264c01c26a24a023e5aa3a7808dd360f0e"
       },
       "source_prepare": {
-        "status": "not_started"
+        "task_id": "TurnOnBlender",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/TurnOnBlender.json",
+          "sha256": "8391e151cc8d2cf79f1e20f6f605e22771476ce049a570781dbdddd58b78d57d"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/TurnOnBlender.json",
+          "sha256": "6c8ddda42610ada29cbe83c36e19b938eb6f222297a627421b723d58abc10909"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/TurnOnBlender/prepare-result.json",
+          "sha256": "914dea9ec2a33b1153e87101507a0e3d9b01afbba4df025d94b745dba0f7202b"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/TurnOnBlender/resolved-gripper.json",
+          "sha256": "06a1e664a0805b3c64e857ec397aac884a2c3840e2222f30fec9d0c579acaab6"
+        },
+        "original_prepare_failure": null,
+        "diagnostic_resets": 1,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "prepared_sha256": "ee568183a28707b41ca1ba8694dde3264c01c26a24a023e5aa3a7808dd360f0e",
+        "input_sha256": "71b42a3b57632c7af4079f6f20ad287ef3f18857898bb035b566630ef19d6948",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/TurnOnBlender/official-parser.json",
+          "sha256": "c66302c7bddddd8ce73b372f0e82f41b14bb4a23b9baa9b51e8fafebc73f95fb"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 85.08935948321596,
+        "total_preparation_seconds": 94.12718689907342,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "native_fixture_summary": {
+          "fixture_name": "blender_right_group_1",
+          "pose_type": "geom",
+          "pose_geoms": {
+            "button": {
+              "name": "blender_right_group_1_power_button_main",
+              "id": 1259,
+              "position": [
+                3.5683129761516788,
+                -1.2774808488885958,
+                1.0190292915892216
+              ]
+            }
+          },
+          "cached_state": {
+            "lid_on_blender": true,
+            "turned_on": false
+          },
+          "button_contact_prev_timestep": false,
+          "native_object_names": [
+            "obj"
+          ],
+          "model_joint_count": 99,
+          "official_success_after_reset": false,
+          "enabled_fixtures": [
+            "blender"
+          ],
+          "actual_update_fxtr_cfg_dict": null,
+          "auxiliary_lid_joint_types": [
+            0
+          ]
+        }
       },
       "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "admission_status": "not_evaluated",
+      "input_gaps": []
     }
   ],
   "template_source_note": "Historical v0.1 2024-04-25 HDF5 path/filter100_demos/num_trials3010 are template evidence, not this campaign input or budget. Future input must audit same-name 20250822 human data and freeze first10.",
@@ -473,7 +642,7 @@
       "sha256": "aab5da8f8067fb7abdabb477972d2448ab00e0bfae005b1ab6509af57c9802cb"
     }
   },
-  "next_action": "Audit actual official TurnOnBlender 20250822 human archive, all source metadata/arrays/MJCF/assets and fixed first10; decide exact bounded source conversion only from observed payload. No previous-task metadata assumptions or repeated validation.",
+  "next_action": "Freeze the final product tree and run one full platform regression plus frontend cases/build, then one diagnostic and bounded formal generation.",
   "independent_review": {
     "status": "approved",
     "review": {
@@ -489,7 +658,10 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/execution-identity-baseline.json",
       "sha256": "b63def9f8bf2884075353b87954cac41e5dc65694380b26d4b476bcbcdd87806"
     },
-    "temporary_links": null,
+    "temporary_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/temporary-validation-links.json",
+      "sha256": "b2db6d0d58686f6f9740b66c167411276c5ff5c67a86ef4cc57a408f71ac5deb"
+    },
     "prior_gates": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/deploy-prior-gates.json",
       "sha256": "3c60b01acef8021a8ed4bdfd27b4378fa4ac837b5b968323ec421f8ade9efeee"
@@ -497,5 +669,6 @@
   },
   "branch": "codex/robocasa-mimicgen-g2-blender-power",
   "base_commit": "6592477523d19b3912a100b54f32caf77620153a",
-  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029"
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029",
+  "updated_at": "2026-10-29T10:08:53.206170+00:00"
 }
