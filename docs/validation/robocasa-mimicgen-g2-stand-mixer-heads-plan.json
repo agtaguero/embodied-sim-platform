@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.8",
   "title": "Official OpenStandMixerHead / CloseStandMixerHead",
-  "status": "ACTIVE_NATIVE_VALIDATION_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T01:31:13.501624+00:00",
   "activated_at": "2026-10-29T02:22:02.122107+00:00",
   "scope": [
@@ -46,7 +46,7 @@
       "task_id": "OpenStandMixerHead",
       "official_task_name": "OpenStandMixerHead",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "human_source": {
         "task_id": "OpenStandMixerHead",
         "human_registry_path": "v1.0/pretrain/atomic/OpenStandMixerHead/20250820",
@@ -129,13 +129,14 @@
         "observation_layout": null,
         "source_episode_count": null,
         "post_reset_actual_gripper": null
-      }
+      },
+      "input_gaps": []
     },
     {
       "task_id": "CloseStandMixerHead",
       "official_task_name": "CloseStandMixerHead",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "human_source": {
         "task_id": "CloseStandMixerHead",
         "human_registry_path": "v1.0/pretrain/atomic/CloseStandMixerHead/20250820",
@@ -218,7 +219,8 @@
         "observation_layout": null,
         "source_episode_count": null,
         "post_reset_actual_gripper": null
-      }
+      },
+      "input_gaps": []
     }
   ],
   "common_official_stages": [
@@ -674,8 +676,8 @@
   "goal_activated": true,
   "base_commit": "77db09dbf00d582de8ede2d6f13284adfe530181",
   "branch": "codex/robocasa-mimicgen-g2-stand-mixer-heads",
-  "next_action": "Serial native diagnostic and formal validation under frozen per-task budgets.",
-  "current_progress": "Actual source/prepared/gripper bindings and the final implementation are complete; one full regression2866 and frontend63/build passed.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
   "observed_input_contract": {
     "observed_at": "2026-10-29T02:38:26.688929+00:00",
     "official_fixture_refs": {},
@@ -702,16 +704,40 @@
   },
   "execution": {
     "official_archives_downloaded": 2,
-    "native_runs": 0,
+    "native_runs": 4,
     "tests_run": 1,
     "source_installation_complete": true,
     "official_preparation_started": true,
     "official_preparation_completed": true,
     "actual_reset_observations": 2,
-    "native_generation_candidates": 0,
+    "native_generation_candidates": 123,
     "full_platform_passed": 2866,
     "frontend_cases_passed": 63,
     "implementation_commit": "bb9ed3fb51f592a53b66602cfd4f8197c2b385de",
     "worker_code_sha256": "69f42b4da6b86e37a51419c11e3773c4aadfe58d0b46ec7e158d0dacc5a8a1ef"
-  }
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "OpenStandMixerHead",
+      "CloseStandMixerHead"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 121,
+    "formal_successes": 20,
+    "formal_targets_by_task": {
+      "OpenStandMixerHead": 10,
+      "CloseStandMixerHead": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ]
 }

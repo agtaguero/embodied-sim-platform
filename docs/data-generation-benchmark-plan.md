@@ -548,4 +548,8 @@ G2.8真实数据审计发现：两项共219集官方`fixture_refs={}`、`object_
 采用仅绑定这两项新provider的独立输入转换器，保留原始元数据，不补造fixture引用，
 不修改官方算法/成功判据或旧任务执行闭包。完整官方归档已保留；独立转换器保真支持空元数据，实际官方prepare/reset已通过。
 
-G2.8实现`bb9ed3f`已通过一次2866项完整回归、63项前端检查及构建。两项各10条有效源、实际默认PandaGripper已绑定；下一步串行原生预检与正式验收，尚无新增准入。
+<!-- g28-final-progress:start -->
+G2.8实现`bb9ed3f`验证记录保持不变；OpenStandMixerHead 10/10，99候选，794.842秒，v2=passed，原job=succeeded，stop=target_reached；CloseStandMixerHead 10/10，22候选，181.981秒，v2=passed，原job=succeeded，stop=target_reached。共核验500个HDF5数组、2302条训练转换；官方any-step成功20，final-state成功20。
+
+已按实际清理报告删除43个中间数组文件，含CPU临时树共307327462字节文件内容；保留20条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。G2.9电水壶盖计划保持inactive。详见[G2.8验收记录](validation/validation-robocasa-mimicgen-g2-stand-mixer-heads.json)。
+<!-- g28-final-progress:end -->
