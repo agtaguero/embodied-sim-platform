@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.13",
   "title": "Official RoboCasa MimicGen stove power pair",
-  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
+  "status": "NATIVE_FORMAL_RUNNING",
   "created_at": "2026-10-29T06:34:46.445541+00:00",
   "scope": [
     "TurnOnStove",
@@ -1550,15 +1550,15 @@
       "sha256": "d036caab75dfabfbc9dc149e4ba3530b74a45cc7aeece53b0c56e6a0d7565fc2"
     }
   },
-  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
+  "next_action": "Observe existing formal coordinator session69591; then audit all actual successes into independent admission-v2, preserve original reports and finish cleanup/main/deploy/UI/branch closeout.",
   "independent_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/next-goal-root-static-review.json",
     "sha256": "2e5f4c5178589bba34679080e66245d33de4d8e151dd6fb9c08f2333bc3810bc",
     "status": "passed_static_no_payload"
   },
   "execution_identity": {
-    "expected_commit": null,
-    "worker_code_sha256": null,
+    "expected_commit": "238ee236a49e961ef75ca8b1fc25d9d1f755fbb0",
+    "worker_code_sha256": "5b19a457f4644958f8c644b7ebd6a1c86ba1edcd6a0809045f0e01594a5c4c6d",
     "baseline": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/execution-identity-baseline.json",
       "sha256": "f3497a326111dba9668a6005bc58f2ed380f4e86a55d2ffef9e3e31f81fd780f"
@@ -1568,9 +1568,10 @@
       "sha256": "e2ac9e3427beba86cd0e5c2e8b46c104d30c8ce9674e8f98a1918ee1303edbfc"
     }
   },
-  "updated_at": "2026-10-29T07:18:41.756406+00:00",
+  "updated_at": "2026-10-29T07:29:13.778443+00:00",
   "activation_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/activation.json",
     "sha256": "aaf92844fa3b128ed2ebac65fbb1eedfa532868ae104c67ac1c6d5e136dfa45b"
-  }
+  },
+  "current_progress": "Both source prepares passed;3326 backend and82 frontend cases/build passed;diagnostics1/1 and0/1 valid native path. Formal coordinator session69591 active, no admission yet."
 }
