@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.11",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
-  "updated_at": "2026-10-29T06:13:52.963299+00:00",
+  "status": "COMPLETED",
+  "updated_at": "2026-10-29T06:15:13.220815+00:00",
   "scope": [
     "TurnOnSinkFaucet",
     "TurnOffSinkFaucet"
@@ -960,7 +960,7 @@
     },
     "total_content_bytes_removed_including_duplicate_build": 374450201
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "G2.11 complete; activate reviewed G2.12 microwave-power goal separately.",
   "baseline": {
     "old_providers": 40,
     "capture_backends": 3,
@@ -1157,9 +1157,9 @@
   },
   "next_goal_activated": false,
   "closeout": {
-    "status": "pending",
-    "completed_branch_deleted": false,
-    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "status": "completed",
+    "completed_branch_deleted": true,
+    "required_action": null
   },
   "deployment": {
     "status": "passed",
@@ -1196,5 +1196,24 @@
     "all_fixed_official10_and_freeze_enabled": true,
     "live_jobs_submitted": 0,
     "live_plans_created": 0
+  },
+  "git": {
+    "status": "completed",
+    "at": "2026-10-29T06:15:13.220815+00:00",
+    "merged_main_commit": "d22ef076c2edacccccc22cbb12a22dbb53d770f9",
+    "completed_branch": "codex/robocasa-mimicgen-g2-sink-faucets",
+    "completed_branch_deleted": true,
+    "branch_tip_is_main_ancestor": true,
+    "main_linear": true,
+    "main_and_task_worktrees_clean_before_closeout_record": true,
+    "agents_stopped_writing": true,
+    "pushed": false,
+    "pull_request_created": false,
+    "other_worktrees_modified": false,
+    "shared_main_documentation_exception": "Small nonoverlapping closure record after verified branch deletion; root sole writer, explicit-file commit only; product tree unchanged.",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/git-closeout.json",
+      "sha256": "2c7b73df6a4b32865fe60c368b112e0e4d071fcca91882b2b3ca87557a5a7ac2"
+    }
   }
 }

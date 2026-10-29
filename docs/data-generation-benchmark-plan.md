@@ -574,5 +574,5 @@ G2.10实现`26bdb10`验证记录保持不变；TurnOnElectricKettle 10/10，13�
 <!-- g211-final-progress:start -->
 G2.11实现`cd50f64`验证记录保持不变；TurnOnSinkFaucet 10/10，51候选，675.424秒，v2=passed，原job=succeeded，stop=target_reached；TurnOffSinkFaucet 10/10，24候选，267.704秒，v2=passed，原job=succeeded，stop=target_reached。共核验520个HDF5数组、3888条训练转换；官方any-step成功20，final-state成功19。
 
-已按实际清理报告删除40个中间数组文件，含CPU临时树共373999109字节文件内容；保留20条canonical轨迹和2份HDF5。部署`29c839c`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.11验收记录](validation/validation-robocasa-mimicgen-g2-sink-faucets.json)。
+已按实际清理报告删除40个中间数组文件，含CPU临时树共373999109字节文件内容；保留20条canonical轨迹和2份HDF5。部署`29c839c`、页面与临时链接/重复构建清理已验证；最终文档已线性合入main，完成分支已安全删除。本轮含重复构建共清理374450201字节文件内容。下一组已静态审核为G2.12微波炉开关按钮，尚未激活。详见[G2.11验收记录](validation/validation-robocasa-mimicgen-g2-sink-faucets.json)。
 <!-- g211-final-progress:end -->
