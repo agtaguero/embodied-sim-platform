@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.14",
   "title": "Official OpenBlenderLid / CloseBlenderLid",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
   "created_at": "2026-10-29T07:21:55.804268+00:00",
   "scope": [
     "OpenBlenderLid",
@@ -1247,7 +1247,7 @@
       "sha256": "515c3d3271f3c7f3db3d707ea4f6c2e726f59a3b13bdd3adeb3e051a375c819f"
     }
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "independent_review": {
     "status": "passed_static_no_payload",
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/next-goal-root-static-review.json",
@@ -1290,15 +1290,15 @@
     "preflight_candidates": 2,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
+    "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": false
+    "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
   "execution": {
     "native_runs": 4,
     "native_generation_candidates": 173,

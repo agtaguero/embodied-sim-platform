@@ -612,5 +612,5 @@ G2.13实现`238ee23`验证记录保持不变；TurnOnStove 10/10，32候选，34
 <!-- g214-final-progress:start -->
 G2.14实现`04e1b2a`验证记录保持不变；OpenBlenderLid 10/10，16候选，209.032秒，v2=passed，原job=succeeded，stop=target_reached；CloseBlenderLid 1/10，155候选，2401.417秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget。共核验275个HDF5数组、2370条训练转换；官方any-step成功11，final-state成功9。
 
-已按实际清理报告删除25个中间数组文件，含CPU临时树共312939674字节文件内容；保留11条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.14验收记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
+已按实际清理报告删除25个中间数组文件，含CPU临时树共312939674字节文件内容；保留11条canonical轨迹和2份HDF5。部署`1fc8fad`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.14验收记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
 <!-- g214-final-progress:end -->
