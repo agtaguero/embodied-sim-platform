@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.9",
   "title": "Official OpenElectricKettleLid / CloseElectricKettleLid",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
   "created_at": "2026-10-29T03:03:47.490992+00:00",
   "scope": [
     "OpenElectricKettleLid",
@@ -584,8 +584,8 @@
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029",
   "actual_base_commit": "58a3d066acae81f3e4cc213e84dc8acd8ec80a39",
   "progress_record": "docs/validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json",
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
-  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.10 inactive.",
+  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
   "implementation_commit": "cadc3cca33a2b3a87d9c38a314851bd2b25116c5",
   "execution_progress": {
     "formal_target_reached_tasks": [
@@ -603,13 +603,13 @@
     "preflight_candidates": 2,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
+    "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": false
+    "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.10 inactive."
   ],
   "execution": {
     "native_runs": 4,

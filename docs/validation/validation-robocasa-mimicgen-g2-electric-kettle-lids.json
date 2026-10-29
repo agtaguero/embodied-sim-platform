@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.9",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-29T04:22:51.777355+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-29T04:42:37.067881+00:00",
   "scope": [
     "OpenElectricKettleLid",
     "CloseElectricKettleLid"
@@ -717,7 +717,7 @@
   "execution": {
     "native_runs": 4,
     "native_generation_candidates": 41,
-    "new_capability_gates": 0,
+    "new_capability_gates": 2,
     "official_prepare_runs": 2,
     "default_gripper_observation_resets": 2,
     "native_preflight_candidates": 2,
@@ -758,7 +758,7 @@
     }
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/cleanup-summary.json",
       "sha256": "73f0aac72198cf9d1565b08f3df09cb09342b7580fa18f9efc363306739fda80"
@@ -770,9 +770,24 @@
     "hdf5_files_retained": 2,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/build-links-cleanup-result.json",
+      "sha256": "7d6fc75956d8a95c9f6e66a2f3833df999ad7147cb7e94fe36eda49e28be6835"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 280800590,
+    "display_cpu": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-cpu-cleanup-result.json",
+      "sha256": "38350c95fc1a616699c93a305c161d06d4fd61b2273f15271f77bde23b303dd0"
+    },
+    "display_cpu_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-cpu-cleanup-postcheck.json",
+      "sha256": "caa9806e33b5927949b4236446ea9d245756a78395bf4db557a6c7a87780f5ce"
+    },
+    "display_cpu_content_bytes_removed": 92980715,
+    "total_content_bytes_removed_all_phases": 373781305
   },
-  "next_action": "FF-only main integration and one live advisory scan/UI review, then precise remaining cleanup and goal closeout.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.10 inactive.",
   "baseline": {
     "old_providers": 37,
     "old_capture_backends": 3,
@@ -1000,6 +1015,22 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-performance-validation.json",
       "sha256": "0af5b92897a133b0cf83622e0d5d0583570dab03c7026e379424bb68a79e7741"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/deploy-postcheck.json",
+      "sha256": "b0a87b516b856b6f26187a00728d4d9575bdc8f315c97395cf6dcfd664cc0cb9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/ui-postcheck.json",
+      "sha256": "b6e60c04c6080e093d3d077fa111d1b97eacc5cd273ceef9b378898a93b42eb0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/build-links-cleanup-result.json",
+      "sha256": "7d6fc75956d8a95c9f6e66a2f3833df999ad7147cb7e94fe36eda49e28be6835"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/build-links-cleanup-plan.json",
+      "sha256": "4ab207cd64f99eff225bdfaa41969d861a490c1333cf172ede3fd60681263096"
     }
   ],
   "formal_totals": {
@@ -1025,7 +1056,7 @@
     }
   ],
   "display_performance_followup": {
-    "status": "full_regression_passed_deployment_pending",
+    "status": "deployed_verified",
     "observed_shared_asset_files": 124376,
     "observed_shared_asset_bytes_per_hash": 24613429560,
     "catalog_recipe_repetitions": 20,
@@ -1074,13 +1105,64 @@
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-targeted-interruption.json",
         "sha256": "244699d577af4a7f94129deccd887d01e690d9fd5373c7dcf193d33c4092b013"
       }
-    }
+    },
+    "background_check_seconds": 218.9693430629559,
+    "api_latency_ms": {
+      "samples": 72,
+      "max": 101.57748404890299,
+      "min": 70.8935558795929
+    },
+    "previous_batch_background_seconds": 871.313,
+    "comparison_scope": "Prior batch18 MimicGen tasks versus current20; observed scan timings, not a controlled same-workload benchmark or browser paint metric.",
+    "strict_full_catalog_optimization": false
   },
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-electric-kettle-power-plan.json",
   "next_goal_activated": false,
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.10 inactive."
+  },
+  "deployment": {
+    "status": "passed",
+    "commit": "0c586db76c4ebb232c9864daf3f0b42edf62c158",
+    "catalog_total": 293,
+    "catalog_available": 149,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 218.9693430629559,
+    "latency_ms": {
+      "samples": 72,
+      "max": 101.57748404890299,
+      "min": 70.8935558795929
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "cadc3cca33a2b3a87d9c38a314851bd2b25116c5",
+    "new_worker_native_execution_claimed": true,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/deploy-postcheck.json",
+      "sha256": "b0a87b516b856b6f26187a00728d4d9575bdc8f315c97395cf6dcfd664cc0cb9"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing.",
+    "display_verified_commit": "475fa2384591f5294beede00c9ea384280555d62",
+    "display_performance_validation": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-performance-validation.json",
+      "sha256": "0af5b92897a133b0cf83622e0d5d0583570dab03c7026e379424bb68a79e7741"
+    },
+    "catalog_performance_note": "Advisory per-scan shared assets now receive first/last full byte checks; selected and strict native paths unchanged. Background scan218.969s, HTTP70.894–101.577ms; successful snapshot serves later UI reads."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/ui-postcheck.json",
+      "sha256": "b6e60c04c6080e093d3d077fa111d1b97eacc5cd273ceef9b378898a93b42eb0"
+    },
+    "screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/ui-final.jpg",
+      "sha256": "69891f7b4981aaac4d978427d6c90a7c5715a1ff9f1b04822a15d1c08653e820"
+    },
+    "both_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0
   }
 }
