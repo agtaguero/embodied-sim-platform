@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.12",
   "title": "Official TurnOnMicrowave / TurnOffMicrowave",
-  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T05:34:57.660135+00:00",
   "scope": [
     "TurnOnMicrowave",
@@ -498,7 +498,8 @@
       "input_readiness": {
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/input-readiness-summary.json",
         "sha256": "64a5dbe52a58cbb7dc3d45f6eef062ff1309be00aa5a8f7532fcff723681faa9"
-      }
+      },
+      "input_gaps": []
     },
     {
       "task_id": "TurnOffMicrowave",
@@ -948,7 +949,8 @@
       "input_readiness": {
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/input-readiness-summary.json",
         "sha256": "64a5dbe52a58cbb7dc3d45f6eef062ff1309be00aa5a8f7532fcff723681faa9"
-      }
+      },
+      "input_gaps": []
     }
   ],
   "template_source_note": "Historical template HDF5 paths/filter_key=100_demos are provenance only. Own official pretrain archive, full retained source and first10 identity remain pending; do not copy door-task or Sink source data.",
@@ -1303,11 +1305,40 @@
       "sha256": "f01fcfd1ddc83b41897a1a4f18b426d837018641cfcd30b5badb0764056af6f5"
     }
   },
-  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "independent_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/next-goal-root-static-review.json",
     "sha256": "9f9a776aece641b2c1e6094972fb1912be35344794545e61cdc7472964b1c84c",
     "status": "passed_static_no_payload"
   },
-  "updated_at": "2026-10-29T06:30:45.602645+00:00"
+  "updated_at": "2026-10-29T06:34:47.978529+00:00",
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "TurnOnMicrowave",
+      "TurnOffMicrowave"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 35,
+    "formal_successes": 20,
+    "formal_targets_by_task": {
+      "TurnOnMicrowave": 10,
+      "TurnOffMicrowave": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "execution": {
+    "native_runs": 4,
+    "native_generation_candidates": 37
+  }
 }
