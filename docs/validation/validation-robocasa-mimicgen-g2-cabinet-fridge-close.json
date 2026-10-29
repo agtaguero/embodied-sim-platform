@@ -1,0 +1,142 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.17",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "updated_at": "2026-10-29T11:30:00.064060+00:00",
+  "scope": [
+    "CloseCabinet",
+    "CloseFridge"
+  ],
+  "branch": "codex/robocasa-mimicgen-g2-cabinet-fridge-close",
+  "base_commit": "e9d3bda52432dd9dd402bde2ec21f056e9743b52",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029",
+  "previous_goal": "G2.16",
+  "previous_goal_completed": true,
+  "goal_created": true,
+  "activation_authorized": true,
+  "plan": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json",
+    "sha256": "265aeab1d38df487aedfc42f5f188c3aab02086c77a326c50b02ae1313de87c9"
+  },
+  "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json",
+  "tracked_plan_written": true,
+  "static_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/next-goal-static-review.json",
+    "sha256": "d737f8dd90efaa7978374c4bb2f5cba81a056189e0ea5c7846082817021fcd97"
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "implementation": null,
+  "baseline": {
+    "status": "captured",
+    "providers": 52,
+    "capture": 3,
+    "closure_files": 213,
+    "gates": 163,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/execution-identity-baseline.json",
+      "sha256": "223bf534783b7d1abea8dbd49a702422553ee1fe98d15ca07f5e3b9b3f6950fa"
+    },
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/deploy-prior-gates.json",
+      "sha256": "624b2291ce1a64e0959cb3eb123023e2ecc6f0aaf5a83717fe595426f4a4fd32"
+    }
+  },
+  "temporary_validation_links": null,
+  "tasks": {
+    "CloseCabinet": {
+      "official_static_boundary": "independently_reviewed_and_hash_reverified",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    },
+    "CloseFridge": {
+      "official_static_boundary": "independently_reviewed_and_hash_reverified",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    }
+  },
+  "tests": {
+    "status": "not_started"
+  },
+  "execution": {
+    "native_runs": 0,
+    "native_generation_candidates": 0,
+    "new_capability_gates": 0,
+    "old_extra_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "cleanup": {
+    "status": "not_started"
+  },
+  "deployment": {
+    "status": "not_started"
+  },
+  "integration": {
+    "status": "not_started"
+  },
+  "next_action": "Audit actual official CloseCabinet/CloseFridge payloads, then implement reviewed isolated dynamic-stage provider/lineage/binding while preserving all52 prior provider identities.",
+  "activation": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/activation.json",
+    "sha256": "0ea9108466087d80230d96c122a2b78eaf39b005e2944ae1b797ee5071f1fcf6"
+  },
+  "independent_review": {
+    "status": "approved_static_scope_and_isolated_design",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/next-goal-root-review.json",
+      "sha256": "db37cd3da9cd417f1112804047e74d9b329237852de87d699270d37c878665df"
+    },
+    "static_files_reverified": 26,
+    "implementation_and_native_validation_pending": true
+  },
+  "goal_tool_record": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/goal-tool-creation.json",
+    "sha256": "7816947ae7dfb41fdf25294cd732d3e7fc1de77c80bb3baad348ece85ee457df"
+  },
+  "previous_goal_final_closeout": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/final-documentation-integration.json",
+    "sha256": "41160e17b21016c2d5c6a682e16740fa7e0255add01328def998e97b1d533b8a"
+  },
+  "previous_goal_tool_completion": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/goal-tool-completion.json",
+    "sha256": "37298b81e887ff6becd30d6901217631322762cbc082465f962e960189a3c75c"
+  }
+}

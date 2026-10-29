@@ -67,6 +67,7 @@ G2.7及后续已完成批次见下方队列；G2.14已完成，当前推进G2.15
 | G2.14 | DONE | OpenBlenderLid 10/10、CloseBlenderLid 1/10部分准入；主线、页面和清理完成 | G2.15 |
 | G2.15 | DONE | TurnOnBlender 10/10，完整验收、主线、部署、页面和清理完成 | G2.16 |
 | G2.16 | DONE | CoffeeServeMug/CoffeeSetupMug/StartCoffeeMachine均10/10；主线、部署、页面和清理完成 | G2.17 |
+| G2.17 | ACTIVE | CloseCabinet/CloseFridge官方边界与隔离动态阶段设计已审核；实际输入、实现及验收待完成 | 下一独立审核批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -632,5 +633,14 @@ G2.15 验收与既有分支收口已核实：TurnOnBlender 10/10, 40 candidates,
 从完成 G2.15 的 main `98ff28e` 创建 `codex/robocasa-mimicgen-g2-coffee`。按原队列顺序接入三项同名官方 coffee 任务；重新核对 21 份源码证据与 4 个官方仓库，现场捕获 49 个 provider、3 个 capture、203 个闭包文件和 160 条旧准入。真实 payload、机器人、夹爪、refs、对象与资产均待审计。Serve/Setup 保留 obj/contact 到 coffee_machine receptacle site 的两阶段，Start 保留官方随机 button pose 与缓存成功判据。每项目标 10、累计 200 候选 / 2400 秒 / 4 GiB，正成功部分准入；不转移旧任务剩余额度。
 
 <!-- g216-final-progress:start -->
-G2.16 验收与既有分支收口已核实：CoffeeServeMug 10/10, 27 candidates, v2=passed, original job=succeeded; CoffeeSetupMug 10/10, 25 candidates, v2=passed, original job=succeeded; StartCoffeeMachine 10/10, 63 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 30 条 canonical 和 3 份 HDF5；精确清理共 574968842 字节文件内容。已合入 main 23ffbd1ecb240be693a0a12413c288bf93d87422，原任务分支已安全删除，W 已 detached。本记录生成时，其最终文档提交尚未创建，由 root 随后提交、ff-only 合入并更新 goal；后续目标未激活。详见 [G2.16 验收记录](validation/validation-robocasa-mimicgen-g2-coffee.json)。
+G2.16 验收与既有分支收口已核实：CoffeeServeMug 10/10, 27 candidates, v2=passed, original job=succeeded; CoffeeSetupMug 10/10, 25 candidates, v2=passed, original job=succeeded; StartCoffeeMachine 10/10, 63 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 30 条 canonical 和 3 份 HDF5；精确清理共 574968842 字节文件内容。已合入 main 23ffbd1ecb240be693a0a12413c288bf93d87422，原任务分支已安全删除，W 已 detached。最终完成文档已随后提交并ff-only合入main `e9d3bda`，G2.16 goal已完成（约56分37秒）；后续G2.17已独立激活。详见 [G2.16 验收记录](validation/validation-robocasa-mimicgen-g2-coffee.json)。
 <!-- g216-final-progress:end -->
+
+
+### G2.17 — 官方 CloseCabinet / CloseFridge（输入待审计）
+
+从完成 G2.16 的 main `e9d3bda` 创建 `codex/robocasa-mimicgen-g2-cabinet-fridge-close`。按原队列顺序接入两项同名官方柜门/冰箱门关闭任务；重新核对 26 份源码证据与 4 个官方仓库，现场捕获 52 个 provider、3 个 capture、213 个闭包文件和 163 条旧准入。真实 payload、机器人、夹爪、refs、对象与资产均待审计。保留官方四阶段、单门动态 skip、null stage 与 door-order postprocess；隔离的新 provider/lineage/binding 设计已审定，实现与验证仍待完成，旧身份不得失效。每项目标 10、累计 200 候选 / 2400 秒 / 4 GiB，正成功部分准入；不转移旧任务剩余额度。
+
+<!-- g217-final-progress:start -->
+G2.17 goal已创建，仅完成静态激活与新基线；下载、准备、原生、测试和新准入均未执行。详见[执行计划](validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-close.json)。
+<!-- g217-final-progress:end -->
