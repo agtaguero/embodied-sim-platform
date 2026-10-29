@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.11",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-29T06:07:09.535476+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-29T06:13:52.963299+00:00",
   "scope": [
     "TurnOnSinkFaucet",
     "TurnOffSinkFaucet"
@@ -941,7 +941,7 @@
     }
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/cleanup-summary.json",
       "sha256": "60cbe65819052017a132244d9b404f7e9ea17f7e90874eb654e9fbc81095d11f"
@@ -953,9 +953,14 @@
     "hdf5_files_retained": 2,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/build-links-cleanup-result.json",
+      "sha256": "dd42992c13221670086fc6615084d6d609657fab94efabcb3cb25c7cb3d08f32"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 374450201
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "baseline": {
     "old_providers": 40,
     "capture_backends": 3,
@@ -1113,6 +1118,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/cpu-cleanup-postcheck.json",
       "sha256": "7dacf6747f3d6cdc8fa90979f1a9bf20496cb8ee70fbd56ffa7b2179184ae695"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/deploy-postcheck.json",
+      "sha256": "0e581e1cfb31fa7f4b7053acf11c9aa3f96cf664f795bf91d318fb640fba82cb"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/ui-postcheck.json",
+      "sha256": "61eafc51f08ef03eeb91c44cdc8b4882c82e1142bb7bd7ca30f1c7a795a1e36b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/build-links-cleanup-result.json",
+      "sha256": "dd42992c13221670086fc6615084d6d609657fab94efabcb3cb25c7cb3d08f32"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/build-links-cleanup-plan.json",
+      "sha256": "9684552689e0e1869123d3e1ef96b8523050b330089fa52cbd20c9f31fbe9ecd"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/frontend-dist-manifest.json",
+      "sha256": "4b955224157c9c12694141b380bb081634a31ca6be3785c878c6659f85d5c40b"
     }
   ],
   "formal_totals": {
@@ -1134,6 +1159,42 @@
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+  },
+  "deployment": {
+    "status": "passed",
+    "commit": "29c839c2e9d8fd314f15b682d74cb6f9d7ab8901",
+    "catalog_total": 296,
+    "catalog_available": 152,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 228.9388667580206,
+    "latency_ms": {
+      "samples": 75,
+      "max": 134.270709939301,
+      "min": 80.31917898915708
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "cd50f64ffb4877fabb9ee669d8a9dcbd9ce991b5",
+    "new_worker_native_execution_claimed": true,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/deploy-postcheck.json",
+      "sha256": "0e581e1cfb31fa7f4b7053acf11c9aa3f96cf664f795bf91d318fb640fba82cb"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/ui-postcheck.json",
+      "sha256": "61eafc51f08ef03eeb91c44cdc8b4882c82e1142bb7bd7ca30f1c7a795a1e36b"
+    },
+    "screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/ui-final.jpg",
+      "sha256": "4777d99bc0dbb76ea6e0800672d402da34405703a4ac2485e02960c21abd3846"
+    },
+    "all_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0
   }
 }
