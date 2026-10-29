@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.11",
   "title": "Official TurnOnSinkFaucet / TurnOffSinkFaucet",
-  "status": "INACTIVE_PENDING_G2_10_CLOSEOUT",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
   "created_at": "2026-10-29T05:00:34.451642+00:00",
   "scope": [
     "TurnOnSinkFaucet",
@@ -12,10 +12,13 @@
     "required_previous_goal": "G2.10",
     "condition": "G2.10 input/native/formal/admission evidence, final regression/build, local linear main integration, deployment/API/UI review, artifact and temporary-link/dist cleanup, and safe completed-branch cleanup must all finish before activation.",
     "automatic_activation": false,
-    "previous_goal_completed": false,
+    "previous_goal_completed": true,
     "previous_goal_record": "docs/validation/validation-robocasa-mimicgen-g2-electric-kettle-power.json",
-    "goal_created": false,
-    "activated_after_verified_closeout": false
+    "goal_created": true,
+    "activated_after_verified_closeout": true,
+    "activated_at": "2026-10-29T05:15:04.150006+00:00",
+    "base_commit": "239c0387c8199f515195a80f4342a3bf763e5b1c",
+    "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029"
   },
   "selection_reason": "Small fixed two-task family already listed in the G2.0 matrix. Exact same-name registry, template, config, interface and environment definitions agree. Both use one fixed handle geom and the same two-stage contact/terminal sequence. No per-episode target knob selection or power-cache state is added by these two task classes. Source conversion readiness is explicitly pending.",
   "frozen_official_sources": {
@@ -616,9 +619,10 @@
       "sha256": "4f449a9ac3a5cb2cf464b95b4935e7b3eeaca259ba508843f44050094b1e8e78"
     }
   },
-  "next_action": "Remain inactive until G2.10 complete closeout; on activation independently audit both exact official payloads and decide fixture_refs conversion compatibility before prepare or native execution.",
+  "next_action": "Independently audit each actual official payload and fixture_refs/object_cfgs contract before choosing converter or changing product files.",
   "independent_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/next-goal-plan-independent-review.json",
     "sha256": "011a16475657f0dec902642376ee25235de86523243700e7c8139efc3b37ea65"
-  }
+  },
+  "updated_at": "2026-10-29T05:15:04.150006+00:00"
 }

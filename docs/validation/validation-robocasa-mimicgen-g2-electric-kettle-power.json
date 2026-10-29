@@ -433,7 +433,7 @@
     },
     "total_content_bytes_removed_including_duplicate_build": 199200624
   },
-  "next_action": "G2.10 complete; activate reviewed G2.11 sink-faucet goal separately.",
+  "next_action": "G2.11 official sink-faucet goal activated after verified G2.10 closeout.",
   "baseline": {
     "old_providers": 39,
     "capture_backends": 3,
@@ -598,7 +598,7 @@
     "diagnostic_candidates_additional": 1,
     "additional_candidates_after_user_revision": 0
   },
-  "next_goal_activated": false,
+  "next_goal_activated": true,
   "closeout": {
     "status": "completed",
     "completed_branch_deleted": true,
