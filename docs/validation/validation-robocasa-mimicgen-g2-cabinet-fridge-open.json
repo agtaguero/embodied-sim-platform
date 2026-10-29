@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.18",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
-  "updated_at": "2026-10-29T15:34:22.276778+00:00",
+  "status": "COMPLETED",
+  "updated_at": "2026-10-29T15:41:40.508406+00:00",
   "scope": [
     "OpenCabinet",
     "OpenFridge"
@@ -16,7 +16,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-cabinet-fridge-open-plan.json",
-    "sha256": "2bf3b9c264dcc90ed58917d38fa79c017d1f3682bd08078b3f3b32f0768c4006"
+    "sha256": "0b90619dad3a638249ee35c5b216398d64fa010323fee6f3aa23c06f48612a4d"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-cabinet-fridge-open-plan.json",
   "tracked_plan_written": true,
@@ -93,7 +93,18 @@
       "sha256": "bb00cc4d7ea47927f330a98c3c792dab7b681a0e6021ed8ca568a3b8553437d0"
     }
   },
-  "temporary_validation_links": null,
+  "temporary_validation_links": {
+    "status": "retired_after_verified_deployment",
+    "ledger": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/temporary-validation-links.json",
+      "sha256": "1c35a9ccb98e07db36a208c8b41f2f638ca5cd372a8bd861cbe5051f54d164b4"
+    },
+    "cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/build-links-cleanup-result.json",
+      "sha256": "e52b5de9b03e933f076d61567a964766c93202ef039a5a7e8febf21a60ea2f1a"
+    },
+    "targets_retained": true
+  },
   "tasks": {
     "OpenCabinet": {
       "official_static_boundary": "independently_reviewed_and_hash_reverified",
@@ -631,9 +642,19 @@
     "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
   },
   "integration": {
-    "status": "not_started"
+    "status": "passed",
+    "main_commit": "3fb6fb987f3a902a2f3a074c1aeaeb095eb19901",
+    "branch_cleanup": "completed",
+    "linear_ff_only": true,
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "scope": "At helper apply, before creating the final completion-record commit",
+      "tool_goal_status_updated": false
+    }
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "Root commits and ff-only integrates this final documentation reconciliation, verifies main, then updates the tool goal. No next goal is activated.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/activation.json",
     "sha256": "877dbcea5593ac6f54d2d3e59e0012426da9f321c46bb05310c9b2eaf3fd6ce0"
@@ -859,9 +880,19 @@
   },
   "next_goal_activated": false,
   "closeout": {
-    "status": "pending",
-    "completed_branch_deleted": false,
-    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "status": "completed_before_final_record_commit",
+    "completed_branch_deleted": true,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/goal-completion-audit.json",
+      "sha256": "f86532e70ac76dea84ffcbca9abcf790998260848e2ae04d856e74ba47adb44a"
+    },
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "scope": "At helper apply, before creating the final completion-record commit",
+      "tool_goal_status_updated": false
+    }
   },
   "ui": {
     "status": "passed",
@@ -876,5 +907,48 @@
     "all_fixed_official10_and_freeze_enabled": true,
     "live_jobs_submitted": 0,
     "live_plans_created": 0
+  },
+  "completed_at": "2026-10-29T15:35:19.116525+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/goal-completion-audit.json",
+    "sha256": "f86532e70ac76dea84ffcbca9abcf790998260848e2ae04d856e74ba47adb44a"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "scope": "At helper apply, before creating the final completion-record commit",
+    "tool_goal_status_updated": false
+  },
+  "git": {
+    "status": "passed",
+    "at": "2026-10-29T15:35:19.116525+00:00",
+    "main_commit": "3fb6fb987f3a902a2f3a074c1aeaeb095eb19901",
+    "merged_branch_tip": "3fb6fb987f3a902a2f3a074c1aeaeb095eb19901",
+    "branch_base_commit": "73b579e0dd69f563042035a6e8beedb8172fc083",
+    "product_commit": "a7ea1e9d9a5593f3f58c538a78f90104cee906ba",
+    "deployed_commit": "4a0eaf5920192ebd6d1647539963973484294d69",
+    "linear_ff_only": true,
+    "merged_commits_have_no_merge_commit": true,
+    "worktrees_clean": true,
+    "completed_branch": "codex/robocasa-mimicgen-g2-cabinet-fridge-open",
+    "completed_branch_deleted": true,
+    "workspace_detached_for_reuse": true,
+    "no_worktree_references_completed_branch": true,
+    "product_tree_unchanged_from_freeze": true,
+    "worktree_inventory_sha256": "96833f29c7263d9ce8ec89856561f9875ddc44870e424b0397d842d4eecaaa89",
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "scope": "At helper apply, before creating the final completion-record commit",
+      "tool_goal_status_updated": false
+    },
+    "scope": "Existing branch/product/admission/deploy closeout only; future generated documentation commit is not claimed merged"
+  },
+  "final_document_reconciliation": {
+    "report_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/final-document-reconciliation.json",
+    "historical_fields_preserved_in_report": true,
+    "scope": "Final documentation consistency only; no new acceptance or execution"
   }
 }
