@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.11",
-  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
-  "updated_at": "2026-10-29T05:39:08.810147+00:00",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "updated_at": "2026-10-29T06:07:09.535476+00:00",
   "scope": [
     "TurnOnSinkFaucet",
     "TurnOffSinkFaucet"
@@ -248,12 +248,48 @@
         "history_note": "Official annotation succeeded; the original reset-helper failure is retained and only reset was retried. No second official prepare invocation."
       },
       "native_preflight": {
-        "status": "not_started"
+        "status": "passed_native_path",
+        "identity_sha256": "09d599ad1bc8248e3244b108171f1897fa0e5c81da06067fb5d473aafd9640b4",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 55.66224743705243,
+        "worker_code_sha256": "a17e958852014f7841772e54f308afe126d8777b379e8739e13b2956bf821cd7",
+        "product_commit": "cd50f64ffb4877fabb9ee669d8a9dcbd9ce991b5",
+        "job_status": "failed",
+        "stop_reason": "candidate_budget",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/preflight-report.json",
+          "sha256": "520ddffdb8a5224333e5aecc140b85b131c17683172833fec7dc4d274e6afa6d"
+        }
       },
       "formal": {
-        "status": "not_started"
+        "status": "passed",
+        "job_status": "succeeded",
+        "accepted_episodes": 10,
+        "attempted_candidates": 51,
+        "generation_elapsed_seconds": 675.4235698911361,
+        "stop_reason": "target_reached",
+        "dataset_id": "dataset-gen-c1398b1d69904be2962b",
+        "generation_id": "gen-c1398b1d69904be2962b",
+        "identity_sha256": "09d599ad1bc8248e3244b108171f1897fa0e5c81da06067fb5d473aafd9640b4",
+        "worker_code_sha256": "a17e958852014f7841772e54f308afe126d8777b379e8739e13b2956bf821cd7",
+        "maximum_observed_output_bytes": 364779871,
+        "minimum_observed_free_bytes": 469811572736,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-report.json",
+        "report_sha256": "4e439e614adf67614b4753b3e565d786430f64568cf3feec07aed7af7190acef",
+        "formal_target_episodes": 10,
+        "formal10_target_reached": true,
+        "original_dataset_status": "READY",
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 41,
+        "candidate_rejection_reasons": {
+          "native_task_failure": 41
+        },
+        "supervisor_wall_cancellation_verified": false,
+        "supervisor_cancellation": null,
+        "audit_note": "Original outcome retained; separate v2 audit covers every retained success under the same actual native worker."
       },
-      "admission_opened": false,
+      "admission_opened": true,
       "source_metadata": {
         "status": "passed_real_input_prepare_and_reset",
         "source_episode_count": 107,
@@ -395,6 +431,43 @@
         },
         "prepared_source_count": 10,
         "official_parser_valid_source_count": 10
+      },
+      "admission_v2": {
+        "status": "passed",
+        "accepted_episodes": 10,
+        "commands": 2447,
+        "dataset_sha256": "17cc863f84f5da5be2600941a8eedb5665d7f7249b879991f05b727ebb62836f",
+        "generation_id": "gen-c1398b1d69904be2962b",
+        "identity_sha256": "09d599ad1bc8248e3244b108171f1897fa0e5c81da06067fb5d473aafd9640b4",
+        "plan_sha256": "2edcb5d18d2c8bfccfe8fc8cb85de5523360c2dffa805eb59f0a188a12514a11",
+        "worker_code_sha256": "a17e958852014f7841772e54f308afe126d8777b379e8739e13b2956bf821cd7",
+        "acceptance_policy": "generation-positive-success.v1",
+        "minimum_successful_episodes": 1,
+        "formal_target_episodes": 10,
+        "target_reached": true,
+        "quantity_shortfall": null,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/admission-report-v2.json",
+        "report_sha256": "ce5637a55b7cbd6aa015ddf3f17b75335aa03cc55d69f1eb9c7347389c3d276f",
+        "audit_status": "passed",
+        "actual_dataset_status": "READY",
+        "native_hdf5": {
+          "arrays_checked": 260,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-c1398b1d69904be2962b",
+          "dataset_sha256": "17cc863f84f5da5be2600941a8eedb5665d7f7249b879991f05b727ebb62836f",
+          "download_url": "/api/dataset-exports/export-3eb9b978fa944e9a85042413c40dd5dd",
+          "format": "native_hdf5",
+          "id": "export-3eb9b978fa944e9a85042413c40dd5dd",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-platform/generation/exports/export-3eb9b978fa944e9a85042413c40dd5dd.hdf5",
+          "sha256": "1eb3ee7642eddd42b1c9602ba24aba52aff55261624dfd07a7c0c4ad974b07b3",
+          "size_bytes": 74213473
+        },
+        "rgb_observation_samples": 4914,
+        "training_reader_transitions": 2447,
+        "official_any_step_successes": 10,
+        "final_state_successes": 10,
+        "original_records_byte_unchanged": true,
+        "additional_native_candidates": 0
       }
     },
     "TurnOffSinkFaucet": {
@@ -596,12 +669,48 @@
         "official_annotation_status": "passed"
       },
       "native_preflight": {
-        "status": "not_started"
+        "status": "passed_native_path",
+        "identity_sha256": "d83b1797dbd612e5273d28c4a0fd1091acb22584a0754a02304c0df76a8546b5",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 50.135307260090485,
+        "worker_code_sha256": "a17e958852014f7841772e54f308afe126d8777b379e8739e13b2956bf821cd7",
+        "product_commit": "cd50f64ffb4877fabb9ee669d8a9dcbd9ce991b5",
+        "job_status": "failed",
+        "stop_reason": "candidate_budget",
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/preflight-report.json",
+          "sha256": "6e138a98c65dbd12ec312b48371f7550eaf939175452a8f1fa8ef36efec92f0c"
+        }
       },
       "formal": {
-        "status": "not_started"
+        "status": "passed",
+        "job_status": "succeeded",
+        "accepted_episodes": 10,
+        "attempted_candidates": 24,
+        "generation_elapsed_seconds": 267.70376972691156,
+        "stop_reason": "target_reached",
+        "dataset_id": "dataset-gen-e1c8b5966502443ba806",
+        "generation_id": "gen-e1c8b5966502443ba806",
+        "identity_sha256": "d83b1797dbd612e5273d28c4a0fd1091acb22584a0754a02304c0df76a8546b5",
+        "worker_code_sha256": "a17e958852014f7841772e54f308afe126d8777b379e8739e13b2956bf821cd7",
+        "maximum_observed_output_bytes": 215827771,
+        "minimum_observed_free_bytes": 469601378304,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-report.json",
+        "report_sha256": "2161e3306ebf597dbcb96ccf8f2337eea1e0e6cdc8cdb14c86e53dbec4dbd4c0",
+        "formal_target_episodes": 10,
+        "formal10_target_reached": true,
+        "original_dataset_status": "READY",
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 14,
+        "candidate_rejection_reasons": {
+          "native_task_failure": 14
+        },
+        "supervisor_wall_cancellation_verified": false,
+        "supervisor_cancellation": null,
+        "audit_note": "Original outcome retained; separate v2 audit covers every retained success under the same actual native worker."
       },
-      "admission_opened": false,
+      "admission_opened": true,
       "source_metadata": {
         "status": "passed_real_input_prepare_and_reset",
         "source_episode_count": 106,
@@ -746,23 +855,107 @@
         },
         "prepared_source_count": 10,
         "official_parser_valid_source_count": 10
+      },
+      "admission_v2": {
+        "status": "passed",
+        "accepted_episodes": 10,
+        "commands": 1441,
+        "dataset_sha256": "62ed8648b37b78c556ffc8e4beca396f8793d591449cf60a29a9ee73fcfed53c",
+        "generation_id": "gen-e1c8b5966502443ba806",
+        "identity_sha256": "d83b1797dbd612e5273d28c4a0fd1091acb22584a0754a02304c0df76a8546b5",
+        "plan_sha256": "939225ffc931dbcf077327190d7cc8eb7b0b7baaa0221e1fb4832f8237429765",
+        "worker_code_sha256": "a17e958852014f7841772e54f308afe126d8777b379e8739e13b2956bf821cd7",
+        "acceptance_policy": "generation-positive-success.v1",
+        "minimum_successful_episodes": 1,
+        "formal_target_episodes": 10,
+        "target_reached": true,
+        "quantity_shortfall": null,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/admission-report-v2.json",
+        "report_sha256": "b8c49806f045d571cfc3d3369943a454232c227902ba309277d98776734059e2",
+        "audit_status": "passed",
+        "actual_dataset_status": "READY",
+        "native_hdf5": {
+          "arrays_checked": 260,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-e1c8b5966502443ba806",
+          "dataset_sha256": "62ed8648b37b78c556ffc8e4beca396f8793d591449cf60a29a9ee73fcfed53c",
+          "download_url": "/api/dataset-exports/export-d489337931dc41f78868baad8868f9ec",
+          "format": "native_hdf5",
+          "id": "export-d489337931dc41f78868baad8868f9ec",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-platform/generation/exports/export-d489337931dc41f78868baad8868f9ec.hdf5",
+          "sha256": "c9470542b38e85099c76787e2a8bd42712527a18afb278e2f77ffcd10b547ad5",
+          "size_bytes": 47369176
+        },
+        "rgb_observation_samples": 2902,
+        "training_reader_transitions": 1441,
+        "official_any_step_successes": 10,
+        "final_state_successes": 9,
+        "original_records_byte_unchanged": true,
+        "additional_native_candidates": 0
       }
     }
   },
   "execution": {
-    "native_runs": 0,
-    "native_generation_candidates": 0,
-    "new_capability_gates": 0,
+    "native_runs": 4,
+    "native_generation_candidates": 77,
+    "new_capability_gates": 2,
     "old_extra_candidates_transferred": 0
   },
   "tests": {
-    "status": "not_started"
+    "status": "passed",
+    "integration": {
+      "status": "passed",
+      "tested_product_commit": "cd50f64ffb4877fabb9ee669d8a9dcbd9ce991b5",
+      "full_platform": {
+        "status": "passed",
+        "passed": 3163,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "warnings": 2,
+        "seconds": 166.24,
+        "summary": "3163 passed, 2 warnings in 166.24s (0:02:46)",
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/full-pytest.log",
+        "log_sha256": "1563f5e6a22de8ef0050bc308729a2b2149da16b291987bbf53c6df462d534ca",
+        "host_execution": true,
+        "command": "PYTHONDONTWRITEBYTECODE=1 /home/byd/Projects/sim-platform/.venv/bin/python -B -m pytest -q --basetemp=/tmp/g211-platform-regression"
+      },
+      "frontend": {
+        "status": "passed",
+        "failed": 0,
+        "skipped": 0,
+        "cases_passed": 78,
+        "test_entry_files_passed": 2,
+        "executed_entry_files": [
+          "apps/web/tests/generation-display.test.cjs",
+          "apps/web/tests/polling.test.cjs"
+        ],
+        "cases_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/frontend-cases.log",
+        "build_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/frontend-build.log",
+        "build_modules": 1590,
+        "dist_manifest": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/frontend-dist-manifest.json",
+          "sha256": "4b955224157c9c12694141b380bb081634a31ca6be3785c878c6659f85d5c40b"
+        }
+      }
+    }
   },
   "cleanup": {
-    "status": "not_needed_yet",
-    "preserve_official_inputs_and_install_caches": true
+    "status": "native_and_cpu_completed_build_links_pending",
+    "summary": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/cleanup-summary.json",
+      "sha256": "60cbe65819052017a132244d9b404f7e9ea17f7e90874eb654e9fbc81095d11f"
+    },
+    "removed_task_array_files": 40,
+    "removed_cpu_entries": 33831,
+    "total_content_bytes_removed": 373999109,
+    "canonical_episodes_retained": 20,
+    "hdf5_files_retained": 2,
+    "source_prepared_archives_caches_retained": true,
+    "original_isolated_jobs_retry_resume_supported": false,
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
   },
-  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "baseline": {
     "old_providers": 40,
     "capture_backends": 3,
@@ -780,5 +973,167 @@
   "temporary_test_links": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/temporary-validation-links.json",
     "sha256": "a48b0429790c3e17886a95e5c2067653e11378be21bab837438b15d7613adde0"
+  },
+  "implementation": {
+    "commit": "cd50f64ffb4877fabb9ee669d8a9dcbd9ce991b5",
+    "current_verified_commit": "cd50f64ffb4877fabb9ee669d8a9dcbd9ce991b5",
+    "worker_code_sha256": "a17e958852014f7841772e54f308afe126d8777b379e8739e13b2956bf821cd7",
+    "current_worker_code_sha256": "a17e958852014f7841772e54f308afe126d8777b379e8739e13b2956bf821cd7",
+    "product_freeze": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/product-freeze.json",
+      "sha256": "539c414c1b01b55fd7448d1f7451965c49807ebeb7e99f3839ab22894487a0ba"
+    },
+    "execution_identity_check": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/execution-identity-final.json",
+      "sha256": "431a0f059921a7dfd5962938016059e44f57af2a7c5ddfb5e3869623531f90a9"
+    },
+    "prior_providers_unchanged": 40,
+    "capture_backends_unchanged": 3,
+    "closure_files_unchanged": 171,
+    "previous_capability_gates": 151,
+    "previous_identities_unchanged": true,
+    "previous_providers": 40,
+    "previous_capture_backends": 3,
+    "previous_closure_files": 171,
+    "new_provider_count": 2
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/admission-report-v2.json",
+      "sha256": "ce5637a55b7cbd6aa015ddf3f17b75335aa03cc55d69f1eb9c7347389c3d276f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-report.json",
+      "sha256": "4e439e614adf67614b4753b3e565d786430f64568cf3feec07aed7af7190acef"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/admission-report-v2.json",
+      "sha256": "b8c49806f045d571cfc3d3369943a454232c227902ba309277d98776734059e2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-report.json",
+      "sha256": "2161e3306ebf597dbcb96ccf8f2337eea1e0e6cdc8cdb14c86e53dbec4dbd4c0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/product-freeze.json",
+      "sha256": "539c414c1b01b55fd7448d1f7451965c49807ebeb7e99f3839ab22894487a0ba"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/admission-summary-v2.json",
+      "sha256": "8734374259cd5ff4f4111d08710a18f413d81f391496de6c1923e514afeedcee"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/deploy-prior-gates.json",
+      "sha256": "0762cb3eb8d10f6e6ececde7843405f03ff3dfde529b622cceb396ae57d4f5c2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/preflight-report.json",
+      "sha256": "520ddffdb8a5224333e5aecc140b85b131c17683172833fec7dc4d274e6afa6d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-platform/generation/plans/gplan-611b213181494fbab4e4.json",
+      "sha256": "47de5774147f1ce2274b1e8dd50ed90bc104f1bc9a6d0cab1961bf1a91031b09"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-platform/generation/jobs/gen-c1398b1d69904be2962b.json",
+      "sha256": "4dd1a2dba884a574bd4c3d213e934aabc84a9241740bbb10793596031474366a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-platform/datasets/dataset-gen-c1398b1d69904be2962b/manifest.json",
+      "sha256": "30e71c31c0140e5732fa97a1bb5604c89ee0e45cea8616bc49b45e2ba885c055"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-platform/generation/source-families.json",
+      "sha256": "0c5be6136444016ebe1e298b35d245633fec4cf50891b6997630b5b0713ebada"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-platform/generation/source-family-aliases.json",
+      "sha256": "cd5d8d9b880bf11d1d1992df347f2249630c2c7e8a4057b44c1b046d7a65819e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/preflight-report.json",
+      "sha256": "6e138a98c65dbd12ec312b48371f7550eaf939175452a8f1fa8ef36efec92f0c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-platform/generation/plans/gplan-a6b02b2c8a904090be9e.json",
+      "sha256": "14551bbcc5ac5458f9d8f0fdde7c4198e81eaf803128b86edf7c79df48bf2609"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-platform/generation/jobs/gen-e1c8b5966502443ba806.json",
+      "sha256": "e32fae425d397f213f1706d3e5dc263c50891dab1003d4392004462c65d4bcc8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-platform/datasets/dataset-gen-e1c8b5966502443ba806/manifest.json",
+      "sha256": "0ad4a835e87dcc5421de49dc562ae45e9ba1fe57a729c6524b1cfb67c17817c6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-platform/generation/source-families.json",
+      "sha256": "525f80fcbae48c23b97437fa7efc3a95581a546c3afc1ee4ea185131b97bff28"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-platform/generation/source-family-aliases.json",
+      "sha256": "d03f28d5c11488a350b3eddf049ce43c10168dfe986ec83eee9b366d66dd8119"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/cleanup-summary.json",
+      "sha256": "60cbe65819052017a132244d9b404f7e9ea17f7e90874eb654e9fbc81095d11f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/cleanup-result.json",
+      "sha256": "24a8ceb9f207eabfcf3dabac97f69dacdf496c5875916e1e872e01d4bc17479b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/cleanup-result.json",
+      "sha256": "df22ee9904d801472869cd38d937685e0391e0e421cec88d288181e94479768f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/cleanup-plan.json",
+      "sha256": "086981c3eafdf2be0af43989e7b36be937f73ff5f4711ae309561c6a27d22bed"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/cleanup-execute.json",
+      "sha256": "03b025805295f6f84708cccb7aae55887022a4f19dbe09ab90cc5d23555bd13f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/task-cleanup-retention-before.json",
+      "sha256": "44370b65067a2c9c39f10377082089dc41fbb48746fb531a261cea187ebf830f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/cleanup-plan.json",
+      "sha256": "1d688f6999ee6d96f6ccba2c9f8ddb7c42f6a5a8c964a2d9444af9c8a5336221"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/cleanup-execute.json",
+      "sha256": "e9a1d38043b51eabc3f850e8f49a658ed5292e537996f4ac3272e80549b0396d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/cpu-cleanup-result.json",
+      "sha256": "c39026ad9671e32076dd50e4350809f767f3a758c7981c20017ecca0a4f13236"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/cpu-cleanup-postcheck.json",
+      "sha256": "7dacf6747f3d6cdc8fa90979f1a9bf20496cb8ee70fbd56ffa7b2179184ae695"
+    }
+  ],
+  "formal_totals": {
+    "accepted_episodes": 20,
+    "attempted_candidates": 75,
+    "commands": 3888,
+    "rgb_observation_samples": 7816,
+    "training_reader_transitions": 3888,
+    "official_any_step_successes": 20,
+    "final_state_successes": 19,
+    "all_formal_targets_reached": true,
+    "all_tasks_admissible_under_current_policy": true,
+    "native_execution_errors": 0,
+    "hdf5_arrays_checked": 520,
+    "diagnostic_candidates_additional": 2,
+    "additional_candidates_after_user_revision": 0
+  },
+  "next_goal_activated": false,
+  "closeout": {
+    "status": "pending",
+    "completed_branch_deleted": false,
+    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
   }
 }

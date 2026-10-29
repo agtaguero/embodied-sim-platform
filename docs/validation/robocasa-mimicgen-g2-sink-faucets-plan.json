@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.11",
   "title": "Official TurnOnSinkFaucet / TurnOffSinkFaucet",
-  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T05:00:34.451642+00:00",
   "scope": [
     "TurnOnSinkFaucet",
@@ -458,7 +458,8 @@
       "input_readiness": {
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/input-readiness-summary.json",
         "sha256": "24b91e38c77c6595b94b3569bfbc01dd8798aa6343dc73dec99d4862c43f506f"
-      }
+      },
+      "input_gaps": []
     },
     {
       "task_id": "TurnOffSinkFaucet",
@@ -865,7 +866,8 @@
       "input_readiness": {
         "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/input-readiness-summary.json",
         "sha256": "24b91e38c77c6595b94b3569bfbc01dd8798aa6343dc73dec99d4862c43f506f"
-      }
+      },
+      "input_gaps": []
     }
   ],
   "template_source_note": "Historical template dataset paths and filter_key=100_demos are provenance only; they are not evidence that the newly selected official pretrain archives were read. No alternate task or dataset name mapping is authorized.",
@@ -1199,10 +1201,39 @@
       "sha256": "4f449a9ac3a5cb2cf464b95b4935e7b3eeaca259ba508843f44050094b1e8e78"
     }
   },
-  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "independent_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/next-goal-plan-independent-review.json",
     "sha256": "011a16475657f0dec902642376ee25235de86523243700e7c8139efc3b37ea65"
   },
-  "updated_at": "2026-10-29T05:39:08.810157+00:00"
+  "updated_at": "2026-10-29T05:42:59.386997+00:00",
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "TurnOnSinkFaucet",
+      "TurnOffSinkFaucet"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 75,
+    "formal_successes": 20,
+    "formal_targets_by_task": {
+      "TurnOnSinkFaucet": 10,
+      "TurnOffSinkFaucet": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "execution": {
+    "native_runs": 4,
+    "native_generation_candidates": 77
+  }
 }
