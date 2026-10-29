@@ -10,19 +10,21 @@ from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation.source_replay import file_hash
 
 
-@pytest.mark.parametrize('task_id,object_ref,contact,offset', [
-    ('OpenOven', 'handle', 'stage_contact_handle', [5, 10]),
-    ('CloseOven', 'handle', 'stage_contact_door', [10, 20]),
-    ('OpenToasterOvenDoor', 'handle', 'stage_contact_handle', [5, 10]),
-    ('CloseToasterOvenDoor', 'handle', 'stage_contact_door', [10, 20]),
-    ('OpenDishwasher', 'handle', 'stage_contact_handle', [5, 10]),
-    ('CloseDishwasher', 'handle', 'stage_contact_door', [10, 20]),
-    ('OpenMicrowave', 'handle', 'stage_contact_handle', [5, 10]),
-    ('CloseMicrowave', 'handle', 'stage_contact_door', [10, 20]),
-    ('OpenStandMixerHead', 'head', 'stage_contact_head', [10, 20]),
-    ('CloseStandMixerHead', 'head', 'stage_contact_head', [10, 20]),
+@pytest.mark.parametrize('task_id,object_ref,contact,offset,noise', [
+    ('OpenOven', 'handle', 'stage_contact_handle', [5, 10], 0.05),
+    ('CloseOven', 'handle', 'stage_contact_door', [10, 20], 0.05),
+    ('OpenToasterOvenDoor', 'handle', 'stage_contact_handle', [5, 10], 0.05),
+    ('CloseToasterOvenDoor', 'handle', 'stage_contact_door', [10, 20], 0.05),
+    ('OpenDishwasher', 'handle', 'stage_contact_handle', [5, 10], 0.05),
+    ('CloseDishwasher', 'handle', 'stage_contact_door', [10, 20], 0.05),
+    ('OpenMicrowave', 'handle', 'stage_contact_handle', [5, 10], 0.05),
+    ('CloseMicrowave', 'handle', 'stage_contact_door', [10, 20], 0.05),
+    ('OpenStandMixerHead', 'head', 'stage_contact_head', [10, 20], 0.05),
+    ('CloseStandMixerHead', 'head', 'stage_contact_head', [10, 20], 0.05),
+    ('OpenElectricKettleLid', 'button', 'stage_contact_button', [0, 5], 0.0),
+    ('CloseElectricKettleLid', 'lid', 'stage_contact_lid', [0, 5], 0.0),
 ])
-def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contact, offset):
+def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contact, offset, noise):
     definition = runtime.load_task_definition(task_id)
     assert definition['official_task_name'] == task_id
     stages = definition['runtime']['official_subtasks']
@@ -33,19 +35,26 @@ def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contac
     assert first['subtask_term_offset_range'] == offset
     assert final['subtask_term_signal'] is None
     assert final['subtask_term_offset_range'] == [0, 0]
+    for stage in (first, final):
+        assert stage['action_noise'] == noise
+        assert stage['num_interpolation_steps'] == 5
+        assert stage['selection_strategy'] == 'nearest_neighbor_interpolation'
+        assert stage['selection_strategy_kwargs'] == {'nn_k': 5}
 
 
-@pytest.mark.parametrize('task_id,template_group', [
-    ('OpenDishwasher', 'kitchen_doors'),
-    ('CloseDishwasher', 'kitchen_doors'),
-    ('OpenMicrowave', 'kitchen_doors'),
-    ('CloseMicrowave', 'kitchen_doors'),
-    ('OpenStandMixerHead', 'kitchen_stand_mixer'),
-    ('CloseStandMixerHead', 'kitchen_stand_mixer'),
+@pytest.mark.parametrize('task_id,template_group,config_class', [
+    ('OpenDishwasher', 'kitchen_doors', 'KitchenOpenDishwasher_Config'),
+    ('CloseDishwasher', 'kitchen_doors', 'KitchenCloseDishwasher_Config'),
+    ('OpenMicrowave', 'kitchen_doors', 'KitchenOpenMicrowave_Config'),
+    ('CloseMicrowave', 'kitchen_doors', 'KitchenCloseMicrowave_Config'),
+    ('OpenStandMixerHead', 'kitchen_stand_mixer', 'KitchenOpenStandMixerHead_Config'),
+    ('CloseStandMixerHead', 'kitchen_stand_mixer', 'KitchenCloseStandMixerHead_Config'),
+    ('OpenElectricKettleLid', 'kitchen_electric_kettle', 'OpenElectricKettleLidConfig'),
+    ('CloseElectricKettleLid', 'kitchen_electric_kettle', 'CloseElectricKettleLidConfig'),
 ])
-def test_task_has_its_own_exact_official_binding(task_id, template_group):
+def test_task_has_its_own_exact_official_binding(task_id, template_group, config_class):
     definition, task = runtime.task_binding(task_id)
-    assert task['official_config_class'] == 'Kitchen' + task_id + '_Config'
+    assert task['official_config_class'] == config_class
     assert task['template'] == f'mimicgen/exps/templates/robocasa/single_stage/{template_group}/{task_id}.json'
     assert task['prepared']['interface_name'] == 'MG_' + task_id
     assert task['pretrain_compat']['kwargs'] == {
@@ -58,7 +67,7 @@ def test_task_has_its_own_exact_official_binding(task_id, template_group):
         f'config/generation/robocasa-mimicgen-tasks/assets/{task_id}.json']
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid'])
 def bound_input(tmp_path, monkeypatch, request):
     task_id = request.param
     definition = copy.deepcopy(runtime.load_task_definition(task_id))

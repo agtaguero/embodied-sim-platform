@@ -1,0 +1,27 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "robocasa_mimicgen_close_electric_kettle_lid",
+  "module": "robocasa_mimicgen_tasks",
+  "sources": [
+    "local_platform/generation/native.py",
+    "local_platform/generation/robocasa_mimicgen_runtime.py",
+    "local_platform/generation/robocasa_mimicgen_source.py",
+    "local_platform/generation/robocasa_mimicgen_lineage.py",
+    "local_platform/generation/robocasa_sources.py",
+    "local_platform/generation/source_replay.py",
+    "local_platform/runners/robocasa.py",
+    "config/generation/robocasa-mimicgen.json",
+    "config/generation/robocasa-sources.json",
+    "config/generation/robocasa-bootstrap-assets.json",
+    "config/runtime-specs/robocasa/source.json",
+    "config/runtime-specs/robocasa/tasks.json",
+    "local_platform/generation/robocasa_mimicgen_assets.py",
+    "local_platform/generation/robocasa_mimicgen.py",
+    "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
+    "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+    "local_platform/generation/robocasa_mimicgen_tasks_lineage.py",
+    "local_platform/generation/robocasa_registry_sources.py",
+    "config/generation/robocasa-mimicgen-tasks/CloseElectricKettleLid.json",
+    "config/generation/robocasa-mimicgen-tasks/assets/CloseElectricKettleLid.json"
+  ]
+}

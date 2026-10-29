@@ -164,13 +164,14 @@ def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False
 @pytest.mark.parametrize('provider_id', ['robocasa_mimicgen_close_fridge_drawer',
     'robocasa_mimicgen_open_dishwasher', 'robocasa_mimicgen_close_dishwasher',
     'robocasa_mimicgen_open_microwave', 'robocasa_mimicgen_close_microwave',
-    'robocasa_mimicgen_open_stand_mixer_head', 'robocasa_mimicgen_close_stand_mixer_head'])
+    'robocasa_mimicgen_open_stand_mixer_head', 'robocasa_mimicgen_close_stand_mixer_head',
+    'robocasa_mimicgen_open_electric_kettle_lid', 'robocasa_mimicgen_close_electric_kettle_lid'])
 def test_registered_lazy_provider(provider_id):
     assert registration(provider_id)['module'] == 'robocasa_mimicgen_tasks'
     assert load_provider(provider_id) is provider
 
 
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid'])
 def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys(tmp_path, monkeypatch, task_id):
     created, calls, verified = install(monkeypatch)
     spec, events = plan(), []
@@ -188,7 +189,9 @@ def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys
         'OpenMicrowave': 'robocasa_mimicgen_open_microwave',
         'CloseMicrowave': 'robocasa_mimicgen_close_microwave',
         'OpenStandMixerHead': 'robocasa_mimicgen_open_stand_mixer_head',
-        'CloseStandMixerHead': 'robocasa_mimicgen_close_stand_mixer_head'}[task_id]
+        'CloseStandMixerHead': 'robocasa_mimicgen_close_stand_mixer_head',
+        'OpenElectricKettleLid': 'robocasa_mimicgen_open_electric_kettle_lid',
+        'CloseElectricKettleLid': 'robocasa_mimicgen_close_electric_kettle_lid'}[task_id]
     spec['recipe'].update(id=f'robocasa.{task_id}.mimicgen.v1', task_id=task_id, provider=provider_id)
     spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_' + task_id
     result = provider.generate(spec, tmp_path, lambda kind, **row: events.append((kind, row)))
@@ -293,7 +296,7 @@ def test_identity_verification_precedes_official_imports(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('select_per_subtask', [True, False])
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid'])
 def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path, select_per_subtask, task_id):
     original = config()
     original.experiment.generation.select_src_per_subtask = select_per_subtask
@@ -384,11 +387,15 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_close_microwave', 'CloseMicrowave'),
     ('robocasa_mimicgen_open_stand_mixer_head', 'OpenStandMixerHead'),
     ('robocasa_mimicgen_close_stand_mixer_head', 'CloseStandMixerHead'),
+    ('robocasa_mimicgen_open_electric_kettle_lid', 'OpenElectricKettleLid'),
+    ('robocasa_mimicgen_close_electric_kettle_lid', 'CloseElectricKettleLid'),
 ])
 def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_path, identifier, task_id):
     from local_platform.generation import provider_registry as registry
     entry = registration(identifier)
     assert entry['module'] == 'robocasa_mimicgen_tasks'
+    if task_id not in {'OpenStandMixerHead', 'CloseStandMixerHead'}:
+        assert 'local_platform/generation/robocasa_mimicgen_stand_mixer_source.py' not in entry['sources']
     assert [name for name in entry['sources']
             if name.startswith('config/generation/robocasa-mimicgen-tasks/') and '/assets/' not in name
             ] == [f'config/generation/robocasa-mimicgen-tasks/{task_id}.json']
