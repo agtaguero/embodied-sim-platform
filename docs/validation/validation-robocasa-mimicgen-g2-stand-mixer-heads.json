@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.8",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
-  "updated_at": "2026-10-29T03:40:39.448583+00:00",
+  "status": "COMPLETED",
+  "updated_at": "2026-10-29T03:42:31.468563+00:00",
   "scope": [
     "OpenStandMixerHead",
     "CloseStandMixerHead"
@@ -740,7 +740,7 @@
       "sha256": "2a09b51e09631a1ebd7a0d67f752cfede8907330b6116b1f873d028b9a0ab2f6"
     }
   ],
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.9 inactive.",
+  "next_action": "G2.8 complete; activate the reviewed G2.9 official electric-kettle-lid plan as a separate goal.",
   "formal_totals": {
     "accepted_episodes": 20,
     "attempted_candidates": 121,
@@ -769,9 +769,9 @@
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-electric-kettle-lids-plan.json",
   "next_goal_activated": false,
   "closeout": {
-    "status": "pending",
-    "completed_branch_deleted": false,
-    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.9 inactive.",
+    "status": "completed",
+    "completed_branch_deleted": true,
+    "required_action": null,
     "verified_product_tree_unchanged_after_tests": true
   },
   "deployment": {
@@ -812,5 +812,16 @@
     "live_plans_created": 0,
     "cached_refresh_interaction_verified": true,
     "tool_recovery": "Reset only the stale CUA control session, preserving the user tab; standard recipe selection and enabled freeze buttons verified both tasks. No product change required."
+  },
+  "git": {
+    "branch": "codex/robocasa-mimicgen-g2-stand-mixer-heads",
+    "integrated_tip": "1fb7831c59a8edfae1101b86de6aa074774c84cb",
+    "main_fast_forward_only": true,
+    "post_merge_review": "Passed with identical tested product tree; deployment and UI verified. Final closeout writes are documentation only.",
+    "completed_branch_deleted": true,
+    "worktree_retained_for_next_goal": true,
+    "uncommitted_files_after_cleanup": [],
+    "pushed": false,
+    "shared_main_document_exception": "Only this completed goal's three uncontested progress documents are updated on clean main to record actual branch deletion; explicit-path commit."
   }
 }

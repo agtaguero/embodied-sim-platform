@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.8",
   "title": "Official OpenStandMixerHead / CloseStandMixerHead",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "created_at": "2026-10-29T01:31:13.501624+00:00",
   "activated_at": "2026-10-29T02:22:02.122107+00:00",
   "scope": [
@@ -676,8 +676,8 @@
   "goal_activated": true,
   "base_commit": "77db09dbf00d582de8ede2d6f13284adfe530181",
   "branch": "codex/robocasa-mimicgen-g2-stand-mixer-heads",
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.9 inactive.",
-  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
+  "next_action": "G2.8 complete; activate the reviewed G2.9 official electric-kettle-lid plan as a separate goal.",
+  "current_progress": "Both official tasks passed10/10; main deployment/UI/cleanup and completed-branch deletion verified.",
   "observed_input_contract": {
     "observed_at": "2026-10-29T02:38:26.688929+00:00",
     "official_fixture_refs": {},
@@ -735,9 +735,9 @@
     "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": true
+    "build_links_cleanup_completed": true,
+    "goal_completed": true,
+    "completed_branch_deleted": true
   },
-  "pending_prerequisites": [
-    "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.9 inactive."
-  ]
+  "pending_prerequisites": []
 }
