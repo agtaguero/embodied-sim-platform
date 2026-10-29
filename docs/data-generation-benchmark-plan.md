@@ -652,5 +652,7 @@ G2.17 验收与既有分支收口已核实：CloseCabinet 5/10, 166 candidates, 
 从完成 G2.17 的 main `73b579e` 创建 `codex/robocasa-mimicgen-g2-cabinet-fridge-open`。按原队列顺序接入两项同名官方柜门/冰箱门开启任务；重新核对 28 份源码证据与 4 个官方仓库，现场捕获 54 个 provider、3 个 capture、222 个闭包文件和 165 条旧准入。真实 payload、机器人、夹爪、refs、对象与资产均待审计。保留官方四阶段 handle、零 offset、stage3 pad_zero、tuple-length skip 原返回值及 door-order postprocess；Open 专用隔离 provider/lineage/binding 设计已审定，实现与验证仍待完成，旧身份不得失效。每项目标 10、累计 200 候选 / 2400 秒 / 4 GiB，正成功部分准入；不转移旧任务剩余额度。
 
 <!-- g218-final-progress:start -->
-G2.18真实输入审计及官方prepare完成：OpenCabinet固定首10解析有效10条，OpenFridge有效9条；默认夹爪均为官方PandaGripper。产品`a7ea1e9`已通过宿主完整回归3639项、前端92项及构建；受限环境首次TestClient等待已终止并另存诊断，不算测试结果。执行身份已冻结，按两项各一次诊断及200候选/2400秒正式预算串行验收，新准入仍待实际结果。详见[执行计划](validation/robocasa-mimicgen-g2-cabinet-fridge-open-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-open.json)。
+G2.18实现`a7ea1e9`验证记录保持不变；OpenCabinet 2/10，121候选，2402.352秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget；OpenFridge 6/10，123候选，2407.837秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget。共核验208个HDF5数组、3695条训练转换；官方any-step成功8，final-state成功8。
+
+已按实际清理报告删除16个中间数组文件，含CPU临时树共369780143字节文件内容；保留8条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.18验收记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-open.json)。
 <!-- g218-final-progress:end -->

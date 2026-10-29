@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.18",
   "title": "Official OpenCabinet / OpenFridge adjacent dynamic door remainders",
-  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T11:53:16.336224+00:00",
   "scope": [
     "OpenCabinet",
@@ -584,7 +584,8 @@
         "fps": 20,
         "source_gripper_types_present": false,
         "first10_samples": 3610
-      }
+      },
+      "input_gaps": []
     },
     {
       "task_id": "OpenFridge",
@@ -1025,7 +1026,8 @@
         "fps": 20,
         "source_gripper_types_present": false,
         "first10_samples": 3422
-      }
+      },
+      "input_gaps": []
     }
   ],
   "template_source_note": "Both templates reference historical v0.1/2024-04-26 HDF5/filter100_demos and num_trials3010. Use only separately audited same-name20250819 human archives/fixed first10; registry OpenCabinet horizon1050 does not expand campaign max_steps1000.",
@@ -1116,7 +1118,7 @@
   "branch": "codex/robocasa-mimicgen-g2-cabinet-fridge-open",
   "base_commit": "73b579e0dd69f563042035a6e8beedb8172fc083",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029",
-  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "required_execution_order": [
     {
       "step": 1,
@@ -1168,5 +1170,35 @@
       "status": "ACTIVE_INPUT_AUDIT_PENDING",
       "next_action": "Audit exact official OpenCabinet/OpenFridge payloads, fixed first10 and actual metadata/assets; implement the reviewed isolated Open provider/runtime/lineage. Official prepare/native generation remain pending their real prerequisites."
     }
-  ]
+  ],
+  "execution_progress": {
+    "formal_target_reached_tasks": [],
+    "partial_admitted_tasks": [
+      "OpenCabinet",
+      "OpenFridge"
+    ],
+    "formal_candidates": 244,
+    "formal_successes": 8,
+    "formal_targets_by_task": {
+      "OpenCabinet": 10,
+      "OpenFridge": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "execution": {
+    "native_runs": 4,
+    "native_generation_candidates": 246,
+    "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
+  }
 }
