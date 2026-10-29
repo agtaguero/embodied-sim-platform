@@ -772,7 +772,7 @@
     "original_isolated_jobs_retry_resume_supported": false,
     "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "FF-only main integration and one live advisory scan/UI review, then precise remaining cleanup and goal closeout.",
   "baseline": {
     "old_providers": 37,
     "old_capture_backends": 3,
@@ -996,6 +996,10 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/cpu-cleanup-postcheck.json",
       "sha256": "0cde8669e314f106a50e5018c85577eec56b9b2887438307e596b60c738e90ab"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-performance-validation.json",
+      "sha256": "0af5b92897a133b0cf83622e0d5d0583570dab03c7026e379424bb68a79e7741"
     }
   ],
   "formal_totals": {
@@ -1021,12 +1025,56 @@
     }
   ],
   "display_performance_followup": {
-    "status": "root_cause_confirmed_fix_in_review",
+    "status": "full_regression_passed_deployment_pending",
     "observed_shared_asset_files": 124376,
     "observed_shared_asset_bytes_per_hash": 24613429560,
     "catalog_recipe_repetitions": 20,
     "scope": "Display worker only; preserve frozen native implementation/worker and original tests. Separate performance-fix verification required before deployment.",
-    "full_scan_after_fix": "not_run"
+    "full_scan_after_fix": "not_run",
+    "implementation_scope": [
+      "local_platform/generation_display.py",
+      "tests/test_generation_display_assets.py"
+    ],
+    "shared_asset_hashes_per_advisory_scan": {
+      "before": 20,
+      "after": 2
+    },
+    "strict_selected_and_native_paths": "unchanged; no advisory reuse",
+    "failure_policy": "First and last full native asset byte identity checks plus final complete tree/link/file-stamp comparison; disagreement aborts entire advisory catalog before publication.",
+    "native_formal_reruns": 0,
+    "frontend_rebuilds": 0,
+    "ui-before-display-fix.txt": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/ui-before-display-fix.txt",
+      "sha256": "74151509480032061155adf26319ed340309cbf181b2b04e9f3d31a8beafe6aa"
+    },
+    "display-performance-code-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-performance-code-review.json",
+      "sha256": "a7a4b55b33a73b5fe832d2db4b8d2c23835f6a47127ef7c5596f362d7bc80b96"
+    },
+    "display_commit": "475fa2384591f5294beede00c9ea384280555d62",
+    "validation": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-performance-validation.json",
+      "sha256": "0af5b92897a133b0cf83622e0d5d0583570dab03c7026e379424bb68a79e7741"
+    },
+    "full_platform": {
+      "status": "passed",
+      "tested_product_commit": "475fa2384591f5294beede00c9ea384280555d62",
+      "passed": 2996,
+      "failed": 0,
+      "skipped": 0,
+      "warnings": 2,
+      "summary": "2996 passed, 2 warnings in 150.22s (0:02:30)",
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-full-pytest.log",
+      "log_sha256": "09abd20b8da83e04ed9801a7ba72ecc216d203a7b1ef9b608aede06f72bab213",
+      "runs": 1
+    },
+    "targeted": {
+      "status": "interrupted",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/display-targeted-interruption.json",
+        "sha256": "244699d577af4a7f94129deccd887d01e690d9fd5373c7dcf193d33c4092b013"
+      }
+    }
   },
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-electric-kettle-power-plan.json",
   "next_goal_activated": false,
