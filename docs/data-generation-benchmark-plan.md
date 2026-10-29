@@ -67,7 +67,7 @@ G2.7及后续已完成批次见下方队列；G2.14已完成，当前推进G2.15
 | G2.14 | DONE | OpenBlenderLid 10/10、CloseBlenderLid 1/10部分准入；主线、页面和清理完成 | G2.15 |
 | G2.15 | DONE | TurnOnBlender 10/10，完整验收、主线、部署、页面和清理完成 | G2.16 |
 | G2.16 | DONE | CoffeeServeMug/CoffeeSetupMug/StartCoffeeMachine均10/10；主线、部署、页面和清理完成 | G2.17 |
-| G2.17 | ACTIVE | CloseCabinet/CloseFridge官方边界与隔离动态阶段设计已审核；实际输入、实现及验收待完成 | 下一独立审核批次 |
+| G2.17 | ACTIVE | 实际输入与隔离实现完成；回归通过；CloseCabinet 5/10 部分审计通过，CloseFridge 原批次进行中 | G2.18 静态方案已审核，待本轮收口 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -637,10 +637,10 @@ G2.16 验收与既有分支收口已核实：CoffeeServeMug 10/10, 27 candidates
 <!-- g216-final-progress:end -->
 
 
-### G2.17 — 官方 CloseCabinet / CloseFridge（输入待审计）
+### G2.17 — 官方 CloseCabinet / CloseFridge（原生验收进行中）
 
 从完成 G2.16 的 main `e9d3bda` 创建 `codex/robocasa-mimicgen-g2-cabinet-fridge-close`。按原队列顺序接入两项同名官方柜门/冰箱门关闭任务；重新核对 26 份源码证据与 4 个官方仓库，现场捕获 52 个 provider、3 个 capture、213 个闭包文件和 163 条旧准入。真实 payload、机器人、夹爪、refs、对象与资产均待审计。保留官方四阶段、单门动态 skip、null stage 与 door-order postprocess；隔离的新 provider/lineage/binding 设计已审定，实现与验证仍待完成，旧身份不得失效。每项目标 10、累计 200 候选 / 2400 秒 / 4 GiB，正成功部分准入；不转移旧任务剩余额度。
 
 <!-- g217-final-progress:start -->
-G2.17 goal已创建，仅完成静态激活与新基线；下载、准备、原生、测试和新准入均未执行。详见[执行计划](validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-close.json)。
+上述为激活时边界快照。当前实际输入及官方 prepare 完成；绑定真实输入后完整回归 3616 项、前端 90 项与构建通过。CloseCabinet 原正式批次 166 次候选、5/10 成功，在累计 2400 秒上限由监督器结束；独立 v2 审计通过，保留原 failed/cancelled/PARTIAL 及真实停止依据，待发布部分准入。CloseFridge 由原协调器继续执行，无重启、追加或转移候选。详见[执行计划](validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-close.json)。
 <!-- g217-final-progress:end -->
