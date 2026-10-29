@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.7",
-  "status": "DEPLOYED_VALIDATED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "updated_at": "2026-10-29T02:19:15.627255+00:00",
   "scope": [
     "OpenMicrowave",
@@ -353,7 +353,7 @@
   },
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-stand-mixer-heads-plan.json",
   "next_goal_activated": false,
-  "next_action": "Record local completed-branch deletion, mark G2.7 complete, activate G2.8 official stand-mixer heads plan.",
+  "next_action": "Activate G2.8 official OpenStandMixerHead/CloseStandMixerHead with the same target10/positive-success policy.",
   "evidence_files": [
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/input-readiness-summary.json",
@@ -539,7 +539,10 @@
     "post_merge_smoke": "passed",
     "product_tree_equals_verified_commit": true,
     "pushed": false,
-    "completed_branch_deleted": false,
-    "branch_cleanup_pending_only_until_this_record_is_committed_and_ff_merged": true
-  }
+    "completed_branch_deleted": true,
+    "branch_cleanup_pending_only_until_this_record_is_committed_and_ff_merged": false,
+    "completed_branch_tip": "cd6aea5",
+    "cleanup_record_method": "Small documentation-only main commit after completed branch deletion; no product changes or other task files included."
+  },
+  "completed_at": "2026-10-29T02:20:37.989951+00:00"
 }
