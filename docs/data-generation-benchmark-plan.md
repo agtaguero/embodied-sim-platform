@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-G2.7及后续已完成批次见下方队列；当前推进G2.14，正式目标与预算保持。
+G2.7及后续已完成批次见下方队列；G2.14已完成，下一批为已审核的G2.15；正式目标与预算保持。
 
 ## 官方支持边界
 
@@ -64,7 +64,7 @@ G2.7及后续已完成批次见下方队列；当前推进G2.14，正式目标�
 | G2.11 | DONE | TurnOnSinkFaucet/TurnOffSinkFaucet各10/10，完整收尾完成 | G2.12 |
 | G2.12 | DONE | TurnOnMicrowave/TurnOffMicrowave各10/10，完整收尾完成 | G2.13 |
 | G2.13 | DONE | TurnOnStove/TurnOffStove各10/10，完整收尾完成 | G2.14 |
-| G2.14 | ACTIVE | OpenBlenderLid/CloseBlenderLid官方输入与准备通过，统一验证进行中；目标10，沿用部分成功准入规则 | 下一独立审核批次 |
+| G2.14 | DONE | OpenBlenderLid 10/10、CloseBlenderLid 1/10部分准入；主线、页面和清理完成 | G2.15 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -605,12 +605,12 @@ G2.13实现`238ee23`验证记录保持不变；TurnOnStove 10/10，32候选，34
 <!-- g213-final-progress:end -->
 
 
-### G2.14 — 官方 Blender 开盖/关盖（统一验证进行中）
+### G2.14 — 官方 Blender 开盖/关盖（已完成）
 
 从完成 G2.13 的 main `d016a35` 创建独立分支 `codex/robocasa-mimicgen-g2-blender-lids`。仅推进官方 `OpenBlenderLid` / `CloseBlenderLid`，已核对两者不同阶段、自由辅助盖体及官方缓存/接触/距离判据。两份20250822官方数据各106条，实际空refs/objects和缺失字段均保留；固定首10已通过官方准备和parser，实际默认PandaGripper已绑定。每项目标10、最多200候选/2400秒/4GiB，正成功部分准入规则保持。
 
 <!-- g214-final-progress:start -->
 G2.14实现`04e1b2a`验证记录保持不变；OpenBlenderLid 10/10，16候选，209.032秒，v2=passed，原job=succeeded，stop=target_reached；CloseBlenderLid 1/10，155候选，2401.417秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget。共核验275个HDF5数组、2370条训练转换；官方any-step成功11，final-state成功9。
 
-已按实际清理报告删除25个中间数组文件，含CPU临时树共312939674字节文件内容；保留11条canonical轨迹和2份HDF5。部署`1fc8fad`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.14验收记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
+已按实际清理报告删除25个中间数组文件，含CPU临时树共312939674字节文件内容；保留11条canonical轨迹和2份HDF5。部署`1fc8fad`、页面与临时链接/重复构建清理已验证；收尾文档已ff-only合入`3a8e002`，完成分支已删除，未推送；含重复构建共清理313390867字节文件内容。下一批G2.15 TurnOnBlender已独立审核，待单独激活。详见[G2.14验收记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
 <!-- g214-final-progress:end -->

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.14",
   "title": "Official OpenBlenderLid / CloseBlenderLid",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "created_at": "2026-10-29T07:21:55.804268+00:00",
   "scope": [
     "OpenBlenderLid",
@@ -1247,7 +1247,7 @@
       "sha256": "515c3d3271f3c7f3db3d707ea4f6c2e726f59a3b13bdd3adeb3e051a375c819f"
     }
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "Activate separately reviewed G2.15 official TurnOnBlender with fresh execution baseline.",
   "independent_review": {
     "status": "passed_static_no_payload",
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/next-goal-root-static-review.json",
@@ -1293,15 +1293,19 @@
     "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": true
+    "build_links_cleanup_completed": true,
+    "completed": true
   },
-  "pending_prerequisites": [
-    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
-  ],
+  "pending_prerequisites": [],
   "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
   "execution": {
     "native_runs": 4,
     "native_generation_candidates": 173,
     "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
+  },
+  "completed_at": "2026-10-29T09:51:12.512917+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/goal-completion-audit.json",
+    "sha256": "ce00235c6b1cd4b3ba34db46e4a025367ae44360f9a452044e245b232e9b27a4"
   }
 }

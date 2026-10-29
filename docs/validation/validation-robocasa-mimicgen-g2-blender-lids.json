@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.14",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
-  "updated_at": "2026-10-29T09:49:25.363827+00:00",
+  "status": "COMPLETED",
+  "updated_at": "2026-10-29T09:51:12.512917+00:00",
   "scope": [
     "OpenBlenderLid",
     "CloseBlenderLid"
@@ -16,7 +16,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json",
-    "sha256": "ce0596d37643eb708ec9e54c5eaf22649b46c0fe3f3ab1d016b000defe12098f"
+    "sha256": "2164f9108a143ff44e4e0b2fa8614b8d32e10288b4b8d5d7922b0a8accb1e695"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json",
   "tracked_plan_written": true,
@@ -998,7 +998,7 @@
     "main_commit": null,
     "branch_cleanup": null
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "Activate separately reviewed G2.15 official TurnOnBlender with fresh execution baseline.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
     "sha256": "db0d38dbd1f0f88a7f67fa7e3c4387f841fa22b51f21be6fb802b51715d9d490"
@@ -1167,6 +1167,14 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/finalize-progress-repair.json",
       "sha256": "a3379cb458afdfac054d75d9609ff4e0cebc159867eb624ebfa4bd66543dda98"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/git-closeout.json",
+      "sha256": "3d674e48836f534d0d7719c4def974fed31d6b582f627a5ae0acdd9b5fb479c7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/goal-completion-audit.json",
+      "sha256": "ce00235c6b1cd4b3ba34db46e4a025367ae44360f9a452044e245b232e9b27a4"
     }
   ],
   "active_coordinator": {
@@ -1263,5 +1271,35 @@
     "native_preflight": "Copied identity/count/status from immutable original preflight reports; no native rerun.",
     "plan_reference": "Finalizer now hashes final plan after all mutations; original pre-deploy receipt retained.",
     "partial_ui": "Actual Close page note verified separately from API."
+  },
+  "completed_at": "2026-10-29T09:51:12.512917+00:00",
+  "git": {
+    "status": "passed",
+    "at": "2026-10-29T09:51:12.512917+00:00",
+    "main_commit": "3a8e00247b6b1f97aaae2e8b804f95d1a94f3723",
+    "deployed_commit": "1fc8fad8f452b35b48e276b8d007e5ee7bd8c42f",
+    "product_commit": "04e1b2a9a21e6a1661cc9913308869633852d219",
+    "linear_ff_only": true,
+    "merged_commits_have_no_merge_commit": true,
+    "worktrees_clean": true,
+    "completed_branch": "codex/robocasa-mimicgen-g2-blender-lids",
+    "completed_branch_deleted": true,
+    "workspace_detached_for_reuse": true,
+    "pushed": false
+  },
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/goal-completion-audit.json",
+    "sha256": "ce00235c6b1cd4b3ba34db46e4a025367ae44360f9a452044e245b232e9b27a4"
+  },
+  "next_goal": {
+    "goal": "G2.15",
+    "scope": [
+      "TurnOnBlender"
+    ],
+    "status": "reviewed_not_activated",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/next-goal-root-review.json",
+      "sha256": "ad1b731d1fe715a832ac52fbe05315336927333679293998a66129b1b97b3295"
+    }
   }
 }
