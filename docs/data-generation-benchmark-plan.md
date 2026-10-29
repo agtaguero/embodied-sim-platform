@@ -654,5 +654,5 @@ G2.17 验收与既有分支收口已核实：CloseCabinet 5/10, 166 candidates, 
 <!-- g218-final-progress:start -->
 G2.18实现`a7ea1e9`验证记录保持不变；OpenCabinet 2/10，121候选，2402.352秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget；OpenFridge 6/10，123候选，2407.837秒，v2=accepted_partial，原job=cancelled，stop=cumulative_wall_budget。共核验208个HDF5数组、3695条训练转换；官方any-step成功8，final-state成功8。
 
-已按实际清理报告删除16个中间数组文件，含CPU临时树共369780143字节文件内容；保留8条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.18验收记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-open.json)。
+已按实际清理报告删除16个中间数组文件，含CPU临时树共369780143字节文件内容；保留8条canonical轨迹和2份HDF5。部署`4a0eaf5`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.18验收记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-open.json)。
 <!-- g218-final-progress:end -->
