@@ -1,12 +1,15 @@
 {
   "schema_version": 1,
   "created_at": "2026-10-28T23:14:35.217100+00:00",
-  "status": "inactive_scope_frozen",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
   "proposed_goal": "G2.7: official OpenMicrowave and CloseMicrowave MimicGen acceptance",
-  "goal_activated": false,
-  "goal_id": null,
-  "activation_boundary": "Remain inactive until G2.6 formal acceptance, main integration, deployment, UI verification and cleanup all complete; root must explicitly activate the next goal.",
-  "scope": ["OpenMicrowave", "CloseMicrowave"],
+  "goal_activated": true,
+  "goal_id": "G2.7",
+  "activation_boundary": "G2.6 completed under latest explicit positive-success user revision, including main, deployment, UI, cleanup and safe branch deletion. Active G2.7 goal created; no native run or download started at activation.",
+  "scope": [
+    "OpenMicrowave",
+    "CloseMicrowave"
+  ],
   "sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
@@ -57,16 +60,33 @@
         "evidence": "OpenMicrowave_template",
         "name": "OpenMicrowave",
         "type": "robosuite",
-        "generation": {"path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenMicrowave/mg", "select_src_per_subtask": true, "num_trials": 3010, "transform_first_robot_pose": true},
-        "historical_source": {"dataset_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenMicrowave/demo.hdf5", "filter_key": "100_demos"},
+        "generation": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenMicrowave/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenMicrowave/demo.hdf5",
+          "filter_key": "100_demos"
+        },
         "historical_filter_is_current_payload_proof": false
       },
-      "config": {"class_name": "KitchenOpenMicrowave_Config", "registered_NAME": "OpenMicrowave", "base_class": "KitchenOpenSingleDoor_Config", "evidence": "config"},
+      "config": {
+        "class_name": "KitchenOpenMicrowave_Config",
+        "registered_NAME": "OpenMicrowave",
+        "base_class": "KitchenOpenSingleDoor_Config",
+        "evidence": "config"
+      },
       "interface": {
         "class_name": "MG_OpenMicrowave",
         "base_class": "MG_OpenSingleDoor",
         "evidence": "interface",
-        "object_pose": {"key": "handle", "type": "geom", "name": "env.fxtr.naming_prefix + door_handle_main"},
+        "object_pose": {
+          "key": "handle",
+          "type": "geom",
+          "name": "env.fxtr.naming_prefix + door_handle_main"
+        },
         "contact": "Right gripper with handle geom",
         "dynamic_stages": false,
         "custom_postprocess": false
@@ -77,9 +97,14 @@
           "effective": {
             "object_ref": "handle",
             "subtask_term_signal": "stage_contact_handle",
-            "subtask_term_offset_range": [5, 10],
+            "subtask_term_offset_range": [
+              5,
+              10
+            ],
             "selection_strategy": "nearest_neighbor_interpolation",
-            "selection_strategy_kwargs": {"nn_k": 5},
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
             "action_noise": 0.05,
             "num_interpolation_steps": 5,
             "num_fixed_steps": 0,
@@ -92,9 +117,14 @@
           "effective": {
             "object_ref": "handle",
             "subtask_term_signal": null,
-            "subtask_term_offset_range": [0, 0],
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
             "selection_strategy": "nearest_neighbor_interpolation",
-            "selection_strategy_kwargs": {"nn_k": 5},
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
             "action_noise": 0.05,
             "num_interpolation_steps": 5,
             "num_fixed_steps": 0,
@@ -111,11 +141,20 @@
         "initial_door": "closed",
         "success": "fxtr.is_open: normalized sole joint >= 0.90",
         "placement": "Kitchen anchor at fxtr via init_robot_base_pose; no ManipulateLowerDoor inheritance or X_OFS/Y_OFS overrides",
-        "constructor_spawn_defaults": {"x": 0.15, "y": 0.05, "rotation": 0.0},
+        "constructor_spawn_defaults": {
+          "x": 0.15,
+          "y": 0.05,
+          "rotation": 0.0
+        },
         "actual_source_spawn_kwargs": "pending",
         "objects": "Native door_obj retained inside microwave; microwavable selection and counter distractors retained"
       },
-      "source_metadata": {"robot_id": null, "controller": null, "gripper_types": null, "status": "pending payload audit; actual default gripper pending official post-reset observation"}
+      "source_metadata": {
+        "robot_id": null,
+        "controller": null,
+        "gripper_types": null,
+        "status": "pending payload audit; actual default gripper pending official post-reset observation"
+      }
     },
     {
       "task_id": "CloseMicrowave",
@@ -140,16 +179,33 @@
         "evidence": "CloseMicrowave_template",
         "name": "CloseMicrowave",
         "type": "robosuite",
-        "generation": {"path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/CloseMicrowave/mg", "select_src_per_subtask": true, "num_trials": 3010, "transform_first_robot_pose": true},
-        "historical_source": {"dataset_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseMicrowave/demo.hdf5", "filter_key": "100_demos"},
+        "generation": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/CloseMicrowave/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseMicrowave/demo.hdf5",
+          "filter_key": "100_demos"
+        },
         "historical_filter_is_current_payload_proof": false
       },
-      "config": {"class_name": "KitchenCloseMicrowave_Config", "registered_NAME": "CloseMicrowave", "base_class": "KitchenCloseSingleDoor_Config", "evidence": "config"},
+      "config": {
+        "class_name": "KitchenCloseMicrowave_Config",
+        "registered_NAME": "CloseMicrowave",
+        "base_class": "KitchenCloseSingleDoor_Config",
+        "evidence": "config"
+      },
       "interface": {
         "class_name": "MG_CloseMicrowave",
         "base_class": "MG_CloseSingleDoor",
         "evidence": "interface",
-        "object_pose": {"key": "handle", "type": "geom", "name": "env.fxtr.naming_prefix + door_handle_main"},
+        "object_pose": {
+          "key": "handle",
+          "type": "geom",
+          "name": "env.fxtr.naming_prefix + door_handle_main"
+        },
         "contact": "Right gripper with all geoms below the sole door joint body",
         "dynamic_stages": false,
         "custom_postprocess": false
@@ -160,9 +216,14 @@
           "effective": {
             "object_ref": "handle",
             "subtask_term_signal": "stage_contact_door",
-            "subtask_term_offset_range": [10, 20],
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
             "selection_strategy": "nearest_neighbor_interpolation",
-            "selection_strategy_kwargs": {"nn_k": 5},
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
             "action_noise": 0.05,
             "num_interpolation_steps": 5,
             "num_fixed_steps": 0,
@@ -175,9 +236,14 @@
           "effective": {
             "object_ref": "handle",
             "subtask_term_signal": null,
-            "subtask_term_offset_range": [0, 0],
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
             "selection_strategy": "nearest_neighbor_interpolation",
-            "selection_strategy_kwargs": {"nn_k": 5},
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
             "action_noise": 0.05,
             "num_interpolation_steps": 5,
             "num_fixed_steps": 0,
@@ -194,107 +260,315 @@
         "initial_door": "opened to native 0.90..1.0 range",
         "success": "fxtr.is_closed: normalized sole joint <= 0.005",
         "placement": "Kitchen anchor at fxtr via init_robot_base_pose; no ManipulateLowerDoor inheritance or X_OFS/Y_OFS overrides",
-        "constructor_spawn_defaults": {"x": 0.15, "y": 0.05, "rotation": 0.0},
+        "constructor_spawn_defaults": {
+          "x": 0.15,
+          "y": 0.05,
+          "rotation": 0.0
+        },
         "actual_source_spawn_kwargs": "pending",
         "objects": "Native door_obj retained inside microwave; microwavable selection and counter distractors retained"
       },
-      "source_metadata": {"robot_id": null, "controller": null, "gripper_types": null, "status": "pending payload audit; actual default gripper pending official post-reset observation"}
+      "source_metadata": {
+        "robot_id": null,
+        "controller": null,
+        "gripper_types": null,
+        "status": "pending payload audit; actual default gripper pending official post-reset observation"
+      }
     }
   ],
   "evidence": {
     "registry": {
       "repository": "robocasa",
       "path": "robocasa/utils/dataset_registry.py",
-      "lines": {"OpenMicrowave": [205, 211], "CloseMicrowave": [82, 88]},
+      "lines": {
+        "OpenMicrowave": [
+          205,
+          211
+        ],
+        "CloseMicrowave": [
+          82,
+          88
+        ]
+      },
       "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b"
     },
     "box": {
       "repository": "robocasa",
       "path": "robocasa/models/assets/box_links/box_links_ds.json",
-      "lines": {"OpenMicrowave": [28, 28], "CloseMicrowave": [12, 12]},
+      "lines": {
+        "OpenMicrowave": [
+          28,
+          28
+        ],
+        "CloseMicrowave": [
+          12,
+          12
+        ]
+      },
       "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f"
     },
-    "download_url": {"repository": "robocasa", "path": "robocasa/scripts/download_datasets.py", "lines": [27, 35], "sha256": "1bd9317a1ac2a1cea226f77369f617b15a8fe5c55f663f51a58c77fecd10bc7b"},
+    "download_url": {
+      "repository": "robocasa",
+      "path": "robocasa/scripts/download_datasets.py",
+      "lines": [
+        27,
+        35
+      ],
+      "sha256": "1bd9317a1ac2a1cea226f77369f617b15a8fe5c55f663f51a58c77fecd10bc7b"
+    },
     "config": {
       "repository": "mimicgen",
       "path": "mimicgen/configs/robocasa/single_stage/config_doors.py",
-      "lines": {"OpenMicrowave": [163, 164], "CloseMicrowave": [166, 167], "open_stages": [4, 32], "close_stages": [84, 112]},
+      "lines": {
+        "OpenMicrowave": [
+          163,
+          164
+        ],
+        "CloseMicrowave": [
+          166,
+          167
+        ],
+        "open_stages": [
+          4,
+          32
+        ],
+        "close_stages": [
+          84,
+          112
+        ]
+      },
       "sha256": "b5f465c51967cdbb91e72ce523d2e36c65901f8dd0bd7213f26fd6c310b915c6"
     },
     "interface": {
       "repository": "mimicgen",
       "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_doors.py",
-      "lines": {"OpenMicrowave": [403, 404], "CloseMicrowave": [406, 407], "open_base": [8, 38], "close_base": [218, 276]},
+      "lines": {
+        "OpenMicrowave": [
+          403,
+          404
+        ],
+        "CloseMicrowave": [
+          406,
+          407
+        ],
+        "open_base": [
+          8,
+          38
+        ],
+        "close_base": [
+          218,
+          276
+        ]
+      },
       "sha256": "b7ffa10cb8b9dbaff15323251f8d4eb2d6c41c10b4281c31463aa11ffbddb466"
     },
     "environment": {
       "repository": "robocasa",
       "path": "robocasa/environments/kitchen/atomic/kitchen_doors.py",
-      "lines": {"OpenMicrowave": [218, 220], "CloseMicrowave": [223, 225], "base_fixture": [16, 28], "initial_success": [50, 72], "objects": [74, 116], "open_close_base": [198, 205]},
+      "lines": {
+        "OpenMicrowave": [
+          218,
+          220
+        ],
+        "CloseMicrowave": [
+          223,
+          225
+        ],
+        "base_fixture": [
+          16,
+          28
+        ],
+        "initial_success": [
+          50,
+          72
+        ],
+        "objects": [
+          74,
+          116
+        ],
+        "open_close_base": [
+          198,
+          205
+        ]
+      },
       "sha256": "7b19051b1276a780675868257c251cdf715cc700ffd83a7d30e27bcbda3700ec"
     },
     "microwave": {
       "repository": "robocasa",
       "path": "robocasa/models/fixtures/microwave.py",
-      "lines": {"success": [29, 39], "joint_handle": [51, 64]},
+      "lines": {
+        "success": [
+          29,
+          39
+        ],
+        "joint_handle": [
+          51,
+          64
+        ]
+      },
       "sha256": "8f1c8ffd1c3643a70fa55931f0fa85a285eb3e7605ea4f1ce0d6ad082d4843b9"
     },
-    "fixture": {"repository": "robocasa", "path": "robocasa/models/fixtures/fixture.py", "lines": [712, 748], "sha256": "6945428028acdcf39b0e139f2cbc95709460ad962d23b9964fbf32563f967c57"},
+    "fixture": {
+      "repository": "robocasa",
+      "path": "robocasa/models/fixtures/fixture.py",
+      "lines": [
+        712,
+        748
+      ],
+      "sha256": "6945428028acdcf39b0e139f2cbc95709460ad962d23b9964fbf32563f967c57"
+    },
     "kitchen": {
       "repository": "robocasa",
       "path": "robocasa/environments/kitchen/kitchen.py",
-      "lines": {"constructor": [362, 369], "spawn_defaults": [405, 407], "placement_anchor": [835, 838], "spawn": [1123, 1131]},
+      "lines": {
+        "constructor": [
+          362,
+          369
+        ],
+        "spawn_defaults": [
+          405,
+          407
+        ],
+        "placement_anchor": [
+          835,
+          838
+        ],
+        "spawn": [
+          1123,
+          1131
+        ]
+      },
       "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56"
     },
     "placement": {
       "repository": "robocasa",
       "path": "robocasa/utils/env_utils.py",
-      "lines": {"base_pose": [1339, 1384], "compute": [387, 408], "microwavable_objects": [1442, 1449]},
+      "lines": {
+        "base_pose": [
+          1339,
+          1384
+        ],
+        "compute": [
+          387,
+          408
+        ],
+        "microwavable_objects": [
+          1442,
+          1449
+        ]
+      },
       "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd"
     },
-    "task_defaults": {"repository": "mimicgen", "path": "mimicgen/configs/config.py", "lines": [122, 128], "sha256": "db0799c5d4c6a6940762a8020c6b35690e838191bf76ae46f889acd00074461e"},
-    "terminal_offset": {"repository": "mimicgen", "path": "mimicgen/configs/task_spec.py", "lines": [77, 79], "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f"},
+    "task_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/config.py",
+      "lines": [
+        122,
+        128
+      ],
+      "sha256": "db0799c5d4c6a6940762a8020c6b35690e838191bf76ae46f889acd00074461e"
+    },
+    "terminal_offset": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/task_spec.py",
+      "lines": [
+        77,
+        79
+      ],
+      "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f"
+    },
     "source_selection": {
       "repository": "mimicgen",
       "path": "mimicgen/datagen/data_generator.py",
-      "lines": {"per_stage_selection": [280, 289], "success_and_indices": [405, 414]},
+      "lines": {
+        "per_stage_selection": [
+          280,
+          289
+        ],
+        "success_and_indices": [
+          405,
+          414
+        ]
+      },
       "sha256": "6aa0f8e0c117a2813b4b353a5eddc6fcc5fa959e0eaf7a8747596541adb62cd5"
     },
-    "any_step_success": {"repository": "mimicgen", "path": "mimicgen/datagen/waypoint.py", "lines": [397, 416], "sha256": "61f46ed0c2f1c40aa9085bf7506f2c18fc82738824c4c89085d4b7453763db36"},
+    "any_step_success": {
+      "repository": "mimicgen",
+      "path": "mimicgen/datagen/waypoint.py",
+      "lines": [
+        397,
+        416
+      ],
+      "sha256": "61f46ed0c2f1c40aa9085bf7506f2c18fc82738824c4c89085d4b7453763db36"
+    },
     "adapter": {
       "repository": "platform",
       "path": "local_platform/generation/robocasa_mimicgen_tasks.py",
-      "lines": {"post_reset_gripper": [23, 37], "official_forwarding": [47, 82], "success_lineage": [83, 98]},
+      "lines": {
+        "post_reset_gripper": [
+          23,
+          37
+        ],
+        "official_forwarding": [
+          47,
+          82
+        ],
+        "success_lineage": [
+          83,
+          98
+        ]
+      },
       "sha256": "a36583de64552de4596cc3e73bc644aaa5e59fc2f5f7416f07cb4c364b9a82d3"
     },
     "config_adapter": {
       "repository": "platform",
       "path": "local_platform/generation/robocasa_mimicgen.py",
-      "lines": [40, 58],
+      "lines": [
+        40,
+        58
+      ],
       "sha256": "752711bb4ec0cf10b3fd0605a4185a88653f545470a30e556364e8d077372ef2"
     },
     "actual_gripper": {
       "repository": "platform",
       "path": "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
-      "lines": [43, 62],
+      "lines": [
+        43,
+        62
+      ],
       "sha256": "cde464c3b9446c271d02819c7f2b8dc862a87c93ec11b7fe77989d13b001092b"
     },
     "support_matrix": {
       "repository": "platform",
       "path": "docs/robocasa-mimicgen-support-matrix.md",
-      "lines": {"CloseMicrowave": [68, 68], "OpenMicrowave": [82, 82]},
+      "lines": {
+        "CloseMicrowave": [
+          68,
+          68
+        ],
+        "OpenMicrowave": [
+          82,
+          82
+        ]
+      },
       "sha256": "1f98058bba9104be576f83ca4ba58994997ef0e3644d6e3c5cfe21f5ac4a95dd"
     },
     "OpenMicrowave_template": {
       "repository": "mimicgen",
       "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenMicrowave.json",
-      "lines": [1, 22],
+      "lines": [
+        1,
+        22
+      ],
       "sha256": "6b0e157a1b539462329b70aeec13a2665f41d33513e40ac4d1d7b589c16f423b"
     },
     "CloseMicrowave_template": {
       "repository": "mimicgen",
       "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseMicrowave.json",
-      "lines": [1, 22],
+      "lines": [
+        1,
+        22
+      ],
       "sha256": "dd2e101db70dd35f9c998dcf66edb95cda47c65994efbeaf8f07210cb9ade975"
     }
   },
@@ -357,7 +631,14 @@
     ],
     "status": "inactive; future acceptance only"
   },
-  "execution": {"network_requests": 0, "downloads": 0, "native_runs": 0, "tests_run": 0, "task_registrations_added": 0, "large_source_arrays_parsed": 0},
+  "execution": {
+    "network_requests": 0,
+    "downloads": 0,
+    "native_runs": 0,
+    "tests_run": 0,
+    "task_registrations_added": 0,
+    "large_source_arrays_parsed": 0
+  },
   "not_admission_evidence": true,
   "user_policy_revision": {
     "effective_date": "2026-10-29",
@@ -385,5 +666,24 @@
     "frozen_sections_sha256": "bffcb12262da56b0df3c34ec058de96e6956b85a83f19d34e276d4333c3ae666",
     "new_report": "admission-report-v2.json; original formal-report.json is retained unchanged",
     "activation_note": "This policy revision does not activate an inactive goal or declare current goal completion."
+  },
+  "activated_at": "2026-10-29T00:43:03.231344+00:00",
+  "base_commit": "7ad7b94ba5999978b261892716b9ab3c9e4c540a",
+  "branch": "codex/robocasa-mimicgen-g2-microwave-doors",
+  "current_admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes": 10,
+    "minimum_successful_episodes": 1,
+    "require_full_data_identity_and_official_quality_checks": true,
+    "partial_status": "accepted_partial",
+    "zero_success_blocked": true,
+    "unused_previous_additional_candidates_transferred": 0
+  },
+  "next_action": "Inspect retained official source/archives and verify actual human payload; reuse current asset subsets where complete. Bind only exact official same-name tasks after input audit.",
+  "prior_goal_runtime_metrics": {
+    "goal": "G2.6",
+    "time_used_seconds": 6191,
+    "tokens_used_tool_counter": 1226234,
+    "note": "Cumulative goal tool counters including prior work; not account billing usage"
   }
 }

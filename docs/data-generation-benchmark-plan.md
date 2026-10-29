@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-下一 G2.7 仍未激活，其原定正式目标和预算保持。
+下一 G2.7 已在G2.6完整收尾后激活，其原定正式目标和预算保持。
 
 ## 官方支持边界
 
@@ -57,7 +57,7 @@ CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保
 | G2.4 | DONE | OpenOven/CloseOven官方MimicGen接入；各20条官方any-step成功，分别报告终态20/18；主线、部署、页面及清理完成 | G2.5 |
 | G2.5 | DONE | 按至少10条政策完成Open20/Close11全部实际成功数据验收及主线、页面、清理；原20目标记录保持，追加候选未使用 | G2.6 |
 | G2.6 | DONE | OpenDishwasher 6/10部分准入、CloseDishwasher 10/10达标；审计、回归、主线、部署、页面和清理完成，原失败/PARTIAL保持 | G2.7 |
-| G2.7 | QUEUED | OpenMicrowave/CloseMicrowave同名官方接入；目标10、正成功可部分准入，实际官方payload待核对 | 后续RoboCasa冻结批次 |
+| G2.7 | ACTIVE | OpenMicrowave/CloseMicrowave同名官方接入；目标10、正成功可部分准入，实际官方payload待核对 | 后续RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -517,3 +517,10 @@ G2.5 完成记录已合入 `ef126c0`，旧 goal 已结束。按用户重启与�
 - 唯一后台目录检查671.924秒，220次HTTP采样57.96–126.06毫秒，原用户记录不变；不将该次后台耗时误称为页面响应耗时或性能提升。
 - 清理32个重复NPZ、两轮政策CPU临时目录及重复构建/临时链接；保留canonical16、2HDF5、官方源/资产/安装缓存。旧隔离job不再可retry/resume，保留报告明确其历史性质。
 - 下一阶段为已冻结的G2.7微波炉开关门，继续目标10及独立部分准入规则。详见[G2.6完整记录](validation/validation-robocasa-mimicgen-g2-dishwasher-doors.json)。
+
+### G2.7 激活（2026-10-29）
+
+已从完成G2.6的main `7ad7b94` 创建 `codex/robocasa-mimicgen-g2-microwave-doors`。
+先核对OpenMicrowave/CloseMicrowave真实官方payload，严格复用同名官方配置、接口和环境；
+每项目标10、最多200候选/2400秒/4GiB，沿用最新正成功部分准入规则，不转入旧追加预算。
+激活时尚未下载新数据或执行原生候选，详见[G2.7计划](validation/robocasa-mimicgen-g2-microwave-doors-plan.json)。
