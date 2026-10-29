@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "goal_id": "G2.9",
+  "title": "Official OpenElectricKettleLid / CloseElectricKettleLid",
+  "status": "INACTIVE_PENDING_G2_8_CLOSEOUT",
+  "created_at": "2026-10-29T03:03:47.490992+00:00",
+  "scope": ["OpenElectricKettleLid", "CloseElectricKettleLid"],
+  "activation": {
+    "required_previous_goal": "G2.8",
+    "condition": "G2.8 input/native/formal/admission evidence, final regression/build, local linear main integration, post-merge review, artifact cleanup and safe completed-branch cleanup must all finish before activation.",
+    "automatic_activation": false,
+    "previous_goal_completed": false,
+    "previous_goal_record": "docs/validation/validation-robocasa-mimicgen-g2-stand-mixer-heads.json",
+    "goal_created": false
+  },
+  "selection_reason": "Exact same-name fixed two-stage pair; no static native adapter gap found. Actual payload and native acceptance remain pending.",
+  "frozen_official_sources": {
+    "robocasa": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+    "mimicgen": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+    "robomimic": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+  },
+  "shared_adapter_assessment": {
+    "status": "conditional static reuse; not input or native acceptance",
+    "fixed_stage_count": 2,
+    "geom_poses_supported": true,
+    "source_contract": "Both current environments register electric_kettle refs; audit actual archive refs before selecting offline conversion. Never fabricate refs or extend the StandMixer-only converter by assumption.",
+    "official_defaults": "Preserve robot/gripper None and observe actual post-reset gripper. Retain official fixture placement, button-driven gradual opening, lid hold logic and cached-state success semantics.",
+    "modifications": "Task-local config/assets/provider/catalog/frontend/tests only if evidence confirms compatibility. Any actual source-contract gap requires a separately bound task-local offline converter; no shared algorithm/controller/success changes are authorized."
+  },
+  "tasks": [
+    {
+      "task_id": "OpenElectricKettleLid",
+      "official_task_name": "OpenElectricKettleLid",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/OpenElectricKettleLid/20250820",
+        "published_mg_path": "v1.0/pretrain/atomic/OpenElectricKettleLid/20250820/mg/demo/2025-08-20-21-55-09",
+        "dataset_registry_horizon": 300,
+        "archive_key": "pretrain/atomic/OpenElectricKettleLid/20250820/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/xywmovoafrygd4ry2mxdy56o9y3pt805",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/xywmovoafrygd4ry2mxdy56o9y3pt805.tar",
+        "network_verified": false,
+        "payload_status": "pending; no archive or metadata read"
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/OpenElectricKettleLid.json",
+        "sha256": "f3dea2579ef9bc3ccbe8d9cbf79754ae777806536c3f0cc727486659e82e067c",
+        "name": "OpenElectricKettleLid",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_electric_kettle/OpenElectricKettleLid/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/OpenElectricKettleLid/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "OpenElectricKettleLidConfig",
+        "registered_NAME": "OpenElectricKettleLid",
+        "base_class": "MG_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_OpenElectricKettleLid",
+        "object_ref": "button",
+        "pose_type": "geom",
+        "pose_and_contact_name": "env.electric_kettle.naming_prefix + button_lid_main",
+        "contact_gripper": "right",
+        "dynamic_stages": false,
+        "custom_postprocess": false
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "effective": {"object_ref": "button", "subtask_term_signal": "stage_contact_button", "subtask_term_offset_range": [0, 5], "action_noise": 0.0, "num_interpolation_steps": 5, "selection_strategy": "nearest_neighbor_interpolation", "selection_strategy_kwargs": {"nn_k": 5}, "num_fixed_steps": 0, "apply_noise_during_interpolation": false, "pad_zero": null}
+        },
+        {
+          "stage": "stage_2",
+          "effective": {"object_ref": "button", "subtask_term_signal": null, "subtask_term_offset_range": [0, 0], "action_noise": 0.0, "num_interpolation_steps": 5, "selection_strategy": "nearest_neighbor_interpolation", "selection_strategy_kwargs": {"nn_k": 5}, "num_fixed_steps": 0, "apply_noise_during_interpolation": false, "pad_zero": null}
+        }
+      ],
+      "environment": {
+        "fixture_ref": "electric_kettle",
+        "fixture_type": "FixtureType.ELECTRIC_KETTLE",
+        "reference_registration": "register_fixture_ref",
+        "init_robot_base_ref": "electric_kettle",
+        "initial_lid": "official fixture default; actual reset pending",
+        "success": "electric_kettle.get_state(self)[lid] >= 0.95"
+      },
+      "source_metadata": {"status": "pending", "archive_sha256": null, "archive_size_bytes": null, "source_episode_count": null, "robot_id": null, "controller": null, "gripper_types": null, "fixture_refs": null, "object_cfgs": null, "action_layout": null, "state_layout": null, "post_reset_gripper": null, "prepared_source_count": null}
+    },
+    {
+      "task_id": "CloseElectricKettleLid",
+      "official_task_name": "CloseElectricKettleLid",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/CloseElectricKettleLid/20250820",
+        "published_mg_path": "v1.0/pretrain/atomic/CloseElectricKettleLid/20250820/mg/demo/2025-08-20-21-53-23",
+        "dataset_registry_horizon": 300,
+        "archive_key": "pretrain/atomic/CloseElectricKettleLid/20250820/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/oz6gswnxtuov5smcaty1k6bsbpwaa7pa",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/oz6gswnxtuov5smcaty1k6bsbpwaa7pa.tar",
+        "network_verified": false,
+        "payload_status": "pending; no archive or metadata read"
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/CloseElectricKettleLid.json",
+        "sha256": "9dabfba5a78c21bc649668b6142feabf932665cfcadb7b8746035d04e8bdd8ce",
+        "name": "CloseElectricKettleLid",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_electric_kettle/CloseElectricKettleLid/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "/data2/abhim/robocasa/robocasa_dc_pilot/20250701/Layout-2/CloseElectricKettleLid/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "CloseElectricKettleLidConfig",
+        "registered_NAME": "CloseElectricKettleLid",
+        "base_class": "MG_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_CloseElectricKettleLid",
+        "object_ref": "lid",
+        "pose_type": "geom",
+        "pose_and_contact_name": "env.electric_kettle.naming_prefix + lid_main",
+        "contact_gripper": "right",
+        "dynamic_stages": false,
+        "custom_postprocess": false
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "effective": {"object_ref": "lid", "subtask_term_signal": "stage_contact_lid", "subtask_term_offset_range": [0, 5], "action_noise": 0.0, "num_interpolation_steps": 5, "selection_strategy": "nearest_neighbor_interpolation", "selection_strategy_kwargs": {"nn_k": 5}, "num_fixed_steps": 0, "apply_noise_during_interpolation": false, "pad_zero": null}
+        },
+        {
+          "stage": "stage_2",
+          "effective": {"object_ref": "lid", "subtask_term_signal": null, "subtask_term_offset_range": [0, 0], "action_noise": 0.0, "num_interpolation_steps": 5, "selection_strategy": "nearest_neighbor_interpolation", "selection_strategy_kwargs": {"nn_k": 5}, "num_fixed_steps": 0, "apply_noise_during_interpolation": false, "pad_zero": null}
+        }
+      ],
+      "environment": {
+        "fixture_ref": "electric_kettle",
+        "fixture_type": "FixtureType.ELECTRIC_KETTLE",
+        "reference_registration": "register_fixture_ref",
+        "init_robot_base_ref": "electric_kettle",
+        "initial_lid": "official _setup_scene calls set_lid(lid_val=1.0); actual reset pending",
+        "success": "electric_kettle.get_state(self)[lid] <= 0.01"
+      },
+      "source_metadata": {"status": "pending", "archive_sha256": null, "archive_size_bytes": null, "source_episode_count": null, "robot_id": null, "controller": null, "gripper_types": null, "fixture_refs": null, "object_cfgs": null, "action_layout": null, "state_layout": null, "post_reset_gripper": null, "prepared_source_count": null}
+    }
+  ],
+  "template_source_note": "Template source paths and 100_demos masks are historical examples, not proof of current LeRobot payload. Freeze first ten actual same-task episodes without fabricating masks.",
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "input_audit",
+      "requirements": ["Verify exact same-name official archives and all retained arrays/XML/metadata/assets.", "Read real robot/controller/gripper, fixture_refs/object_cfgs and action/state layouts; do not infer them from current source.", "Freeze first10 inputs and byte-preserving provenance; if generic offline source checks fail, review a task-local converter without changing old providers."]
+    },
+    {
+      "step": 2,
+      "name": "official_prepare_and_actual_reset",
+      "requirements": ["Run same-name official prepare serially within the preparation limit.", "Observe actual gripper, kettle refs, button/lid geoms, joints and native time/state behavior; require at least five unique valid first10 sources."]
+    },
+    {
+      "step": 3,
+      "name": "complete_tracked_runtime_bindings",
+      "requirements": ["Fill runtime.prepared and resolved_gripper_binding from actual evidence before regression.", "Freeze prepared/input/provenance/template/stage/asset identities independently for each task."]
+    },
+    {
+      "step": 4,
+      "name": "freeze_product_tree",
+      "requirements": ["Complete minimal task-local registration and meaningful tests, then freeze product/config and worker identities.", "Compare every previous provider/capture closure; any necessary shared change needs its own identity review and revalidation."]
+    },
+    {
+      "step": 5,
+      "name": "one_final_regression_and_frontend_build",
+      "requirements": ["Run one complete platform regression, frontend tests and build only after prepare and tracked runtime bindings are complete.", "Do not run final regression concurrently with prepare; later product/runtime changes invalidate this boundary."]
+    },
+    {
+      "step": 6,
+      "name": "diagnostic_then_formal",
+      "requirements": ["After final checks pass, run one bounded preflight per task followed by serial formal attempts.", "Count all retries against original per-task budgets; retain and audit every qualified success."]
+    },
+    {
+      "step": 7,
+      "name": "close_and_integrate",
+      "requirements": ["Record actual/target/stop reason and independent admission without rewriting formal job history.", "Complete local linear main integration, post-merge review, file-accounted cleanup and safe completed-branch cleanup."]
+    }
+  ],
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 20,
+    "formal_max_candidates_total": 400,
+    "formal_max_wall_seconds_total": 4800,
+    "formal_output_max_bytes_total": 8589934592,
+    "native_preflight_additional_candidates_total": 2,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "required_acceptance_checks": ["Frozen exact same-name source/template/config/MG/provider/execution identity", "Official control and any-step success semantics; final success reported separately", "Complete T/T+1 actions/observations/states/rewards and terminal control preservation", "New scene/initial-state evidence and full frozen-source-pool lineage/split ownership", "Every retained native HDF5 array shape/dtype/byte readback", "Training reader over every retained accepted episode and independent export readback", "Earlier provider/capture closures unchanged unless separately revalidated"],
+  "static_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/next-official-scope-audit.json",
+    "sha256": "b496d4fa95abaae28b8efb6f8a11980fad5fbd2fa57117fdb793647892e30398",
+    "not_admission_evidence": true
+  },
+  "evidence": {
+    "registry": {"repository": "robocasa", "path": "robocasa/utils/dataset_registry.py", "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b", "lines": {"close": [56, 62], "open": [184, 190]}},
+    "source_urls": {"repository": "robocasa", "path": "robocasa/models/assets/box_links/box_links_ds.json", "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f", "lines": {"human": [9, 25]}},
+    "config": {"repository": "mimicgen", "path": "mimicgen/configs/robocasa/single_stage/config_electric_kettle.py", "sha256": "9fdca938de657c3f5ef076d4208084469915be1870c97e07ffbfa67b74fc45e0", "lines": {"open": [3, 32], "close": [34, 60]}},
+    "interface": {"repository": "mimicgen", "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_electric_kettle.py", "sha256": "8f1691d88e346579dd7648ec35a1ac872b616252b4c306a45f41ad23c61e1629", "lines": {"open": [4, 19], "close": [21, 37]}},
+    "environment": {"repository": "robocasa", "path": "robocasa/environments/kitchen/atomic/kitchen_electric_kettle.py", "sha256": "47460c10f28cdbe494bf0c87e3b02cf8f0c77e914ed9d38f519d97f011d981d2", "lines": {"close": [36, 64], "open": [67, 93]}},
+    "fixture": {"repository": "robocasa", "path": "robocasa/models/fixtures/electric_kettle.py", "sha256": "47a930ec1df6c01339b9447d1e3c95842debdea60ab117b7f059157164c3a8b7", "lines": {"initial_state_and_joints": [20, 34], "set_lid": [40, 61], "button_driven_dynamics": [112, 155], "lid_hold_and_cached_state": [198, 214]}},
+    "OpenElectricKettleLid_template": {"repository": "mimicgen", "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/OpenElectricKettleLid.json", "sha256": "f3dea2579ef9bc3ccbe8d9cbf79754ae777806536c3f0cc727486659e82e067c"},
+    "CloseElectricKettleLid_template": {"repository": "mimicgen", "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_electric_kettle/CloseElectricKettleLid.json", "sha256": "9dabfba5a78c21bc649668b6142feabf932665cfcadb7b8746035d04e8bdd8ce"}
+  }
+}

@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.8",
-  "status": "IMPLEMENTATION_VERIFIED_NATIVE_PREFLIGHT_PENDING",
-  "updated_at": "2026-10-29T02:52:45.124346+00:00",
+  "status": "IMPLEMENTATION_VERIFIED_FORMAL_RUNNING",
+  "updated_at": "2026-10-29T03:13:42.347445+00:00",
   "scope": [
     "OpenStandMixerHead",
     "CloseStandMixerHead"
@@ -240,10 +240,31 @@
         "native_generation_candidates": 0
       },
       "native_preflight": {
-        "status": "not_started"
+        "status": "passed_native_path",
+        "job_status": "failed",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "identity_sha256": "fd4d3034d45c1d97c201754d729457613efb9ae35eead62644234af1e790676b",
+        "worker_code_sha256": "69f42b4da6b86e37a51419c11e3773c4aadfe58d0b46ec7e158d0dacc5a8a1ef",
+        "generation_id": "gen-61dc80c6c15e4483a2d9",
+        "generation_elapsed_seconds": 48.644786017015576,
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/preflight-report.json",
+          "sha256": "a81a90550af51a6734bbd2d9ecc68caca44032b7a1ef8365faa13954b833eaf4"
+        },
+        "formal_admission": false
       },
       "formal": {
-        "status": "not_started"
+        "status": "passed",
+        "job_status": "succeeded",
+        "accepted_episodes": 10,
+        "attempted_candidates": 99,
+        "generation_elapsed_seconds": 794.8418839159422,
+        "generation_id": "gen-72e11835e3984736b423",
+        "identity_sha256": "fd4d3034d45c1d97c201754d729457613efb9ae35eead62644234af1e790676b",
+        "worker_code_sha256": "69f42b4da6b86e37a51419c11e3773c4aadfe58d0b46ec7e158d0dacc5a8a1ef",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/formal-report.json",
+        "admission_audit_status": "passed"
       },
       "admission_opened": false
     },
@@ -360,10 +381,25 @@
         "native_generation_candidates": 0
       },
       "native_preflight": {
-        "status": "not_started"
+        "status": "passed_native_path",
+        "job_status": "succeeded",
+        "attempted_candidates": 1,
+        "accepted_episodes": 1,
+        "identity_sha256": "8669476636598933b86eb9c135db666669cbb29030fb03fec40edd324b2b3046",
+        "worker_code_sha256": "69f42b4da6b86e37a51419c11e3773c4aadfe58d0b46ec7e158d0dacc5a8a1ef",
+        "generation_id": "gen-d79b866b439c4b6ba290",
+        "generation_elapsed_seconds": 47.62830510712229,
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/preflight-report.json",
+          "sha256": "02bfa57c4e48cdd430c8ddbc35c4fc6330333f4111f7ce80d585eaae7d12285d"
+        },
+        "formal_admission": false
       },
       "formal": {
-        "status": "not_started"
+        "status": "running",
+        "session_id": 36965,
+        "driver_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/formal-driver.log",
+        "native_reexecution_allowed": false
       },
       "admission_opened": false
     }
@@ -372,7 +408,14 @@
     "status": "active_inputs_protected",
     "failed_install_staging_removed": true,
     "official_archives_retained": true,
-    "no_native_test_outputs_created": true
+    "no_native_test_outputs_created": false,
+    "cpu_status": "completed",
+    "cpu_report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/cpu-cleanup-result.json",
+      "sha256": "367bdf089e3f780dab90f263adc6d4784f7ce9c088885149d77d30f8a627e095"
+    },
+    "cpu_content_bytes_removed": 85920585,
+    "native_status": "active_formal_protected"
   },
   "evidence_files": [
     {
@@ -438,7 +481,35 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/frontend-build.log",
       "sha256": "cc0a4bac59ac33246f41aacb4d343db855f404025a9d9614e6871320f7d0d534"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/preflight-report.json",
+      "sha256": "a81a90550af51a6734bbd2d9ecc68caca44032b7a1ef8365faa13954b833eaf4"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/preflight-report.json",
+      "sha256": "02bfa57c4e48cdd430c8ddbc35c4fc6330333f4111f7ce80d585eaae7d12285d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/final-independent-review.json",
+      "sha256": "fe2d88d86758cf511e694ce0d16078046cb3aa91b5dbb48dd4bc3680090558d1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/cpu-cleanup-result.json",
+      "sha256": "367bdf089e3f780dab90f263adc6d4784f7ce9c088885149d77d30f8a627e095"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/cpu-cleanup-postcheck.json",
+      "sha256": "9ab4c42b3a2f8a48885257092265b2f47deab5e0f98287755fc4cc47151864f1"
     }
   ],
-  "next_action": "Run serial one-candidate preflight and bounded formal batches with the same final worker; then offline admission, cleanup and main deployment."
+  "next_action": "Observe the existing CloseStandMixerHead formal batch to terminal, then perform its offline admission audit. OpenStandMixerHead already passed 10/10; never restart either marked phase.",
+  "progress_checkpoint": {
+    "at": "2026-10-29T03:12:55.387846+00:00",
+    "task": "CloseStandMixerHead",
+    "phase": "formal",
+    "session_id": 36965,
+    "driver_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/formal-driver.log",
+    "resume": "Observe existing session or original job, never restart this marked phase. OpenStandMixerHead completed99/10; Close is independent single formal batch."
+  }
 }
