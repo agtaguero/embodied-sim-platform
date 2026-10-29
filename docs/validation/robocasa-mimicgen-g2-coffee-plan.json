@@ -43,7 +43,7 @@
   },
   "goal_id": "G2.16",
   "title": "Official RoboCasa coffee serve/setup/start batch",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "created_at": "2026-10-29T10:12:31.153268+00:00",
   "scope": [
     "CoffeeServeMug",
@@ -606,7 +606,7 @@
       "sha256": "d9ce10c664531281a90d17e4037b7dcb43bd8d5b39cc3e943e0f62cfe909f57f"
     }
   ],
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "Root creates and ff-only integrates this final completion-record commit, verifies main, then updates the tool goal. Any next goal needs separate explicit activation.",
   "independent_review": {
     "status": "approved",
     "review": {
@@ -709,7 +709,7 @@
       ]
     }
   ],
-  "updated_at": "2026-10-29T10:53:29.934407+00:00",
+  "updated_at": "2026-10-29T11:27:29.509174+00:00",
   "branch": "codex/robocasa-mimicgen-g2-coffee",
   "base_commit": "98ff28e3d20d7d440b55148179c5defdcbbefbb2",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029",
@@ -741,12 +741,24 @@
     "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "Root final completion-record commit/ff-only integration and tool-goal update"
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
+  "current_progress": "Actual admission, tests, deployment/UI, artifact cleanup and existing branch closeout verified; final record commit is subsequent root work.",
   "execution": {
     "native_runs": 6,
     "native_generation_candidates": 118,
     "completed_runs_scope": "3 completed diagnostic reports and 3 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
+  },
+  "completed_at": "2026-10-29T11:27:29.509174+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/goal-completion-audit.json",
+    "sha256": "8295143c3d1c1c01118c4396f764564b9ee522b4b81ebd9daa6f03a38618ce09"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "scope": "At helper apply, before creating the final completion-record commit",
+    "tool_goal_status_updated": false
   }
 }

@@ -66,7 +66,7 @@ G2.7及后续已完成批次见下方队列；G2.14已完成，当前推进G2.15
 | G2.13 | DONE | TurnOnStove/TurnOffStove各10/10，完整收尾完成 | G2.14 |
 | G2.14 | DONE | OpenBlenderLid 10/10、CloseBlenderLid 1/10部分准入；主线、页面和清理完成 | G2.15 |
 | G2.15 | DONE | TurnOnBlender 10/10，完整验收、主线、部署、页面和清理完成 | G2.16 |
-| G2.16 | VERIFIED | CoffeeServeMug/CoffeeSetupMug/StartCoffeeMachine均10/10；审计与原生清理通过，主线和部署收尾中 | G2.17 |
+| G2.16 | DONE | CoffeeServeMug/CoffeeSetupMug/StartCoffeeMachine均10/10；主线、部署、页面和清理完成 | G2.17 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -632,7 +632,5 @@ G2.15 验收与既有分支收口已核实：TurnOnBlender 10/10, 40 candidates,
 从完成 G2.15 的 main `98ff28e` 创建 `codex/robocasa-mimicgen-g2-coffee`。按原队列顺序接入三项同名官方 coffee 任务；重新核对 21 份源码证据与 4 个官方仓库，现场捕获 49 个 provider、3 个 capture、203 个闭包文件和 160 条旧准入。真实 payload、机器人、夹爪、refs、对象与资产均待审计。Serve/Setup 保留 obj/contact 到 coffee_machine receptacle site 的两阶段，Start 保留官方随机 button pose 与缓存成功判据。每项目标 10、累计 200 候选 / 2400 秒 / 4 GiB，正成功部分准入；不转移旧任务剩余额度。
 
 <!-- g216-final-progress:start -->
-G2.16实现`17c2f84`验证记录保持不变；CoffeeServeMug 10/10，27候选，275.246秒，v2=passed，原job=succeeded，stop=target_reached；CoffeeSetupMug 10/10，25候选，310.322秒，v2=passed，原job=succeeded，stop=target_reached；StartCoffeeMachine 10/10，63候选，484.516秒，v2=passed，原job=succeeded，stop=target_reached。共核验780个HDF5数组、5499条训练转换；官方any-step成功30，final-state成功29。
-
-已按实际清理报告删除60个中间数组文件，含CPU临时树共574517578字节文件内容；保留30条canonical轨迹和3份HDF5。部署`d611a4a`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.16验收记录](validation/validation-robocasa-mimicgen-g2-coffee.json)。
+G2.16 验收与既有分支收口已核实：CoffeeServeMug 10/10, 27 candidates, v2=passed, original job=succeeded; CoffeeSetupMug 10/10, 25 candidates, v2=passed, original job=succeeded; StartCoffeeMachine 10/10, 63 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 30 条 canonical 和 3 份 HDF5；精确清理共 574968842 字节文件内容。已合入 main 23ffbd1ecb240be693a0a12413c288bf93d87422，原任务分支已安全删除，W 已 detached。本记录生成时，其最终文档提交尚未创建，由 root 随后提交、ff-only 合入并更新 goal；后续目标未激活。详见 [G2.16 验收记录](validation/validation-robocasa-mimicgen-g2-coffee.json)。
 <!-- g216-final-progress:end -->
