@@ -1,0 +1,148 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.16",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "updated_at": "2026-10-29T10:32:53.563901+00:00",
+  "scope": [
+    "CoffeeServeMug",
+    "CoffeeSetupMug",
+    "StartCoffeeMachine"
+  ],
+  "branch": "codex/robocasa-mimicgen-g2-coffee",
+  "base_commit": "98ff28e3d20d7d440b55148179c5defdcbbefbb2",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029",
+  "previous_goal": "G2.15",
+  "previous_goal_completed": true,
+  "goal_created": true,
+  "activation_authorized": true,
+  "plan": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-coffee-plan.json",
+    "sha256": "960369f2b71a869f2ba0ed38912ef2c741f223c132ba2c3111517124a64a2359"
+  },
+  "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-coffee-plan.json",
+  "tracked_plan_written": true,
+  "static_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/next-goal-static-review.json",
+    "sha256": "d9ce10c664531281a90d17e4037b7dcb43bd8d5b39cc3e943e0f62cfe909f57f"
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "implementation": null,
+  "baseline": {
+    "status": "captured",
+    "providers": 49,
+    "capture": 3,
+    "closure_files": 203,
+    "gates": 160,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/execution-identity-baseline.json",
+      "sha256": "7ccec01b78fada826d1ed730544ffdb45a68d65c434e329d1528d6515b8f20b9"
+    },
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/deploy-prior-gates.json",
+      "sha256": "685282cebeb247eba1b294b76f36205be7591f9b7e69fd6753f9506a6ae19f8f"
+    }
+  },
+  "temporary_validation_links": null,
+  "tasks": {
+    "CoffeeServeMug": {
+      "official_static_boundary": "independently_reviewed_and_hash_reverified",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    },
+    "CoffeeSetupMug": {
+      "official_static_boundary": "independently_reviewed_and_hash_reverified",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    },
+    "StartCoffeeMachine": {
+      "official_static_boundary": "independently_reviewed_and_hash_reverified",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    }
+  },
+  "tests": {
+    "status": "not_started"
+  },
+  "execution": {
+    "native_runs": 0,
+    "native_generation_candidates": 0,
+    "new_capability_gates": 0,
+    "old_extra_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "cleanup": {
+    "status": "not_started"
+  },
+  "deployment": {
+    "status": "not_started"
+  },
+  "integration": {
+    "status": "not_started"
+  },
+  "next_action": "Audit each exact official 20250819 human coffee source payload before choosing task-local converters or native preparation.",
+  "activation": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/activation.json",
+    "sha256": "e6f173bee94d753c1bac7344b4edeeade43311bb3760fa3dd5878c3458972d41"
+  },
+  "independent_review": {
+    "status": "approved",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/next-goal-root-review.json",
+      "sha256": "3dee9710f68d01bfc2f49b0c897f993f49b7b33e8f56450482f28daa0081e005"
+    },
+    "static_files_reverified": 21
+  },
+  "goal_tool_record": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/goal-tool-creation.json",
+    "sha256": "f6366fd886dae2344f9f7e99360c650ead476752cab50bfd3d0acf849a04dbe6"
+  },
+  "previous_goal_final_closeout": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/final-documentation-integration.json",
+    "sha256": "a0b4661b4f8cf771405a2c54db269208e0a5cff612e0986de7cf32229307edba"
+  }
+}

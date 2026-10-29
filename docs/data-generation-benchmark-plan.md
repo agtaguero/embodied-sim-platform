@@ -622,5 +622,14 @@ G2.14实现`04e1b2a`验证记录保持不变；OpenBlenderLid 10/10，16候选�
 从完成 G2.14 的 main `6592477` 创建 `codex/robocasa-mimicgen-g2-blender-power`。仅接入官方同名 TurnOnBlender，19份边界文件重新核对，实际捕获48个provider、3个capture、199个闭包文件及159项旧准入基线。20250822 human数据及真实机器人、夹爪、refs、对象与资产仍待审计，不复用开盖/关盖的空对象假设。单终结button阶段、盖到位后的接触释放沿与官方turned_on缓存判据保持；目标10、200候选/2400秒/4GiB、正成功部分准入规则保持。
 
 <!-- g215-final-progress:start -->
-G2.15 验收与既有分支收口已核实：TurnOnBlender 10/10, 40 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 10 条 canonical 和 1 份 HDF5；精确清理共 204302394 字节文件内容。已合入 main a7b55a4155f99bf1c406ea4b65d04ae72af8e874，原任务分支已安全删除，W 已 detached。本记录生成时，其最终文档提交尚未创建，由 root 随后提交、ff-only 合入并更新 goal；后续目标未激活。详见 [G2.15 验收记录](validation/validation-robocasa-mimicgen-g2-blender-power.json)。
+G2.15 验收与既有分支收口已核实：TurnOnBlender 10/10, 40 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 10 条 canonical 和 1 份 HDF5；精确清理共 204302394 字节文件内容。已合入 main a7b55a4155f99bf1c406ea4b65d04ae72af8e874，原任务分支已安全删除，W 已 detached。完成记录已随后提交并 ff-only 合入 main `98ff28e`，G2.15 goal 已完成（约38分07秒）；后续 G2.16 已独立激活。详见 [G2.15 验收记录](validation/validation-robocasa-mimicgen-g2-blender-power.json)。
 <!-- g215-final-progress:end -->
+
+
+### G2.16 — 官方 CoffeeServeMug / CoffeeSetupMug / StartCoffeeMachine（输入待审计）
+
+从完成 G2.15 的 main `98ff28e` 创建 `codex/robocasa-mimicgen-g2-coffee`。按原队列顺序接入三项同名官方 coffee 任务；重新核对 21 份源码证据与 4 个官方仓库，现场捕获 49 个 provider、3 个 capture、203 个闭包文件和 160 条旧准入。真实 payload、机器人、夹爪、refs、对象与资产均待审计。Serve/Setup 保留 obj/contact 到 coffee_machine receptacle site 的两阶段，Start 保留官方随机 button pose 与缓存成功判据。每项目标 10、累计 200 候选 / 2400 秒 / 4 GiB，正成功部分准入；不转移旧任务剩余额度。
+
+<!-- g216-final-progress:start -->
+已创建 G2.16 goal，完成静态激活与新基线；下载、准备、原生、测试和新准入均未执行。详见[执行计划](validation/robocasa-mimicgen-g2-coffee-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-coffee.json)。
+<!-- g216-final-progress:end -->

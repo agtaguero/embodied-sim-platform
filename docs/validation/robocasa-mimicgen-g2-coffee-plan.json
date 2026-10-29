@@ -1,0 +1,714 @@
+{
+  "schema_version": 1,
+  "template_source_note": "Historical v0.1 source paths remain template evidence: CoffeeServeMug 2024-05-01; CoffeeSetupMug/StartCoffeeMachine 2024-04-25; filter100_demos and num_trials3010 do not define this campaign input or budget. Independently audit each exact same-name 20250819 human archive and freeze first10.",
+  "required_acceptance_checks": [
+    "Frozen exact same-name source/template/config/MG/provider/execution identity",
+    "Official control and any-step success semantics; final success reported separately",
+    "Complete T/T+1 actions/observations/states/rewards and terminal control preservation",
+    "New scene/initial-state evidence and full frozen-source-pool lineage/split ownership",
+    "Every retained native HDF5 array shape/dtype/byte readback",
+    "Training reader over every retained accepted episode and independent export readback",
+    "Earlier provider/capture closures unchanged unless separately revalidated"
+  ],
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "goal_id": "G2.16",
+  "title": "Official RoboCasa coffee serve/setup/start batch",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "created_at": "2026-10-29T10:12:31.153268+00:00",
+  "scope": [
+    "CoffeeServeMug",
+    "CoffeeSetupMug",
+    "StartCoffeeMachine"
+  ],
+  "activation": {
+    "required_previous_goal": "G2.15",
+    "condition": "G2.15 actual native/audit, regression/build, local linear main integration, deploy/API/UI, exact cleanup and safe completed-branch closeout must finish; root direct review and explicit new activation required.",
+    "automatic_activation": false,
+    "previous_goal_completed": true,
+    "goal_created": true,
+    "activated_after_verified_closeout": true,
+    "activated_at": "2026-10-29T10:31:20.434962+00:00",
+    "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029",
+    "base_commit": "98ff28e3d20d7d440b55148179c5defdcbbefbb2",
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/activation.json",
+      "sha256": "e6f173bee94d753c1bac7344b4edeeade43311bb3760fa3dd5878c3458972d41"
+    },
+    "goal_tool_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/goal-tool-creation.json",
+      "sha256": "f6366fd886dae2344f9f7e99360c650ead476752cab50bfd3d0acf849a04dbe6"
+    }
+  },
+  "selection_reason": "Next whole existing kitchen_coffee family in its original queue order: CoffeeServeMug, CoffeeSetupMug, StartCoffeeMachine. No selection by expected success and no aliases.",
+  "frozen_official_sources": {
+    "robocasa": {
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+    },
+    "robosuite": {
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+    },
+    "mimicgen": {
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "robomimic": {
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    }
+  },
+  "shared_adapter_assessment": {
+    "status": "static_algorithm_compatible_pending_input_and_native",
+    "shared_runtime_change_expected": false,
+    "reasons": [
+      "Exact registered same-name current human sources, templates, config NAME, MG classes and environment imports exist for all three queued tasks.",
+      "Two object/body->fixture/site stages or one terminal button/geom stage fit current generic official invocation; none overrides dynamic indices, skip_stage or postprocess.",
+      "RecordingInterface forwards get_datagen_info once without re-extraction; Start button RNG remains inside official interface."
+    ],
+    "required_task_local_work": [
+      "Independent source metadata/resource audit and exact same-name config/provider bindings",
+      "If actual empty fixture_refs/nonempty objects are confirmed, narrowly scoped coffee source converter preserving all metadata/resources; do not reuse Blender task/source IDs or manufacture refs",
+      "Actual prepared/default gripper binding, parser>=5 within unchangedfirst10, regression and native identity evidence"
+    ],
+    "unresolved": [
+      "Real published payload counts/metadata/robot/controller/gripper/assets have not been read",
+      "Current generic runtime supports existing PandaOmron control binding; any different actual source robot/controller is a blocker for separate review, not assumed supported",
+      "Real source may constrain fixture models/button cardinality/reset state; do not assume fixed machine/button/object count or cached turned_on state"
+    ]
+  },
+  "tasks": [
+    {
+      "task_id": "CoffeeServeMug",
+      "official_task_name": "CoffeeServeMug",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/CoffeeServeMug/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/CoffeeServeMug/20250819/mg/demo/2025-08-20-21-54-30",
+        "dataset_registry_horizon": 450,
+        "archive_key": "pretrain/atomic/CoffeeServeMug/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/ibwjkokuk5nbbty5tmted6x1ivhx8k2i",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/ibwjkokuk5nbbty5tmted6x1ivhx8k2i.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_coffee/CoffeeServeMug.json",
+        "sha256": "861498ee4c6e53cfc3a68b3712350a7469fd4d225914d434dde196ce0db5f52c",
+        "name": "CoffeeServeMug",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/CoffeeServeMug/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/CoffeeServeMug/2024-05-01/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "CoffeeServeMug_Config",
+        "registered_NAME": "CoffeeServeMug",
+        "base_class": "MG_Config",
+        "task_config_owner": "CoffeeServeMug_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_CoffeeServeMug",
+        "base_class": "RobosuiteInterface",
+        "dynamic_stages": false,
+        "dynamic_stage_indices": [],
+        "skip_stage": false,
+        "custom_postprocess": false,
+        "postprocess": "Inherited identity function",
+        "pose_type": "body_and_site",
+        "poses": {
+          "obj": "env.objects[\"obj\"].root_body (body)",
+          "coffee_machine": "coffee_machine.name + \"_receptacle_place_site\" (site)"
+        },
+        "signals": [
+          "stage_contact_obj",
+          "stage_place_obj"
+        ],
+        "contact_stage_signal": "stage_contact_obj = right gripper contact with env.objects[\"obj\"]",
+        "terminal_stage_signal": "None; stage_place_obj is observed official success, not a separate stage"
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "obj",
+            "subtask_term_signal": "stage_contact_obj",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "obj",
+            "subtask_term_signal": "stage_contact_obj",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "raw": {
+            "object_ref": "coffee_machine",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "coffee_machine",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "fixture_type": "FixtureType.COFFEE_MACHINE",
+        "counter_selection": "get_fixture(FixtureType.COUNTER, ref=self.coffee_machine)",
+        "reference_registration": "Task/base PickPlaceCoffee uses get_fixture only; no task-specific register_fixture_ref/task_refs/refs mutation. Actual inherited/source metadata must be audited.",
+        "init_robot_base_ref": "self.coffee_machine",
+        "actual_fixture_refs": null,
+        "actual_task_refs": null,
+        "actual_refs": null,
+        "actual_object_cfgs": null,
+        "actual_enabled_fixtures": null,
+        "base_class": "PickPlaceCoffee",
+        "behavior": "machine_to_counter",
+        "object_configuration": "Static declaration: obj mug under coffee machine, boundary-range checkFalse,margin0,valid-placement checkFalse,rotation[pi/8,pi/4]. Actual metadata/object count/resources remain pending.",
+        "success": "Right eef-to-obj >0.25m AND original OU.check_obj_fixture_contact(obj,counter).",
+        "semantic_note": "Both tasks officially use coffee_machine receptacle site for stage2, including Serve whose success destination is counter; do not rewrite stage2 reference to counter.",
+        "diagnostic_requirement": "Read actual mug root body, receptacle site, coffee machine/counter identities, right contact, body/site distances, original success and object placements; do not force placement or infer source reset from fresh reset."
+      },
+      "source_metadata": {
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "refs": null,
+        "enable_fixtures": null,
+        "update_fxtr_cfg_dict": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "input_sha256": null,
+        "prepared_sha256": null,
+        "status": "pending_real_payload_audit"
+      },
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated"
+    },
+    {
+      "task_id": "CoffeeSetupMug",
+      "official_task_name": "CoffeeSetupMug",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/CoffeeSetupMug/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/CoffeeSetupMug/20250819/mg/demo/2025-08-20-21-54-35",
+        "dataset_registry_horizon": 600,
+        "archive_key": "pretrain/atomic/CoffeeSetupMug/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/0mka48bl1kornjb9osxotmb10535cojv",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/0mka48bl1kornjb9osxotmb10535cojv.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_coffee/CoffeeSetupMug.json",
+        "sha256": "91a451d56733efc8c5666b85ab25296fe41cc6b3e7842b78e81d2f297abb3e9a",
+        "name": "CoffeeSetupMug",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/CoffeeSetupMug/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/CoffeeSetupMug/2024-04-25/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "CoffeeSetupMug_Config",
+        "registered_NAME": "CoffeeSetupMug",
+        "base_class": "MG_Config",
+        "task_config_owner": "CoffeeSetupMug_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_CoffeeSetupMug",
+        "base_class": "RobosuiteInterface",
+        "dynamic_stages": false,
+        "dynamic_stage_indices": [],
+        "skip_stage": false,
+        "custom_postprocess": false,
+        "postprocess": "Inherited identity function",
+        "pose_type": "body_and_site",
+        "poses": {
+          "obj": "env.objects[\"obj\"].root_body (body)",
+          "coffee_machine": "coffee_machine.name + \"_receptacle_place_site\" (site)"
+        },
+        "signals": [
+          "stage_contact_obj",
+          "stage_place_obj"
+        ],
+        "contact_stage_signal": "stage_contact_obj = right gripper contact with env.objects[\"obj\"]",
+        "terminal_stage_signal": "None; stage_place_obj is observed official success, not a separate stage"
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "obj",
+            "subtask_term_signal": "stage_contact_obj",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "obj",
+            "subtask_term_signal": "stage_contact_obj",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "raw": {
+            "object_ref": "coffee_machine",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "coffee_machine",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "fixture_type": "FixtureType.COFFEE_MACHINE",
+        "counter_selection": "get_fixture(FixtureType.COUNTER, ref=self.coffee_machine)",
+        "reference_registration": "Task/base PickPlaceCoffee uses get_fixture only; no task-specific register_fixture_ref/task_refs/refs mutation. Actual inherited/source metadata must be audited.",
+        "init_robot_base_ref": "self.coffee_machine",
+        "actual_fixture_refs": null,
+        "actual_task_refs": null,
+        "actual_refs": null,
+        "actual_object_cfgs": null,
+        "actual_enabled_fixtures": null,
+        "base_class": "PickPlaceCoffee",
+        "behavior": "counter_to_machine",
+        "object_configuration": "Static declaration: obj mug on counter referenced to coffee machine, region size[.30,.40],pos[\"ref\",-1],rotation[pi/4,pi/2]. Actual metadata/object count/resources remain pending.",
+        "success": "Right eef-to-obj >0.25m AND receptacle placement: mug body XY distance to receptacle_place_site <0.04m and absolute Z distance <0.10m; no contact requirement in pouring predicate.",
+        "semantic_note": "Both tasks officially use coffee_machine receptacle site for stage2, including Serve whose success destination is counter; do not rewrite stage2 reference to counter.",
+        "diagnostic_requirement": "Read actual mug root body, receptacle site, coffee machine/counter identities, right contact, body/site distances, original success and object placements; do not force placement or infer source reset from fresh reset."
+      },
+      "source_metadata": {
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "refs": null,
+        "enable_fixtures": null,
+        "update_fxtr_cfg_dict": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "input_sha256": null,
+        "prepared_sha256": null,
+        "status": "pending_real_payload_audit"
+      },
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated"
+    },
+    {
+      "task_id": "StartCoffeeMachine",
+      "official_task_name": "StartCoffeeMachine",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/StartCoffeeMachine/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/StartCoffeeMachine/20250819/mg/demo/2025-08-21-09-42-00",
+        "dataset_registry_horizon": 300,
+        "archive_key": "pretrain/atomic/StartCoffeeMachine/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/nuxedfa2q9c0ameuuv1p1p33bxawzk44",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/nuxedfa2q9c0ameuuv1p1p33bxawzk44.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_coffee/StartCoffeeMachine.json",
+        "sha256": "dd26a72f5272194318e62f25556358e46424523b675ad28c66fe754cedf9d5b4",
+        "name": "StartCoffeeMachine",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/StartCoffeeMachine/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_coffee/StartCoffeeMachine/2024-04-25/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "StartCoffeeMachine_Config",
+        "registered_NAME": "StartCoffeeMachine",
+        "base_class": "MG_Config",
+        "task_config_owner": "StartCoffeeMachine_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_StartCoffeeMachine",
+        "base_class": "RobosuiteInterface",
+        "dynamic_stages": false,
+        "dynamic_stage_indices": [],
+        "skip_stage": false,
+        "custom_postprocess": false,
+        "postprocess": "Inherited identity function",
+        "pose_type": "geom",
+        "poses": {
+          "button": "coffee_machine.name + \"_\" + env.rng.choice(coffee_machine._start_button_names)"
+        },
+        "signals": [
+          "success"
+        ],
+        "contact_stage_signal": null,
+        "pose_rng": "Official get_object_poses consumes env.rng.choice on every call, including when only one name exists; preserve exact call sequence and candidate seeding, do not pin a button or make diagnostic interface calls."
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "button",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "button",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "fixture_type": "FixtureType.COFFEE_MACHINE",
+        "counter_selection": "get_fixture(FixtureType.COUNTER, ref=self.coffee_machine)",
+        "reference_registration": "Task/base PickPlaceCoffee uses get_fixture only; no task-specific register_fixture_ref/task_refs/refs mutation. Actual inherited/source metadata must be audited.",
+        "init_robot_base_ref": "self.coffee_machine",
+        "actual_fixture_refs": null,
+        "actual_task_refs": null,
+        "actual_refs": null,
+        "actual_object_cfgs": null,
+        "actual_enabled_fixtures": null,
+        "base_class": "Kitchen",
+        "object_configuration": "Static declaration: obj mug under coffee_machine, boundary-range check False, margin0, valid-placement check False, rotation[pi/8,pi/4]; actual count/assets pending.",
+        "success": "coffee_machine.get_state()[\"turned_on\"] AND coffee_machine.gripper_button_far(env); right eef must be >0.15m from every actual start button geom. No mug-placement predicate added to this success.",
+        "cached_state": "CoffeeMachine.update_state latches _turned_on false->true when right gripper contacts any actual start-button geom, then sets each coffee-liquid site alpha to1 or0 from cache. It is not release-edge toggling; preserve original update/reset sequence and site effects.",
+        "diagnostic_requirement": "Read all _start_button_names/geoms, _coffee_liquid_site_names/alpha, cached turned_on, right-eef per-button distances, mug/object metadata and current placement without extra RNG or update calls."
+      },
+      "source_metadata": {
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "refs": null,
+        "enable_fixtures": null,
+        "update_fxtr_cfg_dict": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "input_sha256": null,
+        "prepared_sha256": null,
+        "status": "pending_real_payload_audit"
+      },
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated"
+    }
+  ],
+  "static_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/next-goal-static-review.json",
+    "sha256": "d9ce10c664531281a90d17e4037b7dcb43bd8d5b39cc3e943e0f62cfe909f57f"
+  },
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/next-goal-static-review.json",
+      "sha256": "d9ce10c664531281a90d17e4037b7dcb43bd8d5b39cc3e943e0f62cfe909f57f"
+    }
+  ],
+  "next_action": "Audit each exact official 20250819 human coffee source payload before choosing task-local converters or native preparation.",
+  "independent_review": {
+    "status": "approved",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/next-goal-root-review.json",
+      "sha256": "3dee9710f68d01bfc2f49b0c897f993f49b7b33e8f56450482f28daa0081e005"
+    },
+    "static_files_reverified": 21
+  },
+  "execution_identity": {
+    "expected_commit": null,
+    "worker_code_sha256": null,
+    "baseline": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/execution-identity-baseline.json",
+      "sha256": "7ccec01b78fada826d1ed730544ffdb45a68d65c434e329d1528d6515b8f20b9"
+    },
+    "temporary_links": null,
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/deploy-prior-gates.json",
+      "sha256": "685282cebeb247eba1b294b76f36205be7591f9b7e69fd6753f9506a6ae19f8f"
+    }
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 30,
+    "formal_max_candidates_total": 600,
+    "formal_max_wall_seconds_total": 7200,
+    "formal_output_max_bytes_total": 12884901888,
+    "native_preflight_additional_candidates_total": 3,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+  },
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "input_audit",
+      "requirements": [
+        "Verify each exact same-name 20250819 human archive and complete payload/model XML/all object assets; published MG is reference only.",
+        "Read actual robot/controller/gripper and all fixture_refs/object_cfgs/task_refs/refs/kwargs; every actual metadata field remains pending until read.",
+        "Freeze first10 unchanged. If source contract needs a coffee-only converter, review it without modifying official metadata/algorithm or existing providers."
+      ]
+    },
+    {
+      "step": 2,
+      "name": "official_prepare_and_actual_reset",
+      "requirements": [
+        "For each task, serial official prepare plus one real default-gripper/fresh-reset diagnostic share600s; preserve original source reset_to/forward/update_state calls.",
+        "Serve/Setup: preserve obj/contact[10,20] -> coffee_machine receptacle site/terminalNone->[0,0],noise.05/interp5/NN5, select_src_per_subtask=true. Serve stage2 remains coffee_machine despite counter success target.",
+        "Start: preserve single button terminal stage/noise.05/interp5/NN5, official env.rng.choice on every get_object_poses call, cached latch and all-button >.15m success distance. No forced button/cache/RNG/state.",
+        "Record actual mug root body, coffee machine/counter/receptacle site, every start button/coffee-liquid site, kwargs and native success observationally without an extra interface/RNG/update call.",
+        "Require >=5 unique parser-valid keys within unchanged first10; preserve full-pool lineage and all exclusions, without replacing source episodes."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "complete_tracked_runtime_bindings",
+      "requirements": [
+        "Fill runtime.prepared and resolved_gripper_binding from actual evidence before regression.",
+        "Freeze prepared/input/provenance/template/stage/asset identities independently for each task."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "freeze_product_tree",
+      "requirements": [
+        "Complete minimal task-local registration and meaningful tests, then freeze product/config and worker identities.",
+        "Compare every previous provider/capture closure; any necessary shared change needs its own identity review and revalidation."
+      ]
+    },
+    {
+      "step": 5,
+      "name": "one_final_regression_and_frontend_build",
+      "requirements": [
+        "After actual prepare/bindings, run one full host platform regression with isolated exact tmp root, frontend node --test --test-isolation=none with actual entry list, and build. Record real terminal logs/counts and actual Node path.",
+        "Do not run final regression concurrently with prepare; later product/runtime changes invalidate this boundary."
+      ]
+    },
+    {
+      "step": 6,
+      "name": "diagnostic_then_formal",
+      "requirements": [
+        "After final checks pass, execute in queue order CoffeeServeMug then CoffeeSetupMug then StartCoffeeMachine, each one diagnostic then bounded formal then separate v2 audit; no concurrent native tasks.",
+        "Per-task cumulative budgets are independent; no transfer of unused candidates/wall/bytes and no extra200. Retain and audit every actual qualified success; zero stays blocked."
+      ]
+    },
+    {
+      "step": 7,
+      "name": "close_and_integrate",
+      "requirements": [
+        "Verify terminal original job/formal and separate positive-success admission; keep original statuses and stop reason, and report actual/target quantity.",
+        "After no live references, exact task intermediates cleanup with canonical/export fingerprints, independent CPU cleanup; only explicitly superseded diagnostic data may retire.",
+        "Record admission and pre-deploy progress after cleanup; terminalize active_coordinator from real root session record or finished_reports_verified without invented exit.",
+        "Root commits and ff-only integrates, performs main review, deploys and checks API/UI, then cleans exact duplicate dist/temporary links and records post-deploy progress.",
+        "Only after verified cleanup/integration may root safely delete completed branch and finish this goal; subsequent goals require separate review/activation.",
+        "Any accepted_partial GUI requires actual rendered accepted/target and validation_note evidence; synchronize doc.plan SHA after every final plan mutation. Do not claim goal/branch completion before root verifies final closeout."
+      ]
+    }
+  ],
+  "updated_at": "2026-10-29T10:32:53.563901+00:00",
+  "branch": "codex/robocasa-mimicgen-g2-coffee",
+  "base_commit": "98ff28e3d20d7d440b55148179c5defdcbbefbb2",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029",
+  "previous_goal_final_closeout": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/final-documentation-integration.json",
+    "sha256": "a0b4661b4f8cf771405a2c54db269208e0a5cff612e0986de7cf32229307edba"
+  }
+}
