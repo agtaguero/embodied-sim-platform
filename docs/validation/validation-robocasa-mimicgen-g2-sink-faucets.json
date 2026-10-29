@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.11",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
-  "updated_at": "2026-10-29T05:15:04.150006+00:00",
+  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
+  "updated_at": "2026-10-29T05:39:08.810147+00:00",
   "scope": [
     "TurnOnSinkFaucet",
     "TurnOffSinkFaucet"
@@ -48,10 +48,204 @@
     "TurnOnSinkFaucet": {
       "official_static_boundary": "independently_reviewed",
       "official_payload": {
-        "status": "not_started"
+        "status": "passed",
+        "readiness": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/input-readiness-summary.json",
+          "sha256": "24b91e38c77c6595b94b3569bfbc01dd8798aa6343dc73dec99d4862c43f506f"
+        },
+        "source_id": "robocasa-turn-on-sink-faucet-pretrain-20250819-mimicgen-v1",
+        "archive_sha256": "5de2c0f33062ddc83eb45ac67e8cfcf4917d948f5ee81e679af0a57fc343f741",
+        "archive_size_bytes": 77875200,
+        "source_episode_count": 107,
+        "source_samples": 23795,
+        "retained_file_count": 436,
+        "source_index_sha256": "72f06bd03f50c8ef10fd24f00d9920ac6652c8b2f396ddd398eca482ee0dfa2c",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 2053,
+        "input_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/input/source.hdf5",
+        "input_sha256": "48551b903ab868393666645528330667e6a427bc22db837d179011b8532294dc",
+        "provenance_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/input/provenance.json",
+        "provenance_sha256": "bcc0c517fade414c32b95c5cc4e3954995afe76a692141ac4c52d9768cd286d0",
+        "draft_configuration": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/input-configs/TurnOnSinkFaucet.json",
+          "sha256": "89f05328457ae623963e108ef237bd48a5bef3112ac4d8fab19b4ae2971b438f"
+        },
+        "assets": {
+          "bootstrap_resources": 6737,
+          "bootstrap_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/input-configs/assets/TurnOnSinkFaucet.json",
+          "bootstrap_sha256": "a08efebf4e30eac59d04de397e8c902da0ae1d64f376d9405d37721198d56ca3",
+          "exact_existing_full_asset_manifest_subset": true,
+          "new_asset_downloads": 0
+        },
+        "all_retained_actions_states_xml_metadata_audited": true,
+        "all_parquet_columns_read": true,
+        "first10_byte_readback_passed": true,
+        "offline_converter": {
+          "base_module_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+          "base_module_sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+          "episode_metadata_contract": "official_empty_fixture_refs_and_nonempty_object_cfgs",
+          "module_path": "local_platform/generation/robocasa_mimicgen_sink_source.py",
+          "module_sha256": "0b63b68d27aa22c46e9203ef2fca0f205193fce0297b19e9764cc2071162946e",
+          "stand_mixer_converter_used": false
+        },
+        "native_simulation_performed": false
       },
       "source_prepare": {
-        "status": "not_started"
+        "task_id": "TurnOnSinkFaucet",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/TurnOnSinkFaucet.json",
+          "sha256": "37c2b763bf26bbf91027969d2fd92f45e963881d8dff4935873910916fcf3e7b"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/TurnOnSinkFaucet.json",
+          "sha256": "a08efebf4e30eac59d04de397e8c902da0ae1d64f376d9405d37721198d56ca3"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/prepare-result-recovered.json",
+          "sha256": "1226a3274707d18d80dad3e68f3a71b0233ec5ddb291cce1a36f0fb981a88c13"
+        },
+        "original_prepare_failure": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/prepare-result.json",
+          "sha256": "d3a4b96095fed807a3177329ba9f152a6bec4d1947830bfd4998dc5a36379a54"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/resolved-gripper-recovered.json",
+          "sha256": "37c89f67b19489520a98e15594a2838f1e0f688d076cdd214244a7412e776e48"
+        },
+        "diagnostic_resets": 2,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "recovery_assets_guard": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/prepare-recovery-assets-after.json",
+          "sha256": "6bd613572d1c8f7a369bcd5801c87320a4438366221350847964aa9eb4a413ad"
+        },
+        "prepared_sha256": "db262b18610aad3c684dd14b66ecce1e1fd22c3619a223ed315f48b95a6edc01",
+        "input_sha256": "48551b903ab868393666645528330667e6a427bc22db837d179011b8532294dc",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/official-parser.json",
+          "sha256": "2bbd8041a20c72f7c427ccc356358262ee76e3e33cded785917579a3f78ba9e2"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 100.10468499897979,
+        "total_preparation_seconds": 165.81024268385954,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "sink",
+          "class_name": "robocasa.models.fixtures.sink.Sink",
+          "fixture_selection_method": "get_fixture(FixtureType.SINK)",
+          "fixture_present_in_scene": true,
+          "init_robot_base_ref_matches": true,
+          "object_ref": "handle",
+          "pose_type": "geom",
+          "pose_and_contact_geom": "sink_island_group_handle_main",
+          "pose_and_contact_geom_id": 1532,
+          "contact_gripper": "right",
+          "joints": {
+            "handle": {
+              "name": "sink_island_group_handle_joint",
+              "id": 90,
+              "qpos_after_reset": 4.83260293689977e-07,
+              "range": [
+                0.0,
+                0.5
+              ]
+            },
+            "spout": {
+              "name": "sink_island_group_spout_joint",
+              "id": 92,
+              "qpos_after_reset": 0.0,
+              "range": [
+                -1.1344640137963142,
+                1.1344640137963142
+              ]
+            },
+            "temperature": {
+              "name": "sink_island_group_handle_temp_joint",
+              "id": 89,
+              "qpos_after_reset": -7.097018387580005e-08,
+              "range": [
+                -0.7853981633974483,
+                0.7853981633974483
+              ]
+            }
+          },
+          "official_handle_state_after_reset": {
+            "handle_joint": 4.83260293689977e-07,
+            "water_on": false,
+            "water_pressure": "zero",
+            "spout_joint": 0.0,
+            "spout_ori": "center",
+            "temp_joint": -7.097018387580005e-08,
+            "water_temp": 0.49999995481897774,
+            "water_temp_state": "cold"
+          },
+          "water_site": {
+            "name": "sink_island_group_water",
+            "id": 376,
+            "size": [
+              0.006077559370969904,
+              0.23247958726344445,
+              0.005
+            ],
+            "rgba": [
+              0.5,
+              0.75,
+              1.0,
+              0.0
+            ]
+          },
+          "native_behavior": "turn_on",
+          "official_success_after_reset": false,
+          "environment_direct_bases": [
+            "ManipulateSinkFaucet"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at sink; official counter/sink distractors preserved",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": null,
+          "registered_fixture_refs": [],
+          "native_object_names": [
+            "distr_counter_0",
+            "distr_counter_1",
+            "distr_counter_2",
+            "distr_sink"
+          ],
+          "native_object_config_names": [
+            "distr_counter_0",
+            "distr_counter_1",
+            "distr_counter_2",
+            "distr_sink"
+          ],
+          "state_observation": "Official get_handle_state reads and live joints/water-site observations only; original reset/reset_to/update_state and distractor placement retained; no set_handle_state, direct update_state call or extra control step added"
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "official_annotation_status": "passed",
+        "history_note": "Official annotation succeeded; the original reset-helper failure is retained and only reset was retried. No second official prepare invocation."
       },
       "native_preflight": {
         "status": "not_started"
@@ -59,15 +253,347 @@
       "formal": {
         "status": "not_started"
       },
-      "admission_opened": false
+      "admission_opened": false,
+      "source_metadata": {
+        "status": "passed_real_input_prepare_and_reset",
+        "source_episode_count": 107,
+        "source_samples": 23795,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
+        "fixture_refs": {
+          "all_empty": true,
+          "audited_episode_count": 107
+        },
+        "object_cfgs": {
+          "counts": {
+            "3": 37,
+            "2": 46,
+            "4": 24
+          },
+          "all_mjcf_paths_present": true,
+          "original_bytes_preserved": true
+        },
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            149,
+            151,
+            161,
+            165,
+            170,
+            175,
+            178,
+            179,
+            182,
+            183,
+            189,
+            191,
+            195,
+            196,
+            197,
+            198,
+            199,
+            201,
+            203,
+            205,
+            208,
+            209,
+            210,
+            211,
+            212,
+            213,
+            214,
+            215,
+            217,
+            219,
+            221,
+            222,
+            223,
+            225,
+            226,
+            227,
+            229,
+            230,
+            231,
+            232,
+            233,
+            234,
+            235,
+            236,
+            237,
+            241,
+            242,
+            243,
+            244,
+            245,
+            246,
+            247,
+            249,
+            252,
+            253,
+            254,
+            260,
+            261,
+            263,
+            264,
+            265,
+            266,
+            269,
+            273,
+            279,
+            288,
+            310
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "72f06bd03f50c8ef10fd24f00d9920ac6652c8b2f396ddd398eca482ee0dfa2c",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 2053,
+        "input_sha256": "48551b903ab868393666645528330667e6a427bc22db837d179011b8532294dc",
+        "input_provenance_sha256": "bcc0c517fade414c32b95c5cc4e3954995afe76a692141ac4c52d9768cd286d0",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10
+      }
     },
     "TurnOffSinkFaucet": {
       "official_static_boundary": "independently_reviewed",
       "official_payload": {
-        "status": "not_started"
+        "status": "passed",
+        "readiness": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/input-readiness-summary.json",
+          "sha256": "24b91e38c77c6595b94b3569bfbc01dd8798aa6343dc73dec99d4862c43f506f"
+        },
+        "source_id": "robocasa-turn-off-sink-faucet-pretrain-20250819-mimicgen-v1",
+        "archive_sha256": "143edde6ee72c1a2092f1275ee9ba7427fa665a7b03e7dbbd6ad4c133e095025",
+        "archive_size_bytes": 54231040,
+        "source_episode_count": 106,
+        "source_samples": 12309,
+        "retained_file_count": 432,
+        "source_index_sha256": "7fd67db9a39129413fd9ad59b28f756f5dde754fde339ce3594e45d8ca825917",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 1204,
+        "input_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/input/source.hdf5",
+        "input_sha256": "ef94ae84efd95ba9ea110ff6c922043b73921a6d6a81db125438cd67279849d4",
+        "provenance_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/input/provenance.json",
+        "provenance_sha256": "51e4fcd31d07f93973766d506a2631fb57aee4532bbab150e409520babadc3d9",
+        "draft_configuration": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/input-configs/TurnOffSinkFaucet.json",
+          "sha256": "bc7d717a2130f4e52b7db02cd50c126280a2bab2ba05a0c2d6c6e0a7f767268c"
+        },
+        "assets": {
+          "bootstrap_resources": 6757,
+          "bootstrap_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/input-configs/assets/TurnOffSinkFaucet.json",
+          "bootstrap_sha256": "3c81ee5cefe086d8aa8549ce815fb1cd354dc6e9322408f933c6adecdb04f018",
+          "exact_existing_full_asset_manifest_subset": true,
+          "new_asset_downloads": 0
+        },
+        "all_retained_actions_states_xml_metadata_audited": true,
+        "all_parquet_columns_read": true,
+        "first10_byte_readback_passed": true,
+        "offline_converter": {
+          "base_module_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+          "base_module_sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+          "episode_metadata_contract": "official_empty_fixture_refs_and_nonempty_object_cfgs",
+          "module_path": "local_platform/generation/robocasa_mimicgen_sink_source.py",
+          "module_sha256": "0b63b68d27aa22c46e9203ef2fca0f205193fce0297b19e9764cc2071162946e",
+          "stand_mixer_converter_used": false
+        },
+        "native_simulation_performed": false
       },
       "source_prepare": {
-        "status": "not_started"
+        "task_id": "TurnOffSinkFaucet",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/TurnOffSinkFaucet.json",
+          "sha256": "53177a2cfec1bd38f26cce7a770fc7fea2e4a3fdb876285fb0b0e8d20e49d2e3"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/TurnOffSinkFaucet.json",
+          "sha256": "3c81ee5cefe086d8aa8549ce815fb1cd354dc6e9322408f933c6adecdb04f018"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/prepare-result.json",
+          "sha256": "a1b80aa074c286db44d1a3831e09c48014b7932565b7c23359ce2fee97ed9989"
+        },
+        "original_prepare_failure": null,
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/resolved-gripper.json",
+          "sha256": "6f77ce2dd81e8f783dcb8dc9e2651f152d8a160aaff1a37e3db69277136f1b0b"
+        },
+        "diagnostic_resets": 1,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "recovery_assets_guard": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/prepare-recovery-assets-after.json",
+          "sha256": "6bd613572d1c8f7a369bcd5801c87320a4438366221350847964aa9eb4a413ad"
+        },
+        "prepared_sha256": "56cbaa74c18c42e7ea6b6e7e0881ed2eec32577e44adf69a49269b3fd13272b3",
+        "input_sha256": "ef94ae84efd95ba9ea110ff6c922043b73921a6d6a81db125438cd67279849d4",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/official-parser.json",
+          "sha256": "da640c8da778bb5d2ddbc0fc8cb4458109b4028f82b01dbc8d96061ba84fa6b1"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 93.09639450511895,
+        "total_preparation_seconds": 126.15762699604966,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "sink",
+          "class_name": "robocasa.models.fixtures.sink.Sink",
+          "fixture_selection_method": "get_fixture(FixtureType.SINK)",
+          "fixture_present_in_scene": true,
+          "init_robot_base_ref_matches": true,
+          "object_ref": "handle",
+          "pose_type": "geom",
+          "pose_and_contact_geom": "sink_island_group_handle_main",
+          "pose_and_contact_geom_id": 1532,
+          "contact_gripper": "right",
+          "joints": {
+            "handle": {
+              "name": "sink_island_group_handle_joint",
+              "id": 90,
+              "qpos_after_reset": 0.44618257796312216,
+              "range": [
+                0.0,
+                0.5
+              ]
+            },
+            "spout": {
+              "name": "sink_island_group_spout_joint",
+              "id": 92,
+              "qpos_after_reset": 0.0,
+              "range": [
+                -1.1344640137963142,
+                1.1344640137963142
+              ]
+            },
+            "temperature": {
+              "name": "sink_island_group_handle_temp_joint",
+              "id": 89,
+              "qpos_after_reset": -7.097017430146563e-08,
+              "range": [
+                -0.7853981633974483,
+                0.7853981633974483
+              ]
+            }
+          },
+          "official_handle_state_after_reset": {
+            "handle_joint": 0.44618257796312216,
+            "water_on": true,
+            "water_pressure": "high",
+            "spout_joint": 0.0,
+            "spout_ori": "center",
+            "temp_joint": -7.097017430146563e-08,
+            "water_temp": 0.4999999548189838,
+            "water_temp_state": "cold"
+          },
+          "water_site": {
+            "name": "sink_island_group_water",
+            "id": 376,
+            "size": [
+              0.006077559370969904,
+              0.23247958726344445,
+              0.005
+            ],
+            "rgba": [
+              0.5,
+              0.75,
+              1.0,
+              0.5
+            ]
+          },
+          "native_behavior": "turn_off",
+          "official_success_after_reset": false,
+          "environment_direct_bases": [
+            "ManipulateSinkFaucet"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at sink; official counter/sink distractors preserved",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": null,
+          "registered_fixture_refs": [],
+          "native_object_names": [
+            "distr_counter_0",
+            "distr_counter_1",
+            "distr_counter_2",
+            "distr_sink"
+          ],
+          "native_object_config_names": [
+            "distr_counter_0",
+            "distr_counter_1",
+            "distr_counter_2",
+            "distr_sink"
+          ],
+          "state_observation": "Official get_handle_state reads and live joints/water-site observations only; original reset/reset_to/update_state and distractor placement retained; no set_handle_state, direct update_state call or extra control step added"
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "official_annotation_status": "passed"
       },
       "native_preflight": {
         "status": "not_started"
@@ -75,7 +601,152 @@
       "formal": {
         "status": "not_started"
       },
-      "admission_opened": false
+      "admission_opened": false,
+      "source_metadata": {
+        "status": "passed_real_input_prepare_and_reset",
+        "source_episode_count": 106,
+        "source_samples": 12309,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
+        "fixture_refs": {
+          "all_empty": true,
+          "audited_episode_count": 106
+        },
+        "object_cfgs": {
+          "counts": {
+            "2": 33,
+            "3": 41,
+            "4": 32
+          },
+          "all_mjcf_paths_present": true,
+          "original_bytes_preserved": true
+        },
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            155,
+            156,
+            161,
+            167,
+            170,
+            171,
+            175,
+            176,
+            177,
+            181,
+            185,
+            187,
+            189,
+            192,
+            193,
+            194,
+            195,
+            196,
+            198,
+            199,
+            200,
+            201,
+            203,
+            204,
+            205,
+            206,
+            207,
+            208,
+            211,
+            213,
+            217,
+            218,
+            219,
+            221,
+            222,
+            223,
+            224,
+            225,
+            226,
+            227,
+            229,
+            230,
+            231,
+            234,
+            235,
+            236,
+            237,
+            239,
+            241,
+            242,
+            243,
+            244,
+            245,
+            247,
+            251,
+            252,
+            254,
+            255,
+            259,
+            261,
+            263,
+            266,
+            269,
+            270,
+            273,
+            275,
+            305,
+            310,
+            323,
+            331
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "7fd67db9a39129413fd9ad59b28f756f5dde754fde339ce3594e45d8ca825917",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 1204,
+        "input_sha256": "ef94ae84efd95ba9ea110ff6c922043b73921a6d6a81db125438cd67279849d4",
+        "input_provenance_sha256": "51e4fcd31d07f93973766d506a2631fb57aee4532bbab150e409520babadc3d9",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10
+      }
     }
   },
   "execution": {
@@ -91,5 +762,23 @@
     "status": "not_needed_yet",
     "preserve_official_inputs_and_install_caches": true
   },
-  "next_action": "Independently audit each actual official payload and fixture_refs/object_cfgs contract before choosing converter or changing product files."
+  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
+  "baseline": {
+    "old_providers": 40,
+    "capture_backends": 3,
+    "closure_files": 171,
+    "prior_gate_entries": 151,
+    "execution_identity": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/execution-identity-baseline.json",
+      "sha256": "6e6ffa2050ff38409a869a149c98b37f565dd99b63040f5ada4586336aade741"
+    },
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/deploy-prior-gates.json",
+      "sha256": "0762cb3eb8d10f6e6ececde7843405f03ff3dfde529b622cceb396ae57d4f5c2"
+    }
+  },
+  "temporary_test_links": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/temporary-validation-links.json",
+    "sha256": "a48b0429790c3e17886a95e5c2067653e11378be21bab837438b15d7613adde0"
+  }
 }
