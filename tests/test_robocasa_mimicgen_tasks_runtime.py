@@ -10,34 +10,43 @@ from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation.source_replay import file_hash
 
 
-@pytest.mark.parametrize('task_id,contact,offset', [
-    ('OpenOven', 'stage_contact_handle', [5, 10]),
-    ('CloseOven', 'stage_contact_door', [10, 20]),
-    ('OpenToasterOvenDoor', 'stage_contact_handle', [5, 10]),
-    ('CloseToasterOvenDoor', 'stage_contact_door', [10, 20]),
-    ('OpenDishwasher', 'stage_contact_handle', [5, 10]),
-    ('CloseDishwasher', 'stage_contact_door', [10, 20]),
-    ('OpenMicrowave', 'stage_contact_handle', [5, 10]),
-    ('CloseMicrowave', 'stage_contact_door', [10, 20]),
+@pytest.mark.parametrize('task_id,object_ref,contact,offset', [
+    ('OpenOven', 'handle', 'stage_contact_handle', [5, 10]),
+    ('CloseOven', 'handle', 'stage_contact_door', [10, 20]),
+    ('OpenToasterOvenDoor', 'handle', 'stage_contact_handle', [5, 10]),
+    ('CloseToasterOvenDoor', 'handle', 'stage_contact_door', [10, 20]),
+    ('OpenDishwasher', 'handle', 'stage_contact_handle', [5, 10]),
+    ('CloseDishwasher', 'handle', 'stage_contact_door', [10, 20]),
+    ('OpenMicrowave', 'handle', 'stage_contact_handle', [5, 10]),
+    ('CloseMicrowave', 'handle', 'stage_contact_door', [10, 20]),
+    ('OpenStandMixerHead', 'head', 'stage_contact_head', [10, 20]),
+    ('CloseStandMixerHead', 'head', 'stage_contact_head', [10, 20]),
 ])
-def test_door_bindings_keep_distinct_official_stages(task_id, contact, offset):
+def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contact, offset):
     definition = runtime.load_task_definition(task_id)
     assert definition['official_task_name'] == task_id
     stages = definition['runtime']['official_subtasks']
     assert len(stages) == 2
     first, final = (stage['effective'] for stage in stages)
-    assert first['object_ref'] == final['object_ref'] == 'handle'
+    assert first['object_ref'] == final['object_ref'] == object_ref
     assert first['subtask_term_signal'] == contact
     assert first['subtask_term_offset_range'] == offset
     assert final['subtask_term_signal'] is None
     assert final['subtask_term_offset_range'] == [0, 0]
 
 
-@pytest.mark.parametrize('task_id', ['OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave'])
-def test_door_has_its_own_exact_official_binding(task_id):
+@pytest.mark.parametrize('task_id,template_group', [
+    ('OpenDishwasher', 'kitchen_doors'),
+    ('CloseDishwasher', 'kitchen_doors'),
+    ('OpenMicrowave', 'kitchen_doors'),
+    ('CloseMicrowave', 'kitchen_doors'),
+    ('OpenStandMixerHead', 'kitchen_stand_mixer'),
+    ('CloseStandMixerHead', 'kitchen_stand_mixer'),
+])
+def test_task_has_its_own_exact_official_binding(task_id, template_group):
     definition, task = runtime.task_binding(task_id)
     assert task['official_config_class'] == 'Kitchen' + task_id + '_Config'
-    assert task['template'] == f'mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/{task_id}.json'
+    assert task['template'] == f'mimicgen/exps/templates/robocasa/single_stage/{template_group}/{task_id}.json'
     assert task['prepared']['interface_name'] == 'MG_' + task_id
     assert task['pretrain_compat']['kwargs'] == {
         'layout_ids': -2, 'style_ids': -2, 'obj_instance_split': 'pretrain'}
@@ -49,7 +58,7 @@ def test_door_has_its_own_exact_official_binding(task_id):
         f'config/generation/robocasa-mimicgen-tasks/assets/{task_id}.json']
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead'])
 def bound_input(tmp_path, monkeypatch, request):
     task_id = request.param
     definition = copy.deepcopy(runtime.load_task_definition(task_id))

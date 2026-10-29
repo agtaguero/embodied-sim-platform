@@ -21,7 +21,10 @@ MODALITY = {'action': {key: {'original_key': 'action', 'start': start, 'end': en
 
 @pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave'])
 def task_source(tmp_path, monkeypatch, request):
-    task = request.param
+    return make_task_source(tmp_path, monkeypatch, request.param)
+
+
+def make_task_source(tmp_path, monkeypatch, task):
     config = copy.deepcopy(source.load_task_definition(task))
     binding = config['source']
     binding['episode_count'] = 11
@@ -91,7 +94,7 @@ def task_source(tmp_path, monkeypatch, request):
     monkeypatch.setattr(source, '_official_forward', lambda root: (MAPPING, forward, {'sha256': 'b'*64}))
     monkeypatch.setattr(source, '_read_actions', lambda path: arrays[Path(path).stem].copy())
     return dict(root=tmp_path, task=task, config=config, binding=binding, configs=configs, data=data,
-                directory=directory, arrays=arrays, states=states, reseal=reseal, asset=asset)
+                directory=directory, arrays=arrays, states=states, episodes=episodes, reseal=reseal, asset=asset)
 
 
 def test_complete_index_and_selected_input_are_lossless(task_source):

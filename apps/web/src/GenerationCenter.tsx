@@ -146,6 +146,7 @@ function GenerationForm({recipes, datasets, checking, catalogError, historical, 
     'OpenToasterOvenDoor', 'CloseToasterOvenDoor',
     'OpenDishwasher', 'CloseDishwasher',
     'OpenMicrowave', 'CloseMicrowave',
+    'OpenStandMixerHead', 'CloseStandMixerHead',
   ].some(task => recipe?.id === `robocasa.${task}.mimicgen.v1`) && recipe?.source_kind === 'official'
   const requiresSource = (method === 'DEMO_AUGMENT' && !officialMimicGen) || (method === 'SOURCE_REPLAY' && recipe?.source_kind === 'dataset')
   const sourceCount = recipe?.source_kind === 'dataset' ? datasets.find(item => item.id === source)?.accepted_episodes || 0 : recipe?.source_episode_count || 0
