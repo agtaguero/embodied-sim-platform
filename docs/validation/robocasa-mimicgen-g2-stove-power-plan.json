@@ -1,0 +1,699 @@
+{
+  "schema_version": 1,
+  "goal_id": "G2.13",
+  "title": "Official RoboCasa MimicGen stove power pair",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "created_at": "2026-10-29T06:34:46.445541+00:00",
+  "scope": [
+    "TurnOnStove",
+    "TurnOffStove"
+  ],
+  "activation": {
+    "required_previous_goal": "G2.12",
+    "condition": "G2.12 input/native/formal/admission evidence, final regression/build, local linear main integration, deployment/API/UI, artifact and temporary-link/dist cleanup, and safe completed-branch cleanup must all finish before explicit activation.",
+    "automatic_activation": false,
+    "previous_goal_completed": true,
+    "previous_goal_record": "docs/validation/validation-robocasa-mimicgen-g2-microwave-power.json",
+    "goal_created": true,
+    "activated_after_verified_closeout": true,
+    "activated_at": "2026-10-29T07:04:55.096945+00:00",
+    "base_commit": "dd352c3b5cc3329ca343350376ac86fdb551215c",
+    "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029"
+  },
+  "selection_reason": "Both exact task names have frozen official human source registry entries, templates, configs, MG interfaces and environments. Their two-stage knob semantics fit existing generic generation; actual payload conversion and per-episode target restoration require verification.",
+  "frozen_official_sources": {
+    "robocasa": {
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+    },
+    "robosuite": {
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+    },
+    "mimicgen": {
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "robomimic": {
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    }
+  },
+  "shared_adapter_assessment": {
+    "status": "static_algorithm_compatible_pending_input_and_native",
+    "shared_runtime_change_expected": false,
+    "reasons": [
+      "Two ordinary fixed stages; inherited DYNAMIC_STAGE_INDS empty, skip_stage false and no custom postprocess.",
+      "Official interface resolves the episode-specific knob; the current proxy forwards official methods/attributes.",
+      "Existing generic adapter handles NN5, contact offsets, terminal normalization, zero noise and select_src_per_subtask=false without algorithm changes.",
+      "Full ep_meta serialization preserves task_refs; official reset_to restores ep_meta before reset and retains sim.forward/update_state."
+    ],
+    "source_converter_decision": "pending_real_metadata; a new pair-only offline source converter may be needed for empty fixture_refs, independent of native algorithm compatibility",
+    "new_task_local_registration_required": true,
+    "existing_task_native_identity_change_authorized": false,
+    "conditional_risks": [
+      {
+        "id": "official_nonrandom_knob_branch",
+        "status": "pending_actual_payload_and_reset",
+        "evidence": "environment",
+        "line": 39,
+        "finding": "Without task_refs, nonrandom knob_id passes membership assertion then assigns self.knob = self.knob. Initial construction may have no self.knob. Random and restored task_refs paths are separate official branches.",
+        "required_action": "Inspect real env_kwargs.knob_id and every task_refs; preserve metadata. During authorized actual prepare/reset verify branch and selected target. If the branch fails, stop and review the real incompatibility; do not modify official code, force knob_id, substitute task or claim native support."
+      },
+      {
+        "id": "source_fixture_refs_contract",
+        "status": "pending_actual_payload",
+        "finding": "This environment uses get_fixture and serializes task_refs separately; empty fixture_refs is plausible but not observed from payload. Generic offline tasks_source requires nonempty string-valued fixture_refs.",
+        "required_action": "Read real full payload; if refs is empty, review a task-limited exact-pair offline converter preserving {} plus nonempty actual object configs, task_refs and all XML/object MJCF resource membership. Do not reuse another pair source ID or weaken existing providers."
+      },
+      {
+        "id": "episode_selected_knob_and_cookware",
+        "status": "pending_actual_payload_and_reset",
+        "finding": "knob and cookware_burner are per-episode task_refs. Cookware is on selected knob with probability branch <=0.50, otherwise a random valid knob that may still be the same.",
+        "required_action": "Preserve all task_refs and cookware assets/placement; verify selected pose geom, contact body/geoms, target joint and burner site on actual reset. Do not hardcode a location or treat the scene-dependent target as dynamic stages."
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "task_id": "TurnOnStove",
+      "official_task_name": "TurnOnStove",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/TurnOnStove/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/TurnOnStove/20250819/mg/demo/2025-08-21-12-08-41",
+        "dataset_registry_horizon": 450,
+        "archive_key": "pretrain/atomic/TurnOnStove/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/l8my16o129y0yjyo5t16t6ijud2kmz7g",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/l8my16o129y0yjyo5t16t6ijud2kmz7g.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOnStove.json",
+        "sha256": "0bb2e97db78530da885cb00b7b0f540f8c7dc2631a5bd31a6b58123289181da2",
+        "name": "TurnOnStove",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_stove/TurnOnStove/mg",
+          "select_src_per_subtask": false,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_stove/TurnOnStove/2024-05-02/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "TurnOnStove_Config",
+        "registered_NAME": "TurnOnStove",
+        "base_class": "MG_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_TurnOnStove",
+        "object_ref": "knob",
+        "pose_type": "geom",
+        "pose_name": "env.stove.name + \"_knob_{}_main\".format(env.knob)",
+        "contact_body": "env.stove.name + \"_knob_{}\".format(env.knob)",
+        "contact_geoms": "all nested geoms of the selected knob body",
+        "contact_gripper": "right",
+        "signals": [
+          "stage_contact_knob",
+          "success"
+        ],
+        "dynamic_stages": false,
+        "skip_stage": false,
+        "custom_postprocess": false,
+        "target_selection": "episode task_refs.knob when present; otherwise official knob_id/random path"
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "knob",
+            "subtask_term_signal": "stage_contact_knob",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "knob",
+            "subtask_term_signal": "stage_contact_knob",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "raw": {
+            "object_ref": "knob",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "knob",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "base_class": "ManipulateStoveKnob(Kitchen)",
+        "fixture_type": "FixtureType.STOVE",
+        "reference_registration": "get_fixture only in this task path; no register_fixture_ref",
+        "fixture_refs_actual": "pending_archive_metadata_audit",
+        "init_robot_base_ref": "self.stove",
+        "behavior": "turn_on",
+        "initial_target_knob_state": "official set_knob_state(mode=\"off\")",
+        "task_refs": [
+          "knob",
+          "cookware_burner"
+        ],
+        "placement": "Official cookware group at cookware_burner, region locs=[cookware_burner], size=(0.02,0.02), unchanged rotation intervals and full actual object configs/MJCF paths. No actual payload object count assumed.",
+        "success": "stove.is_burner_on(env, burner_loc=env.knob)",
+        "success_boundary": "qpos normalized modulo 2*pi; burner on iff 0.35 <= abs(qpos) <= 2*pi-0.35; no additional eef-distance or object success condition",
+        "state_semantics": "read actual target knob joint and burner site; update_state affects burner visualization from qpos, no microwave _turned_on cache; preserve official setup/reset_to/update_state"
+      },
+      "source_metadata": {
+        "status": "pending_real_payload_audit",
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "knob_id": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "input_sha256": null,
+        "prepared_sha256": null
+      },
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated"
+    },
+    {
+      "task_id": "TurnOffStove",
+      "official_task_name": "TurnOffStove",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/TurnOffStove/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/TurnOffStove/20250819/mg/demo/2025-08-21-10-12-48",
+        "dataset_registry_horizon": 750,
+        "archive_key": "pretrain/atomic/TurnOffStove/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/felqfh6109b36y3b0q8a9w742csojtlk",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/felqfh6109b36y3b0q8a9w742csojtlk.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOffStove.json",
+        "sha256": "d036caab75dfabfbc9dc149e4ba3530b74a45cc7aeece53b0c56e6a0d7565fc2",
+        "name": "TurnOffStove",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_stove/TurnOffStove/mg",
+          "select_src_per_subtask": false,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_stove/TurnOffStove/2024-05-02/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "TurnOffStove_Config",
+        "registered_NAME": "TurnOffStove",
+        "base_class": "MG_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "class_name": "MG_TurnOffStove",
+        "object_ref": "knob",
+        "pose_type": "geom",
+        "pose_name": "env.stove.name + \"_knob_{}_main\".format(env.knob)",
+        "contact_body": "env.stove.name + \"_knob_{}\".format(env.knob)",
+        "contact_geoms": "all nested geoms of the selected knob body",
+        "contact_gripper": "right",
+        "signals": [
+          "stage_contact_knob",
+          "success"
+        ],
+        "dynamic_stages": false,
+        "skip_stage": false,
+        "custom_postprocess": false,
+        "target_selection": "episode task_refs.knob when present; otherwise official knob_id/random path"
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "knob",
+            "subtask_term_signal": "stage_contact_knob",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "knob",
+            "subtask_term_signal": "stage_contact_knob",
+            "subtask_term_offset_range": [
+              10,
+              20
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "raw": {
+            "object_ref": "knob",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "knob",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "base_class": "ManipulateStoveKnob(Kitchen)",
+        "fixture_type": "FixtureType.STOVE",
+        "reference_registration": "get_fixture only in this task path; no register_fixture_ref",
+        "fixture_refs_actual": "pending_archive_metadata_audit",
+        "init_robot_base_ref": "self.stove",
+        "behavior": "turn_off",
+        "initial_target_knob_state": "official set_knob_state(mode=\"on\")",
+        "task_refs": [
+          "knob",
+          "cookware_burner"
+        ],
+        "placement": "Official cookware group at cookware_burner, region locs=[cookware_burner], size=(0.02,0.02), unchanged rotation intervals and full actual object configs/MJCF paths. No actual payload object count assumed.",
+        "success": "not stove.is_burner_on(env, burner_loc=env.knob)",
+        "success_boundary": "qpos normalized modulo 2*pi; burner on iff 0.35 <= abs(qpos) <= 2*pi-0.35; no additional eef-distance or object success condition",
+        "state_semantics": "read actual target knob joint and burner site; update_state affects burner visualization from qpos, no microwave _turned_on cache; preserve official setup/reset_to/update_state"
+      },
+      "source_metadata": {
+        "status": "pending_real_payload_audit",
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "knob_id": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "input_sha256": null,
+        "prepared_sha256": null
+      },
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated"
+    }
+  ],
+  "template_source_note": "Historical v0.1 2024-05-02 paths/filter100_demos and num_trials3010 remain official template evidence; actual integration must use the independently audited fixed first10 20250819 human source under the stated per-task budgets.",
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "input_audit",
+      "requirements": [
+        "Verify exact same-name official human archives and all retained arrays/XML/metadata/assets; published MG and target sources are not the selected source.",
+        "Read actual robot/controller/gripper, fixture_refs, full object_cfgs, task_refs and env_kwargs.knob_id; preserve original absent/null fields.",
+        "Freeze the full first10 source pool and byte-preserving provenance. If generic offline checks fail, review an exact-pair converter preserving refs/task_refs/object paths without changing old providers."
+      ]
+    },
+    {
+      "step": 2,
+      "name": "official_prepare_and_actual_reset",
+      "requirements": [
+        "Run each exact official prepare and one actual default-gripper/reset observation serially within the 600-second per-task cumulative preparation limit.",
+        "Observe the actual stove, selected knob/cookware_burner, knob main geom/contact body and geoms/joint, burner site and qpos-derived success; preserve official setup, reset_to and update_state.",
+        "Resolve the documented nonrandom knob_id branch risk using actual metadata/reset evidence; do not change official behavior to bypass a failure.",
+        "Require at least five unique valid keys within the fixed first10 source pool. Preserve both stages, contact offset [10,20], terminal [0,0], zero noise, NN5 and select_src_per_subtask=false. Do not shrink or expand the frozen pool."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "complete_tracked_runtime_bindings",
+      "requirements": [
+        "Fill runtime.prepared and resolved_gripper_binding from actual evidence before regression.",
+        "Freeze prepared/input/provenance/template/stage/asset identities independently for each task."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "freeze_product_tree",
+      "requirements": [
+        "Complete minimal task-local registration and meaningful tests, then freeze product/config and worker identities.",
+        "Compare every previous provider/capture closure; any necessary shared change needs its own identity review and revalidation."
+      ]
+    },
+    {
+      "step": 5,
+      "name": "one_final_regression_and_frontend_build",
+      "requirements": [
+        "Run one complete platform regression, frontend tests and build only after prepare and tracked runtime bindings are complete.",
+        "Do not run final regression concurrently with prepare; later product/runtime changes invalidate this boundary."
+      ]
+    },
+    {
+      "step": 6,
+      "name": "diagnostic_then_formal",
+      "requirements": [
+        "After final checks pass, run one bounded preflight per task followed by serial formal attempts.",
+        "Count all retries against original per-task budgets; retain and audit every qualified success."
+      ]
+    },
+    {
+      "step": 7,
+      "name": "close_and_integrate",
+      "requirements": [
+        "Record actual/target/stop reason and independent admission without rewriting formal job history.",
+        "Complete local linear main integration, post-merge review, file-accounted cleanup and safe completed-branch cleanup.",
+        "Complete deployed API/UI verification, retained-evidence-safe file cleanup and temporary link/dist cleanup before safe completed-branch deletion."
+      ]
+    }
+  ],
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 20,
+    "formal_max_candidates_total": 400,
+    "formal_max_wall_seconds_total": 4800,
+    "formal_output_max_bytes_total": 8589934592,
+    "native_preflight_additional_candidates_total": 2,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "required_acceptance_checks": [
+    "Frozen exact same-name source/template/config/MG/provider/execution identity",
+    "Official control and any-step success semantics; final success reported separately",
+    "Complete T/T+1 actions/observations/states/rewards and terminal control preservation",
+    "New scene/initial-state evidence and full frozen-source-pool lineage/split ownership",
+    "Every retained native HDF5 array shape/dtype/byte readback",
+    "Training reader over every retained accepted episode and independent export readback",
+    "Earlier provider/capture closures unchanged unless separately revalidated"
+  ],
+  "static_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/next-goal-official-review.json",
+    "sha256": "da501e37508ca95932f739831fa80b2a621d9d131c206dd148bb5360aadb8013"
+  },
+  "evidence": {
+    "registry": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/utils/dataset_registry.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b"
+    },
+    "archive_links": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/models/assets/box_links/box_links_ds.json",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/box_links/box_links_ds.json",
+      "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f"
+    },
+    "environment": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/environments/kitchen/atomic/kitchen_stove.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/environments/kitchen/atomic/kitchen_stove.py",
+      "sha256": "02351ada62c10f20d4dddbdd0ce80e3c693ec47cf9ee32897c773de3dc7f1146",
+      "class_lines": {
+        "ManipulateStoveKnob": {
+          "start": 4,
+          "end": 119
+        },
+        "TurnOnStove": {
+          "start": 122,
+          "end": 124
+        },
+        "TurnOffStove": {
+          "start": 127,
+          "end": 129
+        }
+      }
+    },
+    "fixture": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/models/fixtures/stove.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/fixtures/stove.py",
+      "sha256": "556ef57873bc4c07e2296bb42353666a19731c1c5bc77c9fc867e50aafde0d11",
+      "class_lines": {
+        "Stove": {
+          "start": 19,
+          "end": 352
+        }
+      }
+    },
+    "kitchen_metadata": {
+      "repository": "robocasa",
+      "relative_path": "robocasa/environments/kitchen/kitchen.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/environments/kitchen/kitchen.py",
+      "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56"
+    },
+    "config": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/configs/robocasa/single_stage/config_stove.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/configs/robocasa/single_stage/config_stove.py",
+      "sha256": "6267bc264e11dee0d97541926d9becd3c87b4498c7bdb2a930bf3ab2517d2da0",
+      "class_lines": {
+        "TurnOnStove_Config": {
+          "start": 33,
+          "end": 61
+        },
+        "TurnOffStove_Config": {
+          "start": 64,
+          "end": 92
+        }
+      }
+    },
+    "interface": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/env_interfaces/robocasa/single_stage/mg_stove.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/robocasa/single_stage/mg_stove.py",
+      "sha256": "eaf6197f1457400ac23cf09e0b3cadc2e9d67444ff3086d8719dbc8df50d9de9",
+      "class_lines": {
+        "MG_TurnOnStove": {
+          "start": 5,
+          "end": 44
+        },
+        "MG_TurnOffStove": {
+          "start": 47,
+          "end": 85
+        }
+      }
+    },
+    "interface_base": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/env_interfaces/base.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/base.py",
+      "sha256": "4c3a029fb7449b0722c8651892bbe16f24ca143b2ea109e505e515a9cad41c20"
+    },
+    "robosuite_interface": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/env_interfaces/robosuite.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/robosuite.py",
+      "sha256": "9f6e78c506b12120d36346b9de829364f6e7a5cdee8a5ad5440cb9d11c72038c"
+    },
+    "task_spec": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/configs/task_spec.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/configs/task_spec.py",
+      "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f"
+    },
+    "reset_to": {
+      "repository": "robomimic",
+      "relative_path": "robomimic/envs/env_robosuite.py",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robomimic-source/robomimic/envs/env_robosuite.py",
+      "sha256": "4a65bf1ddb574be55cb3c7fee3ae985d45b44d1b8b5c3def8579522660c73337"
+    },
+    "platform_tasks": {
+      "repository": "platform",
+      "relative_path": "local_platform/generation/robocasa_mimicgen_tasks.py",
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_tasks.py",
+      "sha256": "a36583de64552de4596cc3e73bc644aaa5e59fc2f5f7416f07cb4c364b9a82d3"
+    },
+    "platform_runtime": {
+      "repository": "platform",
+      "relative_path": "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
+      "sha256": "cde464c3b9446c271d02819c7f2b8dc862a87c93ec11b7fe77989d13b001092b"
+    },
+    "platform_source": {
+      "repository": "platform",
+      "relative_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d"
+    },
+    "platform_adapter": {
+      "repository": "platform",
+      "relative_path": "local_platform/generation/robocasa_mimicgen.py",
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen.py",
+      "sha256": "752711bb4ec0cf10b3fd0605a4185a88653f545470a30e556364e8d077372ef2"
+    },
+    "platform_lineage": {
+      "repository": "platform",
+      "relative_path": "local_platform/generation/robocasa_mimicgen_tasks_lineage.py",
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_tasks_lineage.py",
+      "sha256": "3d335f65b3b5621288af78546bf4c7370a8b0e0f02c6aca4d37ff45a3cf73da3"
+    },
+    "template_TurnOnStove": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOnStove.json",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOnStove.json",
+      "sha256": "0bb2e97db78530da885cb00b7b0f540f8c7dc2631a5bd31a6b58123289181da2"
+    },
+    "template_TurnOffStove": {
+      "repository": "mimicgen",
+      "relative_path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOffStove.json",
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/exps/templates/robocasa/single_stage/kitchen_stove/TurnOffStove.json",
+      "sha256": "d036caab75dfabfbc9dc149e4ba3530b74a45cc7aeece53b0c56e6a0d7565fc2"
+    }
+  },
+  "next_action": "Capture unchanged provider/gate baseline, verify actual official 20250819 archives and complete payload/assets; audit fixed first10, task_refs/knob_id and actual reset contracts before prepare, product bindings or any native candidate.",
+  "independent_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/next-goal-root-static-review.json",
+    "sha256": "2e5f4c5178589bba34679080e66245d33de4d8e151dd6fb9c08f2333bc3810bc",
+    "status": "passed_static_no_payload"
+  },
+  "execution_identity": {
+    "expected_commit": null,
+    "worker_code_sha256": null,
+    "baseline": null,
+    "temporary_links": null
+  },
+  "updated_at": "2026-10-29T07:04:55.096945+00:00",
+  "activation_record": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/activation.json",
+    "sha256": "aaf92844fa3b128ed2ebac65fbb1eedfa532868ae104c67ac1c6d5e136dfa45b"
+  }
+}

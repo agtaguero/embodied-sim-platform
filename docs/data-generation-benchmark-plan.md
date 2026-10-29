@@ -580,5 +580,13 @@ G2.11实现`cd50f64`验证记录保持不变；TurnOnSinkFaucet 10/10，51候选
 <!-- g212-final-progress:start -->
 G2.12实现`b9ca026`验证记录保持不变；TurnOnMicrowave 10/10，15候选，156.396秒，v2=passed，原job=succeeded，stop=target_reached；TurnOffMicrowave 10/10，20候选，211.530秒，v2=passed，原job=succeeded，stop=target_reached。共核验520个HDF5数组、2834条训练转换；官方any-step成功20，final-state成功20。
 
-已按实际清理报告删除43个中间数组文件，含CPU临时树与重复构建共272655175字节文件内容；保留20条canonical轨迹、2份HDF5及官方输入和安装缓存。部署`a67c383`、API/页面、临时链接清理均通过，收尾文档已ff-only合入`a4fa2de`，完成分支已安全删除，未推送。G2.12已完成；下一G2.13官方TurnOnStove/TurnOffStove静态边界已独立审核，待单独激活，真实payload/prepare/native尚未执行。详见[G2.12验收记录](validation/validation-robocasa-mimicgen-g2-microwave-power.json)。
+已按实际清理报告删除43个中间数组文件，含CPU临时树与重复构建共272655175字节文件内容；保留20条canonical轨迹、2份HDF5及官方输入和安装缓存。部署`a67c383`、API/页面、临时链接清理均通过，收尾文档已ff-only合入`a4fa2de`，完成分支已安全删除，未推送。G2.12已完成；G2.13官方TurnOnStove/TurnOffStove静态边界已独立审核并于收尾后单独激活，真实payload/prepare/native尚未执行。详见[G2.12验收记录](validation/validation-robocasa-mimicgen-g2-microwave-power.json)。
 <!-- g212-final-progress:end -->
+
+### G2.13 — 官方炉灶开关（已激活，真实输入待核验）
+
+仅推进官方同名 `TurnOnStove` / `TurnOffStove`，基点为 G2.12 收尾主线 `dd352c3`。详见[执行计划](validation/robocasa-mimicgen-g2-stove-power-plan.json)和[进度记录](validation/validation-robocasa-mimicgen-g2-stove-power.json)。
+
+保留官方两阶段旋钮接触→终止、offset `[10,20]` / `[0,0]`、noise 0、NN5、interp5、`select_src_per_subtask=false` 和旋钮关节成功判据。真实 `task_refs.knob/cookware_burner`、refs、对象/资产和夹爪仍待核验；检查非随机 `knob_id` 且缺少 task_refs 的官方分支，不自行修补官方逻辑或强制状态。
+
+每项目标10条，完整审计后有成功但不足10条允许部分准入并记录实际/目标/原因；0条保持阻止。每项正式最多200候选/2400秒/4GiB，另有1候选诊断；不转入旧追加预算。先核验固定首10官方源及prepare/reset，绑定后统一验证，验收后清理、记录及线性合入。当前新原生运行和新增准入均为0。

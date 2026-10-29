@@ -1,0 +1,132 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.13",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "updated_at": "2026-10-29T07:04:55.096945+00:00",
+  "scope": [
+    "TurnOnStove",
+    "TurnOffStove"
+  ],
+  "branch": "codex/robocasa-mimicgen-g2-stove-power",
+  "base_commit": "dd352c3b5cc3329ca343350376ac86fdb551215c",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029",
+  "previous_goal": "G2.12",
+  "previous_goal_completed": true,
+  "plan": "docs/validation/robocasa-mimicgen-g2-stove-power-plan.json",
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "tasks": {
+    "TurnOnStove": {
+      "official_static_boundary": "reviewed_not_native_admission",
+      "official_payload": {
+        "status": "not_started"
+      },
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_preflight": {
+        "status": "not_started"
+      },
+      "formal": {
+        "status": "not_started"
+      },
+      "admission_opened": false
+    },
+    "TurnOffStove": {
+      "official_static_boundary": "reviewed_not_native_admission",
+      "official_payload": {
+        "status": "not_started"
+      },
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_preflight": {
+        "status": "not_started"
+      },
+      "formal": {
+        "status": "not_started"
+      },
+      "admission_opened": false
+    }
+  },
+  "execution": {
+    "native_runs": 0,
+    "native_generation_candidates": 0,
+    "new_capability_gates": 0,
+    "old_extra_candidates_transferred": 0
+  },
+  "tests": {
+    "status": "not_started"
+  },
+  "cleanup": {
+    "status": "not_needed_yet",
+    "preserve_official_inputs_and_install_caches": true
+  },
+  "baseline": {
+    "status": "pending_before_product_edits",
+    "old_providers": null,
+    "capture_backends": null,
+    "closure_files": null,
+    "prior_gate_entries": null,
+    "execution_identity": null,
+    "prior_gates": null
+  },
+  "temporary_test_links": null,
+  "implementation": {
+    "status": "not_started"
+  },
+  "next_action": "Capture unchanged provider/gate baseline, verify actual official 20250819 archives and complete payload/assets; audit fixed first10, task_refs/knob_id and actual reset contracts before prepare, product bindings or any native candidate.",
+  "activation": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/activation.json",
+    "sha256": "aaf92844fa3b128ed2ebac65fbb1eedfa532868ae104c67ac1c6d5e136dfa45b"
+  },
+  "official_static_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/next-goal-root-static-review.json",
+    "sha256": "2e5f4c5178589bba34679080e66245d33de4d8e151dd6fb9c08f2333bc3810bc",
+    "status": "passed_static_no_payload"
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/activation.json",
+      "sha256": "aaf92844fa3b128ed2ebac65fbb1eedfa532868ae104c67ac1c6d5e136dfa45b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/next-goal-root-static-review.json",
+      "sha256": "2e5f4c5178589bba34679080e66245d33de4d8e151dd6fb9c08f2333bc3810bc"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/next-goal-official-review.json",
+      "sha256": "da501e37508ca95932f739831fa80b2a621d9d131c206dd148bb5360aadb8013"
+    }
+  ],
+  "next_goal_activated": false
+}
