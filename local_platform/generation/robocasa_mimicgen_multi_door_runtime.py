@@ -1,0 +1,159 @@
+"""Exact CloseCabinet/CloseFridge binding for observed dynamic-stage generation.
+
+The bounded binding flow follows tasks_runtime without changing existing provider
+identities. Pure input/gripper helpers are reused; calls resolve this module's
+exact-task binding, never the fixed-stage provider binding.
+"""
+from __future__ import annotations
+
+import importlib
+import importlib.metadata
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from .dataset import read_json
+from .source_replay import file_hash
+from . import robocasa_mimicgen_assets
+from .robocasa_mimicgen_tasks_source import source_identity, load_task_definition
+from .provider_registry import registration
+from .robocasa_mimicgen_tasks_runtime import (
+    _checksum, _inside, _selected_input, _prepared_annotations, resolved_gripper_binding)
+
+TASK_PROVIDERS = {
+    'CloseCabinet': 'robocasa_mimicgen_close_cabinet',
+    'CloseFridge': 'robocasa_mimicgen_close_fridge',
+}
+
+
+def task_binding(task_id):
+    """Only a reviewed local task file with its own registration is executable."""
+    if not isinstance(task_id, str) or task_id not in TASK_PROVIDERS:
+        raise ValueError('Dynamic-door binding requires exact CloseCabinet or CloseFridge')
+    definition = load_task_definition(task_id)
+    task = definition.get('runtime', {})
+    provider = registration(task.get('provider_id'))
+    path = f'config/generation/robocasa-mimicgen-tasks/{task_id}.json'
+    selected = [name for name in provider['sources']
+                if name.startswith('config/generation/robocasa-mimicgen-tasks/')
+                and '/assets/' not in name]
+    if (definition.get('schema_version') != 'robocasa-mimicgen-task.v1'
+            or definition.get('task_id') != task_id
+            or definition.get('official_task_name') != task_id
+            or provider['module'] != 'robocasa_mimicgen_multi_door' or selected != [path]
+            or task.get('provider_id') != TASK_PROVIDERS[task_id]
+            or len(task.get('official_subtasks', [])) != 4
+            or task.get('recipe_id') != f'robocasa.{task_id}.mimicgen.v1'):
+        raise ValueError('Unsupported official MimicGen task registration binding')
+    return definition, task
+
+
+def recipe_binding(task_id):
+    _, task = task_binding(task_id)
+    return dict(id=task['recipe_id'], provider=task['provider_id'], task_id=task_id,
+        benchmark_id='robocasa', robot_id='PandaOmron', method='DEMO_AUGMENT',
+        source_kind='official', backend_id='mujoco', control_mode='HYBRID_MOBILE_BASE_OSC_POSE')
+
+
+def execution_binding(runtime_root, task_id, *, fresh=False):
+    """Fail closed until source conversion and official preparation are frozen."""
+    root = Path(runtime_root).resolve()
+    definition, task = task_binding(task_id)
+    prepared_spec = task.get('prepared', {})
+    resolved_gripper = task.get('resolved_gripper_binding')
+    if (not all(_checksum(task.get(key)) for key in ('input_sha256', 'input_provenance_sha256', 'template_sha256'))
+            or not _checksum(prepared_spec.get('sha256'))
+            or prepared_spec.get('source_input_sha256') != task['input_sha256']
+            or not isinstance(resolved_gripper, dict)
+            or resolved_gripper.get('selection') != 'official_environment_default'
+            or not resolved_gripper.get('robots')):
+        raise ValueError('Official task input and preparation identity is not ready: ' + task_id)
+    if (task.get('recipe_id') != f'robocasa.{task_id}.mimicgen.v1'
+            or prepared_spec.get('interface_name') != 'MG_' + task_id
+            or prepared_spec.get('interface_type') != 'robosuite'
+            or prepared_spec.get('demo_keys') != [f'demo_{i}' for i in range(10)]):
+        raise ValueError('Official task/interface binding differs')
+    if set(task['sources']) != {'robocasa', 'robosuite', 'mimicgen', 'robomimic'}:
+        raise ValueError('Official runtime requires its four frozen repositories')
+    selected = task.get('selected_source_episodes', [])
+    if ([row.get('source_key') for row in selected] != definition['source']['frozen_selected_episode_keys']
+            or [row.get('adapted_hdf5_key') for row in selected] != prepared_spec['demo_keys']):
+        raise ValueError('Official selected source pool differs from the task definition')
+    sources = {}
+    for name, record in task['sources'].items():
+        path = (root / '.runtimes' / record['directory']).resolve(strict=True)
+        def git(*args):
+            return subprocess.check_output(['git', '-C', str(path), *args],
+                text=True, stderr=subprocess.PIPE, timeout=15).strip()
+        if (git('rev-parse', 'HEAD') != record['revision'] or
+                git('status', '--porcelain', '--untracked-files=no', '--ignore-submodules=untracked')):
+            raise ValueError('MimicGen requires clean frozen official source: ' + name)
+        sources[name] = dict(path=str(path), revision=record['revision'])
+    template = Path(sources['mimicgen']['path']) / task['template']
+    compat = task['pretrain_compat']
+    official_pretrain = Path(sources['robocasa']['path']) / compat['source']
+    if file_hash(template) != task['template_sha256']:
+        raise ValueError('Official task template identity differs')
+    if file_hash(official_pretrain) != compat['sha256']:
+        raise ValueError('Official pretrain configuration identity differs')
+    runtime = dict(task_id=task_id, provider_id=task['provider_id'], sources=sources,
+        resolved_gripper_binding=resolved_gripper, official_subtasks=task['official_subtasks'],
+        template=dict(path=str(template), sha256=task['template_sha256']),
+        pretrain_compat=dict(path=str(official_pretrain), sha256=compat['sha256'], kwargs=compat['kwargs']))
+    official = source_identity(task_id, root, fresh=fresh)
+    source = official['source']
+    if source != definition['source']:
+        raise ValueError('Official task source binding differs')
+    provenance_path = _inside(root, task['input_provenance'])
+    if file_hash(provenance_path) != task['input_provenance_sha256']:
+        raise ValueError('Task adapted source provenance file differs')
+    input_record = read_json(provenance_path)
+    if (input_record.get('schema_version') != 'robocasa-mimicgen-input.v1'
+            or input_record.get('task_id') != task_id
+            or input_record.get('source_id') != definition['source']['id']
+            or input_record.get('source_identity') != official
+            or input_record.get('sha256') != task['input_sha256']
+            or input_record.get('selection', {}).get('filter_key') is not None
+            or input_record.get('selection', {}).get('n') != 10
+            or input_record.get('original_published_hdf5') is not False):
+        raise ValueError('Task adapted source provenance differs')
+    _selected_input(task, input_record, official)
+    source_hdf5 = _inside(root, input_record['hdf5_path'])
+    if file_hash(source_hdf5) != task['input_sha256']:
+        raise ValueError('Task adapted source HDF5 differs')
+    prepared = dict(prepared_spec, path=str(_inside(root, prepared_spec['path'])))
+    if (file_hash(prepared['path']) != prepared['sha256']
+            or prepared['demo_keys'] != [row['hdf5_demo'] for row in input_record['selected_episodes']]):
+        raise ValueError('Official task prepared source identity differs')
+    _prepared_annotations(prepared, task_id)
+    runtime['assets'] = robocasa_mimicgen_assets.identity(root,
+        expected_manifest_sha256=task['assets_manifest_sha256'], fresh=True)
+    return dict(official_source=official, mimicgen_input=input_record,
+                mimicgen_prepared=prepared, mimicgen_runtime=runtime)
+
+
+def verify_execution(spec):
+    """Revalidate this exact task and import only the frozen official code."""
+    execution, recipe = spec['execution'], spec['recipe']
+    task_id = recipe.get('task_id')
+    expected = recipe_binding(task_id)
+    if any(recipe.get(key) != value for key, value in expected.items()):
+        raise ValueError('Unsupported RoboCasa MimicGen task or execution binding')
+    current = execution_binding(execution['runtime_root'], task_id, fresh=True)
+    if any(execution.get(key) != value for key, value in current.items()):
+        raise ValueError('RoboCasa task source or preparation changed after plan creation')
+    for name, version in execution['versions'].items():
+        if importlib.metadata.version(name) != version:
+            raise ValueError('MimicGen runtime package changed: ' + name)
+    os.environ.setdefault('MUJOCO_GL', 'egl')
+    os.environ.setdefault('NUMBA_CACHE_DIR', str(Path(execution['runtime_root']) / '.cache/robocasa/numba'))
+    os.environ.setdefault('MPLCONFIGDIR', str(Path(execution['runtime_root']) / '.cache/robocasa/matplotlib'))
+    for source in current['mimicgen_runtime']['sources'].values():
+        sys.path.insert(0, source['path'])
+    for name in ('robosuite', 'robocasa', 'robomimic', 'mimicgen'):
+        module = importlib.import_module(name)
+        expected = Path(current['mimicgen_runtime']['sources'][name]['path']) / name / '__init__.py'
+        if Path(module.__file__).resolve() != expected.resolve():
+            raise ValueError('Imported module differs from frozen official source: ' + name)
+    return current

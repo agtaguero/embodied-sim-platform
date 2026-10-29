@@ -92,7 +92,10 @@ def test_task_has_its_own_exact_official_binding(task_id, template_group, config
 
 @pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
 def bound_input(tmp_path, monkeypatch, request):
-    task_id = request.param
+    return make_bound_input(tmp_path, monkeypatch, request.param)
+
+
+def make_bound_input(tmp_path, monkeypatch, task_id, *, runtime=runtime):
     definition = copy.deepcopy(runtime.load_task_definition(task_id))
     task = definition['runtime']
     source = definition['source']

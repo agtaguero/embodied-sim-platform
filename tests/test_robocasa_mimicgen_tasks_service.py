@@ -266,3 +266,12 @@ def test_g214_frozen_provider_identity_is_preserved(provider, expected):
 def test_g215_frozen_provider_identity_is_preserved():
     assert code_identity('robocasa_mimicgen_turn_on_blender') == (
         '3e94ad74bbdf499f7401e02e5e2c8be595abe9d35d7e0a0ba026165a630aa9c4')
+
+
+@pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen_coffee_serve_mug', '3a7b5f6fcc6d13c3989dfca832e9f2f6bf4a54a73675225898cd87ae72519990'),
+    ('robocasa_mimicgen_coffee_setup_mug', '6c6f1b5ca0e6777a4a41d9c0fdff9d330caf015b77c81ab2662113ba4f1d9410'),
+    ('robocasa_mimicgen_start_coffee_machine', '831a9408db56c474fb8e0c96cc8d051abd586eeffd85b328abae0bf2619c1cf0'),
+])
+def test_g216_frozen_provider_identity_is_preserved(provider, expected):
+    assert code_identity(provider) == expected
