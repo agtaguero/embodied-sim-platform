@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.8",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-29T03:20:09.194103+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-29T03:40:39.448583+00:00",
   "scope": [
     "OpenStandMixerHead",
     "CloseStandMixerHead"
@@ -515,7 +515,7 @@
     }
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/cleanup-summary.json",
       "sha256": "87fe401438d902288ff0f9a043ec171463709af9cde7a4e375de0016b41ab2ae"
@@ -527,7 +527,12 @@
     "hdf5_files_retained": 2,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/build-links-cleanup-result.json",
+      "sha256": "72ea5d12735421e780740876e59f9b9a682db883e91f17056ccc2c6751d8acbe"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 307778443
   },
   "evidence_files": [
     {
@@ -709,9 +714,33 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/cleanup-execute.json",
       "sha256": "d60bbaa6b4d16eb7a186962af72d25837a1f322614d8298bbdd19219fbc950ff"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/deploy-postcheck.json",
+      "sha256": "3d459e6fe72c73bbd74c30779a66f112e7434b8f0784e873918f3aad1df1d4e9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/ui-postcheck.json",
+      "sha256": "746e2d3589a4ef6118d99a1200207baa2ee3aabc599f32721a4504bec4e760e7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/build-links-cleanup-result.json",
+      "sha256": "72ea5d12735421e780740876e59f9b9a682db883e91f17056ccc2c6751d8acbe"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/build-links-cleanup-plan.json",
+      "sha256": "9f1c72f013c04a3867dc4dea834dc82bf5771e0d379ec154f0fcdac49a5af055"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/final-admission-review.json",
+      "sha256": "c092bcb54886e81c467429c93fa40b764ae060c021f9d3918d54f16c73fb08cc"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/native-cleanup-execution-result.json",
+      "sha256": "2a09b51e09631a1ebd7a0d67f752cfede8907330b6116b1f873d028b9a0ab2f6"
     }
   ],
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.9 inactive.",
   "formal_totals": {
     "accepted_episodes": 20,
     "attempted_candidates": 121,
@@ -742,6 +771,46 @@
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; keep G2.9 inactive.",
+    "verified_product_tree_unchanged_after_tests": true
+  },
+  "deployment": {
+    "status": "passed",
+    "commit": "c84bd886c901dd717b09f0122e172f1f142d509b",
+    "catalog_total": 291,
+    "catalog_available": 147,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 871.3125640228391,
+    "latency_ms": {
+      "samples": 284,
+      "max": 132.9577260185033,
+      "min": 69.59154992364347
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "bb9ed3fb51f592a53b66602cfd4f8197c2b385de",
+    "new_worker_native_execution_claimed": true,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/deploy-postcheck.json",
+      "sha256": "3d459e6fe72c73bbd74c30779a66f112e7434b8f0784e873918f3aad1df1d4e9"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing.",
+    "catalog_performance_note": "The deployment background scan took 871.313 seconds, below the unchanged 900-second cap. This is not a fast cold-load claim. Routine 60-second TTL refresh may run later; UI uses the successful snapshot while preserving independent strict freeze validation."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/ui-postcheck.json",
+      "sha256": "746e2d3589a4ef6118d99a1200207baa2ee3aabc599f32721a4504bec4e760e7"
+    },
+    "screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/ui-final.jpg",
+      "sha256": "9c5982f07faa9dc8b550544fed84273c03feaa6c149a68cbbcdea8540c0433c4"
+    },
+    "both_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0,
+    "cached_refresh_interaction_verified": true,
+    "tool_recovery": "Reset only the stale CUA control session, preserving the user tab; standard recipe selection and enabled freeze buttons verified both tasks. No product change required."
   }
 }
