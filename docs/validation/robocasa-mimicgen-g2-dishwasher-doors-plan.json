@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "created_at": "2026-10-28T16:04:16.875468+00:00",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "COMPLETED_UNDER_POSITIVE_SUCCESS_POLICY_WITH_QUANTITY_SHORTFALL",
   "proposed_goal": "G2.6",
   "goal_activated": true,
   "activation_boundary": "G2.5 completed main, deployment, UI and cleanup at ef126c0; new G2.6 goal created active on explicit user authorization.",
@@ -732,10 +732,16 @@
     "preflight_candidates": 2,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
-    "additional_candidates": 0
+    "deployed": true,
+    "additional_candidates": 0,
+    "ui_verified": true,
+    "cleanup_completed": true,
+    "goal_completed_under_latest_user_policy": true
   },
-  "pending_prerequisites": [
-    "Main/deployment/UI/cleanup closeout"
-  ]
+  "pending_prerequisites": [],
+  "completed_at": "2026-10-29T00:40:27.025220+00:00",
+  "completion_record": "docs/validation/validation-robocasa-mimicgen-g2-dishwasher-doors.json",
+  "original_formal_targets_reached": false,
+  "observed_inputs_record": "docs/validation/validation-robocasa-mimicgen-g2-dishwasher-doors.json",
+  "original_static_metadata_note": "Original source fields describe pre-execution freeze; actual payload/archive/robot observations are retained in completion_record.tasks.*.input/preparation."
 }

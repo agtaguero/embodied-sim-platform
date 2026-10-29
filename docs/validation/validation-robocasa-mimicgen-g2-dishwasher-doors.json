@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "goal_id": "G2.6",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "COMPLETED_UNDER_POSITIVE_SUCCESS_POLICY_WITH_QUANTITY_SHORTFALL",
   "recorded_at": "2026-10-28T23:17:05.439483+00:00",
   "branch": "codex/robocasa-mimicgen-g2-dishwasher-doors",
   "base_commit": "ef126c0f724658de724c716bb96af8d12eaf9698",
@@ -398,9 +398,63 @@
       "free_bytes_after": 475233062912,
       "free_bytes_note": "Concurrent isolated native work may change free space; content bytes are not claimed as physical blocks reclaimed"
     },
-    "native": "Both native jobs terminated. No budget transfer or retry; canonical16 and both HDF5 exports retained. Exact duplicate-output cleanup in progress under separate ledgers; historical reports/manifests remain unchanged."
+    "native": "Completed under exact ledgers; canonical16 and both HDF5 retained. Original isolated jobs no longer retryable after duplicate worker/publication array retirement. Original reports and manifest states unchanged.",
+    "native_and_policy_cpu": {
+      "schema_version": "g26-cleanup-summary.v1",
+      "status": "completed",
+      "recorded_at": "2026-10-29T00:38:02.387774+00:00",
+      "task_reports": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/cleanup-result.json",
+          "sha256": "19d2d11aa254937bd2504698169e1b45c259a0b53e1f1b806585489017ce25d0",
+          "removed_files": 12,
+          "content_bytes_removed": 66416470,
+          "canonical_accepted_episodes": 6
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/CloseDishwasher/cleanup-result.json",
+          "sha256": "7e49c38b8f8dae0efc20cc160d63c169302f649830f22db25d9daeb70ed4b402",
+          "removed_files": 20,
+          "content_bytes_removed": 109989618,
+          "canonical_accepted_episodes": 10
+        }
+      ],
+      "cpu_report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/cpu-positive-policy-cleanup-result.json",
+        "sha256": "7f6f34fe201eb4bb1b78cb2ec6768a69e3afd77e503fcad13ced3846a6e82de1"
+      },
+      "removed_task_array_files": 32,
+      "removed_cpu_entries": 45127,
+      "task_content_bytes_removed": 176406088,
+      "cpu_content_bytes_removed": 161905991,
+      "total_content_bytes_removed": 338312079,
+      "canonical_episodes_retained": 16,
+      "hdf5_files_retained": 2,
+      "source_prepared_archives_caches_retained": true,
+      "old_cpu_cleanup_reports_unchanged": true,
+      "open_original_formal": "failed",
+      "open_original_dataset": "PARTIAL6",
+      "original_isolated_jobs_retry_supported_after_cleanup": false,
+      "tracked_files_modified": false,
+      "git_writes": 0,
+      "native_runs": 0,
+      "formal_array_reaudit_runs": 0,
+      "W_dist_and_symlinks_untouched": true,
+      "free_bytes_after": 474942173184,
+      "free_space_note": "Sum of removed file content bytes, not a claim of physical storage reclaimed; hardlinks/compression/concurrent deployment affect physical blocks"
+    },
+    "worktree": {
+      "status": "completed",
+      "plan": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/worktree-cleanup-plan.json",
+      "plan_sha256": "0af89f37b5d57f0d836b997a0360f99417595d06ea99f4e1c01ca981d3117b96",
+      "build_files_removed": 3,
+      "content_bytes_removed": 450905,
+      "links_removed": 4,
+      "deployed_build_and_dependency_targets_retained": true
+    },
+    "total_content_bytes_removed": 419699856
   },
-  "next_action": "ff-only main integration, one background catalog scan, UI and fresh-plan checks, exact output cleanup, then G2.7.",
+  "next_action": "Activate G2.7 OpenMicrowave/CloseMicrowave from completed main, under target10/positive-success admission policy; reuse retained caches and audit actual official payload before binding.",
   "evidence_files": [
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/input-readiness-summary.json",
@@ -541,6 +595,58 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/open-budget-reallocation-proposal.json",
       "sha256": "8c9618f74baa9ae421e120b7611c8994b5ea770bc4ab9ae18cda3456132c24b3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/partial-policy-final-independent-review.json",
+      "sha256": "29234faec52d0e00dedb1a601f6a8016620f0cb19ff9b12167a4feb976c4527d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/deploy-postcheck.json",
+      "sha256": "2d66dbfbfb81a1f66e11895b842aeb3aced6c28c6e8be36eeb499349eb1c0221"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/deploy-catalog.json",
+      "sha256": "f55b87582d1817709d03e2eda5c87967d8990be4743182d59b5db7946fc91f41"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/ui-postcheck.json",
+      "sha256": "2ba25019628b05615a227cffa3599c926af82b2f29df3821eb84a931c2125de1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/ui-open-ax.txt",
+      "sha256": "d7ccba5bc5702b8fc5b3e7e8822b22cfcd33f3c553404c0d7ad7d5b89c17d7a0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/ui-close-ax.txt",
+      "sha256": "e6d0953b6f8961980f02426c2f81cc44cd48e93a9c0b8871f230e37ae4f6938f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/ui-final.png",
+      "sha256": "5bd435d88b4a3f45538272d0081fea27746f4156ab0bf7c8d4e36033a8efe7d3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/policy-plan-smoke.json",
+      "sha256": "2bb7ce5eb5ce2dc741fd2b28863732863214ef0dc51e5d0282a8cb4a89494b95"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/cleanup-summary.json",
+      "sha256": "b2c2808256596d5cb0c065a835d383986f1c0236a1a20443465f1ddbbc133e98"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/cpu-positive-policy-cleanup-result.json",
+      "sha256": "7f6f34fe201eb4bb1b78cb2ec6768a69e3afd77e503fcad13ced3846a6e82de1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/cleanup-result.json",
+      "sha256": "19d2d11aa254937bd2504698169e1b45c259a0b53e1f1b806585489017ce25d0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/CloseDishwasher/cleanup-result.json",
+      "sha256": "7e49c38b8f8dae0efc20cc160d63c169302f649830f22db25d9daeb70ed4b402"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/worktree-cleanup-result.json",
+      "sha256": "cdbba7df1f96ab33cae2f8c11f903ef6f2132ed60bdf94c829893f46876fd241"
     }
   ],
   "progress_checkpoint": {
@@ -559,7 +665,9 @@
     "resume_rule": "First inspect coordinator/job/host processes and existing reports; never rerun an existing formal phase. Maximum200 candidates/2400sec per task inclusive of retries. The current coordinator starts Close only if Open succeeds; if Open exhausts, inspect its terminal report before starting the still-unstarted Close formal phase.",
     "terminal_report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/formal-report.json",
     "terminal_recorded_at": "2026-10-28T23:48:25.122270+00:00",
-    "coordinator_exit_code": 1
+    "coordinator_exit_code": 1,
+    "historical_checkpoint_only": true,
+    "superseded_by": "Final formal task rows and separate admission_v2 records; both native phases terminated. Do not resume old jobs."
   },
   "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-microwave-doors-plan.json",
   "next_goal_activated": false,
@@ -582,5 +690,103 @@
     "hdf5_arrays_checked": 416,
     "diagnostic_candidates_additional": 2,
     "additional_candidates_after_user_revision": 0
-  }
+  },
+  "completed_at": "2026-10-29T00:40:27.025220+00:00",
+  "goal_completion_basis": "Latest explicit user revision permits independently audited positive successes below target10. Open6/10 remains target-unmet; Close10/10 reached. Original goal wording requiring10 is superseded only for quantity admission; all official/identity/quality requirements completed.",
+  "deployment": {
+    "status": "passed",
+    "commit": "ea323d9a8a312f599c7e76b2a35b44e2266ac702",
+    "records_unchanged": true,
+    "catalog_total": 287,
+    "catalog_available": 143,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "persisted_catalog_matches": true,
+    "background_check_seconds": 671.9240663580131,
+    "latency_ms": {
+      "samples": 220,
+      "max": 126.05781597085297,
+      "min": 57.955119060352445
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "d62bed02e3361afc69a931c27286696bd5737ee9",
+    "original_generation_worker_sha256": "7f245346eb07c4d18b1a48bdef0f5c011a257d27d9e5b8df804d2019f582e60e",
+    "partial_quantity_disclosure_verified_via_api": true,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/deploy-postcheck.json",
+      "sha256": "2d66dbfbfb81a1f66e11895b842aeb3aced6c28c6e8be36eeb499349eb1c0221"
+    }
+  },
+  "ui_verification": {
+    "status": "passed",
+    "at": "2026-10-29T00:38:19.579Z",
+    "url": "http://127.0.0.1:8080/",
+    "open": {
+      "partial_warning": true,
+      "quantity_note": true,
+      "fixed_official_source10": true,
+      "freeze_enabled": true
+    },
+    "close": {
+      "full_admission": true,
+      "no_partial_warning": true,
+      "fixed_official_source10": true,
+      "freeze_enabled": true
+    },
+    "plan_submitted": false,
+    "job_submitted": false,
+    "screenshot": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/ui-final.png",
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/ui-postcheck.json",
+      "sha256": "2ba25019628b05615a227cffa3599c926af82b2f29df3821eb84a931c2125de1"
+    }
+  },
+  "fresh_plan_identity_check": {
+    "status": "passed",
+    "at": "2026-10-29T00:36:59.004827+00:00",
+    "tasks": [
+      {
+        "task_id": "OpenDishwasher",
+        "recipe_identity_unchanged": true,
+        "provider_execution_unchanged": true,
+        "historical_worker_code_sha256": "7f245346eb07c4d18b1a48bdef0f5c011a257d27d9e5b8df804d2019f582e60e",
+        "current_worker_code_sha256": "90dafd7d0f389fd8e4648c64edae5638027f3afa56aef6248dc94d7bf17211dd",
+        "historical_plan_rejected": true,
+        "new_plan_id": "gplan-78fc3ac28ddc45a89aa7",
+        "new_plan_sha256": "e6fbc63144262782d3a91a4f778d3f731bd50ff5c3ee0d43c935c3f94038a2ac",
+        "new_plan_minimum": 10,
+        "new_plan_verified": true,
+        "submitted": false
+      },
+      {
+        "task_id": "CloseDishwasher",
+        "recipe_identity_unchanged": true,
+        "provider_execution_unchanged": true,
+        "historical_worker_code_sha256": "7f245346eb07c4d18b1a48bdef0f5c011a257d27d9e5b8df804d2019f582e60e",
+        "current_worker_code_sha256": "90dafd7d0f389fd8e4648c64edae5638027f3afa56aef6248dc94d7bf17211dd",
+        "historical_plan_rejected": true,
+        "new_plan_id": "gplan-6510e2a7908d4158825c",
+        "new_plan_sha256": "341f2c47962fccb0127be4b2ad2251633d85c0f1d10596fb5bc368e383127e24",
+        "new_plan_minimum": 10,
+        "new_plan_verified": true,
+        "submitted": false
+      }
+    ],
+    "native_candidates": 0,
+    "user_records_written": false,
+    "scope": "Isolated CPU-only identity check using full frozen recipes whose execution fingerprints match the fresh deployed public catalog. Historical data remain attributed to their original worker; fresh plans use the current worker. These unsubmitted smoke plans are not an authorized continuation or a new native-generation acceptance."
+  },
+  "git": {
+    "feature_branch": "codex/robocasa-mimicgen-g2-dishwasher-doors",
+    "base": "ef126c0f724658de724c716bb96af8d12eaf9698",
+    "product_commit": "d62bed02e3361afc69a931c27286696bd5737ee9",
+    "admission_commit": "ea323d9a8a312f599c7e76b2a35b44e2266ac702",
+    "main_fast_forwarded": true,
+    "remote_push": false,
+    "branch_cleanup": "Final documentation commit and ff-only, then detach retained primary worktree and safe branch deletion; final outcome in completion-audit.json"
+  },
+  "remaining_scope": [
+    "OpenDishwasher formal quantity remains6/10; no additional budget or native retry requested.",
+    "One cold background catalog scan took671.924s; HTTP responses were57.96..126.06ms. This revision does not claim a cold-scan speed improvement; per-task/shared-asset hashing should be profiled if future task growth threatens the900s bound.",
+    "Other RoboCasa tasks, RoboTwin and ManiSkill remain separate goals; no new official task/engine support is implied."
+  ]
 }

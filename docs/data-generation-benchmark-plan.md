@@ -21,7 +21,7 @@
 
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
-原报告不改写；准入、部署、页面复核和清理完成后，才据新政策记录阶段收尾。
+原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
 下一 G2.7 仍未激活，其原定正式目标和预算保持。
 
 ## 官方支持边界
@@ -56,7 +56,8 @@ CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保
 | G2.3 | DONE | SlideOvenRack/SlideToasterOvenRack官方MimicGen接入；保留逐阶段选源/跨阶段同源的官方差别，各20成功及主线/页面/清理收尾 | G2.4 |
 | G2.4 | DONE | OpenOven/CloseOven官方MimicGen接入；各20条官方any-step成功，分别报告终态20/18；主线、部署、页面及清理完成 | G2.5 |
 | G2.5 | DONE | 按至少10条政策完成Open20/Close11全部实际成功数据验收及主线、页面、清理；原20目标记录保持，追加候选未使用 | G2.6 |
-| G2.6 | ACTIVE | OpenDishwasher 6/10部分准入、CloseDishwasher 10/10达标；审计和回归通过，主线部署及收尾待完成 | 下一RoboCasa冻结批次 |
+| G2.6 | DONE | OpenDishwasher 6/10部分准入、CloseDishwasher 10/10达标；审计、回归、主线、部署、页面和清理完成，原失败/PARTIAL保持 | G2.7 |
+| G2.7 | QUEUED | OpenMicrowave/CloseMicrowave同名官方接入；目标10、正成功可部分准入，实际官方payload待核对 | 后续RoboCasa冻结批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -507,3 +508,12 @@ G2.5 完成记录已合入 `ef126c0`，旧 goal 已结束。按用户重启与�
 
 工作分支 `codex/robocasa-mimicgen-g2-dishwasher-doors` 基于 `ef126c0`；
 本批记录目录 `.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029`。
+
+### G2.6 按新数量准入政策收尾（2026-10-29）
+
+- OpenDishwasher：200候选、6/10成功，独立离线审计通过，`accepted_partial`；原失败报告及PARTIAL6不变。CloseDishwasher：35候选、10/10成功，完整正式审计通过。未转入追加200候选，也未增加仿真。
+- 全部16条保留数据通过T/T+1、场景/初态、完整源池TRAIN、2500训练转换及416个HDF5数组检查；官方控制、成功判据及33个provider/3个capture执行身份未因政策改变。
+- 产品提交`d62bed0`，准入提交`ea323d9`已线性合入main；最终2619项平台回归、51项前端检查及构建通过。线上页面明确展示6/10不足，两项可创建计划；隔离计划检查确认旧worker计划仍409拒绝，新计划使用当前worker，未提交线上作业。
+- 唯一后台目录检查671.924秒，220次HTTP采样57.96–126.06毫秒，原用户记录不变；不将该次后台耗时误称为页面响应耗时或性能提升。
+- 清理32个重复NPZ、两轮政策CPU临时目录及重复构建/临时链接；保留canonical16、2HDF5、官方源/资产/安装缓存。旧隔离job不再可retry/resume，保留报告明确其历史性质。
+- 下一阶段为已冻结的G2.7微波炉开关门，继续目标10及独立部分准入规则。详见[G2.6完整记录](validation/validation-robocasa-mimicgen-g2-dishwasher-doors.json)。
