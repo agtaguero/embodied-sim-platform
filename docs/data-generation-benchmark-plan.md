@@ -634,5 +634,5 @@ G2.15 验收与既有分支收口已核实：TurnOnBlender 10/10, 40 candidates,
 <!-- g216-final-progress:start -->
 G2.16实现`17c2f84`验证记录保持不变；CoffeeServeMug 10/10，27候选，275.246秒，v2=passed，原job=succeeded，stop=target_reached；CoffeeSetupMug 10/10，25候选，310.322秒，v2=passed，原job=succeeded，stop=target_reached；StartCoffeeMachine 10/10，63候选，484.516秒，v2=passed，原job=succeeded，stop=target_reached。共核验780个HDF5数组、5499条训练转换；官方any-step成功30，final-state成功29。
 
-已按实际清理报告删除60个中间数组文件，含CPU临时树共574517578字节文件内容；保留30条canonical轨迹和3份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.16验收记录](validation/validation-robocasa-mimicgen-g2-coffee.json)。
+已按实际清理报告删除60个中间数组文件，含CPU临时树共574517578字节文件内容；保留30条canonical轨迹和3份HDF5。部署`d611a4a`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.16验收记录](validation/validation-robocasa-mimicgen-g2-coffee.json)。
 <!-- g216-final-progress:end -->
