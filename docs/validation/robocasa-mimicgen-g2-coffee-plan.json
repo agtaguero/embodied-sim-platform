@@ -43,7 +43,7 @@
   },
   "goal_id": "G2.16",
   "title": "Official RoboCasa coffee serve/setup/start batch",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
   "created_at": "2026-10-29T10:12:31.153268+00:00",
   "scope": [
     "CoffeeServeMug",
@@ -603,7 +603,7 @@
       "sha256": "d9ce10c664531281a90d17e4037b7dcb43bd8d5b39cc3e943e0f62cfe909f57f"
     }
   ],
-  "next_action": "Audit each exact official 20250819 human coffee source payload before choosing task-local converters or native preparation.",
+  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
   "independent_review": {
     "status": "approved",
     "review": {
@@ -619,7 +619,10 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/execution-identity-baseline.json",
       "sha256": "7ccec01b78fada826d1ed730544ffdb45a68d65c434e329d1528d6515b8f20b9"
     },
-    "temporary_links": null,
+    "temporary_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/temporary-validation-links.json",
+      "sha256": "5666d8b2fe83a5e8862fe91af4614100e26763a600cfad8442bb4bf08007857c"
+    },
     "prior_gates": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/deploy-prior-gates.json",
       "sha256": "685282cebeb247eba1b294b76f36205be7591f9b7e69fd6753f9506a6ae19f8f"
@@ -703,7 +706,7 @@
       ]
     }
   ],
-  "updated_at": "2026-10-29T10:32:53.563901+00:00",
+  "updated_at": "2026-10-29T10:53:29.934407+00:00",
   "branch": "codex/robocasa-mimicgen-g2-coffee",
   "base_commit": "98ff28e3d20d7d440b55148179c5defdcbbefbb2",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029",
