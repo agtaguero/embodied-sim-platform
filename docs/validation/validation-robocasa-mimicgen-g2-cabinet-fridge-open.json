@@ -1,0 +1,134 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.18",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "updated_at": "2026-10-29T13:20:29.049585+00:00",
+  "scope": [
+    "OpenCabinet",
+    "OpenFridge"
+  ],
+  "branch": "codex/robocasa-mimicgen-g2-cabinet-fridge-open",
+  "base_commit": "73b579e0dd69f563042035a6e8beedb8172fc083",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029",
+  "previous_goal": "G2.17",
+  "previous_goal_completed": true,
+  "goal_created": true,
+  "activation_authorized": true,
+  "plan": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-cabinet-fridge-open-plan.json",
+    "sha256": "6b588fe6ecfd224c1b73d837567cb37e79179a0a48012aae2f9245efc0bca078"
+  },
+  "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-cabinet-fridge-open-plan.json",
+  "tracked_plan_written": true,
+  "static_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-static-review.json",
+    "sha256": "006a6d42dcb37e415a90b6807bb0abbe26b77ddfee214ca911a564f01cf85561"
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "implementation": null,
+  "baseline": {
+    "status": "captured",
+    "providers": 54,
+    "capture": 3,
+    "closure_files": 222,
+    "gates": 165,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/execution-identity-baseline.json",
+      "sha256": "86401acfb5876fe12262e74c72d179074e64f2ddc8267880e8e660a961ff1f53"
+    },
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/deploy-prior-gates.json",
+      "sha256": "bb00cc4d7ea47927f330a98c3c792dab7b681a0e6021ed8ca568a3b8553437d0"
+    }
+  },
+  "temporary_validation_links": null,
+  "tasks": {
+    "OpenCabinet": {
+      "official_static_boundary": "independently_reviewed_and_hash_reverified",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    },
+    "OpenFridge": {
+      "official_static_boundary": "independently_reviewed_and_hash_reverified",
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false,
+      "canonical_retained_episodes": null,
+      "official_parser_valid_source_count": null
+    }
+  },
+  "tests": {
+    "status": "not_started"
+  },
+  "execution": {
+    "native_runs": 0,
+    "native_generation_candidates": 0,
+    "new_capability_gates": 0,
+    "old_extra_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "cleanup": {
+    "status": "not_started"
+  },
+  "deployment": {
+    "status": "not_started"
+  },
+  "integration": {
+    "status": "not_started"
+  },
+  "next_action": "Audit exact official OpenCabinet/OpenFridge payloads, fixed first10 and actual metadata/assets; implement the reviewed isolated Open provider/runtime/lineage. Official prepare/native generation remain pending their real prerequisites.",
+  "activation": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/activation.json",
+    "sha256": "877dbcea5593ac6f54d2d3e59e0012426da9f321c46bb05310c9b2eaf3fd6ce0"
+  },
+  "independent_review": {
+    "status": "approved_static_scope_and_isolated_design",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-root-review.json",
+      "sha256": "1f6c2de4ce2de46b09d2a5cf292aede856895db411f15c1694f31cdcb4643ae5"
+    },
+    "static_files_reverified": 28,
+    "implementation_and_native_validation_pending": true
+  },
+  "goal_tool_record": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/goal-tool-creation.json",
+    "sha256": "a8bf89aa136c9082e27c6f3094eb1ae88e6a4400bcf94e41036fc1a6fbba696e"
+  }
+}

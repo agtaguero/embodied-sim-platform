@@ -1,0 +1,768 @@
+{
+  "schema_version": 1,
+  "goal_id": "G2.18",
+  "title": "Official OpenCabinet / OpenFridge adjacent dynamic door remainders",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "created_at": "2026-10-29T11:53:16.336224+00:00",
+  "scope": [
+    "OpenCabinet",
+    "OpenFridge"
+  ],
+  "activation": {
+    "required_previous_goal": "G2.17",
+    "condition": "G2.17 goal complete with actual main integration/deployment/API/UI/cleanup/safe branch deletion; root independently approves this Open-specific isolated design before explicit activation.",
+    "automatic_activation": false,
+    "previous_goal_completed": true,
+    "goal_created": true,
+    "activated_after_verified_closeout": true,
+    "activated_at": "2026-10-29T13:20:29.049585+00:00",
+    "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029",
+    "base_commit": "73b579e0dd69f563042035a6e8beedb8172fc083",
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/activation.json",
+      "sha256": "877dbcea5593ac6f54d2d3e59e0012426da9f321c46bb05310c9b2eaf3fd6ce0"
+    },
+    "metadata_schema_normalization": {
+      "from_field": "metadata_requirements",
+      "to_field": "source_metadata",
+      "source_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-plan-draft.json",
+        "sha256": "d281dc911e145aee841b7c88af300f4919bf56080d66ba076502c46eba2d7090"
+      },
+      "tasks": [
+        "OpenCabinet",
+        "OpenFridge"
+      ],
+      "values_unchanged": true
+    },
+    "execution_order_clarification": {
+      "root_review": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-root-review.json",
+        "sha256": "1f6c2de4ce2de46b09d2a5cf292aede856895db411f15c1694f31cdcb4643ae5"
+      },
+      "source_plan": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-plan-draft.json",
+        "sha256": "d281dc911e145aee841b7c88af300f4919bf56080d66ba076502c46eba2d7090"
+      },
+      "original_step3_requirements": [
+        "One official prepare and fresh-reset diagnostic per task within600s; preserve original postprocess/pad_zero. Record actual handle type/count/joints/contact/success, >=5 parser-valid keys and per-stage raw/randomized eligibility without modifying source or adding control calls."
+      ],
+      "original_step5_requirements": [
+        "OpenCabinet then OpenFridge, one preflight each followed by independent target10/candidates200/wall2400/4GiB formal. Preserve actual original skip behavior, official any-step versus final success, and immutable job/manifest/report; >=1 fully audited success may be partial, zero blocked."
+      ],
+      "step3_requirements": [
+        "One official prepare and fresh-reset diagnostic per task within600s; preserve original postprocess/pad_zero. Record actual handle type/count/joints/contact/success, >=5 parser-valid keys and raw parser ranges/per-stage raw availability only. Do not invoke randomize_subtask_boundaries during prepare or fresh-reset diagnostics."
+      ],
+      "step5_requirements": [
+        "OpenCabinet then OpenFridge, one preflight each followed by independent target10/candidates200/wall2400/4GiB formal. Preserve actual original skip behavior, official any-step versus final success, and immutable job/manifest/report; >=1 fully audited success may be partial, zero blocked.",
+        "Observe actual randomized ranges/eligibility only from each generator original single call; zero offsets do not authorize skipping or adding that call."
+      ]
+    },
+    "goal_tool_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/goal-tool-creation.json",
+      "sha256": "a8bf89aa136c9082e27c6f3094eb1ae88e6a4400bcf94e41036fc1a6fbba696e"
+    }
+  },
+  "selection_reason": "After G2.17 full closeout, consider the adjacent-batch OpenCabinet→OpenFridge pair. Official same-name support is exact; root must approve the isolated Open design and retain the frozen tuple-length skip behavior. Actual input/native viability remains unverified.",
+  "queue_review": {
+    "original_batch_indices_zero_based": [
+      3,
+      4
+    ],
+    "remaining_by_original_batch": [
+      [
+        "OpenCabinet"
+      ],
+      [
+        "OpenFridge"
+      ]
+    ],
+    "adjacent_same_family_grouping": true,
+    "grouping_approved": false,
+    "official_order_preserved": true
+  },
+  "frozen_official_sources": {
+    "robocasa": {
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+    },
+    "robosuite": {
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+    },
+    "mimicgen": {
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "robomimic": {
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+    }
+  },
+  "shared_adapter_assessment": {
+    "status": "isolated_design_reviewed_implementation_pending",
+    "official_algorithm_change_required": false,
+    "unmodified_current_multi_door_sufficient": false,
+    "design_approved": true,
+    "static_blockers": [
+      {
+        "id": "exact_close_task_binding",
+        "evidence": "platform_close_runtime",
+        "lines": [
+          24,
+          48
+        ],
+        "fact": "Current runtime accepts only CloseCabinet/CloseFridge and provider.module robocasa_mimicgen_multi_door; an Open registration alone cannot bind."
+      },
+      {
+        "id": "close_offset_validator_not_open_compatible",
+        "evidence": "platform_close_lineage",
+        "lines": [
+          93,
+          99
+        ],
+        "fact": "Current lineage requires sampled offsets10..20; official Open offsets are exactly0. Broadening this existing file would change both Close provider closure hashes."
+      },
+      {
+        "id": "official_open_skip_tuple_semantics",
+        "evidence": "interface",
+        "lines": [
+          140,
+          148
+        ],
+        "fact": "Frozen skip_stage checks len(self._get_handles())<2, but both exact interfaces return (elements,type), a length-2 tuple. Therefore the skip condition is false even for one-handle scenes. Preserve actual original calls/results; do not fix, force, or emulate Close skipping."
+      }
+    ],
+    "preferred_resolution": "Add exact OpenCabinet/OpenFridge provider/runtime/lineage as isolated new modules/version. Reuse frozen pure helpers without editing any existing provider dependency. Do not extend the existing Close allowlist/offset predicate or patch official code.",
+    "allowed_static_reuse": "Unchanged generic source converter only if actual Open payload contract passes; existing frozen recorder/action/state/input/gripper helpers may be imported unchanged if full new closure is declared and root approves. No implementation is performed or approved by this draft.",
+    "routing": "New exact Open registration/catalog runtime/service lineage routes must reach the isolated module. Do not add Open IDs to current Close-only route and assume compatibility.",
+    "identity_preservation": "Capture actual final prior provider/capture/gate/full-closure baseline after G2.17 completes. Keep every prior closure byte-identical including both newly admitted Close tasks; no counts/commit/worker hashes are prefilled.",
+    "stage_mapping_requirements": [
+      "Keep original four stage handles/signals, zero offsets, stage3 pad_zero, source postprocess and actual non-skipping results.",
+      "Capture actual original skip/action/source-label calls with no additional reset/interface/control calls, no fabricated skipped-stage indices.",
+      "Record raw parser and original randomized ranges separately, including sentinel propagation with zero offsets.",
+      "Require >=5 overall valid keys within unchanged first10 plus actual eligible source availability for all executed stages. If insufficient, block without source replacement, forced two-handle fixture or algorithm fix."
+    ],
+    "design_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-root-review.json",
+      "sha256": "1f6c2de4ce2de46b09d2a5cf292aede856895db411f15c1694f31cdcb4643ae5"
+    }
+  },
+  "tasks": [
+    {
+      "task_id": "OpenCabinet",
+      "official_task_name": "OpenCabinet",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/OpenCabinet/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/OpenCabinet/20250819/mg/demo/2025-08-20-21-54-43",
+        "dataset_registry_horizon": 1050,
+        "archive_key": "pretrain/atomic/OpenCabinet/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/xfg5pamn63h8r0mfjgx04sxi3jpyvy58",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/xfg5pamn63h8r0mfjgx04sxi3jpyvy58.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenCabinet.json",
+        "sha256": "4f45c11283004d577d65d1aa893f6acb8ce8e575079c8cf51e84845b0a1131fc",
+        "name": "OpenCabinet",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenCabinet/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenCabinet/2024-04-26/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "KitchenOpenCabinet_Config",
+        "registered_NAME": "OpenCabinet",
+        "base_class": "KitchenOpenMultipleDoor_Config",
+        "task_config_owner": "KitchenOpenMultipleDoor_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "base_class": "MG_OpenMultipleDoor",
+        "object_refs": [
+          "handle_1",
+          "handle_2"
+        ],
+        "dynamic_stage_indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "missing_second_handle": "Second pose is zeros_like(first); second contact/open signals are -1. Preserve original values.",
+        "skip_stage_actual": "Frozen skip_stage checks len(self._get_handles())<2, but both exact interfaces return (elements,type), a length-2 tuple. Therefore the skip condition is false even for one-handle scenes. Preserve actual original calls/results; do not fix, force, or emulate Close skipping.",
+        "postprocess": "Swap handle poses/contact/open signals if door2 opens first (not first contact), preserve success, then clear non-sentinel handle2 contact until door1 first opens.",
+        "parser": "Stage3 absent signal becomes INT32_MIN pair; raw terminal stage4 remains previous valid boundary to end. Stage3 pad_zero[0:150] is official. Original zero-offset randomization still propagates negative stage3 end to stage4 start; record raw/randomized arrays separately and never repair.",
+        "source_eligibility": "Official generator filters negative ranges for every dynamic stage and requires nonempty available source list; fixed first10 overall>=5 alone does not prove all executed stages have sources.",
+        "class_name": "MG_OpenCabinet",
+        "pose_type": "body",
+        "handle_resolution": "Find actual fixture bodies whose name contains door_handle_main; preserve traversal order; associated door joint is in grandparent of handle body",
+        "contact": "Right gripper against all nested handle-body geoms"
+      },
+      "environment": {
+        "base_class": "OpenDoor -> ManipulateDoor",
+        "reference_registration": "register_fixture_ref(\"fxtr\",id=fixture_id); actual payload refs/object_cfgs not read",
+        "init_robot_base_ref": "self.fxtr",
+        "reset": "close_door at normalized[0,0] before original parent object placement",
+        "success": "Only fxtr.is_open(env), all relevant normalized joints >=0.90; no extra contact, object placement or gripper-distance condition",
+        "object_configuration": "Static definition: one door_obj inside fixture plus rng.integers(1,4) counter distractors. Actual source objects and assets remain pending.",
+        "actual_fixture_refs": null,
+        "actual_objects": null,
+        "actual_handle_count": null,
+        "fixture_type": "FixtureType.CABINET_WITH_DOOR",
+        "fixture_scope": "SingleCabinet/HingeCabinet; exclude wall-stack/corner; reset region z[1.0,1.5]"
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "handle_1",
+            "subtask_term_signal": "stage_contact_handle_1",
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "handle_1",
+            "subtask_term_signal": "stage_contact_handle_1",
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "raw": {
+            "object_ref": "handle_1",
+            "subtask_term_signal": "stage_open_door_1",
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "handle_1",
+            "subtask_term_signal": "stage_open_door_1",
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_3",
+          "raw": {
+            "object_ref": "handle_2",
+            "subtask_term_signal": "stage_contact_handle_2",
+            "subtask_term_offset_range": null,
+            "pad_zero": [
+              0,
+              150
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "handle_2",
+            "subtask_term_signal": "stage_contact_handle_2",
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "pad_zero": [
+              0,
+              150
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false
+          }
+        },
+        {
+          "stage": "stage_4",
+          "raw": {
+            "object_ref": "handle_2",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "handle_2",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated",
+      "source_metadata": {
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "refs": null,
+        "enable_fixtures": null,
+        "update_fxtr_cfg_dict": null,
+        "fixture_models": null,
+        "handle_count_distribution": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "raw_and_randomized_stage_availability": null,
+        "input_sha256": null,
+        "prepared_sha256": null,
+        "status": "pending_real_payload_audit"
+      }
+    },
+    {
+      "task_id": "OpenFridge",
+      "official_task_name": "OpenFridge",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/OpenFridge/20250819",
+        "published_mg_path": "v1.0/pretrain/atomic/OpenFridge/20250819/mg/demo/2025-08-20-21-55-16",
+        "dataset_registry_horizon": 900,
+        "archive_key": "pretrain/atomic/OpenFridge/20250819/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/8b1qfa4ql1zubpufz0xhobh9f8rslz1c",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/8b1qfa4ql1zubpufz0xhobh9f8rslz1c.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/OpenFridge.json",
+        "sha256": "e1b2e6e5d72175b637dd46a094ad55dfbfd0ca4ff6a4f1c13572cf74bd81fe45",
+        "name": "OpenFridge",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenFridge/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenFridge/2024-04-26/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "KitchenOpenFridge_Config",
+        "registered_NAME": "OpenFridge",
+        "base_class": "KitchenOpenMultipleDoor_Config",
+        "task_config_owner": "KitchenOpenMultipleDoor_Config",
+        "evidence": "config"
+      },
+      "interface": {
+        "base_class": "MG_OpenMultipleDoor",
+        "object_refs": [
+          "handle_1",
+          "handle_2"
+        ],
+        "dynamic_stage_indices": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "missing_second_handle": "Second pose is zeros_like(first); second contact/open signals are -1. Preserve original values.",
+        "skip_stage_actual": "Frozen skip_stage checks len(self._get_handles())<2, but both exact interfaces return (elements,type), a length-2 tuple. Therefore the skip condition is false even for one-handle scenes. Preserve actual original calls/results; do not fix, force, or emulate Close skipping.",
+        "postprocess": "Swap handle poses/contact/open signals if door2 opens first (not first contact), preserve success, then clear non-sentinel handle2 contact until door1 first opens.",
+        "parser": "Stage3 absent signal becomes INT32_MIN pair; raw terminal stage4 remains previous valid boundary to end. Stage3 pad_zero[0:150] is official. Original zero-offset randomization still propagates negative stage3 end to stage4 start; record raw/randomized arrays separately and never repair.",
+        "source_eligibility": "Official generator filters negative ranges for every dynamic stage and requires nonempty available source list; fixed first10 overall>=5 alone does not prove all executed stages have sources.",
+        "class_name": "MG_OpenFridge",
+        "pose_type": "geom",
+        "handle_resolution": "Use actual _fridge_door_joint_names count: fridge_door_handle_main or left/right fridge handle geoms; Fixture.is_open with corresponding fridge joint explicitly",
+        "contact": "Right gripper against the corresponding single handle geom"
+      },
+      "environment": {
+        "base_class": "OpenDoor -> ManipulateDoor",
+        "reference_registration": "register_fixture_ref(\"fxtr\",id=fixture_id); actual payload refs/object_cfgs not read",
+        "init_robot_base_ref": "self.fxtr",
+        "reset": "close_door at normalized[0,0] before original parent object placement",
+        "success": "Only fxtr.is_open(env), all relevant normalized joints >=0.90; no extra contact, object placement or gripper-distance condition",
+        "object_configuration": "Static definition: one door_obj inside fixture plus rng.integers(1,4) counter distractors. Actual source objects and assets remain pending.",
+        "actual_fixture_refs": null,
+        "actual_objects": null,
+        "actual_handle_count": null,
+        "fixture_type": "FixtureType.FRIDGE",
+        "fixture_scope": "Default compartment fridge/reg_type door only; no freezer or drawer requirement. BottomFreezer base offset(-.30,-.30), otherwise(0,-.30)."
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "handle_1",
+            "subtask_term_signal": "stage_contact_handle_1",
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "handle_1",
+            "subtask_term_signal": "stage_contact_handle_1",
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "raw": {
+            "object_ref": "handle_1",
+            "subtask_term_signal": "stage_open_door_1",
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "handle_1",
+            "subtask_term_signal": "stage_open_door_1",
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_3",
+          "raw": {
+            "object_ref": "handle_2",
+            "subtask_term_signal": "stage_contact_handle_2",
+            "subtask_term_offset_range": null,
+            "pad_zero": [
+              0,
+              150
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "handle_2",
+            "subtask_term_signal": "stage_contact_handle_2",
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "pad_zero": [
+              0,
+              150
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false
+          }
+        },
+        {
+          "stage": "stage_4",
+          "raw": {
+            "object_ref": "handle_2",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "handle_2",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.05,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "source_prepare": {
+        "status": "not_started"
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated",
+      "source_metadata": {
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "refs": null,
+        "enable_fixtures": null,
+        "update_fxtr_cfg_dict": null,
+        "fixture_models": null,
+        "handle_count_distribution": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "raw_and_randomized_stage_availability": null,
+        "input_sha256": null,
+        "prepared_sha256": null,
+        "status": "pending_real_payload_audit"
+      }
+    }
+  ],
+  "template_source_note": "Both templates reference historical v0.1/2024-04-26 HDF5/filter100_demos and num_trials3010. Use only separately audited same-name20250819 human archives/fixed first10; registry OpenCabinet horizon1050 does not expand campaign max_steps1000.",
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 20,
+    "formal_max_candidates_total": 400,
+    "formal_max_wall_seconds_total": 4800,
+    "formal_output_max_bytes_total": 8589934592,
+    "native_preflight_additional_candidates_total": 2,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Independent cumulative per-task budgets including retries; no transfer of unused prior candidates or additional200."
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "required_acceptance_checks": [
+    "Frozen exact same-name source/template/config/MG/provider/execution identity",
+    "Official control and any-step success semantics; final success reported separately",
+    "Complete T/T+1 actions/observations/states/rewards and terminal control preservation",
+    "New scene/initial-state evidence and full frozen-source-pool lineage/split ownership",
+    "Every retained native HDF5 array shape/dtype/byte readback",
+    "Training reader over every retained accepted episode and independent export readback",
+    "Earlier provider/capture closures unchanged unless separately revalidated"
+  ],
+  "static_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-static-review.json",
+    "sha256": "006a6d42dcb37e415a90b6807bb0abbe26b77ddfee214ca911a564f01cf85561"
+  },
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-static-review.json",
+      "sha256": "006a6d42dcb37e415a90b6807bb0abbe26b77ddfee214ca911a564f01cf85561"
+    }
+  ],
+  "independent_review": {
+    "status": "approved_static_scope_and_isolated_design",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/next-goal-root-review.json",
+      "sha256": "1f6c2de4ce2de46b09d2a5cf292aede856895db411f15c1694f31cdcb4643ae5"
+    },
+    "static_files_reverified": 28,
+    "implementation_and_native_validation_pending": true
+  },
+  "execution_identity": {
+    "expected_commit": null,
+    "worker_code_sha256": null,
+    "baseline": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/execution-identity-baseline.json",
+      "sha256": "86401acfb5876fe12262e74c72d179074e64f2ddc8267880e8e660a961ff1f53"
+    },
+    "temporary_links": null,
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/deploy-prior-gates.json",
+      "sha256": "bb00cc4d7ea47927f330a98c3c792dab7b681a0e6021ed8ca568a3b8553437d0"
+    }
+  },
+  "branch": "codex/robocasa-mimicgen-g2-cabinet-fridge-open",
+  "base_commit": "73b579e0dd69f563042035a6e8beedb8172fc083",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029",
+  "next_action": "Audit exact official OpenCabinet/OpenFridge payloads, fixed first10 and actual metadata/assets; implement the reviewed isolated Open provider/runtime/lineage. Official prepare/native generation remain pending their real prerequisites.",
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "review_open_isolation_and_previous_closeout",
+      "requirements": [
+        "Root approves pair grouping and exact Open provider/runtime/lineage design; preserve all final G2.17 closures. No official algorithm or fixture-distribution changes."
+      ]
+    },
+    {
+      "step": 2,
+      "name": "real_input_audit",
+      "requirements": [
+        "Only after explicit activation, audit exact archives/full payload/actions/states/XML/MJCF/metadata/assets; inspect actual refs/objects/robot/controller/gripper and freeze unchanged first10."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "official_prepare_and_readonly_reset",
+      "requirements": [
+        "One official prepare and fresh-reset diagnostic per task within600s; preserve original postprocess/pad_zero. Record actual handle type/count/joints/contact/success, >=5 parser-valid keys and raw parser ranges/per-stage raw availability only. Do not invoke randomize_subtask_boundaries during prepare or fresh-reset diagnostics."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "bindings_and_product_validation",
+      "requirements": [
+        "Bind actual prepared/gripper/source data; capture actual prior baseline and freeze new isolated product; one complete backend/frontend/build validation."
+      ]
+    },
+    {
+      "step": 5,
+      "name": "serial_native_admission",
+      "requirements": [
+        "OpenCabinet then OpenFridge, one preflight each followed by independent target10/candidates200/wall2400/4GiB formal. Preserve actual original skip behavior, official any-step versus final success, and immutable job/manifest/report; >=1 fully audited success may be partial, zero blocked.",
+        "Observe actual randomized ranges/eligibility only from each generator original single call; zero offsets do not authorize skipping or adding that call."
+      ]
+    },
+    {
+      "step": 6,
+      "name": "closeout",
+      "requirements": [
+        "Retain canonical data/exports/source/cache; exact cleanup after workers exit, main ff-only integration, deployment/API/UI and safe branch deletion. No automatic next goal."
+      ]
+    }
+  ],
+  "updated_at": "2026-10-29T13:20:29.049585+00:00"
+}
