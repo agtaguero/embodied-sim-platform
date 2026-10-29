@@ -622,7 +622,5 @@ G2.14实现`04e1b2a`验证记录保持不变；OpenBlenderLid 10/10，16候选�
 从完成 G2.14 的 main `6592477` 创建 `codex/robocasa-mimicgen-g2-blender-power`。仅接入官方同名 TurnOnBlender，19份边界文件重新核对，实际捕获48个provider、3个capture、199个闭包文件及159项旧准入基线。20250822 human数据及真实机器人、夹爪、refs、对象与资产仍待审计，不复用开盖/关盖的空对象假设。单终结button阶段、盖到位后的接触释放沿与官方turned_on缓存判据保持；目标10、200候选/2400秒/4GiB、正成功部分准入规则保持。
 
 <!-- g215-final-progress:start -->
-G2.15实现`98d141b`验证记录保持不变；TurnOnBlender 10/10，40候选，322.405秒，v2=passed，原job=succeeded，stop=target_reached。共核验260个HDF5数组、1068条训练转换；官方any-step成功10，final-state成功9。
-
-已按实际清理报告删除20个中间数组文件，含CPU临时树共203851185字节文件内容；保留10条canonical轨迹和1份HDF5。部署`00d1f20`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.15验收记录](validation/validation-robocasa-mimicgen-g2-blender-power.json)。
+G2.15 验收与既有分支收口已核实：TurnOnBlender 10/10, 40 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 10 条 canonical 和 1 份 HDF5；精确清理共 204302394 字节文件内容。已合入 main a7b55a4155f99bf1c406ea4b65d04ae72af8e874，原任务分支已安全删除，W 已 detached。本记录生成时，其最终文档提交尚未创建，由 root 随后提交、ff-only 合入并更新 goal；后续目标未激活。详见 [G2.15 验收记录](validation/validation-robocasa-mimicgen-g2-blender-power.json)。
 <!-- g215-final-progress:end -->

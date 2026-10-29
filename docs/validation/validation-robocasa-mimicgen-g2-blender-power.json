@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.15",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
-  "updated_at": "2026-10-29T10:29:51.791363+00:00",
+  "status": "COMPLETED",
+  "updated_at": "2026-10-29T10:30:17.233988+00:00",
   "scope": [
     "TurnOnBlender"
   ],
@@ -15,7 +15,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-blender-power-plan.json",
-    "sha256": "fa2e225b72dace518d69d8c8e81f886253d8d257899474c95d3983bc27d563a9"
+    "sha256": "b35a565bec07ed913286d4c69d55896cddf0ef254715438c2ba4ee0b94c133c6"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-blender-power-plan.json",
   "tracked_plan_written": true,
@@ -475,11 +475,19 @@
     "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
   },
   "integration": {
-    "status": "not_started",
-    "main_commit": null,
-    "branch_cleanup": null
+    "status": "passed",
+    "main_commit": "a7b55a4155f99bf1c406ea4b65d04ae72af8e874",
+    "branch_cleanup": "completed",
+    "linear_ff_only": true,
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "scope": "At helper apply, before creating the final completion-record commit",
+      "tool_goal_status_updated": false
+    }
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "Root creates and ff-only integrates this final completion-record commit, verifies main, then updates the tool goal. Any next goal needs separate explicit activation.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/activation.json",
     "sha256": "d152528e5208b6d48d4728b58cb1df4617a99789ffb118d111a48da2831907c2"
@@ -679,9 +687,19 @@
   ],
   "next_goal_activated": false,
   "closeout": {
-    "status": "pending",
-    "completed_branch_deleted": false,
-    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "status": "completed_before_final_record_commit",
+    "completed_branch_deleted": true,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/goal-completion-audit.json",
+      "sha256": "af9583b0cb7692712ed114488aad489b67e4e2549adebc87c00ba71b3b8d6575"
+    },
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "scope": "At helper apply, before creating the final completion-record commit",
+      "tool_goal_status_updated": false
+    }
   },
   "ui": {
     "status": "passed",
@@ -696,5 +714,43 @@
     "all_fixed_official10_and_freeze_enabled": true,
     "live_jobs_submitted": 0,
     "live_plans_created": 0
+  },
+  "completed_at": "2026-10-29T10:30:17.233988+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/goal-completion-audit.json",
+    "sha256": "af9583b0cb7692712ed114488aad489b67e4e2549adebc87c00ba71b3b8d6575"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "scope": "At helper apply, before creating the final completion-record commit",
+    "tool_goal_status_updated": false
+  },
+  "git": {
+    "status": "passed",
+    "at": "2026-10-29T10:30:17.233988+00:00",
+    "main_commit": "a7b55a4155f99bf1c406ea4b65d04ae72af8e874",
+    "merged_branch_tip": "a7b55a4155f99bf1c406ea4b65d04ae72af8e874",
+    "branch_base_commit": "6592477523d19b3912a100b54f32caf77620153a",
+    "product_commit": "98d141b8b6d23a0507d27c382cd62935568f7d7a",
+    "deployed_commit": "00d1f20110e9a21e8fe26d1e418a8061c3f9da22",
+    "linear_ff_only": true,
+    "merged_commits_have_no_merge_commit": true,
+    "worktrees_clean": true,
+    "completed_branch": "codex/robocasa-mimicgen-g2-blender-power",
+    "completed_branch_deleted": true,
+    "workspace_detached_for_reuse": true,
+    "no_worktree_references_completed_branch": true,
+    "product_tree_unchanged_from_freeze": true,
+    "worktree_inventory_sha256": "de2ab1a302f67b9925718b95257f40b747d478bde8e731008c128be2133951ff",
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "scope": "At helper apply, before creating the final completion-record commit",
+      "tool_goal_status_updated": false
+    },
+    "scope": "Existing branch/product/admission/deploy closeout only; future generated documentation commit is not claimed merged"
   }
 }

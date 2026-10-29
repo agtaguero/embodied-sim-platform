@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.15",
   "title": "Official TurnOnBlender",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "created_at": "2026-10-29T09:53:32.158589+00:00",
   "scope": [
     "TurnOnBlender"
@@ -642,7 +642,7 @@
       "sha256": "aab5da8f8067fb7abdabb477972d2448ab00e0bfae005b1ab6509af57c9802cb"
     }
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "Root creates and ff-only integrates this final completion-record commit, verifies main, then updates the tool goal. Any next goal needs separate explicit activation.",
   "independent_review": {
     "status": "approved",
     "review": {
@@ -670,7 +670,7 @@
   "branch": "codex/robocasa-mimicgen-g2-blender-power",
   "base_commit": "6592477523d19b3912a100b54f32caf77620153a",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029",
-  "updated_at": "2026-10-29T10:14:26.228159+00:00",
+  "updated_at": "2026-10-29T10:30:17.233988+00:00",
   "execution_progress": {
     "formal_target_reached_tasks": [
       "TurnOnBlender"
@@ -691,12 +691,24 @@
     "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "Root final completion-record commit/ff-only integration and tool-goal update"
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
+  "current_progress": "Actual admission, tests, deployment/UI, artifact cleanup and existing branch closeout verified; final record commit is subsequent root work.",
   "execution": {
     "native_runs": 2,
     "native_generation_candidates": 41,
     "completed_runs_scope": "1 completed diagnostic reports and 1 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
+  },
+  "completed_at": "2026-10-29T10:30:17.233988+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/goal-completion-audit.json",
+    "sha256": "af9583b0cb7692712ed114488aad489b67e4e2549adebc87c00ba71b3b8d6575"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "scope": "At helper apply, before creating the final completion-record commit",
+    "tool_goal_status_updated": false
   }
 }
