@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.12",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-29T06:48:06.316746+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-29T07:00:34.284407+00:00",
   "scope": [
     "TurnOnMicrowave",
     "TurnOffMicrowave"
@@ -1058,7 +1058,7 @@
     }
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/cleanup-summary.json",
       "sha256": "5f962850157ba84abe7a259b13f3942a06bff2cab8b289216e1ae50158546b22"
@@ -1070,9 +1070,14 @@
     "hdf5_files_retained": 2,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/build-links-cleanup-result.json",
+      "sha256": "072877c9f6e08138ff4b37d9a6b7972c78b53a7b851bd89d72e69a7f9ed359fc"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 272655175
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "baseline": {
     "status": "captured_before_product_edits",
     "old_providers": 42,
@@ -1231,6 +1236,26 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/cpu-cleanup-postcheck.json",
       "sha256": "59a83ecf5a5fbfb1cbc5a287ff660547caaea28a819b3f3d433425d5ef36f5d7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/deploy-postcheck.json",
+      "sha256": "1119da0e8e7df01bf07b5e1b46fe6ee67a08a5c25f8fd0709aba32adda51b35c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/ui-postcheck.json",
+      "sha256": "1007eeb0736dbc42426e9bbc10fd4cdbdd0479957d05c490c9915b93c017ed64"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/build-links-cleanup-result.json",
+      "sha256": "072877c9f6e08138ff4b37d9a6b7972c78b53a7b851bd89d72e69a7f9ed359fc"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/build-links-cleanup-plan.json",
+      "sha256": "aad6542577cc7e7eadfcd0dceceff894f6dfee365271b59cd14fa5f21d6eb894"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/frontend-dist-manifest.json",
+      "sha256": "59a3265b2c5322b7e35c05a00bab899a292e5d7844761163d55989bb79133e4f"
     }
   ],
   "formal_totals": {
@@ -1252,6 +1277,42 @@
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+  },
+  "deployment": {
+    "status": "passed",
+    "commit": "a67c38335baac7eeb87a458241bf154c578e8c2e",
+    "catalog_total": 298,
+    "catalog_available": 154,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 232.41611446999013,
+    "latency_ms": {
+      "samples": 76,
+      "max": 164.5061729941517,
+      "min": 86.6384538821876
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "b9ca026aa0c54967d5f297a3c01c020bd3e06f28",
+    "new_worker_native_execution_claimed": true,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/deploy-postcheck.json",
+      "sha256": "1119da0e8e7df01bf07b5e1b46fe6ee67a08a5c25f8fd0709aba32adda51b35c"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/ui-postcheck.json",
+      "sha256": "1007eeb0736dbc42426e9bbc10fd4cdbdd0479957d05c490c9915b93c017ed64"
+    },
+    "screenshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/ui-final.jpg",
+      "sha256": "e10bb7958d623969fcee1fd3c7c3e9eadec2ff0d4fc45e21f575345b84c7618c"
+    },
+    "all_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0
   }
 }
