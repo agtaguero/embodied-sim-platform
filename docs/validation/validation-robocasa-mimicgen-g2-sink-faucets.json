@@ -960,7 +960,7 @@
     },
     "total_content_bytes_removed_including_duplicate_build": 374450201
   },
-  "next_action": "G2.11 complete; activate reviewed G2.12 microwave-power goal separately.",
+  "next_action": "G2.12 official microwave-power goal activated after verified G2.11 closeout.",
   "baseline": {
     "old_providers": 40,
     "capture_backends": 3,
@@ -1155,7 +1155,7 @@
     "diagnostic_candidates_additional": 2,
     "additional_candidates_after_user_revision": 0
   },
-  "next_goal_activated": false,
+  "next_goal_activated": true,
   "closeout": {
     "status": "completed",
     "completed_branch_deleted": true,
