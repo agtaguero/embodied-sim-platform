@@ -57,6 +57,8 @@ def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contac
     ('TurnOnElectricKettle', 'kitchen_electric_kettle', 'TurnOnElectricKettleConfig'),
     ('TurnOnSinkFaucet', 'kitchen_sink', 'TurnOnSinkFaucet_Config'),
     ('TurnOffSinkFaucet', 'kitchen_sink', 'TurnOffSinkFaucet_Config'),
+    ('TurnOnMicrowave', 'kitchen_microwave', 'TurnOnMicrowave_Config'),
+    ('TurnOffMicrowave', 'kitchen_microwave', 'TurnOffMicrowave_Config'),
 ])
 def test_task_has_its_own_exact_official_binding(task_id, template_group, config_class):
     definition, task = runtime.task_binding(task_id)
@@ -73,7 +75,7 @@ def test_task_has_its_own_exact_official_binding(task_id, template_group, config
         f'config/generation/robocasa-mimicgen-tasks/assets/{task_id}.json']
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave'])
 def bound_input(tmp_path, monkeypatch, request):
     task_id = request.param
     definition = copy.deepcopy(runtime.load_task_definition(task_id))
@@ -235,3 +237,14 @@ def test_registration_must_bind_exact_local_task(tmp_path, monkeypatch, changed)
     monkeypatch.setattr(runtime, 'load_task_definition', lambda _: value)
     with pytest.raises(ValueError):
         runtime.task_binding('CloseFridgeDrawer')
+
+
+@pytest.mark.parametrize('task_id', ['TurnOnMicrowave', 'TurnOffMicrowave'])
+def test_microwave_power_keeps_its_single_terminal_button_stage(task_id):
+    stages = runtime.load_task_definition(task_id)['runtime']['official_subtasks']
+    assert len(stages) == 1
+    assert stages[0]['effective'] == dict(
+        object_ref='button', subtask_term_signal=None, subtask_term_offset_range=[0, 0],
+        selection_strategy='nearest_neighbor_interpolation', selection_strategy_kwargs={'nn_k': 5},
+        action_noise=0.05, num_interpolation_steps=5, num_fixed_steps=0,
+        apply_noise_during_interpolation=False, pad_zero=None)

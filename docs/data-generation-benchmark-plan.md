@@ -577,4 +577,4 @@ G2.11实现`cd50f64`验证记录保持不变；TurnOnSinkFaucet 10/10，51候选
 已按实际清理报告删除40个中间数组文件，含CPU临时树共373999109字节文件内容；保留20条canonical轨迹和2份HDF5。部署`29c839c`、页面与临时链接/重复构建清理已验证；最终文档已线性合入main，完成分支已安全删除。本轮含重复构建共清理374450201字节文件内容。G2.12官方微波炉开关按钮goal已在全部收尾后独立激活。详见[G2.11验收记录](validation/validation-robocasa-mimicgen-g2-sink-faucets.json)。
 <!-- g211-final-progress:end -->
 
-G2.12从已完成主线`ae48a80`启动，仅接入官方`TurnOnMicrowave`与`TurnOffMicrowave`；真实payload/prepare/原生验证均未开始。保持单终止按钮阶段、noise0.05与官方开关缓存/门状态/距离成功判据，先核对真实refs和全部对象/容器数据，再确定转换边界；每项目标10条、至少1条完整成功可部分准入，200候选/2400秒上限不变。详见[计划](validation/robocasa-mimicgen-g2-microwave-power-plan.json)和[进度](validation/validation-robocasa-mimicgen-g2-microwave-power.json)。
+G2.12从已完成主线`ae48a80`启动，仅接入官方`TurnOnMicrowave`与`TurnOffMicrowave`；两项真实payload全量审计及固定首10转换通过，官方prepare与实际默认夹爪观察各一次通过（有效源均10）；产品已冻结，完整回归/前端检查进行中，原生候选尚未开始。保持单终止按钮阶段、noise0.05与官方开关缓存/门状态/距离成功判据，先核对真实refs和全部对象/容器数据，再确定转换边界；每项目标10条、至少1条完整成功可部分准入，200候选/2400秒上限不变。详见[计划](validation/robocasa-mimicgen-g2-microwave-power-plan.json)和[进度](validation/validation-robocasa-mimicgen-g2-microwave-power.json)。

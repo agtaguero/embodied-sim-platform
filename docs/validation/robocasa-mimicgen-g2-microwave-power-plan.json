@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.12",
   "title": "Official TurnOnMicrowave / TurnOffMicrowave",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
   "created_at": "2026-10-29T05:34:57.660135+00:00",
   "scope": [
     "TurnOnMicrowave",
@@ -36,11 +36,19 @@
     }
   },
   "shared_adapter_assessment": {
-    "status": "static single-stage/geom boundary consistent; actual source and native compatibility pending",
+    "status": "actual source contract, isolated Microwave power conversion and effective official prepare/reset passed",
     "fixed_stage_count": 1,
     "geom_poses_supported": "Existing generic execution forwards official geom interfaces and dynamic stage count; actual one-stage parser and reset remain pending.",
-    "source_contract": "No actual archive or metadata read. Task path uses get_fixture; refs may be empty but must be read. Preserve all actual object/container configs and every original MJCF/XML resource.",
-    "offline_converter": "Pending own actual source audit. Use unchanged generic only if its exact contract holds; otherwise independently review a same-task offline adapter with provenance. Do not reuse Sink-only or StandMixer-only routing, fabricate refs or drop objects.",
+    "source_contract": "Both source pools retain original empty fixture_refs and nonempty original object_cfgs, including any actually present container configs. All referenced XML and object MJCF assets and first10 bytes passed independent audit.",
+    "offline_converter": {
+      "base_module_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "base_module_sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+      "episode_metadata_contract": "official_empty_fixture_refs_and_nonempty_object_cfgs",
+      "module_path": "local_platform/generation/robocasa_mimicgen_microwave_power_source.py",
+      "module_sha256": "df1fb141bd8f2ae4e6edd1e9c1ed5b70bc08edf415f2f473d1ec028fab36ed09",
+      "stand_mixer_converter_used": false,
+      "sink_converter_used": false
+    },
     "official_defaults": "Preserve source robot/gripper requests, one terminal button stage, action_noise=0.05, official object/container/base placement, cached power, door-open power-off and right-gripper button-distance success. Observe actual default gripper after official reset.",
     "modifications": "Only reviewed task-local binding/registration/tests after evidence; no shared algorithm/controller/success change."
   },
@@ -49,7 +57,7 @@
       "task_id": "TurnOnMicrowave",
       "official_task_name": "TurnOnMicrowave",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/TurnOnMicrowave/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/TurnOnMicrowave/20250819/mg/demo/2025-08-21-12-09-53",
@@ -57,10 +65,11 @@
         "archive_key": "pretrain/atomic/TurnOnMicrowave/20250819/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/7alz6aevqinrny6ggbl83ld3ty3w27lf",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/7alz6aevqinrny6ggbl83ld3ty3w27lf.tar",
-        "network_verified": false,
-        "payload_status": "pending_not_read_or_downloaded",
-        "archive_sha256": null,
-        "archive_size_bytes": null
+        "network_verified": true,
+        "payload_status": "complete source audit, first10 conversion and effective official prepare/reset passed",
+        "archive_sha256": "0e8806a89bc638c12fe139e6bef50e04c8fffa22daac3d7196ebe87ee4a7d1ec",
+        "archive_size_bytes": 59033600,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-microwave-power-20261029/TurnOnMicrowave-20250819-lerobot.tar"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_microwave/TurnOnMicrowave.json",
@@ -134,28 +143,368 @@
         "button_distance": "Official right eef-site to task button geom distance >0.15m; preserve original method and door/contact checks."
       },
       "source_metadata": {
-        "status": "pending_real_payload",
-        "source_episode_count": null,
-        "source_samples": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types": null,
-        "gripper_types_present": null,
-        "post_reset_gripper": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "action_layout": null,
-        "state_layout": null,
-        "fps": null,
-        "prepared_source_count": null,
-        "official_parser_valid_source_count": null
+        "status": "passed_real_input_prepare_and_reset",
+        "source_episode_count": 107,
+        "source_samples": 14010,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
+        "fixture_refs": {
+          "all_empty": true,
+          "audited_episode_count": 107
+        },
+        "object_cfgs": {
+          "counts": {
+            "2": 61,
+            "1": 46
+          },
+          "all_mjcf_paths_present": true,
+          "original_bytes_preserved": true
+        },
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            134,
+            142,
+            152,
+            154,
+            161,
+            162,
+            164,
+            166,
+            167,
+            168,
+            169,
+            172,
+            173,
+            174,
+            175,
+            176,
+            179,
+            180,
+            182,
+            183,
+            184,
+            185,
+            186,
+            187,
+            188,
+            189,
+            190,
+            191,
+            192,
+            193,
+            196,
+            197,
+            198,
+            201,
+            202,
+            203,
+            204,
+            205,
+            206,
+            207,
+            209,
+            210,
+            211,
+            213,
+            215,
+            216,
+            217,
+            219,
+            221,
+            223,
+            225,
+            228,
+            229,
+            232,
+            235,
+            237,
+            239,
+            240,
+            241,
+            243,
+            245,
+            247,
+            253,
+            255,
+            303
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "5f2d4aa51f49fca5a2dde3a1ceaed0427f32f522dbec0df243d8046a1961dd0b",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 1266,
+        "input_sha256": "2cd5f6c8207f8b0ff3102a6165fb7cb60fe4d53ebd91846769d147af3f8ff8d4",
+        "input_provenance_sha256": "3dbee5d80d7be2ea068a6847ebe4a170f86091c6d1fe270cfc6b2ad989deafaf",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10
+      },
+      "source_prepare": {
+        "task_id": "TurnOnMicrowave",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/TurnOnMicrowave.json",
+          "sha256": "096be78ee93eb21f4959ee8c070dbaf935c408b905c4bc9391cae2b48c0c1dac"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/TurnOnMicrowave.json",
+          "sha256": "f32197a25b381fa663f380481f1d78079b6e442c4c5d7b5a71244aafc296bd37"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOnMicrowave/prepare-result.json",
+          "sha256": "7eee37b2f5ee2f48609fefce576421b7bff15db724fc0a11b27b1a712fe058ef"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOnMicrowave/resolved-gripper.json",
+          "sha256": "6770ef432d3a26c2d7789e73d139c7e90e7bbc94daadda54d0b1afcd708bb706"
+        },
+        "original_prepare_failure": null,
+        "diagnostic_resets": 1,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "prepared_sha256": "a682dbe49b2f3cb817d31af0be0cc181b4257093c17d60a8b670f926eb3d9162",
+        "input_sha256": "2cd5f6c8207f8b0ff3102a6165fb7cb60fe4d53ebd91846769d147af3f8ff8d4",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOnMicrowave/official-parser.json",
+          "sha256": "ca6f6324a07429f2773df673094dc6e015071f78e5f3783e5bcbb4a3648770ef"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 81.08732732804492,
+        "total_preparation_seconds": 89.12456281390041,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "microwave",
+          "class_name": "robocasa.models.fixtures.microwave.Microwave",
+          "fixture_selection_method": "get_fixture(FixtureType.MICROWAVE)",
+          "fixture_present_in_scene": true,
+          "init_robot_base_ref_matches": true,
+          "object_ref": "button",
+          "pose_type": "geom",
+          "task_button": "start_button",
+          "pose_and_contact_geom": "microwave_main_group_1_start_button",
+          "buttons": {
+            "start_button": {
+              "geom": "microwave_main_group_1_start_button",
+              "geom_id": 456,
+              "position": [
+                0.7208967074278227,
+                -0.3098615835508116,
+                1.1882912432101231
+              ],
+              "right_eef_distance_m": 0.34748647210707373,
+              "official_distance_threshold_m": 0.15,
+              "official_gripper_button_far": true,
+              "right_gripper_contact": false
+            },
+            "stop_button": {
+              "geom": "microwave_main_group_1_stop_button",
+              "geom_id": 455,
+              "position": [
+                0.6460797219500387,
+                -0.3100921506417975,
+                1.1878845551660597
+              ],
+              "right_eef_distance_m": 0.2774701351189831,
+              "official_distance_threshold_m": 0.15,
+              "official_gripper_button_far": true,
+              "right_gripper_contact": false
+            }
+          },
+          "right_eef_site_id": 3,
+          "right_eef_position": [
+            0.390623898515559,
+            -0.34741136630892266,
+            1.2895667773012456
+          ],
+          "door_joints": {
+            "microwave_main_group_1_microjoint": {
+              "id": 26,
+              "qpos_after_reset": 0.0,
+              "range": [
+                -1.5707963267948966,
+                0.0
+              ]
+            }
+          },
+          "door_open_after_reset": false,
+          "door_closed_after_reset": true,
+          "official_cached_state_after_reset": {
+            "turned_on": false
+          },
+          "native_behavior": "turn_on",
+          "official_success_after_reset": false,
+          "environment_direct_bases": [
+            "MicrowavePressButton"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at microwave; original all-group object and generated container placement preserved",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": null,
+          "registered_fixture_refs": {},
+          "native_object_names": [
+            "obj",
+            "obj_container"
+          ],
+          "native_object_configs": [
+            {
+              "name": "obj_container",
+              "obj_groups": "container",
+              "placement": {
+                "fixture": "microwave_main_group_1",
+                "size": [
+                  0.05,
+                  0.05
+                ],
+                "ensure_object_boundary_in_range": false,
+                "try_to_place_in": "container"
+              },
+              "type": "object",
+              "info": {
+                "groups_containing_sampled_obj": [
+                  "all",
+                  "plate",
+                  "receptacle",
+                  "container",
+                  "container_set2"
+                ],
+                "groups": [
+                  "container"
+                ],
+                "cat": "plate",
+                "split": "pretrain",
+                "mjcf_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/objaverse/plate/plate_1/model.xml"
+              },
+              "reset_region": {
+                "offset": [
+                  -0.07969798436805174,
+                  0.01864096329093727,
+                  -0.19051313885369148
+                ],
+                "size": [
+                  0.4319638926319297,
+                  0.3455597364244246
+                ],
+                "height": 0.3712949738223025,
+                "name": "tray"
+              }
+            },
+            {
+              "name": "obj",
+              "obj_groups": "all",
+              "placement": {
+                "size": [
+                  0.01,
+                  0.01
+                ],
+                "ensure_object_boundary_in_range": false,
+                "sample_args": {
+                  "reference": "obj_container",
+                  "on_top": true
+                }
+              },
+              "type": "object",
+              "info": {
+                "groups_containing_sampled_obj": [
+                  "all",
+                  "shrimp",
+                  "meat",
+                  "food",
+                  "in_container"
+                ],
+                "groups": [
+                  "all"
+                ],
+                "cat": "shrimp",
+                "split": "pretrain",
+                "mjcf_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/shrimp/Shrimp008/model.xml"
+              }
+            }
+          ],
+          "native_object_config_names": [
+            "obj_container",
+            "obj"
+          ],
+          "state_observation": "Read actual cached power, door joint, start/stop geoms, right eef distance/contact, full object/container configs only; original reset/reset_to/update_state retained; no _turned_on assignment, direct update_state or extra control step added"
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "official_annotation_status": "passed"
+      },
+      "input_readiness": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/input-readiness-summary.json",
+        "sha256": "64a5dbe52a58cbb7dc3d45f6eef062ff1309be00aa5a8f7532fcff723681faa9"
       }
     },
     {
       "task_id": "TurnOffMicrowave",
       "official_task_name": "TurnOffMicrowave",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/TurnOffMicrowave/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/TurnOffMicrowave/20250819/mg/demo/2025-08-21-09-46-12",
@@ -163,10 +512,11 @@
         "archive_key": "pretrain/atomic/TurnOffMicrowave/20250819/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/kc6su1ons26ek376e0im6wtq8oon3omb",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/kc6su1ons26ek376e0im6wtq8oon3omb.tar",
-        "network_verified": false,
-        "payload_status": "pending_not_read_or_downloaded",
-        "archive_sha256": null,
-        "archive_size_bytes": null
+        "network_verified": true,
+        "payload_status": "complete source audit, first10 conversion and effective official prepare/reset passed",
+        "archive_sha256": "5b58cbfda8ea4f79754c66dc8b7fdc4843c796d36a55efb5f179d6161f13e6b3",
+        "archive_size_bytes": 62382080,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-microwave-power-20261029/TurnOffMicrowave-20250819-lerobot.tar"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_microwave/TurnOffMicrowave.json",
@@ -240,21 +590,364 @@
         "button_distance": "Official right eef-site to task button geom distance >0.15m; preserve original method and door/contact checks."
       },
       "source_metadata": {
-        "status": "pending_real_payload",
-        "source_episode_count": null,
-        "source_samples": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types": null,
-        "gripper_types_present": null,
-        "post_reset_gripper": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "action_layout": null,
-        "state_layout": null,
-        "fps": null,
-        "prepared_source_count": null,
-        "official_parser_valid_source_count": null
+        "status": "passed_real_input_prepare_and_reset",
+        "source_episode_count": 108,
+        "source_samples": 15233,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
+        "fixture_refs": {
+          "all_empty": true,
+          "audited_episode_count": 108
+        },
+        "object_cfgs": {
+          "counts": {
+            "1": 34,
+            "2": 74
+          },
+          "all_mjcf_paths_present": true,
+          "original_bytes_preserved": true
+        },
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            148,
+            149,
+            151,
+            153,
+            159,
+            163,
+            165,
+            167,
+            169,
+            170,
+            171,
+            178,
+            179,
+            180,
+            181,
+            184,
+            185,
+            186,
+            187,
+            188,
+            189,
+            190,
+            191,
+            193,
+            194,
+            197,
+            198,
+            199,
+            200,
+            201,
+            202,
+            203,
+            204,
+            205,
+            207,
+            208,
+            209,
+            210,
+            212,
+            213,
+            215,
+            216,
+            218,
+            219,
+            220,
+            221,
+            222,
+            223,
+            226,
+            227,
+            230,
+            231,
+            232,
+            233,
+            235,
+            237,
+            240,
+            241,
+            253,
+            259,
+            260,
+            271,
+            288,
+            292,
+            299,
+            301,
+            305,
+            307
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "b168643b94e8742a55a5e7b09163df9d98368bec776520088537ac88bc23aecb",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 1410,
+        "input_sha256": "4984d88e8c7eb33972b8b74428e1764c8f6a9a3c2090ec56f1273d54dc8b4a86",
+        "input_provenance_sha256": "7f3d556a01ca509d6cb4ad710a19aabdd38956d1078592aeffbe5d4d2b6318a7",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10
+      },
+      "source_prepare": {
+        "task_id": "TurnOffMicrowave",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/TurnOffMicrowave.json",
+          "sha256": "9dd332ece14cce608068e28859bcbcc0115dda36d8dbca91ab4d202ddc53daa5"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/TurnOffMicrowave.json",
+          "sha256": "0f0b3fc3c7452b0469e84a470ee53f439ce9a858f9814bda06683b29782e0e1b"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOffMicrowave/prepare-result.json",
+          "sha256": "66605522cd4253050f0d637feb6b8b688f5cdd107ee1141606b29acbcb36f4ac"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOffMicrowave/resolved-gripper.json",
+          "sha256": "f3374463eac581d0179d495eac4d4c2a86a218d9d91879ac9303c9d95960bd59"
+        },
+        "original_prepare_failure": null,
+        "diagnostic_resets": 1,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "prepared_sha256": "551b7145b29710a21eaf830597e075509df7a8de74fdda31a93fee8d3a130f99",
+        "input_sha256": "4984d88e8c7eb33972b8b74428e1764c8f6a9a3c2090ec56f1273d54dc8b4a86",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOffMicrowave/official-parser.json",
+          "sha256": "2fd7541e73ec2377319a8fcb9cf51a88027ac8dc7a0671dd614b02b45f1b3b04"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 84.08893699804321,
+        "total_preparation_seconds": 92.11903283698484,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "microwave",
+          "class_name": "robocasa.models.fixtures.microwave.Microwave",
+          "fixture_selection_method": "get_fixture(FixtureType.MICROWAVE)",
+          "fixture_present_in_scene": true,
+          "init_robot_base_ref_matches": true,
+          "object_ref": "button",
+          "pose_type": "geom",
+          "task_button": "stop_button",
+          "pose_and_contact_geom": "microwave_main_group_1_stop_button",
+          "buttons": {
+            "start_button": {
+              "geom": "microwave_main_group_1_start_button",
+              "geom_id": 456,
+              "position": [
+                0.7208967074278227,
+                -0.3098615835508116,
+                1.1882912432101231
+              ],
+              "right_eef_distance_m": 0.34748647210707373,
+              "official_distance_threshold_m": 0.15,
+              "official_gripper_button_far": true,
+              "right_gripper_contact": false
+            },
+            "stop_button": {
+              "geom": "microwave_main_group_1_stop_button",
+              "geom_id": 455,
+              "position": [
+                0.6460797219500387,
+                -0.3100921506417975,
+                1.1878845551660597
+              ],
+              "right_eef_distance_m": 0.2774701351189831,
+              "official_distance_threshold_m": 0.15,
+              "official_gripper_button_far": true,
+              "right_gripper_contact": false
+            }
+          },
+          "right_eef_site_id": 3,
+          "right_eef_position": [
+            0.390623898515559,
+            -0.34741136630892266,
+            1.2895667773012456
+          ],
+          "door_joints": {
+            "microwave_main_group_1_microjoint": {
+              "id": 26,
+              "qpos_after_reset": 0.0,
+              "range": [
+                -1.5707963267948966,
+                0.0
+              ]
+            }
+          },
+          "door_open_after_reset": false,
+          "door_closed_after_reset": true,
+          "official_cached_state_after_reset": {
+            "turned_on": true
+          },
+          "native_behavior": "turn_off",
+          "official_success_after_reset": false,
+          "environment_direct_bases": [
+            "MicrowavePressButton"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at microwave; original all-group object and generated container placement preserved",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": null,
+          "registered_fixture_refs": {},
+          "native_object_names": [
+            "obj",
+            "obj_container"
+          ],
+          "native_object_configs": [
+            {
+              "name": "obj_container",
+              "obj_groups": "container",
+              "placement": {
+                "fixture": "microwave_main_group_1",
+                "size": [
+                  0.05,
+                  0.05
+                ],
+                "ensure_object_boundary_in_range": false,
+                "try_to_place_in": "container"
+              },
+              "type": "object",
+              "info": {
+                "groups_containing_sampled_obj": [
+                  "all",
+                  "plate",
+                  "receptacle",
+                  "container",
+                  "container_set2"
+                ],
+                "groups": [
+                  "container"
+                ],
+                "cat": "plate",
+                "split": "pretrain",
+                "mjcf_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/objaverse/plate/plate_1/model.xml"
+              },
+              "reset_region": {
+                "offset": [
+                  -0.07969798436805174,
+                  0.01864096329093727,
+                  -0.19051313885369148
+                ],
+                "size": [
+                  0.4319638926319297,
+                  0.3455597364244246
+                ],
+                "height": 0.3712949738223025,
+                "name": "tray"
+              }
+            },
+            {
+              "name": "obj",
+              "obj_groups": "all",
+              "placement": {
+                "size": [
+                  0.01,
+                  0.01
+                ],
+                "ensure_object_boundary_in_range": false,
+                "sample_args": {
+                  "reference": "obj_container",
+                  "on_top": true
+                }
+              },
+              "type": "object",
+              "info": {
+                "groups_containing_sampled_obj": [
+                  "all",
+                  "shrimp",
+                  "meat",
+                  "food",
+                  "in_container"
+                ],
+                "groups": [
+                  "all"
+                ],
+                "cat": "shrimp",
+                "split": "pretrain",
+                "mjcf_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/objects/lightwheel/shrimp/Shrimp008/model.xml"
+              }
+            }
+          ],
+          "native_object_config_names": [
+            "obj_container",
+            "obj"
+          ],
+          "state_observation": "Read actual cached power, door joint, start/stop geoms, right eef distance/contact, full object/container configs only; original reset/reset_to/update_state retained; no _turned_on assignment, direct update_state or extra control step added"
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "official_annotation_status": "passed"
+      },
+      "input_readiness": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/input-readiness-summary.json",
+        "sha256": "64a5dbe52a58cbb7dc3d45f6eef062ff1309be00aa5a8f7532fcff723681faa9"
       }
     }
   ],
@@ -610,11 +1303,11 @@
       "sha256": "f01fcfd1ddc83b41897a1a4f18b426d837018641cfcd30b5badb0764056af6f5"
     }
   },
-  "next_action": "Audit actual official source archives and metadata before selecting any task-specific offline conversion; no native generation is admitted yet.",
+  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
   "independent_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/next-goal-root-static-review.json",
     "sha256": "9f9a776aece641b2c1e6094972fb1912be35344794545e61cdc7472964b1c84c",
     "status": "passed_static_no_payload"
   },
-  "updated_at": "2026-10-29T06:16:44.289816+00:00"
+  "updated_at": "2026-10-29T06:30:45.602645+00:00"
 }

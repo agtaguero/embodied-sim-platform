@@ -7,7 +7,7 @@ from local_platform.generation.source_replay import source_family
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation.robocasa_mimicgen_tasks_source import load_task_definition
 
-TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet']
+TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave']
 
 
 @pytest.fixture(autouse=True)
@@ -15,7 +15,7 @@ def frozen_bindings(monkeypatch):
     def task_binding(task_id):
         value = copy.deepcopy(load_task_definition(task_id))
         value['runtime'].update(input_sha256='b' * 64,
-            prepared=dict(sha256='c' * 64), official_subtasks=[{}, {}])
+            prepared=dict(sha256='c' * 64))
         return value, value['runtime']
     monkeypatch.setattr(lineage, 'task_binding', task_binding)
     monkeypatch.setattr(runtime, 'task_binding', task_binding)
@@ -38,11 +38,13 @@ def bound_plan(task_id='CloseFridgeDrawer'):
 
 def episode(spec):
     source = spec['execution']['official_source']['source']
+    single = len(load_task_definition(source['task_id'])['runtime']['official_subtasks']) == 1
     return dict(task_id=source['task_id'], quality=dict(steps=3), provenance=dict(
         provider=spec['recipe']['provider'], generation_method='DEMO_AUGMENT', task_id=source['task_id'],
         source_id=source['id'], source_sha256=source['sha256'], input_sha256='b' * 64,
-        prepared_sha256='c' * 64, source_demo_keys=['demo_1', 'demo_4'], source_demo_inds=[0, 3],
-        source_demo_labels=[0, 0, 3], valid_source_demo_keys=[f'demo_{i}' for i in range(1, 10)],
+        prepared_sha256='c' * 64, source_demo_keys=['demo_1'] if single else ['demo_1', 'demo_4'],
+        source_demo_inds=[0] if single else [0, 3], source_demo_labels=[0, 0, 0] if single else [0, 0, 3],
+        valid_source_demo_keys=[f'demo_{i}' for i in range(1, 10)],
         excluded_source_demo_keys=['demo_0']))
 
 
@@ -57,7 +59,7 @@ def test_ownership_matches_official_replay_and_actual_filtered_demo_keys(task_id
         assert source_family(replay, index) in family['source_families'].values()
 
 
-@pytest.mark.parametrize('tasks', [TASKS[:2], ['OpenDishwasher', 'CloseDishwasher'], ['OpenMicrowave', 'CloseMicrowave'], ['OpenStandMixerHead', 'CloseStandMixerHead'], ['OpenElectricKettleLid', 'CloseElectricKettleLid'], ['TurnOnElectricKettle', 'OpenElectricKettleLid'], ['TurnOnElectricKettle', 'CloseElectricKettleLid'], ['TurnOnSinkFaucet', 'TurnOffSinkFaucet']])
+@pytest.mark.parametrize('tasks', [TASKS[:2], ['OpenDishwasher', 'CloseDishwasher'], ['OpenMicrowave', 'CloseMicrowave'], ['OpenStandMixerHead', 'CloseStandMixerHead'], ['OpenElectricKettleLid', 'CloseElectricKettleLid'], ['TurnOnElectricKettle', 'OpenElectricKettleLid'], ['TurnOnElectricKettle', 'CloseElectricKettleLid'], ['TurnOnSinkFaucet', 'TurnOffSinkFaucet'], ['TurnOnMicrowave', 'TurnOffMicrowave'], ['TurnOnMicrowave', 'OpenMicrowave']])
 def test_task_pools_and_individual_families_stay_distinct(tasks):
     opened, closed = [lineage.families(bound_plan(task)) for task in tasks]
     assert opened['pool_family'] != closed['pool_family']
@@ -121,4 +123,14 @@ def test_actual_lineage_must_match_filtered_pool_and_per_action_labels(field, va
     metadata = episode(spec)
     metadata['provenance'][field] = value
     with pytest.raises(ValueError):
+        lineage.validate_episode(spec, metadata)
+
+
+@pytest.mark.parametrize('task_id', ['TurnOnMicrowave', 'TurnOffMicrowave'])
+def test_single_terminal_stage_rejects_an_invented_second_source_segment(task_id):
+    spec = bound_plan(task_id)
+    metadata = episode(spec)
+    assert lineage.validate_episode(spec, metadata) == lineage.families(spec)['pool_family']
+    metadata['provenance'].update(source_demo_keys=['demo_1', 'demo_4'], source_demo_inds=[0, 3])
+    with pytest.raises(ValueError, match='source demo lineage'):
         lineage.validate_episode(spec, metadata)
