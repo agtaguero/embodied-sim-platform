@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.9",
-  "status": "IMPLEMENTATION_VERIFIED_NATIVE_PREFLIGHT_PENDING",
-  "updated_at": "2026-10-29T04:04:02.419345+00:00",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "updated_at": "2026-10-29T04:22:51.777355+00:00",
   "scope": [
     "OpenElectricKettleLid",
     "CloseElectricKettleLid"
@@ -313,12 +313,85 @@
         }
       },
       "native_preflight": {
-        "status": "not_started"
+        "status": "passed_native_path",
+        "job_status": "succeeded",
+        "attempted_candidates": 1,
+        "accepted_episodes": 1,
+        "identity_sha256": "2d6b890a214b2e15a5f85b8474e89d1f3a08a742a80e8884392dc95e76ebee00",
+        "worker_code_sha256": "0d6f8520709dc1b0feb61de8d30c494ab1a913a6fafdecd506121978654fb106",
+        "generation_id": "gen-6ab0638d08a14dcb9bfe",
+        "generation_elapsed_seconds": 49.66156106698327,
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/preflight-report.json",
+          "sha256": "78969bf9840607eddee6653d983ded99ece670f56dc42a7e26ec2b45eb864ae0"
+        },
+        "formal_admission": false
       },
       "formal": {
-        "status": "not_started"
+        "status": "passed",
+        "job_status": "succeeded",
+        "accepted_episodes": 10,
+        "attempted_candidates": 15,
+        "generation_elapsed_seconds": 138.87377309496514,
+        "stop_reason": "target_reached",
+        "dataset_id": "dataset-gen-b02abef35fb54a6a8da5",
+        "generation_id": "gen-b02abef35fb54a6a8da5",
+        "identity_sha256": "2d6b890a214b2e15a5f85b8474e89d1f3a08a742a80e8884392dc95e76ebee00",
+        "worker_code_sha256": "0d6f8520709dc1b0feb61de8d30c494ab1a913a6fafdecd506121978654fb106",
+        "maximum_observed_output_bytes": 217684367,
+        "minimum_observed_free_bytes": 473814921216,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-report.json",
+        "report_sha256": "952d283deacc05228056aefafca22bb7c21952af6f079e5ae58308f3acdc4937",
+        "formal_target_episodes": 10,
+        "formal10_target_reached": true,
+        "original_dataset_status": "READY",
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 5,
+        "candidate_rejection_reasons": {
+          "native_task_failure": 5
+        },
+        "supervisor_wall_cancellation_verified": false,
+        "supervisor_cancellation": null,
+        "audit_note": "Original outcome retained; separate v2 audit covers every retained success under the same actual native worker."
       },
-      "admission_opened": false
+      "admission_opened": true,
+      "admission_v2": {
+        "status": "passed",
+        "accepted_episodes": 10,
+        "commands": 1196,
+        "dataset_sha256": "86d5e5a0343c280174a59b392411fae3959400d0493844a6e45a5ece47ad9e4b",
+        "generation_id": "gen-b02abef35fb54a6a8da5",
+        "identity_sha256": "2d6b890a214b2e15a5f85b8474e89d1f3a08a742a80e8884392dc95e76ebee00",
+        "plan_sha256": "27ca48228ce50f2d67517a9077e9bf8d1d9ccb20d7759c4d1b66339b9d4ae239",
+        "worker_code_sha256": "0d6f8520709dc1b0feb61de8d30c494ab1a913a6fafdecd506121978654fb106",
+        "acceptance_policy": "generation-positive-success.v1",
+        "minimum_successful_episodes": 1,
+        "formal_target_episodes": 10,
+        "target_reached": true,
+        "quantity_shortfall": null,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/admission-report-v2.json",
+        "report_sha256": "62dd35406e3c88b7200e15fcd8b0ca603e213dbf9adef11cc9083fede6268540",
+        "audit_status": "passed",
+        "actual_dataset_status": "READY",
+        "native_hdf5": {
+          "arrays_checked": 250,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-b02abef35fb54a6a8da5",
+          "dataset_sha256": "86d5e5a0343c280174a59b392411fae3959400d0493844a6e45a5ece47ad9e4b",
+          "download_url": "/api/dataset-exports/export-7090d690e38f43bf92680b2813933672",
+          "format": "native_hdf5",
+          "id": "export-7090d690e38f43bf92680b2813933672",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-platform/generation/exports/export-7090d690e38f43bf92680b2813933672.hdf5",
+          "sha256": "5d6e41a5587914c3dbb24260dbc4cd7ed1f87ad2fd350b1aa565ea950906055d",
+          "size_bytes": 46766212
+        },
+        "rgb_observation_samples": 2412,
+        "training_reader_transitions": 1196,
+        "official_any_step_successes": 10,
+        "final_state_successes": 8,
+        "original_records_byte_unchanged": true,
+        "additional_native_candidates": 0
+      }
     },
     "CloseElectricKettleLid": {
       "official_payload": {
@@ -560,20 +633,95 @@
         }
       },
       "native_preflight": {
-        "status": "not_started"
+        "status": "passed_native_path",
+        "job_status": "succeeded",
+        "attempted_candidates": 1,
+        "accepted_episodes": 1,
+        "identity_sha256": "25b46e910b50f530d7e9c11188f61eaaa3be6521ba2f2599b0401c54f2f2c545",
+        "worker_code_sha256": "0d6f8520709dc1b0feb61de8d30c494ab1a913a6fafdecd506121978654fb106",
+        "generation_id": "gen-1bf53f1c2b814f85935b",
+        "generation_elapsed_seconds": 45.637227999046445,
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/preflight-report.json",
+          "sha256": "d3c82b85e470aed80b3be3ee70419a5b6c6e1bd6491a53700d80aabadff48217"
+        },
+        "formal_admission": false
       },
       "formal": {
-        "status": "not_started"
+        "status": "passed",
+        "job_status": "succeeded",
+        "accepted_episodes": 10,
+        "attempted_candidates": 24,
+        "generation_elapsed_seconds": 171.98591452115215,
+        "stop_reason": "target_reached",
+        "dataset_id": "dataset-gen-f93773a9c47d45158be0",
+        "generation_id": "gen-f93773a9c47d45158be0",
+        "identity_sha256": "25b46e910b50f530d7e9c11188f61eaaa3be6521ba2f2599b0401c54f2f2c545",
+        "worker_code_sha256": "0d6f8520709dc1b0feb61de8d30c494ab1a913a6fafdecd506121978654fb106",
+        "maximum_observed_output_bytes": 152958370,
+        "minimum_observed_free_bytes": 473660715008,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-report.json",
+        "report_sha256": "fc49501c2a87d2fce9de84d05b3564f086fa074b709400187ee0def4461b5374",
+        "formal_target_episodes": 10,
+        "formal10_target_reached": true,
+        "original_dataset_status": "READY",
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 14,
+        "candidate_rejection_reasons": {
+          "native_task_failure": 14
+        },
+        "supervisor_wall_cancellation_verified": false,
+        "supervisor_cancellation": null,
+        "audit_note": "Original outcome retained; separate v2 audit covers every retained success under the same actual native worker."
       },
-      "admission_opened": false
+      "admission_opened": true,
+      "admission_v2": {
+        "status": "passed",
+        "accepted_episodes": 10,
+        "commands": 819,
+        "dataset_sha256": "0119b7e43f18a3fba31af76e9f4c104b617e0fca59f95e76e635e296b6b18bae",
+        "generation_id": "gen-f93773a9c47d45158be0",
+        "identity_sha256": "25b46e910b50f530d7e9c11188f61eaaa3be6521ba2f2599b0401c54f2f2c545",
+        "plan_sha256": "6fa027446bf1c94a527e457b46781c26989443144ea4c57f571e281a4a242064",
+        "worker_code_sha256": "0d6f8520709dc1b0feb61de8d30c494ab1a913a6fafdecd506121978654fb106",
+        "acceptance_policy": "generation-positive-success.v1",
+        "minimum_successful_episodes": 1,
+        "formal_target_episodes": 10,
+        "target_reached": true,
+        "quantity_shortfall": null,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/admission-report-v2.json",
+        "report_sha256": "2a03a45332e47a08fcda3e5600f169e2fbdc1a3a9765ea311cf60fdacb445102",
+        "audit_status": "passed",
+        "actual_dataset_status": "READY",
+        "native_hdf5": {
+          "arrays_checked": 250,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-f93773a9c47d45158be0",
+          "dataset_sha256": "0119b7e43f18a3fba31af76e9f4c104b617e0fca59f95e76e635e296b6b18bae",
+          "download_url": "/api/dataset-exports/export-235d28f7c70c4c6d9e272cbbb630cfe8",
+          "format": "native_hdf5",
+          "id": "export-235d28f7c70c4c6d9e272cbbb630cfe8",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-platform/generation/exports/export-235d28f7c70c4c6d9e272cbbb630cfe8.hdf5",
+          "sha256": "90fc39e5da1681e7335c9d1b281341ae8fa329b0ed44db1f82e3cb9ab6adc6b7",
+          "size_bytes": 36853765
+        },
+        "rgb_observation_samples": 1658,
+        "training_reader_transitions": 819,
+        "official_any_step_successes": 10,
+        "final_state_successes": 10,
+        "original_records_byte_unchanged": true,
+        "additional_native_candidates": 0
+      }
     }
   },
   "execution": {
-    "native_runs": 0,
-    "native_generation_candidates": 0,
+    "native_runs": 4,
+    "native_generation_candidates": 41,
     "new_capability_gates": 0,
     "official_prepare_runs": 2,
-    "default_gripper_observation_resets": 2
+    "default_gripper_observation_resets": 2,
+    "native_preflight_candidates": 2,
+    "native_formal_candidates": 39
   },
   "tests": {
     "status": "passed",
@@ -610,11 +758,21 @@
     }
   },
   "cleanup": {
-    "status": "cpu_tests_finished_cleanup_pending",
-    "preserve_official_inputs_and_install_caches": true,
-    "cpu_test_root": "/tmp/g29-platform-regression"
+    "status": "native_and_cpu_completed_build_links_pending",
+    "summary": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/cleanup-summary.json",
+      "sha256": "73f0aac72198cf9d1565b08f3df09cb09342b7580fa18f9efc363306739fda80"
+    },
+    "removed_task_array_files": 46,
+    "removed_cpu_entries": 30020,
+    "total_content_bytes_removed": 280349560,
+    "canonical_episodes_retained": 20,
+    "hdf5_files_retained": 2,
+    "source_prepared_archives_caches_retained": true,
+    "original_isolated_jobs_retry_resume_supported": false,
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
   },
-  "next_action": "Run each bounded native preflight once, then serial formal batches and independent v2 admission under original budgets.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "baseline": {
     "old_providers": 37,
     "old_capture_backends": 3,
@@ -726,6 +884,155 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/frontend-build.log",
       "sha256": "171f5695cbaa780bdff1dcbb803dbe1ab4e4e5ea622e4e0f1c7155a2b961fd96"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/preflight-report.json",
+      "sha256": "78969bf9840607eddee6653d983ded99ece670f56dc42a7e26ec2b45eb864ae0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/preflight-report.json",
+      "sha256": "d3c82b85e470aed80b3be3ee70419a5b6c6e1bd6491a53700d80aabadff48217"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/admission-report-v2.json",
+      "sha256": "62dd35406e3c88b7200e15fcd8b0ca603e213dbf9adef11cc9083fede6268540"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-report.json",
+      "sha256": "952d283deacc05228056aefafca22bb7c21952af6f079e5ae58308f3acdc4937"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/admission-report-v2.json",
+      "sha256": "2a03a45332e47a08fcda3e5600f169e2fbdc1a3a9765ea311cf60fdacb445102"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-report.json",
+      "sha256": "fc49501c2a87d2fce9de84d05b3564f086fa074b709400187ee0def4461b5374"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/final-admission-review.json",
+      "sha256": "1dac0499df957b866340cf399665c6fcc31ea85880a19935b908972cc4aa4813"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/admission-summary-v2.json",
+      "sha256": "25f0267526e3caf5d7e6d8ab6f87fcb8b403795c2130e7269422e12bf4079718"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-platform/generation/plans/gplan-ab0f986d703341e18346.json",
+      "sha256": "3a5d7dd5c48a2f7c92e501507932ca9a26b023159dd813bb4210fc563faf9866"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-platform/generation/jobs/gen-b02abef35fb54a6a8da5.json",
+      "sha256": "79ebf0deaeaa143cde2e6672d7d826cb433235a7dc0ad419f3d333c88e7acc48"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-platform/datasets/dataset-gen-b02abef35fb54a6a8da5/manifest.json",
+      "sha256": "80b1050c05a5bad251ac9734405a76a7d472bac13e67540c1e0c5abcdbfcd128"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-platform/generation/source-families.json",
+      "sha256": "5170c8ab1ce7c0d113e6d03aafb9594ff8a49ed90b7aa28c6de8fa386c804010"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-platform/generation/source-family-aliases.json",
+      "sha256": "c62cc2c95bdbd7e287b2560223476ffa4280eb8cfdca9bd700bae0660d072b9d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-platform/generation/plans/gplan-d565409aa4b945b5a3db.json",
+      "sha256": "d46d8035adcf2466482ad09c61e827f7ee8a1ad108ff4f3ff8c8d52a8bb60bd6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-platform/generation/jobs/gen-f93773a9c47d45158be0.json",
+      "sha256": "ba861abf9b49c011a1f1946481d2de4f0a2c79dda600e6863252288924cdccf1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-platform/datasets/dataset-gen-f93773a9c47d45158be0/manifest.json",
+      "sha256": "0af72bea63e040dc3928777e8246ce6ed41d8df4ff3b48860eb445b4af05d8fb"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-platform/generation/source-families.json",
+      "sha256": "31f9159c05be81ab1da385c360a7421936241c685bc3bada018c52b444f34ef5"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-platform/generation/source-family-aliases.json",
+      "sha256": "dd55ac90e8ed21097c1e32b3d2457deec03622cbab13a4de378a9481d134aed8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/cleanup-summary.json",
+      "sha256": "73f0aac72198cf9d1565b08f3df09cb09342b7580fa18f9efc363306739fda80"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/cleanup-result.json",
+      "sha256": "a4b04729a42be179df7106bc9052e3dcad6de95b7537bc22d0ae3421bb2fe8f5"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/cleanup-result.json",
+      "sha256": "b804d1c71798cc7025d744bd006e7055022af593a851a35a8044e7e37335d60f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/cleanup-plan.json",
+      "sha256": "f21b5fb6881425a1931ef3682a8c2c9f6522492f2644631020705c9a18b04b72"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/cleanup-execute.json",
+      "sha256": "061a6df2f9333021c7866413f8d950ed63e6b30734d2e93b071b1a90b39ccdc9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/task-cleanup-retention-before.json",
+      "sha256": "ebd9ac41971915572b582364b8ef4378ab3da86856ebd3b5d3af0e337b4cfc67"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/cleanup-plan.json",
+      "sha256": "0702a8d34db5b18aaf4f98df3d4642610707595404a4a39b678614d389c6b3b7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/cleanup-execute.json",
+      "sha256": "bd25a3bb9d38052f1efa80fd0019b0f202ba8c94b1e51353b08f228d46e6cb75"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/cpu-cleanup-result.json",
+      "sha256": "93d4f2f0d5c4eff30b77499529499aab3f498004be42ecf66e68c875bcee06cd"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/cpu-cleanup-postcheck.json",
+      "sha256": "0cde8669e314f106a50e5018c85577eec56b9b2887438307e596b60c738e90ab"
     }
-  ]
+  ],
+  "formal_totals": {
+    "accepted_episodes": 20,
+    "attempted_candidates": 39,
+    "commands": 2015,
+    "rgb_observation_samples": 4070,
+    "training_reader_transitions": 2015,
+    "official_any_step_successes": 20,
+    "final_state_successes": 18,
+    "all_formal_targets_reached": true,
+    "all_tasks_admissible_under_current_policy": true,
+    "native_execution_errors": 0,
+    "hdf5_arrays_checked": 500,
+    "diagnostic_candidates_additional": 2,
+    "additional_candidates_after_user_revision": 0
+  },
+  "progress_checkpoint_history": [
+    {
+      "phase": "native_cleanup",
+      "native_processes_terminal": true,
+      "resume": "Both original formal and independent v2 passed. Do not rerun native generation or offline array audit; finish exact cleanup, record gates, integrate/deploy/UI."
+    }
+  ],
+  "display_performance_followup": {
+    "status": "root_cause_confirmed_fix_in_review",
+    "observed_shared_asset_files": 124376,
+    "observed_shared_asset_bytes_per_hash": 24613429560,
+    "catalog_recipe_repetitions": 20,
+    "scope": "Display worker only; preserve frozen native implementation/worker and original tests. Separate performance-fix verification required before deployment.",
+    "full_scan_after_fix": "not_run"
+  },
+  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-electric-kettle-power-plan.json",
+  "next_goal_activated": false,
+  "closeout": {
+    "status": "pending",
+    "completed_branch_deleted": false,
+    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  }
 }

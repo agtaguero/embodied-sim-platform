@@ -555,6 +555,10 @@ G2.8实现`bb9ed3f`验证记录保持不变；OpenStandMixerHead 10/10，99候�
 <!-- g28-final-progress:end -->
 
 
-G2.9从已完成主线`58a3d06`启动：仅接入官方`OpenElectricKettleLid`与`CloseElectricKettleLid`，先核对真实payload，再实现、验证与准入。真实官方输入、prepare和运行绑定已通过，尚无原生候选或准入；每项目标10条，正成功部分准入及200候选/2400秒上限保持。详见[计划](validation/robocasa-mimicgen-g2-electric-kettle-lids-plan.json)与[进度](validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json)。
+G2.9从已完成主线`58a3d06`启动：仅接入官方`OpenElectricKettleLid`与`CloseElectricKettleLid`，先核对真实payload，再实现、验证与准入。真实官方输入、prepare和运行绑定已通过；每项目标10条，正成功部分准入及200候选/2400秒上限保持。详见[计划](validation/robocasa-mimicgen-g2-electric-kettle-lids-plan.json)与[进度](validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json)。
 
-G2.9实现已通过一次2979项完整回归、69项前端用例与构建。固定首10源池保持，官方解析有效源分别为Open9/Close8，均满足NN5；实际默认PandaGripper和button/lid geom已绑定。尚未原生生成或新增准入，下一步在原预算内串行预检和正式验收。
+<!-- g29-final-progress:start -->
+G2.9实现`cadc3cc`验证记录保持不变；OpenElectricKettleLid 10/10，15候选，138.874秒，v2=passed，原job=succeeded，stop=target_reached；CloseElectricKettleLid 10/10，24候选，171.986秒，v2=passed，原job=succeeded，stop=target_reached。共核验500个HDF5数组、2015条训练转换；官方any-step成功20，final-state成功18。
+
+已按实际清理报告删除46个中间数组文件，含CPU临时树共280349560字节文件内容；保留20条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。G2.10电水壶开关计划保持inactive。详见[G2.9验收记录](validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json)。
+<!-- g29-final-progress:end -->

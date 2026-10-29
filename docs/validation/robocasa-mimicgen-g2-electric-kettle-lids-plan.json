@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.9",
   "title": "Official OpenElectricKettleLid / CloseElectricKettleLid",
-  "status": "IMPLEMENTATION_VERIFIED_NATIVE_PREFLIGHT_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T03:03:47.490992+00:00",
   "scope": [
     "OpenElectricKettleLid",
@@ -192,7 +192,8 @@
         },
         "prepared_source_count": 9,
         "frozen_source_pool_count": 10
-      }
+      },
+      "input_gaps": []
     },
     {
       "task_id": "CloseElectricKettleLid",
@@ -352,7 +353,8 @@
         },
         "prepared_source_count": 8,
         "frozen_source_pool_count": 10
-      }
+      },
+      "input_gaps": []
     }
   ],
   "template_source_note": "Template source paths and 100_demos masks are historical examples, not proof of current LeRobot payload. Freeze first ten actual same-task episodes without fabricating masks.",
@@ -582,7 +584,35 @@
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029",
   "actual_base_commit": "58a3d066acae81f3e4cc213e84dc8acd8ec80a39",
   "progress_record": "docs/validation/validation-robocasa-mimicgen-g2-electric-kettle-lids.json",
-  "next_action": "Run each bounded native preflight once, then serial formal batches and independent v2 admission under original budgets.",
-  "current_progress": "Actual inputs, official prepare and default-gripper observations bound before one full regression and frontend build; no native generation candidates yet.",
-  "implementation_commit": "cadc3cca33a2b3a87d9c38a314851bd2b25116c5"
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "implementation_commit": "cadc3cca33a2b3a87d9c38a314851bd2b25116c5",
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "OpenElectricKettleLid",
+      "CloseElectricKettleLid"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 39,
+    "formal_successes": 20,
+    "formal_targets_by_task": {
+      "OpenElectricKettleLid": 10,
+      "CloseElectricKettleLid": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "execution": {
+    "native_runs": 4,
+    "native_generation_candidates": 41
+  }
 }
