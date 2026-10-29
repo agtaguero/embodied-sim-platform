@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.17",
   "title": "Official CloseCabinet / CloseFridge dynamic door batch",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
   "created_at": "2026-10-29T10:59:26.902140+00:00",
   "scope": [
     "CloseCabinet",
@@ -86,7 +86,7 @@
       "task_id": "CloseCabinet",
       "official_task_name": "CloseCabinet",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/CloseCabinet/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/CloseCabinet/20250819/mg/demo/2025-08-20-21-30-42",
@@ -94,11 +94,11 @@
         "archive_key": "pretrain/atomic/CloseCabinet/20250819/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/56pi6wwsjhqzza7ezke6jxz66kf6ph9d",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/56pi6wwsjhqzza7ezke6jxz66kf6ph9d.tar",
-        "network_verified": false,
-        "payload_status": "not_downloaded_or_read",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "archive_path": null
+        "network_verified": true,
+        "payload_status": "full_source_audited_first10_converted",
+        "archive_sha256": "0373209757fba4bc4129a6d864990d3431cd44baa581a79ae94d35893b899664",
+        "archive_size_bytes": 114145280,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-cabinet-fridge-close-20261029/CloseCabinet-20250819-lerobot.tar"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseCabinet.json",
@@ -331,13 +331,44 @@
         "status": "not_started"
       },
       "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "admission_status": "not_evaluated",
+      "observed_input": {
+        "readiness_summary": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-readiness-summary.json",
+          "sha256": "f1cb6017a20f55748416fc6aa0498e80bfacc189800ffc3e1acba67fc9b7bf39"
+        },
+        "full_episode_count": 105,
+        "full_samples": 27754,
+        "source_index_sha256": "6506adb93a4b6517637b165c295c0bdff632df6e1be03fa3d559f35f1bcbcfc4",
+        "robot": "PandaOmron",
+        "controller_type": "HYBRID_MOBILE_BASE",
+        "arm_controller": "OSC_POSE",
+        "fps": 20,
+        "source_gripper_types_present": false,
+        "first10_samples": 2667,
+        "new_asset_downloads": 0
+      },
+      "input_gaps": [],
+      "actual_preparation": {
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/prepare-result.json",
+          "sha256": "b217717483627fa06d614555eb17ee4b47971372b775e8cfe38dff2019492ded"
+        },
+        "parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/official-parser.json",
+          "sha256": "ea7974b9ae0afd1a42110d2c97a74b3d6b466f3649937c5fcdd3e157eddfd5f1"
+        },
+        "valid_source_count": 10,
+        "total_preparation_seconds": 89.12676512007602,
+        "door_count": 2,
+        "prepared_sha256": "a7ab2a6837297b802d75cd2becd52d5b687db52becdc972f924640ce1d2ff3a0"
+      }
     },
     {
       "task_id": "CloseFridge",
       "official_task_name": "CloseFridge",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/CloseFridge/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/CloseFridge/20250819/mg/demo/2025-08-20-21-53-31",
@@ -345,11 +376,11 @@
         "archive_key": "pretrain/atomic/CloseFridge/20250819/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/kd9kx4l400jyq06uyc0cqdmfclc1s7gx",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/kd9kx4l400jyq06uyc0cqdmfclc1s7gx.tar",
-        "network_verified": false,
-        "payload_status": "not_downloaded_or_read",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "archive_path": null
+        "network_verified": true,
+        "payload_status": "full_source_audited_first10_converted",
+        "archive_sha256": "a493a71d38760d64d5467abe63a06c98dd3c83a266b65f43b91d1c1b8534ca87",
+        "archive_size_bytes": 108646400,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-cabinet-fridge-close-20261029/CloseFridge-20250819-lerobot.tar"
       },
       "template": {
         "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_doors/CloseFridge.json",
@@ -582,7 +613,38 @@
         "status": "not_started"
       },
       "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "admission_status": "not_evaluated",
+      "observed_input": {
+        "readiness_summary": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-readiness-summary.json",
+          "sha256": "f1cb6017a20f55748416fc6aa0498e80bfacc189800ffc3e1acba67fc9b7bf39"
+        },
+        "full_episode_count": 106,
+        "full_samples": 26888,
+        "source_index_sha256": "50b03fccab6559be4ff53821670c9e22c5b44869bfad7538ca70c82fc85fc27c",
+        "robot": "PandaOmron",
+        "controller_type": "HYBRID_MOBILE_BASE",
+        "arm_controller": "OSC_POSE",
+        "fps": 20,
+        "source_gripper_types_present": false,
+        "first10_samples": 2461,
+        "new_asset_downloads": 0
+      },
+      "input_gaps": [],
+      "actual_preparation": {
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/prepare-result.json",
+          "sha256": "6e930ffb7df61310c3f5d20bbf26f40bf5f621cbdb70da8cb7a7cbece06c8218"
+        },
+        "parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/official-parser.json",
+          "sha256": "b043f2bffa282ab9cb27fcf523452d74b42493c463e191f392d5f791397876e4"
+        },
+        "valid_source_count": 8,
+        "total_preparation_seconds": 93.12463083094917,
+        "door_count": 2,
+        "prepared_sha256": "9c208823f87854919914fec9e5a4f7a8d5b9a47d62c55b569adb40ce5ec64361"
+      }
     }
   ],
   "template_source_note": "Both historical templates reference 2024-04-29 v0.1 demo.hdf5/filter100_demos and num_trials3010. They do not define campaign inputs or budget; each actual same-name20250819 human archive and unchanged first10 require separate audit.",
@@ -664,7 +726,10 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/execution-identity-baseline.json",
       "sha256": "223bf534783b7d1abea8dbd49a702422553ee1fe98d15ca07f5e3b9b3f6950fa"
     },
-    "temporary_links": null,
+    "temporary_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/temporary-validation-links.json",
+      "sha256": "42d801d7cb1f6ed6db6e345ddc76b6aee99b3e267efbb0d9ff4709ea07507c6f"
+    },
     "prior_gates": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/deploy-prior-gates.json",
       "sha256": "624b2291ce1a64e0959cb3eb123023e2ecc6f0aaf5a83717fe595426f4a4fd32"
@@ -673,7 +738,7 @@
   "branch": "codex/robocasa-mimicgen-g2-cabinet-fridge-close",
   "base_commit": "e9d3bda52432dd9dd402bde2ec21f056e9743b52",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029",
-  "next_action": "Audit actual official CloseCabinet/CloseFridge payloads, then implement reviewed isolated dynamic-stage provider/lineage/binding while preserving all52 prior provider identities.",
+  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
   "required_execution_order": [
     {
       "step": 1,
@@ -720,5 +785,13 @@
       ]
     }
   ],
-  "updated_at": "2026-10-29T11:30:00.064060+00:00"
+  "updated_at": "2026-10-29T11:56:29.042758+00:00",
+  "input_handoff_freeze": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-handoff-freeze.json",
+    "sha256": "cf49fdef591118885965c2bc28907db4c237d158e7ab50f514e365d5105c4532"
+  },
+  "implementation_design_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/dynamic-stage-design-root-review.json",
+    "sha256": "2dfbe3f43fa4809511598833f084ee35706805bcbc70cf66f5f41e69e660a082"
+  }
 }

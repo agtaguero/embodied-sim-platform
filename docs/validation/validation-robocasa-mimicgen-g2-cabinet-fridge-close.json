@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.17",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
-  "updated_at": "2026-10-29T11:30:00.064060+00:00",
+  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
+  "updated_at": "2026-10-29T11:56:29.042754+00:00",
   "scope": [
     "CloseCabinet",
     "CloseFridge"
@@ -16,7 +16,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json",
-    "sha256": "265aeab1d38df487aedfc42f5f188c3aab02086c77a326c50b02ae1313de87c9"
+    "sha256": "6cc3b45b160dd7a3a3f4ecf53c20e3504db7b43c4659748a1f21a5cca72f69b8"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-cabinet-fridge-close-plan.json",
   "tracked_plan_written": true,
@@ -55,7 +55,29 @@
     "formal_max_output_bytes": 4294967296,
     "max_steps_per_candidate": 1000
   },
-  "implementation": null,
+  "implementation": {
+    "commit": "00cfe3777b7b2b979dec4f93919188035fb62b72",
+    "current_verified_commit": "00cfe3777b7b2b979dec4f93919188035fb62b72",
+    "worker_code_sha256": "eb9a7257f2319a573f43bbdcac6b0794cf81f0defda7ffdf2d5d7b7f658e4453",
+    "current_worker_code_sha256": "eb9a7257f2319a573f43bbdcac6b0794cf81f0defda7ffdf2d5d7b7f658e4453",
+    "product_freeze": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/product-freeze.json",
+      "sha256": "c57fe387edd36ff7a8c500e0485db35b05c7f3eafbd667232b3502df58c32a94"
+    },
+    "execution_identity_check": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/execution-identity-final.json",
+      "sha256": "d4a6d43991954e2df9816f890706a5201054fc279bca546d5295de62520e0a86"
+    },
+    "prior_providers_unchanged": 52,
+    "capture_backends_unchanged": 3,
+    "closure_files_unchanged": 213,
+    "previous_capability_gates": 163,
+    "previous_identities_unchanged": true,
+    "previous_providers": 52,
+    "previous_capture_backends": 3,
+    "previous_closure_files": 213,
+    "new_provider_count": 2
+  },
   "baseline": {
     "status": "captured",
     "providers": 52,
@@ -75,27 +97,302 @@
   "tasks": {
     "CloseCabinet": {
       "official_static_boundary": "independently_reviewed_and_hash_reverified",
-      "input_audit": "not_started",
-      "source_prepare": "not_started",
+      "input_audit": {
+        "status": "passed",
+        "readiness_summary": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-readiness-summary.json",
+          "sha256": "f1cb6017a20f55748416fc6aa0498e80bfacc189800ffc3e1acba67fc9b7bf39"
+        },
+        "input_handoff": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-config-handoff.json",
+          "sha256": "5a9baaae7d5de2eac78f68e6ebabf3d7eec32c9a8d0eacbed0c31b21f6056e29"
+        },
+        "full_episode_count": 105,
+        "full_samples": 27754,
+        "fixed_first10_samples": 2667,
+        "all_arrays_and_xml_mjcf_verified": true,
+        "first10_bitwise_readback": true,
+        "existing_generic_converter_reused": true,
+        "original_archive_retained": true,
+        "new_asset_downloads": 0
+      },
+      "source_prepare": {
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/CloseCabinet.json",
+          "sha256": "652b49d2c78deb7c1e3551c5278a3382756c7a79307963a0da390e2c5424ca48"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/CloseCabinet.json",
+          "sha256": "b3c72b4d8afe5eb6967009f8c4720950b2b55dc6e3b3212606a0ef26126a01c1"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/prepare-result.json",
+          "sha256": "b217717483627fa06d614555eb17ee4b47971372b775e8cfe38dff2019492ded"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/resolved-gripper.json",
+          "sha256": "d407c3a95de469cb7659ef1e838f6c17807bfcb48f6ad1c7f648328b1805096d"
+        },
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/official-parser.json",
+          "sha256": "ea7974b9ae0afd1a42110d2c97a74b3d6b466f3649937c5fcdd3e157eddfd5f1"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 81.08641630318016,
+        "total_preparation_seconds": 89.12676512007602,
+        "official_prepare_invocations": 1,
+        "diagnostic_resets": 1,
+        "prepared_sha256": "a7ab2a6837297b802d75cd2becd52d5b687db52becdc972f924640ce1d2ff3a0",
+        "input_sha256": "50f35e9a7242240529ed02cee300e796830373d3a1e1fad6a140ad62d6cee8e7",
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "session_terminal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/prepare-session-terminal.json",
+          "sha256": "0da3d189de3aa03158710bfb858b3b7fea4ceae28d83be3f851f98ccf673de61"
+        },
+        "actual_fixture": {
+          "fixture_name": "cab_2_front_group_1",
+          "class_name": "robocasa.models.fixtures.cabinets.HingeCabinet",
+          "door_count": 2,
+          "relevant_door_joint_names": [
+            "cab_2_front_group_1_leftdoorhinge",
+            "cab_2_front_group_1_rightdoorhinge"
+          ],
+          "normalized_door_joint_state": {
+            "cab_2_front_group_1_leftdoorhinge": 0.9409084508518583,
+            "cab_2_front_group_1_rightdoorhinge": 0.9022803871029696
+          },
+          "official_success_after_reset": false,
+          "native_state_unchanged": true,
+          "model_site_rgba_unchanged": true,
+          "environment_rng_unchanged": true,
+          "extra_mg_interface_calls": 0
+        },
+        "raw_parser_stage_availability": [
+          {
+            "stage_index": 0,
+            "available_source_count": 10,
+            "negative_source_count": 0
+          },
+          {
+            "stage_index": 1,
+            "available_source_count": 10,
+            "negative_source_count": 0
+          },
+          {
+            "stage_index": 2,
+            "available_source_count": 6,
+            "negative_source_count": 4
+          },
+          {
+            "stage_index": 3,
+            "available_source_count": 10,
+            "negative_source_count": 0
+          }
+        ],
+        "source_availability_scope": "raw official parser only; runtime uses its original randomized ranges and negative-index filtering",
+        "full_preparation_record": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-preparation-summary.json",
+          "sha256": "04923adecfa382130947ade86ca33977bc1f23ab314f4b271fcb2ba607c3c2da"
+        }
+      },
       "native_preflight": "not_started",
       "formal": "not_started",
       "admission_opened": false,
       "canonical_retained_episodes": null,
-      "official_parser_valid_source_count": null
+      "official_parser_valid_source_count": 10
     },
     "CloseFridge": {
       "official_static_boundary": "independently_reviewed_and_hash_reverified",
-      "input_audit": "not_started",
-      "source_prepare": "not_started",
+      "input_audit": {
+        "status": "passed",
+        "readiness_summary": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-readiness-summary.json",
+          "sha256": "f1cb6017a20f55748416fc6aa0498e80bfacc189800ffc3e1acba67fc9b7bf39"
+        },
+        "input_handoff": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-config-handoff.json",
+          "sha256": "5a9baaae7d5de2eac78f68e6ebabf3d7eec32c9a8d0eacbed0c31b21f6056e29"
+        },
+        "full_episode_count": 106,
+        "full_samples": 26888,
+        "fixed_first10_samples": 2461,
+        "all_arrays_and_xml_mjcf_verified": true,
+        "first10_bitwise_readback": true,
+        "existing_generic_converter_reused": true,
+        "original_archive_retained": true,
+        "new_asset_downloads": 0
+      },
+      "source_prepare": {
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/CloseFridge.json",
+          "sha256": "5afc4084f6f3ca2dfadefc9d9fb4eeaba833755e5a0766b2be320604903e428b"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/CloseFridge.json",
+          "sha256": "25681c911facc74e6bcbbca42d1b4282001f42dc692bc289ce98f7eefbb9fcca"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/prepare-result.json",
+          "sha256": "6e930ffb7df61310c3f5d20bbf26f40bf5f621cbdb70da8cb7a7cbece06c8218"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/resolved-gripper.json",
+          "sha256": "89c5565b765839cedaa337efccfc240432a77c2614a3d36e790a0a6a3e1b014d"
+        },
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/official-parser.json",
+          "sha256": "b043f2bffa282ab9cb27fcf523452d74b42493c463e191f392d5f791397876e4"
+        },
+        "valid_source_count": 8,
+        "prepare_seconds": 84.08992726705037,
+        "total_preparation_seconds": 93.12463083094917,
+        "official_prepare_invocations": 1,
+        "diagnostic_resets": 1,
+        "prepared_sha256": "9c208823f87854919914fec9e5a4f7a8d5b9a47d62c55b569adb40ce5ec64361",
+        "input_sha256": "bbf26e219f362c8809f3caeaf16684b3d8236766d85cdc5fe05e703cbb7997ad",
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "session_terminal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/prepare-session-terminal.json",
+          "sha256": "0da3d189de3aa03158710bfb858b3b7fea4ceae28d83be3f851f98ccf673de61"
+        },
+        "actual_fixture": {
+          "fixture_name": "fridgefrenchdoor_main_group_1",
+          "class_name": "robocasa.models.fixtures.fridge.FridgeFrenchDoor",
+          "door_count": 2,
+          "relevant_door_joint_names": [
+            "fridgefrenchdoor_main_group_1_fridge_left_door_joint",
+            "fridgefrenchdoor_main_group_1_fridge_right_door_joint"
+          ],
+          "normalized_door_joint_state": {
+            "fridgefrenchdoor_main_group_1_fridge_left_door_joint": 0.9427431426223771,
+            "fridgefrenchdoor_main_group_1_fridge_right_door_joint": 0.9145615585702439
+          },
+          "official_success_after_reset": false,
+          "native_state_unchanged": true,
+          "model_site_rgba_unchanged": true,
+          "environment_rng_unchanged": true,
+          "extra_mg_interface_calls": 0
+        },
+        "raw_parser_stage_availability": [
+          {
+            "stage_index": 0,
+            "available_source_count": 8,
+            "negative_source_count": 0
+          },
+          {
+            "stage_index": 1,
+            "available_source_count": 8,
+            "negative_source_count": 0
+          },
+          {
+            "stage_index": 2,
+            "available_source_count": 4,
+            "negative_source_count": 4
+          },
+          {
+            "stage_index": 3,
+            "available_source_count": 8,
+            "negative_source_count": 0
+          }
+        ],
+        "source_availability_scope": "raw official parser only; runtime uses its original randomized ranges and negative-index filtering",
+        "full_preparation_record": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-preparation-summary.json",
+          "sha256": "04923adecfa382130947ade86ca33977bc1f23ab314f4b271fcb2ba607c3c2da"
+        }
+      },
       "native_preflight": "not_started",
       "formal": "not_started",
       "admission_opened": false,
       "canonical_retained_episodes": null,
-      "official_parser_valid_source_count": null
+      "official_parser_valid_source_count": 8
     }
   },
   "tests": {
-    "status": "not_started"
+    "status": "passed",
+    "session_record": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/validation-sessions.json",
+    "integration": {
+      "status": "passed",
+      "tested_product_commit": "00cfe3777b7b2b979dec4f93919188035fb62b72",
+      "full_platform": {
+        "status": "passed",
+        "passed": 3616,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "warnings": 2,
+        "seconds": 186.98,
+        "summary": "3616 passed, 2 warnings in 186.98s (0:03:06)",
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/full-pytest.log",
+        "log_sha256": "01df33ad534e39d6bf57fab56e3b21fa345f6e5072d7aca323b988b6d7582319"
+      },
+      "frontend": {
+        "status": "passed",
+        "failed": 0,
+        "skipped": 0,
+        "cases_passed": 90,
+        "test_entry_files_passed": 2,
+        "executed_entry_files": [
+          "apps/web/tests/generation-display.test.cjs",
+          "apps/web/tests/polling.test.cjs"
+        ],
+        "command": [
+          "/home/byd/.nvm/versions/node/v24.13.0/bin/node",
+          "--test",
+          "--test-isolation=none",
+          "apps/web/tests/generation-display.test.cjs",
+          "apps/web/tests/polling.test.cjs"
+        ],
+        "test_isolation": "none",
+        "cases_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/frontend-cases.log",
+        "build_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/frontend-build.log",
+        "build_modules": 1590,
+        "dist_manifest": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/frontend-dist-manifest.json",
+          "sha256": "1c3e754f73f067581996deee76a469f45d58b8bd19c8d76024f8f4d21cd3d443"
+        }
+      }
+    }
   },
   "execution": {
     "native_runs": 0,
@@ -113,7 +410,7 @@
   "integration": {
     "status": "not_started"
   },
-  "next_action": "Audit actual official CloseCabinet/CloseFridge payloads, then implement reviewed isolated dynamic-stage provider/lineage/binding while preserving all52 prior provider identities.",
+  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/activation.json",
     "sha256": "0ea9108466087d80230d96c122a2b78eaf39b005e2944ae1b797ee5071f1fcf6"
@@ -138,5 +435,17 @@
   "previous_goal_tool_completion": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/goal-tool-completion.json",
     "sha256": "37298b81e887ff6becd30d6901217631322762cbc082465f962e960189a3c75c"
+  },
+  "previous_goal_turn": {
+    "classification": "progress",
+    "evidence": "Activated G2.17 with reviewed official scope, 52-provider baseline and local commit 4e2407d; actual inputs/native validation remain pending."
+  },
+  "implementation_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/product-independent-review.json",
+    "sha256": "0ef7538ee1044526953a674bdf1bdebd59a136d83e760a8f25c2f92046bf3e3c"
+  },
+  "root_product_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/product-root-review.json",
+    "sha256": "bca346eca6d20e644580ee3b2fc2bc8479daaa3c6c7e5201814ba82c77e25d1c"
   }
 }
