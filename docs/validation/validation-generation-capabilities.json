@@ -2700,6 +2700,50 @@
       "original_dataset_status": "PARTIAL",
       "scope": "CloseToasterOvenDoor/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; default PandaGripper; official any-step 11, final11/11; minimum10 offline acceptance, original target20/status unchanged",
       "status": "passed"
+    },
+    "robocasa.OpenDishwasher.mimicgen.v1": {
+      "status": "accepted_partial",
+      "accepted_episodes": 6,
+      "commands": 974,
+      "dataset_sha256": "2c97ff71dbec0f9d0c3ada3a509ab5fa41bbcbb5141b73894827004020eaf385",
+      "generation_id": "gen-493e234fd64c4e7395b1",
+      "identity_sha256": "df7db4ef72370accf862ec9f3129f7d1486c4b5075401133f4e774b2377f6c5b",
+      "plan_sha256": "e945f02af12cdd4a7058c589093bdd340653956dfeb4b35ceb599c4ca706eb8c",
+      "worker_code_sha256": "7f245346eb07c4d18b1a48bdef0f5c011a257d27d9e5b8df804d2019f582e60e",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 6,
+        "reason": "candidate_budget",
+        "target": 10
+      },
+      "provider_code_sha256": "4943d4b5926223a449477ac992e82b4d79627e3a007b18452d04e4b9109ac444",
+      "cumulative_attempted_candidates": 200,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/admission-report-v2.json",
+      "report_sha256": "3aa8a838e592a9b55b26885430e4c561ecd75d6ba759711af1ae472dd5ee6800",
+      "scope": "OpenDishwasher/PandaOmron official same-name MimicGen; 6/10 audited native successes; 156 HDF5 arrays and training reader verified; original report failed and manifest PARTIAL retained"
+    },
+    "robocasa.CloseDishwasher.mimicgen.v1": {
+      "status": "passed",
+      "accepted_episodes": 10,
+      "commands": 1526,
+      "dataset_sha256": "4ac460ee9b471b9aadf914fa372363c82921c1c8e8e677c4439c461f26e90f89",
+      "generation_id": "gen-e9d1cf21dfc14776b284",
+      "identity_sha256": "3ed4efdb12ba39a2f15195ff62a0f835ad1f5eff39ed84f979df68bb4894f8ea",
+      "plan_sha256": "f9a34410cfa01d88c416fc66d54df87a78dc9f8116a474909a88ee3ddd81ade6",
+      "worker_code_sha256": "7f245346eb07c4d18b1a48bdef0f5c011a257d27d9e5b8df804d2019f582e60e",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": true,
+      "quantity_shortfall": null,
+      "provider_code_sha256": "fd14471d48c0717e5b9486ed92e24f52e0c1dbcf8ea467bedcfccdc123a15352",
+      "cumulative_attempted_candidates": 35,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/CloseDishwasher/admission-report-v2.json",
+      "report_sha256": "574675bde74257a9f01f9297db4430a262064b1d1eea1732a9cbd7072c311a0b",
+      "scope": "CloseDishwasher/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and training reader verified; original report passed and manifest READY retained"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

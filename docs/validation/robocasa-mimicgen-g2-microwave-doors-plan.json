@@ -358,5 +358,32 @@
     "status": "inactive; future acceptance only"
   },
   "execution": {"network_requests": 0, "downloads": 0, "native_runs": 0, "tests_run": 0, "task_registrations_added": 0, "large_source_arrays_parsed": 0},
-  "not_admission_evidence": true
+  "not_admission_evidence": true,
+  "user_policy_revision": {
+    "effective_date": "2026-10-29",
+    "authority": "User explicitly permits frontend admission for any positive count of qualified actual successes; quantity shortfall must be recorded; do not enter the old extra200 proposal.",
+    "document": "docs/data-generation-acceptance-policy.md",
+    "acceptance_policy": "generation-positive-success.v1",
+    "minimum_successful_episodes": 1,
+    "formal_target_episodes": 10,
+    "partial_admission_status": "accepted_partial",
+    "frontend_partial_validation_status": "validated_partial",
+    "zero_successes_status": "blocked",
+    "quantity_shortfall_schema": {
+      "actual": "actual qualified success count",
+      "target": "unchanged original formal target",
+      "reason": "actual original stop reason"
+    },
+    "target_reached_recorded_separately": true,
+    "supersedes_admission_quantity_threshold_only": true,
+    "official_success_and_all_integrity_checks_unchanged": true,
+    "all_actual_successes_retained_and_audited": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "additional_native_candidates_authorized": 0,
+    "candidate_wall_disk_steps_and_preparation_budgets_unchanged": true,
+    "original_campaign_sha256_before_policy_append": "1c86f190ac4fa636e87f671f9177ba71712e1e1dfa511c6fdfce55c6236cc65c",
+    "frozen_sections_sha256": "bffcb12262da56b0df3c34ec058de96e6956b85a83f19d34e276d4333c3ae666",
+    "new_report": "admission-report-v2.json; original formal-report.json is retained unchanged",
+    "activation_note": "This policy revision does not activate an inactive goal or declare current goal completion."
+  }
 }

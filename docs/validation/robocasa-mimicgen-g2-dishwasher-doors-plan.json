@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "created_at": "2026-10-28T16:04:16.875468+00:00",
-  "status": "active_input_preparation",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "proposed_goal": "G2.6",
   "goal_activated": true,
   "activation_boundary": "G2.5 completed main, deployment, UI and cleanup at ef126c0; new G2.6 goal created active on explicit user authorization.",
@@ -52,7 +52,7 @@
       "task_id": "OpenDishwasher",
       "official_task_name": "OpenDishwasher",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "human_source": {
         "registry_path": "v1.0/pretrain/atomic/OpenDishwasher/20250820",
         "date": "20250820",
@@ -166,21 +166,13 @@
         "gripper_types": null,
         "status": "Unknown; no archive payload or source metadata inspected"
       },
-      "input_gaps": [
-        "Archive bytes/hash/size",
-        "Source metadata robot/controller/gripper binding",
-        "Complete retained actions/states/XML and asset closure",
-        "Frozen selected source index/keys",
-        "Same-name official prepare with >=5 valid sources",
-        "Actual post-reset gripper and native handle/single-door geometry resolution",
-        "Bounded preflight and fresh formal acceptance"
-      ]
+      "input_gaps": []
     },
     {
       "task_id": "CloseDishwasher",
       "official_task_name": "CloseDishwasher",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "human_source": {
         "registry_path": "v1.0/pretrain/atomic/CloseDishwasher/20250820",
         "date": "20250820",
@@ -294,15 +286,7 @@
         "gripper_types": null,
         "status": "Unknown; no archive payload or source metadata inspected"
       },
-      "input_gaps": [
-        "Archive bytes/hash/size",
-        "Source metadata robot/controller/gripper binding",
-        "Complete retained actions/states/XML and asset closure",
-        "Frozen selected source index/keys",
-        "Same-name official prepare with >=5 valid sources",
-        "Actual post-reset gripper and native handle/single-door geometry resolution",
-        "Bounded preflight and fresh formal acceptance"
-      ]
+      "input_gaps": []
     }
   ],
   "evidence": {
@@ -688,5 +672,70 @@
   "activated_at": "2026-10-28T23:00:54.485135+00:00",
   "base_commit": "ef126c0f724658de724c716bb96af8d12eaf9698",
   "branch": "codex/robocasa-mimicgen-g2-dishwasher-doors",
-  "validation_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029"
+  "validation_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029",
+  "user_policy_revision": {
+    "effective_date": "2026-10-29",
+    "authority": "User explicitly permits frontend admission for any positive count of qualified actual successes; quantity shortfall must be recorded; do not enter the old extra200 proposal.",
+    "document": "docs/data-generation-acceptance-policy.md",
+    "acceptance_policy": "generation-positive-success.v1",
+    "minimum_successful_episodes": 1,
+    "formal_target_episodes": 10,
+    "partial_admission_status": "accepted_partial",
+    "frontend_partial_validation_status": "validated_partial",
+    "zero_successes_status": "blocked",
+    "quantity_shortfall_schema": {
+      "actual": "actual qualified success count",
+      "target": "unchanged original formal target",
+      "reason": "actual original stop reason"
+    },
+    "target_reached_recorded_separately": true,
+    "supersedes_admission_quantity_threshold_only": true,
+    "official_success_and_all_integrity_checks_unchanged": true,
+    "all_actual_successes_retained_and_audited": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "additional_native_candidates_authorized": 0,
+    "candidate_wall_disk_steps_and_preparation_budgets_unchanged": true,
+    "original_campaign_sha256_before_policy_append": "d3c6797b71307bb03ff4671409d21308a97a883106a8c96b9e3dd414fa0bc3fa",
+    "frozen_sections_sha256": "61e13b466fd676d4e6d671bf4315d10bb541aa19612f990d672642cb13fa5186",
+    "new_report": "admission-report-v2.json; original formal-report.json is retained unchanged",
+    "activation_note": "This policy revision does not activate an inactive goal or declare current goal completion.",
+    "current_observation": {
+      "OpenDishwasher": {
+        "attempted_candidates": 200,
+        "accepted_episodes": 6,
+        "formal_target_episodes": 10,
+        "original_formal_status": "failed",
+        "original_job_status": "partial",
+        "original_manifest_status": "PARTIAL",
+        "stop_reason": "candidate_budget",
+        "offline_admission_audit": "pending"
+      },
+      "CloseDishwasher": {
+        "attempted_candidates": 35,
+        "accepted_episodes": 10,
+        "formal_target_episodes": 10,
+        "original_formal_status": "passed",
+        "independent_admission_record": "pending; reuse complete formal audit with retained-file hashes"
+      }
+    }
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "CloseDishwasher"
+    ],
+    "partial_admitted_tasks": [
+      "OpenDishwasher"
+    ],
+    "formal_candidates": 235,
+    "formal_successes": 16,
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0
+  },
+  "pending_prerequisites": [
+    "Main/deployment/UI/cleanup closeout"
+  ]
 }
