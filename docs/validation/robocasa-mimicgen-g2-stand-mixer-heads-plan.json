@@ -1,0 +1,674 @@
+{
+  "schema_version": 1,
+  "goal_id": "G2.8",
+  "title": "Official OpenStandMixerHead / CloseStandMixerHead",
+  "status": "INACTIVE_G27_COMPLETION_REQUIRED",
+  "created_at": "2026-10-29T01:31:13.501624+00:00",
+  "activated_at": null,
+  "scope": "Static same-name fixed-two-stage boundary review and inactive execution plan; not registration, source readiness or native admission.",
+  "activation": {
+    "required_previous_goal": "G2.7",
+    "condition": "G2.7 source/native/formal/admission evidence, final regression/build, local linear main integration, post-merge review, artifact cleanup and safe completed-branch cleanup must finish before activation",
+    "automatic_activation": false
+  },
+  "selection_reason": "Both task names have exact official environment, config, template and MG interface entries. Their fixed two-stage output matches the existing task adapter; cabinet dynamic-stage support is deferred as a separate adapter assessment.",
+  "deferred_scope": {
+    "tasks": [
+      "OpenCabinet",
+      "CloseCabinet"
+    ],
+    "reason": "Current adapter and lineage require a fixed source-index count and do not yet model official single-door skipped stages. The frozen OpenMultipleDoor tuple-length guard is an observed upstream implementation detail, not proven native failure or authorization to patch it.",
+    "audit": "next-official-scope-audit.json retained with G2.7 local validation evidence",
+    "algorithm_changes_authorized": false
+  },
+  "frozen_official_sources": {
+    "robocasa": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+    "mimicgen": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+  },
+  "shared_adapter_assessment": {
+    "status": "conditionally reusable without implementation changes; actual input/native compatibility pending",
+    "source_contract": "Must audit actual same-task PandaOmron/HYBRID_MOBILE_BASE_OSC_POSE metadata, absent gripper override, 12-column native action permutation and float64 state/action data before binding; incompatibility blocks this plan rather than coercing source data.",
+    "official_defaults": "Keep task.robot/task.gripper None; observe actual instantiated gripper after official reset. Do not borrow another task binding.",
+    "source_pool": "Freeze first ten same-task human episodes after complete retained-payload/asset audit; official prepare must leave at least five unique valid sources for NN k=5.",
+    "placement": "Preserve official fixture enablement, robot anchor, initial head state, success checks and all native objects.",
+    "modifications": "Only independent task config/assets/provider registration, catalog/frontend route, parameterized contract tests and evidence if the existing adapter is sufficient; shared-adapter change requires separate identity review and revalidation."
+  },
+  "tasks": [
+    {
+      "task_id": "OpenStandMixerHead",
+      "official_task_name": "OpenStandMixerHead",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "human_source": {
+        "task_id": "OpenStandMixerHead",
+        "human_registry_path": "v1.0/pretrain/atomic/OpenStandMixerHead/20250820",
+        "published_mg_registry_path": "v1.0/pretrain/atomic/OpenStandMixerHead/20250820/mg/demo/2025-08-20-21-55-26",
+        "registry_horizon": 450,
+        "archive_key": "pretrain/atomic/OpenStandMixerHead/20250820/lerobot.tar",
+        "shared_url": "https://utexas.box.com/s/bbcwsuneusxu2sx9skuai8oglkio8nca",
+        "network_verified": false,
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "retained_payload_status": "pending; not inspected",
+        "robot_id": null,
+        "controller": null,
+        "gripper_types": null,
+        "source_episode_count": null,
+        "source_first10": null,
+        "post_reset_default_gripper": null,
+        "prepared_source_count": null
+      },
+      "template": {
+        "evidence": "OpenStandMixerHead_template",
+        "name": "OpenStandMixerHead",
+        "type": "robosuite",
+        "generation": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenStandMixerHead/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/OpenStandMixerHead/2024-04-24/demo.hdf5",
+          "filter_key": "100_demos"
+        },
+        "historical_source_is_current_payload_proof": false
+      },
+      "config": {
+        "class_name": "KitchenOpenStandMixerHead_Config",
+        "registered_NAME": "OpenStandMixerHead",
+        "base_class": "ManipulateStandMixerHead_Config",
+        "evidence": "stand_mixer_config"
+      },
+      "interface": {
+        "class_name": "MG_OpenStandMixerHead",
+        "base_class": "MG_StandMixerHead",
+        "evidence": "stand_mixer_interface",
+        "object_pose": {
+          "key": "head",
+          "type": "body",
+          "name": "env.stand_mixer.naming_prefix + head"
+        },
+        "contact": "Right gripper with all geoms below the official stand mixer head body",
+        "dynamic_stages": false,
+        "custom_postprocess": false
+      },
+      "environment": {
+        "base_class": "Kitchen",
+        "fixture_field": "stand_mixer",
+        "fixture_type": "FixtureType.STAND_MIXER",
+        "enabled_fixtures": [
+          "stand_mixer"
+        ],
+        "head_joint": "naming_prefix + head_joint",
+        "initial_head": "native fixture defaults retained; actual post-reset state pending",
+        "success": "stand_mixer.get_state(self)[head] > 0.99",
+        "placement": "Official init_robot_base_ref is stand_mixer; preserve Kitchen placement and scene/object configuration without lower-door offsets or object removal",
+        "constructor_spawn_defaults": {
+          "x": 0.15,
+          "y": 0.05,
+          "rotation": 0.0
+        },
+        "actual_source_spawn_kwargs": "pending"
+      },
+      "source_metadata": {
+        "status": "pending; no payload downloaded or read",
+        "robot_id": null,
+        "controller": null,
+        "gripper_types": null,
+        "action_layout": null,
+        "state_layout": null,
+        "observation_layout": null,
+        "source_episode_count": null,
+        "post_reset_actual_gripper": null
+      }
+    },
+    {
+      "task_id": "CloseStandMixerHead",
+      "official_task_name": "CloseStandMixerHead",
+      "exact_same_name_binding": true,
+      "input_ready": false,
+      "human_source": {
+        "task_id": "CloseStandMixerHead",
+        "human_registry_path": "v1.0/pretrain/atomic/CloseStandMixerHead/20250820",
+        "published_mg_registry_path": "v1.0/pretrain/atomic/CloseStandMixerHead/20250820/mg/demo/2025-08-20-21-54-11",
+        "registry_horizon": 450,
+        "archive_key": "pretrain/atomic/CloseStandMixerHead/20250820/lerobot.tar",
+        "shared_url": "https://utexas.box.com/s/hniiw8kidpmnkvllg3ntyq56n06jd66f",
+        "network_verified": false,
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "retained_payload_status": "pending; not inspected",
+        "robot_id": null,
+        "controller": null,
+        "gripper_types": null,
+        "source_episode_count": null,
+        "source_first10": null,
+        "post_reset_default_gripper": null,
+        "prepared_source_count": null
+      },
+      "template": {
+        "evidence": "CloseStandMixerHead_template",
+        "name": "CloseStandMixerHead",
+        "type": "robosuite",
+        "generation": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/CloseStandMixerHead/mg",
+          "select_src_per_subtask": true,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_doors/CloseStandMixerHead/2024-04-24/demo.hdf5",
+          "filter_key": "100_demos"
+        },
+        "historical_source_is_current_payload_proof": false
+      },
+      "config": {
+        "class_name": "KitchenCloseStandMixerHead_Config",
+        "registered_NAME": "CloseStandMixerHead",
+        "base_class": "ManipulateStandMixerHead_Config",
+        "evidence": "stand_mixer_config"
+      },
+      "interface": {
+        "class_name": "MG_CloseStandMixerHead",
+        "base_class": "MG_StandMixerHead",
+        "evidence": "stand_mixer_interface",
+        "object_pose": {
+          "key": "head",
+          "type": "body",
+          "name": "env.stand_mixer.naming_prefix + head"
+        },
+        "contact": "Right gripper with all geoms below the official stand mixer head body",
+        "dynamic_stages": false,
+        "custom_postprocess": false
+      },
+      "environment": {
+        "base_class": "Kitchen",
+        "fixture_field": "stand_mixer",
+        "fixture_type": "FixtureType.STAND_MIXER",
+        "enabled_fixtures": [
+          "stand_mixer"
+        ],
+        "head_joint": "naming_prefix + head_joint",
+        "initial_head": "official _setup_scene calls stand_mixer.set_head_pos(self), whose default head_val is 1.0; actual post-reset state pending",
+        "success": "stand_mixer.get_state(self)[head] < 0.01",
+        "placement": "Official init_robot_base_ref is stand_mixer; preserve Kitchen placement and scene/object configuration without lower-door offsets or object removal",
+        "constructor_spawn_defaults": {
+          "x": 0.15,
+          "y": 0.05,
+          "rotation": 0.0
+        },
+        "actual_source_spawn_kwargs": "pending"
+      },
+      "source_metadata": {
+        "status": "pending; no payload downloaded or read",
+        "robot_id": null,
+        "controller": null,
+        "gripper_types": null,
+        "action_layout": null,
+        "state_layout": null,
+        "observation_layout": null,
+        "source_episode_count": null,
+        "post_reset_actual_gripper": null
+      }
+    }
+  ],
+  "common_official_stages": [
+    {
+      "stage": "stage_1",
+      "effective": {
+        "object_ref": "head",
+        "selection_strategy": "nearest_neighbor_interpolation",
+        "selection_strategy_kwargs": {
+          "nn_k": 5
+        },
+        "action_noise": 0.05,
+        "num_interpolation_steps": 5,
+        "num_fixed_steps": 0,
+        "apply_noise_during_interpolation": false,
+        "pad_zero": null,
+        "subtask_term_signal": "stage_contact_head",
+        "subtask_term_offset_range": [
+          10,
+          20
+        ]
+      }
+    },
+    {
+      "stage": "stage_2",
+      "effective": {
+        "object_ref": "head",
+        "selection_strategy": "nearest_neighbor_interpolation",
+        "selection_strategy_kwargs": {
+          "nn_k": 5
+        },
+        "action_noise": 0.05,
+        "num_interpolation_steps": 5,
+        "num_fixed_steps": 0,
+        "apply_noise_during_interpolation": false,
+        "pad_zero": null,
+        "subtask_term_signal": null,
+        "subtask_term_offset_range": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "input_audit",
+      "requirements": [
+        "Verify official archive URL/hash/size and full retained payload/asset closure.",
+        "Record actual robot/controller/gripper metadata and action/state/observation layout.",
+        "Freeze both independent first10 inputs and provenance."
+      ]
+    },
+    {
+      "step": 2,
+      "name": "official_prepare_and_actual_reset",
+      "requirements": [
+        "Run same-name official prepare serially under the original preparation limits.",
+        "Observe real post-reset robot/gripper/fixture/head-body/joint bindings and valid source keys; do not infer defaults."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "complete_tracked_runtime_bindings",
+      "requirements": [
+        "Fill each task runtime.prepared, prepared SHA/source-input SHA/demo_keys and resolved_gripper_binding from real evidence.",
+        "Recheck official class/template/stage hashes and selected-source/asset closure."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "freeze_product_tree",
+      "requirements": [
+        "Finish task-local registrations, catalog/frontend route and meaningful tests.",
+        "Freeze the complete product/config tree and all new execution identities; compare earlier provider/capture closures."
+      ]
+    },
+    {
+      "step": 5,
+      "name": "one_final_regression_and_frontend_build",
+      "requirements": [
+        "Only after step 3 and step 4 complete, run one full platform pytest regression, frontend tests and production build.",
+        "Do not run this final regression concurrently with prepare or before runtime.prepared/resolved_gripper_binding exists.",
+        "A later tracked runtime/product change invalidates this regression boundary and requires the affected final checks again."
+      ]
+    },
+    {
+      "step": 6,
+      "name": "diagnostic_then_formal",
+      "requirements": [
+        "After final product checks pass, run one bounded native preflight per task and then serial formal attempts under the original caps.",
+        "Retain every actual qualified success and audit all retained arrays/reader/export/lineage before independent admission."
+      ]
+    },
+    {
+      "step": 7,
+      "name": "close_and_integrate",
+      "requirements": [
+        "Record actual/target/stop reason and positive/partial/zero admission separately from unchanged formal job history.",
+        "Complete local commit, linear main integration, post-merge review, safe branch cleanup and file-accounted artifact cleanup."
+      ]
+    }
+  ],
+  "ordering_rationale": "G2.7 exposed fixture failures when full regression ran before official preparation populated runtime.prepared. This plan requires prepared and observed-gripper bindings before the single final regression.",
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "formal_target_accepted_total": 20,
+    "formal_max_candidates_total": 400,
+    "formal_max_wall_seconds_total": 4800,
+    "formal_output_max_bytes_total": 8589934592,
+    "native_preflight_additional_candidates_total": 2,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "required_acceptance_checks": [
+    "Frozen exact same-name source/template/config/MG/provider/execution identity",
+    "Official control and any-step success semantics; final success reported separately",
+    "Complete T/T+1 actions/observations/states/rewards and terminal control preservation",
+    "New scene/initial-state evidence and full frozen-source-pool lineage/split ownership",
+    "Every retained native HDF5 array shape/dtype/byte readback",
+    "Training reader over every retained accepted episode and independent export readback",
+    "Earlier provider/capture closures unchanged unless separately revalidated"
+  ],
+  "evidence": {
+    "registry": {
+      "repository": "robocasa",
+      "path": "robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+      "lines": {
+        "CloseCabinet": [
+          35,
+          41
+        ],
+        "OpenCabinet": [
+          153,
+          164
+        ],
+        "CloseStandMixerHead": [
+          96,
+          102
+        ],
+        "OpenStandMixerHead": [
+          219,
+          230
+        ],
+        "CloseElectricKettleLid": [
+          56,
+          62
+        ],
+        "OpenElectricKettleLid": [
+          184,
+          190
+        ]
+      }
+    },
+    "source_urls": {
+      "repository": "robocasa",
+      "path": "robocasa/models/assets/box_links/box_links_ds.json",
+      "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f",
+      "lines": {
+        "cabinet_human": [
+          6,
+          22
+        ],
+        "stand_mixer_human": [
+          14,
+          30
+        ],
+        "kettle_human": [
+          9,
+          25
+        ]
+      }
+    },
+    "stand_mixer_config": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_stand_mixer.py",
+      "sha256": "7ed59ebb427e3dd6bf0eead45826fbd013c3303a217dead20e5d6e2c96a6f46d",
+      "lines": {
+        "fixed_two_stages_and_classes": [
+          4,
+          37
+        ]
+      }
+    },
+    "stand_mixer_interface": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_stand_mixer.py",
+      "sha256": "441467e4ef95e6677fb2dbb05fca8c2d5787600381cbd12c85863639f8679e9f",
+      "lines": {
+        "head_pose_contact_and_same_name_classes": [
+          5,
+          49
+        ]
+      }
+    },
+    "stand_mixer_environment": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/atomic/kitchen_stand_mixer.py",
+      "sha256": "4e0e987e55903990aad9d0f83c19efa8b1c8029edf51b071602b3555c5aac714",
+      "lines": {
+        "native_open": [
+          4,
+          33
+        ],
+        "native_close": [
+          36,
+          66
+        ]
+      }
+    },
+    "OpenStandMixerHead_template": {
+      "repository": "mimicgen",
+      "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stand_mixer/OpenStandMixerHead.json",
+      "sha256": "24dc38f52930f851878e95406185d95e9ce555300e8459f92cf91a9a5c5b5bfe",
+      "lines": {
+        "template": [
+          1,
+          22
+        ]
+      }
+    },
+    "CloseStandMixerHead_template": {
+      "repository": "mimicgen",
+      "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_stand_mixer/CloseStandMixerHead.json",
+      "sha256": "87931edf1765263caffe2c63bccf6d494102dc22c6056f7fbd49840a5d10a897",
+      "lines": {
+        "template": [
+          1,
+          22
+        ]
+      }
+    },
+    "task_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/task_spec.py",
+      "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f",
+      "lines": {
+        "none_offset_normalization": [
+          77,
+          95
+        ]
+      }
+    },
+    "interface_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robosuite.py",
+      "sha256": "9f6e78c506b12120d36346b9de829364f6e7a5cdee8a5ad5440cb9d11c72038c",
+      "lines": {
+        "fixed_stage_defaults": [
+          24,
+          27
+        ]
+      }
+    },
+    "interface_postprocess_default": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/base.py",
+      "sha256": "4c3a029fb7449b0722c8651892bbe16f24ca143b2ea109e505e515a9cad41c20",
+      "lines": {
+        "identity_postprocess": [
+          219,
+          220
+        ]
+      }
+    },
+    "official_prepare": {
+      "repository": "mimicgen",
+      "path": "mimicgen/scripts/prepare_src_dataset.py",
+      "sha256": "83464a8bc31a8006fbf5ed7c13aa2559844dab9c61bb44c72fba7364d8202462",
+      "lines": {
+        "official_postprocess": [
+          81,
+          96
+        ],
+        "exact_interface": [
+          148,
+          159
+        ]
+      }
+    },
+    "official_generator": {
+      "repository": "mimicgen",
+      "path": "mimicgen/datagen/data_generator.py",
+      "sha256": "6aa0f8e0c117a2813b4b353a5eddc6fcc5fa959e0eaf7a8747596541adb62cd5",
+      "lines": {
+        "skip_before_selection": [
+          269,
+          306
+        ],
+        "emitted_sources_for_executed_stages": [
+          405,
+          434
+        ]
+      }
+    },
+    "adapter": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks.py",
+      "sha256": "a36583de64552de4596cc3e73bc644aaa5e59fc2f5f7416f07cb4c364b9a82d3",
+      "lines": {
+        "official_forwarding": [
+          47,
+          82
+        ],
+        "fixed_length_indices_gate": [
+          88,
+          98
+        ]
+      }
+    },
+    "lineage": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks_lineage.py",
+      "sha256": "3d335f65b3b5621288af78546bf4c7370a8b0e0f02c6aca4d37ff45a3cf73da3",
+      "lines": {
+        "fixed_length_sources_gate": [
+          78,
+          98
+        ]
+      }
+    },
+    "recording_interface": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen.py",
+      "sha256": "752711bb4ec0cf10b3fd0605a4185a88653f545470a30e556364e8d077372ef2",
+      "lines": {
+        "official_config_forwarding": [
+          40,
+          58
+        ],
+        "attribute_forwarding": [
+          152,
+          164
+        ]
+      }
+    },
+    "stand_mixer_fixture": {
+      "repository": "robocasa",
+      "path": "robocasa/models/fixtures/stand_mixer.py",
+      "sha256": "afbf070bacec2161c17f3abaef62e133f38331d5e609bc1731fb4d69c2636789",
+      "lines": {
+        "joint_and_initial_internal_values": [
+          23,
+          34
+        ],
+        "native_close_initialization": [
+          58,
+          73
+        ],
+        "state_update_and_success_input": [
+          86,
+          94
+        ],
+        "get_state": [
+          128,
+          136
+        ]
+      }
+    },
+    "official_config_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/config.py",
+      "sha256": "db0799c5d4c6a6940762a8020c6b35690e838191bf76ae46f889acd00074461e",
+      "lines": {
+        "source_selection_generation_and_robot_defaults": [
+          108,
+          128
+        ]
+      }
+    },
+    "kitchen_placement": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/kitchen.py",
+      "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56",
+      "lines": {
+        "constructor_gripper_default": [
+          362,
+          369
+        ],
+        "spawn_defaults": [
+          405,
+          407
+        ],
+        "anchor": [
+          835,
+          838
+        ]
+      }
+    },
+    "task_runtime": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks_runtime.py",
+      "sha256": "cde464c3b9446c271d02819c7f2b8dc862a87c93ec11b7fe77989d13b001092b",
+      "lines": {
+        "binding": [
+          24,
+          39
+        ],
+        "observed_default_gripper": [
+          43,
+          62
+        ]
+      }
+    },
+    "input_adapter": {
+      "repository": "platform",
+      "path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+      "sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+      "lines": {
+        "source_contract": [
+          45,
+          64
+        ]
+      }
+    }
+  },
+  "execution": {
+    "network_requests": 0,
+    "downloads": 0,
+    "native_runs": 0,
+    "tests_run": 0,
+    "task_registrations_added": 0,
+    "large_source_arrays_parsed": 0
+  },
+  "not_admission_evidence": true
+}

@@ -1,0 +1,280 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.7",
+  "status": "IMPLEMENTATION_VERIFIED_FORMAL_RUNNING",
+  "updated_at": "2026-10-29T01:38:33.456351+00:00",
+  "scope": [
+    "OpenMicrowave",
+    "CloseMicrowave"
+  ],
+  "base_commit": "7ad7b94ba5999978b261892716b9ab3c9e4c540a",
+  "branch": "codex/robocasa-mimicgen-g2-microwave-doors",
+  "official_boundary": {
+    "same_name_official_templates_and_interfaces": true,
+    "official_algorithms_controls_placement_and_success_unchanged": true,
+    "success": "official any-step OR; final state separately counted",
+    "source_selection": "first10 reversible official LeRobot inputs; original HDF5 masks/names not claimed",
+    "backend": "mujoco",
+    "robot": "PandaOmron",
+    "source_gripper_types": "absent, preserved; actual official default PandaGripper observed",
+    "old_provider_closures_unchanged": 33,
+    "old_capture_closures_unchanged": 3
+  },
+  "acceptance_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes": 10,
+    "minimum_successful_episodes": 1,
+    "partial_requires_all_applicable_checks": true,
+    "zero_successes_blocked": true,
+    "unused_previous_extra200_transferred": false
+  },
+  "budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "implementation": {
+    "commit": "47c212f2fa341507fbe4edc551546503c4c47f6a",
+    "current_verified_commit": "47c212f2fa341507fbe4edc551546503c4c47f6a",
+    "worker_code_sha256": "2706715f4b92c953daafe8d0ec5992f8ed66100cab006b08644905541e8a33d1",
+    "current_worker_code_sha256": "2706715f4b92c953daafe8d0ec5992f8ed66100cab006b08644905541e8a33d1",
+    "shared_adapter_unchanged": true
+  },
+  "tests": {
+    "initial": {
+      "status": "failed_before_runtime_binding_finalization",
+      "passed": 2696,
+      "failed": 2,
+      "errors": 36,
+      "cause": "Root scheduled full regression before official prepared/gripper metadata was finalized; all38 failures were runtime.prepared KeyError in new-task fixtures. No product or test logic changed to fix these; real preparation fields were bound before final full run.",
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/full-pytest.log"
+    },
+    "integration": {
+      "status": "passed",
+      "tested_product_commit": "47c212f2fa341507fbe4edc551546503c4c47f6a",
+      "full_platform": {
+        "status": "passed",
+        "passed": 2734,
+        "failed": 0,
+        "skipped": 0,
+        "warnings": 2,
+        "seconds": 144.07,
+        "summary": "2734 passed, 2 warnings in 144.07s (0:02:24)",
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/full-pytest-final.log"
+      },
+      "frontend": {
+        "status": "passed",
+        "failed": 0,
+        "test_entry_files_passed": 2,
+        "cases_passed": 57,
+        "cases_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/frontend-cases.log",
+        "build_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/frontend-build.log",
+        "build_modules": 1590,
+        "build_seconds": 0.918,
+        "dist_manifest": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/frontend-dist-manifest.json",
+          "sha256": "afc7a3e79feb9006f1228832b4249e84769dad518a33035747ef9a0a6877bc29"
+        }
+      }
+    }
+  },
+  "tasks": {
+    "OpenMicrowave": {
+      "source": {
+        "id": "robocasa-open-microwave-pretrain-20250819-mimicgen-v1",
+        "archive_sha256": "d5c5d39092272422a70fc87d08b138f16daf6eedfbbd5520252de0004fc35786",
+        "archive_size_bytes": 104151040,
+        "full_retained_episode_count": 105,
+        "full_retained_samples": 26017,
+        "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "gripper_types_present": false,
+        "fps": 20
+      },
+      "assets": {
+        "resources": 7496,
+        "new_downloads": 0
+      },
+      "preparation": {
+        "status": "passed",
+        "total_seconds": 128.17136608087458,
+        "prepared_sha256": "c13cf74da65e9f98907174f4fc543c44ff69184567439d2f652a08649446b070",
+        "valid_sources": 10,
+        "fixture": {
+          "field": "fxtr",
+          "class_name": "robocasa.models.fixtures.microwave.Microwave",
+          "handle_geom": "microwave_main_group_1_door_handle_main",
+          "handle_geom_id": 470,
+          "door_joint_names": [
+            "microwave_main_group_1_microjoint"
+          ],
+          "environment_direct_bases": [
+            "OpenDoor"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at fxtr; no lower-door offsets",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "native_door_object_retained": true,
+          "handle_name": "microwave_main_group_1_door_handle_main"
+        },
+        "control_steps": 0
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 55.65346514899284,
+        "identity_sha256": "ef7d6b8c8adc6c37c5720563c2e594484ef3fa335ab05f5fb813966fee6f2f78",
+        "worker_code_sha256": "2706715f4b92c953daafe8d0ec5992f8ed66100cab006b08644905541e8a33d1"
+      },
+      "formal": "running",
+      "admission_opened": false
+    },
+    "CloseMicrowave": {
+      "source": {
+        "id": "robocasa-close-microwave-pretrain-20250819-mimicgen-v1",
+        "archive_sha256": "c5c84a7aa3cded0c91d3fa926c892c3dbbd4e062ea3e54c3f82c3a20f5b41a90",
+        "archive_size_bytes": 80506880,
+        "full_retained_episode_count": 105,
+        "full_retained_samples": 20075,
+        "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "gripper_types_present": false,
+        "fps": 20
+      },
+      "assets": {
+        "resources": 6976,
+        "new_downloads": 0
+      },
+      "preparation": {
+        "status": "passed",
+        "total_seconds": 121.1553864190355,
+        "prepared_sha256": "f698abab4bc293b735835fab5d7a7a40561c6dacaca8e17dbaa52421a65b33b7",
+        "valid_sources": 10,
+        "fixture": {
+          "field": "fxtr",
+          "class_name": "robocasa.models.fixtures.microwave.Microwave",
+          "handle_geom": "microwave_main_group_1_door_handle_main",
+          "handle_geom_id": 470,
+          "door_joint_names": [
+            "microwave_main_group_1_microjoint"
+          ],
+          "environment_direct_bases": [
+            "CloseDoor"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at fxtr; no lower-door offsets",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "native_door_object_retained": true,
+          "handle_name": "microwave_main_group_1_door_handle_main"
+        },
+        "control_steps": 0
+      },
+      "native_preflight": {
+        "status": "passed_native_path",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "generation_elapsed_seconds": 51.15420247614384,
+        "identity_sha256": "cff98be3b47008d3fd95ebf4efe15b9a757997cafedd50a45b503bb006e0a58f",
+        "worker_code_sha256": "2706715f4b92c953daafe8d0ec5992f8ed66100cab006b08644905541e8a33d1"
+      },
+      "formal": "pending",
+      "admission_opened": false
+    }
+  },
+  "cleanup": "Pending after native acceptance; official inputs/prepared/assets/cache and current evidence protected.",
+  "next_goal_plan": "docs/validation/robocasa-mimicgen-g2-stand-mixer-heads-plan.json",
+  "next_goal_activated": false,
+  "next_action": "Finish one bounded formal phase per task; separate offline admission audit; preserve original outcomes; no automatic retry or extra budget.",
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/input-readiness-summary.json",
+      "sha256": "f88b3a0d8f35e2312410b99462a0eb10b7b2b934bca322feffd01c55f0784c3b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/input-preparation-summary.json",
+      "sha256": "c17405a93437c55d0479d14bf3ff91183654fdaba494acc5821282de74608396"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/input-retention-audit.json",
+      "sha256": "17d84924a871d1d453408683bf76da8bb5f207a50f00b3a1aeece7c0002c476f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/input-official-source-verification.json",
+      "sha256": "ae02c42459432139e783db3d13d4ec773c648558f2c8da8d6d0fc6a36e2693c3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/implementation-review.json",
+      "sha256": "a8b3d238d1fde96f20c2596b17b60c805a390d18bd311c3717bd23e14792bfee"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/execution-identity-baseline.json",
+      "sha256": "365a3aa5ce69c689fc7a617f316a9de84fa96cb9a47d48f108d81a0768c00165"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/coordinator-script-review.json",
+      "sha256": "c7e4bf4c09c4b04d8f57cec27ab91acedf8bd07a59602529e7717e621ccdc608"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/final-independent-review.json",
+      "sha256": "3271adc84d3135175158418d4bf25101d520f8447dd204961e769ed9422a8082"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/full-pytest.log",
+      "sha256": "a7f91e7b07eede65862b4c50d78be050e6972ee5f81ddb1c520ae92c74a3ff00"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/full-pytest-final.log",
+      "sha256": "bef2ecfde516dbb6933ecfb9aaa40f93bb09bc66e1407bc8238e6873982165ab"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/frontend-cases.log",
+      "sha256": "22842667d854e6999cfd4f2a0a5695d58456dca752192803604fe0f5b418d11f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/frontend-build.log",
+      "sha256": "37d1d87cd3e80d88b2711f9b8da50117d9a742094504617b052ebf47a1fcd91c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/frontend-dist-manifest.json",
+      "sha256": "afc7a3e79feb9006f1228832b4249e84769dad518a33035747ef9a0a6877bc29"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/next-official-scope-audit.json",
+      "sha256": "7a041ede97603321118d4e15c8cdb290a50f10307d411a43afaaf286dfd0218c"
+    }
+  ],
+  "progress_checkpoint": {
+    "session_id": 57275,
+    "task": "OpenMicrowave",
+    "generation_id": "gen-45b9d891abe84ba99d11",
+    "driver_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/OpenMicrowave/formal-driver.log",
+    "scope": "in-flight snapshot only; inspect original formal report/job and host process before continuing; never rerun an existing phase",
+    "formal_target": 10,
+    "max_candidates": 200,
+    "max_wall_seconds": 2400,
+    "retry_authorized": false
+  }
+}
