@@ -344,6 +344,47 @@ class CatalogProcessLoader:
                 raise RuntimeError(self._cleanup_error)
 
 
+@contextmanager
+def _advisory_mimicgen_assets():
+    """Share verified assets only inside one advisory catalog child.
+
+    Each root/manifest gets a full byte check before reuse and another before
+    publication. Existing tree/link and file-stamp checks also remain intact.
+    Strict catalog children and selected execution never enter this scope.
+    """
+    from .generation import robocasa_mimicgen_assets as assets
+    original, entries = assets.identity, {}
+
+    def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):
+        if (fresh is not True or not isinstance(expected_manifest_sha256, str)
+                or type(workers) is not int or not 1 <= workers <= 4):
+            return original(runtime_root, expected_manifest_sha256=expected_manifest_sha256,
+                            fresh=fresh, workers=workers)
+        root = Path(runtime_root).resolve(strict=True)
+        key = (root, expected_manifest_sha256)
+        if key not in entries:
+            before = assets._snapshot(root)
+            value = original(root, expected_manifest_sha256=expected_manifest_sha256,
+                             fresh=True, workers=workers)
+            entries[key] = (before, deepcopy(value), workers)
+        return deepcopy(entries[key][1])
+
+    assets.identity = identity
+    try:
+        yield
+        for (root, checksum), (_, value, workers) in entries.items():
+            current = original(root, expected_manifest_sha256=checksum, fresh=True, workers=workers)
+            if current != value:
+                raise ValueError('Advisory MimicGen asset identity changed during scanning')
+        # Check every root after all final byte reads, so a later read cannot
+        # hide a changed tree/link binding or file stamp in an earlier root.
+        for (root, _), (before, _, _) in entries.items():
+            if assets._snapshot(root) != before:
+                raise ValueError('Advisory MimicGen asset tree changed during scanning')
+    finally:
+        assets.identity = original
+
+
 def _catalog_worker():
     """Read-only full catalog entry; no server/Manager/SQLite initialization."""
     try:
@@ -366,7 +407,11 @@ def _catalog_worker():
         if display_context(context['config'], context['data_root']) != context:
             raise ValueError('Catalog scan context changed before loading')
         strict = request['protocol'] == STRICT_SCAN_PROTOCOL
-        loaded = _native_catalog_loader(context['config'], refresh=True)
+        if strict:
+            loaded = _native_catalog_loader(context['config'], refresh=True)
+        else:
+            with _advisory_mimicgen_assets():
+                loaded = _native_catalog_loader(context['config'], refresh=True)
         value = strict_catalog(loaded) if strict else projection(loaded)
         if display_context(context['config'], context['data_root']) != context:
             raise ValueError('Catalog scan context changed during loading')
