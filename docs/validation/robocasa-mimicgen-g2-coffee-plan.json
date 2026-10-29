@@ -43,7 +43,7 @@
   },
   "goal_id": "G2.16",
   "title": "Official RoboCasa coffee serve/setup/start batch",
-  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T10:12:31.153268+00:00",
   "scope": [
     "CoffeeServeMug",
@@ -108,7 +108,7 @@
       "task_id": "CoffeeServeMug",
       "official_task_name": "CoffeeServeMug",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/CoffeeServeMug/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/CoffeeServeMug/20250819/mg/demo/2025-08-20-21-54-30",
@@ -277,13 +277,14 @@
         "status": "not_started"
       },
       "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "admission_status": "not_evaluated",
+      "input_gaps": []
     },
     {
       "task_id": "CoffeeSetupMug",
       "official_task_name": "CoffeeSetupMug",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/CoffeeSetupMug/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/CoffeeSetupMug/20250819/mg/demo/2025-08-20-21-54-35",
@@ -452,13 +453,14 @@
         "status": "not_started"
       },
       "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "admission_status": "not_evaluated",
+      "input_gaps": []
     },
     {
       "task_id": "StartCoffeeMachine",
       "official_task_name": "StartCoffeeMachine",
       "exact_same_name_binding": true,
-      "input_ready": false,
+      "input_ready": true,
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/StartCoffeeMachine/20250819",
         "published_mg_path": "v1.0/pretrain/atomic/StartCoffeeMachine/20250819/mg/demo/2025-08-21-09-42-00",
@@ -590,7 +592,8 @@
         "status": "not_started"
       },
       "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "admission_status": "not_evaluated",
+      "input_gaps": []
     }
   ],
   "static_audit": {
@@ -603,7 +606,7 @@
       "sha256": "d9ce10c664531281a90d17e4037b7dcb43bd8d5b39cc3e943e0f62cfe909f57f"
     }
   ],
-  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "independent_review": {
     "status": "approved",
     "review": {
@@ -713,5 +716,37 @@
   "previous_goal_final_closeout": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/final-documentation-integration.json",
     "sha256": "a0b4661b4f8cf771405a2c54db269208e0a5cff612e0986de7cf32229307edba"
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "CoffeeServeMug",
+      "CoffeeSetupMug",
+      "StartCoffeeMachine"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 115,
+    "formal_successes": 30,
+    "formal_targets_by_task": {
+      "CoffeeServeMug": 10,
+      "CoffeeSetupMug": 10,
+      "StartCoffeeMachine": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 3,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending.",
+  "execution": {
+    "native_runs": 6,
+    "native_generation_candidates": 118,
+    "completed_runs_scope": "3 completed diagnostic reports and 3 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   }
 }
