@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.17",
   "title": "Official CloseCabinet / CloseFridge dynamic door batch",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "created_at": "2026-10-29T10:59:26.902140+00:00",
   "scope": [
     "CloseCabinet",
@@ -738,7 +738,7 @@
   "branch": "codex/robocasa-mimicgen-g2-cabinet-fridge-close",
   "base_commit": "e9d3bda52432dd9dd402bde2ec21f056e9743b52",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029",
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "Root creates and ff-only integrates this final completion-record commit, verifies main, then updates the tool goal. Any next goal needs separate explicit activation.",
   "required_execution_order": [
     {
       "step": 1,
@@ -785,7 +785,7 @@
       ]
     }
   ],
-  "updated_at": "2026-10-29T11:56:29.042758+00:00",
+  "updated_at": "2026-10-29T13:18:38.312070+00:00",
   "input_handoff_freeze": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/input-handoff-freeze.json",
     "sha256": "cf49fdef591118885965c2bc28907db4c237d158e7ab50f514e365d5105c4532"
@@ -817,12 +817,24 @@
     "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "Root final completion-record commit/ff-only integration and tool-goal update"
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending.",
+  "current_progress": "Actual admission, tests, deployment/UI, artifact cleanup and existing branch closeout verified; final record commit is subsequent root work.",
   "execution": {
     "native_runs": 4,
     "native_generation_candidates": 299,
     "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
+  },
+  "completed_at": "2026-10-29T13:18:38.312070+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/goal-completion-audit.json",
+    "sha256": "1d42a6ac25736e40cb3bdc184b6f16e453feef67e40db56dbaa23d08f3d9b320"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "scope": "At helper apply, before creating the final completion-record commit",
+    "tool_goal_status_updated": false
   }
 }
