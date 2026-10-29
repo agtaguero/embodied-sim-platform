@@ -1,0 +1,444 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.8",
+  "status": "IMPLEMENTATION_VERIFIED_NATIVE_PREFLIGHT_PENDING",
+  "updated_at": "2026-10-29T02:52:45.124346+00:00",
+  "scope": [
+    "OpenStandMixerHead",
+    "CloseStandMixerHead"
+  ],
+  "base_commit": "77db09dbf00d582de8ede2d6f13284adfe530181",
+  "branch": "codex/robocasa-mimicgen-g2-stand-mixer-heads",
+  "official_boundary": {
+    "same_name": true,
+    "engines": [
+      "mujoco"
+    ],
+    "frozen_sources": {
+      "robocasa": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "mimicgen": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+    },
+    "raw_fixture_metadata_preserved": true
+  },
+  "observed_input_contract": {
+    "observed_at": "2026-10-29T02:38:26.688929+00:00",
+    "official_fixture_refs": {},
+    "official_object_cfgs": [],
+    "official_episode_count": 219,
+    "cause": "The official StandMixer environments use get_fixture without register_fixture_ref; the frozen legacy offline converter requires nonempty references.",
+    "decision": "Add a separate offline source converter limited to these two tasks, preserving all raw metadata and array/XML bytes. Reuse current runtime identity/official generator unchanged; only new provider source closures include the adapter.",
+    "official_algorithm_or_success_changes": false,
+    "existing_shared_adapter_modified": false,
+    "official_support_denied": false,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/input-contract-blocker.json",
+      "sha256": "2edca19adca6f00daa5d351886bad4c379a72381e36c0e7ef62de133ea5ffdb8"
+    },
+    "resolved": true,
+    "resolution": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/input-contract-resolution.json",
+      "sha256": "36cc0fb7ec0bdddc4ad7b4c2abe8f8604c5373dbe763a140a19be88f12fe1e8e"
+    }
+  },
+  "acceptance_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes": 10,
+    "minimum_successful_episodes": 1,
+    "partial_requires_all_applicable_checks": true,
+    "zero_successes_blocked": true,
+    "unused_previous_extra200_transferred": false
+  },
+  "budgets": {
+    "per_task": {
+      "source_preparation_timeout_seconds": 600,
+      "native_preflight_max_candidates": 1,
+      "native_preflight_timeout_seconds": 300,
+      "native_preflight_max_bytes": 1073741824,
+      "formal_target_accepted_episodes": 10,
+      "formal_max_candidates_including_retries": 200,
+      "formal_max_wall_seconds_including_retries": 2400,
+      "formal_max_output_bytes": 4294967296,
+      "max_steps_per_candidate": 1000
+    },
+    "batch": {
+      "source_preparation_serial": true,
+      "native_tasks_serial": true,
+      "formal_target_accepted_total": 20,
+      "formal_max_candidates_total": 400,
+      "formal_max_wall_seconds_total": 4800,
+      "formal_output_max_bytes_total": 8589934592,
+      "native_preflight_additional_candidates_total": 2,
+      "capacity_preflight_min_free_bytes": 34359738368,
+      "stop_below_free_bytes": 8589934592,
+      "accounting": "Cumulative retries and wall time count against limits; record actual intermediate/worker/publication/final/export directory bytes and stage maxima."
+    }
+  },
+  "implementation": {
+    "status": "verified",
+    "previous_provider_count": 35,
+    "previous_capture_count": 3,
+    "previous_capability_gates": 146,
+    "commit": "bb9ed3fb51f592a53b66602cfd4f8197c2b385de",
+    "current_verified_commit": "bb9ed3fb51f592a53b66602cfd4f8197c2b385de",
+    "worker_code_sha256": "69f42b4da6b86e37a51419c11e3773c4aadfe58d0b46ec7e158d0dacc5a8a1ef",
+    "current_worker_code_sha256": "69f42b4da6b86e37a51419c11e3773c4aadfe58d0b46ec7e158d0dacc5a8a1ef",
+    "source_adapter_sha256": "71ae089ea442b8f7ce777b69dbdd086c52495db8a79b1dd73e22eb6c95a39e74",
+    "previous_identities_unchanged": true,
+    "product_freeze": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/product-freeze.json",
+      "sha256": "11901f823e702250c4a362da584289cda2f59d6d1f9596ce7dffcf37bf5adf78"
+    }
+  },
+  "tests": {
+    "status": "passed",
+    "integration": {
+      "status": "passed",
+      "tested_product_commit": "bb9ed3fb51f592a53b66602cfd4f8197c2b385de",
+      "full_platform": {
+        "status": "passed",
+        "passed": 2866,
+        "failed": 0,
+        "skipped": 0,
+        "warnings": 2,
+        "summary": "2866 passed, 2 warnings in 143.29s (0:02:23)",
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/full-pytest.log",
+        "command": "PYTHONDONTWRITEBYTECODE=1 /home/byd/Projects/sim-platform/.venv/bin/python -B -m pytest -q --basetemp=/tmp/g28-platform-regression",
+        "completed_sessions": [
+          62177
+        ],
+        "runs": 1
+      },
+      "frontend": {
+        "status": "passed",
+        "failed": 0,
+        "test_entry_files_passed": 2,
+        "cases_passed": 63,
+        "cases_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/frontend-cases.log",
+        "build_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/frontend-build.log",
+        "dist_manifest": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/frontend-dist-manifest.json",
+          "sha256": "704f58e20173110a81591c8a861b4438c9b5c219e4844f85c2a8a1f6fc2d42e1"
+        },
+        "completed_sessions": [
+          69215
+        ],
+        "build_runs": 1
+      }
+    }
+  },
+  "tasks": {
+    "OpenStandMixerHead": {
+      "source": {
+        "id": "robocasa-open-stand-mixer-head-pretrain-20250820-mimicgen-v1",
+        "url": "https://utexas.box.com/shared/static/bbcwsuneusxu2sx9skuai8oglkio8nca.tar",
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-stand-mixer-heads-20261029/OpenStandMixerHead-20250820-lerobot.tar",
+        "archive_sha256": "d034d03bae95cdad798c10af167bb0bc6453c0d10408a49ea671bd74beaf69ec",
+        "archive_size_bytes": 64440320,
+        "archive_retained": true,
+        "source_index_sha256": "63d066b2299649a23a6896537522781ebfca570984695d84f1419c1774b0de96",
+        "full_retained_episode_count": 109,
+        "full_retained_samples": 13411,
+        "installed_bytes": 19304155,
+        "installed_file_count": 444,
+        "robot": "PandaOmron",
+        "controller_type": "HYBRID_MOBILE_BASE",
+        "arm_controller": "OSC_POSE",
+        "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+        "gripper_types_present": false,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "fps": 20,
+        "metadata_sha256": "99dcc4b3e273e6e24745947d84303f231b2ec7414d21d5ceb6d6b8f1b1b33138",
+        "info_sha256": "169665ea121b4fb9ea11b081002454d9846970c98b6872f3a4a8c0534e283980",
+        "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+        "original_fixture_refs": {},
+        "original_object_cfgs": []
+      },
+      "preparation": {
+        "task_id": "OpenStandMixerHead",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/OpenStandMixerHead.json",
+          "sha256": "5096914ca89757b6d3f255c95284f04cc7d4aca180a0e565e3cf3eb784b235d8"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/OpenStandMixerHead.json",
+          "sha256": "cd7429a5757adecbf9e3d2c03e23568754d2e17304a22038e21ddcfe0d3fef55"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/prepare-result.json",
+          "sha256": "c1b4b6789979f5512f433714e70ab2a3ac64b2f7069a594a5ddabdd0acafe32c"
+        },
+        "prepared_sha256": "95da5a7b50660a3179529003c6c43981852ec8afde28a470578b1d358dec2264",
+        "input_sha256": "6acefa6726e7128795c3879e5dbdedbbebb843131c348efb5fe1a61fd87bc0c9",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/official-parser.json",
+          "sha256": "2bdcccf68a22cc39c137a963ebade64aada7ed12c13f953dc9fa29e5457a3256"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 73.07840899587609,
+        "total_preparation_seconds": 81.12349646002986,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "stand_mixer",
+          "class_name": "robocasa.models.fixtures.stand_mixer.StandMixer",
+          "head_body": "stand_mixer_left_group_1_head",
+          "head_body_id": 225,
+          "head_joint": "stand_mixer_left_group_1_head_joint",
+          "head_joint_id": 69,
+          "head_contact_geoms": [
+            "stand_mixer_left_group_1_g19",
+            "stand_mixer_left_group_1_g20",
+            "stand_mixer_left_group_1_g21",
+            "stand_mixer_left_group_1_g22",
+            "stand_mixer_left_group_1_g23",
+            "stand_mixer_left_group_1_g24",
+            "stand_mixer_left_group_1_g25",
+            "stand_mixer_left_group_1_g26",
+            "stand_mixer_left_group_1_g27"
+          ],
+          "head_state_after_reset": -0.0004717503322307552,
+          "head_joint_qpos_after_reset": -0.0007410236890323424,
+          "environment_direct_bases": [
+            "Kitchen"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at stand_mixer",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": [
+            "stand_mixer"
+          ],
+          "native_object_names": []
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0
+      },
+      "native_preflight": {
+        "status": "not_started"
+      },
+      "formal": {
+        "status": "not_started"
+      },
+      "admission_opened": false
+    },
+    "CloseStandMixerHead": {
+      "source": {
+        "id": "robocasa-close-stand-mixer-head-pretrain-20250820-mimicgen-v1",
+        "url": "https://utexas.box.com/shared/static/hniiw8kidpmnkvllg3ntyq56n06jd66f.tar",
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-stand-mixer-heads-20261029/CloseStandMixerHead-20250820-lerobot.tar",
+        "archive_sha256": "daf6869f8cb1bae0da0bfcdd2fcf392e46e6a48c0b36b7c9f32232ca9c626cbb",
+        "archive_size_bytes": 63805440,
+        "archive_retained": true,
+        "source_index_sha256": "47964533aa5b76f711c03548cdfb7fc78148a846050ef5345bf4db0a57d98bc2",
+        "full_retained_episode_count": 110,
+        "full_retained_samples": 11593,
+        "installed_bytes": 18571388,
+        "installed_file_count": 448,
+        "robot": "PandaOmron",
+        "controller_type": "HYBRID_MOBILE_BASE",
+        "arm_controller": "OSC_POSE",
+        "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+        "gripper_types_present": false,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "fps": 20,
+        "metadata_sha256": "80e49b33a36f3371dad12be83713a9823b6c94d3bff7ec029f36e54ee63f4351",
+        "info_sha256": "16097c4b4aaf5b8ebeaa3211a747961d89aec8ab1831c2edd8c9450a7dc1a538",
+        "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+        "original_fixture_refs": {},
+        "original_object_cfgs": []
+      },
+      "preparation": {
+        "task_id": "CloseStandMixerHead",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/CloseStandMixerHead.json",
+          "sha256": "255e72ad8c4dae2e39726cf518e0cb7257a09b098d7b23457a88c184d516b3a2"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/CloseStandMixerHead.json",
+          "sha256": "d31f16fa1b4ee686fdc78186521742f57136a26863f6ea172fae22882b3e55cf"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/prepare-result.json",
+          "sha256": "dd3479f8669779ea6d91b893dd90b04fac296f03617381a9bcf66cd50494241e"
+        },
+        "prepared_sha256": "77ea528a3ae96d61b8791487abf458831e209c5e30caa1118572ad71eb476814",
+        "input_sha256": "b9f1d168f0bdbd1722b81d9764c2b841cac4e99ab659eb2cfec339ece1d493da",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/official-parser.json",
+          "sha256": "95b321373c1a3d744c854d1143e0b54c1e385a45b62b49ae58b24dc626572ea0"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 77.08042802708223,
+        "total_preparation_seconds": 85.11152936704457,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "native_fixture": {
+          "field": "stand_mixer",
+          "class_name": "robocasa.models.fixtures.stand_mixer.StandMixer",
+          "head_body": "stand_mixer_left_group_1_head",
+          "head_body_id": 225,
+          "head_joint": "stand_mixer_left_group_1_head_joint",
+          "head_joint_id": 69,
+          "head_contact_geoms": [
+            "stand_mixer_left_group_1_g19",
+            "stand_mixer_left_group_1_g20",
+            "stand_mixer_left_group_1_g21",
+            "stand_mixer_left_group_1_g22",
+            "stand_mixer_left_group_1_g23",
+            "stand_mixer_left_group_1_g24",
+            "stand_mixer_left_group_1_g25",
+            "stand_mixer_left_group_1_g26",
+            "stand_mixer_left_group_1_g27"
+          ],
+          "head_state_after_reset": 1.000401006945389,
+          "head_joint_qpos_after_reset": 1.5714262270317327,
+          "environment_direct_bases": [
+            "Kitchen"
+          ],
+          "native_placement": "Kitchen.init_robot_base_pose anchored at stand_mixer",
+          "spawn_deviations": {
+            "robot_spawn_deviation_pos_x": 0.15,
+            "robot_spawn_deviation_pos_y": 0.05,
+            "robot_spawn_deviation_rot": 0.0
+          },
+          "source_spawn_kwargs": {},
+          "enabled_fixtures": [
+            "stand_mixer"
+          ],
+          "native_object_names": []
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0
+      },
+      "native_preflight": {
+        "status": "not_started"
+      },
+      "formal": {
+        "status": "not_started"
+      },
+      "admission_opened": false
+    }
+  },
+  "cleanup": {
+    "status": "active_inputs_protected",
+    "failed_install_staging_removed": true,
+    "official_archives_retained": true,
+    "no_native_test_outputs_created": true
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/official-boundary-verification.json",
+      "sha256": "57ddb7855a47ab884e0dd1fea1a032c6d1c7a9fa8d5e149af5e9319ac5cec570"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/execution-identity-baseline.json",
+      "sha256": "05a9d433db5926f09106f90f9ff0a7b1ed9818fe1c7b195c562b2e0c38dd00d9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/input-contract-blocker.json",
+      "sha256": "2edca19adca6f00daa5d351886bad4c379a72381e36c0e7ef62de133ea5ffdb8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/source-metadata-contract-observation.json",
+      "sha256": "cf8cdba41eca2f965c6b46e6e0afaf4af33c66c262b3436106d79ab8f6acf58d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/source-metadata-contract-observation.json",
+      "sha256": "7d885d11db4e6e90574c6e997c2e4f57b86aa6340f6fa98c53bca15e5e98d143"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/input-readiness-summary.json",
+      "sha256": "e0729d7ea45c9e06f9ef32d19c51bfdc112f26ca99e6e9cf0c730666ee6cbb7e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/input-retention-audit.json",
+      "sha256": "5b3ea8b1592b8708972eb2c8f1e504b3293ac556be80a588865c3211d7359123"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/input-contract-resolution.json",
+      "sha256": "36cc0fb7ec0bdddc4ad7b4c2abe8f8604c5373dbe763a140a19be88f12fe1e8e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/input-preparation-summary.json",
+      "sha256": "7613de389b1ebd2a14a5c4f2beae20042bb5ed82557c3479c0a5a919913aa48a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/source-adapter-static-review.json",
+      "sha256": "59789d29825479df3844b6d97800adc5275f2cf3e793c50ee4c3f9a36a075397"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/coordinator-script-review.json",
+      "sha256": "a45f34ec257a483f078cfc49c5fa55e537fce2650c3dffca09a59c440e87271e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/product-freeze.json",
+      "sha256": "11901f823e702250c4a362da584289cda2f59d6d1f9596ce7dffcf37bf5adf78"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/frontend-dist-manifest.json",
+      "sha256": "704f58e20173110a81591c8a861b4438c9b5c219e4844f85c2a8a1f6fc2d42e1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/full-pytest.log",
+      "sha256": "f9856d1c854dc6537f674a14534a1193ca6d341f3199ce1ea3a974d16a22f7be"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/frontend-cases.log",
+      "sha256": "0a5bc6849de0d10e72ba46d3d05391ba360628be089781fb914e56494bf272df"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/frontend-build.log",
+      "sha256": "cc0a4bac59ac33246f41aacb4d343db855f404025a9d9614e6871320f7d0d534"
+    }
+  ],
+  "next_action": "Run serial one-candidate preflight and bounded formal batches with the same final worker; then offline admission, cleanup and main deployment."
+}

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.8",
   "title": "Official OpenStandMixerHead / CloseStandMixerHead",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "ACTIVE_NATIVE_VALIDATION_PENDING",
   "created_at": "2026-10-29T01:31:13.501624+00:00",
   "activated_at": "2026-10-29T02:22:02.122107+00:00",
   "scope": [
@@ -670,7 +670,29 @@
       }
     }
   },
-  "execution": {
+  "not_admission_evidence": true,
+  "goal_activated": true,
+  "base_commit": "77db09dbf00d582de8ede2d6f13284adfe530181",
+  "branch": "codex/robocasa-mimicgen-g2-stand-mixer-heads",
+  "next_action": "Serial native diagnostic and formal validation under frozen per-task budgets.",
+  "current_progress": "Actual source/prepared/gripper bindings and the final implementation are complete; one full regression2866 and frontend63/build passed.",
+  "observed_input_contract": {
+    "observed_at": "2026-10-29T02:38:26.688929+00:00",
+    "official_fixture_refs": {},
+    "official_object_cfgs": [],
+    "official_episode_count": 219,
+    "cause": "The official StandMixer environments use get_fixture without register_fixture_ref; the frozen legacy offline converter requires nonempty references.",
+    "decision": "Add a separate offline source converter limited to these two tasks, preserving all raw metadata and array/XML bytes. Reuse current runtime identity/official generator unchanged; only new provider source closures include the adapter.",
+    "official_algorithm_or_success_changes": false,
+    "existing_shared_adapter_modified": false,
+    "official_support_denied": false,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/input-contract-blocker.json",
+      "sha256": "2edca19adca6f00daa5d351886bad4c379a72381e36c0e7ef62de133ea5ffdb8"
+    },
+    "resolved": true
+  },
+  "execution_at_activation": {
     "network_requests": 0,
     "downloads": 0,
     "native_runs": 0,
@@ -678,10 +700,18 @@
     "task_registrations_added": 0,
     "large_source_arrays_parsed": 0
   },
-  "not_admission_evidence": true,
-  "goal_activated": true,
-  "base_commit": "77db09dbf00d582de8ede2d6f13284adfe530181",
-  "branch": "codex/robocasa-mimicgen-g2-stand-mixer-heads",
-  "next_action": "Audit actual official payload and frozen source/asset support; no runtime metadata is assumed. Follow required_execution_order before one final regression.",
-  "current_progress": "Goal activated and branch recorded only; no G2.8 download, preparation, native candidate or new admission yet."
+  "execution": {
+    "official_archives_downloaded": 2,
+    "native_runs": 0,
+    "tests_run": 1,
+    "source_installation_complete": true,
+    "official_preparation_started": true,
+    "official_preparation_completed": true,
+    "actual_reset_observations": 2,
+    "native_generation_candidates": 0,
+    "full_platform_passed": 2866,
+    "frontend_cases_passed": 63,
+    "implementation_commit": "bb9ed3fb51f592a53b66602cfd4f8197c2b385de",
+    "worker_code_sha256": "69f42b4da6b86e37a51419c11e3773c4aadfe58d0b46ec7e158d0dacc5a8a1ef"
+  }
 }

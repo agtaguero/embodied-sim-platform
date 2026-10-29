@@ -542,3 +542,10 @@ OpenStandMixerHead/CloseStandMixerHead。先核对真实官方payload、完成pr
 然后冻结实现并做一次最终回归/前端构建，避免G2.7准备配置未齐时提前测试的重复开销。
 每项目标10、最多200候选/2400秒/4GiB，沿用正成功部分准入规则，不转入旧追加预算；
 激活时尚无新下载、prepare、原生候选或准入。详见[G2.8计划](validation/robocasa-mimicgen-g2-stand-mixer-heads-plan.json)。
+
+G2.8真实数据审计发现：两项共219集官方`fixture_refs={}`、`object_cfgs=[]`，
+对应官方环境直接`get_fixture`且不注册引用。旧离线输入转换器的非空引用限制不适用；
+采用仅绑定这两项新provider的独立输入转换器，保留原始元数据，不补造fixture引用，
+不修改官方算法/成功判据或旧任务执行闭包。完整官方归档已保留；独立转换器保真支持空元数据，实际官方prepare/reset已通过。
+
+G2.8实现`bb9ed3f`已通过一次2866项完整回归、63项前端检查及构建。两项各10条有效源、实际默认PandaGripper已绑定；下一步串行原生预检与正式验收，尚无新增准入。
