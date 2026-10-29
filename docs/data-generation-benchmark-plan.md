@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-G2.7至G2.17已完成批次见下方队列；当前G2.18 OpenCabinet/OpenFridge已独立激活，开始实际输入审计；正式目标与预算保持。
+G2.7至G2.17已完成批次见下方队列；当前G2.18 OpenCabinet/OpenFridge已完成实际输入与产品回归，正在按固定预算执行原生验收。
 
 ## 官方支持边界
 
@@ -68,7 +68,7 @@ G2.7至G2.17已完成批次见下方队列；当前G2.18 OpenCabinet/OpenFridge�
 | G2.15 | DONE | TurnOnBlender 10/10，完整验收、主线、部署、页面和清理完成 | G2.16 |
 | G2.16 | DONE | CoffeeServeMug/CoffeeSetupMug/StartCoffeeMachine均10/10；主线、部署、页面和清理完成 | G2.17 |
 | G2.17 | DONE | CloseCabinet 5/10部分准入、CloseFridge 10/10；正式审计、主线、部署、页面与清理完成 | G2.18 |
-| G2.18 | ACTIVE | OpenCabinet/OpenFridge官方边界及隔离设计已审核；实际输入、实现和验收待完成 | 下一独立审核批次 |
+| G2.18 | ACTIVE | OpenCabinet/OpenFridge输入准备及实现完成，3639后端/92前端及构建通过；原生验收进行中 | 下一独立审核批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -647,10 +647,10 @@ G2.17 验收与既有分支收口已核实：CloseCabinet 5/10, 166 candidates, 
 <!-- g217-final-progress:end -->
 
 
-### G2.18 — 官方 OpenCabinet / OpenFridge（输入待审计）
+### G2.18 — 官方 OpenCabinet / OpenFridge（原生验收进行中）
 
 从完成 G2.17 的 main `73b579e` 创建 `codex/robocasa-mimicgen-g2-cabinet-fridge-open`。按原队列顺序接入两项同名官方柜门/冰箱门开启任务；重新核对 28 份源码证据与 4 个官方仓库，现场捕获 54 个 provider、3 个 capture、222 个闭包文件和 165 条旧准入。真实 payload、机器人、夹爪、refs、对象与资产均待审计。保留官方四阶段 handle、零 offset、stage3 pad_zero、tuple-length skip 原返回值及 door-order postprocess；Open 专用隔离 provider/lineage/binding 设计已审定，实现与验证仍待完成，旧身份不得失效。每项目标 10、累计 200 候选 / 2400 秒 / 4 GiB，正成功部分准入；不转移旧任务剩余额度。
 
 <!-- g218-final-progress:start -->
-G2.18 goal已创建；仅完成静态激活与新基线，下载、准备、原生、测试和新准入均未执行。详见[执行计划](validation/robocasa-mimicgen-g2-cabinet-fridge-open-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-open.json)。
+G2.18真实输入审计及官方prepare完成：OpenCabinet固定首10解析有效10条，OpenFridge有效9条；默认夹爪均为官方PandaGripper。产品`a7ea1e9`已通过宿主完整回归3639项、前端92项及构建；受限环境首次TestClient等待已终止并另存诊断，不算测试结果。执行身份已冻结，按两项各一次诊断及200候选/2400秒正式预算串行验收，新准入仍待实际结果。详见[执行计划](validation/robocasa-mimicgen-g2-cabinet-fridge-open-plan.json)与[进度记录](validation/validation-robocasa-mimicgen-g2-cabinet-fridge-open.json)。
 <!-- g218-final-progress:end -->
