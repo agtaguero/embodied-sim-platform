@@ -171,13 +171,14 @@ def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False
     'robocasa_mimicgen_turn_on_electric_kettle',
     'robocasa_mimicgen_turn_on_sink_faucet', 'robocasa_mimicgen_turn_off_sink_faucet',
     'robocasa_mimicgen_turn_on_microwave', 'robocasa_mimicgen_turn_off_microwave',
-    'robocasa_mimicgen_turn_on_stove', 'robocasa_mimicgen_turn_off_stove'])
+    'robocasa_mimicgen_turn_on_stove', 'robocasa_mimicgen_turn_off_stove',
+    'robocasa_mimicgen_open_blender_lid', 'robocasa_mimicgen_close_blender_lid'])
 def test_registered_lazy_provider(provider_id):
     assert registration(provider_id)['module'] == 'robocasa_mimicgen_tasks'
     assert load_provider(provider_id) is provider
 
 
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'OpenBlenderLid', 'CloseBlenderLid'])
 def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys(tmp_path, monkeypatch, task_id):
     stage_count = 1 if task_id in ('TurnOnMicrowave', 'TurnOffMicrowave') else 2
     created, calls, verified = install(monkeypatch, stage_count=stage_count)
@@ -204,7 +205,9 @@ def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys
         'TurnOnSinkFaucet': 'robocasa_mimicgen_turn_on_sink_faucet',
         'TurnOffSinkFaucet': 'robocasa_mimicgen_turn_off_sink_faucet',
         'TurnOnMicrowave': 'robocasa_mimicgen_turn_on_microwave',
-        'TurnOffMicrowave': 'robocasa_mimicgen_turn_off_microwave'}[task_id]
+        'TurnOffMicrowave': 'robocasa_mimicgen_turn_off_microwave',
+        'OpenBlenderLid': 'robocasa_mimicgen_open_blender_lid',
+        'CloseBlenderLid': 'robocasa_mimicgen_close_blender_lid'}[task_id]
     spec['recipe'].update(id=f'robocasa.{task_id}.mimicgen.v1', task_id=task_id, provider=provider_id)
     spec['execution']['mimicgen_prepared']['interface_name'] = 'MG_' + task_id
     result = provider.generate(spec, tmp_path, lambda kind, **row: events.append((kind, row)))
@@ -417,6 +420,8 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_turn_off_microwave', 'TurnOffMicrowave'),
     ('robocasa_mimicgen_turn_on_stove', 'TurnOnStove'),
     ('robocasa_mimicgen_turn_off_stove', 'TurnOffStove'),
+    ('robocasa_mimicgen_open_blender_lid', 'OpenBlenderLid'),
+    ('robocasa_mimicgen_close_blender_lid', 'CloseBlenderLid'),
 ])
 def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_path, identifier, task_id):
     from local_platform.generation import provider_registry as registry
@@ -428,6 +433,8 @@ def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_pa
         task_id in {'TurnOnMicrowave', 'TurnOffMicrowave'})
     assert ('local_platform/generation/robocasa_mimicgen_stove_source.py' in entry['sources']) == (
         task_id in {'TurnOnStove', 'TurnOffStove'})
+    assert ('local_platform/generation/robocasa_mimicgen_blender_lids_source.py' in entry['sources']) == (
+        task_id in {'OpenBlenderLid', 'CloseBlenderLid'})
     if task_id not in {'OpenStandMixerHead', 'CloseStandMixerHead'}:
         assert 'local_platform/generation/robocasa_mimicgen_stand_mixer_source.py' not in entry['sources']
     assert [name for name in entry['sources']

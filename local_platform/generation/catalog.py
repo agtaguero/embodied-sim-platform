@@ -49,6 +49,8 @@ MIMICGEN_TASK_BINDINGS = (
     ("TurnOffMicrowave", "robocasa_mimicgen_turn_off_microwave", "robocasa-turn-off-microwave-pretrain-20250819-mimicgen-v1"),
     ("TurnOnStove", "robocasa_mimicgen_turn_on_stove", "robocasa-turn-on-stove-pretrain-20250819-mimicgen-v1"),
     ("TurnOffStove", "robocasa_mimicgen_turn_off_stove", "robocasa-turn-off-stove-pretrain-20250819-mimicgen-v1"),
+    ("OpenBlenderLid", "robocasa_mimicgen_open_blender_lid", "robocasa-open-blender-lid-pretrain-20250822-mimicgen-v1"),
+    ("CloseBlenderLid", "robocasa_mimicgen_close_blender_lid", "robocasa-close-blender-lid-pretrain-20250822-mimicgen-v1"),
 )
 MIMICGEN_TASK_PROVIDERS = frozenset(binding[1] for binding in MIMICGEN_TASK_BINDINGS)
 

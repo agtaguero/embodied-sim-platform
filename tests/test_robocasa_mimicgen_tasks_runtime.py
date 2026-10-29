@@ -28,6 +28,8 @@ from local_platform.generation.source_replay import file_hash
     ('TurnOffSinkFaucet', 'handle', 'stage_contact_handle', [0, 0], 0.0),
     ('TurnOnStove', 'knob', 'stage_contact_knob', [10, 20], 0.0),
     ('TurnOffStove', 'knob', 'stage_contact_knob', [10, 20], 0.0),
+    ('OpenBlenderLid', 'lid_handle', 'stage_contact_lid', [5, 10], 0.05),
+    ('CloseBlenderLid', ('lid_handle', 'blender'), 'stage_contact_lid', [0, 3], 0.0),
 ])
 def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contact, offset, noise):
     definition = runtime.load_task_definition(task_id)
@@ -35,7 +37,8 @@ def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contac
     stages = definition['runtime']['official_subtasks']
     assert len(stages) == 2
     first, final = (stage['effective'] for stage in stages)
-    assert first['object_ref'] == final['object_ref'] == object_ref
+    references = object_ref if isinstance(object_ref, tuple) else (object_ref, object_ref)
+    assert (first['object_ref'], final['object_ref']) == references
     assert first['subtask_term_signal'] == contact
     assert first['subtask_term_offset_range'] == offset
     assert final['subtask_term_signal'] is None
@@ -63,6 +66,8 @@ def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contac
     ('TurnOffMicrowave', 'kitchen_microwave', 'TurnOffMicrowave_Config'),
     ('TurnOnStove', 'kitchen_stove', 'TurnOnStove_Config'),
     ('TurnOffStove', 'kitchen_stove', 'TurnOffStove_Config'),
+    ('OpenBlenderLid', 'kitchen_blender', 'KitchenOpenBlenderLid_Config'),
+    ('CloseBlenderLid', 'kitchen_blender', 'KitchenCloseBlenderLid_Config'),
 ])
 def test_task_has_its_own_exact_official_binding(task_id, template_group, config_class):
     definition, task = runtime.task_binding(task_id)
@@ -79,7 +84,7 @@ def test_task_has_its_own_exact_official_binding(task_id, template_group, config
         f'config/generation/robocasa-mimicgen-tasks/assets/{task_id}.json']
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'OpenBlenderLid', 'CloseBlenderLid'])
 def bound_input(tmp_path, monkeypatch, request):
     task_id = request.param
     definition = copy.deepcopy(runtime.load_task_definition(task_id))

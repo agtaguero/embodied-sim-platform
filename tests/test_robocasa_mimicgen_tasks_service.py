@@ -17,7 +17,7 @@ from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_tasks_lineage import bound_plan, episode, frozen_bindings
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'OpenBlenderLid', 'CloseBlenderLid'])
 def drawer(request, tmp_path, monkeypatch):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
@@ -111,9 +111,11 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
     ('TurnOffMicrowave', 'TurnOnMicrowave'),
     ('TurnOnStove', 'TurnOffStove'),
     ('TurnOffStove', 'TurnOnStove'),
+    ('OpenBlenderLid', 'CloseBlenderLid'),
+    ('CloseBlenderLid', 'OpenBlenderLid'),
 ])
 def test_task_binding_catalog_requires_current_evidence_independently(monkeypatch, selected, sibling):
-    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor','OpenDishwasher','CloseDishwasher','OpenMicrowave','CloseMicrowave','OpenStandMixerHead','CloseStandMixerHead','OpenElectricKettleLid','CloseElectricKettleLid','TurnOnElectricKettle','TurnOnSinkFaucet','TurnOffSinkFaucet','TurnOnMicrowave','TurnOffMicrowave','TurnOnStove','TurnOffStove')}
+    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor','OpenDishwasher','CloseDishwasher','OpenMicrowave','CloseMicrowave','OpenStandMixerHead','CloseStandMixerHead','OpenElectricKettleLid','CloseElectricKettleLid','TurnOnElectricKettle','TurnOnSinkFaucet','TurnOffSinkFaucet','TurnOnMicrowave','TurnOffMicrowave','TurnOnStove','TurnOffStove','OpenBlenderLid','CloseBlenderLid')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
     evidence={}
@@ -237,4 +239,12 @@ def test_g211_frozen_provider_identity_is_preserved(provider, expected):
     ('robocasa_mimicgen_turn_off_microwave', 'c43bbfafc7f318c950c8f8eb507fcec3b76c44a3d02bdd5bd1e1ca866b99b0ce'),
 ])
 def test_g212_frozen_provider_identity_is_preserved(provider, expected):
+    assert code_identity(provider) == expected
+
+
+@pytest.mark.parametrize('provider,expected', [
+    ('robocasa_mimicgen_turn_on_stove', '345661da41beba38d8613322cc9a4efbe2f9c275da93ad3cec6112a6031231a6'),
+    ('robocasa_mimicgen_turn_off_stove', '7a8b4f34bbee5255937a80f06543203594c42a275635a5af39e6c5bf82f68501'),
+])
+def test_g213_frozen_provider_identity_is_preserved(provider, expected):
     assert code_identity(provider) == expected

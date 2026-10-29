@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-下一 G2.7 已在G2.6完整收尾后激活，其原定正式目标和预算保持。
+G2.7及后续已完成批次见下方队列；当前推进G2.14，正式目标与预算保持。
 
 ## 官方支持边界
 
@@ -33,8 +33,8 @@ CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保
    专家/策略、控制语义、随机化范围和成功判据；不自行创造专家、扩大扰动、迁移
    到未经官方明确支持的机器人/任务/引擎。发现上游缺陷先定位和记录，不悄悄替换算法。
 3. 官方未明确支持的组合不接入；官方明确支持但本机失败的组合记录“待修复/依赖
-   阻塞”。两者分开，未运行或未通过不得开放。当前及后续每项至少 10 条成功并完成
-   全部适用验收才可准入；数量不替代官方成功定义，已有更多成功数据全部保留。
+   阻塞”。两者分开，未运行或未通过不得开放。当前及后续每项目标10条；至少1条真实成功完成
+   全部适用验收后可准入，不足10条必须显示实际/目标和原因，0条不准入。数量不替代官方成功定义，已有更多成功数据全部保留。
    重放、专家生成、策略生成和示范合成分开计数。
 4. LIBERO来源扩验、Simpler自研、通用扩增、跨引擎移植、新外设、多GPU/多节点
    本阶段暂缓。已有实现、用户数据和必要证据保持，不能借机删除或撤销现有能力。
@@ -57,7 +57,14 @@ CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保
 | G2.4 | DONE | OpenOven/CloseOven官方MimicGen接入；各20条官方any-step成功，分别报告终态20/18；主线、部署、页面及清理完成 | G2.5 |
 | G2.5 | DONE | 按至少10条政策完成Open20/Close11全部实际成功数据验收及主线、页面、清理；原20目标记录保持，追加候选未使用 | G2.6 |
 | G2.6 | DONE | OpenDishwasher 6/10部分准入、CloseDishwasher 10/10达标；审计、回归、主线、部署、页面和清理完成，原失败/PARTIAL保持 | G2.7 |
-| G2.7 | ACTIVE | OpenMicrowave/CloseMicrowave同名官方接入；目标10、正成功可部分准入，实际官方payload待核对 | 后续RoboCasa冻结批次 |
+| G2.7 | DONE | OpenMicrowave/CloseMicrowave各10/10，验收、主线部署、页面及清理完成 | G2.8 |
+| G2.8 | DONE | OpenStandMixerHead/CloseStandMixerHead各10/10，完整收尾完成 | G2.9 |
+| G2.9 | DONE | OpenElectricKettleLid/CloseElectricKettleLid各10/10，完整收尾及共享资产扫描修复完成 | G2.10 |
+| G2.10 | DONE | TurnOnElectricKettle 10/10，完整收尾完成 | G2.11 |
+| G2.11 | DONE | TurnOnSinkFaucet/TurnOffSinkFaucet各10/10，完整收尾完成 | G2.12 |
+| G2.12 | DONE | TurnOnMicrowave/TurnOffMicrowave各10/10，完整收尾完成 | G2.13 |
+| G2.13 | DONE | TurnOnStove/TurnOffStove各10/10，完整收尾完成 | G2.14 |
+| G2.14 | ACTIVE | OpenBlenderLid/CloseBlenderLid官方输入与准备通过，统一验证进行中；目标10，沿用部分成功准入规则 | 下一独立审核批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -598,10 +605,10 @@ G2.13实现`238ee23`验证记录保持不变；TurnOnStove 10/10，32候选，34
 <!-- g213-final-progress:end -->
 
 
-### G2.14 — 官方 Blender 开盖/关盖（输入审计待开始）
+### G2.14 — 官方 Blender 开盖/关盖（统一验证进行中）
 
-从完成 G2.13 的 main `d016a35` 创建独立分支 `codex/robocasa-mimicgen-g2-blender-lids`。仅推进官方 `OpenBlenderLid` / `CloseBlenderLid`，已核对两者不同阶段、自由辅助盖体及官方缓存/接触/距离判据。实际20250822官方payload、元数据和默认夹爪仍待核验，不能套用炉灶数据契约。每项目标10、最多200候选/2400秒/4GiB，正成功部分准入规则保持。
+从完成 G2.13 的 main `d016a35` 创建独立分支 `codex/robocasa-mimicgen-g2-blender-lids`。仅推进官方 `OpenBlenderLid` / `CloseBlenderLid`，已核对两者不同阶段、自由辅助盖体及官方缓存/接触/距离判据。两份20250822官方数据各106条，实际空refs/objects和缺失字段均保留；固定首10已通过官方准备和parser，实际默认PandaGripper已绑定。每项目标10、最多200候选/2400秒/4GiB，正成功部分准入规则保持。
 
 <!-- g214-final-progress:start -->
-新goal已激活；已保存46个provider、3个capture和192个闭包文件基线及157条旧准入记录。尚无新下载、prepare、原生候选或新增准入，临时验证链接尚未创建。详见[执行计划](validation/robocasa-mimicgen-g2-blender-lids-plan.json)和[进度记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
+两项输入与准备通过：各一次官方源准备、两次独立fresh-reset尝试（各含一次验收工具恢复），累计约91/102秒，均未重跑源准备。原始失败报告保留：Open修复NumPy值JSON序列化，Close修正官方parent_region展开后字典的观测断言；官方代码/姿态/缓存未改。旧46个provider、3个capture、192个闭包文件保持。完整平台回归及前端验证进行中，尚无生成候选或新准入。详见[执行计划](validation/robocasa-mimicgen-g2-blender-lids-plan.json)和[进度记录](validation/validation-robocasa-mimicgen-g2-blender-lids.json)。
 <!-- g214-final-progress:end -->

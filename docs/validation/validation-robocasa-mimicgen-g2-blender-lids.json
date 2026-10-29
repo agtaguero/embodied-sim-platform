@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.14",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
-  "updated_at": "2026-10-29T08:05:06.943189+00:00",
+  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_PENDING",
+  "updated_at": "2026-10-29T08:39:45.542579+00:00",
   "scope": [
     "OpenBlenderLid",
     "CloseBlenderLid"
@@ -16,7 +16,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json",
-    "sha256": "18ebbb3781f384258ee611767035f930fe62a99c150d9fc1caee1dcf5f34a5e2"
+    "sha256": "0fa240baa666925c58619498f5b1a3b012a8b2554d7fad4aa1b8aeddc3a2160f"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-blender-lids-plan.json",
   "tracked_plan_written": true,
@@ -73,24 +73,628 @@
   },
   "tasks": {
     "OpenBlenderLid": {
-      "official_static_boundary": "independently_reviewed_actual_payload_pending",
-      "input_audit": "not_started",
-      "source_prepare": "not_started",
+      "official_static_boundary": "independently_reviewed_actual_input_and_prepare_recorded_native_generation_pending",
+      "input_audit": "passed",
+      "source_prepare": {
+        "task_id": "OpenBlenderLid",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/OpenBlenderLid.json",
+          "sha256": "38a0907c6cad2a2604b20d06bd2b1102dc0ac562eaca1ac27539bf95fcf2eae3"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/OpenBlenderLid.json",
+          "sha256": "1510a4a3aa72879b2316071864b8458fc70a93b8307100a55f7dc1c366140356"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/prepare-result-v2.json",
+          "sha256": "f007c1031c96f4718b033b34ac9824699281489176fc8129397edea7551dd231"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/resolved-gripper-recovery.json",
+          "sha256": "c4b2872f236325566412bd0c3c4f6d56926fbf423533147e1fc1f7edd754dfd6"
+        },
+        "original_prepare_failure": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/prepare-result.json",
+          "sha256": "b0721bd957c933d59f7144ae2716b2933ed10a141a9cf2efb46d7cdaae2d2fd3",
+          "status": "failed",
+          "reason": "JSON serialization TypeError after original fresh-reset observations",
+          "official_prepare_returncode": 0,
+          "default_gripper_returncode": 1,
+          "elapsed_seconds_including_default_gripper_resolution": 83.11676354007795
+        },
+        "diagnostic_resets": 2,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "prepared_sha256": "0fcf49888277cffd8253f603d3f3bd435c40de662f82c97276c903b57168bdf1",
+        "input_sha256": "b16cbd872a854c66953b98a5a9236422d9cb12075bd191ac3d7296908da85aab",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/official-parser-recovery.json",
+          "sha256": "afdb73dba17a957c73a05446a91e3a9d52483245f13822661cdbc98044288ca9"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 75.07974929106422,
+        "total_preparation_seconds": 90.64490932808258,
+        "recovery_elapsed_seconds": 7.528145788004622,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "official_annotation_status": "passed",
+        "history_note": "Official annotation succeeded once. The original fresh-reset diagnostic failed: JSON serialization TypeError after original fresh-reset observations. Its failed report/log remain intact and only the diagnostic reset was retried. Both reset attempts and cumulative time are recorded.",
+        "original_diagnostic_log": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/resolve-gripper.log",
+          "sha256": "95e1bdc06f6b22dbf30d8da28f8ed1092031cb3d02a22bfc01e9a88fa2aee214"
+        },
+        "native_fixture_summary": {
+          "field": "blender",
+          "fixture_name": null,
+          "auxiliary_class": "robocasa.models.fixtures.blender.BlenderLid",
+          "joint_types": [
+            0
+          ],
+          "actual_placement": {
+            "ensure_valid_placement": false
+          },
+          "pose_frames": [
+            "lid_handle"
+          ],
+          "cached_state": {
+            "lid_on_blender": true,
+            "turned_on": false
+          },
+          "right_eef_far": false,
+          "right_eef_distance": 0.13092310244905833,
+          "official_success_after_reset": false,
+          "full_observation": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/resolved-gripper-recovery.json",
+            "sha256": "c4b2872f236325566412bd0c3c4f6d56926fbf423533147e1fc1f7edd754dfd6"
+          },
+          "scope": "One fresh official environment reset, separate from official source preparation"
+        }
+      },
       "native_preflight": "not_started",
       "formal": "not_started",
       "admission_opened": false,
       "canonical_retained_episodes": null,
-      "official_parser_valid_source_count": null
+      "official_parser_valid_source_count": 10,
+      "official_payload": {
+        "status": "passed",
+        "readiness": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/input-readiness-summary.json",
+          "sha256": "496c1f63449eb8e3c9c1a1d3d22b21b5eddf8eecf6c5d0888940bc5ef670173a"
+        },
+        "source_id": "robocasa-open-blender-lid-pretrain-20250822-mimicgen-v1",
+        "archive_sha256": "6e690bbae785139a30c8d404bdd33ba0f33f72b611668df5be2e763a12d79e05",
+        "archive_size_bytes": 76390400,
+        "source_episode_count": 106,
+        "source_samples": 20124,
+        "retained_file_count": 432,
+        "source_index_sha256": "27b8c0795d5b18e09774ff29ad6a41f12babbee0989d63d131d9ce2dedf2d8c5",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 1946,
+        "input_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/input/source.hdf5",
+        "input_sha256": "b16cbd872a854c66953b98a5a9236422d9cb12075bd191ac3d7296908da85aab",
+        "provenance_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/input/provenance.json",
+        "provenance_sha256": "04bc3a3ba7b88c472fbacbd8f3f1dc2533865d325f6a6c65fd92ebdd4053afb8",
+        "draft_configuration": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/input-configs/OpenBlenderLid.json",
+          "sha256": "fcd1eeaa5dcfb56a639ac8e33c06b97ae63ba29e6deaf020c291f668bc7d3936"
+        },
+        "assets": {
+          "bootstrap_resources": 3528,
+          "bootstrap_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/input-configs/assets/OpenBlenderLid.json",
+          "bootstrap_sha256": "1510a4a3aa72879b2316071864b8458fc70a93b8307100a55f7dc1c366140356",
+          "exact_existing_full_asset_manifest_subset": true,
+          "new_asset_downloads": 0
+        },
+        "all_retained_actions_states_xml_metadata_audited": true,
+        "all_parquet_columns_read": true,
+        "first10_byte_readback_passed": true,
+        "offline_converter": {
+          "base_module_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+          "base_module_sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+          "episode_metadata_contract": "official_empty_fixture_refs_and_object_cfgs",
+          "module_path": "local_platform/generation/robocasa_mimicgen_blender_lids_source.py",
+          "module_sha256": "419c0e6e8fd9273771c5ccc3e14817c737848caf025c0bb35a42d7ee55976278",
+          "stand_mixer_converter_used": false,
+          "sink_converter_used": false,
+          "microwave_power_converter_used": false,
+          "stove_converter_used": false
+        },
+        "native_simulation_performed": false
+      },
+      "source_metadata": {
+        "status": "passed_real_input_prepare_and_reset",
+        "source_episode_count": 106,
+        "source_samples": 20124,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
+        "fixture_refs": {
+          "all_empty": true,
+          "audited_episode_count": 106
+        },
+        "object_cfgs": {
+          "all_empty": true,
+          "counts": {
+            "0": 106
+          },
+          "original_bytes_preserved": true
+        },
+        "task_refs": {
+          "source_key_present": false,
+          "original_absence_preserved": true
+        },
+        "refs": {
+          "source_key_present": false,
+          "original_absence_preserved": true
+        },
+        "enable_fixtures": {
+          "source_key_present": false,
+          "original_absence_preserved": true,
+          "actual_reset_value": [
+            "blender"
+          ]
+        },
+        "update_fxtr_cfg_dict": {
+          "source_key_present": false,
+          "original_absence_preserved": true,
+          "actual_reset_value": null
+        },
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            148,
+            150,
+            156,
+            160,
+            162,
+            164,
+            166,
+            168,
+            170,
+            172,
+            174,
+            176,
+            178,
+            180,
+            182,
+            184,
+            188,
+            190,
+            192,
+            194,
+            196,
+            198,
+            200,
+            204,
+            206,
+            208,
+            210,
+            212,
+            214,
+            216,
+            218,
+            220,
+            222,
+            224,
+            228,
+            230,
+            232,
+            234,
+            236,
+            240,
+            242,
+            244,
+            262,
+            300
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "27b8c0795d5b18e09774ff29ad6a41f12babbee0989d63d131d9ce2dedf2d8c5",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 1946,
+        "input_sha256": "b16cbd872a854c66953b98a5a9236422d9cb12075bd191ac3d7296908da85aab",
+        "input_provenance_sha256": "04bc3a3ba7b88c472fbacbd8f3f1dc2533865d325f6a6c65fd92ebdd4053afb8",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10,
+        "reset_evidence_scope": "One official prepare processes fixed first10 through original reset_to; 2 separate fresh reset attempt(s) are retained in the diagnostic history. The effective attempt observes the actual free auxiliary lid, body/geom/contact/cache/right-eef/default gripper. No separate source replay, generation, extra step/update_state/get_lid_closed_pos or pose/cache mutation.",
+        "native_fixture_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/resolved-gripper-recovery.json",
+          "sha256": "c4b2872f236325566412bd0c3c4f6d56926fbf423533147e1fc1f7edd754dfd6"
+        }
+      }
     },
     "CloseBlenderLid": {
-      "official_static_boundary": "independently_reviewed_actual_payload_pending",
-      "input_audit": "not_started",
-      "source_prepare": "not_started",
+      "official_static_boundary": "independently_reviewed_actual_input_and_prepare_recorded_native_generation_pending",
+      "input_audit": "passed",
+      "source_prepare": {
+        "task_id": "CloseBlenderLid",
+        "status": "passed",
+        "configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/CloseBlenderLid.json",
+          "sha256": "0d49bcfda437b57d5e62a8f9326374647aa707242b402e94e37d0bd4a717ef0e"
+        },
+        "assets_configuration": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/config/generation/robocasa-mimicgen-tasks/assets/CloseBlenderLid.json",
+          "sha256": "1fc2390577617274d387c2cdb9e870df8bff739a3a8b0943dcaf477c32b4caca"
+        },
+        "prepare_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/prepare-result-v2.json",
+          "sha256": "ec45232f27f44f896b3e4ca0e613844d4abc4c01b2f3fc12910d73909c855ae4"
+        },
+        "gripper_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/resolved-gripper-recovery.json",
+          "sha256": "ce77195af38c6cb20dd73cf2159f6dc2904ec568203b5ba2ad087f2c281496f5"
+        },
+        "original_prepare_failure": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/prepare-result.json",
+          "sha256": "716d944ee872c002c2cf64c9f6349c3e75143e8543503f4f87017fd215707696",
+          "status": "failed",
+          "failure_kind": "incorrect_diagnostic_assertion",
+          "reason": "Incorrect diagnostic assertion about expanded parent_region placement; official preparation succeeded",
+          "official_prepare_returncode": 0,
+          "default_gripper_returncode": 1,
+          "elapsed_seconds_including_default_gripper_resolution": 94.14106291416101
+        },
+        "diagnostic_resets": 2,
+        "diagnostic_resets_this_attempt": 1,
+        "official_prepare_invocations": 1,
+        "prepared_sha256": "5bf8f30bb52ea033c2fcba54ba8e81deb63a930167ba88589d56728e56c47122",
+        "input_sha256": "bca8af3ebc17b8c41f715603a19bbef320e7245013910d37e188668dc2f52f35",
+        "official_parser": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/official-parser-recovery.json",
+          "sha256": "7efa214c9c76e24149282df2fbe42d8607ef3f73cb59d93f972461d89109acc3"
+        },
+        "valid_source_count": 10,
+        "prepare_seconds": 86.09413400106132,
+        "total_preparation_seconds": 101.61982069723308,
+        "recovery_elapsed_seconds": 7.478757783072069,
+        "resolved_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "source_metadata_preserved": true,
+        "native_generation_candidates": 0,
+        "official_annotation_status": "passed",
+        "history_note": "Official annotation succeeded once. The original fresh-reset diagnostic failed: Incorrect diagnostic assertion about expanded parent_region placement; official preparation succeeded. Its failed report/log remain intact and only the diagnostic reset was retried. Both reset attempts and cumulative time are recorded.",
+        "original_diagnostic_log": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/resolve-gripper.log",
+          "sha256": "c5b8835680b1521bb7bc4686d3eb1c1886e0515773ceebd7c10ba104aff2fd69"
+        },
+        "native_fixture_summary": {
+          "field": "blender",
+          "fixture_name": "blender_island_group",
+          "auxiliary_class": "robocasa.models.fixtures.blender.BlenderLid",
+          "joint_types": [
+            0
+          ],
+          "actual_placement": {
+            "fixture": "island_island_group",
+            "sample_region_kwargs": {
+              "ref": "blender_island_group",
+              "min_size": [
+                0.16,
+                0.15995408992130306,
+                0.06679578876300188
+              ]
+            },
+            "size": [
+              1.0,
+              0.25
+            ],
+            "pos": [
+              null,
+              -1.0
+            ],
+            "rotation": [
+              0,
+              0
+            ],
+            "margin": 0.03,
+            "reuse_region_from": "blender_island_group",
+            "ensure_valid_auxiliary_placement": true,
+            "ensure_valid_placement": true
+          },
+          "pose_frames": [
+            "lid_handle",
+            "blender"
+          ],
+          "cached_state": {
+            "lid_on_blender": false,
+            "turned_on": false
+          },
+          "right_eef_far": true,
+          "right_eef_distance": 0.516121343574227,
+          "official_success_after_reset": false,
+          "full_observation": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/resolved-gripper-recovery.json",
+            "sha256": "ce77195af38c6cb20dd73cf2159f6dc2904ec568203b5ba2ad087f2c281496f5"
+          },
+          "scope": "One fresh official environment reset, separate from official source preparation"
+        }
+      },
       "native_preflight": "not_started",
       "formal": "not_started",
       "admission_opened": false,
       "canonical_retained_episodes": null,
-      "official_parser_valid_source_count": null
+      "official_parser_valid_source_count": 10,
+      "official_payload": {
+        "status": "passed",
+        "readiness": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/input-readiness-summary.json",
+          "sha256": "496c1f63449eb8e3c9c1a1d3d22b21b5eddf8eecf6c5d0888940bc5ef670173a"
+        },
+        "source_id": "robocasa-close-blender-lid-pretrain-20250822-mimicgen-v1",
+        "archive_sha256": "43657ad7d0d23c1892221419cf24acf344e5a60db8a9c786f8d3bb1b7d0ab6a9",
+        "archive_size_bytes": 129208320,
+        "source_episode_count": 106,
+        "source_samples": 36933,
+        "retained_file_count": 432,
+        "source_index_sha256": "459785acb2eeea869a61ce40a4f20eaf2b98c74a840d7fd6297a610b0ecced3f",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 3590,
+        "input_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/input/source.hdf5",
+        "input_sha256": "bca8af3ebc17b8c41f715603a19bbef320e7245013910d37e188668dc2f52f35",
+        "provenance_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/input/provenance.json",
+        "provenance_sha256": "bea7fefa2f56f5117f497045a2fdcf7132175d36e2a3600484af7bb28531f6fd",
+        "draft_configuration": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/input-configs/CloseBlenderLid.json",
+          "sha256": "93d2728854052818b3ceb37449eaadc3aa47b8d31271dfb741c05f781ab87754"
+        },
+        "assets": {
+          "bootstrap_resources": 3561,
+          "bootstrap_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/input-configs/assets/CloseBlenderLid.json",
+          "bootstrap_sha256": "1fc2390577617274d387c2cdb9e870df8bff739a3a8b0943dcaf477c32b4caca",
+          "exact_existing_full_asset_manifest_subset": true,
+          "new_asset_downloads": 0
+        },
+        "all_retained_actions_states_xml_metadata_audited": true,
+        "all_parquet_columns_read": true,
+        "first10_byte_readback_passed": true,
+        "offline_converter": {
+          "base_module_path": "local_platform/generation/robocasa_mimicgen_tasks_source.py",
+          "base_module_sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+          "episode_metadata_contract": "official_empty_fixture_refs_and_object_cfgs",
+          "module_path": "local_platform/generation/robocasa_mimicgen_blender_lids_source.py",
+          "module_sha256": "419c0e6e8fd9273771c5ccc3e14817c737848caf025c0bb35a42d7ee55976278",
+          "stand_mixer_converter_used": false,
+          "sink_converter_used": false,
+          "microwave_power_converter_used": false,
+          "stove_converter_used": false
+        },
+        "native_simulation_performed": false
+      },
+      "source_metadata": {
+        "status": "passed_real_input_prepare_and_reset",
+        "source_episode_count": 106,
+        "source_samples": 36933,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "right_arm": "OSC_POSE",
+          "sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9"
+        },
+        "gripper_types_present": false,
+        "fixture_refs": {
+          "all_empty": true,
+          "audited_episode_count": 106
+        },
+        "object_cfgs": {
+          "all_empty": true,
+          "counts": {
+            "0": 106
+          },
+          "original_bytes_preserved": true
+        },
+        "task_refs": {
+          "source_key_present": false,
+          "original_absence_preserved": true
+        },
+        "refs": {
+          "source_key_present": false,
+          "original_absence_preserved": true
+        },
+        "enable_fixtures": {
+          "source_key_present": false,
+          "original_absence_preserved": true,
+          "actual_reset_value": [
+            "blender"
+          ]
+        },
+        "update_fxtr_cfg_dict": {
+          "source_key_present": false,
+          "original_absence_preserved": true,
+          "actual_reset_value": {
+            "blender": {
+              "aux_fixture_config": {
+                "has_free_joints": true,
+                "placement": "parent_region",
+                "auxiliary_placement_args": {
+                  "ensure_valid_placement": true
+                }
+              }
+            }
+          }
+        },
+        "action_layout": {
+          "dtype": "float64",
+          "shape": [
+            "T",
+            12
+          ]
+        },
+        "state_layout": {
+          "observation_dtype": "float64",
+          "observation_shape": [
+            "T",
+            16
+          ],
+          "simulator_dtype": "float64",
+          "simulator_widths": [
+            146,
+            154,
+            158,
+            162,
+            164,
+            166,
+            168,
+            170,
+            174,
+            176,
+            178,
+            180,
+            182,
+            184,
+            186,
+            188,
+            190,
+            192,
+            194,
+            196,
+            198,
+            200,
+            202,
+            204,
+            206,
+            208,
+            210,
+            212,
+            214,
+            216,
+            218,
+            222,
+            224,
+            226,
+            228,
+            230,
+            232,
+            234,
+            236,
+            240,
+            244,
+            248,
+            250,
+            254,
+            294,
+            296
+          ]
+        },
+        "fps": 20,
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "source_index_sha256": "459785acb2eeea869a61ce40a4f20eaf2b98c74a840d7fd6297a610b0ecced3f",
+        "frozen_input_pool": 10,
+        "frozen_input_samples": 3590,
+        "input_sha256": "bca8af3ebc17b8c41f715603a19bbef320e7245013910d37e188668dc2f52f35",
+        "input_provenance_sha256": "bea7fefa2f56f5117f497045a2fdcf7132175d36e2a3600484af7bb28531f6fd",
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "prepared_source_count": 10,
+        "official_parser_valid_source_count": 10,
+        "reset_evidence_scope": "One official prepare processes fixed first10 through original reset_to; 2 separate fresh reset attempt(s) are retained in the diagnostic history. The effective attempt observes the actual free auxiliary lid, body/geom/contact/cache/right-eef/default gripper. No separate source replay, generation, extra step/update_state/get_lid_closed_pos or pose/cache mutation.",
+        "native_fixture_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/resolved-gripper-recovery.json",
+          "sha256": "ce77195af38c6cb20dd73cf2159f6dc2904ec568203b5ba2ad087f2c281496f5"
+        }
+      }
     }
   },
   "tests": {
@@ -115,12 +719,15 @@
     "main_commit": null,
     "branch_cleanup": null
   },
-  "next_action": "Audit both exact20250822 official human archives and full payload/metadata/assets, fixed first10 unchanged; review actual source-converter contract before product implementation or original prepare. Temporary validation links are not yet created; create and record only when needed. Bind real prepare/reset evidence before one final regression/build.",
+  "next_action": "Freeze the complete product/config tree, then run the single final full host regression and frontend validation before native preflight.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
     "sha256": "db0d38dbd1f0f88a7f67fa7e3c4387f841fa22b51f21be6fb802b51715d9d490"
   },
-  "temporary_test_links": null,
+  "temporary_test_links": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/temporary-validation-links.json",
+    "sha256": "48b32e38ecb7e392224e348b069326f328dba0877e4a068e5c9b53970600bf80"
+  },
   "evidence_files": [
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/activation.json",
@@ -137,6 +744,10 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/next-goal-root-static-review.json",
       "sha256": "6456e8471bb653c46be681972573716e68ebf7199e6c090d78e2310ee5ad9b5e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/temporary-validation-links.json",
+      "sha256": "48b32e38ecb7e392224e348b069326f328dba0877e4a068e5c9b53970600bf80"
     }
   ]
 }
