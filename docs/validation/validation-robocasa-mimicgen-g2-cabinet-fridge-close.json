@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.17",
-  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
-  "updated_at": "2026-10-29T11:56:29.042754+00:00",
+  "status": "NATIVE_VALIDATION_RUNNING",
+  "updated_at": "2026-10-29T11:59:57.222314+00:00",
   "scope": [
     "CloseCabinet",
     "CloseFridge"
@@ -215,7 +215,18 @@
           "sha256": "04923adecfa382130947ade86ca33977bc1f23ab314f4b271fcb2ba607c3c2da"
         }
       },
-      "native_preflight": "not_started",
+      "native_preflight": {
+        "status": "passed_native_path",
+        "attempted_candidates": 1,
+        "accepted_episodes": 0,
+        "identity_sha256": "444983e06e3957f9dccbee34c81b0a47fa4461026220a308d25748527b21edb5",
+        "worker_code_sha256": "eb9a7257f2319a573f43bbdcac6b0794cf81f0defda7ffdf2d5d7b7f658e4453",
+        "generation_elapsed_seconds": 55.66243755700998,
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/preflight-report.json",
+          "sha256": "f021fc7d8d0ecbe6db9c0bdb904fa563fff6d913211fa765add66816bfe48945"
+        }
+      },
       "formal": "not_started",
       "admission_opened": false,
       "canonical_retained_episodes": null,
@@ -410,7 +421,7 @@
   "integration": {
     "status": "not_started"
   },
-  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
+  "next_action": "CloseCabinet formal underway, followed by independent v2 audit and CloseFridge preflight/formal/audit. No candidate retries or transferred budgets.",
   "activation": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/activation.json",
     "sha256": "0ea9108466087d80230d96c122a2b78eaf39b005e2944ae1b797ee5071f1fcf6"
@@ -447,5 +458,27 @@
   "root_product_review": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/product-root-review.json",
     "sha256": "bca346eca6d20e644580ee3b2fc2bc8479daaa3c6c7e5201814ba82c77e25d1c"
+  },
+  "cpu_test_artifact_cleanup": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/cpu-cleanup-result.json",
+    "sha256": "50e6261ffd5c58404d8702514d780b7a66d845c3efabef74873899a66b056814"
+  },
+  "progress_checkpoint": {
+    "at": "2026-10-29T12:16:52.033795+00:00",
+    "classification": "progress",
+    "formal_coordinator_session_id": 25861,
+    "task": "CloseCabinet",
+    "observed_job_status": "running",
+    "observed_attempted_candidates": 74,
+    "observed_accepted_episodes": 1,
+    "counts_are_live_snapshot_not_final": true,
+    "product_commit": "00cfe3777b7b2b979dec4f93919188035fb62b72",
+    "remaining": [
+      "Finish original bounded CloseCabinet run and independent v2 audit",
+      "Run CloseFridge original diagnostic/formal/audit",
+      "Record actual admission or blocked outcomes",
+      "Exact native cleanup and appropriate main/deployment closeout"
+    ],
+    "main_integration_deferred_reason": "Current native acceptance is unfinished; no new frontend gates published."
   }
 }
