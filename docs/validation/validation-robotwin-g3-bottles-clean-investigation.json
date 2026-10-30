@@ -1,0 +1,160 @@
+{
+  "schema_version": "robotwin-g316-clean-exception.validation.v1",
+  "goal_id": "G3.16",
+  "status": "BOUNDED_INVESTIGATION_COMPLETE_RECIPE_REMAINS_WITHHELD",
+  "recorded_at": "2026-10-30T10:08:44.244669+00:00",
+  "recipe_id": "robotwin.put_bottles_dustbin.clean.script.v1",
+  "base_commit": "ed52b5a1af47c9c57f6f6d011e8775af80ffb1fe",
+  "activation_commit": "271149018801794714af89290aaddee1ef0d98cb",
+  "result": {
+    "admitted": false,
+    "disposition": "WITHHELD_ORIGINAL_CLEAN_INDEXERROR_SOURCE_UNRESOLVED",
+    "original_IndexError_reproduced": false,
+    "original_failure_attribution_closed": false,
+    "success_quality_and_isolation_supported": true,
+    "preserved_successes": 2,
+    "acceptance_target": 10,
+    "additional_success_payload_audit_needed": false,
+    "RoboTwin_fully_delivered": false
+  },
+  "original_execution": {
+    "attempted": 3,
+    "accepted": 2,
+    "rejected": 1,
+    "failed_candidate": 0,
+    "failed_seed": 3844042475,
+    "original_preparation_count": "unknown",
+    "exception": "IndexError: list index out of range",
+    "traceback_available": false
+  },
+  "new_diagnostic": {
+    "candidate": 0,
+    "seed": 3844042475,
+    "preparation_attempts": 1,
+    "callback_invocations": 1,
+    "exception": "AssertionError: target_pose cannot be None for move action.",
+    "path": [
+      "envs/put_bottles_dustbin.py:115",
+      "envs/_base_task.py:1278",
+      "envs/utils/action.py:76"
+    ],
+    "observed_iteration": 2,
+    "observed_plan_success": true,
+    "grasp_pose": null,
+    "pre_grasp_pose": null,
+    "preparation_seconds": 2.5723077580332756,
+    "candidate_seconds_including_process_cleanup_upper_bound": 48.369275578064844,
+    "total_seconds_including_process_cleanup": 50.94158333609812,
+    "within_frozen_60_120_180_limits": true,
+    "process_terminal": true,
+    "process_group_gone": true,
+    "training_exports": 0,
+    "successful_training_candidates": 0,
+    "retries": 0,
+    "allowance_consumed": true
+  },
+  "interpretation": [
+    "The captured official Action assertion proves a missing target in this diagnostic only. It does not recover the original IndexError failing frame or prove an equivalent failure.",
+    "The observed left_action local is stale from the prior loop iteration: the current assignment RHS raised before assignment completed. It is not proof of an empty current action list.",
+    "Original PYTHONOPTIMIZE/sys.flags are unbound. The diagnostic removed PYTHONOPTIMIZE; neither historical assertion suppression nor GPU nondeterminism/version causality is established.",
+    "Existing two successful episodes have sufficient historical complete-task, joint, source, T+1 and dense-capture evidence. No additional array read is justified, but the separately frozen failure-attribution condition remains open.",
+    "The frozen plan is an immutable activation snapshot. Its pending fields are historical; this closeout reports the executed bounded investigation, not recipe delivery."
+  ],
+  "scope_counts_unchanged": {
+    "RoboTwin_script_combinations": 100,
+    "admitted": 98,
+    "held": 2,
+    "original_successes": 410,
+    "admitted_successes": 408,
+    "held_successes": 2,
+    "other_held_recipe": "robotwin.put_object_cabinet.randomized.script.v1",
+    "other_held_recipe_successes": 0
+  },
+  "operations": {
+    "new_native_diagnostic_candidates": 1,
+    "new_preparation_attempts": 1,
+    "existing_success_array_reads_hashes_stats": 0,
+    "success_regenerations": 0,
+    "training_exports": 0,
+    "official_source_or_dependency_changes": 0,
+    "provider_capture_protocol_product_gate_changes": 0,
+    "service_restarts": 0,
+    "pytest_build_API_UI": 0,
+    "budget_transfers": 0
+  },
+  "validation": "Independent preflight and exception-impact reviews; actual bounded process termination; small-file identity continuity and document checks. No product/gate/code change, so no repeated pytest/build/API/UI or old trajectory pass.",
+  "continuity": {
+    "gate_sha256": "1c121ce636d14aef5c51314dbd1ab379149fb1edb1ca8a0d932a5755473efc71",
+    "provider_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+    "official_source_commit": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+    "original2_successes_preserved": true,
+    "ManiSkill_started": false
+  },
+  "minimal_followup": {
+    "current_goal_disposition": "Conclude the bounded investigation with the explicit unresolved original-clean provenance blocker; keep recipe withheld and original2successes preserved. No new admission or automatic retry.",
+    "existing_evidence_only": "If a specifically identified preexisting original process/launch/trace artifact is available, inspect only that artifact for missing provenance. Do not infer unavailable data or perform a broad historical rescan.",
+    "future_execution_boundary": "G3.16 one preparation/one diagnostic candidate allowance is consumed. Any further investigation requires a separate explicitly bounded plan and independent review; it must state which unknown it can resolve and bind launch/assertion mode, exact identity, seed, full traceback and necessary targeted locals. A new observed trace must remain distinguished from missing historical traceback.",
+    "no_remedy_by_quantity": "Do not regenerate successful trajectories, read/export their payloads, change official tasks/constraints/success/joint checks, or count this failed diagnostic as training data.",
+    "conditional_admission_rule": "Only reconsider2/10 offline admission if new evidence closes the exactclean failure-attribution/impact requirement under the established standard and current identity remains matched. Present evidence does not meet that condition."
+  },
+  "next_order": "Cabinet minimal missing-value observation remains a separate proposed goal in robotwin-g3-cabinet-next-evidence-plan.json. No native allowance is transferred. Do not automatically repeat the clean bottles diagnostic or start ManiSkill.",
+  "evidence": {
+    "frozen_plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/frozen-plan.json",
+      "sha256": "4ccb90166df71290235f988cbc0685c6fe90e97e83c8616a3b28128fbda03c2f"
+    },
+    "original_evidence_bindings": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/original-evidence-bindings.json",
+      "sha256": "26b265c141399150007387befc787dece4e5fbb9157ba6c8f9298ca1d66df83d"
+    },
+    "static_preflight": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/static-preflight.json",
+      "sha256": "1e05a4ae322c06c608f210e1053ee07e8222664cda858b21dea1e06fad7469f2"
+    },
+    "existing_success_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/existing-success-review.json",
+      "sha256": "41371c3530e113ac818161ac6f653f2cad505f47659de684ba20b73a9b20a026"
+    },
+    "execution_plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/execution-plan.json",
+      "sha256": "adf3e534090e6501cd802a82821e796248fb07d4d50ba8f59235e984390f2ace"
+    },
+    "diagnostic_code_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/diagnostic-code-review.json",
+      "sha256": "a638b868f2a0ef8d75b81b9f949898d8dc30138ffd50284bfa37f56ba5432883"
+    },
+    "diagnostic_result": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/diagnostic-result.json",
+      "sha256": "d6094b0551d41e9ba26971de3801c1ab52ca2ece9058395cadc77a7e637d2368"
+    },
+    "process_completion": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/process-completion.json",
+      "sha256": "62f1293192433bb81a92daa6eefb5a5d28675f2584c01671a21ee16d5a4cbf48"
+    },
+    "diagnostic_postcheck_retention": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/diagnostic-postcheck-retention.json",
+      "sha256": "a38bcc24d1e21fc3a99b4e00fb81f3df7b3388ffe4dd04438456a8f59e4e1d9b"
+    },
+    "post_diagnostic_continuity": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/post-diagnostic-continuity.json",
+      "sha256": "85d75a66d393f2b34172847374226ae440deee0686c95b71186ab0be523ace85"
+    },
+    "exception_impact_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/exception-impact-review.json",
+      "sha256": "cdbc4893c5f4077e4050ff8bb22e731e2540222c6ed73367587d7420fcb540f0"
+    }
+  },
+  "final_integration_receipt": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/final-integration-record.json",
+  "independent_closeout_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/independent-closeout-review.json",
+    "sha256": "364404412642cd8d07fc9571d4d9adc3fbc3fd1afa3eac6b9dd76efc1e7e39a1"
+  },
+  "cleanup": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/cleanup-record.json",
+    "sha256": "3e038ab296467be3a0946ce121e462dd8e96770d8919e6110e979ce218a5f7a1"
+  },
+  "document_scope_check": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-bottles-clean-investigation-20261030/document-scope-check.json",
+    "sha256": "543b086e55e383cede47a4f0d52a3e220024fb1a0d6391286aa8b5645ff0d02c"
+  }
+}
