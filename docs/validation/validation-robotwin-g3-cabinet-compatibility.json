@@ -1,0 +1,141 @@
+{
+  "schema_version": "robotwin-g315-compatibility.validation.v1",
+  "goal_id": "G3.15",
+  "status": "COMPATIBILITY_AUDIT_COMPLETE_CABINET_REMAINS_HELD",
+  "recorded_at": "2026-10-30T09:27:34.115287+00:00",
+  "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+  "base_commit": "768e1f7f0ad34cf6f8654de5ba99f79f688ab94e",
+  "activation_commit": "76520da3dccd9c6a373f26fe60f83369acf84980",
+  "result": {
+    "official_curobo_pin_matches": true,
+    "official_python_torch_stack_matches": false,
+    "official_source_local_patch_found_in_scoped_files": false,
+    "directly_applicable_accepted_upstream_fix_identified": false,
+    "cabinet_fixed_or_admitted": false,
+    "RoboTwin_fully_delivered": false,
+    "disposition": "withheld_zero_success",
+    "current_script_scope_admitted": 98,
+    "current_script_scope_held": 2,
+    "conclusion": "cuRobo0.7.8 is the official requested version. Python3.11/PyTorch2.7.1 is a documented platform stack, not the official Python3.10/PyTorch2.4.1 baseline. No causal connection or accepted correction has been established for the two captured right-arm metric rejections."
+  },
+  "support_matrix": [
+    {
+      "component": "RoboTwin",
+      "official": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "actual": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "assessment": "Pinned and live main match; scoped18source files across two repositories equal fixed blobs."
+    },
+    {
+      "component": "cuRobo",
+      "official": "v0.7.8 from pinned _install.sh",
+      "actual": "d64c4b005459db10c5dd867d8b30a87d5bda9bdb / metadata0.7.8 / editable source",
+      "assessment": "Matches; package metadata lower bounds are not a cabinet runtime guarantee."
+    },
+    {
+      "component": "Python",
+      "official": "3.10 in RoboTwin live installation docs",
+      "actual": "CPython3.11 metadata;3.11.16 from previous execution evidence",
+      "assessment": "Different documented stack. cuRobo v0.7.6 docs call>=3.11 untested; not a proof of failure in0.7.8."
+    },
+    {
+      "component": "PyTorch",
+      "official": "2.4.1 exact in fixed requirements",
+      "actual": "2.7.1 metadata/lock;2.7.1+cu126 from previous execution/build",
+      "assessment": "Exact mismatch already acknowledged by platform README; causality untested."
+    },
+    {
+      "component": "CUDA",
+      "official": "12.1 recommended by RoboTwin",
+      "actual": "torch metadata depends on CUDA runtime12.6.77;toolkit12.8 historical build",
+      "assessment": "Not a fresh compiler/device probe; recommendation differs, compatibility not established."
+    },
+    {
+      "component": "Core pinned dependencies",
+      "official": "numpy1.26.4,sapien3.0.0b1,mplib0.2.1,scipy1.10.1,warp1.12.0,setuptools69.5.1",
+      "actual": "Same installed distribution metadata",
+      "assessment": "Match; no new imports or binary audit."
+    },
+    {
+      "component": "Full official dependency set",
+      "official": "requirements plus install additions",
+      "actual": "Declared native-only subset;15requested distributions lack matching dist-info",
+      "assessment": "Not a full official install. Missing distribution metadata is not proof of import failure or the metric cause; see full32row local matrix."
+    },
+    {
+      "component": "ALOHA/cuRobo configs",
+      "official": "aloha-agilex/templates/path substitution",
+      "actual": "Both generated YAMLs equal official template path substitution",
+      "assessment": "No extra YAML mutation; official -0.02left/-0.01right rotations preexist in source. No measured frame defect."
+    }
+  ],
+  "operations": {
+    "native_candidates": 0,
+    "preparation_attempts": 0,
+    "runtime_imports": 0,
+    "FK_computations": 0,
+    "payload_reads_hashes_stats": 0,
+    "installs_upgrades": 0,
+    "exports": 0,
+    "source_provider_capture_protocol_product_gate_changes": 0,
+    "service_restarts": 0,
+    "pytest_build_API_UI": 0
+  },
+  "continuity": {
+    "source_and_gate_unchanged": true,
+    "gate_sha256": "1c121ce636d14aef5c51314dbd1ab379149fb1edb1ca8a0d932a5755473efc71",
+    "generic_provider_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+    "bottles_clean": "Independent2retained successes still held; nextG3.16exact exception-source work. No cross-recipe evidence/budget transfer.",
+    "ManiSkill": "Still queued; no claim RoboTwin fully delivered."
+  },
+  "final_integration_receipt": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/final-integration-record.json",
+  "immutable_activation_plan": "The tracked plan is the activation-time snapshot; its pending status is historical, not the live goal status.",
+  "report": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/official-compatibility-report.json",
+    "sha256": "e334626d91332314fa97e9f0d6daf352171fe48f8720d730a9cbc600d9b0472e"
+  },
+  "evidence": {
+    "frozen_plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/frozen-plan.json",
+      "sha256": "a9033227e1aaf0b1c603681eb8be37a9ced026dace5ecbc1c93df95906ce0e83"
+    },
+    "local_contract_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/local-contract-review.json",
+      "sha256": "dd7ddc5e948fe27d781558842473d703319ba9ac73696d01e9cbaee475d96386"
+    },
+    "web_source_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/web-source-review.json",
+      "sha256": "da027da5742cc72734d146563ff186926d1799fbf49fabcf805eac09a9f4f4ed"
+    },
+    "previous_cause_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/cause-review.json",
+      "sha256": "b89b130cd03795064ee2905d7f5fb1fb23db5a259b236599206adb5a137b88c4"
+    }
+  },
+  "next_evidence_plan": "docs/validation/robotwin-g3-cabinet-next-evidence-plan.json",
+  "key_official_links": [
+    "https://robotwin-platform.github.io/doc/usage/robotwin-install.html",
+    "https://nvlabs.github.io/curobo/v0.7.6/advanced_examples/3_constrained_planning.html",
+    "https://nvlabs.github.io/curobo/v0.7.6/get_started/1_install_instructions.html",
+    "https://github.com/RoboTwin-Platform/RoboTwin/commit/ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+    "https://github.com/RoboTwin-Platform/RoboTwin/issues/486",
+    "https://github.com/RoboTwin-Platform/RoboTwin/pull/542",
+    "https://github.com/NVlabs/curobo/issues/532"
+  ],
+  "validation": "Document/JSON/hash/source-contract checks only. No repeated tests/API/UI because no product or execution identity changed.",
+  "independent_closeout_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/independent-review.json",
+    "sha256": "3c763a4fd5e68b88b5e84e9c42746c812984aac0bf14d2b4ee20f4b2c570c74e"
+  },
+  "cleanup": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/cleanup-record.json",
+    "sha256": "4365733925409088fe933f890b1d4f2400f90273272997abff241d020c222a34"
+  },
+  "document_check": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/document-check.json",
+    "sha256": "ebed59ef0696df5a4808be24a7d5e4064ed2b4a31237ecc53deb53a98307254d"
+  },
+  "premerge_scope_check": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/premerge-scope-check.json",
+    "sha256": "99a749295a94229777e9656e9eb54447307b9d890a7d4ba6f41a9b09e7df2625"
+  }
+}
