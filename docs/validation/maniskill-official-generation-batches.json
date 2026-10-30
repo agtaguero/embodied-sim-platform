@@ -223,7 +223,7 @@
     },
     {
       "id": "G6.1.3",
-      "status": "NATIVE_PASSED_INTEGRATION_PENDING",
+      "status": "DONE_WITH_ONE_QUANTITY_SHORTFALL",
       "scope": "Official PullCube Panda state35 EEposition/EEpose/jointdelta PPO; independent provider preserves22 prior identities.",
       "result_report": "validation-maniskill-g613-ppo.json",
       "accepted_bindings": [

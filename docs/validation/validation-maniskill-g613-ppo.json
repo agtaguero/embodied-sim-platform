@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g613-ppo-validation.v1",
-  "status": "ACCEPTED_WITH_ONE_QUANTITY_SHORTFALL_PENDING_API_UI",
+  "status": "ACCEPTED_WITH_ONE_QUANTITY_SHORTFALL",
   "base_commit": "86745a8",
   "plan": "maniskill-g613-ppo-plan.json",
   "official_binding": {
@@ -185,5 +185,15 @@
     "canonical_episodes_retained": 28,
     "summary": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/native-cleanup-summary.json"
   },
-  "pytest_cleanup": "completed; full fixture root and temporary .venv link removed; actual runtime retained"
+  "pytest_cleanup": "completed; full fixture root and temporary .venv link removed; actual runtime retained",
+  "integration": {
+    "feature_commit": "07dc65a64cc113edc05df499abe13247357347c4",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/api-review.json",
+    "api_review_sha256": "444106549b826651bea058e8c8c32d6d1d76a5d43fa30b362b15463d3801b00c",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/ui-review.json",
+    "ui_review_sha256": "ab176f17e1a61a83dbf1e9ec576f970545f7418ed9e81c2884ff657a564754a0",
+    "api_ui_status": "passed;8/10 partial and two10/10 full bindings; previous22 identities retained; nine official policy choices across three tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/final-integration-record.json"
+  }
 }
