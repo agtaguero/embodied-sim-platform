@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g624-replay-validation.v1",
-  "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+  "status": "ACCEPTED_WITH_QUANTITY_SHORTFALL",
   "base_commit": "04feae28494382fc3de2b2f2071c566674d3d6b3",
   "plan": "maniskill-g624-replay-plan.json",
   "plan_sha256": "7cbb0667258e249c1bb173909b5a2d894ca28edad119726d4d8d90d8eb81b77e",
@@ -228,7 +228,7 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/frontend-build.json",
       "sha256": "341ec158f84960de7a0176170bf5713ee3ea7b12c6221b4d152aaf3d55b4b8b9"
     },
-    "integration": "pending"
+    "integration": "Actual API/UI passed, new mode label selected, panda_stick and freeze-plan availability verified; no generation submitted."
   },
   "references": {
     "input-preflight.json": {
@@ -340,5 +340,20 @@
       "isolated_control_data_removed": true
     }
   },
-  "next": "G6.2.5: exact official PushT-v1/panda_stick/pd_ee_delta_pos SOURCE_REPLAY source preflight; verify expected arm-only3D source commands, full state and native EE-position controller. Preserve fixed goal/mask invariants and100-step horizon. Distinct from held EE-position PPO; RollBall EE-position replay remains excluded. G6.2 stays IN_PROGRESS."
+  "next": "G6.2.5: exact official PushT-v1/panda_stick/pd_ee_delta_pos SOURCE_REPLAY source preflight; verify expected arm-only3D source commands, full state and native EE-position controller. Preserve fixed goal/mask invariants and100-step horizon. Distinct from held EE-position PPO; RollBall EE-position replay remains excluded. G6.2 stays IN_PROGRESS.",
+  "integration": {
+    "feature_commit": "4f8d93697ac863a7ac1f7e4add23b81ec5908885",
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/api-review.json",
+    "api_review_sha256": "f4f291535c1b1186de3e99c7c9ba17fbfa5933845b072d8baf4b630795ad24ce",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/ui-review.json",
+    "ui_review_sha256": "5d8bdc76cd7c70cdbc4a2b42640eaaf83612cb80f4691ce94046d563c57afe4c",
+    "main_linear_ff": true,
+    "source_equal_to_tested": true,
+    "pushed": false,
+    "branch_cleanup": "Delete completed branch after this documentation-only fast-forward and clean-tree check."
+  },
+  "next_preflight": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/next-goal-preflight.json",
+    "sha256": "e34a4b4709b0209600836940d8eedfa389b2dee21a3ca7eddbf52b0931103d37"
+  }
 }
