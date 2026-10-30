@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.20",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-30T01:39:52.238814+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-30T01:47:47.455428+00:00",
   "scope": [
     "AdjustWaterTemperature",
     "TurnSinkSpout"
@@ -20,7 +20,7 @@
   },
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-sink-temperature-spout-plan.json",
-    "sha256": "0eec152df00d1461120cd1c002e5bd8f076ade8acb0fb481898f69bf35ca4f19"
+    "sha256": "22cc753d5b8ee91a88fe22508950e7d47fb9376e9339b878aa14429669e486ba"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-sink-temperature-spout-plan.json",
   "tracked_plan_written": true,
@@ -114,8 +114,16 @@
     }
   },
   "temporary_validation_links": {
-    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/temporary-validation-links.json",
-    "sha256": "760a73981bcb56618f4857db6dfc8ba2828b50e500a8b3962e31a2955c7bae52"
+    "status": "retired_after_verified_deployment",
+    "ledger": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/temporary-validation-links.json",
+      "sha256": "760a73981bcb56618f4857db6dfc8ba2828b50e500a8b3962e31a2955c7bae52"
+    },
+    "cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/build-links-cleanup-result.json",
+      "sha256": "c9f57414942d159f94b0d14cf5b1ba505f630e91b3fd2b1d8be6eb164793d9a5"
+    },
+    "targets_retained": true
   },
   "tasks": {
     "AdjustWaterTemperature": {
@@ -683,7 +691,7 @@
     "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/cleanup-summary.json",
       "sha256": "19bed56126e66fd341f9db730ecb9e6d5e1744a33e23e1580a071ff282fe8ab5"
@@ -695,15 +703,45 @@
     "hdf5_files_retained": 2,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/build-links-cleanup-result.json",
+      "sha256": "c9f57414942d159f94b0d14cf5b1ba505f630e91b3fd2b1d8be6eb164793d9a5"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 365742210
   },
   "deployment": {
-    "status": "not_started"
+    "status": "passed",
+    "commit": "21eee91f727b8f277c37a769fcfe0f21cc9571b5",
+    "catalog_total": 313,
+    "catalog_available": 169,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 225.40070478105918,
+    "latency_ms": {
+      "samples": 73,
+      "max": 135.0088908802718,
+      "min": 117.04024602659047
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "f4ca7ea0ee1c6db5edae9e856a7d90839bc3b8cb",
+    "new_worker_native_execution_claimed": false,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/deploy-postcheck.json",
+      "sha256": "32810aa9bea1cff50e99c9aabe3e2d12a6978e7ef4325d84890205c68e8c202c"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
   },
   "integration": {
-    "status": "not_started"
+    "status": "main_verified_after_deployment",
+    "main_commit": "21eee91f727b8f277c37a769fcfe0f21cc9571b5",
+    "tested_product_commit": "f4ca7ea0ee1c6db5edae9e856a7d90839bc3b8cb",
+    "product_tree_matches_tested_commit": true,
+    "goal_range_merge_commits": 0,
+    "final_documentation_integration_pending": true,
+    "branch_deletion_claimed": false
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "goal_tool_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/goal-tool-created.json",
     "sha256": "a282f9aced8aa0310a07b0b59d2cb70498b8a516e17a4d614ab6c0e7112f4c09"
@@ -923,6 +961,30 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/formal-coordinator-terminal.json",
       "sha256": "e69929c53e18fc1f69fcc4a811e70270ae3bbe500f2fc5d0f6fce7d9780d5762"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/deploy-postcheck.json",
+      "sha256": "32810aa9bea1cff50e99c9aabe3e2d12a6978e7ef4325d84890205c68e8c202c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/ui-postcheck.json",
+      "sha256": "8fbfa5592bb21fa074fc05b606ac2abc10729280ae28f1b3e887685f5b878ba3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/build-links-cleanup-result.json",
+      "sha256": "c9f57414942d159f94b0d14cf5b1ba505f630e91b3fd2b1d8be6eb164793d9a5"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/build-links-cleanup-plan.json",
+      "sha256": "c2e654454f7c9c3f088627f6efdcecbfe36a3a41463145c44eb35d30a251c6c0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/frontend-dist-manifest.json",
+      "sha256": "f4d2b33969000542750e0bc696d760f52b805d5a11c75d81954962ebcd99c7dd"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/temporary-validation-links.json",
+      "sha256": "760a73981bcb56618f4857db6dfc8ba2828b50e500a8b3962e31a2955c7bae52"
     }
   ],
   "formal_totals": {
@@ -961,6 +1023,26 @@
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/ui-postcheck.json",
+      "sha256": "8fbfa5592bb21fa074fc05b606ac2abc10729280ae28f1b3e887685f5b878ba3"
+    },
+    "screenshots": {
+      "AdjustWaterTemperature": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/ui-adjust-water-temperature.png",
+        "sha256": "db702d3c52d6ce43e3e61014e9b9ff753fd1029a112bc5ff86e86459a194e56c"
+      },
+      "TurnSinkSpout": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/ui-turn-sink-spout.png",
+        "sha256": "9db1d1811f6aa192d4d79c4813f1397d57026706d9f76323ef0e88c3ab864b25"
+      }
+    },
+    "all_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0
   }
 }

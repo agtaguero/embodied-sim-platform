@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.20",
   "created_at": "2026-10-30T00:24:03.907851+00:00",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
   "activated": true,
   "scope": [
     "AdjustWaterTemperature",
@@ -1095,11 +1095,23 @@
     "product_freeze": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/product-freeze.json",
       "sha256": "d9d7027ced4dec22e5ec64d6f76dcafabccfd679d6103b28956ac2c28239bd43"
+    },
+    "temporary_links": {
+      "status": "retired_after_verified_deployment",
+      "ledger": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/temporary-validation-links.json",
+        "sha256": "760a73981bcb56618f4857db6dfc8ba2828b50e500a8b3962e31a2955c7bae52"
+      },
+      "cleanup": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/build-links-cleanup-result.json",
+        "sha256": "c9f57414942d159f94b0d14cf5b1ba505f630e91b3fd2b1d8be6eb164793d9a5"
+      },
+      "targets_retained": true
     }
   },
   "base_commit": "ee3149cccb7a11507397dcaf4657316552200c71",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030",
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "evidence": {
     "registry": {
       "repository": "robocasa",
@@ -1426,13 +1438,13 @@
     "preflight_candidates": 2,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
+    "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": false
+    "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
   ],
   "coordinator_history": [
     {
@@ -1447,5 +1459,5 @@
       "resume_note": "Resume observation of the existing coordinator; never restart an existing preflight/formal phase or reset its budget."
     }
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending."
+  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending."
 }
