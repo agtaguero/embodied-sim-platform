@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.19 PreheatOven 10/10（passed）；部署、页面、清理及既有分支收口已核实，最终文档提交的实际完成另存本批次 final-integration-record.json。
+G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.20 AdjustWaterTemperature、TurnSinkSpout goal 已真实创建，进入官方输入审计阶段。
 
 ## 官方支持边界
 
@@ -69,7 +69,8 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.16 | DONE | CoffeeServeMug/CoffeeSetupMug/StartCoffeeMachine均10/10；主线、部署、页面和清理完成 | G2.17 |
 | G2.17 | DONE | CloseCabinet 5/10部分准入、CloseFridge 10/10；正式审计、主线、部署、页面与清理完成 | G2.18 |
 | G2.18 | DONE | OpenCabinet 2/10、OpenFridge 6/10 部分准入；3639后端/92前端及构建通过，主线、部署、页面与清理完成 | G2.19 |
-| G2.19 | DONE | PreheatOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | 下一独立审核批次 |
+| G2.19 | DONE | PreheatOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.20 |
+| G2.20 | ACTIVE | 官方 AdjustWaterTemperature、TurnSinkSpout；新基线已捕获，真实源数据待审计 | 下一独立审核批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -664,5 +665,14 @@ G2.18 DONE。OpenCabinet 2/10，121候选，v2=accepted_partial，原formal=fail
 从完成 G2.18 的 main `332fac4` 创建 `codex/robocasa-mimicgen-g2-oven-preheat`。按原队列接入单项 PreheatOven；重新核对 12 份官方小源码与 4 个冻结仓库，实际捕获 56 个 provider、3 个 capture、231 个闭包文件和 167 条旧准入。该激活时快照中的真实源、机器人/夹爪、refs/对象与资产当时待核；现已完成审计，见下方结果。保留 knob/contact 两阶段、跨阶段同源、官方缓存温度成功与完整旋钮接触集；旧身份不变。目标10、200候选/2400秒/4GiB/1000步，完全审计的正成功可部分准入，0阻止，不转旧额度。
 
 <!-- g219-final-progress:start -->
-G2.19 验收与既有分支收口已核实：PreheatOven 10/10, 44 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 10 条 canonical 和 1 份 HDF5；精确清理共 310205843 字节文件内容。已合入 main 4f6a7e20156f54b336bc24f00fad5430af490c56，原任务分支已安全删除，W 已 detached。本记录生成时，其最终文档提交尚未创建，由 root 随后提交、ff-only 合入并更新 goal；后续目标未激活。详见 [G2.19 验收记录](validation/validation-robocasa-mimicgen-g2-oven-preheat.json)。
+G2.19 验收与既有分支收口已核实：PreheatOven 10/10, 44 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 10 条 canonical 和 1 份 HDF5；精确清理共 310205843 字节文件内容。已合入 main 4f6a7e20156f54b336bc24f00fad5430af490c56，原任务分支已安全删除，W 已 detached。上述为收口记录生成时快照；最终文档现已提交并ff-only合入main `ee3149c`，G2.19 goal已真实完成（goal累计执行约43分钟）。随后已单独创建G2.20。详见 [G2.19 验收记录](validation/validation-robocasa-mimicgen-g2-oven-preheat.json)。
 <!-- g219-final-progress:end -->
+
+
+### G2.20 — 官方 AdjustWaterTemperature / TurnSinkSpout（输入待审计）
+
+从实际完成 G2.19 的 main `ee3149c` 创建 `codex/robocasa-mimicgen-g2-sink-temperature-spout`。按原队列依次接入 AdjustWaterTemperature、TurnSinkSpout；重新核对 16 份官方小源码与 4 个冻结仓库，实际捕获 57 个 provider、3 个 capture、234 个闭包文件和 168 条旧准入。真实源、机器人/夹爪、refs/对象与资产仍待核。保留两阶段、各stage独立选源，AdjustWaterTemperature原water_on与温度阈值、TurnSinkSpout原方向判据及完整spout-body接触集；旧身份不变。每任务目标10、200候选/2400秒/4GiB/1000步，完全审计的正成功可部分准入，0阻止，不转旧额度或跨任务额度。
+
+<!-- g220-final-progress:start -->
+G2.20 goal已真实创建并保存工具证据；新基线57个provider、3个capture、234个闭包文件、168条旧准入。尚未下载、准备、运行原生或测试。详见[计划](validation/robocasa-mimicgen-g2-sink-temperature-spout-plan.json)与[进度](validation/validation-robocasa-mimicgen-g2-sink-temperature-spout.json)。
+<!-- g220-final-progress:end -->
