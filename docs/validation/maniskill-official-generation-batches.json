@@ -181,7 +181,7 @@
       "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen.",
       "result_report": "validation-maniskill-g61-ppo.json",
       "accepted_binding": "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
-      "next_subgoal": "G6.1.8 PushT official published policies",
+      "next_subgoal": "G6.1.9 TwoRobotPickCube official published policy",
       "accepted_bindings": [
         "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
         "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
@@ -201,7 +201,9 @@
         "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pose.v1",
         "maniskill.StackCube-v1.panda_wristcam.ppo.pd_joint_delta_pos.v1",
         "maniskill.LiftPegUpright-v1.panda.ppo.pd_ee_delta_pose.v1",
-        "maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1"
+        "maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1",
+        "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pose.v1",
+        "maniskill.PushT-v1.panda_stick.ppo.pd_joint_delta_pos.v1"
       ]
     },
     {
@@ -321,6 +323,23 @@
       "held_bindings": [],
       "quantity_shortfalls": {},
       "next_subgoal": "G6.1.8 PushT official published policies"
+    },
+    {
+      "id": "G6.1.8",
+      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "scope": "Official PushT PandaStick state31 EEposition/EEpose/jointdelta PPO; independent7joint arm-only validation preserves35 prior identities, native100 and unmodified pixel intersection/goal-area>=.90 success.",
+      "result_report": "validation-maniskill-g618-ppo.json",
+      "accepted_bindings": [
+        "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pose.v1",
+        "maniskill.PushT-v1.panda_stick.ppo.pd_joint_delta_pos.v1"
+      ],
+      "accepted_episodes": 20,
+      "attempted_candidates": 45,
+      "held_bindings": [
+        "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v1"
+      ],
+      "quantity_shortfalls": {},
+      "next_subgoal": "G6.1.9 TwoRobotPickCube official published policy"
     },
     {
       "id": "G6.2",

@@ -212,6 +212,9 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         "maniskill_replay": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib", "h5py"), None),
         "maniskill_ppo_ee": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py",
             "pytorch-kinematics", "lxml", "pytorch-seed", "arm-pytorch-utilities", "pyyaml", "matplotlib", "absl-py"), None),
+        "maniskill_ppo_pusht": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d"), None),
+        "maniskill_ppo_pusht_ee": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d",
+            "pytorch-kinematics", "lxml", "pytorch-seed", "arm-pytorch-utilities", "pyyaml", "matplotlib", "absl-py"), None),
         "robotwin": ("robotwin", ("numpy", "sapien", "torch", "mplib", "nvidia-curobo"), "robotwin"),
         "mujoco": ("generation-mujoco", ("numpy", "mujoco"), None),
         "isaacsim": ("generation-isaacsim", ("numpy", "isaacsim", "mujoco"), None),
@@ -374,6 +377,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 LiftPegUpright PPO 模型或资产不可用：" + str(exc)
+        if recipe["provider"] == "maniskill_official_ppo_pusht":
+            try:
+                from .native_ppo_pusht.assets import asset_identity
+                execution["ppo_pusht_native_assets"] = asset_identity(
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "官方 PushT PPO 模型或 PandaStick 资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_ycb_geometry":
             try:
                 from .native_ycb.assets import asset_identity
@@ -528,6 +538,14 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "robot_id": "panda", "control_mode": mode, "sampling_preset": "native_initial_state",
              "description": "固定官方 LiftPegUpright PPO；32 维原生 state、GPU 单环境、50 步时域、原始策略动作与真实终止轨迹。"},
             "maniskill_replay" if mode == "pd_joint_delta_pos" else "maniskill_ppo_ee")
+    from .native_ppo_pusht.assets import MODES as PPO_PUSHT_MODES
+    for mode, binding in PPO_PUSHT_MODES.items():
+        add({"id": binding["recipe_id"], "name": f"PushT-v1 · 官方 PPO · {mode}",
+             "benchmark_id": "maniskill", "task_id": "PushT-v1", "backend_id": "sapien",
+             "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo_pusht", "release": "1.0.0",
+             "robot_id": "panda_stick", "control_mode": mode, "sampling_preset": "native_initial_state",
+             "description": "固定官方 PushT PPO；31 维原生 state、七关节 PandaStick、GPU 单环境、100 步时域、原始策略动作与真实终止轨迹。"},
+            "maniskill_ppo_pusht" if mode == "pd_joint_delta_pos" else "maniskill_ppo_pusht_ee")
     add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
          "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",
          "method": "SCRIPT_PLANNER", "provider": "maniskill_ycb_geometry", "release": "1.0.0",
