@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-scope-closeout-audit.v1",
   "goal": "G2.23",
   "status": "passed_static_reconciliation",
-  "at": "2026-10-30T03:39:02.340014+00:00",
+  "at": "2026-10-30T03:49:31.240297+00:00",
   "base_commit": "68d76a739387f8fb14a8b5f7752a225b70c2fbc8",
   "official_sources": {
     "robocasa": {
@@ -57,8 +57,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/formal-platform/generation/source-family-aliases.json",
-        "sha256": "e404fe8c84a5919037eba1576b0e4eb7f9f0428948e6084a363e0dbdbd280850"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/admission-report-v2.json",
+        "sha256": "ed64a5743315f837eb7912231bc4f1db214290f7cf0df55e8e5d8b82966b47c3"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -77,8 +77,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/formal-platform/generation/source-family-aliases.json",
-        "sha256": "f036a5f7ffa5e527a435f3fb5b820c318eda1e4b8a84233da205e87c832bc0aa"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/admission-report-v2.json",
+        "sha256": "f716b82954cb50aa394895b8989691488ca84c95f27927a8ee23fe8699eeb795"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -112,8 +112,8 @@
         "target": 10
       },
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/generation/source-family-aliases.json",
-        "sha256": "062795f8654bd5e637cbef0754ea425d28a9d48e9b8277a60f86ec3c918c4457"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/admission-report-v2.json",
+        "sha256": "23cb19a157eea657b36ad813f03f66bacae4789b1baf7e09694747ec5efbb699"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -136,8 +136,8 @@
         "target": 10
       },
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/formal-platform/generation/source-family-aliases.json",
-        "sha256": "85d7b3e3d0976ab50202aad2115757d36f7fcbda214a0af44b835ae516dea65b"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/admission-report-v2.json",
+        "sha256": "474a6b6bccf4224f7ffcc3f3fd84d7d68a3802b716e15572492a9a5fd62f47a3"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -156,8 +156,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/CloseDishwasher/formal-platform/generation/source-family-aliases.json",
-        "sha256": "7e70febca461a65b1bce7356a15d7534ccab547c3dbc5eb8548d66246de465ea"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/CloseDishwasher/admission-report-v2.json",
+        "sha256": "574675bde74257a9f01f9297db4430a262064b1d1eea1732a9cbd7072c311a0b"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -196,8 +196,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-platform/generation/source-family-aliases.json",
-        "sha256": "dd55ac90e8ed21097c1e32b3d2457deec03622cbab13a4de378a9481d134aed8"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/admission-report-v2.json",
+        "sha256": "2a03a45332e47a08fcda3e5600f169e2fbdc1a3a9765ea311cf60fdacb445102"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -216,8 +216,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/formal-platform/generation/source-family-aliases.json",
-        "sha256": "59b8c12704f019d8ebc264fe3b6abb9a168609a2943363944c121e0197a0279e"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/admission-report-v2.json",
+        "sha256": "c10d3aa730165f13ba6fb71d77b7b596a58ace4e864d4e403eb960e4c154a678"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -256,8 +256,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/CloseMicrowave/formal-platform/generation/source-family-aliases.json",
-        "sha256": "216db1a7427421cd3107ba3b1b5f4fb74cdfb820a0ccb054e2fc3925656aaee3"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/CloseMicrowave/admission-report-v2.json",
+        "sha256": "7b4ef19c44605a1d7e971fa40d123ba80c233ea8772780c852579714bb93fad8"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -296,8 +296,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/formal-platform/generation/source-family-aliases.json",
-        "sha256": "8381bac96ad99dc553957be62c825fcfeda69d9824dffd4f8f13d3706280e854"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/admission-report-v2.json",
+        "sha256": "76fbae6f01d715f45b8769ebed7df05c9932d88ceb09456e5ebb402b8e667f94"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -316,8 +316,8 @@
       "formal_target_episodes": null,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/CloseToasterOvenDoor/formal-platform/generation/source-family-aliases.json",
-        "sha256": "cb6d4c914898ec0ae7b10a91ab98e09d66d33c2ffc03fbe671427c3cff61e351"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/CloseToasterOvenDoor/acceptance-report-v2.json",
+        "sha256": "ba56f0c574c9ddbe0c7d38ead06d422ee22c553deebf4c4a468b5c166f77fb66"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -336,8 +336,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/CoffeeServeMug/formal-platform/generation/source-family-aliases.json",
-        "sha256": "c3d94e2b1a2a7685372cb765a57f906039ea89a5631e9ee2c60cf2d6ecf4b82d"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/CoffeeServeMug/admission-report-v2.json",
+        "sha256": "aa206245e51facfc309a6f10ad2059cfed55218a0748cdc3698f95d04f71bf8c"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -356,8 +356,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/CoffeeSetupMug/formal-platform/generation/source-family-aliases.json",
-        "sha256": "1680dc3d759c5b6f2d25cea764a99d04fb93e2d8f9b339743625e5641dd71e21"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/CoffeeSetupMug/admission-report-v2.json",
+        "sha256": "c18e321bb1483e1ea79d3642651ca542fc97aa768f646ef6e7dbc2f29ac0875e"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -409,8 +409,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/generation/source-family-aliases.json",
-        "sha256": "cc0a70f7a9bcc3634752e013ce8b543632c6971a0ba3b8fd0812dc4b1f2c0459"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/admission-report-v2.json",
+        "sha256": "e2766e8ae86d4147dc5074561834bcdc1f8392fd67a1b48b783732e046542bfd"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -433,8 +433,8 @@
         "target": 10
       },
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenCabinet/formal-platform/generation/source-family-aliases.json",
-        "sha256": "892ebbdb945c3b03b16fcbf11e530b89db01d30b75e0b358719c80277300a9f3"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenCabinet/admission-report-v2.json",
+        "sha256": "2b0221dd81cc209ba58921f7a95ca8fc1516239f00299dfe7b5628861ac3f6ad"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -457,8 +457,8 @@
         "target": 10
       },
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/formal-platform/generation/source-family-aliases.json",
-        "sha256": "73e141a741caf4bbf127e58743eee1401f7eb579aaf3acf8eff270a236d4e29d"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/admission-report-v2.json",
+        "sha256": "3aa8a838e592a9b55b26885430e4c561ecd75d6ba759711af1ae472dd5ee6800"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -497,8 +497,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-platform/generation/source-family-aliases.json",
-        "sha256": "c62cc2c95bdbd7e287b2560223476ffa4280eb8cfdca9bd700bae0660d072b9d"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/admission-report-v2.json",
+        "sha256": "62dd35406e3c88b7200e15fcd8b0ca603e213dbf9adef11cc9083fede6268540"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -521,8 +521,8 @@
         "target": 10
       },
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/formal-platform/generation/source-family-aliases.json",
-        "sha256": "b6c6aeb1f458c325e8b29a1141b48b4a66d47e47316173177a2f5ce3e7cf8b22"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/admission-report-v2.json",
+        "sha256": "31eed0c1a5d246cc494b6160f772a0a70b7d94df3978575dc8b3245f1ecc443b"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -561,8 +561,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/OpenMicrowave/formal-platform/generation/source-family-aliases.json",
-        "sha256": "414fc1a6f9a36dadee30e6e151185bb84233e6296930edde15832e7b59d58da5"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/OpenMicrowave/admission-report-v2.json",
+        "sha256": "dc0b1a73acf03f83a08cc3ee22c3f8d60b517df170de201bef8f36d5ba3d079b"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -601,8 +601,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/formal-platform/generation/source-family-aliases.json",
-        "sha256": "a84d9e6bd56ad5b22592587eb47c1432fb331a513282401849f8df3f11ccb824"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/admission-report-v2.json",
+        "sha256": "7bf1155b0b53e21c86eb15109bac565a674818236aa2825765762d406d618685"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -621,8 +621,8 @@
       "formal_target_episodes": null,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/formal-platform/generation/source-family-aliases.json",
-        "sha256": "76d8d1b8e15813efea18d6e9ac55d94bc05fe71429991cc682548f2248b79bb5"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/acceptance-report-v2.json",
+        "sha256": "191145d5d4192bed8f35b9d192604c37508de2f75ef23dc54abd74fcf41be830"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -859,8 +859,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/generation/source-family-aliases.json",
-        "sha256": "0667788422a53689cdea3f7cda6b3edac72e3e20499b186559e8d2e793321e2b"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/admission-report-v2.json",
+        "sha256": "f881c7eca735272915946806691bd512dc25c738c72a740ed300f13426049acf"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -939,8 +939,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/StartCoffeeMachine/formal-platform/generation/source-family-aliases.json",
-        "sha256": "a0f9809d7eb6ca259d5a8f0133f62280e83531fdf843bcbb387608c7ea9c4f77"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/StartCoffeeMachine/admission-report-v2.json",
+        "sha256": "e253722c0e276e51cb940d323c2023d91d22ef449274c0be2008374fd2128a6f"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -959,8 +959,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOffMicrowave/formal-platform/generation/source-family-aliases.json",
-        "sha256": "2c98cacc88a00419196cef3961f119084c5d91b3b730a22373036791b4cbe910"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOffMicrowave/admission-report-v2.json",
+        "sha256": "457e4be7ccb7232b253c5c1ef408577152210a11ff7bb71802954d688cb43636"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -979,8 +979,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-platform/generation/source-family-aliases.json",
-        "sha256": "d03f28d5c11488a350b3eddf049ce43c10168dfe986ec83eee9b366d66dd8119"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/admission-report-v2.json",
+        "sha256": "b8c49806f045d571cfc3d3369943a454232c227902ba309277d98776734059e2"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -999,8 +999,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOffStove/formal-platform/generation/source-family-aliases.json",
-        "sha256": "687614843c92488ee0c6064e1c838cc9bc899f5024a228574ddb4dc0f4ceb8fa"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOffStove/admission-report-v2.json",
+        "sha256": "3e1ae6c45db6d0be167bfcc2913195538cf7bbdbf8a4a6cd266469d6c24147a1"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1019,8 +1019,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/TurnOnBlender/formal-platform/generation/source-family-aliases.json",
-        "sha256": "26f6d6c955960e0c71ccdce95ad30bdc46350f5aac8e18f99a3141cb426332fb"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/TurnOnBlender/admission-report-v2.json",
+        "sha256": "13f0634d9c2c8570b7519805f35c771f0f0c42a9f318ec138d70470cc4360050"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1039,8 +1039,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/TurnOnElectricKettle/formal-platform/generation/source-family-aliases.json",
-        "sha256": "0cbac3f47c143352fd9c2fcf187754820c5f78efbf70a086741da53c12d4afbf"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/TurnOnElectricKettle/admission-report-v2.json",
+        "sha256": "ac5e382faecd8217c3c9cfafa8f802d62705b2023473b06f261c2d4bebb028fb"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1059,8 +1059,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOnMicrowave/formal-platform/generation/source-family-aliases.json",
-        "sha256": "a9ec71f71a311bf4c9b310aa0b94d94bcda91df0651a338ec5383a07b9298953"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOnMicrowave/admission-report-v2.json",
+        "sha256": "3c55f2e644a6770900e559a1a862737a047d8cbc8e3b67d09fff915bb4fd2a2f"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1079,8 +1079,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-platform/generation/source-family-aliases.json",
-        "sha256": "cd5d8d9b880bf11d1d1992df347f2249630c2c7e8a4057b44c1b046d7a65819e"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/admission-report-v2.json",
+        "sha256": "ce5637a55b7cbd6aa015ddf3f17b75335aa03cc55d69f1eb9c7347389c3d276f"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1099,8 +1099,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOnStove/formal-platform/generation/source-family-aliases.json",
-        "sha256": "d67d9b6364c17cc0c6078942339c90460f719d9875bb446c4531a7bf618403bb"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOnStove/admission-report-v2.json",
+        "sha256": "619bd2921ed2da319dfb413c4791d26359bdd94f0c98de3a24c1aced55ac9c7d"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1119,8 +1119,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/generation/source-family-aliases.json",
-        "sha256": "9ee316c6f830b425de6dc9cabecb6259ca84556601b8bc740ba938e94eebd77d"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/admission-report-v2.json",
+        "sha256": "f2bdf30c2882384e5b08627a2119cfe725c40a18511e563e49b833c9a99becee"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1139,8 +1139,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/formal-platform/generation/source-family-aliases.json",
-        "sha256": "8765cfe6618b7bf3e4fd4371216f5a66ee7329ed9862fbd6313258d30bb5f8da"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/admission-report-v2.json",
+        "sha256": "9eee7c214627523f856b2ca9df6b0d5c1f3ef28ca0bb6f495d32b8428130c23d"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1159,8 +1159,8 @@
       "formal_target_episodes": 10,
       "quantity_shortfall": null,
       "report": {
-        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/formal-platform/generation/source-family-aliases.json",
-        "sha256": "32d7f74a970ce5aa566aab3a37a0f5906087c6b649956d6354a2ca5b596e5d80"
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/admission-report-v2.json",
+        "sha256": "30c16a4706880888f600d100dd67a1421942def868bf3d41caa05ab800f496b6"
       },
       "full_audit_reused": true,
       "large_payload_read": false
@@ -1212,7 +1212,7 @@
   "historical_metadata_checked": 198,
   "helper": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/audit-scope.py",
-    "sha256": "909fb66e4f5f0148469dd3595e3d681a4f366db03d20a1bfdddc091be2ba0a6b"
+    "sha256": "eae598641c156d8f6893f3c108139212f5c1749062809b8e2ef4081f190b764a"
   },
   "previous_goal_turn_classification": "progress: created and committed G2.23 plan and activated actual tool goal",
   "integration": {
@@ -1232,14 +1232,15 @@
     "retained": "Small static audit/helper and goal receipts only; official source, archives, runtime, caches and formal datasets untouched."
   },
   "local_audit": {
-    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/static-audit-v2.json",
-    "sha256": "d7fcf8e8e29215d2f68804de230ab2f04a6cb176aabaf7754276dbc987f43ecf"
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/static-audit-v3.json",
+    "sha256": "9dd20581d0fa316c3c60465e25886a8c96feb207c9cb869b22b75773aa21c917"
   },
   "independent_review": {
     "status": "passed_after_metadata_guard_correction",
     "finding": "Check original_report and historical_records_before for all derived reports, not only partial tasks",
     "resolved": "v2 verifies all 33 original reports and 198 historical JSON references; hashes match",
-    "arrays_reread": false
+    "arrays_reread": false,
+    "subsequent_reference_finding": "v2 report reference shadowing corrected in v3; see reference_correction. Original result unaffected."
   },
   "next_goal": {
     "id": "G3.0",
@@ -1255,5 +1256,9 @@
   "completion_audit": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/completion-audit.json",
     "sha256": "2b2ada6cefd25ce77756e0b266774616e730948071eba165f229c1a5ba75d7a0"
+  },
+  "reference_correction": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/reference-correction.json",
+    "sha256": "69e684badeaa4c1ada0abd732292cb4275b933f672b8627ee73c2f9345461b1b"
   }
 }
