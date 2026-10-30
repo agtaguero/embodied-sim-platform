@@ -2,7 +2,7 @@
   "schema_version": "robotwin-g314-scope-closeout-plan.v1",
   "created_at": "2026-10-30T08:50:38.185186+00:00",
   "goal_id": "G3.14",
-  "status": "ACTIVE_PENDING_RECONCILIATION",
+  "status": "COMPLETED_SCOPE_RECONCILIATION_WITH_2_HELD",
   "reviewed_parent_plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robotwin-g3-followup-plan.json",
     "sha256": "88e046dfb67dd0a13c3272f999ae09700a83269b4d86bcc9d691e2ed178256c6",
@@ -306,7 +306,7 @@
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/g314-draft.json",
     "sha256": "c74d519b349784a90793e723c6baf8fbad55580a3c52bc6f6d5c2e57f5a36aba"
   },
-  "reconciliation_executed": false,
+  "reconciliation_executed": true,
   "previous_final_report": {
     "path": "/home/byd/Projects/sim-platform/docs/validation/validation-robotwin-g3-cabinet-investigation.json",
     "sha256": "c1f9bae166ce79fddda964d8c1140d77d144e187b4e9dc082875ad37791ebd74"
@@ -326,5 +326,15 @@
     "payload_reads_hashes_stats": 0,
     "reconciliation_rows_created": 0,
     "api_ui_or_tests": 0
-  }
+  },
+  "scope_matrix": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/scope-matrix.json",
+    "sha256": "d10364573287fd14350da63c716a06be6256e4a8e34476ddbe59b4c1d149c3e8"
+  },
+  "result_document": "docs/validation/validation-robotwin-g3-scope-closeout.json",
+  "independent_closeout_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/independent-review.json",
+    "sha256": "395d18655917a5978f115386c68bd0b58b4cd02e45683c5132f515eb5f1b1475"
+  },
+  "closeout_receipt": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/final-integration-record.json"
 }
