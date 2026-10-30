@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.8",
-  "status": "VERIFIED_PENDING_DEPLOYMENT",
+  "status": "COMPLETED",
   "activated_at": "2026-10-30T06:25:35+00:00",
   "base_commit": "339a920c11f143eef58f3cda991404be73364fdc",
   "branch": "codex/robotwin-g3-offline-batch8",
@@ -146,5 +146,14 @@
     "persistent_repl_handle": "g37Tab",
     "use": "Reuse existing tab; bind only when handle absent/stale. Refresh only immediately after ready API saved; public API exposes validation_* fields, not internal validation_evidence."
   },
-  "current_note": "20 current payload hashes passed once; complete history reused without array reread. Ten partial admissions verified; awaiting independent review and deployed API/UI."
+  "current_note": "All10 partial admissions verified through deployed API/UI; no new native/array read. After initial180s closeout expired, user explicitly authorized until completion. Completed branch deleted; final main receipt in evidence directory.",
+  "closeout_report": "docs/validation/validation-robotwin-g3-offline-batch8.json",
+  "closeout_extension": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch8-20261030/closeout-extension.json",
+    "sha256": "24fbfd86af309e53fd35e1a34cca2d0d407494872bcb7680eac9ed11df8f6b54"
+  },
+  "completion_authorization": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch8-20261030/closeout-until-complete-authorization.json",
+    "sha256": "47b4255ec64bf30450906eb9ca6e41d828c309b5810b7f84734def376d0a3315"
+  }
 }
