@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.20 AdjustWaterTemperature、TurnSinkSpout goal 已真实创建，进入官方输入审计阶段。
+G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.20 AdjustWaterTemperature、TurnSinkSpout goal 已真实创建，已完成官方输入审计，进入原生准备阶段。
 
 ## 官方支持边界
 
@@ -70,7 +70,7 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.17 | DONE | CloseCabinet 5/10部分准入、CloseFridge 10/10；正式审计、主线、部署、页面与清理完成 | G2.18 |
 | G2.18 | DONE | OpenCabinet 2/10、OpenFridge 6/10 部分准入；3639后端/92前端及构建通过，主线、部署、页面与清理完成 | G2.19 |
 | G2.19 | DONE | PreheatOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.20 |
-| G2.20 | ACTIVE | 官方 AdjustWaterTemperature、TurnSinkSpout；新基线已捕获，真实源数据待审计 | 下一独立审核批次 |
+| G2.20 | ACTIVE | 官方 AdjustWaterTemperature、TurnSinkSpout；215条完整源已审计，首10转换完成，官方准备进行中 | 下一独立审核批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -669,10 +669,12 @@ G2.19 验收与既有分支收口已核实：PreheatOven 10/10, 44 candidates, v
 <!-- g219-final-progress:end -->
 
 
-### G2.20 — 官方 AdjustWaterTemperature / TurnSinkSpout（输入待审计）
+### G2.20 — 官方 AdjustWaterTemperature / TurnSinkSpout（原生准备中）
 
 从实际完成 G2.19 的 main `ee3149c` 创建 `codex/robocasa-mimicgen-g2-sink-temperature-spout`。按原队列依次接入 AdjustWaterTemperature、TurnSinkSpout；重新核对 16 份官方小源码与 4 个冻结仓库，实际捕获 57 个 provider、3 个 capture、234 个闭包文件和 168 条旧准入。真实源、机器人/夹爪、refs/对象与资产仍待核。保留两阶段、各stage独立选源，AdjustWaterTemperature原water_on与温度阈值、TurnSinkSpout原方向判据及完整spout-body接触集；旧身份不变。每任务目标10、200候选/2400秒/4GiB/1000步，完全审计的正成功可部分准入，0阻止，不转旧额度或跨任务额度。
 
 <!-- g220-final-progress:start -->
 G2.20 goal已真实创建并保存工具证据；新基线57个provider、3个capture、234个闭包文件、168条旧准入。尚未下载、准备、运行原生或测试。详见[计划](validation/robocasa-mimicgen-g2-sink-temperature-spout-plan.json)与[进度](validation/validation-robocasa-mimicgen-g2-sink-temperature-spout.json)。
 <!-- g220-final-progress:end -->
+
+G2.20输入进展（2026-10-30）：AdjustWaterTemperature 106条/20953帧，TurnSinkSpout 109条/11130帧，完整归档、源数组/XML/资产及首10无损读回通过。水温复用generic转换器；水嘴使用精确任务隔离转换器，保留官方空fixture_refs与task_refs。首次归档审计因根README额外文件停止，已复用原下载补审，没有重下载。两任务正式候选尚未开始，默认夹爪与parser有效源等待本轮官方准备观察；安装下载缓存及全部有效输入保留。

@@ -19,7 +19,7 @@ MODALITY = {'action': {key: {'original_key': 'action', 'start': start, 'end': en
                       ('gripper_close', 11, 12)]}}
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'PreheatOven'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'PreheatOven', 'AdjustWaterTemperature'])
 def task_source(tmp_path, monkeypatch, request):
     return make_task_source(tmp_path, monkeypatch, request.param)
 
@@ -131,6 +131,31 @@ def test_runtime_and_other_task_configuration_do_not_change_source_identity(task
     atomic_json(f['configs']/(f['task']+'.json'), f['config'])
     atomic_json(f['configs']/'UnrelatedTask.json', {'unrelated': True})
     assert source.source_identity(f['task'], f['root'], fresh=True) == before
+
+
+def test_temperature_input_preserves_original_initial_state_and_sink_reference(tmp_path, monkeypatch):
+    f = make_task_source(tmp_path, monkeypatch, 'AdjustWaterTemperature')
+    originals = {}
+    for index, episode in enumerate(f['episodes']):
+        key = episode['key']
+        path = f['data']/'extras'/key/'ep_meta.json'
+        metadata = dict(object_cfgs=[], fixture_refs={'sink': f'sink_{index}_group'},
+                        initial_temp_state='cold' if index % 2 == 0 else 'hot')
+        atomic_json(path, metadata)
+        originals[key] = path.read_bytes()
+        episode.update(fixture_refs=metadata['fixture_refs'], metadata_sha256=file_hash(path))
+    f['reseal']()
+    assert source.build_index(f['data'], f['root'], f['binding']) == f['reseal']()
+    result = source.prepare_input(f['root'], task_id=f['task'])
+    with h5py.File(result['hdf5_path']) as dataset:
+        for index in range(10):
+            raw = dataset[f'data/demo_{index}'].attrs['ep_meta'].encode()
+            assert raw == originals[f'episode_{index:06d}']
+            metadata = json.loads(raw)
+            assert metadata['initial_temp_state'] == ('cold' if index % 2 == 0 else 'hot')
+            assert metadata['fixture_refs'] == {'sink': f'sink_{index}_group'}
+            assert metadata['object_cfgs'] == []
+            assert 'task_refs' not in metadata and 'refs' not in metadata
 
 
 @pytest.mark.parametrize('n', [0, 9, 11, True, 10.0])

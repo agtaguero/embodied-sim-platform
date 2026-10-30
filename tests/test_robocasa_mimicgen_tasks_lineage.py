@@ -7,7 +7,7 @@ from local_platform.generation.source_replay import source_family
 from local_platform.generation import robocasa_mimicgen_tasks_runtime as runtime
 from local_platform.generation.robocasa_mimicgen_tasks_source import load_task_definition
 
-TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine']
+TASKS = ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine']
 
 
 @pytest.fixture(autouse=True)
@@ -61,7 +61,7 @@ def test_ownership_matches_official_replay_and_actual_filtered_demo_keys(task_id
         assert source_family(replay, index) in family['source_families'].values()
 
 
-@pytest.mark.parametrize('tasks', [TASKS[:2], ['OpenDishwasher', 'CloseDishwasher'], ['OpenMicrowave', 'CloseMicrowave'], ['OpenStandMixerHead', 'CloseStandMixerHead'], ['OpenElectricKettleLid', 'CloseElectricKettleLid'], ['TurnOnElectricKettle', 'OpenElectricKettleLid'], ['TurnOnElectricKettle', 'CloseElectricKettleLid'], ['TurnOnSinkFaucet', 'TurnOffSinkFaucet'], ['TurnOnMicrowave', 'TurnOffMicrowave'], ['TurnOnMicrowave', 'OpenMicrowave'], ['TurnOnStove', 'TurnOffStove'], ['PreheatOven', 'TurnOnStove'], ['PreheatOven', 'OpenOven'], ['OpenBlenderLid', 'CloseBlenderLid'], ['TurnOnBlender', 'OpenBlenderLid'], ['TurnOnBlender', 'CloseBlenderLid'], ['CoffeeServeMug', 'CoffeeSetupMug'], ['CoffeeSetupMug', 'StartCoffeeMachine']])
+@pytest.mark.parametrize('tasks', [TASKS[:2], ['OpenDishwasher', 'CloseDishwasher'], ['OpenMicrowave', 'CloseMicrowave'], ['OpenStandMixerHead', 'CloseStandMixerHead'], ['OpenElectricKettleLid', 'CloseElectricKettleLid'], ['TurnOnElectricKettle', 'OpenElectricKettleLid'], ['TurnOnElectricKettle', 'CloseElectricKettleLid'], ['TurnOnSinkFaucet', 'TurnOffSinkFaucet'], ['AdjustWaterTemperature', 'TurnSinkSpout'], ['AdjustWaterTemperature', 'TurnOnSinkFaucet'], ['TurnSinkSpout', 'TurnOffSinkFaucet'], ['TurnOnMicrowave', 'TurnOffMicrowave'], ['TurnOnMicrowave', 'OpenMicrowave'], ['TurnOnStove', 'TurnOffStove'], ['PreheatOven', 'TurnOnStove'], ['PreheatOven', 'OpenOven'], ['OpenBlenderLid', 'CloseBlenderLid'], ['TurnOnBlender', 'OpenBlenderLid'], ['TurnOnBlender', 'CloseBlenderLid'], ['CoffeeServeMug', 'CoffeeSetupMug'], ['CoffeeSetupMug', 'StartCoffeeMachine']])
 def test_task_pools_and_individual_families_stay_distinct(tasks):
     opened, closed = [lineage.families(bound_plan(task)) for task in tasks]
     assert opened['pool_family'] != closed['pool_family']

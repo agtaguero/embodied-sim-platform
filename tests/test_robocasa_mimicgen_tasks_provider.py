@@ -170,6 +170,7 @@ def install(monkeypatch, *, succeeds=True, corruption=None, mutate_forward=False
     'robocasa_mimicgen_open_electric_kettle_lid', 'robocasa_mimicgen_close_electric_kettle_lid',
     'robocasa_mimicgen_turn_on_electric_kettle',
     'robocasa_mimicgen_turn_on_sink_faucet', 'robocasa_mimicgen_turn_off_sink_faucet',
+    'robocasa_mimicgen_adjust_water_temperature', 'robocasa_mimicgen_turn_sink_spout',
     'robocasa_mimicgen_turn_on_microwave', 'robocasa_mimicgen_turn_off_microwave',
     'robocasa_mimicgen_turn_on_stove', 'robocasa_mimicgen_turn_off_stove',
     'robocasa_mimicgen_open_blender_lid', 'robocasa_mimicgen_close_blender_lid',
@@ -207,7 +208,33 @@ def test_recording_interface_preserves_each_official_pose_sample_once():
     assert all(record is vars(value) for record, value in zip(accounted, returned))
 
 
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
+@pytest.mark.parametrize('object_ref,contact', [
+    ('handle', 'stage_contact_handle'),
+    ('spout', 'stage_contact_spout'),
+])
+@pytest.mark.parametrize('contact_value,success', [(True, False), (False, True)])
+def test_sink_interfaces_preserve_official_contact_and_success_signals(object_ref, contact, contact_value, success):
+    from local_platform.generation.robocasa_mimicgen import RecordingInterface
+
+    # Geometry and sink predicates belong to the official interface. The adapter
+    # must preserve independent native signals, rather than infer one from another.
+    calls, accounted = [], []
+    value = NS(object_poses={object_ref: np.eye(4)},
+               subtask_term_signals={contact: contact_value, 'success': success})
+    skip = lambda *args: False
+    postprocess = lambda result: result
+    interface = NS(get_datagen_info=lambda **kwargs: (calls.append(kwargs), value)[1],
+                   skip_stage=skip, postprocess_datagen_info=postprocess)
+    wrapper = RecordingInterface(interface, NS(check=lambda: None, account=accounted.append))
+    action = np.arange(12, dtype=np.float64)
+    actual = wrapper.get_datagen_info(action=action)
+    assert actual is value and accounted == [vars(value)]
+    assert calls == [{'action': action}]
+    assert actual.subtask_term_signals == {contact: contact_value, 'success': success}
+    assert wrapper.skip_stage is skip and wrapper.postprocess_datagen_info is postprocess
+
+
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
 def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys(tmp_path, monkeypatch, task_id):
     stage_count = 1 if task_id in ('TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'StartCoffeeMachine') else 2
     created, calls, verified = install(monkeypatch, stage_count=stage_count)
@@ -233,6 +260,8 @@ def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys
         'TurnOnElectricKettle': 'robocasa_mimicgen_turn_on_electric_kettle',
         'TurnOnSinkFaucet': 'robocasa_mimicgen_turn_on_sink_faucet',
         'TurnOffSinkFaucet': 'robocasa_mimicgen_turn_off_sink_faucet',
+        'AdjustWaterTemperature': 'robocasa_mimicgen_adjust_water_temperature',
+        'TurnSinkSpout': 'robocasa_mimicgen_turn_sink_spout',
         'TurnOnMicrowave': 'robocasa_mimicgen_turn_on_microwave',
         'TurnOffMicrowave': 'robocasa_mimicgen_turn_off_microwave',
         'OpenBlenderLid': 'robocasa_mimicgen_open_blender_lid',
@@ -247,6 +276,7 @@ def test_exact_commands_real_terminal_transient_success_and_filtered_source_keys
     assert verified == [spec] and result['accepted_episodes'] == 1
     env = created[0]
     assert env.closed and env.resets == env.forwards == 1 and len(env.actions) == 2
+    assert [kw['select_src_per_subtask'] for kind, kw in calls if kind == 'generate'] == [True]
     assert calls[0][1]['seed'] == candidate_seed(17, 0)
     assert calls[0][1]['env_meta']['env_kwargs']['obj_instance_split'] == 'pretrain'
     assert calls[0][1]['camera_names'] == list(provider.CAMERAS)
@@ -348,7 +378,7 @@ def test_identity_verification_precedes_official_imports(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('select_per_subtask', [True, False])
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'PreheatOven'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'PreheatOven'])
 def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path, select_per_subtask, task_id):
     original = config()
     original.experiment.generation.select_src_per_subtask = select_per_subtask
@@ -450,6 +480,8 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_turn_on_electric_kettle', 'TurnOnElectricKettle'),
     ('robocasa_mimicgen_turn_on_sink_faucet', 'TurnOnSinkFaucet'),
     ('robocasa_mimicgen_turn_off_sink_faucet', 'TurnOffSinkFaucet'),
+    ('robocasa_mimicgen_adjust_water_temperature', 'AdjustWaterTemperature'),
+    ('robocasa_mimicgen_turn_sink_spout', 'TurnSinkSpout'),
     ('robocasa_mimicgen_turn_on_microwave', 'TurnOnMicrowave'),
     ('robocasa_mimicgen_turn_off_microwave', 'TurnOffMicrowave'),
     ('robocasa_mimicgen_turn_on_stove', 'TurnOnStove'),
@@ -468,6 +500,8 @@ def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_pa
     assert entry['module'] == 'robocasa_mimicgen_tasks'
     assert ('local_platform/generation/robocasa_mimicgen_sink_source.py' in entry['sources']) == (
         task_id in {'TurnOnSinkFaucet', 'TurnOffSinkFaucet'})
+    assert ('local_platform/generation/robocasa_mimicgen_sink_spout_source.py' in entry['sources']) == (
+        task_id == 'TurnSinkSpout')
     assert ('local_platform/generation/robocasa_mimicgen_microwave_power_source.py' in entry['sources']) == (
         task_id in {'TurnOnMicrowave', 'TurnOffMicrowave'})
     assert ('local_platform/generation/robocasa_mimicgen_stove_source.py' in entry['sources']) == (

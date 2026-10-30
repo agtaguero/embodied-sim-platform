@@ -143,7 +143,7 @@ def test_original_converter_still_rejects_empty_refs(sink_source):
         base.build_index(f['data'], f['root'], f['binding'])
 
 
-@pytest.mark.parametrize('task', ['OpenStandMixerHead', 'TurnOnElectricKettle', '../TurnOnSinkFaucet', None, []])
+@pytest.mark.parametrize('task', ['OpenStandMixerHead', 'TurnOnElectricKettle', 'AdjustWaterTemperature', 'TurnSinkSpout', '../TurnOnSinkFaucet', None, []])
 def test_converter_is_limited_to_the_frozen_sink_pair(tmp_path, task):
     with pytest.raises(ValueError, match='frozen SinkFaucet task'):
         source.prepare_input(tmp_path, task_id=task)

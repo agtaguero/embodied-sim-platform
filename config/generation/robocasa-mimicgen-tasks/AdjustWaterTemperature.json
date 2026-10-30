@@ -1,0 +1,271 @@
+{
+  "official_task_name": "AdjustWaterTemperature",
+  "runtime": {
+    "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/input/provenance.json",
+    "input_provenance_sha256": "09753cdeb74d4b89cb8217d56dc135e5283adc3764eaa9d4eb611b8d84020378",
+    "input_sha256": "5ba81c09b98b59d1b84fefd02bfa459d28381e5707590673d5f7888b449d88a3",
+    "official_config_class": "AdjustWaterTemperature_Config",
+    "official_subtasks": [
+      {
+        "effective": {
+          "action_noise": 0.0,
+          "apply_noise_during_interpolation": false,
+          "num_fixed_steps": 0,
+          "num_interpolation_steps": 5,
+          "object_ref": "handle",
+          "pad_zero": null,
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "subtask_term_offset_range": [
+            0,
+            0
+          ],
+          "subtask_term_signal": "stage_contact_handle"
+        },
+        "raw": {
+          "action_noise": 0.0,
+          "num_interpolation_steps": 5,
+          "object_ref": "handle",
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "subtask_term_offset_range": null,
+          "subtask_term_signal": "stage_contact_handle"
+        },
+        "stage": "stage_1"
+      },
+      {
+        "effective": {
+          "action_noise": 0.0,
+          "apply_noise_during_interpolation": false,
+          "num_fixed_steps": 0,
+          "num_interpolation_steps": 5,
+          "object_ref": "handle",
+          "pad_zero": null,
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "subtask_term_offset_range": [
+            0,
+            0
+          ],
+          "subtask_term_signal": null
+        },
+        "raw": {
+          "action_noise": 0.0,
+          "num_interpolation_steps": 5,
+          "object_ref": "handle",
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "subtask_term_offset_range": null,
+          "subtask_term_signal": null
+        },
+        "stage": "stage_2"
+      }
+    ],
+    "prepared": {
+      "demo_keys": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "interface_name": "MG_AdjustWaterTemperature",
+      "interface_type": "robosuite",
+      "path": ".local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/prepared.hdf5",
+      "sha256": "2d0b31cd135b68643583252f2bdf1d5f3c33f22b593e85e4f02e4f75a5244ea9",
+      "source_input_sha256": "5ba81c09b98b59d1b84fefd02bfa459d28381e5707590673d5f7888b449d88a3"
+    },
+    "pretrain_compat": {
+      "kwargs": {
+        "layout_ids": -2,
+        "obj_instance_split": "pretrain",
+        "style_ids": -2
+      },
+      "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+      "source": "robocasa/utils/env_utils.py"
+    },
+    "provider_id": "robocasa_mimicgen_adjust_water_temperature",
+    "recipe_id": "robocasa.AdjustWaterTemperature.mimicgen.v1",
+    "resolved_gripper_binding": {
+      "robots": [
+        {
+          "default_gripper": {
+            "right": "PandaGripper"
+          },
+          "grippers": {
+            "right": {
+              "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+              "dof": 1
+            }
+          },
+          "requested_gripper": {
+            "right": "default"
+          },
+          "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+        }
+      ],
+      "selection": "official_environment_default"
+    },
+    "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
+    "selected_source_episodes": [
+      {
+        "adapted_hdf5_key": "demo_0",
+        "episode_metadata_sha256": "0a9bc1d39d9ac748f7ff7c6c6015d36f1da15d01a1054e75cde0d44adc446a8b",
+        "source_key": "episode_000000",
+        "state_width": 175,
+        "steps": 259
+      },
+      {
+        "adapted_hdf5_key": "demo_1",
+        "episode_metadata_sha256": "d2bcd9b2a3c823d627bd498d6784c8e0187169d7b018921b5b48de411a77e528",
+        "source_key": "episode_000001",
+        "state_width": 157,
+        "steps": 186
+      },
+      {
+        "adapted_hdf5_key": "demo_2",
+        "episode_metadata_sha256": "f2f40ed457453b680eb200c76cfc178f86aab39fc4058cca700539c74876319c",
+        "source_key": "episode_000002",
+        "state_width": 191,
+        "steps": 178
+      },
+      {
+        "adapted_hdf5_key": "demo_3",
+        "episode_metadata_sha256": "8e12be445d4369d53ce527649efcde9ca798e7f6517e0dfb0ba16187194f989f",
+        "source_key": "episode_000003",
+        "state_width": 155,
+        "steps": 144
+      },
+      {
+        "adapted_hdf5_key": "demo_4",
+        "episode_metadata_sha256": "18a721b545d32e28cf790f00ae6287fa64ca0b31bc41663e1c0ad50aba1fec53",
+        "source_key": "episode_000004",
+        "state_width": 165,
+        "steps": 139
+      },
+      {
+        "adapted_hdf5_key": "demo_5",
+        "episode_metadata_sha256": "84b873ee7d8e6f9d383c55d94c8516fd84099a71ca905d128b121d15194b9016",
+        "source_key": "episode_000005",
+        "state_width": 177,
+        "steps": 194
+      },
+      {
+        "adapted_hdf5_key": "demo_6",
+        "episode_metadata_sha256": "e587cac320d5f5ef384feb561f531ad452e7bd48d330992106e05cf5336606ee",
+        "source_key": "episode_000006",
+        "state_width": 159,
+        "steps": 264
+      },
+      {
+        "adapted_hdf5_key": "demo_7",
+        "episode_metadata_sha256": "8d14fabb9e5ed150d5cd9a1a1aa3a93b0d27e0ae973317cdb961df7083360099",
+        "source_key": "episode_000007",
+        "state_width": 155,
+        "steps": 155
+      },
+      {
+        "adapted_hdf5_key": "demo_8",
+        "episode_metadata_sha256": "53dd4ab92a2857adf3bcf3f04b2c17bbc137eacd0cd3b59bb2a221c6032f0ab0",
+        "source_key": "episode_000008",
+        "state_width": 145,
+        "steps": 245
+      },
+      {
+        "adapted_hdf5_key": "demo_9",
+        "episode_metadata_sha256": "c299329ee2de725e07a7a178b577b068048e3a9d2170d3ac5eba10bd83bf3e2a",
+        "source_key": "episode_000009",
+        "state_width": 213,
+        "steps": 169
+      }
+    ],
+    "sources": {
+      "mimicgen": {
+        "directory": "robocasa-mimicgen-source",
+        "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+      },
+      "robocasa": {
+        "directory": "robocasa-source",
+        "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+      },
+      "robomimic": {
+        "directory": "robocasa-robomimic-source",
+        "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+      },
+      "robosuite": {
+        "directory": "robocasa-robosuite-source",
+        "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+      }
+    },
+    "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_sink/AdjustWaterTemperature.json",
+    "template_sha256": "bd706d8539a20c46ecb881e2509602af5ea4c55d3a3edea76c778e295d3642d0"
+  },
+  "schema_version": "robocasa-mimicgen-task.v1",
+  "source": {
+    "archive": "tar",
+    "benchmark_id": "robocasa",
+    "bootstrap_assets_sha256": "acb0ce3dab38b0c94fc3aa194a3a0aa7dcf3864936743a70a126cf3100d51339",
+    "bootstrap_manifest": "assets/AdjustWaterTemperature.json",
+    "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+    "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+    "dataset_meta_sha256": "44556f7b14eaa3e215788d26e32cd4b72d13f778af344540ff2c31b4e632e35e",
+    "episode_count": 106,
+    "frozen_selected_episode_keys": [
+      "episode_000000",
+      "episode_000001",
+      "episode_000002",
+      "episode_000003",
+      "episode_000004",
+      "episode_000005",
+      "episode_000006",
+      "episode_000007",
+      "episode_000008",
+      "episode_000009"
+    ],
+    "gripper_types_status": "absent in original source; preserve official default",
+    "id": "robocasa-adjust-water-temperature-pretrain-20250820-mimicgen-v1",
+    "info_sha256": "af9de8eecb0a31e5d5c430ff8f5638057f029eeb4c964eb456a03aa73e765224",
+    "method": "SOURCE_REPLAY",
+    "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+    "native_action_permutation": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "robot_id": "PandaOmron",
+    "sha256": "0393e3dd472728420151e1f01f92a00d9a7ff4c7a405fc420d2e667e6f4735f6",
+    "size_bytes": 68597760,
+    "source_collection_versions": {
+      "mujoco_version": "3.3.1",
+      "robocasa_version": "0.5.1",
+      "robosuite_version": "1.5.2"
+    },
+    "source_index_sha256": "e4c06c73d72b5f1ffdc5cde8a4e0f9a43898d04198b6db351a68440eaa797433",
+    "task_id": "AdjustWaterTemperature",
+    "url": "https://utexas.box.com/shared/static/77clgoo7yroaco02944g39qz7ptvg2se.tar"
+  },
+  "task_id": "AdjustWaterTemperature"
+}

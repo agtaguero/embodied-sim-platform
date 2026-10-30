@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.20",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
-  "updated_at": "2026-10-30T00:44:23.426467+00:00",
+  "status": "PREPARED_FINAL_PRODUCT_VALIDATION_PENDING",
+  "updated_at": "2026-10-30T01:07:10.924540+00:00",
   "scope": [
     "AdjustWaterTemperature",
     "TurnSinkSpout"
@@ -20,7 +20,7 @@
   },
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-sink-temperature-spout-plan.json",
-    "sha256": "dd227069eb66dbb14c8782ac6223716b2426551ffc81ab5b2ec3451661beae32"
+    "sha256": "ebb8981a2bbe6594f1fd992dae04f3a0e77aa5e8e7a37af0543dab5ae783fb65"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-sink-temperature-spout-plan.json",
   "tracked_plan_written": true,
@@ -87,31 +87,365 @@
       "sha256": "016b61bc432cae607871f50716263f0adaf967072887d9fa6e44c41deef8ebe7"
     }
   },
-  "temporary_validation_links": null,
+  "temporary_validation_links": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/temporary-validation-links.json",
+    "sha256": "760a73981bcb56618f4857db6dfc8ba2828b50e500a8b3962e31a2955c7bae52"
+  },
   "tasks": {
     "AdjustWaterTemperature": {
       "official_static_boundary": "independently_reviewed_and_hash_reverified",
-      "input_audit": "not_started",
-      "source_prepare": "not_started",
+      "input_audit": {
+        "source_id": "robocasa-adjust-water-temperature-pretrain-20250820-mimicgen-v1",
+        "source_episode_count": 106,
+        "source_samples": 20953,
+        "installed_file_count": 432,
+        "installed_bytes": 22892550,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-sink-temperature-spout-20261030/AdjustWaterTemperature-20250820-lerobot.tar",
+        "archive_sha256": "0393e3dd472728420151e1f01f92a00d9a7ff4c7a405fc420d2e667e6f4735f6",
+        "archive_size_bytes": 68597760,
+        "source_index_sha256": "e4c06c73d72b5f1ffdc5cde8a4e0f9a43898d04198b6db351a68440eaa797433",
+        "input_sha256": "5ba81c09b98b59d1b84fefd02bfa459d28381e5707590673d5f7888b449d88a3",
+        "input_samples": 1933,
+        "input_provenance_sha256": "09753cdeb74d4b89cb8217d56dc135e5283adc3764eaa9d4eb611b8d84020378",
+        "bootstrap_resource_count": 3494,
+        "converter_path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_tasks_source.py",
+        "converter_sha256": "1f0514b6cd2fa80f81365cd9922030b99014af3a3b36d550e82419c2dd589b6d",
+        "gripper_types_present": false,
+        "metadata_contract": {
+          "all_generic_refs_contract": true,
+          "fixture_reference_keys": [
+            "sink"
+          ],
+          "all_fixture_refs_empty": false,
+          "object_cfgs_counts": {
+            "0": 106
+          },
+          "all_task_refs_absent": true,
+          "all_refs_absent": true,
+          "all_utf8_without_newline_translation": true,
+          "metadata_field_counts": {
+            "initial_temp_state": {
+              "\"cold\"": 32,
+              "\"hot\"": 74
+            },
+            "behavior": {
+              "<absent>": 106
+            },
+            "init_sink_mode": {
+              "<absent>": 106
+            },
+            "task_refs_behavior": {
+              "<absent>": 106
+            },
+            "task_refs_init_sink_mode": {
+              "<absent>": 106
+            }
+          }
+        },
+        "payload_layout": {
+          "action_dtype": "float64",
+          "action_shape": [
+            "T",
+            12
+          ],
+          "observation_state_dtype": "float64",
+          "observation_state_shape": [
+            "T",
+            16
+          ],
+          "simulator_states_dtype": "float64",
+          "simulator_state_widths": [
+            129,
+            141,
+            143,
+            145,
+            149,
+            151,
+            153,
+            155,
+            157,
+            159,
+            161,
+            163,
+            165,
+            169,
+            173,
+            175,
+            177,
+            179,
+            181,
+            183,
+            185,
+            187,
+            189,
+            191,
+            193,
+            195,
+            197,
+            199,
+            201,
+            203,
+            205,
+            207,
+            209,
+            213,
+            215,
+            217,
+            219,
+            223,
+            227,
+            231,
+            279
+          ],
+          "complete_parquet_columns_read": true,
+          "all_observation_states_finite": true
+        },
+        "status": "passed",
+        "complete_archive_retained": true,
+        "source_arrays_xml_assets_audited": true,
+        "first10_raw_utf8_and_arrays_byte_readback": true,
+        "source_gripper_default_observed": false,
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/input-readiness-summary.json",
+          "sha256": "2a84bceaf25c5f056eb09f85477cf615b92e239393c17066bc7f90b29738e999"
+        }
+      },
+      "source_prepare": {
+        "status": "passed",
+        "prepared_sha256": "2d0b31cd135b68643583252f2bdf1d5f3c33f22b593e85e4f02e4f75a5244ea9",
+        "valid_source_count": 10,
+        "resolved_gripper_binding": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "actual_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/prepare-result.json",
+          "sha256": "c3f9907dae3a22b821f83c299a9ecccd9c910e02d4e0a7842545f7ac286f707b"
+        },
+        "parser_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/official-parser.json",
+          "sha256": "26e4e304563840ae916ab95eaa1cc25941c1e716110a777f06971e519d2f4422"
+        },
+        "diagnostic_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/resolved-gripper.json",
+          "sha256": "7905c718a0f60f199040194eb8062638182ebaa1c1bd15d661bd24a4963a7ce1"
+        },
+        "official_prepare_invocations": 1,
+        "diagnostic_resets": 1,
+        "cumulative_seconds": 83.1419957249891
+      },
       "native_preflight": "not_started",
       "formal": "not_started",
       "admission_opened": false,
       "canonical_retained_episodes": null,
-      "official_parser_valid_source_count": null
+      "official_parser_valid_source_count": 10
     },
     "TurnSinkSpout": {
       "official_static_boundary": "independently_reviewed_and_hash_reverified",
-      "input_audit": "not_started",
-      "source_prepare": "not_started",
+      "input_audit": {
+        "source_id": "robocasa-turn-sink-spout-pretrain-20250820-mimicgen-v1",
+        "source_episode_count": 109,
+        "source_samples": 11130,
+        "installed_file_count": 444,
+        "installed_bytes": 20313617,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-sink-temperature-spout-20261030/TurnSinkSpout-20250820-lerobot.tar",
+        "archive_sha256": "f5a4cd4cfa443f439d4497fb24e51a2e000d6766ac5c2eff6a94588400cb9b1a",
+        "archive_size_bytes": 50780160,
+        "source_index_sha256": "231a2ff783b485fa3c9075153d752f28371d7d42eb86879965fa0e71ed7dc657",
+        "input_sha256": "a4874b2a17e60223dbb8956d0d4fabdad8910ed99aece4d337ca75e1cc17105c",
+        "input_samples": 971,
+        "input_provenance_sha256": "2195e1ae2bd2d6467c6685276cb325ffb1c4b2b057b30d57cc62921f2f78dad8",
+        "bootstrap_resource_count": 7146,
+        "converter_path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/robocasa_mimicgen_sink_spout_source.py",
+        "converter_sha256": "ccd95459857e980c43722f8316505a581ddad3c138e0caf9f357cf111cae4904",
+        "gripper_types_present": false,
+        "metadata_contract": {
+          "all_generic_refs_contract": false,
+          "fixture_reference_keys": [],
+          "all_fixture_refs_empty": true,
+          "object_cfgs_counts": {
+            "2": 45,
+            "4": 29,
+            "3": 35
+          },
+          "all_task_refs_absent": false,
+          "all_refs_absent": true,
+          "all_utf8_without_newline_translation": true,
+          "metadata_field_counts": {
+            "initial_temp_state": {
+              "<absent>": 109
+            },
+            "behavior": {
+              "<absent>": 109
+            },
+            "init_sink_mode": {
+              "<absent>": 109
+            },
+            "task_refs_behavior": {
+              "\"left\"": 58,
+              "\"right\"": 51
+            },
+            "task_refs_init_sink_mode": {
+              "\"off\"": 53,
+              "\"on\"": 56
+            }
+          }
+        },
+        "payload_layout": {
+          "action_dtype": "float64",
+          "action_shape": [
+            "T",
+            12
+          ],
+          "observation_state_dtype": "float64",
+          "observation_state_shape": [
+            "T",
+            16
+          ],
+          "simulator_states_dtype": "float64",
+          "simulator_state_widths": [
+            151,
+            153,
+            163,
+            167,
+            170,
+            175,
+            177,
+            179,
+            180,
+            182,
+            185,
+            187,
+            189,
+            191,
+            192,
+            194,
+            195,
+            199,
+            201,
+            203,
+            204,
+            205,
+            206,
+            207,
+            208,
+            209,
+            211,
+            212,
+            213,
+            215,
+            216,
+            217,
+            218,
+            219,
+            221,
+            223,
+            224,
+            225,
+            226,
+            227,
+            229,
+            230,
+            232,
+            233,
+            235,
+            239,
+            241,
+            243,
+            246,
+            247,
+            248,
+            250,
+            251,
+            252,
+            253,
+            255,
+            258,
+            265,
+            267,
+            271,
+            273,
+            311,
+            314
+          ],
+          "complete_parquet_columns_read": true,
+          "all_observation_states_finite": true
+        },
+        "status": "passed",
+        "complete_archive_retained": true,
+        "source_arrays_xml_assets_audited": true,
+        "first10_raw_utf8_and_arrays_byte_readback": true,
+        "source_gripper_default_observed": false,
+        "report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/input-readiness-summary.json",
+          "sha256": "2a84bceaf25c5f056eb09f85477cf615b92e239393c17066bc7f90b29738e999"
+        }
+      },
+      "source_prepare": {
+        "status": "passed",
+        "prepared_sha256": "eba98e79c44bf0d46b5b68855831de9232d6316f5c48e170060484b0c3d85c8d",
+        "valid_source_count": 10,
+        "resolved_gripper_binding": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "actual_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/prepare-result.json",
+          "sha256": "b59455c334c7b6e03858cd8fa6b9180de0e31043ae96ae1ae72434eb910a5193"
+        },
+        "parser_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/official-parser.json",
+          "sha256": "682b89083131960c5e558158ecfd750bf8e4b33df5b1e8a62de2a9a6e504851d"
+        },
+        "diagnostic_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/resolved-gripper.json",
+          "sha256": "3bf36853d12f83842dc4695069efe26504f427376ba73deae4d2d976889bc80b"
+        },
+        "official_prepare_invocations": 1,
+        "diagnostic_resets": 1,
+        "cumulative_seconds": 92.1206440217793
+      },
       "native_preflight": "not_started",
       "formal": "not_started",
       "admission_opened": false,
       "canonical_retained_episodes": null,
-      "official_parser_valid_source_count": null
+      "official_parser_valid_source_count": 10
     }
   },
   "tests": {
-    "status": "not_started"
+    "status": "running"
   },
   "execution": {
     "native_runs": 0,
@@ -121,7 +455,16 @@
     "additional_native_candidates_authorized": 0
   },
   "cleanup": {
-    "status": "not_started"
+    "status": "not_started",
+    "input_stage": {
+      "status": "checked_no_unneeded_partials",
+      "reclaimed_bytes": 0,
+      "official_archives_and_complete_sources_retained": true,
+      "archive_readme_audit_recovery": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/archive-audit-recovery.json",
+        "sha256": "513325c7bdf0b7828d6206e8472ed6187c1f2a9c49c615f253e78aeb371e6c6b"
+      }
+    }
   },
   "deployment": {
     "status": "not_started"
@@ -129,9 +472,17 @@
   "integration": {
     "status": "not_started"
   },
-  "next_action": "Audit exact 20250820 AdjustWaterTemperature then TurnSinkSpout official human archives; determine each converter from actual metadata, preserve first10 and original per-stage selection. Both prepared/default-gripper bindings must complete before one frozen product regression/build and separate bounded native phases.",
+  "next_action": "Both actual prepared/default-gripper bindings are frozen; run one complete platform regression plus frontend cases/build, then freeze tested identities before bounded native candidates.",
   "goal_tool_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/goal-tool-created.json",
     "sha256": "a282f9aced8aa0310a07b0b59d2cb70498b8a516e17a4d614ab6c0e7112f4c09"
+  },
+  "source_readiness": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/input-readiness-summary.json",
+    "sha256": "2a84bceaf25c5f056eb09f85477cf615b92e239393c17066bc7f90b29738e999"
+  },
+  "source_preparation_summary": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/input-preparation-summary.json",
+    "sha256": "880acb57c6a506f779f30ff171cfce6da775fee3a96334a7de6b65882d734446"
   }
 }
