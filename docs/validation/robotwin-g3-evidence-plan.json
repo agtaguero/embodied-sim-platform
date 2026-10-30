@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-evidence-policy-plan.v1",
   "goal_id": "G3.0",
-  "status": "QUEUED_AFTER_G2_23_CLOSEOUT",
+  "status": "ACTIVE_METADATA_RECONCILIATION",
   "created_at": "2026-10-30T03:41:41.000812+00:00",
   "sequence": [
     "RoboCasa proven-scope closeout",
@@ -115,5 +115,24 @@
     "Do not admit a one-success report containing unresolved native execution error solely from quantity.",
     "Do not skip put_object_cabinet.randomized zero-success; schedule a later separately bounded native investigation."
   ],
-  "activation_requires": "G2.23 actual static audit and local Git closeout completed; fresh main/base recorded on activation."
+  "activation_requires": "G2.23 actual static audit and local Git closeout completed; fresh main/base recorded on activation.",
+  "activated_at": "2026-10-30T03:46:40.505097+00:00",
+  "base_commit": "38e038c57003465b80fd271a4f166651a50a5cf3",
+  "branch": "codex/robotwin-g3-evidence",
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030",
+  "reviewed_plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/reviewed-plan.json",
+    "sha256": "d948957d0f951b5ed798076eb7c0608453ac89069dd086b54ac3c2b3facda677"
+  },
+  "previous_goal_completion": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/goal-tool-completion.json",
+    "sha256": "e89fc3fd870063cab013e4b9df712b26533e7aa7985b309f387e512162da333c"
+  },
+  "previous_goal_final_integration": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/final-integration-record.json",
+    "sha256": "1c5b68261dd1c581a279163f0cbd54b74d4bddaf38817c05a2d449f0d01093dd"
+  },
+  "goal_tool_record": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/goal-tool-created.json",
+  "goal_tool_created": true,
+  "goal_tool_record_sha256": "6338c05fba6e8809a070e3e99cfc3cad98cdfce6d7ceac1eea091269a0dad0bf"
 }

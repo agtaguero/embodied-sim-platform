@@ -75,7 +75,7 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.22 | DONE | AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | 下一独立审核批次 |
 | G2.23 | DONE | 65项静态核对完成：43项已准入，17项映射待证、5项入口未明确；已合入并清理完成分支 | G3.0 |
 | G2.n | PROVEN_SCOPE_COVERED | 固定版本42同名+1教程映射共43项均准入；22项缺少明确官方依据，保留重开条件；不宣称所有RoboCasa环境完成 | G3.0；官方新证据出现时另开RoboCasa批次 |
-| G3.0 | QUEUED | RoboTwin100组合证据与政策衔接：12正式、83小批、4部分成功、1零成功；现行60条gate、59项可用，先核查导出/完整性及过期gate，原生预算0 | 审核后冻结G3.1等小批 |
+| G3.0 | ACTIVE | RoboTwin100组合证据与政策衔接：12正式、83小批、4部分成功、1零成功；现行60条gate、59项可用，先核查导出/完整性及过期gate，原生预算0 | 审核后冻结G3.1等小批 |
 | G3.n | QUEUED | 依G3.0证据复用或补齐适用完整审计，必要时另定有界原生；目标10、至少1条完整审计可部分准入，保留所有旧目标和失败统计 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
 | G5.n | QUEUED | ManiSkill官方规划生成按任务—机器人—控制组合接入；复用已验证Panda/SO100，补全明确支持的遗漏入口，包括待验收xArm6组合 | G6.n |
@@ -724,3 +724,11 @@ OpenDrawer/CloseDrawer共用一个。38项表示按适用门槛通过；CloseToa
 [支持矩阵](robocasa-mimicgen-support-matrix.md)、[G3.0冻结计划](validation/robotwin-g3-evidence-plan.json)。
 本地集成和工具goal实际完成记录保存在本批次 `final-integration-record.json` 与
 `goal-tool-completion.json`；原生历史报告不改写。
+
+
+### G3.0 — RoboTwin证据与政策衔接（已启动）
+
+G2.23工具goal已完成，主线基点`38e038c`，新分支`codex/robotwin-g3-evidence`。
+按[冻结计划](validation/robotwin-g3-evidence-plan.json)核对100组合的实际证据与适用
+导出/读回契约，先保存逐项复用、缺口和后续小批安排。原生候选、prepare/reset、
+下载、全回归及大数组审计预算均为0；本次激活未改gate或运行新仿真。
