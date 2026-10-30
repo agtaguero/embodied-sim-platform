@@ -408,7 +408,7 @@
         "G6.2.4",
         "G6.2.5"
       ],
-      "next_subgoal": "G6.2.6 exact official PullCube Panda EE-pose replay source preflight",
+      "next_subgoal": "G6.2.6 API/UI and Git closure",
       "publication_scope": "16 official task directories/36 H5-JSON pairs inspected; publication inventory is not an admission or all ManiSkill tasks count."
     },
     {
@@ -475,6 +475,19 @@
       "accepted_episodes": 1,
       "attempted_candidates": 20,
       "next_subgoal": "G6.2.6 exact official PullCube Panda EE-pose replay source preflight"
+    },
+    {
+      "id": "G6.2.6",
+      "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+      "scope": "Official PullCube-v1/panda/pd_ee_delta_pose exact SOURCE_REPLAY, isolated provider/source; replay is not new synthesis.",
+      "result_report": "validation-maniskill-g626-replay.json",
+      "accepted_bindings": [
+        "maniskill.PullCube-v1.panda.source_replay.pd_ee_delta_pose.v1"
+      ],
+      "held_bindings": [],
+      "accepted_episodes": 10,
+      "attempted_candidates": 10,
+      "next_subgoal": "G6.2.7 exact official PullCube Panda EE-position replay source preflight"
     },
     {
       "id": "G6.3",

@@ -239,6 +239,7 @@ def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatc
     from local_platform.generation.source_replay_rollball_pose import source as rollball_pose_source
     from local_platform.generation.source_replay_pusht_pose import source as pusht_pose_source
     from local_platform.generation.source_replay_pusht_pos import source as pusht_pos_source
+    from local_platform.generation.source_replay_pullcube_pose import source as pullcube_pose_source
     monkeypatch.setattr(catalog, '_runtime', ready_runtime)
     monkeypatch.setattr(catalog, '_evidence', lambda: {})
     calls = []
@@ -253,6 +254,7 @@ def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatc
     monkeypatch.setattr(rollball_pose_source, 'source_identity', current_bytes)
     monkeypatch.setattr(pusht_pose_source, 'source_identity', current_bytes)
     monkeypatch.setattr(pusht_pos_source, 'source_identity', current_bytes)
+    monkeypatch.setattr(pullcube_pose_source, 'source_identity', current_bytes)
     monkeypatch.setattr(libero_suite_sources, 'source_identity', current_bytes)
     monkeypatch.setattr(libero_registry_sources, 'source_identity', current_bytes)
     first = catalog.get_catalog()['items']
