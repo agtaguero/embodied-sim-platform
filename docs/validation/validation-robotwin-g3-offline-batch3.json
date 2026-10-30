@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-g3-offline-admission-closeout.v1",
   "goal": "G3.3",
-  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
+  "status": "COMPLETED",
   "base_commit": "9e7f76ea302aa588d1778e52d146ae4eaf5b41b8",
   "branch": "codex/robotwin-g3-offline-batch3",
   "scope": [
@@ -146,8 +146,32 @@
   },
   "resources": {
     "offline_checker_seconds": 0.3018404489848763,
-    "new_output_bytes": 764642,
-    "free_bytes": 464640790528
+    "new_output_bytes": 1085350,
+    "free_bytes": 464907476992
   },
-  "next_goal": "G3.4 only after full completion and actual goal receipt"
+  "next_goal": "G3.4 after actual G3.3 tool completion receipt",
+  "completed_at": "2026-10-30T05:14:01.145356+00:00",
+  "integration": {
+    "ff_only": true,
+    "main_commit": "10e8af3e9667dbda1157e6f683f8c66120bb2bd6",
+    "main_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch3-20261030/main-postcheck.json",
+      "sha256": "3b10c37bde2698f9737a1f3dbe6255c7d44303848f020fbe197599311f92e119"
+    },
+    "deployed_api": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch3-20261030/deployment-api-check.json",
+      "sha256": "1ce6c50b1a05d208ed122773cfaf04bb826a164ad5e8ea27e9472d631e0c447e"
+    },
+    "ui": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch3-20261030/deployment-ui-check.json",
+      "sha256": "d2d4607f5e1d31817f0c32270d95c1f167ddd3536decf2a3899828e78c1d9b85"
+    },
+    "branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch3-20261030/branch-cleanup.json",
+      "sha256": "23695bbbdb79c17516be090fbe02568762c140e67c2439e2a208e43680a4e190"
+    },
+    "service_restart": false,
+    "pushed": false
+  },
+  "final_retained_stat_check": "All20 dev/inode/size/mtime/ctime unchanged from one-pass byte verification; no rehash."
 }
