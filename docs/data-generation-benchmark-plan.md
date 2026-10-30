@@ -73,9 +73,10 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.20 | DONE | AdjustWaterTemperature 10/10（passed）；TurnSinkSpout 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.21 |
 | G2.21 | DONE | TurnOnToaster 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.22 |
 | G2.22 | DONE | AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | 下一独立审核批次 |
-| G2.23 | ACTIVE | 原队列之后的官方支持范围收口；静态核对43项准入、17项映射待证及5项入口未明确 | 审核后确定后续goal |
-| G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
-| G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
+| G2.23 | VERIFIED | 65项静态核对完成：43项已准入，17项映射待证、5项入口未明确；本地集成记录另存 | G3.0 |
+| G2.n | PROVEN_SCOPE_COVERED | 固定版本42同名+1教程映射共43项均准入；22项缺少明确官方依据，保留重开条件；不宣称所有RoboCasa环境完成 | G3.0；官方新证据出现时另开RoboCasa批次 |
+| G3.0 | QUEUED | RoboTwin100组合证据与政策衔接：12正式、83小批、4部分成功、1零成功；现行60条gate、59项可用，先核查导出/完整性及过期gate，原生预算0 | 审核后冻结G3.1等小批 |
+| G3.n | QUEUED | 依G3.0证据复用或补齐适用完整审计，必要时另定有界原生；目标10、至少1条完整审计可部分准入，保留所有旧目标和失败统计 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
 | G5.n | QUEUED | ManiSkill官方规划生成按任务—机器人—控制组合接入；复用已验证Panda/SO100，补全明确支持的遗漏入口，包括待验收xArm6组合 | G6.n |
 | G6.n | QUEUED | ManiSkill官方策略生成和官方示范处理：有官方权重先复用；只有明确训练配方的单列有预算复现批次；示范重放独立统计。冻结支持清单全部接通、验证与平台发布后收尾 | 本期官方接入总结 |
@@ -701,6 +702,25 @@ G2.22 验收与既有分支收口已核实：AdjustToasterOvenTemperature 10/10,
 <!-- g222-final-progress:end -->
 
 
-### G2.23 — 官方支持范围收口（已启动）
+### G2.23 — 官方支持范围收口（静态审核通过）
 
-从 G2.22 完成提交 `68d76a7` 开始，逐项核对当前65个原子任务的官方入口与准入记录。现有43项准入（含5项部分成功）复用有效证据，17项名称映射待证与5项入口未明确继续保持边界。只进行静态检查，不下载、准备或运行新候选，不重复完整回归。是否进入 RoboTwin 由本次范围审核决定；不将原队列走完等同于所有环境均支持。详见[计划](validation/robocasa-mimicgen-g2-scope-closeout-plan.json)。
+固定四仓与当前产品未变，65项逐一归类：42个精确同名加1个官方教程映射均已准入，
+38项 passed、5项 accepted_partial。43个任务绑定实际使用42个provider注册，
+OpenDrawer/CloseDrawer共用一个。38项表示按适用门槛通过；CloseToasterOvenDoor的
+11条满足调整后的10条门槛，原20条目标未达的历史仍保持。
+
+17项PickPlace/PnP映射待证和5项任务专属入口未明确均保留具体原因与重开条件，
+没有已证明支持而漏接的任务。本轮只核对静态身份与报告摘要：33个原始报告及198个
+历史JSON引用一致；HDF5仅查存在/大小，没有重新读取数组或运行原生、下载、全回归。
+未产生待清理测试产物；仅保留小型审计及接续记录。
+
+下一goal为G3.0，先盘点RoboTwin100组合的证据与当前政策，不直接重跑95项。
+历史层级仍为12正式20条、83小批2条、4部分各1条、1零成功；现有60条gate中59项
+在已部署目录可用。stack_blocks_two.clean的旧1条gate身份过期，后续2条证据身份有效，
+需独立准入审核。导出是否缺失及等价读回契约、四项执行错误的分类、旧2条诊断目标的
+新政策适用均需明确。保留旧报告/目标，原生预算0；后续执行批次再冻结目标10与累计预算。
+
+详见[G2.23逐项记录](validation/validation-robocasa-mimicgen-g2-scope-closeout.json)、
+[支持矩阵](robocasa-mimicgen-support-matrix.md)、[G3.0冻结计划](validation/robotwin-g3-evidence-plan.json)。
+本地集成和工具goal实际完成记录保存在本批次 `final-integration-record.json` 与
+`goal-tool-completion.json`；原生历史报告不改写。

@@ -1,0 +1,1248 @@
+{
+  "schema_version": "robocasa-mimicgen-scope-closeout-audit.v1",
+  "goal": "G2.23",
+  "status": "passed_static_reconciliation",
+  "at": "2026-10-30T03:39:02.340014+00:00",
+  "base_commit": "68d76a739387f8fb14a8b5f7752a225b70c2fbc8",
+  "official_sources": {
+    "robocasa": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "tracked_clean": true
+    },
+    "robosuite": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robosuite-source",
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c",
+      "tracked_clean": true
+    },
+    "mimicgen": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source",
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+      "tracked_clean": true
+    },
+    "robomimic": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robomimic-source",
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1",
+      "tracked_clean": true
+    }
+  },
+  "counts": {
+    "current_atomic_tasks": 65,
+    "exact_name": 42,
+    "explicit_mapping": 1,
+    "task_provider_bindings": 43,
+    "distinct_provider_registrations": 42,
+    "recipes": 43,
+    "gates": 43,
+    "passed_admissions": 38,
+    "partial_admissions": 5,
+    "admitted": 43,
+    "mapping_unproven": 17,
+    "task_specific_entry_unidentified": 5
+  },
+  "missing_proven_task_bindings": [],
+  "unexpected_admitted_tasks": [],
+  "rows": [
+    {
+      "task_id": "AdjustToasterOvenTemperature",
+      "registry_line": 9,
+      "published_mg_path": "v1.0/pretrain/atomic/AdjustToasterOvenTemperature/20250820/mg/demo/2025-08-20-21-21-37",
+      "template_name": "AdjustToasterOvenTemperature",
+      "category": "admitted",
+      "recipe_id": "robocasa.AdjustToasterOvenTemperature.mimicgen.v1",
+      "provider": "robocasa_mimicgen_adjust_toaster_oven_temperature",
+      "provider_code_sha256": "c41092322ad7bf834ed4a578efbd1d53a490bc69d199231f84f555825b1362ed",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/formal-platform/generation/source-family-aliases.json",
+        "sha256": "e404fe8c84a5919037eba1576b0e4eb7f9f0428948e6084a363e0dbdbd280850"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "AdjustWaterTemperature",
+      "registry_line": 16,
+      "published_mg_path": "v1.0/pretrain/atomic/AdjustWaterTemperature/20250820/mg/demo/2025-08-20-21-21-50",
+      "template_name": "AdjustWaterTemperature",
+      "category": "admitted",
+      "recipe_id": "robocasa.AdjustWaterTemperature.mimicgen.v1",
+      "provider": "robocasa_mimicgen_adjust_water_temperature",
+      "provider_code_sha256": "cda89b3373916b5bb795979f07948886911e64475a4b107744cb6cd4d4bc9354",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/formal-platform/generation/source-family-aliases.json",
+        "sha256": "f036a5f7ffa5e527a435f3fb5b820c318eda1e4b8a84233da205e87c832bc0aa"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CheesyBread",
+      "registry_line": 538,
+      "published_mg_path": null,
+      "template_name": null,
+      "category": "task_specific_entry_unidentified",
+      "status": "not_admitted_official_boundary",
+      "reason": "No task-specific generation entry identified in frozen evidence",
+      "reopen_when": "Official task-specific generation entry and source/config/interface contract become identifiable; then freeze a separate bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "CloseBlenderLid",
+      "registry_line": 23,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseBlenderLid/20250822/mg/demo/2025-08-22-14-45-29",
+      "template_name": "CloseBlenderLid",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseBlenderLid.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_blender_lid",
+      "provider_code_sha256": "200c34020514bf57532a138b0c6d1b7c51edde52cefc2c61f0958af95fbef3e7",
+      "status": "accepted_partial",
+      "accepted_episodes": 1,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": {
+        "actual": 1,
+        "reason": "cumulative_wall_budget",
+        "target": 10
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/formal-platform/generation/source-family-aliases.json",
+        "sha256": "062795f8654bd5e637cbef0754ea425d28a9d48e9b8277a60f86ec3c918c4457"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseCabinet",
+      "registry_line": 35,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseCabinet/20250819/mg/demo/2025-08-20-21-30-42",
+      "template_name": "CloseCabinet",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseCabinet.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_cabinet",
+      "provider_code_sha256": "2489f130568f7ab3133d7b05e7920ff52e2fbe8a6f37e649860b9d6b37b0a4de",
+      "status": "accepted_partial",
+      "accepted_episodes": 5,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": {
+        "actual": 5,
+        "reason": "cumulative_wall_budget",
+        "target": 10
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/formal-platform/generation/source-family-aliases.json",
+        "sha256": "85d7b3e3d0976ab50202aad2115757d36f7fcbda214a0af44b835ae516dea65b"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseDishwasher",
+      "registry_line": 42,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseDishwasher/20250820/mg/demo/2025-08-20-21-53-08",
+      "template_name": "CloseDishwasher",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseDishwasher.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_dishwasher",
+      "provider_code_sha256": "fd14471d48c0717e5b9486ed92e24f52e0c1dbcf8ea467bedcfccdc123a15352",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/CloseDishwasher/formal-platform/generation/source-family-aliases.json",
+        "sha256": "7e70febca461a65b1bce7356a15d7534ccab547c3dbc5eb8548d66246de465ea"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseDrawer",
+      "registry_line": 49,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseDrawer/20250819/mg/demo/2025-08-20-21-53-15",
+      "template_name": "CloseDrawer",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseDrawer.mimicgen.v1",
+      "provider": "robocasa_mimicgen_drawers",
+      "provider_code_sha256": "14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/formal-report.json",
+        "sha256": "a9032491286aad7b3915b6ef26eeee1e10ffcfb82cafaea2d04879db40fb7eaa"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseElectricKettleLid",
+      "registry_line": 56,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseElectricKettleLid/20250820/mg/demo/2025-08-20-21-53-23",
+      "template_name": "CloseElectricKettleLid",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseElectricKettleLid.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_electric_kettle_lid",
+      "provider_code_sha256": "2696f526a350727657c42d99ce5eb90e7e400991dacdc0f05f4cc411865c8cef",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/formal-platform/generation/source-family-aliases.json",
+        "sha256": "dd55ac90e8ed21097c1e32b3d2457deec03622cbab13a4de378a9481d134aed8"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseFridge",
+      "registry_line": 63,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseFridge/20250819/mg/demo/2025-08-20-21-53-31",
+      "template_name": "CloseFridge",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseFridge.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_fridge",
+      "provider_code_sha256": "97f328c0af17bf21873efdf7ea779be1c03f2961974d34a878a65e22069f0fcc",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/formal-platform/generation/source-family-aliases.json",
+        "sha256": "59b8c12704f019d8ebc264fe3b6abb9a168609a2943363944c121e0197a0279e"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseFridgeDrawer",
+      "registry_line": 75,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseFridgeDrawer/20250821/mg/demo/2025-08-21-16-23-57",
+      "template_name": "CloseFridgeDrawer",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseFridgeDrawer.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_fridge_drawer",
+      "provider_code_sha256": "e8fd97e1e233acaa08704e4c7bab9ad9db5320906b20a4429be971821a2bd846",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/CloseFridgeDrawer/formal-report.json",
+        "sha256": "72f667cb0d1ddd8839b974bf1c349c0e5b244e6db4d795ba080d202df0fb4014"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseMicrowave",
+      "registry_line": 82,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseMicrowave/20250819/mg/demo/2025-08-20-21-54-00",
+      "template_name": "CloseMicrowave",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseMicrowave.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_microwave",
+      "provider_code_sha256": "22b224eff236b1e79d5e043ff61d2f984781e2d3a108b58ad48d914413fd4f04",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/CloseMicrowave/formal-platform/generation/source-family-aliases.json",
+        "sha256": "216db1a7427421cd3107ba3b1b5f4fb74cdfb820a0ccb054e2fc3925656aaee3"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseOven",
+      "registry_line": 89,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseOven/20250820/mg/demo/2025-08-20-21-54-06",
+      "template_name": "CloseOven",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseOven.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_oven",
+      "provider_code_sha256": "d63a8b6b63a73f19c277bc5417b4802bc5efb6c70ad9438ec7f5495ea2ccea7d",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/CloseOven/formal-report.json",
+        "sha256": "9acfb6c5bc7031be0daecd24158fff475dde26057cccec9eceb8a545e681b283"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseStandMixerHead",
+      "registry_line": 96,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseStandMixerHead/20250820/mg/demo/2025-08-20-21-54-11",
+      "template_name": "CloseStandMixerHead",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseStandMixerHead.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_stand_mixer_head",
+      "provider_code_sha256": "508c06bbf01b80206ac3483a2b8e04ca95e9fad2d737e78870f4fc15805f10ff",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/formal-platform/generation/source-family-aliases.json",
+        "sha256": "8381bac96ad99dc553957be62c825fcfeda69d9824dffd4f8f13d3706280e854"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CloseToasterOvenDoor",
+      "registry_line": 103,
+      "published_mg_path": "v1.0/pretrain/atomic/CloseToasterOvenDoor/20250820/mg/demo/2025-08-20-21-54-20",
+      "template_name": "CloseToasterOvenDoor",
+      "category": "admitted",
+      "recipe_id": "robocasa.CloseToasterOvenDoor.mimicgen.v1",
+      "provider": "robocasa_mimicgen_close_toaster_oven_door",
+      "provider_code_sha256": "44c34a516a34b16542a9aec7dcf723cb09f2d929147675accf4e8f5a8e297832",
+      "status": "passed",
+      "accepted_episodes": 11,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/CloseToasterOvenDoor/formal-platform/generation/source-family-aliases.json",
+        "sha256": "cb6d4c914898ec0ae7b10a91ab98e09d66d33c2ffc03fbe671427c3cff61e351"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CoffeeServeMug",
+      "registry_line": 118,
+      "published_mg_path": "v1.0/pretrain/atomic/CoffeeServeMug/20250819/mg/demo/2025-08-20-21-54-30",
+      "template_name": "CoffeeServeMug",
+      "category": "admitted",
+      "recipe_id": "robocasa.CoffeeServeMug.mimicgen.v1",
+      "provider": "robocasa_mimicgen_coffee_serve_mug",
+      "provider_code_sha256": "3a7b5f6fcc6d13c3989dfca832e9f2f6bf4a54a73675225898cd87ae72519990",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/CoffeeServeMug/formal-platform/generation/source-family-aliases.json",
+        "sha256": "c3d94e2b1a2a7685372cb765a57f906039ea89a5631e9ee2c60cf2d6ecf4b82d"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "CoffeeSetupMug",
+      "registry_line": 125,
+      "published_mg_path": "v1.0/pretrain/atomic/CoffeeSetupMug/20250819/mg/demo/2025-08-20-21-54-35",
+      "template_name": "CoffeeSetupMug",
+      "category": "admitted",
+      "recipe_id": "robocasa.CoffeeSetupMug.mimicgen.v1",
+      "provider": "robocasa_mimicgen_coffee_setup_mug",
+      "provider_code_sha256": "6c6f1b5ca0e6777a4a41d9c0fdff9d330caf015b77c81ab2662113ba4f1d9410",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/CoffeeSetupMug/formal-platform/generation/source-family-aliases.json",
+        "sha256": "1680dc3d759c5b6f2d25cea764a99d04fb93e2d8f9b339743625e5641dd71e21"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "LowerHeat",
+      "registry_line": 544,
+      "published_mg_path": null,
+      "template_name": null,
+      "category": "task_specific_entry_unidentified",
+      "status": "not_admitted_official_boundary",
+      "reason": "No task-specific generation entry identified in frozen evidence",
+      "reopen_when": "Official task-specific generation entry and source/config/interface contract become identifiable; then freeze a separate bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "MakeIcedCoffee",
+      "registry_line": 532,
+      "published_mg_path": null,
+      "template_name": null,
+      "category": "task_specific_entry_unidentified",
+      "status": "not_admitted_official_boundary",
+      "reason": "No task-specific generation entry identified in frozen evidence",
+      "reopen_when": "Official task-specific generation entry and source/config/interface contract become identifiable; then freeze a separate bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "NavigateKitchen",
+      "registry_line": 137,
+      "published_mg_path": null,
+      "template_name": null,
+      "category": "task_specific_entry_unidentified",
+      "status": "not_admitted_official_boundary",
+      "reason": "No task-specific generation entry identified in frozen evidence",
+      "reopen_when": "Official task-specific generation entry and source/config/interface contract become identifiable; then freeze a separate bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "OpenBlenderLid",
+      "registry_line": 146,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenBlenderLid/20250822/mg/demo/2025-08-22-13-33-18",
+      "template_name": "OpenBlenderLid",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenBlenderLid.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_blender_lid",
+      "provider_code_sha256": "798d7c848654f3f5db16142effb0eb37913d7634387d2fbfd656b3136491feaf",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/formal-platform/generation/source-family-aliases.json",
+        "sha256": "cc0a70f7a9bcc3634752e013ce8b543632c6971a0ba3b8fd0812dc4b1f2c0459"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenCabinet",
+      "registry_line": 153,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenCabinet/20250819/mg/demo/2025-08-20-21-54-43",
+      "template_name": "OpenCabinet",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenCabinet.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_cabinet",
+      "provider_code_sha256": "4a4b5f1ed1a6d63aee54743a1e6b56219c73ccec7826038b660f8b491baa8e35",
+      "status": "accepted_partial",
+      "accepted_episodes": 2,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": {
+        "actual": 2,
+        "reason": "cumulative_wall_budget",
+        "target": 10
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenCabinet/formal-platform/generation/source-family-aliases.json",
+        "sha256": "892ebbdb945c3b03b16fcbf11e530b89db01d30b75e0b358719c80277300a9f3"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenDishwasher",
+      "registry_line": 165,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenDishwasher/20250820/mg/demo/2025-08-20-21-54-51",
+      "template_name": "OpenDishwasher",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenDishwasher.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_dishwasher",
+      "provider_code_sha256": "4943d4b5926223a449477ac992e82b4d79627e3a007b18452d04e4b9109ac444",
+      "status": "accepted_partial",
+      "accepted_episodes": 6,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": {
+        "actual": 6,
+        "reason": "candidate_budget",
+        "target": 10
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/formal-platform/generation/source-family-aliases.json",
+        "sha256": "73e141a741caf4bbf127e58743eee1401f7eb579aaf3acf8eff270a236d4e29d"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenDrawer",
+      "registry_line": 172,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenDrawer/20250819/mg/demo/2025-08-20-21-55-00",
+      "template_name": "OpenDrawer",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenDrawer.mimicgen.v1",
+      "provider": "robocasa_mimicgen_drawers",
+      "provider_code_sha256": "14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/formal-report.json",
+        "sha256": "a74de1d15ecefce8a3b568b28495d003bac3dfdd478ce78f3a753a67c74f2da4"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenElectricKettleLid",
+      "registry_line": 184,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenElectricKettleLid/20250820/mg/demo/2025-08-20-21-55-09",
+      "template_name": "OpenElectricKettleLid",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenElectricKettleLid.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_electric_kettle_lid",
+      "provider_code_sha256": "1d37bc98a4788ac91d66c8e5d4a72ef16adf7f5e2872c69ee0b6661180f25491",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/formal-platform/generation/source-family-aliases.json",
+        "sha256": "c62cc2c95bdbd7e287b2560223476ffa4280eb8cfdca9bd700bae0660d072b9d"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenFridge",
+      "registry_line": 191,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenFridge/20250819/mg/demo/2025-08-20-21-55-16",
+      "template_name": "OpenFridge",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenFridge.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_fridge",
+      "provider_code_sha256": "ebf7c5ac0970447e5dd276f27abee59bc0f6d300dc6f0de143221d8ef86b893d",
+      "status": "accepted_partial",
+      "accepted_episodes": 6,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": {
+        "actual": 6,
+        "reason": "cumulative_wall_budget",
+        "target": 10
+      },
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/formal-platform/generation/source-family-aliases.json",
+        "sha256": "b6c6aeb1f458c325e8b29a1141b48b4a66d47e47316173177a2f5ce3e7cf8b22"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenFridgeDrawer",
+      "registry_line": 198,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenFridgeDrawer/20250821/mg/demo/2025-08-21-15-35-16",
+      "template_name": "OpenFridgeDrawer",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenFridgeDrawer.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_fridge_drawer",
+      "provider_code_sha256": "ce3324f80d795f02deeecb1ded269a62f849f76e2157e79bad8d88d249821801",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/OpenFridgeDrawer/formal-report.json",
+        "sha256": "39a622c07908b97f76a65622cc89ab4a1fbed2e491471eb0bffd0f4ba4d45c56"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenMicrowave",
+      "registry_line": 205,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenMicrowave/20250819/mg/demo/2025-08-20-21-55-16",
+      "template_name": "OpenMicrowave",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenMicrowave.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_microwave",
+      "provider_code_sha256": "9fe188bedb3249cf9a48f2abc7daa434f86879a570bb1456bf3d4c6e0db0a18b",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/OpenMicrowave/formal-platform/generation/source-family-aliases.json",
+        "sha256": "414fc1a6f9a36dadee30e6e151185bb84233e6296930edde15832e7b59d58da5"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenOven",
+      "registry_line": 212,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenOven/20250820/mg/demo/2025-08-20-21-55-18",
+      "template_name": "OpenOven",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenOven.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_oven",
+      "provider_code_sha256": "b26d378edbcbf7722aadd96db48bb986219ce618eac3f666c5ebb5530caa20a0",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/OpenOven/formal-report.json",
+        "sha256": "8f3bbcd8bde6ab2fa0e81ce5896063fd885371c3f0d17b0586c2b99dd9548861"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenStandMixerHead",
+      "registry_line": 219,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenStandMixerHead/20250820/mg/demo/2025-08-20-21-55-26",
+      "template_name": "OpenStandMixerHead",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenStandMixerHead.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_stand_mixer_head",
+      "provider_code_sha256": "df09b6b71e3138dd0618bdfb0c02e2974b2143dc15fdf6bb1521ca54d0cc4bca",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/formal-platform/generation/source-family-aliases.json",
+        "sha256": "a84d9e6bd56ad5b22592587eb47c1432fb331a513282401849f8df3f11ccb824"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "OpenToasterOvenDoor",
+      "registry_line": 231,
+      "published_mg_path": "v1.0/pretrain/atomic/OpenToasterOvenDoor/mg/demo/2025-08-02-08-07-17",
+      "template_name": "OpenToasterOvenDoor",
+      "category": "admitted",
+      "recipe_id": "robocasa.OpenToasterOvenDoor.mimicgen.v1",
+      "provider": "robocasa_mimicgen_open_toaster_oven_door",
+      "provider_code_sha256": "a6f603de6f3ad67d0da352f3a95242bb01343c46cbb634ea35588b582e8d761f",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-doors-20261028/OpenToasterOvenDoor/formal-platform/generation/source-family-aliases.json",
+        "sha256": "76d8d1b8e15813efea18d6e9ac55d94bc05fe71429991cc682548f2248b79bb5"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "PackDessert",
+      "registry_line": 550,
+      "published_mg_path": null,
+      "template_name": null,
+      "category": "task_specific_entry_unidentified",
+      "status": "not_admitted_official_boundary",
+      "reason": "No task-specific generation entry identified in frozen evidence",
+      "reopen_when": "Official task-specific generation entry and source/config/interface contract become identifiable; then freeze a separate bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCabinetToCounter",
+      "registry_line": 238,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCabinetToCounter/20250819/mg/demo/2025-08-20-21-56-18",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCounterToBlender",
+      "registry_line": 245,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToBlender/20250822/mg/demo/2025-08-22-14-46-12",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCounterToCabinet",
+      "registry_line": 252,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToCabinet/20250819/mg/demo/2025-08-20-21-56-25",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCounterToDrawer",
+      "registry_line": 267,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToDrawer/20250821/mg/demo/2025-08-21-15-44-03",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCounterToMicrowave",
+      "registry_line": 274,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToMicrowave/20250819/mg/demo/2025-08-20-21-56-32",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCounterToOven",
+      "registry_line": 281,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToOven/20250819/mg/demo/2025-08-20-21-56-41",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCounterToSink",
+      "registry_line": 288,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToSink/20250819/mg/demo/2025-08-20-22-32-27",
+      "template_name": "PnPCounterToSink",
+      "category": "admitted",
+      "recipe_id": "robocasa.PickPlaceCounterToSink.mimicgen.v1",
+      "provider": "robocasa_mimicgen",
+      "provider_code_sha256": "4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/continuation-report.json",
+        "sha256": "9b56a79786f2cea54d1afe76c322299db69d80bf781ae6d68d3399c818bad6bc"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "PickPlaceCounterToStandMixer",
+      "registry_line": 295,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToStandMixer/20250820/mg/demo/2025-08-20-22-33-43",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCounterToStove",
+      "registry_line": 302,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToStove/20250819/mg/demo/2025-08-20-22-33-04",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceCounterToToasterOven",
+      "registry_line": 314,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceCounterToToasterOven/20250819/mg/demo/2025-08-20-22-33-52",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceDrawerToCounter",
+      "registry_line": 321,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceDrawerToCounter/20250820/mg/demo/2025-08-20-21-57-07",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceFridgeDrawerToShelf",
+      "registry_line": 333,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceFridgeDrawerToShelf/20250821/mg/demo/2025-08-21-15-16-21",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceFridgeShelfToDrawer",
+      "registry_line": 340,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceFridgeShelfToDrawer/20250821/mg/demo/2025-08-21-15-17-53",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceMicrowaveToCounter",
+      "registry_line": 347,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceMicrowaveToCounter/20250819/mg/demo/2025-08-20-22-33-47",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceSinkToCounter",
+      "registry_line": 354,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceSinkToCounter/20250819/mg/demo/2025-08-20-22-34-07",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceStoveToCounter",
+      "registry_line": 366,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceStoveToCounter/20250819/mg/demo/2025-08-21-09-59-52",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceToasterOvenToCounter",
+      "registry_line": 373,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceToasterOvenToCounter/20250819/mg/demo/2025-08-21-10-00-21",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PickPlaceToasterToCounter",
+      "registry_line": 380,
+      "published_mg_path": "v1.0/pretrain/atomic/PickPlaceToasterToCounter/20250819/mg/demo/2025-08-21-09-48-26",
+      "template_name": null,
+      "category": "mapping_unproven",
+      "status": "not_admitted_official_boundary",
+      "reason": "MG data published; no proven current-task to legacy-template binding in frozen evidence",
+      "reopen_when": "Official evidence explicitly binds this current task to a compatible template/config/interface; then audit actual source metadata before a new bounded implementation goal",
+      "permanent_unsupported_claim": false
+    },
+    {
+      "task_id": "PreheatOven",
+      "registry_line": 395,
+      "published_mg_path": "v1.0/pretrain/atomic/PreheatOven/20250903/mg/demo/2025-09-04-10-51-08",
+      "template_name": "PreheatOven",
+      "category": "admitted",
+      "recipe_id": "robocasa.PreheatOven.mimicgen.v1",
+      "provider": "robocasa_mimicgen_preheat_oven",
+      "provider_code_sha256": "c0de0393e9b49278497050afdbdba21d795e54ef44b8141cd99f1536de3eecf9",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/generation/source-family-aliases.json",
+        "sha256": "0667788422a53689cdea3f7cda6b3edac72e3e20499b186559e8d2e793321e2b"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "SlideDishwasherRack",
+      "registry_line": 402,
+      "published_mg_path": "v1.0/pretrain/atomic/SlideDishwasherRack/20250820/mg/demo/2025-08-20-21-57-11",
+      "template_name": "SlideDishwasherRack",
+      "category": "admitted",
+      "recipe_id": "robocasa.SlideDishwasherRack.mimicgen.v1",
+      "provider": "robocasa_mimicgen_slide_dishwasher_rack",
+      "provider_code_sha256": "a514325b1464609408ea52ca4957c3a85974587292e6c0af86c83d4b71f791f7",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/SlideDishwasherRack/formal-report.json",
+        "sha256": "23ed18194cc0acec4599196fbcfc167e9fd940b284188ec09d1654fb538d6492"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "SlideOvenRack",
+      "registry_line": 414,
+      "published_mg_path": "v1.0/pretrain/atomic/SlideOvenRack/20250820/mg/demo/2025-08-20-21-57-16",
+      "template_name": "SlideOvenRack",
+      "category": "admitted",
+      "recipe_id": "robocasa.SlideOvenRack.mimicgen.v1",
+      "provider": "robocasa_mimicgen_slide_oven_rack",
+      "provider_code_sha256": "c632c29f24607ab81fec6958e2a7159f9c0d9d123167f5af87b6b51ab89da634",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideOvenRack/formal-report.json",
+        "sha256": "7e4f5b8e4c5228b6e5b64944b29346445dfb64c3fd64078f568f3424a800cd5b"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "SlideToasterOvenRack",
+      "registry_line": 421,
+      "published_mg_path": "v1.0/pretrain/atomic/SlideToasterOvenRack/20250820/mg/demo/2025-08-20-21-57-23",
+      "template_name": "SlideToasterOvenRack",
+      "category": "admitted",
+      "recipe_id": "robocasa.SlideToasterOvenRack.mimicgen.v1",
+      "provider": "robocasa_mimicgen_slide_toaster_oven_rack",
+      "provider_code_sha256": "f3b396ec3c6bd37223a67f8997b13b49a570730f0b9b389ca80af10f04d5a618",
+      "status": "passed",
+      "accepted_episodes": 20,
+      "formal_target_episodes": null,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideToasterOvenRack/formal-report.json",
+        "sha256": "f5580c518c90b12aa316e5f7489c6f5106c644ddb9a38597884bf1b177c3593a"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "StartCoffeeMachine",
+      "registry_line": 428,
+      "published_mg_path": "v1.0/pretrain/atomic/StartCoffeeMachine/20250819/mg/demo/2025-08-21-09-42-00",
+      "template_name": "StartCoffeeMachine",
+      "category": "admitted",
+      "recipe_id": "robocasa.StartCoffeeMachine.mimicgen.v1",
+      "provider": "robocasa_mimicgen_start_coffee_machine",
+      "provider_code_sha256": "831a9408db56c474fb8e0c96cc8d051abd586eeffd85b328abae0bf2619c1cf0",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/StartCoffeeMachine/formal-platform/generation/source-family-aliases.json",
+        "sha256": "a0f9809d7eb6ca259d5a8f0133f62280e83531fdf843bcbb387608c7ea9c4f77"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOffMicrowave",
+      "registry_line": 435,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOffMicrowave/20250819/mg/demo/2025-08-21-09-46-12",
+      "template_name": "TurnOffMicrowave",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOffMicrowave.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_off_microwave",
+      "provider_code_sha256": "c43bbfafc7f318c950c8f8eb507fcec3b76c44a3d02bdd5bd1e1ca866b99b0ce",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOffMicrowave/formal-platform/generation/source-family-aliases.json",
+        "sha256": "2c98cacc88a00419196cef3961f119084c5d91b3b730a22373036791b4cbe910"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOffSinkFaucet",
+      "registry_line": 442,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOffSinkFaucet/20250819/mg/demo/2025-08-21-10-27-00",
+      "template_name": "TurnOffSinkFaucet",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOffSinkFaucet.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_off_sink_faucet",
+      "provider_code_sha256": "62e3e69e92d3f420bc688398e0a650607f3129621dd9727ee397f4a56fefcfd7",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/formal-platform/generation/source-family-aliases.json",
+        "sha256": "d03f28d5c11488a350b3eddf049ce43c10168dfe986ec83eee9b366d66dd8119"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOffStove",
+      "registry_line": 449,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOffStove/20250819/mg/demo/2025-08-21-10-12-48",
+      "template_name": "TurnOffStove",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOffStove.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_off_stove",
+      "provider_code_sha256": "7a8b4f34bbee5255937a80f06543203594c42a275635a5af39e6c5bf82f68501",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOffStove/formal-platform/generation/source-family-aliases.json",
+        "sha256": "687614843c92488ee0c6064e1c838cc9bc899f5024a228574ddb4dc0f4ceb8fa"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOnBlender",
+      "registry_line": 461,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOnBlender/20250822/mg/demo/2025-08-22-13-37-52",
+      "template_name": "TurnOnBlender",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOnBlender.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_on_blender",
+      "provider_code_sha256": "3e94ad74bbdf499f7401e02e5e2c8be595abe9d35d7e0a0ba026165a630aa9c4",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/TurnOnBlender/formal-platform/generation/source-family-aliases.json",
+        "sha256": "26f6d6c955960e0c71ccdce95ad30bdc46350f5aac8e18f99a3141cb426332fb"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOnElectricKettle",
+      "registry_line": 468,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOnElectricKettle/20250820/mg/demo/2025-08-21-09-59-45",
+      "template_name": "TurnOnElectricKettle",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOnElectricKettle.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_on_electric_kettle",
+      "provider_code_sha256": "9131ebdd6ce40ad41a21e7b8f26224fda4dde5efa9c94d5f70afeff5a33b9cdb",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/TurnOnElectricKettle/formal-platform/generation/source-family-aliases.json",
+        "sha256": "0cbac3f47c143352fd9c2fcf187754820c5f78efbf70a086741da53c12d4afbf"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOnMicrowave",
+      "registry_line": 480,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOnMicrowave/20250819/mg/demo/2025-08-21-12-09-53",
+      "template_name": "TurnOnMicrowave",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOnMicrowave.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_on_microwave",
+      "provider_code_sha256": "7ae65152416f37f4778cb25c625cd0140885151b91fd2da99593ec4a2754bf93",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOnMicrowave/formal-platform/generation/source-family-aliases.json",
+        "sha256": "a9ec71f71a311bf4c9b310aa0b94d94bcda91df0651a338ec5383a07b9298953"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOnSinkFaucet",
+      "registry_line": 492,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOnSinkFaucet/20250819/mg/demo/2025-08-21-12-24-03",
+      "template_name": "TurnOnSinkFaucet",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOnSinkFaucet.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_on_sink_faucet",
+      "provider_code_sha256": "d2675d0933ae509a34f03ff89b34ec64cdddb418bf82535739eac22abad8b5d8",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/formal-platform/generation/source-family-aliases.json",
+        "sha256": "cd5d8d9b880bf11d1d1992df347f2249630c2c7e8a4057b44c1b046d7a65819e"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOnStove",
+      "registry_line": 504,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOnStove/20250819/mg/demo/2025-08-21-12-08-41",
+      "template_name": "TurnOnStove",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOnStove.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_on_stove",
+      "provider_code_sha256": "345661da41beba38d8613322cc9a4efbe2f9c275da93ad3cec6112a6031231a6",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOnStove/formal-platform/generation/source-family-aliases.json",
+        "sha256": "d67d9b6364c17cc0c6078942339c90460f719d9875bb446c4531a7bf618403bb"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOnToaster",
+      "registry_line": 511,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOnToaster/20250820/mg/demo/2025-08-21-12-08-30",
+      "template_name": "TurnOnToaster",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOnToaster.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_on_toaster",
+      "provider_code_sha256": "79f155cba9770da006df96374bd6d55b8231cb1ae55680a559fcc55207dadd54",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/generation/source-family-aliases.json",
+        "sha256": "9ee316c6f830b425de6dc9cabecb6259ca84556601b8bc740ba938e94eebd77d"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnOnToasterOven",
+      "registry_line": 518,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnOnToasterOven/20250820/mg/demo/2025-08-21-12-35-58",
+      "template_name": "TurnOnToasterOven",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnOnToasterOven.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_on_toaster_oven",
+      "provider_code_sha256": "db0760c2b6ed0472f020c453a7e490b13506b534f98a7dca9784f57077ac496f",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/formal-platform/generation/source-family-aliases.json",
+        "sha256": "8765cfe6618b7bf3e4fd4371216f5a66ee7329ed9862fbd6313258d30bb5f8da"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    },
+    {
+      "task_id": "TurnSinkSpout",
+      "registry_line": 525,
+      "published_mg_path": "v1.0/pretrain/atomic/TurnSinkSpout/20250820/mg/demo/2025-08-21-12-27-22",
+      "template_name": "TurnSinkSpout",
+      "category": "admitted",
+      "recipe_id": "robocasa.TurnSinkSpout.mimicgen.v1",
+      "provider": "robocasa_mimicgen_turn_sink_spout",
+      "provider_code_sha256": "75e5525ed3f1696ef0cf7da985c10f3801bfa04f76a0cdcea184eb04adc309b5",
+      "status": "passed",
+      "accepted_episodes": 10,
+      "formal_target_episodes": 10,
+      "quantity_shortfall": null,
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/formal-platform/generation/source-family-aliases.json",
+        "sha256": "32d7f74a970ce5aa566aab3a37a0f5906087c6b649956d6354a2ca5b596e5d80"
+      },
+      "full_audit_reused": true,
+      "large_payload_read": false
+    }
+  ],
+  "evidence": [
+    {
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/validation-robocasa-mimicgen-g2-scope.json",
+      "sha256": "ac520ccb15847d20f24e3d23f23ccb9b3725ab90337104c22f649322f5e4c8a4"
+    },
+    {
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/validation-generation-capabilities.json",
+      "sha256": "a40162df9acf7568eb4b06dd0e35810bc6ffb57861357531b082b084135a6da2"
+    },
+    {
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/catalog.py",
+      "sha256": "1cb16c5073d3d8c8c0b3c19d3f9df1c78c8086a4e44afb620592e34a97436e8f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/docs/use_cases/mimicgen.md",
+      "sha256": "050b35aa8ad76c156ecb666277ca2eb5a0ab284f992560f28ce40b26206c03bb"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/deploy-catalog.json",
+      "sha256": "eee1fc89722b0dacce5ca5c5d98ed8b9c90fae41a45c393fde5df60464d2d1a1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/deploy-postcheck.json",
+      "sha256": "7900c55c0ba17966ae788004c15e1a65c390038252a4b80bf7ac0597efce60dd"
+    },
+    {
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/data-generation-acceptance-policy.md",
+      "sha256": "93c23606819731d746a6ccfe946978d1f27b04aed22c4907503f14121bea8225"
+    }
+  ],
+  "verification_scope": "Static source/identity and small report references; reuse existing full native audits and same-product deployed catalog. HDF5 existence/size only; no payload hashes or arrays reread; no fresh runtime validation claimed.",
+  "boundary": "The frozen, explicitly proven 43-task scope is covered; 22 tasks remain pending official evidence. This is not all RoboCasa environments or all future official versions.",
+  "native_calls": 0,
+  "downloads": 0,
+  "tests_run": 0,
+  "large_array_reads": 0,
+  "product_changed": false,
+  "legacy_records_changed": false,
+  "original_reports_checked": 33,
+  "historical_metadata_checked": 198,
+  "helper": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/audit-scope.py",
+    "sha256": "909fb66e4f5f0148469dd3595e3d681a4f366db03d20a1bfdddc091be2ba0a6b"
+  },
+  "previous_goal_turn_classification": "progress: created and committed G2.23 plan and activated actual tool goal",
+  "integration": {
+    "record": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/final-integration-record.json",
+    "scope": "Separate subsequent actual Git/tool receipt; this static audit itself does not claim future integration."
+  },
+  "cleanup": {
+    "new_native_or_test_outputs": 0,
+    "deleted_files": 0,
+    "retained": "Small static audit/helper and goal receipts only; official source, archives, runtime, caches and formal datasets untouched."
+  },
+  "local_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/static-audit-v2.json",
+    "sha256": "d7fcf8e8e29215d2f68804de230ab2f04a6cb176aabaf7754276dbc987f43ecf"
+  },
+  "independent_review": {
+    "status": "passed_after_metadata_guard_correction",
+    "finding": "Check original_report and historical_records_before for all derived reports, not only partial tasks",
+    "resolved": "v2 verifies all 33 original reports and 198 historical JSON references; hashes match",
+    "arrays_reread": false
+  },
+  "next_goal": {
+    "id": "G3.0",
+    "plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/g3.0-reviewed-plan.json",
+      "sha256": "d948957d0f951b5ed798076eb7c0608453ac89069dd086b54ac3c2b3facda677"
+    },
+    "decision": "The frozen 43 proven RoboCasa tasks are all admitted and 22 official-boundary exclusions are individually retained; proceed to RoboTwin evidence/policy reconciliation before new execution.",
+    "actual_implementation_blockers_in_proven_robocasa_scope": 0,
+    "robocasa_deferred_tasks": 22,
+    "tracked_plan_path": "docs/validation/robotwin-g3-evidence-plan.json"
+  }
+}

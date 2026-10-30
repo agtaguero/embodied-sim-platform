@@ -5,10 +5,45 @@
 [G2.0 审核记录](validation/validation-robocasa-mimicgen-g2-scope.json)。进度以
 [阶段账本](data-generation-benchmark-plan.md)为准。
 
-2026-10-29 生效的[统一验收政策](data-generation-acceptance-policy.md)适用于当前
-G2.5 及后续批次：每个独立组合至少 10 条官方成功轨迹，并完成原有完整性、身份、
-独立场景、划分、导出和训练读回检查。历史 G2.0/G2.1 快照及实际 20 条结果保持；
-以下旧批次数字不作为后续的新门槛。
+当前遵守[统一验收政策](data-generation-acceptance-policy.md)：新正式批次目标为每项10条；
+有界执行结束后，至少1条真实成功且全部适用数据审计通过可部分准入，另记实际数量、
+原目标与停止原因；0条仍不准入。身份、完整性、官方成功定义、划分、导出和训练
+读回要求保持。历史 G2.0/G2.1 快照、旧正式目标及实际20条结果不追溯改写。
+
+## 2026-10-30 当前收口结果（G2.23）
+
+固定四仓版本下，65个当前原子任务已逐项归类：**43项已准入、17项映射待证、
+5项任务专属入口未明确**。42项精确同名和1项官方教程明确映射，与已实现配方、
+任务/provider绑定及准入集合完全一致，没有已证明绑定的漏接项。43个任务绑定
+使用42个独立provider注册（OpenDrawer/CloseDrawer共用一个），不能混用这两个计数。
+
+其中38项达到适用验收门槛并以 passed 准入，5项按部分成功规则准入。
+CloseToasterOvenDoor 的11条按调整后的10条门槛通过，原20条目标未达的历史保持；
+不能把当前 passed 状态解释为所有旧目标均已达成。当前5项部分准入如下：
+
+| 任务 | 已审计成功 / 原目标 | 原停止原因 |
+|---|---:|---|
+| CloseBlenderLid | 1 / 10 | cumulative_wall_budget |
+| CloseCabinet | 5 / 10 | cumulative_wall_budget |
+| OpenCabinet | 2 / 10 | cumulative_wall_budget |
+| OpenDishwasher | 6 / 10 | candidate_budget |
+| OpenFridge | 6 / 10 | cumulative_wall_budget |
+
+本次复用既有完整原生审计，只核对官方源码、当前provider摘要、报告SHA、元数据
+验收字段，以及同一产品版本的已部署目录快照。HDF5仅查存在及大小，未重新读取或
+审计数组，也未运行新候选、准备、下载、全回归或服务刷新。
+逐任务记录与证据见[G2.23静态收口记录](validation/validation-robocasa-mimicgen-g2-scope-closeout.json)。
+
+17项名称映射待证任务仍具有官方MG数据发布路径，但不能据此推断旧PnP模板可用于
+当前PickPlace任务；需要官方明确绑定当前任务、模板、配置和接口，再审核真实源数据。
+另5项（NavigateKitchen、MakeIcedCoffee、CheesyBread、LowerHeat、PackDessert）需先找到
+该冻结版本的任务专属生成入口及完整契约。这22项逐项保留未准入原因和重开条件，
+属于官方依据尚未明确，不能称为“官方永久不支持”或自行创造接入。
+
+因此，可收口的是**本冻结版本已有明确依据的43项范围**；不代表65项原子任务或全部
+RoboCasa环境均已支持合成。后续按RoboTwin→ManiSkill推进，RoboTwin先审核既有证据
+与当前政策，仍不对未明确的RoboCasa任务开放准入。下文65项表格及旧模板表保持G2.0
+历史快照，当前状态以本节、逐任务收口记录和阶段账本为准。
 
 ## 固定依据与口径
 

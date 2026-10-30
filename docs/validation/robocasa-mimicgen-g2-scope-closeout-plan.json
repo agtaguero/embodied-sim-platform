@@ -1,7 +1,7 @@
 {
   "schema_version": "robocasa-mimicgen-scope-closeout-plan.v1",
   "goal_id": "G2.23",
-  "status": "ACTIVE_STATIC_RECONCILIATION",
+  "status": "STATIC_AUDIT_PASSED_GIT_CLOSEOUT_PENDING",
   "created_at": "2026-10-30T03:31:24.681494+00:00",
   "base_commit": "68d76a739387f8fb14a8b5f7752a225b70c2fbc8",
   "branch": "codex/robocasa-mimicgen-g2-scope-closeout",
@@ -99,7 +99,10 @@
     "Document-only checks and ff-only local integration complete; no unneeded test output retained."
   ],
   "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030",
-  "next_goal": null,
+  "next_goal": {
+    "id": "G3.0",
+    "plan": "docs/validation/robotwin-g3-evidence-plan.json"
+  },
   "goal_tool_record": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/goal-tool-created.json",
   "goal_tool_created": true,
   "goal_tool_record_sha256": "bac33e4cf712c5ecf6e9b7c0ddbd3afa75ad77d9ff42d6e8506a9ab8a91208a0",
@@ -111,5 +114,9 @@
     "full_target_count": 38,
     "partial_count": 5,
     "native_execution_started": false
-  }
+  },
+  "audit": {
+    "path": "docs/validation/validation-robocasa-mimicgen-g2-scope-closeout.json"
+  },
+  "next_action": "Commit/ff-only integrate static findings, verify main, delete completed branch, record actual completion and activate reviewed G3.0."
 }
