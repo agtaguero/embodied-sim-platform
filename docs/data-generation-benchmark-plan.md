@@ -799,3 +799,15 @@ grab_roller、handover_block、handover_mic各clean/randomized，另含dump_bin_
 继续零原生/prepare/下载/HDF5预算、900秒离线处理和512MiB新增输出上限；复用
 已验证工具，只补实际缺项，不重读前批数组或在产品不变时重复全回归。当前只激活，
 尚未开始本批payload核验或更新gate。
+
+### G3.2 — 第二批10组合离线审核（部署前）
+
+20条现存轨迹各完成一次当前SHA核验，仅补dense补零与末帧终止标志；全部通过。
+复用匹配SHA的历史完整数组、原生时钟与训练reader证据，未新增原生、prepare、下载
+或HDF5导出。32候选/20成功/12拒绝完整保留，其中8次UnStableError已按固定官方源码
+定位为录制前初始化稳定性guard；失败候选与成功输出隔离，不改原execution_error标签。
+
+10项原本均可用，本批更新为保留原诊断2/2、现行2/10部分准入说明，不计为新增10项。
+产品代码不变，未重复全回归或前端构建；精确10项候选目录验证通过。
+[本批记录](validation/validation-robotwin-g3-offline-batch2.json)保存独立报告、核验与失败依据。
+仅新增必要小型证据文件，无新数组副本或待删除测试输出；canonical及安装缓存保留。

@@ -131,6 +131,7 @@
       "identity_sha256": "76c4ab9273ce51edce1cb39c73850d7958f5e7d82d55fb698d59d618d2590538"
     }
   ],
-  "execution_started": false,
-  "current_note": "Activated exact reviewed G3.2 after actual G3.1 tool completion and main/deployment/branch cleanup. No new arrays read, gate changed, native run or test yet. Reuse G3.1 verifier; only fill actual missing evidence."
+  "execution_started": true,
+  "current_note": "Exact10 original identities match;20 retained bytes verified once;padding/completion gaps passed;10 proposed2/10 admission reports. Original32attempts/20successes/12rejects retained. Product unchanged;independent review/main/deployment pending.",
+  "result": "docs/validation/validation-robotwin-g3-offline-batch2.json"
 }
