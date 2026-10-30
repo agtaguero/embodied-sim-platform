@@ -983,3 +983,18 @@ API使用公开validation_*字段并立即保存就绪快照，不重跑原生�
 
 收尾记录`225f2af`已快进main并确认代码树一致，完成分支已删除，未推送。
 新增时间窗口内未新增原生候选、未重读轨迹数组，所有待办与清理证据均已保存。
+
+### G3.8 — 第八批10组合离线准入（已启动）
+
+G3.7最终主线`339a920`，实际API/UI、现有记录、最终stat、分支删除均已完成。
+工具goal计时17分49秒；用户追加收尾窗口360秒，最终集成记账/完成回执在362秒，
+多出的2秒如实记录在最终集成回执，未继续数据验证。bottles.clean仍暂缓，保留原
+两条轨迹，独立有界traceback诊断待审；不并入G3.8或G3.12预算。
+
+已按原审定顺序激活G3.8，分支`codex/robotwin-g3-offline-batch8`：rotate_qrcode两配置、
+scan_object.clean、stack_blocks_three/stack_bowls_three/stack_bowls_two各两配置、
+stamp_seal.clean，共20条、414096646字节。
+[冻结计划](validation/robotwin-g3-offline-batch8-plan.json)绑定前批真实完成/集成/API回执。
+沿用独立900秒/512MiB/零原生预算，当前仅激活，尚未读取本批payload或修改gate。
+本批提前留至少120秒Git收尾，实际API使用公开validation_*字段，就绪快照立即保存
+并检查UI；工具步骤按退出码串行判断，任一核验失败不得直接标记goal完成。
