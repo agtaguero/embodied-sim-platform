@@ -847,3 +847,13 @@ G3.3已以`10e8af3`快进main；产品不变，无需服务重启。仅一次合
 20条保留数据的最终stat仍与一次字节核验时一致，没有重新读取数组。完成分支已删除，
 未推送；只保留必要证据和canonical，未产生可删除的测试副本。验证页保留供下一批
 合后复用，避免重复打开和预部署刷新。
+
+### G3.4 — 第四批10组合离线准入（已启动）
+
+G3.3工具goal已实际完成，约12分26秒，主线收尾`0db71f9`，完成分支已删除。
+G3.4工具goal已激活，分支`codex/robotwin-g3-offline-batch4`。范围为open_microwave.clean、
+pick_diverse_bottles/pick_dual_bottles/place_a2b_left/place_a2b_right各clean/randomized、
+place_bread_basket.clean，共20条、231218372字节。[冻结计划](validation/robotwin-g3-offline-batch4-plan.json)
+沿用原目标2/比较10、900秒/512MiB/零原生预算；保留全部原始失败、按任务复用
+匹配历史审计。当前仅激活，未开始本批数组核验或gate更新。IAB验证页tab7保留，
+下批只在合后复用刷新；部署前以已保存快照为基线，不触发额外全目录扫描。
