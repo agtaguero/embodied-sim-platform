@@ -800,7 +800,7 @@ grab_roller、handover_block、handover_mic各clean/randomized，另含dump_bin_
 已验证工具，只补实际缺项，不重读前批数组或在产品不变时重复全回归。当前只激活，
 尚未开始本批payload核验或更新gate。
 
-### G3.2 — 第二批10组合离线审核（部署前）
+### G3.2 — 第二批10组合离线审核（已完成）
 
 20条现存轨迹各完成一次当前SHA核验，仅补dense补零与末帧终止标志；全部通过。
 复用匹配SHA的历史完整数组、原生时钟与训练reader证据，未新增原生、prepare、下载
@@ -811,3 +811,9 @@ grab_roller、handover_block、handover_mic各clean/randomized，另含dump_bin_
 产品代码不变，未重复全回归或前端构建；精确10项候选目录验证通过。
 [本批记录](validation/validation-robotwin-g3-offline-batch2.json)保存独立报告、核验与失败依据。
 仅新增必要小型证据文件，无新数组副本或待删除测试输出；canonical及安装缓存保留。
+
+G3.2已以`88f9403`快进main；产品代码未变，服务无需重启，检测gate摘要变化后
+重新加载。一次合后目录检查约231秒；部署前读取过期快照曾触发正常TTL刷新，此后
+没有强制刷新或strict全目录探测。API与页面逐项核对10项2/10说明通过，既有8作业、
+8数据集、56运行记录摘要不变；总可用174、RoboTwin原生脚本61保持。已删除完成分支，
+未推送。只保留必要小型证据和20条canonical，无可删除的新测试副本；不重复全回归。

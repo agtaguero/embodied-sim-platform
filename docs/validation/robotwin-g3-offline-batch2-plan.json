@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.2",
-  "status": "ACTIVE",
+  "status": "COMPLETED",
   "activated_at": "2026-10-30T04:47:38.036142+00:00",
   "base_commit": "af970376905091841006012813eaeeec9b6d108d",
   "branch": "codex/robotwin-g3-offline-batch2",
@@ -12,7 +12,7 @@
   "scope": {
     "id": "G3.2",
     "kind": "offline_small2_admission",
-    "status": "ACTIVE",
+    "status": "COMPLETED",
     "recipe_ids": [
       "robotwin.click_bell.clean.script.v1",
       "robotwin.click_bell.randomized.script.v1",
@@ -132,6 +132,7 @@
     }
   ],
   "execution_started": true,
-  "current_note": "Exact10 original identities match;20 retained bytes verified once;padding/completion gaps passed;10 proposed2/10 admission reports. Original32attempts/20successes/12rejects retained. Product unchanged;independent review/main/deployment pending.",
-  "result": "docs/validation/validation-robotwin-g3-offline-batch2.json"
+  "current_note": "10 offline admissions reviewed, main ff-only merged and deployed with unchanged product;API and exact10 UI passed;all32original candidates retained;20payloads each hash-verified once;no native/new data copies;branch deleted. Tool completion follows documentation closeout.",
+  "result": "docs/validation/validation-robotwin-g3-offline-batch2.json",
+  "completed_at": "2026-10-30T05:00:55.290840+00:00"
 }
