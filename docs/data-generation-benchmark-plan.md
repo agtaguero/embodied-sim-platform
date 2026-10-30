@@ -939,3 +939,13 @@ G3.6以`bf967d8`快进main，产品不变、未重启服务。一次合后后台
 已有8作业/8数据集/56运行摘要不变，20条最终stat与一次SHA核验时一致，无重读。
 完成分支已删除，未推送；本批无废弃数组或需删除的临时数据，只保留必要小型证据、
 canonical、官方资产及安装缓存。最终完成回执在下一目标激活时绑定。
+
+### G3.7 — 第七批10组合离线准入（已启动）
+
+G3.6工具goal已实际完成，用时10分46秒，主线收尾`ee03035`，完成分支已删除。
+G3.7已激活于`codex/robotwin-g3-offline-batch7`。精确范围为place_object_scale.randomized、
+place_object_stand.randomized、place_phone_stand/place_shoe/press_stapler各clean/randomized、
+put_bottles_dustbin.clean、put_object_cabinet.clean，共20条、283315137字节。
+[冻结计划](validation/robotwin-g3-offline-batch7-plan.json)绑定真实前批完成回执和部署快照，
+沿用原目标2/比较10及900秒/512MiB/零原生预算；只补真实历史缺项，不重复全测或原生。
+当前仅激活，尚未核验本批数组或修改gate；tab7保留，只在合后API就绪时刷新。
