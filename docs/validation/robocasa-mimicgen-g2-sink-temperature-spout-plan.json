@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.20",
   "created_at": "2026-10-30T00:24:03.907851+00:00",
-  "status": "PREPARED_FINAL_PRODUCT_VALIDATION_PENDING",
+  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
   "activated": true,
   "scope": [
     "AdjustWaterTemperature",
@@ -877,7 +877,7 @@
   },
   "base_commit": "ee3149cccb7a11507397dcaf4657316552200c71",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030",
-  "next_action": "Both actual prepared/default-gripper bindings are frozen; run one complete platform regression plus frontend cases/build, then freeze tested identities before bounded native candidates.",
+  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
   "evidence": {
     "registry": {
       "repository": "robocasa",
@@ -1066,7 +1066,7 @@
       }
     }
   },
-  "updated_at": "2026-10-30T01:07:10.924527+00:00",
+  "updated_at": "2026-10-30T01:11:18.041668+00:00",
   "branch": "codex/robocasa-mimicgen-g2-sink-temperature-spout",
   "frozen_official_sources": {
     "robocasa": {
