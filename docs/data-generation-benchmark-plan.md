@@ -24,6 +24,16 @@ CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
 G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 G2.22已完成。G2.23已收口本冻结版43项明确支持范围，22项官方依据待明确的任务保留边界；G3.0已完成RoboTwin证据与政策衔接审核；G3.1已激活，复用10个小批数据。
 
+## 2026-10-30 阶段推进优先级修订
+
+用户要求持续运行goal、尽快收尾RoboTwin并进入下一阶段。RoboTwin以
+`CLOSED_WITH_DEFERRED`交接：固定100组合中98项准入、2项延期停用，408条准入成功
+和2条暂缓成功证据保留。此状态只表示本轮阶段工作收尾，不表示100/100通过。
+两项修复转入[明确的延期清单](validation/validation-robotwin-g3-stage-handoff.json)，
+无已确认可直接采用的官方修复时，不再以重复诊断或推测性环境改版阻塞ManiSkill。
+这条最新用户优先级覆盖下方历史记录中的“暂缓项解决前不得进入ManiSkill”；
+历史失败、冻结计划和准入条件不改写。原G3.18提出的官方依赖基线比较作为延期修复选项保留。
+
 ## 官方支持边界
 
 1. 接入必须有固定官方版本的明确依据：官方文档、生成脚本/注册表、任务配置或
@@ -76,13 +86,14 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.23 | DONE | 65项静态核对完成：43项已准入，17项映射待证、5项入口未明确；已合入并清理完成分支 | G3.0 |
 | G2.n | PROVEN_SCOPE_COVERED | 固定版本42同名+1教程映射共43项均准入；22项缺少明确官方依据，保留重开条件；不宣称所有RoboCasa环境完成 | G3.0；官方新证据出现时另开RoboCasa批次 |
 | G3.0 | DONE | 100组合库存及官方/数据契约已核对，410条保留；4部分均有历史读回，真实缺口分类；无原生/数组读取/gate修改 | G3.1离线10组合 |
-| G3.1 | ACTIVE | stack_blocks_two、beat_block_hammer、blocks_ranking_rgb、blocks_ranking_size、click_alarmclock各clean/randomized；20条现有数据独立离线准入，原生预算0 | G3.2 |
-| G3.n | QUEUED | 依G3.0证据复用或补齐适用完整审计，必要时另定有界原生；目标10、至少1条完整审计可部分准入，保留所有旧目标和失败统计 | G4，前提是RoboTwin阶段交付完成 |
+| G3.1 | DONE | stack_blocks_two、beat_block_hammer、blocks_ranking_rgb、blocks_ranking_size、click_alarmclock各clean/randomized；20条现有数据独立离线准入，原生预算0 | G3.2 |
+| G3.n | CLOSED_WITH_DEFERRED | 固定100组合已对账；98项准入、2项延期停用，408条准入成功；失败及重开条件保留，不宣称全部通过 | G4，按2026-10-30用户优先级交接 |
+| G3.19 | CLOSED_WITH_DEFERRED | 复用有效证据完成RoboTwin阶段交接；两项未解决故障保持停用，不追加重复候选 | G4 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
 | G5.n | QUEUED | ManiSkill官方规划生成按任务—机器人—控制组合接入；复用已验证Panda/SO100，补全明确支持的遗漏入口，包括待验收xArm6组合 | G6.n |
 | G6.n | QUEUED | ManiSkill官方策略生成和官方示范处理：有官方权重先复用；只有明确训练配方的单列有预算复现批次；示范重放独立统计。冻结支持清单全部接通、验证与平台发布后收尾 | 本期官方接入总结 |
 
-状态含 QUEUED、IN_PROGRESS、VERIFIED、DONE、NEEDS_ATTENTION；只有完成本阶段
+状态含 QUEUED、IN_PROGRESS、VERIFIED、DONE、NEEDS_ATTENTION、CLOSED_WITH_DEFERRED；只有完成本阶段
 适用验收、本地提交、主线集成、合后复核和清理后才可标DONE。某批次执行结束但
 含失败项只表示执行结束，不表示该批次全部验收成功；失败项保留待办，不自动换简单任务凑数。
 
@@ -1270,3 +1281,12 @@ bottles.clean原始candidate0的IndexError；保留已有2条成功，不借用r
 下一目标G3.19以官方依赖基线为依据，先复用缓存并核对独立环境的精确安装规格；
 基线就绪后才按新的冻结身份和预算做同seed对照，保留现有运行时。版本对齐目前只是
 待验证的比较方案，不是已证明的修复。本轮不追加候选、不转移旧预算、不启动ManiSkill。
+
+### G3.19 — RoboTwin阶段交接，98项准入、2项延期停用
+
+按用户最新持续推进要求，[阶段收尾记录](validation/validation-robotwin-g3-stage-handoff.json)
+复用既有100组合对账及最新两次重跑/姿态取证。当前准入表中12项保留20条正式结果、
+82项各2条部分成功、4项各1条部分成功，共98项/408条；剩余bottles.clean与
+cabinet.randomized以精确故障、保留证据和重开条件延期，不新增准入或伪称修复。
+本轮未执行原生候选、旧数组操作或安装，未重复无变更的测试/API/UI；有效数据和缓存保留。
+主线收尾后自动进入G4官方ManiSkill支持核对，53项评测过滤结果不作为官方任务上限。
