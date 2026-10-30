@@ -1,0 +1,14 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "maniskill_source_replay_rollball_pose",
+  "module": "source_replay_rollball_pose",
+  "sources": [
+    "config/generation/maniskill-rollball-pose-source.json",
+    "local_platform/generation/native.py",
+    "local_platform/generation/native_maniskill.py",
+    "local_platform/generation/source_replay.py",
+    "local_platform/generation/source_replay_assets.py",
+    "local_platform/runners/maniskill.py",
+    "config/runtime-specs/maniskill/tasks.json"
+  ]
+}

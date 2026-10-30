@@ -1,0 +1,322 @@
+{
+  "schema_version": "maniskill-g623-replay-validation.v1",
+  "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+  "base_commit": "8547f7e59b672afe247be7c4fd992af0f47dc488",
+  "plan": "maniskill-g623-replay-plan.json",
+  "plan_sha256": "bced06cea9e352f27ccede9500d21df9fd4c180bf031dc1774930b76b6dca7c8",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "RollBall-v1",
+    "robot": "panda",
+    "control_mode": "pd_ee_delta_pose",
+    "method": "SOURCE_REPLAY",
+    "recipe_id": "maniskill.RollBall-v1.panda.source_replay.pd_ee_delta_pose.v1",
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "camera_names": [
+      "base_camera"
+    ],
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "source_episode_count": 855
+  },
+  "native_result": {
+    "status": "passed",
+    "native_batches": 1,
+    "attempts": 13,
+    "accepted": 10,
+    "commands": 338,
+    "results": [
+      {
+        "recipe_id": "maniskill.RollBall-v1.panda.source_replay.pd_ee_delta_pose.v1",
+        "status": "passed",
+        "identity_sha256": "c5159aea8c510906f45fa920874bdd43242335de311cd3f9e375c3ca909af9f2",
+        "generation_id": "gen-7f9572386de345ea8897",
+        "dataset_id": "dataset-gen-7f9572386de345ea8897",
+        "dataset_sha256": "58e48b6063b398dbcb6b8d1832647b5650af0488b9d23130df45674abc85d7fd",
+        "attempted_candidates": 13,
+        "accepted_episodes": 10,
+        "commands": 338,
+        "training_reader_transitions": 338,
+        "rgb_observation_samples": 348,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T22:31:02.398993+00:00",
+        "finished_at": "2026-10-30T22:31:27.399793+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/pose/report.json",
+        "raw_report_sha256": "97f50f2a674d2378829c09cde173ef6eea2f8345bab89179dde68c4202d94d46"
+      }
+    ],
+    "rejection_reasons": {
+      "source_actions_exhausted_without_native_success": 3
+    },
+    "extra_candidates": 0,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true,
+    "method": "SOURCE_REPLAY",
+    "new_synthesis_episodes": 0
+  },
+  "held_bindings": [],
+  "official_boundary": "Exact official float32 raw7 replay only, no policy rollout, training, controller conversion, new scenes or new synthesized episodes. Reset source seed, restore all four complete state leaves once as [1,D], then raw commands until first native success or source/native80-step exhaustion.",
+  "reward_history": "Official reached_status starts at zero on reset; native reward updates it. It is not a serialized physics state and the adapter never restores it.",
+  "historical_source_review_correction": "The pinned scene loader does expand 1D articulation state before passing it onward; earlier G622 rationale claiming otherwise was inaccurate. Singleton source[0:1] remains the matching official batch form. Prior frozen evidence was not rewritten.",
+  "controller": "PDEEPoseController: root_translation:root_aligned_body_rotation. Native translation clips each raw coordinate and scales by0.1; rotation projects onto the unit L2 ball and multiplies by rot_lower=-0.1. GPU use_target=False passes the processed6D delta directly to native Jacobian/Levenberg-Marquardt IK. Preserve the official sign and route; no adapter clipping, normalization, Euler/quaternion conversion, target-state forcing, IK replacement or retry fallback. Absolute mimic gripper retains native[-.01,.04]mapping.",
+  "success": "Unmodified native ball-goal XY distance<0.1.",
+  "data_contract": {
+    "accepted_episodes": 10,
+    "commands": 338,
+    "training_reader_transitions": 338,
+    "rgb_observation_samples": 348,
+    "raw_action_dimension": 7,
+    "full_state_leaves": 4,
+    "t_plus_one": "passed",
+    "max_initial_restore_error": 7.525086402893066e-07,
+    "independent_source_action_byte_comparison": false,
+    "proof_scope": "Frozen straight-through implementation, behavioral tests, fixed source hashes and selected episode/provenance/T metadata alignment; normal pipeline full training readback. No additional independent source/output array byte comparison."
+  },
+  "lineage": "Conservative archive/task/episode-key family retained across modes; exact H5/sourceID pinned separately. Family equality does not establish equal physical trajectories.",
+  "version_limits": "Current single GPU ManiSkill3.0.1 compatibility only. Historical1024-env collection success labels and earlier source package are not present acceptance or historical physics/performance equivalence.",
+  "preservation": {
+    "old_gate_entries": 240,
+    "old_provider_identities": 77,
+    "old_maniskill_replay_bindings": 8,
+    "old_official_planner_policy_bindings": 40,
+    "after_replay_bindings": 9,
+    "after_replay_task_coverage": "6 / 6"
+  },
+  "tests": {
+    "focused": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 41,
+      "skipped": 0,
+      "failed": 0,
+      "warnings": 0,
+      "seconds": 1.28,
+      "summary": "41 passed in 1.28s",
+      "counts_from_log": {
+        "passed": 41
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/pytest-focused.log",
+      "log_sha256": "2f268b151f205b4d3df6a1e2cda1613f66743b71cee71aea390018110528e5c7",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/focused-report.json",
+      "context_sha256": "a454b517de6c8f49fe94b3fc98fb4e5247454a8f83435ec3e33e00525769f328",
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/focused-report.json",
+      "execution_report_sha256": "a454b517de6c8f49fe94b3fc98fb4e5247454a8f83435ec3e33e00525769f328",
+      "basetemp": "/tmp/maniskill-g623-pytest-focused",
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "SIM_PLATFORM_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_DATA": "/tmp/maniskill-g623-pytest-control-data"
+      },
+      "new_provider_passed": 38,
+      "inherited_catalog_passed": 3,
+      "junit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/pytest-focused.xml",
+        "sha256": "b45fbe6f61720f19d17f060f67f77584fcf2e1c66bc5da9fe2024838367c4011"
+      },
+      "inherited_catalog_nodes": [
+        "test_official_maniskill_and_libero_sources_are_fresh_each_request",
+        "test_selected_recipes_match_full_objects_and_keep_catalog_order",
+        "test_selection_does_not_probe_unrelated_runtime_provider_or_source"
+      ],
+      "scope": [
+        "tests/test_generation_source_replay_rollball_pose.py",
+        "tests/test_generation_catalog.py::test_official_maniskill_and_libero_sources_are_fresh_each_request",
+        "tests/test_generation_catalog.py::test_selected_recipes_match_full_objects_and_keep_catalog_order",
+        "tests/test_generation_catalog.py::test_selection_does_not_probe_unrelated_runtime_provider_or_source"
+      ],
+      "cleanup": {
+        "status": "completed",
+        "root": "/tmp/maniskill-g623-pytest-focused",
+        "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/pytest-focused-cleanup.json.gz",
+        "entries": 59,
+        "logical_regular_bytes": 183576,
+        "initial_unique_inode_allocated_bytes": 409600,
+        "fifo_test_fixtures": 0,
+        "protected": "Only this completed test run isolated fixture/control-data root; native outputs and real runtime/model/asset/cache/official source data remain outside scope.",
+        "root_exists": false,
+        "compressed_manifest_sha256": "c0916988ac89bf232d92d1d62ee68602aed43a67bd9b315212343a36c600d85f",
+        "uncompressed_manifest_sha256": "0118dda0bbd745811ab795389e63b0d54b4249cb4c2777f2c3bf2e5525a08bba",
+        "compressed_manifest_bytes": 2422,
+        "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+      }
+    },
+    "full_regression": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4477,
+      "skipped": 14,
+      "failed": 0,
+      "warnings": 2,
+      "seconds": 204.24,
+      "summary": "4477 passed, 14 skipped, 2 warnings in 204.24s (0:03:24)",
+      "counts_from_log": {
+        "passed": 4477,
+        "skipped": 14,
+        "warnings": 2
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/pytest-full.log",
+      "log_sha256": "2cfeb3c73905ec4f69d49fc793fda1a38128b6437adf50624e588a15de138d02",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/pytest-run-context.json",
+      "context_sha256": "f10204a240bec3406a25a205af26ca90fe76bfe9d67901e7ec31511828d37958",
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/pytest-run-context.json",
+      "execution_report_sha256": "f10204a240bec3406a25a205af26ca90fe76bfe9d67901e7ec31511828d37958",
+      "basetemp": "/tmp/maniskill-g623-pytest-full",
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "SIM_PLATFORM_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_DATA": "/tmp/maniskill-g623-pytest-control-data"
+      },
+      "scope": "Complete platform suite after frozen G6.2.3 pose replay implementation",
+      "exit_status_capture": "Direct pytest subprocess returncode and actual terminal completion",
+      "frozen_plan_sha256": "bced06cea9e352f27ccede9500d21df9fd4c180bf031dc1774930b76b6dca7c8",
+      "implementation_source_sha256": {
+        "local_platform/generation/catalog.py": "3123a33780220aca9fd367fe81696c1e510308231e05b811a01f8ede8047afdd",
+        "config/generation/maniskill-rollball-pose-source.json": "acf9087c964d838aeacbb0addc94e59f41dfaf0abec2b26ae9ede92b6e93d150",
+        "local_platform/generation/providers/maniskill_source_replay_rollball_pose.json": "664113597ad379042ab2320883c48fdc4ea1979c99a64f5e3781ac29c3304c82",
+        "local_platform/generation/source_replay_rollball_pose/__init__.py": "d80425bbcffd6002e32af230bd059aefc904b6f55d646aeceeffdb536121510c",
+        "local_platform/generation/source_replay_rollball_pose/source.py": "0930be5485c6a7429ccf5ef08dc20006288f56c2fa4cf85234cc43de0cf37260",
+        "local_platform/generation/source_replay_rollball_pose/assets.py": "3916d2a77df0b06c0efa6b90d9aaf7bb8bac6d5d97a6d55a7ad0a8938177dd92",
+        "local_platform/generation/source_replay_rollball_pose/runtime.py": "6c16aabe460253d95ac9fd2bace89b54d013e5e9dfb8d10ab1c76570a7101f85",
+        "tests/test_generation_source_replay_rollball_pose.py": "27f600c5df24399f4323501efb720da394c1f6be0ffbed6342d397cac2ba8181",
+        "tests/test_generation_catalog.py": "0d779553ec6512dc01ae34d87c228bbe56cad14b82cc5a0f9773b4a879fac46a"
+      },
+      "base_commit": "8547f7e59b672afe247be7c4fd992af0f47dc488",
+      "runner": {
+        "path": "/tmp/maniskill-g623-run-tests.py",
+        "sha256": "5525064a7c878165390e4038d64fedc9019e021ce0e3c889d7e4a0aa5082da25"
+      },
+      "existing_skip_explanation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/test-skip-review.json",
+        "sha256": "6192ef50a0928e61aacfed49da0e2fcf6d936e38a88a58f6aff2562ab70bb9c5",
+        "skipped": 14,
+        "scope": "Actual current inherited reasons; no new pose replay skips."
+      },
+      "passed_increment_from_previous": 38,
+      "warning_notes": [
+        "/home/byd/Projects/sim-platform/.venv/lib/python3.10/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead."
+      ]
+    },
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/test-report.json",
+      "sha256": "f197ee5cb1ffc272809817463a70e8207e4df2635a8d1384a0f115f6de2a1dec"
+    },
+    "catalog_freshness": "New isolated pose source mocked before verification; existing all-source freshness assertions retained."
+  },
+  "frontend": {
+    "changed": false,
+    "build": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/frontend-build.json",
+      "sha256": "8164cac53e628aee54caa83aeee9c2cd9e407e5004df13bf111174aba67471a2"
+    },
+    "integration": "pending"
+  },
+  "references": {
+    "input-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/input-preflight.json",
+      "sha256": "7208d6576a6239a3c66d01f11935bf71155dd46432636dda4eb227752d028061"
+    },
+    "source-boundary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/source-boundary.json",
+      "sha256": "0493768c582dfcdfd01a23b20c5934a0b48ce70bede6d03f8bc31c0dd1645f52"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/implementation-report.json",
+      "sha256": "3d68ed5fec31bbb83165f7fdd36c6205990fdeeb977c25377ac2d66c9e149976"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/source-review.json",
+      "sha256": "7286bcfd1c5d878e8f5dd9c45b43fb37c20fa192dd38e67e810d364bcb626b61"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/review.json",
+      "sha256": "654c943de24bb2a8dc38377ce9901b00fa6fa5b582429828b06f0d3d9e7d1582"
+    },
+    "source-preparation.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/source-preparation.json",
+      "sha256": "ed702d1e98c763f397c6b23dc75e40c01c9142b4102bbde1883a0139f5dd39f3"
+    },
+    "frozen-execution.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/frozen-execution.json",
+      "sha256": "0c6ff4e2e2fa8a2b7a648bdd01357d0c1b549203e16caae1720a2908206bd370"
+    },
+    "native-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/native-summary.json",
+      "sha256": "067aae11752bd8e9f84cbfe852009745499f2b108224403836209be00a2eb548"
+    },
+    "data-contract-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/data-contract-review.json",
+      "sha256": "968f7a09b2c702544ee156348cf6d144b064128604a9beb680c8b9af15589632"
+    },
+    "native-cleanup-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/native-cleanup-summary.json",
+      "sha256": "9eeb0b86503d505c54f4e2c4780104bfa2fe1f06af686c87721059ddabe487b8"
+    },
+    "next-goal-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/next-goal-preflight.json",
+      "sha256": "c9f94cfe097e33c7e2f479feb32d1a0f482d2f390e39608a9c1e3b26914a2f7e"
+    }
+  },
+  "cleanup": {
+    "native": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/native-cleanup-summary.json",
+      "sha256": "9eeb0b86503d505c54f4e2c4780104bfa2fe1f06af686c87721059ddabe487b8"
+    },
+    "fixtures": {
+      "status": "completed",
+      "roots": [
+        "/tmp/maniskill-g623-pytest-focused",
+        "/tmp/maniskill-g623-pytest-control-data",
+        "/tmp/maniskill-g623-pytest-full",
+        "/tmp/maniskill-g623-pytest-control-data"
+      ],
+      "reports": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/focused-cleanup.json",
+          "sha256": "b373eae0c6b35c896e07538a7b1e124b1d675f5d2364e065bd64da5ac0ace0e4"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/focused-control-data-cleanup.json",
+          "sha256": "3539e1ba27dbc56c8689fe010ba17bd8af4d89de665e06550363639f30482dad"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/full-cleanup.json",
+          "sha256": "f4de31ce4012cbe93f02e31d928d1d832f4423e3e753e446fc6ec2e44f84a31b"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g623-replay-rollball-pose-20261031/control-data-cleanup.json",
+          "sha256": "c001e48237bb005a763f046ede4258ddfaaa5932709a061cc42df0edb52f0901"
+        }
+      ],
+      "entries": 87237,
+      "logical_regular_bytes": 84517244,
+      "initial_unique_inode_allocated_bytes": 423956480,
+      "retained": "Test logs, contexts, terminal evidence, compact reports and compressed per-file manifests; official sources, native output, runtimes, models, downloads and installation caches untouched.",
+      "temporary_link": {
+        "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+        "target": "/home/byd/Projects/sim-platform/.venv",
+        "created_by_this_run": true,
+        "dev": 66307,
+        "inode": 39850029,
+        "mode": 41471,
+        "size": 37,
+        "mtime_ns": 1793399464329566014,
+        "ctime_ns": 1793399464329566014,
+        "process_references": [],
+        "removed": true,
+        "target_environment_preserved": true
+      },
+      "isolated_control_data_removed": true
+    }
+  },
+  "next": "G6.2.4: exact official PushT-v1/panda_stick/pd_ee_delta_pose SOURCE_REPLAY preflight. Verify arm-only6D actions, exact full state and unrecorded goal/mask transform fidelity under official100-step horizon; do not rerun held EE-position PPO. G6.2 stays IN_PROGRESS."
+}
