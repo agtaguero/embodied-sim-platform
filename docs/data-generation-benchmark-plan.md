@@ -1357,3 +1357,10 @@ ManiSkill官方规划现为17组合中16项准入、65条成功证据；xArm6 St
 固定3.0.1/Panda/state35/GPU单环境，官方`pd_ee_delta_pos`在20次候选内得到8条完整成功，按8/10部分准入并记录缺口；`pd_ee_delta_pose`和`pd_joint_delta_pos`均10候选/10成功。共40候选、28成功、233步与训练读取一致，12次拒绝均为50步时限，无执行错误，也未为补数量追加。
 独立绑定三份固定官方模型/元数据及PullCube源码，按其原生xy距离成功条件记录，保留原始actor动作与控制器语义；此前22项身份和证据不变。针对性17项、完整回归4115项通过（12跳过），实际API/UI确认8/10部分准入说明及其余两项可用。完整正式28条及官方缓存保留，112个重复中间文件约16.6MB和测试临时目录已清理。
 测试、API/UI和Git结果见[本轮验收](validation/validation-maniskill-g613-ppo.json)，预算见[冻结计划](validation/maniskill-g613-ppo-plan.json)。下一批G6.1.4为PokeCube三种官方已发布PPO，需独立核对54维状态及官方`goal_pos`字段实际语义。
+
+### G6.1.4 — PokeCube官方PPO原生验证完成，进行集成收尾
+
+固定3.0.1/Panda/state54/GPU单环境，`pd_ee_delta_pos` 20次候选/0条成功；`pd_ee_delta_pose` 16次候选/10条成功；`pd_joint_delta_pos` 10次候选/10条成功。共46候选、20条完整成功、401步及训练读取通过；拒绝均为官方50步时限，无执行错误、额外预热或追加候选。
+保留官方`goal_pos=peg.pose.p`、peg head直接位置偏移及xy距离<0.05且机器人静止的原生成功条件；原始actor动作直接交给官方控制器。三组模型、metadata、源码和资产按固定版本核对，旧25项身份与证据未变。
+针对性68项、完整回归4183项通过（12跳过）。完整正式20条与官方缓存保留，80个重复中间文件约26.7MB及测试临时目录已清理。0成功的组合保持停用，有成功的组合按规则记录准入；实际API/UI和Git收尾尚待完成。
+详见[冻结计划](validation/maniskill-g614-ppo-plan.json)与[本轮验收](validation/validation-maniskill-g614-ppo.json)。下一批G6.1.5为RollBall三种官方PPO，需要独立核对44维输入、80步官方时限和机器人根位姿。

@@ -6172,6 +6172,42 @@
       "worker_code_sha256": "afce8b66d1bc13e1fa049fbfc2342fe1d7d91770c01528e64caaf324520c5114",
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/joint/report.json",
       "raw_report_sha256": "fe0d6ee77116c682d456b9f4579fa660e0760db27cd12d6fe43fce95abad95da"
+    },
+    "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pose.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 207,
+      "dataset_sha256": "64785e2b05e71932e590105cdf66760ca4435e0e9c5784c7c4a5791883a0e1c2",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-540141e96ae14e35a45b",
+      "identity_sha256": "2ceac2ed31245bec851182ab7cd0e3d7e3a90c72f836bff43aaaa16043e3c4de",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "0584667c5bba8f3a303c9aea1d292d3b3a35ccd6213eb0a467fdf87b3fde74c4",
+      "quantity_shortfall": null,
+      "report": "docs/validation/validation-maniskill-g614-ppo.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "0d6167484637d8ce592d73b55d74ade5141850bca7f2143399c7d14d9bf1e92f",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/pose/report.json",
+      "raw_report_sha256": "dbaecaaf4dda7b5b0c4d086418253ba94178370177b561b8eba4332ba58e76a4"
+    },
+    "maniskill.PokeCube-v1.panda.ppo.pd_joint_delta_pos.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 194,
+      "dataset_sha256": "908ead423633d0bea4b374a91d32dd4c1e76c45036c22b774b264d7b27c25e93",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-e1b16b796fc34c719a0a",
+      "identity_sha256": "d609ba6ac99f72431d1552165f04b0be8a57a83c5c2ef4a44d3b6985952ea4bb",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "55ef5845d97ab420cb8cf9d3e0a8ee76726bce4d17cdc453310aab793215b1ba",
+      "quantity_shortfall": null,
+      "report": "docs/validation/validation-maniskill-g614-ppo.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "0d6167484637d8ce592d73b55d74ade5141850bca7f2143399c7d14d9bf1e92f",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/joint/report.json",
+      "raw_report_sha256": "87e06d79ebfe5f2e71d10204df6ebe26bc3e1efc26caed7e97764f9cb89beca7"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

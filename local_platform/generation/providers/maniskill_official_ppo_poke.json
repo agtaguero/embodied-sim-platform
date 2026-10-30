@@ -1,0 +1,14 @@
+{
+  "schema_version": "generation-provider.v1",
+  "id": "maniskill_official_ppo_poke",
+  "module": "native_ppo_poke",
+  "sources": [
+    "local_platform/generation/native.py",
+    "local_platform/generation/native_maniskill.py",
+    "local_platform/generation/native_ppo",
+    "local_platform/generation/native_ppo_ee",
+    "local_platform/generation/source_replay_assets.py",
+    "local_platform/runners/maniskill.py",
+    "config/runtime-specs/maniskill/tasks.json"
+  ]
+}

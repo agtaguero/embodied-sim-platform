@@ -181,7 +181,7 @@
       "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen.",
       "result_report": "validation-maniskill-g61-ppo.json",
       "accepted_binding": "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
-      "next_subgoal": "G6.1.4 PokeCube official published policies",
+      "next_subgoal": "G6.1.5 RollBall official published policies",
       "accepted_bindings": [
         "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
         "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
@@ -191,7 +191,9 @@
         "maniskill.PushCube-v1.panda.ppo.pd_joint_delta_pos.v1",
         "maniskill.PullCube-v1.panda.ppo.pd_ee_delta_pos.v1",
         "maniskill.PullCube-v1.panda.ppo.pd_ee_delta_pose.v1",
-        "maniskill.PullCube-v1.panda.ppo.pd_joint_delta_pos.v1"
+        "maniskill.PullCube-v1.panda.ppo.pd_joint_delta_pos.v1",
+        "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+        "maniskill.PokeCube-v1.panda.ppo.pd_joint_delta_pos.v1"
       ]
     },
     {
@@ -235,6 +237,23 @@
       "attempted_candidates": 40,
       "partial_binding": "pd_ee_delta_pos:8/10 after20 candidates; no extension",
       "next_subgoal": "G6.1.4 PokeCube official published policies"
+    },
+    {
+      "id": "G6.1.4",
+      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "scope": "Official PokeCube Panda state54 EEposition/EEpose/jointdelta PPO; independent provider preserves25 prior identities and native field semantics.",
+      "result_report": "validation-maniskill-g614-ppo.json",
+      "accepted_bindings": [
+        "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+        "maniskill.PokeCube-v1.panda.ppo.pd_joint_delta_pos.v1"
+      ],
+      "accepted_episodes": 20,
+      "attempted_candidates": 46,
+      "held_bindings": [
+        "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pos.v1"
+      ],
+      "quantity_shortfalls": {},
+      "next_subgoal": "G6.1.5 RollBall official published policies"
     },
     {
       "id": "G6.2",

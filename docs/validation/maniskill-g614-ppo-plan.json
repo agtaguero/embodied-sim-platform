@@ -1,0 +1,129 @@
+{
+  "schema_version": "maniskill-g614-ppo-plan.v1",
+  "status": "FROZEN_BEFORE_NATIVE",
+  "frozen_at": "2026-10-30T14:39:44.453252+00:00",
+  "base_commit": "36bad02cd6d0ad15701ee263bd7f0cfec3f9e610",
+  "scope": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "PokeCube-v1",
+    "robot": "panda",
+    "policy_observation": "state",
+    "policy_state_dimension": 54,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608"
+  },
+  "bindings": [
+    {
+      "recipe_id": "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+      "control_mode": "pd_ee_delta_pos",
+      "identity_sha256": "9cd20feaaa14058536922f38c669b036d621bb9701278196f527acabfd0865f0",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PokeCube-v1/ppo_pd_ee_delta_pos_ckpt.pt",
+        "size_bytes": 1176610,
+        "sha256": "c78517e7ac9e35dddee010f59863baabda4ba48f6533194d68682d750bc3a94d"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PokeCube-v1/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+        "size_bytes": 143222,
+        "sha256": "2d800e6871ef90d61ad21ac7ed9b983366eba4da0876231bd41e13945ddfee10"
+      },
+      "action_dimension": 4
+    },
+    {
+      "recipe_id": "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+      "control_mode": "pd_ee_delta_pose",
+      "identity_sha256": "2ceac2ed31245bec851182ab7cd0e3d7e3a90c72f836bff43aaaa16043e3c4de",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PokeCube-v1/ppo_pd_ee_delta_pose_ckpt.pt",
+        "size_bytes": 1179682,
+        "sha256": "b2debaac06733bd671bca60655c325ca19ff75f4c8a1dfc14c60f6306df84ed2"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PokeCube-v1/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+        "size_bytes": 109683,
+        "sha256": "cbe4b9f6b0c570833f817630008d19f6c6e771a2f08d2b113955327f4833d803"
+      },
+      "action_dimension": 7
+    },
+    {
+      "recipe_id": "maniskill.PokeCube-v1.panda.ppo.pd_joint_delta_pos.v1",
+      "control_mode": "pd_joint_delta_pos",
+      "identity_sha256": "d609ba6ac99f72431d1552165f04b0be8a57a83c5c2ef4a44d3b6985952ea4bb",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PokeCube-v1/ppo_pd_joint_delta_pos_ckpt.pt",
+        "size_bytes": 1180706,
+        "sha256": "eeb259372a0ae295221f119ab0b618e6f1b1da9286e0c1b2486ea1420cdc10d5"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PokeCube-v1/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+        "size_bytes": 183400,
+        "sha256": "82901a1a643a919882187c6bcaf3d5d647747914dc2fd0ab3b07da44ebef89e3"
+      },
+      "action_dimension": 8
+    }
+  ],
+  "per_binding_budget": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "request_max_steps": 2000,
+    "native_horizon": 50,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "native_order": [
+    "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+    "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+    "maniskill.PokeCube-v1.panda.ppo.pd_joint_delta_pos.v1"
+  ],
+  "warmups": 0,
+  "extra_candidates": 0,
+  "action_fidelity": "Original float32 actor_mean submitted and recorded unchanged; only official native controller handles clipping/scaling/rotation projection and GPU IK.",
+  "state_and_data": "Native54D state in official insertion order; goal_pos=peg.pose.p and peghead direct positional offset preserved. Complete T+1 RGB/proprio/fullstate, commands, native success and training reader.",
+  "admission": "10 full; 1-9 complete quality successes partial with shortfall; 0 or unresolved execution error disabled. No budget extension.",
+  "runtime_fidelity": "All three metadata independently bind baab60ede2e89167c1b7aaed41a9aa8e690a9d1e historical 1024-env rollout. Current fixed3.0.1 single-GPU-env first-success termination demonstrates compatibility, not metric replication.",
+  "preservation": "Previous25 official planner/PPO identities and evidence unchanged. RoboTwin2 and xArmStackCube deferred without reruns.",
+  "references": {
+    "fetch-record.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/fetch-record.json",
+      "sha256": "365909377634db36195bb27dbf2d96f746894f318a7da36c5d9c552d72af4451"
+    },
+    "checkpoint-inspection.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/checkpoint-inspection.json",
+      "sha256": "74c9772d03b4548bee62c8f26747ca1ad80bbfaf19cfb982ae56888504fbeb80"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/source-review.json",
+      "sha256": "3be9090171ce88baffbcb3cc9d62fccd0b5daacc07fd3086be84a99dc7b36387"
+    },
+    "pytest-focused.log": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/pytest-focused.log",
+      "sha256": "1d0396c77a56ff497a63a7cf8ae72cd66aa3dcad67479bbe7ed450457a324ab8"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/implementation-report.json",
+      "sha256": "1bfbbedefd5312f841891180694f231b871bdb1acefdb3ee27baea9602ed0f61"
+    },
+    "catalog-implementation-check.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/catalog-implementation-check.json",
+      "sha256": "d70e0c3f833711cafd6238bcd02c788aa4260fa2b58dd2dffc049d6b917fa11f"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/review.json",
+      "sha256": "d588b451dfb07c85b0ef0c7874e621d1de4657f765b0a156cfd21c5dc6bec10e"
+    },
+    "preflight-static-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/preflight-static-review.json",
+      "sha256": "4e35e83d2d0a3f0dda3ecac7bf9821fb0b2a4954e3f2e65ee5ffdab45043a80e"
+    },
+    "preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/preflight.json",
+      "sha256": "e7f0e0fcf6a3e7a64d76decf322bcd41706193c15e2c417be5d59ad015dc8511"
+    }
+  },
+  "cleanup": "Retain canonical full success, necessary failure, official models/source/install caches. Remove ended fixture and redundant worker/publication files after identity/no-reference checks.",
+  "completion": "Focused/full regression, reviewed gate, API/UI, docs, local commit/main ff/postcheck/branch cleanup; no push.",
+  "native_success": "Only official PokeCube evaluate/info.success: cube-goal xy distance<0.05 metres AND agent.is_static(0.2); reward-only grasp/alignment not added."
+}
