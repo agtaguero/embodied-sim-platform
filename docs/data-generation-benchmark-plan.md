@@ -1091,3 +1091,16 @@ G3.11 已完成：部署API及两项真实页面复核通过，总可用209项�
 删除已退出的一次性部署观察脚本，保留直接作为证据的gap-checker及两条canonical；
 官方资产、安装缓存和必要故障输入保留。完成分支已安全删除，未推送；下一目标G3.12
 沿用已审两项randomized异常有限诊断，bottles.clean仍暂缓且不转入该预算。
+
+### G3.12 — 两项 randomized 异常有限诊断（已激活，未执行）
+
+G3.11已完成并合入main `c355868`，工具用时24分1秒（含用户授权收尾追加）；
+两项1/10部分准入及部署API/UI通过，完成分支已清理。G3.12按已审计划激活
+open_microwave.randomized、put_bottles_dustbin.randomized，
+[冻结计划](validation/robotwin-g3-rejection-traceback-plan.json)绑定前批真实完成和部署证据。
+当前仅核对原报告/manifest摘要及两条canonical文件大小，无payload读取或原生诊断。
+下一步先核对任务source/runtime/config/asset身份和只读栈取证方式；每项准备≤30秒，
+准备、至多2次seed执行及清理合计≤210秒，全部至多4诊断、新产物≤128MiB。
+准备中的setup/reset也计候选，首seed3844042475，仅未复现或栈不完整时才1930590470；
+取得完整可行动栈即停，诊断数据不准入。原因和成功数据影响闭合后才审旧成功1/10；
+需源码/采集/协议修复则另立变更及重验范围。bottles.clean仍暂缓且不转入预算。
