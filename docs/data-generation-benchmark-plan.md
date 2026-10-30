@@ -1084,3 +1084,10 @@ G3.11按已审范围激活dump_bin_bigbin.randomized和scan_object.randomized，
 两项按1/10部分准入，gate新增2项、其余207项不变，bottles.clean继续暂缓。
 [本批记录](validation/validation-robotwin-g3-partial-reconciliation.json)保存契约、真实补检和原状态。
 用户已明确仅本次现有API/UI、清理和Git收尾追加至完成，不再读取轨迹或新增候选。
+
+G3.11 已完成：部署API及两项真实页面复核通过，总可用209项、RoboTwin原生脚本96项；
+页面保留原1/2、failed与现行1/10部分准入说明，8作业/8数据集/56运行摘要不变。
+本轮原900秒已超出，按用户“本次收尾追加至完成”完成API/UI、清理和Git，未追加候选或重读轨迹。
+删除已退出的一次性部署观察脚本，保留直接作为证据的gap-checker及两条canonical；
+官方资产、安装缓存和必要故障输入保留。完成分支已安全删除，未推送；下一目标G3.12
+沿用已审两项randomized异常有限诊断，bottles.clean仍暂缓且不转入该预算。

@@ -41,14 +41,14 @@
   },
   "schema_version": "robotwin-partial-reconciliation-plan.v1",
   "goal_id": "G3.11",
-  "status": "VERIFIED_PENDING_DEPLOYMENT",
+  "status": "COMPLETED",
   "activated_at": "2026-10-30T07:19:06+00:00",
   "base_commit": "63136747392a246e969293fa90004be6f3ce989d",
   "branch": "codex/robotwin-g3-partial-reconciliation",
   "scope": {
     "id": "G3.11",
     "kind": "offline_partial_quality_reconciliation",
-    "status": "ACTIVE",
+    "status": "COMPLETED",
     "recipe_ids": [
       "robotwin.dump_bin_bigbin.randomized.script.v1",
       "robotwin.scan_object.randomized.script.v1"
@@ -92,7 +92,7 @@
     "persistent_repl_handle": "g39Tab",
     "use": "Rebind existing tab if stale. Only changed-gate deployment needs one new scan; save ready result and inspect UI immediately. Reuse old snapshot only with exact unchanged proof and honest scope."
   },
-  "current_note": "Official contract decision and real missing checks passed; actual436 reader transitions and2 unique payload hashes, original failed/partial1of2 retained. Two1/10 admissions independently reviewed; user authorized existing closeout until complete.",
+  "current_note": "G3.11 complete: exact2 accepted_partial1/10, original failed/partial1of2 retained; real436 transitions and2 unique payload hashes; deployed API/UI passed; branch safely deleted. No extra candidates or payload reads during user-authorized closeout.",
   "selected_metadata_pointers": [
     {
       "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
@@ -114,5 +114,7 @@
   "closeout_authorization": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/closeout-authorization.json",
     "sha256": "9079c63797a0d29fd66657c71ba021d495a6d3162802b42a5e7d32bb9f051ea0"
-  }
+  },
+  "completed_at": "2026-10-30T07:42:30.887899+00:00",
+  "closeout_record": "docs/validation/validation-robotwin-g3-partial-reconciliation.json"
 }

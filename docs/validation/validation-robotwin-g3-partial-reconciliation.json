@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-partial-reconciliation-closeout.v1",
   "goal": "G3.11",
-  "status": "VERIFIED_PENDING_DEPLOYMENT",
+  "status": "COMPLETED",
   "base_commit": "63136747392a246e969293fa90004be6f3ce989d",
   "branch": "codex/robotwin-g3-partial-reconciliation",
   "scope": [
@@ -105,10 +105,10 @@
   "real_new_checks": "Production iter_transitions once per canonical dataset:270 dump +166 scan. Original file_digest checks each payload once; original read_episode validates once. Dump missing full-array/RGB/dense/padding/clock/finalflags checked on that loaded data; scan historical full-array coverage reused with reader intrinsic validation.",
   "official_boundary": "Original ordinary-provider native initial=false/final=true and fixed official success predicates satisfy applicable contract together with complete canonical/reader checks. Independent scanner functional transform/gripper cache reconstruction is not a generic mandatory requirement; absent state remains an explicit limit, never replaced by actor motion.",
   "failure_boundary": "Original7 exact setup UnStableError,5 task failure,2 planning failures preserved; no new native execution or guessed dynamic failure details.",
-  "tests": "Real gap checks,2 single byte hashes,exact2 catalog/contract/independent review passed. Product unchanged; no repeated full regression/build. Deployment/API/UI pending.",
+  "tests": "Real missing data/reader checks,2 single byte hashes,exact2 contract/catalog/independent review, main postcheck and actual deployed API/UI passed. Product source unchanged: no repeated full pytest/build. No additional payload reads during closeout.",
   "cleanup": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/cleanup-record.json",
-    "sha256": "47b7d7472948cc3e7d5ae73b5eb4ef3ecdf2554519aee3fc7e46163a6c35611b"
+    "sha256": "8fa0052cf17eb909adf3b8bff7c5a1c7ce1cfbdd4d5aef63247520b8d3d457bf"
   },
   "final_stat_check": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/final-stat-check.json",
@@ -117,11 +117,45 @@
   "resources": {
     "initial_wall_limit_seconds": 900,
     "new_output_limit_bytes": 536870912,
-    "canonical_payload_bytes": 35822569
+    "canonical_payload_bytes": 35822569,
+    "elapsed_seconds_at_document_closeout": 1404.889,
+    "new_output_bytes_at_document_closeout": 834405,
+    "free_bytes_at_document_closeout": 465302601728,
+    "wall_extension": "User explicitly authorized existing deployment/API/UI/cleanup/Git closeout until complete; original900 seconds exceeded. No candidate or payload budget extension."
   },
   "closeout_authorization": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/closeout-authorization.json",
     "sha256": "9079c63797a0d29fd66657c71ba021d495a6d3162802b42a5e7d32bb9f051ea0"
   },
-  "next_goal": "G3.12 only after actual completion"
+  "next_goal": "G3.12 bounded rejection traceback, activate only after actual goal completion; no G3.7 bottles.clean budget transfer.",
+  "completed_at": "2026-10-30T07:42:30.888159+00:00",
+  "integration": {
+    "implementation_commit": "eeea9875b26a55b9fa78aa423bdfb220ae194d87",
+    "main_ff_only": true,
+    "main_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/main-postcheck.json",
+      "sha256": "baecff9ca0e82e3dd488e3e67b8bc2735142a74b69b03f3962c307bc142e46ce"
+    },
+    "deployed_api": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/deployment-api-check.json",
+      "sha256": "613fa32bf62eae40c96409182a16662657365647eab04b289dd48f5f87fadd64"
+    },
+    "deployed_ui": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/deployment-ui-check.json",
+      "sha256": "912a0e930c2dc08986292f3a2fd5848d7a118730a26194d89d168266d43171fb"
+    },
+    "branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/branch-cleanup.json",
+      "sha256": "908d990972812488f67e5668ad4b26cec68ad13f86432a1681c4b79741f99714"
+    },
+    "pushed": false,
+    "final_commit_receipt_path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/final-integration-record.json"
+  },
+  "deployed_counts": {
+    "all_available": 209,
+    "robotwin_native_available": 96,
+    "jobs_unchanged": 8,
+    "datasets_unchanged": 8,
+    "runs_unchanged": 56
+  }
 }
