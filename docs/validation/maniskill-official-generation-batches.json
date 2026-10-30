@@ -11,7 +11,7 @@
   "batches": [
     {
       "id": "G5.1",
-      "status": "NEXT",
+      "status": "COMPLETE_WITH_ONE_HELD_COMBINATION",
       "scope": "Implement the4explicit xArm6 official planners through a separate provider, preserving existing Panda/SO100 identities.",
       "combinations": [
         {
@@ -131,8 +131,35 @@
         "max_steps": 2000,
         "max_bytes": 1073741824
       },
-      "activation_requirement": "Resolve asset availability and freeze bounded execution plan before native runs; no hidden warmups, installs or downloads inside a candidate.",
-      "retain": "At least one complete successful candidate permits audited partial admission;0 remains disabled."
+      "activation_requirement": "Executed using frozen identities and bounded plan maniskill-g51-xarm6-plan.json.",
+      "retain": "At least one complete successful candidate permits audited partial admission;0 remains disabled.",
+      "result_report": "validation-maniskill-g51-xarm6.json",
+      "results": {
+        "maniskill.PickCube-v1.xarm6_robotiq.script.v1": {
+          "status": "passed",
+          "admitted": true,
+          "successes": 10,
+          "attempts": 10
+        },
+        "maniskill.PushCube-v1.xarm6_robotiq.script.v1": {
+          "status": "passed",
+          "admitted": true,
+          "successes": 10,
+          "attempts": 14
+        },
+        "maniskill.StackCube-v1.xarm6_robotiq.script.v1": {
+          "status": "failed",
+          "admitted": false,
+          "successes": 2,
+          "attempts": 20
+        },
+        "maniskill.PlugCharger-v1.xarm6_robotiq.script.v1": {
+          "status": "partial",
+          "admitted": true,
+          "successes": 1,
+          "attempts": 20
+        }
+      }
     },
     {
       "id": "G5.2",

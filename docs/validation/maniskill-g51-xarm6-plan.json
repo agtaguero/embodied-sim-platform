@@ -1,0 +1,49 @@
+{
+  "schema_version": "maniskill-g51-plan.v1",
+  "goal": "G5.1",
+  "base_commit": "26a56b8b1eb84aacdeae9a217cbbe322fbd701b1",
+  "official_version": "3.0.1",
+  "official_git_tree_sha": "a4a4f9272ad64b1564035874b605ceb687b63ed8",
+  "official_scope": "maniskill-official-generation-support.json",
+  "recipe_ids": [
+    "maniskill.PickCube-v1.xarm6_robotiq.script.v1",
+    "maniskill.PushCube-v1.xarm6_robotiq.script.v1",
+    "maniskill.StackCube-v1.xarm6_robotiq.script.v1",
+    "maniskill.PlugCharger-v1.xarm6_robotiq.script.v1"
+  ],
+  "robot": "xarm6_robotiq",
+  "method": "SCRIPT_PLANNER",
+  "control_mode": "pd_joint_pos",
+  "simulation": "SAPIEN/PhysX CPU",
+  "expert": "Unmodified mani_skill.examples.motionplanning.xarm6.solutions",
+  "limits_per_recipe": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "max_steps": 2000,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "admission": "10 successful complete episodes is formal target; 1-9 permits partial only after complete quality checks; 0 remains disabled. Native execution errors must be investigated, not silently ignored.",
+  "identity_freeze": "Before any candidate, persist exact current recipe execution/source/asset identity and immutable service plan in .local-data/validation/maniskill-g51-xarm6-official-20261030; no native warmups or hidden downloads.",
+  "preservation": "Keep existing Panda/SO100 identities and evidence, preserve the official solver and native success predicate. xArm6 gripper commands are raw radians, not Panda normalized commands.",
+  "validation": [
+    "focused provider/identity/controller tests",
+    "one complete platform regression after final implementation",
+    "one bounded formal job per recipe",
+    "canonical dataset T+1/T, native success, finite/schema/hash, real changing RGB and training reader checks",
+    "one API/UI review after admission change"
+  ],
+  "failure_policy": "No budget transfer or automatic repeat. Preserve exact failed seed/reason and keep unsupported/unverified recipes disabled.",
+  "cleanup": "Confirm job groups exited; record per-file sizes and SHA256; remove redundant successful worker payload only after matching retained canonical copy. Keep necessary failure inputs, canonical admitted data, official assets and installation/download caches.",
+  "integration": "Review complete branch delta; local Conventional Commit; main ff-only; post-merge smoke; detach completed worktree and branch -d; no push.",
+  "next_goal": "G5.2: reconcile existing Panda/SO100 evidence under current partial-admission rule without generation for quantity.",
+  "official_reward_modes": {
+    "PickCube-v1": "dense",
+    "PushCube-v1": "dense",
+    "StackCube-v1": "dense",
+    "PlugCharger-v1": "sparse (official --reward-mode option; task has no dense reward)"
+  },
+  "static_boundary_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g51-xarm6-official-20261030/independent-boundary-review.json",
+  "static_boundary_sha256": "381f9b8345c6cd612577e3013031554b0232f11b62bd1f73d11d821e496d4b79"
+}

@@ -310,6 +310,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 execution["so100_native_assets"] = asset_identity(execution["maniskill_package_asset_root"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "SO100 原生专家资产不可用：" + str(exc)
+        if recipe["provider"] == "maniskill_xarm6_motionplanning":
+            try:
+                from .native_xarm6.assets import asset_identity
+                execution["xarm6_native_assets"] = asset_identity(
+                    execution["asset_root"], execution["maniskill_package_asset_root"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "xArm6 原生专家资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_ycb_geometry":
             try:
                 from .native_ycb.assets import asset_identity
@@ -397,6 +404,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
          "method": "SCRIPT_PLANNER", "provider": "maniskill_so100_motionplanning", "release": "1.0.0",
          "robot_id": "so100", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state",
          "description": "固定 SO100 官方专家；六维绝对关节角命令、原生成功判定与真实 RGB/T+1 状态。"}, "maniskill_replay")
+    from .native_xarm6.assets import SOLVERS as XARM6_SOLVERS
+    for task in XARM6_SOLVERS:
+        add({"id": f"maniskill.{task}.xarm6_robotiq.script.v1", "name": f"{task} · xArm6 原生运动规划",
+             "benchmark_id": "maniskill", "task_id": task, "backend_id": "sapien",
+             "method": "SCRIPT_PLANNER", "provider": "maniskill_xarm6_motionplanning", "release": "1.0.0",
+             "robot_id": "xarm6_robotiq", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state",
+             "description": "固定 xArm6/Robotiq 官方规划器；七维原始关节角、真实 RGB 与完整终止状态。"}, "maniskill_replay")
     add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
          "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",
          "method": "SCRIPT_PLANNER", "provider": "maniskill_ycb_geometry", "release": "1.0.0",

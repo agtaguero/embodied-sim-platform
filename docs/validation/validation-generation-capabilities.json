@@ -5728,6 +5728,58 @@
       "report_sha256": "dbabdc743554ee77e1dc9e23fd01b33e6c4a115185078efb0a48b2d0c2578118",
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.put_bottles_dustbin.randomized.script.v1.json",
       "raw_report_sha256": "c9cc6f57332d1deaf123252a3551db3139cb9fbda7977251c16f16dcb1fe841e"
+    },
+    "maniskill.PickCube-v1.xarm6_robotiq.script.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 813,
+      "dataset_sha256": "6c04f722536bba7280e0ec1f82a4ad9acd4ec2e0e711bd17eddc2838bb44e483",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-9eb1cb3afd854e34bd67",
+      "identity_sha256": "133d376032f54ed1ffa67ada4029878e368826d5c6f5a322146680f5d73576f7",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "4ccd32b0d79ff91e76d118b7ac8ac39521f70432be09bf287e40721e6c6e90da",
+      "quantity_shortfall": null,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g51-xarm6-official-20261030/PickCube/report.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "78afbd518b8dd93b22fe63ccfb744752af214adb0f9b0d132c633054f8137f23"
+    },
+    "maniskill.PlugCharger-v1.xarm6_robotiq.script.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 1,
+      "commands": 215,
+      "dataset_sha256": "e8951a48638188bd7f09f340f0722a47ee8278eb4c88ea37aaa3c1be06e1d4fa",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-4c639b18d1014b9caee3",
+      "identity_sha256": "e66a0409c893b00fbe6f15fbe5b4330049747fed7a626e716c61862c9b1ad384",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "66b2c04c139d71044b5b16827c85ac89cd36d12f8e23704c1b6a1cc42724e9e0",
+      "quantity_shortfall": {
+        "actual": 1,
+        "reason": "candidate_budget",
+        "target": 10
+      },
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g51-xarm6-official-20261030/PlugCharger/report.json",
+      "status": "accepted_partial",
+      "target_reached": false,
+      "worker_code_sha256": "78afbd518b8dd93b22fe63ccfb744752af214adb0f9b0d132c633054f8137f23"
+    },
+    "maniskill.PushCube-v1.xarm6_robotiq.script.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 596,
+      "dataset_sha256": "23b7bd9b63c674b8f6e5466cc0c37b7ee2abcc4664c9c1a8e666f9b618fdbbb1",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-a2960d1cdf1549ec8d1f",
+      "identity_sha256": "202d4b3fc2da824c68aeb0027f104725366c24c2d1d338038eb4785d4c2fb9ae",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "cf8103cdfe2440817005220c15f2b0041ce585780fcb23713edfa5e91aa12e0d",
+      "quantity_shortfall": null,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g51-xarm6-official-20261030/PushCube/report.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "78afbd518b8dd93b22fe63ccfb744752af214adb0f9b0d132c633054f8137f23"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

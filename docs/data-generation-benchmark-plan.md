@@ -90,7 +90,7 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G3.n | CLOSED_WITH_DEFERRED | 固定100组合已对账；98项准入、2项延期停用，408条准入成功；失败及重开条件保留，不宣称全部通过 | G4，按2026-10-30用户优先级交接 |
 | G3.19 | CLOSED_WITH_DEFERRED | 复用有效证据完成RoboTwin阶段交接；两项未解决故障保持停用，不追加重复候选 | G4 |
 | G4 | DONE | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
-| G5.n | QUEUED | ManiSkill官方规划生成按任务—机器人—控制组合接入；复用已验证Panda/SO100，补全明确支持的遗漏入口，包括待验收xArm6组合 | G6.n |
+| G5.n | IN_PROGRESS | ManiSkill官方规划生成按任务—机器人—控制组合接入；复用已验证Panda/SO100，补全明确支持的遗漏入口，包括待验收xArm6组合 | G6.n |
 | G6.n | QUEUED | ManiSkill官方策略生成和官方示范处理：有官方权重先复用；只有明确训练配方的单列有预算复现批次；示范重放独立统计。冻结支持清单全部接通、验证与平台发布后收尾 | 本期官方接入总结 |
 
 状态含 QUEUED、IN_PROGRESS、VERIFIED、DONE、NEEDS_ATTENTION、CLOSED_WITH_DEFERRED；只有完成本阶段
@@ -1300,3 +1300,17 @@ learning_from_demos.sh只有占位注释，没有额外合成器。权重本体�
 未新增原生候选或旧轨迹读取，也未开放任何未验收组合。
 历史13个官方规划准入记录与新待接入4个xArm6组合分开。G5.1先补xArm6共享入口并有界验证；
 G5.2复用现有Panda/SO100数据，G6接官方策略和示范处理。仅在真实验收通过后更新准入表。
+
+### G5.1 — xArm6官方接入完成首轮验证，三项准入、一项暂缓
+
+[冻结计划](validation/maniskill-g51-xarm6-plan.json)只接固定v3.0.1官方四个xArm6规划入口，
+独立provider记录七维原始关节角，保留十二维机器人状态；既有Panda/SO100身份不变。
+[验收记录](validation/validation-maniskill-g51-xarm6.json)：PickCube 10/10候选成功，
+PushCube 10/14成功，PlugCharger 1/20成功并按1/10部分准入；三项合计21条可用。
+StackCube 2/20成功、18次数值异常，当前CLI质量规则拒绝准入，保留两条canonical数据。
+官方dense奖励中的Panda公式对xArm6存在零分母风险，但缺失败栈，未将其伪称确定根因，
+未修改官方任务/solver或自动追加候选。四项共64次候选、23条原生成功，无安装或下载。
+18项focused通过；全回归4034通过、12跳过、2失败，修正旧测试机器人选择并把非Git
+测试移到仓库外后，相关45项全通过；不冒称重复跑过全回归。重复worker副本按摘要核对
+后删除，保留canonical成功、故障元数据与安装缓存。API/UI及Git收尾另留精简本地记录。
+下一goal G5.2仅复用13项既有证据补齐当前准入说明，不为数量重新生成。

@@ -125,7 +125,7 @@ def test_robot_and_backend_scope_is_explicit(monkeypatch):
     monkeypatch.setattr(catalog, "_runtime", ready_runtime)
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
     items = catalog.get_catalog()["items"]
-    by_task = {item["task_id"]: item for item in items if item["benchmark_id"] == "maniskill"}
+    by_task = {item["task_id"]: item for item in items if item["provider"] == "maniskill_motionplanning"}
     assert by_task["DrawTriangle-v1"]["robot_id"] == "panda_stick"
     assert by_task["StackCube-v1"]["robot_id"] == "panda_wristcam"
     portable = [item for item in items if item["benchmark_id"] == "portable"]
