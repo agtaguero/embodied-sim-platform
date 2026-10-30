@@ -1,0 +1,114 @@
+{
+  "reviewed_parent_plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/reviewed-followup-plan.json",
+    "sha256": "88e046dfb67dd0a13c3272f999ae09700a83269b4d86bcc9d691e2ed178256c6"
+  },
+  "limits": {
+    "native_candidates": 0,
+    "prepare_reset_calls": 0,
+    "downloads": 0,
+    "optional_hdf5_exports": 0,
+    "max_wall_seconds_per_batch": 900,
+    "max_new_output_bytes": 536870912,
+    "minimum_free_bytes": 5368709120,
+    "payload_policy": "For each selected retained file verify byte SHA once. Reuse hash-bound complete historical array/semantic/reader audits; fill only uncovered checks. No duplicate whole-dataset exports or blanket native replay. Record fresh byte verification versus historical semantic/readback proof separately.",
+    "stop": "Identity/source mismatch, corrupted or missing payload, uncovered mandatory semantics, unresolved actual execution errors, wall/output/free-space bound: stop affected recipe, preserve evidence and classify gap; no auto retry or budget transfer.",
+    "cleanup": "Keep all current canonical arrays, original official source/assets/archives/caches and needed failure inputs. Delete only new unneeded temporary outputs after task exit and explicit per-file ledger; do not delete prerequisite datasets or rewrite original manifests."
+  },
+  "source_inventory": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/inventory.json",
+    "sha256": "510eb7b8383f6f6732ae053895620aef3281ae4d47855687018a057fc09a7645"
+  },
+  "contracts": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/contracts-review.json",
+    "sha256": "b8cb9a0ca345faf4be47d6b774a27f115f773a6270d4096c558062edb68f9de6"
+  },
+  "previous_withheld_diagnosis": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/withheld-admission.json",
+    "sha256": "340aa6566b23b6a1ab432c93aae9c596d0f685bcdfedbd6a06a60ebb8558d3fe"
+  },
+  "previous_deployed_snapshot": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030/deployed-catalog.json",
+    "sha256": "b83b8090b23382bd2decc66ede8a6fc4c7e2723f0987f0f90c319f4aad7faf8e"
+  },
+  "previous_deployed_api": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030/deployment-api-check.json",
+    "sha256": "0775fdead91b512aae3ee844138673333db63bfa1d72630043efd6f605e5ba42"
+  },
+  "previous_deployed_ui": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030/deployment-ui-check.json",
+    "sha256": "5cf4d77c6b29c5d53fb5b7e2cd83772488cd87f544d424fbb1eb8cff61e03193"
+  },
+  "schema_version": "robotwin-partial-reconciliation-plan.v1",
+  "goal_id": "G3.11",
+  "status": "ACTIVE",
+  "activated_at": "2026-10-30T07:19:06+00:00",
+  "base_commit": "63136747392a246e969293fa90004be6f3ce989d",
+  "branch": "codex/robotwin-g3-partial-reconciliation",
+  "scope": {
+    "id": "G3.11",
+    "kind": "offline_partial_quality_reconciliation",
+    "status": "ACTIVE",
+    "recipe_ids": [
+      "robotwin.dump_bin_bigbin.randomized.script.v1",
+      "robotwin.scan_object.randomized.script.v1"
+    ],
+    "native_candidate_budget": 0,
+    "offline_limits": "common_offline_limits",
+    "accepted_episodes_available": 2,
+    "workflow": [
+      "Bind current exact identity and existing raw/job/manifest/readback hashes, retaining original historical target2/status.",
+      "Check retained artifact and required training/export evidence using existing audited coverage; no blanket replay or array re-audit.",
+      "dump may close offline if all required contracts match. scan may close offline only with an explicit decision that original native success plus historical integrity audit satisfies the contract; if independent full predicate recomputation is mandatory, missing scanner/gripper state is an actual remaining gap.",
+      "If eligible, make a separate partial-admission record with 1/10 and observed failures; count alone never authorizes a gate."
+    ],
+    "scan_boundary": "Explicitly decide applicable proof from official contract and existing audits. Missing scanner functional transform/gripper cache cannot be claimed independently recomputed; if mandatory proof is missing, keep recipe closed and freeze separate scoped follow-up rather than weaken predicate.",
+    "canonical_bytes_stat_only": 35822569,
+    "original_target_per_recipe": 2,
+    "assessment_target_per_recipe": 10
+  },
+  "previous_goal_completion": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-formal20-retention-20261030/goal-tool-completion.json",
+    "sha256": "2f7460e7735fdc507a8454566848e65b21ae081ecb7cbc77856d7afed751197a"
+  },
+  "previous_main_integration": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-formal20-retention-20261030/final-integration-record.json",
+    "sha256": "3d72ec3e41dbd0db02f569d6b583d2c4fff0655558a628582e75f778ee604f76"
+  },
+  "previous_retention_confirmation": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/validation-robotwin-g3-formal20-retention.json",
+    "sha256": "28994366526b4047e4b76974394454d858f143a9f7c4f5b61cd64aebe612b783"
+  },
+  "goal_tool_created": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/goal-tool-created.json",
+    "sha256": "1bd4b00cbfdba8f3b610ecd86bc230ef8a5e4c19b4d6a76f1a817824f310ef79"
+  },
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030",
+  "baseline_gate_sha256": "45cb9768abbeb74924017c3e63f6197e7e0387877b60504dfc951f2e7964b59b",
+  "execution_started": false,
+  "ui_handoff": {
+    "browser": "IAB",
+    "tab_id": "7",
+    "persistent_repl_handle": "g39Tab",
+    "use": "Rebind existing tab if stale. Only changed-gate deployment needs one new scan; save ready result and inspect UI immediately. Reuse old snapshot only with exact unchanged proof and honest scope."
+  },
+  "current_note": "Activation only. Each selected old batch achieved1 of original2; current reference10 does not change historical status. Resolve official contract and full evidence applicability before any gate decision; missing mandatory scanner/gripper proof or unresolved exception means keep closed and scoped followup, never relax predicate. No payload/native run yet.",
+  "selected_metadata_pointers": [
+    {
+      "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+      "pointer": "/recipes/13",
+      "original_report_sha256": "989b763f47f47b464fa77b9f0b2b26887ab5aa36fa913b3d80100780039a8066",
+      "identity_sha256": "2041c6ff3017c2406bda799ca3627f07230f01c425f03800bc857da73d2755fc",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 1
+    },
+    {
+      "recipe_id": "robotwin.scan_object.randomized.script.v1",
+      "pointer": "/recipes/83",
+      "original_report_sha256": "45a4a22f9f1f48fa32c7a3df09c8e89b7216eec2743b4dd0a11c2312a331e7c7",
+      "identity_sha256": "75ed4e4fd10640418683ba3225e937632f9db96c63c5af3b3ba81fd50a00fe9a",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 1
+    }
+  ]
+}
