@@ -1,0 +1,660 @@
+{
+  "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
+  "goal_id": "G2.21",
+  "created_at": "2026-10-30T01:18:08.829326+00:00",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "activated": true,
+  "goal_tool_created": true,
+  "scope": [
+    "TurnOnToaster"
+  ],
+  "scope_note": "Only original later_batches index12 kitchen_toaster exact TurnOnToaster; index13 remains for later independent review.",
+  "activation_preconditions": [
+    "G2.20 real original coordinator/formal and offline audit statuses recorded; all retained successful data read back, exact cleanup complete.",
+    "G2.20 local commits linearly integrated, main/post-merge/deployment/API/UI checked, completed branch/worktree released as applicable, current goal truly completed.",
+    "Root independently re-reviews this static candidate and creates next goal explicitly; capture a fresh execution baseline at that time."
+  ],
+  "tasks": [
+    {
+      "task_id": "TurnOnToaster",
+      "official_task_name": "TurnOnToaster",
+      "support_status": "exact_same_name_static_support_confirmed_conditional_on_actual_inputs",
+      "registration_static_check": {
+        "task_config_present": false,
+        "runtime_catalog_not_queried": true
+      },
+      "template": {
+        "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster/TurnOnToaster.json",
+        "sha256": "8f2c94e884d7452eab5101ccb27a8149be87c2fa27ca8e8da33050700c016b32",
+        "name": "TurnOnToaster",
+        "type": "robosuite",
+        "generation_settings": {
+          "path": "~/robocasa/datasets/v0.1/single_stage/kitchen_toaster/TurnOnToaster/mg",
+          "select_src_per_subtask": false,
+          "num_trials": 3010,
+          "transform_first_robot_pose": true
+        },
+        "historical_source": {
+          "dataset_path": "~/robocasa/datasets/v0.1/single_stage/kitchen_toaster/TurnOnToaster/2024-05-02/demo.hdf5",
+          "filter_key": "100_demos"
+        }
+      },
+      "config": {
+        "class_name": "TurnOnToasterConfig",
+        "registered_NAME": "TurnOnToaster",
+        "base_class": "MG_Config",
+        "task_config_owner": "TurnOnToasterConfig",
+        "experiment_task_overrides": {
+          "name": null,
+          "robot": null,
+          "gripper": null,
+          "interface": null,
+          "interface_type": null
+        }
+      },
+      "interface": {
+        "class_name": "MG_TurnOnToaster",
+        "base_class": "RobosuiteInterface",
+        "pose_type": "geom",
+        "poses": {
+          "lever": "env.toaster.name + \"_\" + side + \"lever_handle\""
+        },
+        "target_slot_selection": "Start toast_slot=0; iterate range(len(toaster.get_state(...).keys())); choose first slot_pair for which original check_slot_contact(env,\"obj\",slot_pair) is true; retain fallback0 when no slot contact.",
+        "side_mapping": "Read toaster._joint_names[\"lever_<slot_pair>\"]; sideL substring maps sideL_, sideR maps sideR_, otherwise empty prefix; validate slot_pair belongs to toaster._slot_pairs.",
+        "signals": [
+          "stage_contact_lever",
+          "success"
+        ],
+        "contact": "Original self.env.check_contact(self.env.robots[0].gripper[\"right\"],[lever_geom]); exactly selected lever handle geom, not every toaster geom or lever body.",
+        "dynamic_pose_target_selection": true,
+        "dynamic_stage_indices": [],
+        "skip_stage": false,
+        "custom_postprocess": false,
+        "literal_get_state_call_note": "MG helper uses self.env.toaster.get_state(self); frozen get_state env parameter is unused. Preserve official call rather than silently repair source."
+      },
+      "official_subtasks": [
+        {
+          "stage": "stage_1",
+          "raw": {
+            "object_ref": "lever",
+            "subtask_term_signal": "stage_contact_lever",
+            "subtask_term_offset_range": [
+              0,
+              5
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "lever",
+            "subtask_term_signal": "stage_contact_lever",
+            "subtask_term_offset_range": [
+              0,
+              5
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        },
+        {
+          "stage": "stage_2",
+          "raw": {
+            "object_ref": "lever",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": null,
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            }
+          },
+          "effective": {
+            "object_ref": "lever",
+            "subtask_term_signal": null,
+            "subtask_term_offset_range": [
+              0,
+              0
+            ],
+            "action_noise": 0.0,
+            "num_interpolation_steps": 5,
+            "selection_strategy": "nearest_neighbor_interpolation",
+            "selection_strategy_kwargs": {
+              "nn_k": 5
+            },
+            "num_fixed_steps": 0,
+            "apply_noise_during_interpolation": false,
+            "pad_zero": null
+          }
+        }
+      ],
+      "environment": {
+        "base_class": "Kitchen",
+        "fixture_type": "FixtureType.TOASTER",
+        "reference_registration": "self.toaster=self.get_fixture(FixtureType.TOASTER); no register_fixture_ref in this task override.",
+        "init_robot_base_ref": "self.toaster",
+        "excluded_layouts": "Inherited Kitchen.EXCLUDE_LAYOUTS=[]; actual available toaster models/layouts remain runtime evidence.",
+        "task_metadata_semantics": "Task get_ep_meta only adds lang after super; actual fixture_refs/object_cfgs/task_refs/refs must be observed from archive and preserved.",
+        "scene_setup": "Task _setup_scene only calls super, whose frozen Kitchen implementation is pass. No task setter to preactivate lever, force slot, or center bread.",
+        "static_object_configuration": "One requested config named obj, obj_groups=\"sandwich_bread\", rotate_upright=True, object_scale=0.85, placement.fixture=self.toaster, rotation=(0,0). This is code evidence, not an assertion of retained archive object_cfgs/count/assets.",
+        "success": "Original task chooses first obj-slot contact pair in ascending iteration with fallback0, then returns toaster.get_state(self,slot_pair=toast_slot)[\"turned_on\"]. Do not replace cached flag with instantaneous lever qpos threshold, require an extra contact condition, force slot0, or add knob/cancel/bread-doneness criteria.",
+        "actual_fixture_refs": null,
+        "actual_object_cfgs": null,
+        "actual_task_refs": null,
+        "actual_refs": null,
+        "actual_slot_pairs": null,
+        "actual_lever_geom": null,
+        "actual_toaster_model": null
+      },
+      "fixture_lifecycle": {
+        "construction": "Fixture constructor discovers slot floors, creates slot pairs and sorted control joint mappings, initializes each control state0, turned_on=False, num_steps_on=0, cooldown=0.",
+        "joint_observation": "update_state reads original Fixture.get_joint_state for each mapped existing control joint, including original normalization and joint_min<0 inversion, then clips normalized value to[0,1].",
+        "transition_order": [
+          "For each pair, if lever<=0.70 clear cooldown.",
+          "If lever>=0.90 and not turned_on and cooldown==0, set turned_on=True.",
+          "If turned_on and num_steps_on<500: increment counter and call original set_lever(env,sp,1.0). Else when already500: turned_on=False, counter=0, cooldown=1; no added setter that raises the lever.",
+          "In the same update, if0<cooldown<1000 increment it; elif cooldown>=1000 reset it to0. Preserve exact branch/order, including cooldown becoming2 on the off-transition update."
+        ],
+        "setter_semantics": "Official set_lever updates cached lever and calls original set_joint_state(min=max=value); keep env.rng.uniform and qpos write exactly as official code does, even for equal bounds. No added setter or RNG call.",
+        "state_access": "get_state returns cached _state plus cached _turned_on; it does not refresh joints or increment counters.",
+        "post_action": "Kitchen._post_action calls super first, then self.update_state; Kitchen.update_state calls super then each fixture.update_state.",
+        "restoration": "Original robomimic reset_to restores ep_meta, performs required reset/model reload and sim.reset, sets flattened state and sim.forward when present, then original update_sites/update_state. Preserve source/model/ep_meta restoration and these exact calls. Python toaster counters and latch are stateful; do not fabricate their restoration, reset them by hand, or reinterpret a flat sim state as proof of complete latch history.",
+        "future_native_required": "After actual source audit, observe native toaster model, slot pair/lever geom selection, live normalized joint values, cached latch/counters/cooldown and original success on the one allowed fresh reset without extra controls, forward, reset_to, update_state, or setter probes."
+      },
+      "source_metadata": {
+        "status": "pending_actual_archive_audit",
+        "unknown_fields_not_inferred_from_code": true,
+        "source_episode_count": null,
+        "source_samples": null,
+        "robot_id": null,
+        "controller": null,
+        "gripper_types_present": null,
+        "gripper_types": null,
+        "post_reset_gripper": null,
+        "fixture_refs": null,
+        "object_cfgs": null,
+        "task_refs": null,
+        "refs": null,
+        "toaster_model": null,
+        "slot_pairs": null,
+        "lever_geom": null,
+        "initial_lever_state": null,
+        "initial_turned_on": null,
+        "initial_num_steps_on": null,
+        "initial_cooldown": null,
+        "action_layout": null,
+        "state_layout": null,
+        "fps": null,
+        "collection_versions": null,
+        "frozen_input_pool": null,
+        "official_parser_valid_source_count": null,
+        "input_sha256": null,
+        "prepared_sha256": null,
+        "assets_manifest_sha256": null
+      },
+      "source_prepare": {
+        "status": "not_started",
+        "prepared_sha256": null,
+        "valid_source_count": null,
+        "resolved_gripper_binding": null
+      },
+      "native_status": "not_started",
+      "admission_status": "not_evaluated",
+      "official_source": {
+        "human_source_path": "v1.0/pretrain/atomic/TurnOnToaster/20250820",
+        "published_mg_path": "v1.0/pretrain/atomic/TurnOnToaster/20250820/mg/demo/2025-08-21-12-08-30",
+        "dataset_registry_horizon": 300,
+        "archive_key": "pretrain/atomic/TurnOnToaster/20250820/lerobot.tar",
+        "box_shared_url": "https://utexas.box.com/s/scjjcg9tw9o9sf3rlk2gcc4vapnv7pfn",
+        "derived_direct_archive_url": "https://utexas.box.com/shared/static/scjjcg9tw9o9sf3rlk2gcc4vapnv7pfn.tar",
+        "network_verified": false,
+        "payload_status": "not_downloaded_or_read_in_this_static_review",
+        "archive_sha256": null,
+        "archive_size_bytes": null,
+        "archive_path": null
+      },
+      "input_ready": false,
+      "currently_registered": false
+    }
+  ],
+  "shared_binding": {
+    "benchmark": "robocasa",
+    "method": "DEMO_AUGMENT",
+    "robot": "actual source/default runtime binding pending",
+    "gripper": "preserve actual source omission/presence, observe official default after original reset; no inferred class or override",
+    "backend": "official robosuite/MuJoCo CPU physics, EGL images",
+    "control_mode": "actual source controller/layout pending",
+    "source_format": "platform_adapted_official_lerobot_input; never describe as original published HDF5",
+    "source_filter_key": null,
+    "source_count_per_task": 10,
+    "split": "TRAIN",
+    "seed": 42,
+    "official_pretrain_kwargs": {
+      "obj_instance_split": "pretrain",
+      "layout_ids": -2,
+      "style_ids": -2
+    },
+    "official_success": "unchanged official any-step OR; final-state success recorded separately",
+    "cameras": [
+      "robot0_agentview_left",
+      "robot0_eye_in_hand"
+    ],
+    "camera_resolution": [
+      128,
+      128
+    ]
+  },
+  "per_task_budgets": {
+    "source_preparation_timeout_seconds": 600,
+    "native_preflight_max_candidates": 1,
+    "native_preflight_timeout_seconds": 300,
+    "native_preflight_max_bytes": 1073741824,
+    "formal_target_accepted_episodes": 10,
+    "formal_max_candidates_including_retries": 200,
+    "formal_max_wall_seconds_including_retries": 2400,
+    "formal_max_output_bytes": 4294967296,
+    "max_steps_per_candidate": 1000
+  },
+  "batch_budgets": {
+    "task_count": 1,
+    "source_preparation_serial": true,
+    "native_tasks_serial": true,
+    "source_preparation_max_seconds_total": 600,
+    "formal_target_accepted_total": 10,
+    "formal_max_candidates_total": 200,
+    "formal_max_wall_seconds_total": 2400,
+    "formal_output_max_bytes_total": 4294967296,
+    "native_preflight_additional_candidates_total": 1,
+    "capacity_preflight_min_free_bytes": 34359738368,
+    "stop_below_free_bytes": 8589934592,
+    "previous_candidates_transferred": 0,
+    "extra_candidates_authorized": 0
+  },
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "implementation_review": {
+    "runtime_candidate": "Existing fixed two-stage generic task runtime is a candidate only; exact official dynamic lever pose getter and stateful fixture lifecycle require actual prepare/fresh-reset/formal evidence.",
+    "source_converter": "Select only after actual metadata; generic converter needs nonempty fixture_refs. Do not widen existing sink or sink_spout exact IDs; a necessary new converter must be task-isolated, preserve original refs/objects and full MJCF dependencies.",
+    "source_selection": "Freeze unchanged official first10. No replacement demos, invented masks, slot filtering/regrouping, forced slots, or per-stage source reselection.",
+    "existing_execution_closures": "Capture fresh full provider/capture/closure/gate baseline only after G2.20 truly finishes. Do not assume a historical53-task count or reuse G2.20 baseline as next baseline."
+  },
+  "required_execution_order": [
+    {
+      "step": 1,
+      "name": "audit_actual_inputs",
+      "requirements": [
+        "After G2.20 completion and explicit activation, check exact-name cache, download/audit exact20250820 human archive, retain full source and archive, verify all arrays/XML/original UTF8 metadata/referenced assets; select converter from actual metadata."
+      ]
+    },
+    {
+      "step": 2,
+      "name": "official_prepare_and_default_gripper",
+      "requirements": [
+        "Freeze exact first10, preserve false per-stage selection and original[0,5]/[0,0] offsets. Exactly one prepare plus one fresh-reset observation within cumulative600s; at least5 unique official parser-valid keys without replacement."
+      ]
+    },
+    {
+      "step": 3,
+      "name": "freeze_complete_product_and_regression",
+      "requirements": [
+        "Bind actual prepared/default-gripper/asset/source/task identity; freeze complete isolated implementation and preserve all older identities. One final applicable full platform regression, actual frontend tests and build."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "diagnostic_and_formal",
+      "requirements": [
+        "Run one diagnostic candidate within300s/1GiB, then separate formal target10 within total200 candidates/2400s/4GiB/1000steps; retries use same task budget, no transfer/additional200."
+      ]
+    },
+    {
+      "step": 5,
+      "name": "audit_all_accepted_outputs",
+      "requirements": [
+        "Audit all actual successes and original terminal statuses, any-step versus final success separately, T/T+1/control/whole-source lineage/new scenes/native HDF5/training reader/export; positive fully audited shortfall may admit, zero blocks."
+      ]
+    },
+    {
+      "step": 6,
+      "name": "cleanup_admit_integrate",
+      "requirements": [
+        "Exact cleanup only after exited tasks/no live references; retain sources/assets/canonical/export. Root commits/ff-only integrates/postchecks/deploys/API/UI checks and completes branch cleanup before actual goal completion."
+      ]
+    }
+  ],
+  "execution_identity": {
+    "status": "baseline_captured",
+    "provider_count": 59,
+    "capture_count": 3,
+    "closure_file_count": 241,
+    "gate_count": 170,
+    "baseline_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/execution-identity-baseline.json",
+      "sha256": "655b0145ad43ca5e32876370e02624b9edb6aa1ee2a1bc947fb1d40f9ab8adeb"
+    },
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/deploy-prior-gates.json",
+      "sha256": "4ac997a9d026c31ea2d3d6783dc376ab234dcfd4766099212b37479c78d6a4f0"
+    },
+    "product_commit": null,
+    "worker_sha256": null
+  },
+  "base_commit": "8a3fdba09cc76c782eb0ed1866e92f760483636d",
+  "branch": "codex/robocasa-mimicgen-g2-toaster-power",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030",
+  "static_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/next-goal-candidate-review.json",
+    "sha256": "4982e5ef83124fad67e7b051f02888bf396702da8c32da8fc2b97237bb7cd26f",
+    "status": "static_only"
+  },
+  "evidence": {
+    "registry": {
+      "repository": "robocasa",
+      "path": "robocasa/utils/dataset_registry.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/utils/dataset_registry.py",
+      "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+      "size_bytes": 94640,
+      "lines": [
+        [
+          511,
+          517
+        ]
+      ]
+    },
+    "box_links": {
+      "repository": "robocasa",
+      "path": "robocasa/models/assets/box_links/box_links_ds.json",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/assets/box_links/box_links_ds.json",
+      "sha256": "f6544237349efdf2961657200e817f68c3d34139350c90559611ddd926451c8f",
+      "size_bytes": 51796,
+      "lines": [
+        [
+          64,
+          64
+        ]
+      ]
+    },
+    "template": {
+      "repository": "mimicgen",
+      "path": "mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster/TurnOnToaster.json",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster/TurnOnToaster.json",
+      "sha256": "8f2c94e884d7452eab5101ccb27a8149be87c2fa27ca8e8da33050700c016b32",
+      "size_bytes": 631,
+      "lines": null
+    },
+    "config": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/robocasa/single_stage/config_toaster.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/configs/robocasa/single_stage/config_toaster.py",
+      "sha256": "ee4cac93a87f3728de2143f72d7861f73fbc2844032376354a1dc3127162b2a6",
+      "size_bytes": 1001,
+      "lines": [
+        [
+          3,
+          27
+        ]
+      ]
+    },
+    "config_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/config.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/configs/config.py",
+      "sha256": "db0799c5d4c6a6940762a8020c6b35690e838191bf76ae46f889acd00074461e",
+      "size_bytes": 7627,
+      "lines": [
+        [
+          91,
+          136
+        ]
+      ]
+    },
+    "task_spec_defaults": {
+      "repository": "mimicgen",
+      "path": "mimicgen/configs/task_spec.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/configs/task_spec.py",
+      "sha256": "e8432335a6226c1a946c8f1be5e48559e91af4cf2e350fb2ee8f166c35a9ec2f",
+      "size_bytes": 5832,
+      "lines": [
+        [
+          24,
+          36
+        ],
+        [
+          77,
+          96
+        ]
+      ]
+    },
+    "data_generator": {
+      "repository": "mimicgen",
+      "path": "mimicgen/datagen/data_generator.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/datagen/data_generator.py",
+      "sha256": "6aa0f8e0c117a2813b4b353a5eddc6fcc5fa959e0eaf7a8747596541adb62cd5",
+      "size_bytes": 21386,
+      "lines": [
+        [
+          86,
+          116
+        ],
+        [
+          275,
+          305
+        ]
+      ]
+    },
+    "interface": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robocasa/single_stage/mg_toaster.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/robocasa/single_stage/mg_toaster.py",
+      "sha256": "1a7f478d6c81205bd945ad458b16e4ca7ae13756a658e1f41a8e8ee825cb363c",
+      "size_bytes": 1782,
+      "lines": [
+        [
+          5,
+          51
+        ]
+      ]
+    },
+    "interface_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/robosuite.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/robosuite.py",
+      "sha256": "9f6e78c506b12120d36346b9de829364f6e7a5cdee8a5ad5440cb9d11c72038c",
+      "size_bytes": 34151,
+      "lines": [
+        [
+          17,
+          27
+        ]
+      ]
+    },
+    "postprocess_base": {
+      "repository": "mimicgen",
+      "path": "mimicgen/env_interfaces/base.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source/mimicgen/env_interfaces/base.py",
+      "sha256": "4c3a029fb7449b0722c8651892bbe16f24ca143b2ea109e505e515a9cad41c20",
+      "size_bytes": 7684,
+      "lines": [
+        [
+          219,
+          220
+        ]
+      ]
+    },
+    "environment": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/atomic/kitchen_toaster.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/environments/kitchen/atomic/kitchen_toaster.py",
+      "sha256": "5aa83490d0d5cada48cfaed32d929f989ce577236fac7d8036bb32285f70077c",
+      "size_bytes": 2057,
+      "lines": [
+        [
+          4,
+          68
+        ]
+      ]
+    },
+    "fixture": {
+      "repository": "robocasa",
+      "path": "robocasa/models/fixtures/toaster.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/fixtures/toaster.py",
+      "sha256": "97cf3123e158ad82636ce17e198c5d08ca052349cb210985691da2e0a1a23d57",
+      "size_bytes": 10923,
+      "lines": [
+        [
+          11,
+          63
+        ],
+        [
+          173,
+          206
+        ],
+        [
+          208,
+          286
+        ],
+        [
+          288,
+          320
+        ]
+      ]
+    },
+    "fixture_base": {
+      "repository": "robocasa",
+      "path": "robocasa/models/fixtures/fixture.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/models/fixtures/fixture.py",
+      "sha256": "6945428028acdcf39b0e139f2cbc95709460ad962d23b9964fbf32563f967c57",
+      "size_bytes": 24911,
+      "lines": [
+        [
+          660,
+          714
+        ]
+      ]
+    },
+    "kitchen_lifecycle": {
+      "repository": "robocasa",
+      "path": "robocasa/environments/kitchen/kitchen.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source/robocasa/environments/kitchen/kitchen.py",
+      "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56",
+      "size_bytes": 67844,
+      "lines": [
+        [
+          212,
+          212
+        ],
+        [
+          1095,
+          1164
+        ],
+        [
+          1476,
+          1503
+        ]
+      ]
+    },
+    "official_reset_to": {
+      "repository": "robomimic",
+      "path": "robomimic/envs/env_robosuite.py",
+      "absolute_path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robomimic-source/robomimic/envs/env_robosuite.py",
+      "sha256": "4a65bf1ddb574be55cb3c7fee3ae985d45b44d1b8b5c3def8579522660c73337",
+      "size_bytes": 17744,
+      "lines": [
+        [
+          156,
+          216
+        ]
+      ]
+    }
+  },
+  "next_action": "Review exact G2.21 helpers, then audit TurnOnToaster 20250820 human source and select converter from actual metadata. Preserve false per-stage selection, offsets [0,5]/[0,0], original slot-floor/side-lever selection and cached turned_on lifecycle. No inherited source counts, extra controls or old budgets.",
+  "updated_at": "2026-10-30T01:51:16.377793+00:00",
+  "frozen_official_sources": {
+    "robocasa": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "tracked_clean": true
+    },
+    "robosuite": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robosuite-source",
+      "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c",
+      "tracked_clean": true
+    },
+    "mimicgen": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-mimicgen-source",
+      "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8",
+      "tracked_clean": true
+    },
+    "robomimic": {
+      "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-robomimic-source",
+      "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1",
+      "tracked_clean": true
+    }
+  },
+  "template_source_note": "Historical 2024 HDF5 path/100_demos mask/3010 trials are template evidence only; audit exact 20250820 human archive and preserve first10 without replacement.",
+  "activation": {
+    "required_previous_goal": "G2.20",
+    "automatic_activation": false,
+    "previous_goal_completed": true,
+    "goal_created": true,
+    "branch_created": true,
+    "baseline_captured": true,
+    "activated_after_verified_closeout": true,
+    "activated_at": "2026-10-30T01:51:16.377793+00:00",
+    "base_commit": "8a3fdba09cc76c782eb0ed1866e92f760483636d",
+    "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030",
+    "previous_final_integration": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/final-integration-record.json",
+      "sha256": "f1925a06209d91c509d7f24b779ee51dca0b658b584616adf3d210af7e197957"
+    },
+    "previous_goal_tool_completion": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/goal-tool-completion.json",
+      "sha256": "8838453d16058163f9eede3f60ad554673cd2054271e6d40f6183bd39214727a"
+    },
+    "goal_tool_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/goal-tool-created.json",
+      "sha256": "ec227cb54c9035725918ccc8eb6b7ec9915a0bc14a561cd841f93bf05878d6f2"
+    },
+    "helper": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/activate-next-goal.py",
+      "sha256": "7afcb9469dbd84f68e55fdbfb5cb9ebaaf36bfc2150a470f4dccebc13c202371"
+    }
+  },
+  "independent_review": {
+    "status": "approved_static_candidate_with_helper_adaptations",
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/next-goal-independent-review.json",
+      "sha256": "fed38ef79889699d5eb1df34fb9f4d145e21b36c75e720a56f7df7902bb4b29e"
+    },
+    "implementation_and_native_pending": true
+  }
+}

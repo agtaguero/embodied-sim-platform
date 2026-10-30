@@ -1,0 +1,67 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.21",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "updated_at": "2026-10-30T01:51:16.377793+00:00",
+  "scope": [
+    "TurnOnToaster"
+  ],
+  "branch": "codex/robocasa-mimicgen-g2-toaster-power",
+  "base_commit": "8a3fdba09cc76c782eb0ed1866e92f760483636d",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030",
+  "previous_goal": "G2.20",
+  "previous_goal_completed": true,
+  "goal_created": true,
+  "activation_authorized": true,
+  "plan": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-toaster-power-plan.json",
+    "sha256": "b1b61fdb46d1148c6bf876a0ae931451d521f75a9d444ae4971b04f24fc67eb9"
+  },
+  "goal_tool_record": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/goal-tool-created.json",
+    "sha256": "ec227cb54c9035725918ccc8eb6b7ec9915a0bc14a561cd841f93bf05878d6f2"
+  },
+  "previous_final_integration": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/final-integration-record.json",
+    "sha256": "f1925a06209d91c509d7f24b779ee51dca0b658b584616adf3d210af7e197957"
+  },
+  "baseline": {
+    "status": "baseline_captured",
+    "provider_count": 59,
+    "capture_count": 3,
+    "closure_file_count": 241,
+    "gate_count": 170,
+    "baseline_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/execution-identity-baseline.json",
+      "sha256": "655b0145ad43ca5e32876370e02624b9edb6aa1ee2a1bc947fb1d40f9ab8adeb"
+    },
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/deploy-prior-gates.json",
+      "sha256": "4ac997a9d026c31ea2d3d6783dc376ab234dcfd4766099212b37479c78d6a4f0"
+    },
+    "product_commit": null,
+    "worker_sha256": null
+  },
+  "tasks": {
+    "TurnOnToaster": {
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false
+    }
+  },
+  "tests": {
+    "status": "not_started"
+  },
+  "cleanup": {
+    "status": "not_started"
+  },
+  "deployment": {
+    "status": "not_started"
+  },
+  "integration": {
+    "status": "not_started"
+  },
+  "next_action": "Review exact G2.21 helpers, then audit TurnOnToaster 20250820 human source and select converter from actual metadata. Preserve false per-stage selection, offsets [0,5]/[0,0], original slot-floor/side-lever selection and cached turned_on lifecycle. No inherited source counts, extra controls or old budgets."
+}
