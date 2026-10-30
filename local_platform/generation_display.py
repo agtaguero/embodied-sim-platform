@@ -58,6 +58,14 @@ def digest(value):
     return hashlib.sha256(encoded(value)).hexdigest()
 
 
+def _recipe_display_value(key, value):
+    if type(value) in (str, int, bool):
+        return True
+    # MultiAgent recipes keep each real robot UID, including repeated instances.
+    return (key == 'robot_id' and type(value) is list and 1 <= len(value) <= 16
+            and all(type(uid) is str and 1 <= len(uid) <= 128 for uid in value))
+
+
 def projection(value):
     result = public_catalog(value)
     if result['schema_version'] != 'generation-catalog.v1':
@@ -68,7 +76,7 @@ def projection(value):
     for item in result['items']:
         if (not isinstance(item.get('id'), str) or not item['id'] or item['id'] in ids
                 or type(item.get('available')) is not bool
-                or any(type(v) not in (str, int, bool) for v in item.values())):
+                or any(not _recipe_display_value(k, v) for k, v in item.items())):
             raise ValueError('Invalid catalog display recipe')
         ids.add(item['id'])
     result['coverage'] = [{k: v for k, v in row.items() if k in COVERAGE_FIELDS}

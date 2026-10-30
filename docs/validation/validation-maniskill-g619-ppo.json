@@ -229,5 +229,145 @@
     "official_models_source_runtime_install_caches_preserved": true
   },
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/final-integration-record.json",
-  "next": "G6.1.10 TwoRobotStackCube official published joint-delta PPO: independently audit dual PandaWristCam task/state/controller/initialization/success; no reuse of native acceptance from PickCube."
+  "next": "G6.1.10 TwoRobotStackCube official published joint-delta PPO: independently audit dual PandaWristCam task/state/controller/initialization/success; no reuse of native acceptance from PickCube.",
+  "display_schema_fix": {
+    "problem": "Initial actual API scan rejected the genuine dual robot_id list as non-primitive. Native acceptance remained valid.",
+    "change": "Display permits robot_id list1..16, nonempty strings up to128; repeatedUID order retained, allotherfields remain primitive.",
+    "execution_identity_unchanged": true,
+    "native_rerun": false,
+    "frontend_rebuild": false,
+    "tests": {
+      "focused": {
+        "status": "passed",
+        "exit_code": 0,
+        "passed": 125,
+        "skipped": 0,
+        "failed": 0,
+        "warnings": 1,
+        "seconds": 6.53,
+        "summary": "125 passed, 1 warning in 6.53s",
+        "counts_from_log": {
+          "passed": 125,
+          "warning": 1
+        },
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/display-fix/pytest-focused.log",
+        "log_sha256": "84d518df347275529ba6adf2d71150a6bdef53f561e6b064c97fa8a5c3259be8",
+        "basetemp": "/tmp/maniskill-g619-display-fix-pytest-focused",
+        "sources_unchanged": true,
+        "scope": [
+          "tests/test_generation_display.py",
+          "tests/test_generation_display_io.py",
+          "tests/test_generation_display_process.py",
+          "tests/test_generation_display_assets.py",
+          "tests/test_generation_strict_process.py",
+          "tests/test_generation_catalog_snapshot.py"
+        ],
+        "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/display-fix/focused-report.json",
+        "execution_report_sha256": "3911c24410885a242659b524d765e7d0a471d0471fc29ac9acb973d3585ebdbb",
+        "cleanup": {
+          "status": "completed",
+          "root": "/tmp/maniskill-g619-display-fix-pytest-focused",
+          "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/display-fix/pytest-focused-cleanup.json.gz",
+          "entries": 684,
+          "logical_regular_bytes": 4263035,
+          "initial_unique_inode_allocated_bytes": 6991872,
+          "fifo_test_fixtures": 1,
+          "protected": "All G619 evidence, native outputs, runtime/model/asset/cache directories are outside this root.",
+          "root_exists": false,
+          "compressed_manifest_sha256": "9b66bbce61cfbb6d9a0b71128bafec4c88e4bb387d4e1b2a144ae5ab0aa870dd",
+          "uncompressed_manifest_sha256": "1d3507f7bd87c392ad21a1f3c4acccf19260f06182449af31eb1012baced8a3f",
+          "compressed_manifest_bytes": 13784,
+          "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+        }
+      },
+      "full_regression": {
+        "status": "passed",
+        "exit_code": 0,
+        "passed": 4310,
+        "skipped": 14,
+        "failed": 0,
+        "warnings": 2,
+        "seconds": 201.74,
+        "summary": "4310 passed, 14 skipped, 2 warnings in 201.74s (0:03:21)",
+        "counts_from_log": {
+          "passed": 4310,
+          "skipped": 14,
+          "warnings": 2
+        },
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/display-fix/pytest-full.log",
+        "log_sha256": "439dba3c604a1f59c097783f77755f8f8a88605456b5e96556ff1c8d93e4bb4a",
+        "basetemp": "/tmp/maniskill-g619-display-fix-pytest-full",
+        "sources_unchanged": true,
+        "scope": "complete platform test suite after correcting actual G6.1.9 API display projection failure",
+        "exit_status_capture": "direct subprocess returncode; no pipeline",
+        "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/display-fix/pytest-run-context.json",
+        "context_sha256": "27db8e2afd7be45159da17d00e8fd107644b747afb77ac8342beb07537dc7657",
+        "frozen_plan_sha256": "0a7230cb96dd3c3049e504f2761426984b92451ca2ede36d7fa91a45b4717c81",
+        "implementation_source_sha256": {
+          "apps/web/src/GenerationCenter.tsx": "e1f7c42be04bbbbc361d1db42583b29337eaab08900aadabc40072ba947b6287",
+          "local_platform/generation/catalog.py": "7e6351e3edc19b670cfd62d0c1b8b6fe6d9a179c5de969ee4882051110c357aa",
+          "local_platform/generation/native_ppo_two_robot_pick/__init__.py": "a73ed26cc8c1f2ddbb4b3d100e63438d982beff27c6dc31a1539bc5cc0d54e82",
+          "local_platform/generation/native_ppo_two_robot_pick/assets.py": "0bf2498f41ecebdf043081530ea2ca8be7bf7d1c20b2fb2a2c9e5d448e4a3c34",
+          "local_platform/generation/native_ppo_two_robot_pick/policy.py": "d2267891ad73abc8e2dfd235b7f532eb0dacab043b438c906436c9fb8f9afce8",
+          "local_platform/generation/native_ppo_two_robot_pick/validation.py": "691e6e86c932768e6e2ccc6fb29444092d939283796ede8af8cf0dcca88788bd",
+          "local_platform/generation/providers/maniskill_official_ppo_two_robot_pick.json": "fe9f2089637cbc9945c82b86940daed7566bd9314d7615476d1925a6cb4f9b66",
+          "tests/test_generation_ppo_two_robot_pick.py": "958b6f47216b332affada37fe0c9aad03eb4319fc798aed8b2ac1fe6db637d3a",
+          "local_platform/generation_display.py": "de0f3810549eae732d2be1cc4a16afd7d82a68fcdc3e54a45dbc3c41df75fac0",
+          "tests/test_generation_display.py": "1ce8334cfdbdb274d688bfd4b21f52c4abf3cc60fc2118aac9705062a089d7de"
+        },
+        "suite_sources_unchanged": true,
+        "base_commit": "4067578ec8037963aea6b0d75b5d135e555c80b0",
+        "runner": {
+          "path": "/tmp/maniskill-g619-display-fix-run-pytest.py",
+          "sha256": "01fa1a95c3a1b23e028b30f5679e0845af768e45ffcfe2bdb84d309528061443",
+          "reused_source": "/tmp/maniskill-g618-run-pytest.py",
+          "reused_source_sha256": "052e4a327cde195bd65a8410e728c8cb40e4e17f58d71e30e60ddc0656c479c1"
+        },
+        "additional_skip_explanation": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/test-skip-review.json",
+          "sha256": "7f0ec91ded99f678ac6650a2426153b815f4f2025622aa979590e0848ff94b0e",
+          "additional_skips": 2,
+          "cause": "Earlier test_generation_libero_registry_validation.py batch_plan calls make_plan with tmp_path; make_plan and apply_plan assign os.environ[SIM_PLATFORM_RUNTIME_ROOT] directly. That fixture monkeypatches attributes only and never restores this environment variable. Later G619 official_action therefore sees the prior temporary LIBERO fixture root, not the real runtime root provided at suite launch; both tests using this fixture skip.",
+          "coverage": "The two original wrapper tests passed in original focused47 and native acceptance; their unchanged sources retain the previously established full-suite environment-isolation limitation. This full rerun is solely justified by the actual display API fix."
+        },
+        "warning_notes": [
+          "Existing StarletteDeprecationWarning for httpx testclient.",
+          "Existing PytestRemovedIn10Warning for PushT zip parametrize; no new warning."
+        ]
+      }
+    },
+    "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/display-fix/test-report.json",
+    "report_sha256": "696e8495d26fd41a1c04b09e1dbff5f1a4e7225b8d8a89db81436907afc2190b",
+    "review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/display-fix/review.json",
+    "review_sha256": "8d9ab076928ca4ad47e237464d2da1f14a8b6f5621f79cf5f85e52b4914ac713",
+    "fixture_cleanup": {
+      "status": "completed",
+      "root": "/tmp/maniskill-g619-display-fix-pytest-full",
+      "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/display-fix/pytest-full-cleanup.json.gz",
+      "entries": 86997,
+      "logical_regular_bytes": 83815958,
+      "initial_unique_inode_allocated_bytes": 422285312,
+      "fifo_test_fixtures": 5,
+      "protected": "All G619 evidence, native outputs, runtime/model/asset/cache directories are outside this root.",
+      "root_exists": false,
+      "compressed_manifest_sha256": "8f028db9bd9438be41f88b94283739a30a64d37cd30f50e64e606cf8384e0ebc",
+      "uncompressed_manifest_sha256": "1b791f029f19d68ff1562126e34e5b8a781168054d70ad8040b78b42621bcc96",
+      "compressed_manifest_bytes": 1474570,
+      "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta.",
+      "temporary_link": {
+        "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+        "target": "/home/byd/Projects/sim-platform/.venv",
+        "created_by_this_run": true,
+        "dev": 66307,
+        "inode": 39849949,
+        "mode": 41471,
+        "size": 37,
+        "mtime_ns": 1793379147197860488,
+        "ctime_ns": 1793379147197860488,
+        "process_references": [],
+        "removed": true,
+        "target_environment_preserved": true
+      }
+    }
+  }
 }

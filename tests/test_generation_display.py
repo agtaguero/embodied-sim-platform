@@ -38,6 +38,51 @@ def settled(cache):
     raise AssertionError('Mock display did not settle')
 
 
+@pytest.mark.parametrize('robots', [
+    'panda', ['panda'], ['panda_wristcam', 'panda_wristcam'], ['r' * 128] * 16,
+])
+def test_projection_preserves_bounded_robot_lists_through_persistent_display(tmp_path, robots):
+    source = value('dual-robot')
+    source['items'][0].update(robot_id=deepcopy(robots), description='Native robot binding')
+    projected = display.projection(source)
+    assert projected['items'][0] == {
+        'id': 'dual-robot', 'available': True, 'robot_id': robots, 'description': 'Native robot binding'}
+    assert source['items'][0]['execution'] == {'secret': 'large-index'}
+    if isinstance(robots, list):
+        source['items'][0]['robot_id'][0] = 'changed-source'
+        assert projected['items'][0]['robot_id'] == robots
+    store = display.DisplayStore(tmp_path/'cache')
+    key = display.digest(context())
+    checked = datetime.now(timezone.utc).isoformat()
+    store.write(key, projected, checked)
+    restored, restored_at = store.read(key)
+    assert restored == projected and restored_at == checked
+    assert restored['items'][0]['robot_id'] == robots
+    if isinstance(robots, list):
+        restored['items'][0]['robot_id'][0] = 'changed-reader'
+        assert store.read(key)[0]['items'][0]['robot_id'] == robots
+
+
+@pytest.mark.parametrize('robots', [
+    [], ['panda'] * 17, [''], ['r' * 129], ['panda', ''], ['panda', 1],
+    ['panda', True], ['panda', None], [['panda']], [{'uid': 'panda'}], ('panda', 'panda'),
+])
+def test_projection_rejects_invalid_robot_lists(robots):
+    source = value()
+    source['items'][0]['robot_id'] = robots
+    with pytest.raises(ValueError, match='Invalid catalog display recipe'):
+        display.projection(source)
+
+
+@pytest.mark.parametrize('field', ['description', 'name', 'control_mode', 'validation_note'])
+def test_projection_does_not_allow_lists_in_other_public_fields(field):
+    source = value()
+    source['items'][0].update(robot_id=['panda_wristcam', 'panda_wristcam'])
+    source['items'][0][field] = ['panda', 'panda']
+    with pytest.raises(ValueError, match='Invalid catalog display recipe'):
+        display.projection(source)
+
+
 def test_restart_returns_history_while_slow_singleflight_refreshes(tmp_path):
     cache = display.DurableCatalogDisplay(lambda cfg: value('old'), context, tmp_path/'cache')
     original = settled(cache); cache.close()
