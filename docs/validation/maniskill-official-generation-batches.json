@@ -1,0 +1,168 @@
+{
+  "schema_version": "maniskill-g4-batches.v1",
+  "version": "3.0.1",
+  "current_goal_native_budget": 0,
+  "policy": {
+    "formal_target_episodes": 10,
+    "partial_admission_minimum": 1,
+    "only_after_complete_quality_checks": true,
+    "no_unsupported_robots_engines_or_custom_experts": true
+  },
+  "batches": [
+    {
+      "id": "G5.1",
+      "status": "NEXT",
+      "scope": "Implement the4explicit xArm6 official planners through a separate provider, preserving existing Panda/SO100 identities.",
+      "combinations": [
+        {
+          "native_id": "PickCube-v1",
+          "robot_id": "xarm6_robotiq",
+          "control_mode": "pd_joint_pos",
+          "planner_directory": "xarm6",
+          "run_source_path": "mani_skill/examples/motionplanning/xarm6/run.py",
+          "run_source_sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+          "solver_module": "mani_skill.examples.motionplanning.xarm6.solutions.pick_cube",
+          "solver_source_path": "mani_skill/examples/motionplanning/xarm6/solutions/pick_cube.py",
+          "solver_source_sha256": "57bd09a6a5f58667317a249c3ea5951daa88f55d6a88a1cb0c7607862112b184",
+          "dispatch_line": 15,
+          "method": "SCRIPT_PLANNER",
+          "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+          "platform_recipe": "maniskill.PickCube-v1.xarm6_robotiq.script.v1",
+          "platform_status": "implementation_missing",
+          "historical_successes": 0,
+          "historical_status": null,
+          "formal_target": 10,
+          "historical_report": null,
+          "new_native_validation": false,
+          "official_cli_sim_backends": [
+            "auto",
+            "cpu",
+            "gpu"
+          ],
+          "reward_mode_expression": "'dense' if args.reward_mode is None else args.reward_mode"
+        },
+        {
+          "native_id": "PlugCharger-v1",
+          "robot_id": "xarm6_robotiq",
+          "control_mode": "pd_joint_pos",
+          "planner_directory": "xarm6",
+          "run_source_path": "mani_skill/examples/motionplanning/xarm6/run.py",
+          "run_source_sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+          "solver_module": "mani_skill.examples.motionplanning.xarm6.solutions.plug_charger",
+          "solver_source_path": "mani_skill/examples/motionplanning/xarm6/solutions/plug_charger.py",
+          "solver_source_sha256": "584eb48c6a4ff1547278f45c1f15afab16e2dd75f1003b3da5e617857c71758e",
+          "dispatch_line": 18,
+          "method": "SCRIPT_PLANNER",
+          "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+          "platform_recipe": "maniskill.PlugCharger-v1.xarm6_robotiq.script.v1",
+          "platform_status": "implementation_missing",
+          "historical_successes": 0,
+          "historical_status": null,
+          "formal_target": 10,
+          "historical_report": null,
+          "new_native_validation": false,
+          "official_cli_sim_backends": [
+            "auto",
+            "cpu",
+            "gpu"
+          ],
+          "reward_mode_expression": "'dense' if args.reward_mode is None else args.reward_mode"
+        },
+        {
+          "native_id": "PushCube-v1",
+          "robot_id": "xarm6_robotiq",
+          "control_mode": "pd_joint_pos",
+          "planner_directory": "xarm6",
+          "run_source_path": "mani_skill/examples/motionplanning/xarm6/run.py",
+          "run_source_sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+          "solver_module": "mani_skill.examples.motionplanning.xarm6.solutions.push_cube",
+          "solver_source_path": "mani_skill/examples/motionplanning/xarm6/solutions/push_cube.py",
+          "solver_source_sha256": "cbdcc56dccd05559b5babe288664f19b07d75c835526e796400c751581a8944e",
+          "dispatch_line": 16,
+          "method": "SCRIPT_PLANNER",
+          "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+          "platform_recipe": "maniskill.PushCube-v1.xarm6_robotiq.script.v1",
+          "platform_status": "implementation_missing",
+          "historical_successes": 0,
+          "historical_status": null,
+          "formal_target": 10,
+          "historical_report": null,
+          "new_native_validation": false,
+          "official_cli_sim_backends": [
+            "auto",
+            "cpu",
+            "gpu"
+          ],
+          "reward_mode_expression": "'dense' if args.reward_mode is None else args.reward_mode"
+        },
+        {
+          "native_id": "StackCube-v1",
+          "robot_id": "xarm6_robotiq",
+          "control_mode": "pd_joint_pos",
+          "planner_directory": "xarm6",
+          "run_source_path": "mani_skill/examples/motionplanning/xarm6/run.py",
+          "run_source_sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+          "solver_module": "mani_skill.examples.motionplanning.xarm6.solutions.stack_cube",
+          "solver_source_path": "mani_skill/examples/motionplanning/xarm6/solutions/stack_cube.py",
+          "solver_source_sha256": "f906854ee65043cf4b2463fe9a3bb3d692d02ebe2ba51e829aab84d0a77c2f66",
+          "dispatch_line": 17,
+          "method": "SCRIPT_PLANNER",
+          "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+          "platform_recipe": "maniskill.StackCube-v1.xarm6_robotiq.script.v1",
+          "platform_status": "implementation_missing",
+          "historical_successes": 0,
+          "historical_status": null,
+          "formal_target": 10,
+          "historical_report": null,
+          "new_native_validation": false,
+          "official_cli_sim_backends": [
+            "auto",
+            "cpu",
+            "gpu"
+          ],
+          "reward_mode_expression": "'dense' if args.reward_mode is None else args.reward_mode"
+        }
+      ],
+      "validation": "Freeze exact supported assets/runtime/officialsolver identities; relevant tests and one platform regression. One current API/UI review after actual admission change.",
+      "proposed_per_recipe_limits": {
+        "target_episodes": 10,
+        "max_candidates": 20,
+        "max_wall_seconds": 300,
+        "max_steps": 2000,
+        "max_bytes": 1073741824
+      },
+      "activation_requirement": "Resolve asset availability and freeze bounded execution plan before native runs; no hidden warmups, installs or downloads inside a candidate.",
+      "retain": "At least one complete successful candidate permits audited partial admission;0 remains disabled."
+    },
+    {
+      "id": "G5.2",
+      "status": "QUEUED",
+      "scope": "Reconcile existing12Panda(2each)and1SO100(20)against current partial policy using existing identity/quality/reader evidence.",
+      "native_candidates": 0,
+      "array_policy": "Only actual independently identified quality gaps may trigger one frozen pass; never regenerate for quantity.",
+      "historical_status": "Keep original target/status; do not label2episodes as10/10."
+    },
+    {
+      "id": "G6.1",
+      "status": "QUEUED",
+      "scope": "Official pretrained PPO rollout; start with one supported simple task and exact published weight/control/config, then extendsharedprovider to other bound combinations.",
+      "weight_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+      "candidate_publications": 26,
+      "activation_requirement": "Bind checkpoint LFS hash, official network definition, state/action dims, training metadata and compatible runtime/control identity; download only chosen missingweights and retaincache. Freeze nativebudget beforelaunch.",
+      "training_only_rows": "AnymalC-Spin,PegInsertionSide,UnitreeG1PlaceAppleInBowl,UnitreeG1TransportBox have no checkpoint in inspectedrepositoryrevision; no automatic training or admission.",
+      "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen."
+    },
+    {
+      "id": "G6.2",
+      "status": "QUEUED",
+      "scope": "Official demonstration replay/conversion, separatelycounted; reuseexistinglocaldataand16publishedtaskdirectoryevidence.",
+      "activation_requirement": "Exacth5/metadata/robot/control/initialstatebinding; no genericcontrollercross-conversion claims; nevercountreplayasnew synthesis."
+    },
+    {
+      "id": "G6.3",
+      "status": "DEFERRED_TRAINING_REQUIRES_SEPARATE_COMPUTE_BUDGET",
+      "scope": "Onlyexplicitofficialtrainingrecipes withoutusablepublishedweights; no broadunbudgetedtraining."
+    }
+  ],
+  "cleanup": "Retain valid successfulcanonicaldata and installation/weight/downloadcaches; remove completed redundant worker copies after verified publication/hash checks."
+}

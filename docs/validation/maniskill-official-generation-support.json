@@ -1,0 +1,2486 @@
+{
+  "schema_version": "maniskill-official-generation-support.v1",
+  "goal_id": "G4",
+  "status": "OFFICIAL_STATIC_SCOPE_COMPLETE_NATIVE_ADMISSION_UNCHANGED",
+  "at": "2026-10-30T11:49:39.104091+00:00",
+  "version": "3.0.1",
+  "official_release": "https://github.com/mani-skill/ManiSkill/releases/tag/v3.0.1",
+  "official_release_published_at": "2026-04-21T05:51:06Z",
+  "official_tag_tree_sha": "a4a4f9272ad64b1564035874b605ceb687b63ed8",
+  "installed_source_verification": {
+    "python_files": 338,
+    "all_match_official_tag_blobs": true,
+    "all_match_wheel_RECORD": true,
+    "python_source_manifest_sha256": "5030094ed3ec15ef5824c13a66ad771c0c373d1012dcfeb93df7622dedc4ecdf"
+  },
+  "counts": {
+    "package_python_files_scanned": 338,
+    "register_env_call_sites": 72,
+    "literal_decorator_sites": 71,
+    "bounded_dynamic_registration_sites": 1,
+    "dynamic_scene_ids": 8,
+    "registration_declaration_rows": 79,
+    "distinct_declared_ids": 78,
+    "default_import_registered_ids_static": 74,
+    "non_default_import_declaration_rows": 5,
+    "current_catalog_tasks": 53,
+    "current_catalog_excluded": 21,
+    "official_motionplanning_task_robot_rows": 17,
+    "official_motionplanning_distinct_task_ids": 13,
+    "official_motionplanning_by_directory": {
+      "panda": 12,
+      "so100": 1,
+      "xarm6": 4
+    },
+    "platform_adapter_solver_task_ids": 12,
+    "classifications_all_rows": {
+      "authoring_template": 2,
+      "scene_or_exploration_template": 11,
+      "control_demo": 9,
+      "task": 53,
+      "empty_test_environment": 1,
+      "performance_benchmark": 3
+    },
+    "classifications_default_import_rows": {
+      "scene_or_exploration_template": 11,
+      "control_demo": 9,
+      "task": 53,
+      "empty_test_environment": 1
+    },
+    "external_isaaclab_gym_only_registration_rows": 3,
+    "official_motionplanning_distinct_robot_ids": 5,
+    "official_motionplanning_rows_absent_from_platform_adapter": 5,
+    "rl_training_tasks": 15,
+    "rl_training_task_control_rows": 30,
+    "published_policy_tasks": 11,
+    "published_weights": 26,
+    "official_dataset_task_directories": 16,
+    "existing_official_planner_gate_entries": 13,
+    "unimplemented_official_xarm6_combinations": 4
+  },
+  "count_boundary": "74 default-import environments,79 source declarations/78 IDs including templates and nondefault benchmarks. Platform53 is its evaluable subset; neither all registrations nor robot support declarations imply automatic generation.",
+  "environment_rows": [
+    {
+      "id": "AnymalC-Reach-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "anymal_c",
+      "supported_robots": [
+        "anymal_c",
+        "unitree_go2_simplified_locomotion"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/quadruped/quadruped_reach.py",
+      "line": 160,
+      "source_sha256": "14efe31beee47bb2c9eb0c28ca5c3c736dfcf03a081df8ab8cf840f4c2caa44f",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "AnymalC-Spin-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "anymal_c",
+      "supported_robots": [
+        "anymal_c",
+        "unitree_go2_simplified_locomotion"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/quadruped/quadruped_spin.py",
+      "line": 128,
+      "source_sha256": "f6b8a7eb79be92c09e19b64ae8c2c9c36b05b3a5b4731068c4fb65edb834839c",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "ArchitecTHOR_SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/__init__.py",
+      "line": 18,
+      "source_sha256": "b8bd93dc0ba8524a9ed855e6163a3839000c403b1e3daeaa5630a313324baad1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "AssemblingKits-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_wristcam",
+      "supported_robots": [
+        "panda_wristcam"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/assembling_kits.py",
+      "line": 22,
+      "source_sha256": "e89727485819c1c6f544795257410806290a7d2efd491e2a981142790d62272c",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "CartpoleBalanceBenchmark-v1",
+      "classification": "performance_benchmark",
+      "default_import": false,
+      "default_robot": {
+        "class_reference": "mani_skill.examples.benchmarking.envs.maniskill.cartpole.CartPoleRobot",
+        "uid": "cart_pole"
+      },
+      "supported_robots": null,
+      "platform_catalog": "not_in_default_catalog",
+      "source": "mani_skill/examples/benchmarking/envs/maniskill/cartpole.py",
+      "line": 62,
+      "source_sha256": "9d5622e0da4a200e97e21fdb1c26d48a001a10c2190ea3e3e62b29345e67c52f",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "CustomEnv-v1",
+      "classification": "authoring_template",
+      "default_import": false,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "not_in_default_catalog",
+      "source": "mani_skill/envs/minimal_template.py",
+      "line": 15,
+      "source_sha256": "9fb5d463bdc58d615fdf5d5b7760e8383037744a9f7466092ea84c54bcbf3a6d",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "CustomEnv-v1",
+      "classification": "authoring_template",
+      "default_import": false,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "not_in_default_catalog",
+      "source": "mani_skill/envs/template.py",
+      "line": 42,
+      "source_sha256": "a40c04e9cbd8c07c657a78c6c55e96bb9c535f697c45cc3cf86beb31c4139416",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "DrawSVG-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_stick",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/drawing/draw_svg.py",
+      "line": 19,
+      "source_sha256": "2e854c8ced4a445119325d5b0a1e705ba3568cb457e5c986363942dd2497a387",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "DrawTriangle-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_stick",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/drawing/draw_triangle.py",
+      "line": 21,
+      "source_sha256": "aebd19b51105421c1f53a5e6f1e99f45f901fd80c4eec0faad66856a7a6306ec",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "Empty-v1",
+      "classification": "empty_test_environment",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/empty_env.py",
+      "line": 15,
+      "source_sha256": "5c61ca24c58be0192415bcbae90cc161872b6140659c47592f82aad2ba0cf58c",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "FMBAssembly1Easy-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/fmb/fmb.py",
+      "line": 20,
+      "source_sha256": "e6fc6eceb1b5f08446180ba2640ae9549d39832b7c7636ef0fb0eb1061ff52e0",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "FrankaMoveBenchmark-v1",
+      "classification": "performance_benchmark",
+      "default_import": false,
+      "default_robot": "panda",
+      "supported_robots": null,
+      "platform_catalog": "not_in_default_catalog",
+      "source": "mani_skill/examples/benchmarking/envs/maniskill/franka_move.py",
+      "line": 15,
+      "source_sha256": "174dae0f4a4841b17739312a411762a9ca5ce4aa1a411ef9a8a588dc9512c261",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "FrankaPickCubeBenchmark-v1",
+      "classification": "performance_benchmark",
+      "default_import": false,
+      "default_robot": "panda",
+      "supported_robots": null,
+      "platform_catalog": "not_in_default_catalog",
+      "source": "mani_skill/examples/benchmarking/envs/maniskill/franka_pick_cube.py",
+      "line": 17,
+      "source_sha256": "417b66e5d310f6a5070c7ea02ac83d0706aa560e5ea3406449961247818d4500",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "InsertFlower-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "floating_ability_hand_right",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/insert_flower.py",
+      "line": 19,
+      "source_sha256": "3d50994864b3b5d71b1649d21d745c9ffcf7cc8e1f235168543c4ef29a009499",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "LiftPegUpright-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/lift_peg_upright.py",
+      "line": 21,
+      "source_sha256": "3c8679d25368418edd3a7bd5d43d2122cdd209369350e91f8d471ab9f6fb8063",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-AntRun-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": {
+        "class_reference": "mani_skill.envs.tasks.control.ant.AntRobot",
+        "uid": "ant"
+      },
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/ant.py",
+      "line": 314,
+      "source_sha256": "5e9e8c60d52018c63d253ddc15612bc3bd56365bfe71b1953ae78e872b512643",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-AntWalk-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": {
+        "class_reference": "mani_skill.envs.tasks.control.ant.AntRobot",
+        "uid": "ant"
+      },
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/ant.py",
+      "line": 297,
+      "source_sha256": "5e9e8c60d52018c63d253ddc15612bc3bd56365bfe71b1953ae78e872b512643",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-CartpoleBalance-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": {
+        "class_reference": "mani_skill.envs.tasks.control.cartpole.CartPoleRobot",
+        "uid": "cart_pole"
+      },
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/cartpole.py",
+      "line": 178,
+      "source_sha256": "a5b2686df3e5e69077f10905fd4a1f0b2e1cdb5a345fe3b70518a4c78004efc4",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-CartpoleSwingUp-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": {
+        "class_reference": "mani_skill.envs.tasks.control.cartpole.CartPoleRobot",
+        "uid": "cart_pole"
+      },
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/cartpole.py",
+      "line": 213,
+      "source_sha256": "a5b2686df3e5e69077f10905fd4a1f0b2e1cdb5a345fe3b70518a4c78004efc4",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-HopperHop-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": {
+        "class_reference": "mani_skill.envs.tasks.control.hopper.HopperRobot",
+        "uid": "hopper"
+      },
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/hopper.py",
+      "line": 244,
+      "source_sha256": "23019a6b58a30f8b1cac7ceca2a9730d8b9059e1102925751363c9a68b86cc34",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-HopperStand-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": {
+        "class_reference": "mani_skill.envs.tasks.control.hopper.HopperRobot",
+        "uid": "hopper"
+      },
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/hopper.py",
+      "line": 217,
+      "source_sha256": "23019a6b58a30f8b1cac7ceca2a9730d8b9059e1102925751363c9a68b86cc34",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-HumanoidRun-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": "humanoid",
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/humanoid.py",
+      "line": 386,
+      "source_sha256": "b5cc792eb9af8254743bffc7f55239842d7ba741e7f13b8d5c0116c8190370d1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-HumanoidStand-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": "humanoid",
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/humanoid.py",
+      "line": 284,
+      "source_sha256": "b5cc792eb9af8254743bffc7f55239842d7ba741e7f13b8d5c0116c8190370d1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "MS-HumanoidWalk-v1",
+      "classification": "control_demo",
+      "default_import": true,
+      "default_robot": "humanoid",
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/control/humanoid.py",
+      "line": 354,
+      "source_sha256": "b5cc792eb9af8254743bffc7f55239842d7ba741e7f13b8d5c0116c8190370d1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "OpenCabinetDoor-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/mobile_manipulation/open_cabinet_drawer.py",
+      "line": 361,
+      "source_sha256": "1d2566054a686610b459899841f10044c57b0893ac913309a5b280ae8b9933cd",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "OpenCabinetDrawer-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/mobile_manipulation/open_cabinet_drawer.py",
+      "line": 28,
+      "source_sha256": "1d2566054a686610b459899841f10044c57b0893ac913309a5b280ae8b9933cd",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PegInsertionSide-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_wristcam",
+      "supported_robots": [
+        "panda_wristcam"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/peg_insertion_side.py",
+      "line": 50,
+      "source_sha256": "79761d7a7b17ebdbd974c58f7427abcd3a50ec115f0340f6ed5d282a0d48fc6e",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PickClutterYCB-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/pick_clutter_ycb.py",
+      "line": 190,
+      "source_sha256": "6b94f1753246381539c719bc08b992adb848bf4ef6ce4120969974504ead0206",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PickCube-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch",
+        "xarm6_robotiq",
+        "so100",
+        "widowxai"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/pick_cube.py",
+      "line": 33,
+      "source_sha256": "6f881f11151bd124a4ec6d1189e86e20b17d366aa1cbcc6e2f751f1f5bb03ed1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PickCubeSO100-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "so100",
+      "supported_robots": [
+        "panda",
+        "fetch",
+        "xarm6_robotiq",
+        "so100",
+        "widowxai"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/pick_cube.py",
+      "line": 197,
+      "source_sha256": "6f881f11151bd124a4ec6d1189e86e20b17d366aa1cbcc6e2f751f1f5bb03ed1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PickCubeWidowXAI-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "widowxai",
+      "supported_robots": [
+        "panda",
+        "fetch",
+        "xarm6_robotiq",
+        "so100",
+        "widowxai"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/pick_cube.py",
+      "line": 208,
+      "source_sha256": "6f881f11151bd124a4ec6d1189e86e20b17d366aa1cbcc6e2f751f1f5bb03ed1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PickSingleYCB-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_wristcam",
+      "supported_robots": [
+        "panda",
+        "panda_wristcam",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/pick_single_ycb.py",
+      "line": 26,
+      "source_sha256": "ad80a240570b79f9afee7661f74096e2bcc6ef271b53f88e121ec7a9a154d0fa",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PlaceSphere-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/place_sphere.py",
+      "line": 23,
+      "source_sha256": "f6cbafb0c3f7f0d4298d306e0bb81a08e1b98dfd06f5ae1966ea9a0206433be3",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PlugCharger-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_wristcam",
+      "supported_robots": [
+        "panda_wristcam"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/plug_charger.py",
+      "line": 20,
+      "source_sha256": "13b08f30d4975185fdfa42380ab160f86624419e5d2e0749b3a845c92d81278c",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PokeCube-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/poke_cube.py",
+      "line": 20,
+      "source_sha256": "d44ba52e03747e8acc9739ef0b7e871e482b79a7072fdcb26ebaa70690f8a0ed",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PullCube-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/pull_cube.py",
+      "line": 20,
+      "source_sha256": "8aad0889a6dc40f693299467da01f42efea396a7b7889027d74c182a4a82723f",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PullCubeTool-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/pull_cube_tool.py",
+      "line": 19,
+      "source_sha256": "6e2212cf2615b60b63c8c008bf5b0a1bc5bf7ba90fe0063e253dbc183b38266e",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PushCube-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/push_cube.py",
+      "line": 37,
+      "source_sha256": "8ae1536c13fae2fe8f5c84be0c60ff40a6acd625e738dfafc056ec333a16e0d8",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PushT-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_stick",
+      "supported_robots": [
+        "panda_stick"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/push_t.py",
+      "line": 65,
+      "source_sha256": "8d72c32f1d5c6bae4b661098dbd25a3b415016f35dfb0be7124e13bcf40c4561",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PutCarrotOnPlateInScene-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "widowx250s_bridgedataset_flat_table",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/digital_twins/bridge_dataset_eval/put_on_in_scene.py",
+      "line": 12,
+      "source_sha256": "9032845fe7b51eae6466206cf717c4cd4da38f1df97875ab8800181497016e01",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PutEggplantInBasketScene-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "widowx250s_bridgedataset_sink",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/digital_twins/bridge_dataset_eval/put_on_in_scene.py",
+      "line": 74,
+      "source_sha256": "9032845fe7b51eae6466206cf717c4cd4da38f1df97875ab8800181497016e01",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "PutSpoonOnTableClothInScene-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "widowx250s_bridgedataset_flat_table",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/digital_twins/bridge_dataset_eval/put_on_in_scene.py",
+      "line": 218,
+      "source_sha256": "9032845fe7b51eae6466206cf717c4cd4da38f1df97875ab8800181497016e01",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "ReplicaCADPrepareGroceriesTrain_SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/__init__.py",
+      "line": 18,
+      "source_sha256": "b8bd93dc0ba8524a9ed855e6163a3839000c403b1e3daeaa5630a313324baad1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "ReplicaCADPrepareGroceriesVal_SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/__init__.py",
+      "line": 18,
+      "source_sha256": "b8bd93dc0ba8524a9ed855e6163a3839000c403b1e3daeaa5630a313324baad1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "ReplicaCADSetTableTrain_SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/__init__.py",
+      "line": 18,
+      "source_sha256": "b8bd93dc0ba8524a9ed855e6163a3839000c403b1e3daeaa5630a313324baad1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "ReplicaCADSetTableVal_SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/__init__.py",
+      "line": 18,
+      "source_sha256": "b8bd93dc0ba8524a9ed855e6163a3839000c403b1e3daeaa5630a313324baad1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "ReplicaCADTidyHouseTrain_SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/__init__.py",
+      "line": 18,
+      "source_sha256": "b8bd93dc0ba8524a9ed855e6163a3839000c403b1e3daeaa5630a313324baad1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "ReplicaCADTidyHouseVal_SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/__init__.py",
+      "line": 18,
+      "source_sha256": "b8bd93dc0ba8524a9ed855e6163a3839000c403b1e3daeaa5630a313324baad1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "ReplicaCAD_SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/__init__.py",
+      "line": 18,
+      "source_sha256": "b8bd93dc0ba8524a9ed855e6163a3839000c403b1e3daeaa5630a313324baad1",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RoboCasaKitchen-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "fetch",
+        "none"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/mobile_manipulation/robocasa/kitchen.py",
+      "line": 24,
+      "source_sha256": "d2fdc1efe63474e6a83b612ad818f8ccbaa9f4e1f280925e56c12f047675cfbc",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RollBall-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda",
+      "supported_robots": [
+        "panda"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/roll_ball.py",
+      "line": 20,
+      "source_sha256": "ab8085ab8981bcedc711ebfa0f9cd3893e7f26bf0c5a66b68059e4ea7f97ba1a",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateSingleObjectInHandLevel0-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "allegro_hand_right_touch",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_single_object_in_hand.py",
+      "line": 333,
+      "source_sha256": "5873d5285d97b9cdc99f88333e8cc00419fac5e9eef9c5c4732cae33aee8cc44",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateSingleObjectInHandLevel1-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "allegro_hand_right_touch",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_single_object_in_hand.py",
+      "line": 345,
+      "source_sha256": "5873d5285d97b9cdc99f88333e8cc00419fac5e9eef9c5c4732cae33aee8cc44",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateSingleObjectInHandLevel2-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "allegro_hand_right_touch",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_single_object_in_hand.py",
+      "line": 357,
+      "source_sha256": "5873d5285d97b9cdc99f88333e8cc00419fac5e9eef9c5c4732cae33aee8cc44",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateSingleObjectInHandLevel3-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "allegro_hand_right_touch",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_single_object_in_hand.py",
+      "line": 373,
+      "source_sha256": "5873d5285d97b9cdc99f88333e8cc00419fac5e9eef9c5c4732cae33aee8cc44",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateValveLevel0-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "dclaw",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_valve.py",
+      "line": 255,
+      "source_sha256": "eb66bab2a36d2bd8778f5507008f11c9ccba4fc5d9c6a5aa38ce615690510ab5",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateValveLevel1-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "dclaw",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_valve.py",
+      "line": 267,
+      "source_sha256": "eb66bab2a36d2bd8778f5507008f11c9ccba4fc5d9c6a5aa38ce615690510ab5",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateValveLevel2-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "dclaw",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_valve.py",
+      "line": 279,
+      "source_sha256": "eb66bab2a36d2bd8778f5507008f11c9ccba4fc5d9c6a5aa38ce615690510ab5",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateValveLevel3-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "dclaw",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_valve.py",
+      "line": 291,
+      "source_sha256": "eb66bab2a36d2bd8778f5507008f11c9ccba4fc5d9c6a5aa38ce615690510ab5",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "RotateValveLevel4-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "dclaw",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/dexterity/rotate_valve.py",
+      "line": 303,
+      "source_sha256": "eb66bab2a36d2bd8778f5507008f11c9ccba4fc5d9c6a5aa38ce615690510ab5",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "SO100GraspCube-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "so100",
+      "supported_robots": [
+        "so100"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/digital_twins/so100_arm/grasp_cube.py",
+      "line": 56,
+      "source_sha256": "e01904619211d0b9c0dda02d829028556430199046486b810a17036448d1e702",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "SceneManipulation-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "fetch",
+      "supported_robots": [
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/scenes/base_env.py",
+      "line": 19,
+      "source_sha256": "d27a06af25e5e45361eea333ec35318c41fe858bc95005085280721bd3522eba",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "StackCube-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_wristcam",
+      "supported_robots": [
+        "panda_wristcam",
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/stack_cube.py",
+      "line": 18,
+      "source_sha256": "ff14d7a4a1822da564f3bdbdbd95a7486cbc3832f722e8f18a80421a8fc8b697",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "StackGreenCubeOnYellowCubeBakedTexInScene-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "widowx250s_bridgedataset_flat_table",
+      "supported_robots": null,
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/digital_twins/bridge_dataset_eval/put_on_in_scene.py",
+      "line": 154,
+      "source_sha256": "9032845fe7b51eae6466206cf717c4cd4da38f1df97875ab8800181497016e01",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "StackPyramid-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_wristcam",
+      "supported_robots": [
+        "panda_wristcam",
+        "panda",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/stack_pyramid.py",
+      "line": 23,
+      "source_sha256": "5c62b5e6ae436670f84646b96984eb70ff51ad286407dcf2a5a1245f94139dd4",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TableTopFreeDraw-v1",
+      "classification": "scene_or_exploration_template",
+      "default_import": true,
+      "default_robot": "panda_stick",
+      "supported_robots": null,
+      "platform_catalog": "excluded",
+      "source": "mani_skill/envs/tasks/drawing/draw.py",
+      "line": 17,
+      "source_sha256": "de5b9f0758383fe251b6c46d5c0e03ed613b092aceca6b29d31a577ce5d82ec2",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TriFingerRotateCubeLevel0-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "trifingerpro",
+      "supported_robots": [
+        "trifingerpro"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/rotate_cube.py",
+      "line": 351,
+      "source_sha256": "6546f3ac9feb061ae4753791f0bc6e325bf95c26f4c83c5f949648e069dafdcd",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TriFingerRotateCubeLevel1-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "trifingerpro",
+      "supported_robots": [
+        "trifingerpro"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/rotate_cube.py",
+      "line": 362,
+      "source_sha256": "6546f3ac9feb061ae4753791f0bc6e325bf95c26f4c83c5f949648e069dafdcd",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TriFingerRotateCubeLevel2-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "trifingerpro",
+      "supported_robots": [
+        "trifingerpro"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/rotate_cube.py",
+      "line": 373,
+      "source_sha256": "6546f3ac9feb061ae4753791f0bc6e325bf95c26f4c83c5f949648e069dafdcd",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TriFingerRotateCubeLevel3-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "trifingerpro",
+      "supported_robots": [
+        "trifingerpro"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/rotate_cube.py",
+      "line": 384,
+      "source_sha256": "6546f3ac9feb061ae4753791f0bc6e325bf95c26f4c83c5f949648e069dafdcd",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TriFingerRotateCubeLevel4-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "trifingerpro",
+      "supported_robots": [
+        "trifingerpro"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/rotate_cube.py",
+      "line": 395,
+      "source_sha256": "6546f3ac9feb061ae4753791f0bc6e325bf95c26f4c83c5f949648e069dafdcd",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TurnFaucet-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "panda_wristcam",
+      "supported_robots": [
+        "panda",
+        "panda_wristcam",
+        "fetch"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/turn_faucet.py",
+      "line": 23,
+      "source_sha256": "0ae70d3d4cad6a764bb7152b8800baa2eb0e953ed5e51b5b1374bf98a88eeb4d",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TwoRobotPickCube-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": [
+        "panda_wristcam",
+        "panda_wristcam"
+      ],
+      "supported_robots": [
+        [
+          "panda_wristcam",
+          "panda_wristcam"
+        ]
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/two_robot_pick_cube.py",
+      "line": 20,
+      "source_sha256": "a9d04870547320e56f9185bd8b3a6f1dc789213fe3b3a0c213b894aece617782",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "TwoRobotStackCube-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": [
+        "panda_wristcam",
+        "panda_wristcam"
+      ],
+      "supported_robots": [
+        [
+          "panda_wristcam",
+          "panda_wristcam"
+        ]
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/tabletop/two_robot_stack_cube.py",
+      "line": 21,
+      "source_sha256": "811245f627469b4da1265ee90648421df5c8a1c60331147a48a4a8b917b25d9e",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "UnitreeG1PlaceAppleInBowl-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "unitree_g1_simplified_upper_body_with_head_camera",
+      "supported_robots": [
+        "unitree_g1_simplified_upper_body_with_head_camera"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/humanoid/humanoid_pick_place.py",
+      "line": 209,
+      "source_sha256": "7850b5617f0361426003cc90fcb492d84087fa606d9475dd65745e2ba1557ef9",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "UnitreeG1Stand-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "unitree_g1_simplified_legs",
+      "supported_robots": [
+        "unitree_g1_simplified_legs"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/humanoid/humanoid_stand.py",
+      "line": 99,
+      "source_sha256": "909ac6521cbe966fc27c65b741d1ded6d38c4fa61f5495b6739cf545366ddb34",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "UnitreeG1TransportBox-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "unitree_g1_simplified_upper_body_with_head_camera",
+      "supported_robots": [
+        "unitree_g1_simplified_upper_body_with_head_camera"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/humanoid/transport_box.py",
+      "line": 24,
+      "source_sha256": "34f9a8dc9dd240f1c7aba9ac6af4d32c68e267a0aacb1fd40b00c5583ab22802",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "UnitreeGo2-Reach-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "unitree_go2_simplified_locomotion",
+      "supported_robots": [
+        "anymal_c",
+        "unitree_go2_simplified_locomotion"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/quadruped/quadruped_reach.py",
+      "line": 190,
+      "source_sha256": "14efe31beee47bb2c9eb0c28ca5c3c736dfcf03a081df8ab8cf840f4c2caa44f",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    },
+    {
+      "id": "UnitreeH1Stand-v1",
+      "classification": "task",
+      "default_import": true,
+      "default_robot": "unitree_h1_simplified",
+      "supported_robots": [
+        "unitree_h1_simplified"
+      ],
+      "platform_catalog": "included",
+      "source": "mani_skill/envs/tasks/humanoid/humanoid_stand.py",
+      "line": 66,
+      "source_sha256": "909ac6521cbe966fc27c65b741d1ded6d38c4fa61f5495b6739cf545366ddb34",
+      "official_generation_basis": "See explicit method rows; SUPPORTED_ROBOTS alone does not establish a generator."
+    }
+  ],
+  "motionplanning_rows": [
+    {
+      "native_id": "DrawSVG-v1",
+      "robot_id": "panda_stick",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.draw_svg",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/draw_svg.py",
+      "solver_source_sha256": "305f931e3f5a01779f73ac29449e389e4e58fec1763f43dd59729086547fa4e1",
+      "dispatch_line": 24,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.DrawSVG-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "DrawTriangle-v1",
+      "robot_id": "panda_stick",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.draw_triangle",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/draw_triangle.py",
+      "solver_source_sha256": "09e4614dd3dea7abe0562c7a49f384071f034434bd2a6a68df300b120eec2bb4",
+      "dispatch_line": 14,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.DrawTriangle-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "LiftPegUpright-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.lift_peg_upright",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/lift_peg_upright.py",
+      "solver_source_sha256": "8ea38cff5399ce5d660a7fda424cebc8666f3c2dc774dc10051faac7fd42d125",
+      "dispatch_line": 22,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.LiftPegUpright-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PegInsertionSide-v1",
+      "robot_id": "panda_wristcam",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.peg_insertion_side",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/peg_insertion_side.py",
+      "solver_source_sha256": "930eca2ec45364bb01f6ef8c53f0c03bea6c9a40c96e51b80f2f473509168f56",
+      "dispatch_line": 17,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PegInsertionSide-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PickCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.pick_cube",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/pick_cube.py",
+      "solver_source_sha256": "75f6e26118a66b055927e368a7cd73b28d9974c6cf0181069ca55f8fcb1505ed",
+      "dispatch_line": 15,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PickCube-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PlaceSphere-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.place_sphere",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/place_sphere.py",
+      "solver_source_sha256": "a73248cf0a5843767acf71e9c6ccc8553ee608594aca8b79f451c8329d6ec49b",
+      "dispatch_line": 19,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PlaceSphere-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PlugCharger-v1",
+      "robot_id": "panda_wristcam",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.plug_charger",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/plug_charger.py",
+      "solver_source_sha256": "ad827458539821e2674cde1a2570101bcd6afc1608f1ac66a7c4ec6cdc77eeca",
+      "dispatch_line": 18,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PlugCharger-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PullCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.pull_cube",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/pull_cube.py",
+      "solver_source_sha256": "ad092f09162355e8c4582dbc9a8ea56c646a8e9f4c7191a3404bf85a9d5f3161",
+      "dispatch_line": 23,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PullCube-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PullCubeTool-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.pull_cube_tool",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/pull_cube_tool.py",
+      "solver_source_sha256": "b69af5c4e03c77c1daed7b07843f3bd0f15f7a8884bd9f001d9cbc9f2646664d",
+      "dispatch_line": 21,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PullCubeTool-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PushCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.push_cube",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/push_cube.py",
+      "solver_source_sha256": "1329f2b1e049fe78cc3fbe28f60571a9638eaa80b98f5ac17385d0cc5ba0f444",
+      "dispatch_line": 20,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PushCube-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "StackCube-v1",
+      "robot_id": "panda_wristcam",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.stack_cube",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/stack_cube.py",
+      "solver_source_sha256": "07a818658955f0bf30efc5754ed6cf90eda059ebe7b15ef514717941d0323643",
+      "dispatch_line": 16,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.StackCube-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "StackPyramid-v1",
+      "robot_id": "panda_wristcam",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "panda",
+      "run_source_path": "mani_skill/examples/motionplanning/panda/run.py",
+      "run_source_sha256": "3ccd29e36e0c7c0fb055cbd72562a59c84ca198348fc50b7081663222097dfb5",
+      "solver_module": "mani_skill.examples.motionplanning.panda.solutions.stack_pyramid",
+      "solver_source_path": "mani_skill/examples/motionplanning/panda/solutions/stack_pyramid.py",
+      "solver_source_sha256": "25c1bc1f2f8c3dd037ea297ad1e6b007bd7ef98c383e6a4f70c0530f625f8cbc",
+      "dispatch_line": 25,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.StackPyramid-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 2,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "docs/validation/validation-generation-registry-pipelines.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PickCubeSO100-v1",
+      "robot_id": "so100",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "so100",
+      "run_source_path": "mani_skill/examples/motionplanning/so100/run.py",
+      "run_source_sha256": "a15ae56d76a0f228914037cd0b8b6b5833d4b7f85b654dbfe51753932900487b",
+      "solver_module": "mani_skill.examples.motionplanning.so100.solutions.pick_cube",
+      "solver_source_path": "mani_skill/examples/motionplanning/so100/solutions/pick_cube.py",
+      "solver_source_sha256": "1f31c047b126e3b8de800ccdb160efb81c7e5893106b40e16382f757e4e207e6",
+      "dispatch_line": 14,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PickCubeSO100-v1.script.v1",
+      "platform_status": "existing_gate_evidence_reuse_audit_pending",
+      "historical_successes": 20,
+      "historical_status": "passed",
+      "formal_target": 10,
+      "historical_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/report.json",
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": null
+    },
+    {
+      "native_id": "PickCube-v1",
+      "robot_id": "xarm6_robotiq",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "xarm6",
+      "run_source_path": "mani_skill/examples/motionplanning/xarm6/run.py",
+      "run_source_sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+      "solver_module": "mani_skill.examples.motionplanning.xarm6.solutions.pick_cube",
+      "solver_source_path": "mani_skill/examples/motionplanning/xarm6/solutions/pick_cube.py",
+      "solver_source_sha256": "57bd09a6a5f58667317a249c3ea5951daa88f55d6a88a1cb0c7607862112b184",
+      "dispatch_line": 15,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PickCube-v1.xarm6_robotiq.script.v1",
+      "platform_status": "implementation_missing",
+      "historical_successes": 0,
+      "historical_status": null,
+      "formal_target": 10,
+      "historical_report": null,
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": "'dense' if args.reward_mode is None else args.reward_mode"
+    },
+    {
+      "native_id": "PlugCharger-v1",
+      "robot_id": "xarm6_robotiq",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "xarm6",
+      "run_source_path": "mani_skill/examples/motionplanning/xarm6/run.py",
+      "run_source_sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+      "solver_module": "mani_skill.examples.motionplanning.xarm6.solutions.plug_charger",
+      "solver_source_path": "mani_skill/examples/motionplanning/xarm6/solutions/plug_charger.py",
+      "solver_source_sha256": "584eb48c6a4ff1547278f45c1f15afab16e2dd75f1003b3da5e617857c71758e",
+      "dispatch_line": 18,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PlugCharger-v1.xarm6_robotiq.script.v1",
+      "platform_status": "implementation_missing",
+      "historical_successes": 0,
+      "historical_status": null,
+      "formal_target": 10,
+      "historical_report": null,
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": "'dense' if args.reward_mode is None else args.reward_mode"
+    },
+    {
+      "native_id": "PushCube-v1",
+      "robot_id": "xarm6_robotiq",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "xarm6",
+      "run_source_path": "mani_skill/examples/motionplanning/xarm6/run.py",
+      "run_source_sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+      "solver_module": "mani_skill.examples.motionplanning.xarm6.solutions.push_cube",
+      "solver_source_path": "mani_skill/examples/motionplanning/xarm6/solutions/push_cube.py",
+      "solver_source_sha256": "cbdcc56dccd05559b5babe288664f19b07d75c835526e796400c751581a8944e",
+      "dispatch_line": 16,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.PushCube-v1.xarm6_robotiq.script.v1",
+      "platform_status": "implementation_missing",
+      "historical_successes": 0,
+      "historical_status": null,
+      "formal_target": 10,
+      "historical_report": null,
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": "'dense' if args.reward_mode is None else args.reward_mode"
+    },
+    {
+      "native_id": "StackCube-v1",
+      "robot_id": "xarm6_robotiq",
+      "control_mode": "pd_joint_pos",
+      "planner_directory": "xarm6",
+      "run_source_path": "mani_skill/examples/motionplanning/xarm6/run.py",
+      "run_source_sha256": "c9e8e75146acca59576585a9583f64b2f76380cf28f53c0655f636e245d0c522",
+      "solver_module": "mani_skill.examples.motionplanning.xarm6.solutions.stack_cube",
+      "solver_source_path": "mani_skill/examples/motionplanning/xarm6/solutions/stack_cube.py",
+      "solver_source_sha256": "f906854ee65043cf4b2463fe9a3bb3d692d02ebe2ba51e829aab84d0a77c2f66",
+      "dispatch_line": 17,
+      "method": "SCRIPT_PLANNER",
+      "backend": "SAPIEN/PhysX; first implementation scopes CPU simulation",
+      "platform_recipe": "maniskill.StackCube-v1.xarm6_robotiq.script.v1",
+      "platform_status": "implementation_missing",
+      "historical_successes": 0,
+      "historical_status": null,
+      "formal_target": 10,
+      "historical_report": null,
+      "new_native_validation": false,
+      "official_cli_sim_backends": [
+        "auto",
+        "cpu",
+        "gpu"
+      ],
+      "reward_mode_expression": "'dense' if args.reward_mode is None else args.reward_mode"
+    }
+  ],
+  "rl_training_rows": [
+    {
+      "task_id": "PushCube-v1",
+      "control_modes": [
+        "pd_joint_delta_pos",
+        "pd_ee_delta_pos",
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda",
+      "obs_mode": "state",
+      "total_timesteps": 5000000,
+      "published_weight_count": 3,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "PickCube-v1",
+      "control_modes": [
+        "pd_joint_delta_pos",
+        "pd_ee_delta_pos",
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda",
+      "obs_mode": "state",
+      "total_timesteps": 5000000,
+      "published_weight_count": 3,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "StackCube-v1",
+      "control_modes": [
+        "pd_joint_delta_pos",
+        "pd_ee_delta_pos",
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda_wristcam",
+      "obs_mode": "state",
+      "total_timesteps": 50000000,
+      "published_weight_count": 3,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "PushT-v1",
+      "control_modes": [
+        "pd_joint_delta_pos",
+        "pd_ee_delta_pos",
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda_stick",
+      "obs_mode": "state",
+      "total_timesteps": 25000000,
+      "published_weight_count": 3,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "RollBall-v1",
+      "control_modes": [
+        "pd_joint_delta_pos",
+        "pd_ee_delta_pos",
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda",
+      "obs_mode": "state",
+      "total_timesteps": 20000000,
+      "published_weight_count": 3,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "PokeCube-v1",
+      "control_modes": [
+        "pd_joint_delta_pos",
+        "pd_ee_delta_pos",
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda",
+      "obs_mode": "state",
+      "total_timesteps": 20000000,
+      "published_weight_count": 3,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "PullCube-v1",
+      "control_modes": [
+        "pd_joint_delta_pos",
+        "pd_ee_delta_pos",
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda",
+      "obs_mode": "state",
+      "total_timesteps": 5000000,
+      "published_weight_count": 3,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "LiftPegUpright-v1",
+      "control_modes": [
+        "pd_joint_delta_pos",
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda",
+      "obs_mode": "state",
+      "total_timesteps": 8000000,
+      "published_weight_count": 2,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "AnymalC-Reach-v1",
+      "control_modes": [
+        "pd_joint_delta_pos"
+      ],
+      "robot": "anymal_c",
+      "obs_mode": "state",
+      "total_timesteps": 10000000,
+      "published_weight_count": 1,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "AnymalC-Spin-v1",
+      "control_modes": [
+        "pd_joint_delta_pos"
+      ],
+      "robot": "anymal_c",
+      "obs_mode": "state",
+      "total_timesteps": 10000000,
+      "published_weight_count": 0,
+      "weight_status": "not_present_in_complete_official_demonstrations_tree",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": [
+        "Upstream explicitly says task has no success and no demos for now."
+      ]
+    },
+    {
+      "task_id": "PegInsertionSide-v1",
+      "control_modes": [
+        "pd_ee_delta_pose"
+      ],
+      "robot": "panda_wristcam",
+      "obs_mode": "state",
+      "total_timesteps": 100000000,
+      "published_weight_count": 0,
+      "weight_status": "not_present_in_complete_official_demonstrations_tree",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "TwoRobotPickCube-v1",
+      "control_modes": [
+        "pd_joint_delta_pos"
+      ],
+      "robot": [
+        "panda_wristcam",
+        "panda_wristcam"
+      ],
+      "obs_mode": "state",
+      "total_timesteps": 35000000,
+      "published_weight_count": 1,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "TwoRobotStackCube-v1",
+      "control_modes": [
+        "pd_joint_delta_pos"
+      ],
+      "robot": [
+        "panda_wristcam",
+        "panda_wristcam"
+      ],
+      "obs_mode": "state",
+      "total_timesteps": 50000000,
+      "published_weight_count": 1,
+      "weight_status": "published_metadata_verified_not_executed",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "UnitreeG1PlaceAppleInBowl-v1",
+      "control_modes": [
+        "pd_joint_delta_pos"
+      ],
+      "robot": "unitree_g1_simplified_upper_body_with_head_camera",
+      "obs_mode": "state",
+      "total_timesteps": 50000000,
+      "published_weight_count": 0,
+      "weight_status": "not_present_in_complete_official_demonstrations_tree",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    },
+    {
+      "task_id": "UnitreeG1TransportBox-v1",
+      "control_modes": [
+        "pd_joint_delta_pos"
+      ],
+      "robot": "unitree_g1_simplified_upper_body_with_head_camera",
+      "obs_mode": "state",
+      "total_timesteps": 50000000,
+      "published_weight_count": 0,
+      "weight_status": "not_present_in_complete_official_demonstrations_tree",
+      "source_url": "https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh",
+      "source_sha256": "6209f39b6a3eec2be303ee861f4cfe448c18733bf2c620e218c46c8e774a22c0",
+      "notes": []
+    }
+  ],
+  "published_policy_rows": [
+    {
+      "task_id": "AnymalC-Reach-v1",
+      "robot_id": "anymal_c",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/AnymalC-Reach-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "e679a1ec3aa9cf2eeee8f6b2c233a49fa340480ab614af6b06b6b56393857ba9",
+      "size_bytes": 1145890,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/AnymalC-Reach-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "64574eb06308b6c19c347b2436e0fcddb5842b21791ee48d29bac366f90eb436",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "LiftPegUpright-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pose",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/LiftPegUpright-v1/rl/ppo_pd_ee_delta_pose_ckpt.pt",
+      "weight_sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95",
+      "size_bytes": 1134626,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/LiftPegUpright-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "a8b33321ae27e4b92434ce45f2124aa96d5e49ab4c4701b16a7dc9f6f70f5f28",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "LiftPegUpright-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/LiftPegUpright-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "b042c08a81736c33c1730dbe30898560d38833120f29563bd6ebc42e9aed0a95",
+      "size_bytes": 1135650,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/LiftPegUpright-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "18eb06e3a85677949cc3c69d8254cf91626f91f2132c3012a20aa26be71b93ad",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PickCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1/rl/ppo_pd_ee_delta_pos_ckpt.pt",
+      "weight_sha256": "0b17b5ed9690ccf83111d0f09af8d1599f69ee7ba0077e1aac48814ac78ce99c",
+      "size_bytes": 1152034,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PickCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "4665c6a9cdb342f13c348de2315995905109ae41246355bec8cbfbac108d9661",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PickCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pose",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1/rl/ppo_pd_ee_delta_pose_ckpt.pt",
+      "weight_sha256": "5b7c5d2da3e1651e0ba8f2ab64bc848e68ae683cdebca99d1c3ebc3a83723e9e",
+      "size_bytes": 1155106,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PickCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "920fe2fc06c0a5efd879e1735e6b5e3710293fd05af9b52f5caa5e4b97226d5a",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PickCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "78959417279892d73e4ed5930a6d8de8626a24eee0ec553dfc6af61391b0b356",
+      "size_bytes": 1156130,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PickCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "f6bb8a6a94ff165fdcb65e6a47cd8c3f6ac8fa01d0ae77bc05613b88e27916d1",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PokeCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PokeCube-v1/rl/ppo_pd_ee_delta_pos_ckpt.pt",
+      "weight_sha256": "c78517e7ac9e35dddee010f59863baabda4ba48f6533194d68682d750bc3a94d",
+      "size_bytes": 1176610,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PokeCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "2d800e6871ef90d61ad21ac7ed9b983366eba4da0876231bd41e13945ddfee10",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PokeCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pose",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PokeCube-v1/rl/ppo_pd_ee_delta_pose_ckpt.pt",
+      "weight_sha256": "b2debaac06733bd671bca60655c325ca19ff75f4c8a1dfc14c60f6306df84ed2",
+      "size_bytes": 1179682,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PokeCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "cbe4b9f6b0c570833f817630008d19f6c6e771a2f08d2b113955327f4833d803",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PokeCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PokeCube-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "eeb259372a0ae295221f119ab0b618e6f1b1da9286e0c1b2486ea1420cdc10d5",
+      "size_bytes": 1180706,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PokeCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "82901a1a643a919882187c6bcaf3d5d647747914dc2fd0ab3b07da44ebef89e3",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PullCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PullCube-v1/rl/ppo_pd_ee_delta_pos_ckpt.pt",
+      "weight_sha256": "76a7275c0c67adad46fcf32c98c0a7d7bb1397c9119b57b56f80a823292c60ad",
+      "size_bytes": 1137698,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PullCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "56487cf86740dccd6ffcdce084a0049abb847d6f7390e0cf6dd25a1fa77d17fc",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PullCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pose",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PullCube-v1/rl/ppo_pd_ee_delta_pose_ckpt.pt",
+      "weight_sha256": "796b1a1a8930da1e95198e26163d87d3a09b19622ffaadc6581ad826e91e0c8d",
+      "size_bytes": 1140770,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PullCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "3726932dda702b509259295e219b4bdbd74102258622ed76595d40cbb725b679",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PullCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PullCube-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "fe27ff2ebfc09becf70adf22ccf96f5b336f158408700c155b410dd93a32953a",
+      "size_bytes": 1141794,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PullCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "99ee6a8058e9e087df6d0763ddfd5efd4bde6f624554af1f761340bdfdc7f3a9",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PushCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PushCube-v1/rl/ppo_pd_ee_delta_pos_ckpt.pt",
+      "weight_sha256": "5210b0d48bed5b1b6b94aeef54d46bb6b5dceaebe812d1356983241d6b0d1b75",
+      "size_bytes": 1137698,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PushCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "23a3308629477ba86a9c3f29fc8dc47c1ac5d610a8550e046ada50ba17d090e5",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PushCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pose",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PushCube-v1/rl/ppo_pd_ee_delta_pose_ckpt.pt",
+      "weight_sha256": "56daf5e46c994f4e6e3582b011bbbc42f6eddcff3c1fd35cff094df898095ac7",
+      "size_bytes": 1140770,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PushCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "fc2f096918612188e34720848681dfd50d8fc82b332fb98875d1659d0d17cfe9",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PushCube-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PushCube-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "3651c85eb5635e80aa39c5775fb238f0f5b0ae85a5eefb75dcf4ed6226e56d2a",
+      "size_bytes": 1141794,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PushCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "8f7f7918e6e015f590b193ee5502f89a511569df5415e11adaa62dd4cb60ad50",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PushT-v1",
+      "robot_id": "panda_stick",
+      "control_mode": "pd_ee_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PushT-v1/rl/ppo_pd_ee_delta_pos_ckpt.pt",
+      "weight_sha256": "310ca96750e285573a424dca270a732bccd74bf44f09f26e0fe81016899aa340",
+      "size_bytes": 1128482,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PushT-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "dc484d9b255a98a5e9864f7433e5bb00c795c04ca9e6919ed778ab3521fd1514",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PushT-v1",
+      "robot_id": "panda_stick",
+      "control_mode": "pd_ee_delta_pose",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PushT-v1/rl/ppo_pd_ee_delta_pose_ckpt.pt",
+      "weight_sha256": "86f00ce334ac3949c63bd0e74db0a25af0743f7f5d2401498edbfe0df2070afe",
+      "size_bytes": 1131554,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PushT-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "c6603b790338a5170837f3e31567441d0e9220cd60021d38ce4d8fff86999692",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "PushT-v1",
+      "robot_id": "panda_stick",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/PushT-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "80d76a22a2bd55643979523bcae90c127dc65a5909ae7b0274f8866c80d308c3",
+      "size_bytes": 1132578,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/PushT-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "f4e7488edf0b98f2127b9356c1e6561fc0f272c893033c6305b14e6ff8f0b5cc",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "RollBall-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/RollBall-v1/rl/ppo_pd_ee_delta_pos_ckpt.pt",
+      "weight_sha256": "fb2b81ce700125bc189d540571fda66f858c84af06becff43dbe0142951a86ac",
+      "size_bytes": 1156130,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/RollBall-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "521452817e13610c837075928b1ba34278cd73ed6011f901de04a95608c49f0d",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "RollBall-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_ee_delta_pose",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/RollBall-v1/rl/ppo_pd_ee_delta_pose_ckpt.pt",
+      "weight_sha256": "18999454150381274856fa0cc7ffc81922741cfd7011c3d9f8212ef897bea16e",
+      "size_bytes": 1159202,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/RollBall-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "7be240f25eaf090138d971f9fa05b1de306b7cd7dc90390c184ba484d2658b9b",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "RollBall-v1",
+      "robot_id": "panda",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/RollBall-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "1a71ec851f4ee90c9290c71290abe163dffb735f150ab3e6310c497b254cb809",
+      "size_bytes": 1160226,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/RollBall-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "dadfd457cb1ece1dca1ece4ed15d8d202e69709c0ca5935edd3a1f8f806fb4c5",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "StackCube-v1",
+      "robot_id": "panda_wristcam",
+      "control_mode": "pd_ee_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/StackCube-v1/rl/ppo_pd_ee_delta_pos_ckpt.pt",
+      "weight_sha256": "ab2525bf1ead6930e5344c8ff08ed3292698a7ce34a056dfdce1690b3ea92e52",
+      "size_bytes": 1164322,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/StackCube-v1/rl/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+      "metadata_sha256": "3b1cc7a591f0330d5b32ac319aa002116d043dfa84436e75472a6efdaa2f37bd",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "StackCube-v1",
+      "robot_id": "panda_wristcam",
+      "control_mode": "pd_ee_delta_pose",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/StackCube-v1/rl/ppo_pd_ee_delta_pose_ckpt.pt",
+      "weight_sha256": "c97bbcafa3e689631b1d243552835de3392fb0f0b6343e4f2ae2deeac2b51563",
+      "size_bytes": 1167394,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/StackCube-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+      "metadata_sha256": "88373dce9b6cc914f047b4194f2175b9f8819c6e9ae45972dfd2aaa1616dfe4f",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "StackCube-v1",
+      "robot_id": "panda_wristcam",
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/StackCube-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "680031c3f423bfab33f52547cac89ecf36f1300d5e585151596f3cd52d5a4ca7",
+      "size_bytes": 1168418,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/StackCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "f2c5418a04ffca6455f6b145190c8f440051d30aeba56ec511e1d8f8f6e06c04",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "TwoRobotPickCube-v1",
+      "robot_id": [
+        "panda_wristcam",
+        "panda_wristcam"
+      ],
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/TwoRobotPickCube-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "d0d89fad8d02c158695fbfcb873dda7a27218987105ed00beffca3cbd2550e77",
+      "size_bytes": 1213602,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/TwoRobotPickCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "03a579f5067e5487f3d0bb8d18096e83e7b4f63b815c41fd49ae8cacf1145214",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    },
+    {
+      "task_id": "TwoRobotStackCube-v1",
+      "robot_id": [
+        "panda_wristcam",
+        "panda_wristcam"
+      ],
+      "control_mode": "pd_joint_delta_pos",
+      "policy_observation_mode": "state",
+      "weight_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/blob/d674485bbffdd533914e52d272fdda34c0515608/demos/TwoRobotStackCube-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+      "weight_sha256": "96a6f3bc26769f0308054e27dbf2dd5fe83b2f78fbe8f7f5e0b0c62cba8c3ab3",
+      "size_bytes": 1234082,
+      "metadata_url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/resolve/main/demos/TwoRobotStackCube-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+      "metadata_sha256": "ad6ec9174ef77b1fde5a052ba8825dab048f839c4dcf5aa9c2c2b14cab8af5f2",
+      "native_validated": false,
+      "platform_status": "official_published_candidate_requires_architecture_state_action_and_version_verification",
+      "revision_limit": "Trajectory metadata omits robot_uids; fixed v3.0.1 task default is recorded. Exact training revision/robot binding inside checkpoint remains uninspected."
+    }
+  ],
+  "official_demo_rows": [
+    {
+      "task_id": "AnymalC-Reach-v1",
+      "methods": [
+        "rl"
+      ],
+      "checkpoint_count": 1,
+      "array_file_count": 1,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/AnymalC-Reach-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "DrawTriangle-v1",
+      "methods": [
+        "motionplanning"
+      ],
+      "checkpoint_count": 0,
+      "array_file_count": 1,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/DrawTriangle-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "LiftPegUpright-v1",
+      "methods": [
+        "rl"
+      ],
+      "checkpoint_count": 2,
+      "array_file_count": 2,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/LiftPegUpright-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "PegInsertionSide-v1",
+      "methods": [
+        "motionplanning",
+        "rl"
+      ],
+      "checkpoint_count": 0,
+      "array_file_count": 2,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/PegInsertionSide-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "PickCube-v1",
+      "methods": [
+        "motionplanning",
+        "rl",
+        "teleop"
+      ],
+      "checkpoint_count": 3,
+      "array_file_count": 5,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/PickCube-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "PlugCharger-v1",
+      "methods": [
+        "motionplanning"
+      ],
+      "checkpoint_count": 0,
+      "array_file_count": 1,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/PlugCharger-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "PokeCube-v1",
+      "methods": [
+        "rl"
+      ],
+      "checkpoint_count": 3,
+      "array_file_count": 3,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/PokeCube-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "PullCube-v1",
+      "methods": [
+        "rl"
+      ],
+      "checkpoint_count": 3,
+      "array_file_count": 3,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/PullCube-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "PullCubeTool-v1",
+      "methods": [
+        "motionplanning"
+      ],
+      "checkpoint_count": 0,
+      "array_file_count": 1,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/PullCubeTool-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "PushCube-v1",
+      "methods": [
+        "motionplanning",
+        "rl"
+      ],
+      "checkpoint_count": 3,
+      "array_file_count": 4,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/PushCube-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "PushT-v1",
+      "methods": [
+        "rl"
+      ],
+      "checkpoint_count": 3,
+      "array_file_count": 3,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/PushT-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "RollBall-v1",
+      "methods": [
+        "rl"
+      ],
+      "checkpoint_count": 3,
+      "array_file_count": 3,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/RollBall-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "StackCube-v1",
+      "methods": [
+        "motionplanning",
+        "rl"
+      ],
+      "checkpoint_count": 3,
+      "array_file_count": 4,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/StackCube-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "StackPyramid-v1",
+      "methods": [
+        "motionplanning"
+      ],
+      "checkpoint_count": 0,
+      "array_file_count": 1,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/StackPyramid-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "TwoRobotPickCube-v1",
+      "methods": [
+        "rl"
+      ],
+      "checkpoint_count": 1,
+      "array_file_count": 1,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/TwoRobotPickCube-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    },
+    {
+      "task_id": "TwoRobotStackCube-v1",
+      "methods": [
+        "rl"
+      ],
+      "checkpoint_count": 1,
+      "array_file_count": 1,
+      "url": "https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations/tree/d674485bbffdd533914e52d272fdda34c0515608/demos/TwoRobotStackCube-v1",
+      "scope": "Official demonstration/replay evidence; not counted as new generated episodes."
+    }
+  ],
+  "hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+  "publication_limitations": [
+    "No checkpoint was loaded or executed; strict architecture/state/action dimensional compatibility and v3.0.1 numerical performance remain unverified.",
+    "Exact training code revision is not embedded in the inspected metadata; a v3.0.1 recipe plus matching file names does not prove weights were trained on v3.0.1.",
+    "Absence is scoped to the complete inspected upstream-linked HF revision, not proof that no other official publication anywhere exists.",
+    "The wheel does not contain scripts/data_generation/rl.sh; this audit fetched that file from official v3.0.1 instead.",
+    "The RL-focused subreport did not audit all baseline training shell examples; the mergedmatrix separately covers all officialmotionplanning dispatch and all6data_generation files. Generic benchmark/trainingexamples do not auto-enable generation.",
+    "Officialprocess_rl_trajectories.py strips observations but retains env_info, explaining none filenames withstate policy metadata; legacyphysx_cuda andomittedrobotuids still require exact compatibility binding."
+  ],
+  "legacy_outside_official_scope": [
+    "maniskill.PickSingleYCB-v1.geometry.v1 local geometric expert",
+    "maniskill.*.augment.v1 local augmentation",
+    "ManiSkill cross-engine port providers"
+  ],
+  "legacy_policy": "Retain existing product capabilities and historical records. Do not count local custom/port/augmentation work as official native generation support.",
+  "external_exclusions": [
+    "ManiSkill2 soft body belongs to separate version/project",
+    "3 IsaacLab gym-only benchmark entries are not ManiSkill3 native task registration",
+    "Generic training baselines do not authorize training every registered task or robot"
+  ],
+  "operations": {
+    "native_candidates": 0,
+    "old_trajectory_arrays": 0,
+    "models_or_dataset_downloads": 0,
+    "installs": 0,
+    "product_or_gate_changes": 0
+  },
+  "evidence": {
+    "local_inventory": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g4-official-scope-20261030/local-inventory.json",
+      "sha256": "73e6dc23b747430f4c59163bc38bf8134b73a63492f2282a7fff6ad1cb59aa70"
+    },
+    "official_scope": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g4-official-scope-20261030/official-scope.json",
+      "sha256": "7d7546e446a80141fc4661284ef448ca60b8f509861529368ac20e6a829e54b0"
+    },
+    "upstream_source_binding": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g4-official-scope-20261030/upstream-source-binding.json",
+      "sha256": "1209991d44cdb112a08414d310aea704d229b66226ce1da4da397fa26322cac7"
+    },
+    "current_gate": {
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/validation-generation-capabilities.json",
+      "sha256": "1c121ce636d14aef5c51314dbd1ab379149fb1edb1ca8a0d932a5755473efc71"
+    },
+    "generation_entrypoints": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g4-official-scope-20261030/generation-entrypoints.json",
+      "sha256": "36a2d4b194e88ca9fcdf4e07e0c79ce107a156292968122e7be5a18429deec7e"
+    },
+    "metadata_revision_check": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g4-official-scope-20261030/metadata-revision-check.json",
+      "sha256": "bcf76c6d6f56f59593779e3586afeae0c462509cbaa95df4c35c0083476ccb9f"
+    }
+  },
+  "next_batch_plan": "docs/validation/maniskill-official-generation-batches.json",
+  "data_generation_directory_coverage": {
+    "files": 6,
+    "covered": 6,
+    "notes": [
+      "rl.sh defines15trainingtasks/30controls;26publishedPPOweights are separate rollout candidates.",
+      "motionplanning.sh declares10task batch recipes; exact official run.py dispatch maps support17task-robot combinations, including extraPanda/SO100/xArm6 rows.",
+      "learning_from_demos.sh is a comment-only placeholder; no generator to implement from it.",
+      "Other directory files are replay or postprocessing, not fresh generation.",
+      "Source replay script has9missing separator constructions among13recipes; resolve exact official file paths during replay integration, not execute unexamined shell loops."
+    ]
+  },
+  "metadata_revision_boundary": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen."
+}

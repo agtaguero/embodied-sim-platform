@@ -89,7 +89,7 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G3.1 | DONE | stack_blocks_two、beat_block_hammer、blocks_ranking_rgb、blocks_ranking_size、click_alarmclock各clean/randomized；20条现有数据独立离线准入，原生预算0 | G3.2 |
 | G3.n | CLOSED_WITH_DEFERRED | 固定100组合已对账；98项准入、2项延期停用，408条准入成功；失败及重开条件保留，不宣称全部通过 | G4，按2026-10-30用户优先级交接 |
 | G3.19 | CLOSED_WITH_DEFERRED | 复用有效证据完成RoboTwin阶段交接；两项未解决故障保持停用，不追加重复候选 | G4 |
-| G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
+| G4 | DONE | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
 | G5.n | QUEUED | ManiSkill官方规划生成按任务—机器人—控制组合接入；复用已验证Panda/SO100，补全明确支持的遗漏入口，包括待验收xArm6组合 | G6.n |
 | G6.n | QUEUED | ManiSkill官方策略生成和官方示范处理：有官方权重先复用；只有明确训练配方的单列有预算复现批次；示范重放独立统计。冻结支持清单全部接通、验证与平台发布后收尾 | 本期官方接入总结 |
 
@@ -128,21 +128,20 @@ G1先核实固定fork中的实际模板、源数据/控制器与环境兼容性�
 
 ### ManiSkill
 
-53是平台评测目录口径，不是官方全部任务或生成能力。当前3.0.1目录快照为
-74个注册环境减21个排除项；机器人变体没有全部展开。排除含MS-*控制环境、
-空环境与场景模板。G4重新按官方生成支持核对，不能沿用评测过滤器作为合成上限。
-74也不是最新版总量，不能混合版本、外部项目或变体来制造覆盖率。
+G4固定官方v3.0.1，338个本地Python源码逐一匹配该tag的官方Git blob。
+完整包有79条环境注册声明、78个不同ID；默认导入74个，平台评测目录筛选为53个。
+额外声明包括模板与性能测试，不能直接算成合成任务；机器人变体也不能从环境可运行推断生成支持。
 
-先前只检查12个Panda及1个SO100规划器，不足以判定接入完成。本机官方
-`examples/motionplanning/xarm6/run.py`另明确列出PickCube、PushCube、StackCube、
-PlugCharger的`xarm6_robotiq`方案。官方3.0.1
-[RL生成脚本](https://github.com/mani-skill/ManiSkill/blob/v3.0.1/scripts/data_generation/rl.sh)
-还提供训练、策略执行和保存轨迹流程。G4须核对实际脚本、控制模式、权重与任务
-对应关系，不能把通用PPO套到全部环境自行训练。只有官方示范的任务走官方
-[重放/数据处理](https://maniskill.readthedocs.io/en/latest/user_guide/learning_from_demos/setup.html)，
-不算新增场景生成。ManiSkill2软体和官方文档列出的外部项目分别核对来源和版本，
-不默认混入ManiSkill3核心支持范围。官方任务卡入口见
-[Tasks](https://maniskill.readthedocs.io/en/latest/tasks/)。
+[完整支持矩阵](validation/maniskill-official-generation-support.json)分别列出：
+官方运动规划17个任务—机器人组合（Panda12、SO1001、xArm6 4）；官方RL训练15任务/30控制组合；
+固定官方HF版本发布11任务/26份PPO权重；16个官方示范任务目录。
+以上是有官方依据的入口与待验收范围，不是全部已经准入。平台已有13个规划gate记录，
+其中12个为历史2条小批、SO100为20条；复用已有证据，按现行10条比较目标补齐真实缺项。
+
+下一步按[实施批次](validation/maniskill-official-generation-batches.json)优先补4个xArm6官方求解器，
+再核对既有Panda/SO100证据和接入已发布PPO策略；无权重的训练配方单列预算，不自动训练。
+重放与新生成独立计数。ManiSkill2软体、外部IsaacLab测试和已有本地自研扩增/跨引擎能力
+均不计入本轮ManiSkill3官方生成范围；已有产品能力保留。
 
 ## 降低重复工作与额度消耗
 
@@ -1290,3 +1289,14 @@ bottles.clean原始candidate0的IndexError；保留已有2条成功，不借用r
 cabinet.randomized以精确故障、保留证据和重开条件延期，不新增准入或伪称修复。
 本轮未执行原生候选、旧数组操作或安装，未重复无变更的测试/API/UI；有效数据和缓存保留。
 主线收尾后自动进入G4官方ManiSkill支持核对，53项评测过滤结果不作为官方任务上限。
+
+### G4 — ManiSkill官方范围核对完成，进入实施
+
+RoboTwin已按用户优先级带两项延期故障交接。G4固定v3.0.1并纠正53项上限误解：
+默认注册74项，完整源码79声明/78ID；官方规划17组合、已发布策略26权重/11任务，
+另有15任务/30控制的训练配方与16示范任务目录。全部逐项来源与限制见支持矩阵。
+338/338本地Python文件匹配官方tag，官方data_generation目录6/6文件均已核对；
+learning_from_demos.sh只有占位注释，没有额外合成器。权重本体未下载/加载，
+未新增原生候选或旧轨迹读取，也未开放任何未验收组合。
+历史13个官方规划准入记录与新待接入4个xArm6组合分开。G5.1先补xArm6共享入口并有界验证；
+G5.2复用现有Panda/SO100数据，G6接官方策略和示范处理。仅在真实验收通过后更新准入表。
