@@ -78,5 +78,39 @@
     "all_fixture_entries": 174408,
     "all_fixture_logical_bytes": 180968533
   },
-  "next_decision": "Request one supplemental batch target10/max20/native200/300seconds for corrected execution identity. No automatic native retry; otherwise keep binding deferred, without claiming new-source native acceptance."
+  "next_decision": "Existing question pending: explicitly authorize one supplemental batch target10/max20/native200/300seconds, or direct deferral and G6.2. No duplicate question, native retry, admission or main merge before that decision.",
+  "publication_reconciliation": {
+    "scope": "26 fixed official PPO task/control publications; this is not the full official task registry.",
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/official-ppo-publication-status-pending-retry.json",
+      "sha256": "846833e9834d7dfabcc176eb02f34e250312c4eb3da8e7ed69d065ca69010389"
+    },
+    "published_bindings": 26,
+    "admitted_bindings": 23,
+    "fully_accepted_bindings": 20,
+    "partially_accepted_bindings": 3,
+    "accepted_episodes": 213,
+    "held_zero_success_bindings": 2,
+    "fixed_pending_native_validation_bindings": 1,
+    "main_implemented_bindings": 25,
+    "additional_wip_binding": 1,
+    "current_anymal_native_acceptance": false,
+    "previously_held_bindings_retried": 0,
+    "trajectory_arrays_reopened": 0,
+    "goal_completed": false
+  },
+  "next_stage_preflight": {
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/next-replay-preflight.json",
+      "sha256": "a9468f15558362c82f37b273f6545c98de927ddf2d2a38983fa4fa5c3dcd8716"
+    },
+    "status": "PREPARED_NOT_ACTIVATED",
+    "next_stage": "G6.2 official demonstration replay and conversion",
+    "recommended_first_scope": "PokeCube Panda joint-delta official replay using retained official source data.",
+    "boundaries": [
+      "Replay and controller conversion are distinct from generating new demonstrations.",
+      "Preserve existing six replay admission identities; isolate mode-specific registry additions.",
+      "Do not infer arbitrary GPU controller conversion from official Panda CPU conversion routes."
+    ]
+  }
 }
