@@ -401,13 +401,15 @@
       "status": "IN_PROGRESS",
       "scope": "Official demonstration replay/conversion, separatelycounted; reuseexistinglocaldataand16publishedtaskdirectoryevidence.",
       "activation_requirement": "Exacth5/metadata/robot/control/initialstatebinding; no genericcontrollercross-conversion claims; nevercountreplayasnew synthesis.",
-      "completed_subgoals": [],
-      "next_subgoal": "G6.2.1 API/UI and Git closure",
+      "completed_subgoals": [
+        "G6.2.1"
+      ],
+      "next_subgoal": "G6.2.2 exact official PokeCube EEpose replay source preflight",
       "publication_scope": "16 official task directories/36 H5-JSON pairs inspected; publication inventory is not an admission or all ManiSkill tasks count."
     },
     {
       "id": "G6.2.1",
-      "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+      "status": "DONE",
       "scope": "Exact official PokeCube-v1/panda/pd_joint_delta_pos SOURCE_REPLAY; isolated provider and mode-qualified source/recipe identity. Replay is not new synthesis.",
       "result_report": "validation-maniskill-g621-replay.json",
       "accepted_bindings": [
@@ -424,5 +426,6 @@
       "scope": "Onlyexplicitofficialtrainingrecipes withoutusablepublishedweights; no broadunbudgetedtraining."
     }
   ],
-  "cleanup": "Retain valid successfulcanonicaldata and installation/weight/downloadcaches; remove completed redundant worker copies after verified publication/hash checks."
+  "cleanup": "Retain valid successfulcanonicaldata and installation/weight/downloadcaches; remove completed redundant worker copies after verified publication/hash checks.",
+  "current_goal_native_budget_note": "G6.2.1 native batch is closed (10 attempts, max20/300s). G6.2.2 begins with source-only preflight; no new native batch until its own review and freeze."
 }
