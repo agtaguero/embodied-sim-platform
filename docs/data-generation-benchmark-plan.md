@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.22 AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；原生与准入审计完成，主线部署/UI复核待完成。
+G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.22 AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；部署/UI及清理复核完成，分支收口待完成。
 
 ## 官方支持边界
 
@@ -72,7 +72,7 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.19 | DONE | PreheatOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.20 |
 | G2.20 | DONE | AdjustWaterTemperature 10/10（passed）；TurnSinkSpout 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.21 |
 | G2.21 | DONE | TurnOnToaster 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.22 |
-| G2.22 | ACTIVE | AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；原生与准入审计完成，主线部署/UI复核待完成 | 下一独立审核批次 |
+| G2.22 | ACTIVE | AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；部署/UI及清理复核完成，分支收口待完成 | 下一独立审核批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -691,12 +691,12 @@ G2.21 验收与既有分支收口已核实：TurnOnToaster 10/10, 33 candidates,
 <!-- g221-final-progress:end -->
 
 
-### G2.22 — 官方 AdjustToasterOvenTemperature / TurnOnToasterOven（原生与准入审计完成，主线部署/UI复核待完成）
+### G2.22 — 官方 AdjustToasterOvenTemperature / TurnOnToasterOven（部署/UI及清理复核完成，分支收口待完成）
 
 从已完成 G2.21 的 main `3af67d5` 启动；按原顺序接入 AdjustToasterOvenTemperature / TurnOnToasterOven；已注册 SlideToasterOvenRack 不重复接入。两阶段同源、首段 offset [10,20]、原 initial_temp 方向与温差阈值、缓存 time 及官方更新顺序均保持。实际 metadata、通用 converter、prepared/default-gripper 与原生准入均已审计通过，旧身份保持不变，未转移预算。
 
 <!-- g222-final-progress:start -->
 G2.22实现`74bb6a8`验证记录保持不变；AdjustToasterOvenTemperature 10/10，40候选，399.175秒，v2=passed，原job=succeeded，stop=target_reached；TurnOnToasterOven 10/10，25候选，244.159秒，v2=passed，原job=succeeded，stop=target_reached。共核验500个HDF5数组、3750条训练转换；官方any-step成功20，final-state成功18。
 
-已按实际清理报告删除40个中间数组文件，含CPU临时树共400574299字节文件内容；保留20条canonical轨迹和2份HDF5。主线部署、页面复核和临时链接/重复构建清理待完成。后续目标须另行选择和激活。详见[G2.22验收记录](validation/validation-robocasa-mimicgen-g2-toaster-oven-controls.json)。
+已按实际清理报告删除40个中间数组文件，含CPU临时树共400574299字节文件内容；保留20条canonical轨迹和2份HDF5。部署`7ec32c0`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.22验收记录](validation/validation-robocasa-mimicgen-g2-toaster-oven-controls.json)。
 <!-- g222-final-progress:end -->

@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.22",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
-  "updated_at": "2026-10-30T03:21:35.558851+00:00",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "updated_at": "2026-10-30T03:27:46.447915+00:00",
   "scope": [
     "AdjustToasterOvenTemperature",
     "TurnOnToasterOven"
@@ -16,7 +16,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-toaster-oven-controls-plan.json",
-    "sha256": "1b37baa090c5778156529a0d3cc6c0dc806152fad7c566d729f74f2c589432b0"
+    "sha256": "354e600efdaf0742996b6a4beba263391ab1f3d41b88e3bc8494110e491aa4d4"
   },
   "goal_tool_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/goal-tool-created.json",
@@ -374,7 +374,7 @@
     }
   },
   "cleanup": {
-    "status": "native_and_cpu_completed_build_links_pending",
+    "status": "completed",
     "summary": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/cleanup-summary.json",
       "sha256": "e05e106659b715e3bd72b5a6d00db3a62b10c152d1fbe1dc5df3ee7e3a528e45"
@@ -386,15 +386,45 @@
     "hdf5_files_retained": 2,
     "source_prepared_archives_caches_retained": true,
     "original_isolated_jobs_retry_resume_supported": false,
-    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes.",
+    "build_links": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/build-links-cleanup-result.json",
+      "sha256": "5054b1bc7f871542de54f8032cf5a2fea95e056eb7450b027261dfeb76714460"
+    },
+    "total_content_bytes_removed_including_duplicate_build": 401025741
   },
   "deployment": {
-    "status": "not_started"
+    "status": "passed",
+    "commit": "7ec32c08ae6a37fe2b389b31433d41a5310f5114",
+    "catalog_total": 316,
+    "catalog_available": 172,
+    "records_unchanged": true,
+    "previous_recipes_identity_and_availability_unchanged": true,
+    "background_check_seconds": 229.545309697045,
+    "latency_ms": {
+      "samples": 74,
+      "max": 249.07818413339555,
+      "min": 123.90155997127295
+    },
+    "all_published_dist_files_verified": true,
+    "current_verified_commit": "74bb6a86c92cffce4edcaebcef52a3a066d06088",
+    "new_worker_native_execution_claimed": false,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/deploy-postcheck.json",
+      "sha256": "7900c55c0ba17966ae788004c15e1a65c390038252a4b80bf7ac0597efce60dd"
+    },
+    "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
   },
   "integration": {
-    "status": "not_started"
+    "status": "main_verified_after_deployment",
+    "main_commit": "7ec32c08ae6a37fe2b389b31433d41a5310f5114",
+    "tested_product_commit": "74bb6a86c92cffce4edcaebcef52a3a066d06088",
+    "product_tree_matches_tested_commit": true,
+    "goal_range_merge_commits": 0,
+    "final_documentation_integration_pending": true,
+    "branch_deletion_claimed": false
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "admission_policy": {
     "id": "generation-positive-success.v1",
     "formal_target_episodes_per_task": 10,
@@ -439,10 +469,14 @@
     }
   },
   "temporary_validation_links": {
-    "status": "active_for_current_validation",
+    "status": "retired_after_verified_deployment",
     "ledger": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/temporary-validation-links.json",
       "sha256": "4a0959ba568e9c52941f39308b9fbd3669dfb26bba788d0e7ec7c046307fd2d7"
+    },
+    "cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/build-links-cleanup-result.json",
+      "sha256": "5054b1bc7f871542de54f8032cf5a2fea95e056eb7450b027261dfeb76714460"
     },
     "targets_retained": true
   },
@@ -626,6 +660,30 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/formal-coordinator-terminal.json",
       "sha256": "fb6ff12114d622a3aa7874957b0626baff53586f5a00a99273dc5e6e784ae250"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/deploy-postcheck.json",
+      "sha256": "7900c55c0ba17966ae788004c15e1a65c390038252a4b80bf7ac0597efce60dd"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/ui-postcheck.json",
+      "sha256": "16ba87810ba8bc646a007f542a92c2cf60e677fc53d37a182233eaaa1ec2944d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/build-links-cleanup-result.json",
+      "sha256": "5054b1bc7f871542de54f8032cf5a2fea95e056eb7450b027261dfeb76714460"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/build-links-cleanup-plan.json",
+      "sha256": "d954db2cd95bfb56d35d8e2e7682140a8f9e714e1fd39890f1a97a8640774c28"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/frontend-dist-manifest.json",
+      "sha256": "92c1ea8979656c72d26233ade4978ee0ad786d9e9067d4b5ff96206a138f0946"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/temporary-validation-links.json",
+      "sha256": "4a0959ba568e9c52941f39308b9fbd3669dfb26bba788d0e7ec7c046307fd2d7"
     }
   ],
   "implementation": {
@@ -713,6 +771,26 @@
   "closeout": {
     "status": "pending",
     "completed_branch_deleted": false,
-    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+  },
+  "ui": {
+    "status": "passed",
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/ui-postcheck.json",
+      "sha256": "16ba87810ba8bc646a007f542a92c2cf60e677fc53d37a182233eaaa1ec2944d"
+    },
+    "screenshots": {
+      "AdjustToasterOvenTemperature": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/ui-AdjustToasterOvenTemperature.png",
+        "sha256": "456f96c1a8f9a82ea6f1f470e602accbd205f0f66cf1a025e6c3c9261bf72e7f"
+      },
+      "TurnOnToasterOven": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/ui-TurnOnToasterOven.png",
+        "sha256": "b3888ab7ebd24085b0280da60cb81594c70aa250c1afb84952d615cf12d459c2"
+      }
+    },
+    "all_fixed_official10_and_freeze_enabled": true,
+    "live_jobs_submitted": 0,
+    "live_plans_created": 0
   }
 }

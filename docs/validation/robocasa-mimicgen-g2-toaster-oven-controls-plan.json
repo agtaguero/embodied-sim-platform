@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.22",
   "created_at": "2026-10-30T02:19:45.411588+00:00",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
   "activated": true,
   "goal_tool_created": true,
   "scope": [
@@ -1736,6 +1736,18 @@
     "product_freeze": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/product-freeze.json",
       "sha256": "c72642a78c5b9c25b493f3d20744f903f49ac31d8989bb373d268eb5dc315f88"
+    },
+    "temporary_links": {
+      "status": "retired_after_verified_deployment",
+      "ledger": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/temporary-validation-links.json",
+        "sha256": "4a0959ba568e9c52941f39308b9fbd3669dfb26bba788d0e7ec7c046307fd2d7"
+      },
+      "cleanup": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/build-links-cleanup-result.json",
+        "sha256": "5054b1bc7f871542de54f8032cf5a2fea95e056eb7450b027261dfeb76714460"
+      },
+      "targets_retained": true
     }
   },
   "base_commit": "3af67d5cd5a20251696ccf33b8f63d29158b9c4d",
@@ -2072,7 +2084,7 @@
     }
   },
   "template_source_note": "Historical2024 HDF5 paths/100_demos masks/3010trials/case-sensitive kitchen_ToasterOven output paths are evidence only. Audit exact published20250820 human archives and preserve original first10; no implied availability or compatibility.",
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "updated_at": "2026-10-30T03:04:36.796109+00:00",
   "frozen_official_sources": {
     "robocasa": {
@@ -2162,13 +2174,13 @@
     "preflight_candidates": 2,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
+    "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": false
+    "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending."
+  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending."
 }
