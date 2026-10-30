@@ -406,7 +406,7 @@
         "G6.2.2",
         "G6.2.3"
       ],
-      "next_subgoal": "G6.2.4 exact official PushT PandaStick EEpose replay source preflight",
+      "next_subgoal": "G6.2.4 API/UI and Git closure",
       "publication_scope": "16 official task directories/36 H5-JSON pairs inspected; publication inventory is not an admission or all ManiSkill tasks count."
     },
     {
@@ -447,6 +447,19 @@
       "accepted_episodes": 10,
       "attempted_candidates": 13,
       "next_subgoal": "G6.2.4 exact official PushT PandaStick EEpose replay preflight"
+    },
+    {
+      "id": "G6.2.4",
+      "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+      "scope": "Official PushT-v1/panda_stick/pd_ee_delta_pose exact SOURCE_REPLAY, isolated provider/source; replay is not new synthesis.",
+      "result_report": "validation-maniskill-g624-replay.json",
+      "accepted_bindings": [
+        "maniskill.PushT-v1.panda_stick.source_replay.pd_ee_delta_pose.v1"
+      ],
+      "held_bindings": [],
+      "accepted_episodes": 8,
+      "attempted_candidates": 20,
+      "next_subgoal": "G6.2.5 exact official PushT PandaStick EE-position replay source preflight"
     },
     {
       "id": "G6.3",

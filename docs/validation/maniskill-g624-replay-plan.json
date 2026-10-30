@@ -1,0 +1,150 @@
+{
+  "schema_version": "maniskill-g624-replay-plan.v1",
+  "status": "FROZEN_BEFORE_NATIVE",
+  "frozen_at": "2026-10-30T22:49:37.075268+00:00",
+  "base_commit": "04feae28494382fc3de2b2f2071c566674d3d6b3",
+  "scope": {
+    "benchmark": "maniskill",
+    "task": "PushT-v1",
+    "robot": "panda_stick",
+    "control_mode": "pd_ee_delta_pose",
+    "method": "SOURCE_REPLAY",
+    "hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "official_path": "demos/PushT-v1/rl/trajectory.none.pd_ee_delta_pose.physx_cuda.h5",
+    "recipe_id": "maniskill.PushT-v1.panda_stick.source_replay.pd_ee_delta_pose.v1",
+    "source_id": "maniskill-PushT-v1-panda_stick-pd_ee_delta_pose-v1",
+    "source_episode_count": 719,
+    "camera_names": [
+      "base_camera"
+    ]
+  },
+  "per_binding_budget": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "request_max_steps": 100,
+    "native_horizon": 100,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "native_order": [
+    "maniskill.PushT-v1.panda_stick.source_replay.pd_ee_delta_pose.v1"
+  ],
+  "warmups": 0,
+  "extra_candidates": 0,
+  "selected_source_episodes": {
+    "algorithm": "metadata.episodes[(request.seed + candidate_index) % 719]",
+    "seed": 42,
+    "candidate_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "keys": [
+      "traj_67",
+      "traj_70",
+      "traj_71",
+      "traj_72",
+      "traj_73",
+      "traj_75",
+      "traj_76",
+      "traj_77",
+      "traj_78",
+      "traj_79",
+      "traj_80",
+      "traj_81",
+      "traj_82",
+      "traj_84",
+      "traj_86",
+      "traj_90",
+      "traj_91",
+      "traj_95",
+      "traj_96",
+      "traj_97"
+    ],
+    "ordered_keys_sha256": "0401b074189573f8d3df85b08032c734f6b89a4c40319822e02b80211f19eb00",
+    "source_index_never_resorted": true,
+    "wraps_or_repeats": false
+  },
+  "initial_state": "Original complete Tee/goal_Tee/goal_ee/table-workspace actor rows[1,13] and PandaStick articulation[1,27]; reset source seed then set_state_dict once, no subsequent state forcing or added controller.reset.",
+  "action_fidelity": "Original float32 arm-only 6D source command prefix, no adapter clipping/scaling/reordering; current official controller processes raw commands.",
+  "task_extra_state": "Official fixed goals and task-only pseudo-render mask/world-to-goal attributes must match restored source; read-only guards, no invented state restoration or geometry.",
+  "historical_source_review_correction": "Pinned scene.py expands a 1D articulation state and passes expanded art_state onward. Prior G622 wording alleging otherwise was incorrect. Singleton source[0:1] is retained to match official batch replay, not to work around that alleged bug.",
+  "native_success": "Current official PushT success: native pseudo_render_intersection >=0.90; no end-zone/static/grasp predicate; first success keeps complete terminal frame.",
+  "admission": "Target10;1-9 complete quality successes without unresolved execution errors may partial-admit;0/errors disabled. Structural execution error stops this batch immediately, no automatic retry.",
+  "lineage": "Conservative original archive/task/episode-key family across modes; exact H5+metadata identity separately pinned. Replay is not new synthesis or proof of equal cross-mode physical trajectories.",
+  "runtime_fidelity": "Current ManiSkill3.0.1 single GPU environment; historicalbaab60e/1024-env source success is not current acceptance or numerical/visual equivalence.",
+  "preservation": {
+    "old_gate_entries": 241,
+    "old_provider_identities": 78,
+    "old_maniskill_replays": 9,
+    "old_official_planning_policy": 40
+  },
+  "references": {
+    "input-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/input-preflight.json",
+      "sha256": "1d4552025c699b89bef78da2aba8cd2db803035a24fca88d7b19445cf865893b"
+    },
+    "source-boundary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/source-boundary.json",
+      "sha256": "71de4037878469621711f2f5bc13fe71fbcad400c211fde06ccef0426619f30c"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/source-review.json",
+      "sha256": "6f4e8ecb162ac63aeff5f66cd6cc6e4afb1f07832e5dea7ff247eeec8100b7d0"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/review.json",
+      "sha256": "9ff98b26d84d3273996781f43abcadd75f71906d969892189664ff49dd188252"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/implementation-report.json",
+      "sha256": "da18b4a46a37bbaf26abd514cb8f7a572ddf73aee0eb7c0c5426be616da56bc6"
+    },
+    "focused-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/focused-report.json",
+      "sha256": "bfdef56b0933777a5bd416f2944cd1fe8259dea8d2182c48ce60d7a6b53622e4"
+    },
+    "source-preparation.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/source-preparation.json",
+      "sha256": "1ab04844baf48a41c48e0714019d410d048272f2ae7086a24281b08851d958a2"
+    },
+    "prior-gate-baseline.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/prior-gate-baseline.json",
+      "sha256": "ebb60039ce1e4290deab64857a984f11fc238abf3b9fa2cdb91c1d05a83444db"
+    },
+    "prior-provider-hashes.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/prior-provider-hashes.json",
+      "sha256": "eb16ddd712287982a4275255fd71e4f8228423e1c6226614b698e8fd42b9979a"
+    },
+    "frontend-build.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g624-replay-pusht-pose-20261031/frontend-build.json",
+      "sha256": "341ec158f84960de7a0176170bf5713ee3ea7b12c6221b4d152aaf3d55b4b8b9"
+    }
+  },
+  "completion": [
+    "one bounded native batch and formal training/lineage readback",
+    "data and duplicate cleanup",
+    "one final complete regression",
+    "actualAPI/UI",
+    "local commits/mainff/postcheck/branchcleanup",
+    "record next official gap"
+  ]
+}
