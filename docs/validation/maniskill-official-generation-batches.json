@@ -172,7 +172,7 @@
     },
     {
       "id": "G6.1",
-      "status": "DONE_FIRST_BINDING",
+      "status": "ALL_PUBLICATIONS_AUDITED_PENDING_G6111_INTEGRATION",
       "scope": "Official pretrained PPO rollout; start with one supported simple task and exact published weight/control/config, then extendsharedprovider to other bound combinations.",
       "weight_revision": "d674485bbffdd533914e52d272fdda34c0515608",
       "candidate_publications": 26,
@@ -181,7 +181,7 @@
       "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen.",
       "result_report": "validation-maniskill-g61-ppo.json",
       "accepted_binding": "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
-      "next_subgoal": "G6.1.11 remaining G4 official publication group audit",
+      "next_subgoal": "G6.2 official demonstration replay/conversion",
       "accepted_bindings": [
         "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
         "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
@@ -205,8 +205,19 @@
         "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pose.v1",
         "maniskill.PushT-v1.panda_stick.ppo.pd_joint_delta_pos.v1",
         "maniskill.TwoRobotPickCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1",
-        "maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1"
-      ]
+        "maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+        "maniskill.AnymalC-Reach-v1.anymal_c.ppo.pd_joint_delta_pos.v1"
+      ],
+      "implemented_bindings": 26,
+      "held_bindings": [
+        "maniskill.PokeCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+        "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pos.v1"
+      ],
+      "publication_reconciliation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/official-ppo-publication-reconciliation.json",
+        "sha256": "0ed7032f629bf38bc692335216b0cf3f0d7b03c510f87c6333ccb51f517b5c28"
+      },
+      "completion_scope": "All26 fixed-revision published policies bounded-validated; held zero-success remain disabled. Training-only or unsupported rows excluded."
     },
     {
       "id": "G6.1.1",
@@ -370,6 +381,20 @@
       "held_bindings": [],
       "quantity_shortfalls": {},
       "next_subgoal": "G6.1.11 remaining G4 official publication group audit"
+    },
+    {
+      "id": "G6.1.11",
+      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "scope": "Official AnymalC-Reach anymal_c state35 rawjointdelta12; native200, floatingroot and onebodycamera, preserves39prioridentities. Current3.0.1 compatibility only; historical SAPIEN velocity-layout difference recorded, no stateadapter.",
+      "result_report": "validation-maniskill-g6111-ppo.json",
+      "accepted_bindings": [
+        "maniskill.AnymalC-Reach-v1.anymal_c.ppo.pd_joint_delta_pos.v1"
+      ],
+      "accepted_episodes": 10,
+      "attempted_candidates": 30,
+      "held_bindings": [],
+      "quantity_shortfalls": {},
+      "next_subgoal": "G6.2 official demonstration replay/conversion"
     },
     {
       "id": "G6.2",

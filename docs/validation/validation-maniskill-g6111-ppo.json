@@ -1,0 +1,246 @@
+{
+  "schema_version": "maniskill-g6111-ppo-validation.v1",
+  "status": "ACCEPTED_PENDING_API_UI_GIT",
+  "base_commit": "69c95bf7cded82bffc5b40cbd269950da3992633",
+  "plan": "maniskill-g6111-ppo-fix-plan.json",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "AnymalC-Reach-v1",
+    "robot": "anymal_c",
+    "policy_observation": "state",
+    "policy_state_dimension": 35,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "camera_names": [
+      "base_camera"
+    ]
+  },
+  "native_result": {
+    "status": "passed",
+    "native_batches": 2,
+    "attempts": 30,
+    "accepted": 10,
+    "commands": 606,
+    "results": [
+      {
+        "recipe_id": "maniskill.AnymalC-Reach-v1.anymal_c.ppo.pd_joint_delta_pos.v1",
+        "status": "passed",
+        "identity_sha256": "0ce435d085870dbe5910dc727bce6aa5e15687cefc288f7f7e26fcbb0faf8766",
+        "generation_id": "gen-b5c3a393422c429e8e27",
+        "dataset_id": "dataset-gen-b5c3a393422c429e8e27",
+        "dataset_sha256": "8f14245574cd7894635da5526f6ef8f25d75326b68a68da2f76dc86d47c70ec5",
+        "attempted_candidates": 10,
+        "accepted_episodes": 10,
+        "commands": 606,
+        "training_reader_transitions": 606,
+        "rgb_observation_samples": 616,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T21:07:38.146428+00:00",
+        "finished_at": "2026-10-30T21:07:58.012757+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/joint/report.json",
+        "raw_report_sha256": "c63761a23849403a7332a320a6dc567cc5c31f445d218122f3c8fd2186fec614"
+      }
+    ],
+    "rejection_reasons": {},
+    "extra_candidates": 10,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true,
+    "corrected_attempts": 10,
+    "original_attempts": 20,
+    "extra_candidates_authorized": 20,
+    "corrected_native_batches": 1,
+    "authorization": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/native-retry-authorization.json",
+      "sha256": "16f054e3e45654525a7574a27d0af926f07c1a28391f144193ea2d47b55f649f"
+    },
+    "original_failed_batch": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/native-summary.json",
+      "sha256": "77abef2e83f48538caa32ee316ffc786471217499ec1b2b4d083daf0ffcc4dfb"
+    }
+  },
+  "original_failure": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/native-attempt-failure.json",
+    "sha256": "5bb3e35108d9687543ea0e97ab85181eebe4c25e6c99684f9f2a2bde77888823"
+  },
+  "supplemental_authorization": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/native-retry-authorization.json",
+    "sha256": "16f054e3e45654525a7574a27d0af926f07c1a28391f144193ea2d47b55f649f"
+  },
+  "held_bindings": [],
+  "native_success": "Unchanged native evaluate: root-goal XYdistance<.35 AND NOT is_fallen (base net-contact-force norm>1). Failure ends candidate through native terminated; no static condition or relaxed threshold.",
+  "state_and_data": "Original native35D state in order: qpos12,qvel12,root linear velocity3,root angular velocity3,reached_goal=info.success1,goal_pos2,robot_to_goal2. Native standing/root initialization and both random goal draws unchanged. Floating-root complete native state, proprio12, rawcommands and original base_camera root-mounted128x128 RGB T+1, native success and training reader; no hidden environment.",
+  "action_fidelity": "Original float32 actor_mean12 submitted unchanged to native anymal_c CombinedController body pd_joint_delta_pos. Official current-qpos delta[-.225,.225], K80 D2 force100, no gripper, no target or manual action clipping.",
+  "version_limits": "Fixed historical baab60e source pins SAPIEN3.0.0.b1; current installed ManiSkill3.0.1 uses SAPIEN3.0.3. Historical training package state was not observed. Articulation-link velocity GPU slices differ; preserve current35D state unchanged without manual swaps. New current-version first-success compatibility only, not historical1024-env metrics or numeric/visual equivalence. Official ground rendering guard differs; details in source-review.",
+  "prior_admissions": "Previous39 official planner/PPO admitted identities/evidence unchanged; Poke position,PushT position,RoboTwin2,xArmStack remain deferred without reruns.",
+  "tests": {
+    "focused": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 42,
+      "skipped": 0,
+      "failed": 0,
+      "warnings": 0,
+      "seconds": 0.17,
+      "summary": "42 passed in 0.17s",
+      "counts_from_log": {
+        "passed": 42
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/pytest-focused.log",
+      "log_sha256": "e1fa086495cc0d2f5535046a439f1b6627033d33161e682459f5242c37917aa3",
+      "basetemp": "/tmp/maniskill-g6111-fix-pytest-focused",
+      "sources_unchanged": true,
+      "scope": [
+        "tests/test_generation_ppo_anymal_reach.py"
+      ],
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/focused-report.json",
+      "execution_report_sha256": "9b6717da1f6bc45349f34f0cdc11e8bf41540547b970b7120a8462ab088d77fa",
+      "cleanup": {
+        "status": "completed",
+        "root": "/tmp/maniskill-g6111-fix-pytest-focused",
+        "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/pytest-focused-cleanup.json.gz",
+        "entries": 32,
+        "logical_regular_bytes": 170,
+        "initial_unique_inode_allocated_bytes": 131072,
+        "fifo_test_fixtures": 0,
+        "protected": "All G6111 evidence, native outputs, runtime/model/asset/cache directories are outside this root.",
+        "root_exists": false,
+        "compressed_manifest_sha256": "2a8733fd837e9d6c25494225ef205a167a125feec2b34f325821096bba359611",
+        "uncompressed_manifest_sha256": "bf1a64579d1ff0f9b6cf9565fac4c6af8b76115a66113f958349b2e57ffa4e87",
+        "compressed_manifest_bytes": 1528,
+        "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+      }
+    },
+    "full_regression": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4386,
+      "skipped": 14,
+      "failed": 0,
+      "warnings": 2,
+      "seconds": 201.99,
+      "summary": "4386 passed, 14 skipped, 2 warnings in 201.99s (0:03:21)",
+      "counts_from_log": {
+        "passed": 4386,
+        "skipped": 14,
+        "warnings": 2
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/pytest-full.log",
+      "log_sha256": "1f6c1d7f5822e5c553ffa145164e8721141c146aaf7869d60d8e14e5e0d25f0a",
+      "basetemp": "/tmp/maniskill-g6111-fix-pytest-full",
+      "sources_unchanged": true,
+      "scope": "complete platform test suite after frozen G6.1.11 implementation",
+      "exit_status_capture": "direct subprocess returncode; no pipeline",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/pytest-run-context.json",
+      "context_sha256": "a290a97da6448a55f58a649364c05da8f6ccf9d8b82f3db76294b3494cd37c34",
+      "frozen_plan_sha256": "dd9a8f94535fc6071b04da44d650c86ca0dd569e2b48f7f04fc7ac2d8789b55b",
+      "implementation_source_sha256": {
+        "local_platform/generation/catalog.py": "eb9ba4511a65452a75873d725f118ef2cb2c6ab157a2458915954f99bf905de9",
+        "local_platform/generation/native_ppo_anymal_reach/__init__.py": "1fdf8facce0d16f96cd5412a4d2f91e66c48cbc6f60411db17998ac5284cc417",
+        "local_platform/generation/native_ppo_anymal_reach/assets.py": "fbb77abb0d68c5be4d9e7dc8b4de017605311de44a0fd615d9cd02946d0cedb5",
+        "local_platform/generation/native_ppo_anymal_reach/policy.py": "92b8e4603b6d50d912b260531d7803dfe7c220b7979ffe4a82284484285773cc",
+        "local_platform/generation/native_ppo_anymal_reach/validation.py": "edfea97db8803141b41f6761f4478b3ee096b43e644cf380f213860e572a6f68",
+        "local_platform/generation/providers/maniskill_official_ppo_anymal_reach.json": "6ae5a98857a85489b4141ff54f14a1f4d551e2ded5f0eb62df18345ae3c97a98",
+        "tests/test_generation_ppo_anymal_reach.py": "3d8860222cb68a435560872521373d4795140324ee912b6f45d78d92e05195b8"
+      },
+      "suite_sources_unchanged": true,
+      "base_commit": "69c95bf7cded82bffc5b40cbd269950da3992633",
+      "runner": {
+        "path": "/tmp/maniskill-g6111-fix-run-pytest.py",
+        "sha256": "c04aeac9469b3b9775075f05aa91217b1b7e1ba903c6b4d0494a6425d35808e7",
+        "reused_source": "/tmp/maniskill-g6111-run-pytest.py",
+        "reused_source_sha256": "1e5c8f71375dc3265cc901977c78d71baa1b07df7f174901a6c87cccaeb49603"
+      },
+      "existing_skip_explanation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/test-skip-review.json",
+        "sha256": "88282f56aa95a45c9c88596bf6631f9202c19a74d023e1e7f860a77138d661e2",
+        "skipped": 14,
+        "scope": "Actual current -rs reasons recorded; inherited 14 skips unchanged and all new AnyMAL tests passed. No rerun."
+      },
+      "warning_notes": [
+        "Existing StarletteDeprecationWarning for httpx testclient.",
+        "Existing PytestRemovedIn10Warning for PushT zip parametrize; no new warning."
+      ]
+    }
+  },
+  "frontend": {
+    "change": "No frontend change; all source and served G619 artifact hashes unchanged, no rebuild.",
+    "build_status": "passed",
+    "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/frontend-build.json"
+  },
+  "publication_reconciliation": {
+    "published_bindings": 26,
+    "implemented_and_bounded_validated": 26,
+    "admitted_bindings": 24,
+    "held_bindings": 2,
+    "successful_episodes": 223,
+    "remaining_unimplemented_published_pairs": [],
+    "old_held_retries": 0,
+    "proof_scope": "Current gate plus unchanged39 identity check and original bounded native report metadata; native arrays not reopened. Each published LFS checkpoint hash/size/revision matches actual report execution."
+  },
+  "references": {
+    "preflight-ready.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/preflight-ready.json",
+      "sha256": "83e4953a18f6304eaec63fed66b153a7b5b095b873f499bdd70ac12f6ab4df2b"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/source-review.json",
+      "sha256": "0e5058fb44fb2757571ba502d0ea0d5d8042e82a11e70e61bdacc6de773594c6"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/review.json",
+      "sha256": "9a138c30a9d264def0dafdb176d1166349bd0bc34f365ae4362e815abe360f26"
+    },
+    "native-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/native-summary.json",
+      "sha256": "d2a9c58b4d6e543dd2363a61e5f3ea54871d801d214dbca6fa3d8b3b35eb80d2"
+    },
+    "data-contract-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/data-contract-review.json",
+      "sha256": "ec6bc7739b805040c1e5f1c4beec976010e780d46c20e0e3a3054d40c411f264"
+    },
+    "test-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/test-report.json",
+      "sha256": "475f636c834bbde03cbe16ca85402c292d28aa3db092b51cb9f32a786e46f685"
+    },
+    "frontend-build.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/frontend-build.json",
+      "sha256": "62e9799318b5f0c28c25ec51843f83fc5553c838739ba169a702158a2c545b40"
+    },
+    "native-cleanup-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/native-cleanup-summary.json",
+      "sha256": "7e30fe3766e0ff29817ce36a4e0c06ed9504d8c3ad9a3787c3862bc224dbd24a"
+    },
+    "official-ppo-publication-reconciliation.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/official-ppo-publication-reconciliation.json",
+      "sha256": "0ed7032f629bf38bc692335216b0cf3f0d7b03c510f87c6333ccb51f517b5c28"
+    },
+    "native-retry-authorization.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/native-retry-authorization.json",
+      "sha256": "16f054e3e45654525a7574a27d0af926f07c1a28391f144193ea2d47b55f649f"
+    }
+  },
+  "retention": {
+    "canonical_episodes": 10,
+    "removed_native_files": 40,
+    "removed_native_logical_bytes": 3854554,
+    "fixture_cleanup": {
+      "status": "completed",
+      "roots": [
+        "/tmp/maniskill-g6111-fix-pytest-full",
+        "/tmp/maniskill-g6111-fix-pytest-focused"
+      ],
+      "entries": 87081,
+      "logical_regular_bytes": 83784136,
+      "initial_unique_inode_allocated_bytes": 422629376,
+      "retained": "Raw pytest logs, contexts, compact reports and compressed per-file cleanup manifests; official data, native outputs, runtime assets and caches untouched."
+    },
+    "official_models_source_runtime_install_caches_preserved": true
+  },
+  "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/final-integration-record.json",
+  "next": "G6.2 official demonstration replay/conversion: reconcile16 official task directories with existing evidence/caches, exact H5/metadata/robot/controller/initialstate binding, count separately from new synthesis. No new training or held-policy retries."
+}

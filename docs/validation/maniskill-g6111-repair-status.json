@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g6111-repair-status.v1",
-  "status": "FIXED_FULL_PASSED_NATIVE_RETRY_UNAPPROVED",
+  "status": "NATIVE_PASSED_PENDING_API_UI_GIT",
   "base_commit": "69c95bf7cded82bffc5b40cbd269950da3992633",
   "first_attempt": {
     "plan": "maniskill-g6111-ppo-plan.json",
@@ -36,8 +36,16 @@
     },
     "frozen_plan": "maniskill-g6111-ppo-fix-plan.json",
     "frozen_plan_sha256": "dd9a8f94535fc6071b04da44d650c86ca0dd569e2b48f7f04fc7ac2d8789b55b",
-    "native_environments": 0,
-    "formal_native_validation": "Required for corrected execution identity; not yet authorized",
+    "native_environments": 10,
+    "formal_native_validation": {
+      "status": "passed",
+      "accepted_episodes": 10,
+      "commands": 606,
+      "record": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/joint/report.json",
+        "sha256": "c63761a23849403a7332a320a6dc567cc5c31f445d218122f3c8fd2186fec614"
+      }
+    },
     "full_regression": {
       "passed": 4386,
       "skipped": 14,
@@ -60,12 +68,13 @@
   },
   "preservation": {
     "prior39admittedidentities_unchanged": true,
-    "gate_modified": false,
+    "gate_modified": true,
     "main_merged": false,
     "original_frozen_reports_unchanged": true,
     "required_old_source_snapshot_files": 7,
     "required_old_source_snapshot_bytes": 126751,
-    "models_runtime_install_download_caches_preserved": true
+    "models_runtime_install_download_caches_preserved": true,
+    "gate_change": "Only corrected AnymalC10/10 added; all original39 official identities unchanged."
   },
   "cleanup": {
     "first_attempt_fixture_entries": 87327,
@@ -76,25 +85,30 @@
       "sha256": "57630c994b81af6bd2aab326cead9360f3460e72573b597702ea70b73700997e"
     },
     "all_fixture_entries": 174408,
-    "all_fixture_logical_bytes": 180968533
+    "all_fixture_logical_bytes": 180968533,
+    "corrected_native_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/native-cleanup-summary.json",
+      "sha256": "7e30fe3766e0ff29817ce36a4e0c06ed9504d8c3ad9a3787c3862bc224dbd24a"
+    },
+    "all_fixture_and_native_logical_bytes": 184823087
   },
-  "next_decision": "Existing question pending: explicitly authorize one supplemental batch target10/max20/native200/300seconds, or direct deferral and G6.2. No duplicate question, native retry, admission or main merge before that decision.",
+  "next_decision": "No further budget decision pending. Complete API/UI/main integration and branch cleanup, then activate G6.2.",
   "publication_reconciliation": {
     "scope": "26 fixed official PPO task/control publications; this is not the full official task registry.",
     "record": {
-      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/official-ppo-publication-status-pending-retry.json",
-      "sha256": "846833e9834d7dfabcc176eb02f34e250312c4eb3da8e7ed69d065ca69010389"
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/official-ppo-publication-reconciliation.json",
+      "sha256": "0ed7032f629bf38bc692335216b0cf3f0d7b03c510f87c6333ccb51f517b5c28"
     },
     "published_bindings": 26,
-    "admitted_bindings": 23,
-    "fully_accepted_bindings": 20,
+    "admitted_bindings": 24,
+    "fully_accepted_bindings": 21,
     "partially_accepted_bindings": 3,
-    "accepted_episodes": 213,
+    "accepted_episodes": 223,
     "held_zero_success_bindings": 2,
-    "fixed_pending_native_validation_bindings": 1,
+    "fixed_pending_native_validation_bindings": 0,
     "main_implemented_bindings": 25,
     "additional_wip_binding": 1,
-    "current_anymal_native_acceptance": false,
+    "current_anymal_native_acceptance": true,
     "previously_held_bindings_retried": 0,
     "trajectory_arrays_reopened": 0,
     "goal_completed": false
@@ -112,5 +126,10 @@
       "Preserve existing six replay admission identities; isolate mode-specific registry additions.",
       "Do not infer arbitrary GPU controller conversion from official Panda CPU conversion routes."
     ]
-  }
+  },
+  "supplemental_authorization": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/native-retry-authorization.json",
+    "sha256": "16f054e3e45654525a7574a27d0af926f07c1a28391f144193ea2d47b55f649f"
+  },
+  "cumulative_attempted_candidates": 30
 }
