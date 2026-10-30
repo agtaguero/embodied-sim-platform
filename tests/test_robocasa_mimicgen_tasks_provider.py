@@ -348,7 +348,7 @@ def test_identity_verification_precedes_official_imports(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('select_per_subtask', [True, False])
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'PreheatOven'])
 def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path, select_per_subtask, task_id):
     original = config()
     original.experiment.generation.select_src_per_subtask = select_per_subtask
@@ -383,6 +383,7 @@ def test_config_applies_only_bound_official_pretrain_and_single_candidate_settin
     ('SlideToasterOvenRack', 'robocasa_mimicgen_slide_toaster_oven_rack'),
     ('TurnOnStove', 'robocasa_mimicgen_turn_on_stove'),
     ('TurnOffStove', 'robocasa_mimicgen_turn_off_stove'),
+    ('PreheatOven', 'robocasa_mimicgen_preheat_oven'),
 ])
 def test_template_passes_single_source_selection_and_preserves_repeated_stage_indices(tmp_path, monkeypatch, task_id, provider_id):
     created, calls, _ = install(monkeypatch)
@@ -453,6 +454,7 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_turn_off_microwave', 'TurnOffMicrowave'),
     ('robocasa_mimicgen_turn_on_stove', 'TurnOnStove'),
     ('robocasa_mimicgen_turn_off_stove', 'TurnOffStove'),
+    ('robocasa_mimicgen_preheat_oven', 'PreheatOven'),
     ('robocasa_mimicgen_open_blender_lid', 'OpenBlenderLid'),
     ('robocasa_mimicgen_close_blender_lid', 'CloseBlenderLid'),
     ('robocasa_mimicgen_turn_on_blender', 'TurnOnBlender'),

@@ -28,6 +28,7 @@ from local_platform.generation.source_replay import file_hash
     ('TurnOffSinkFaucet', 'handle', 'stage_contact_handle', [0, 0], 0.0),
     ('TurnOnStove', 'knob', 'stage_contact_knob', [10, 20], 0.0),
     ('TurnOffStove', 'knob', 'stage_contact_knob', [10, 20], 0.0),
+    ('PreheatOven', 'knob', 'stage_contact_knob', [10, 20], 0.0),
     ('OpenBlenderLid', 'lid_handle', 'stage_contact_lid', [5, 10], 0.05),
     ('CloseBlenderLid', ('lid_handle', 'blender'), 'stage_contact_lid', [0, 3], 0.0),
     ('CoffeeServeMug', ('obj', 'coffee_machine'), 'stage_contact_obj', [10, 20], 0.05),
@@ -68,6 +69,7 @@ def test_task_bindings_keep_distinct_official_stages(task_id, object_ref, contac
     ('TurnOffMicrowave', 'kitchen_microwave', 'TurnOffMicrowave_Config'),
     ('TurnOnStove', 'kitchen_stove', 'TurnOnStove_Config'),
     ('TurnOffStove', 'kitchen_stove', 'TurnOffStove_Config'),
+    ('PreheatOven', 'kitchen_oven', 'PreheatOven_Config'),
     ('OpenBlenderLid', 'kitchen_blender', 'KitchenOpenBlenderLid_Config'),
     ('CloseBlenderLid', 'kitchen_blender', 'KitchenCloseBlenderLid_Config'),
     ('TurnOnBlender', 'kitchen_blender', 'KitchenTurnOnBlender_Config'),
@@ -90,7 +92,7 @@ def test_task_has_its_own_exact_official_binding(task_id, template_group, config
         f'config/generation/robocasa-mimicgen-tasks/assets/{task_id}.json']
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
 def bound_input(tmp_path, monkeypatch, request):
     return make_bound_input(tmp_path, monkeypatch, request.param)
 
