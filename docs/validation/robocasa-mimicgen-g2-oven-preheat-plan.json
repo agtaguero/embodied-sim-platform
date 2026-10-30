@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.19",
   "title": "Official PreheatOven fixed two-stage knob task",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
   "created_at": "2026-10-29T13:58:44.017723+00:00",
   "scope": [
     "PreheatOven"
@@ -708,8 +708,16 @@
       "sha256": "91626d08bf2b77c11d7e156fb93d11f94003668bdcd71dcb67f8263ce26975a1"
     },
     "temporary_links": {
-      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/temporary-validation-links.json",
-      "sha256": "63acf76d02159285056cc91eb04ac4a29fa8a5c2cbca0e5fe21d0a73155fdc1a"
+      "status": "retired_after_verified_deployment",
+      "ledger": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/temporary-validation-links.json",
+        "sha256": "63acf76d02159285056cc91eb04ac4a29fa8a5c2cbca0e5fe21d0a73155fdc1a"
+      },
+      "cleanup": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/build-links-cleanup-result.json",
+        "sha256": "de9bed0e2eddf01aad88bafb68f493bc806a5b5ac24a9ab475c6286b17b869c1"
+      },
+      "targets_retained": true
     },
     "product_freeze": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/product-freeze.json",
@@ -719,7 +727,7 @@
   "branch": "codex/robocasa-mimicgen-g2-oven-preheat",
   "base_commit": "332fac4b75ec8baa71939a6f82793ae51f79ef0e",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029",
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "updated_at": "2026-10-30T00:22:10.542806+00:00",
   "independent_review": {
     "status": "approved_static_draft_reverified",
@@ -761,13 +769,13 @@
     "preflight_candidates": 1,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
+    "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": false
+    "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending."
+  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending."
 }
