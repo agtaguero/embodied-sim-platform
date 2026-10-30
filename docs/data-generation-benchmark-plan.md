@@ -909,3 +909,14 @@ G3.5以`cbb74a7`快进main；产品不变、服务未重启。一次合后后台
 总可用175、RoboTwin原生脚本组合62；已有8作业/8数据集/56运行摘要不变。
 20条最终stat与一次SHA核验时一致，未重读数组。完成分支已删除，未推送；
 只保留必要小型证据及canonical，无新增废弃测试数据，官方资产/安装缓存保留。
+
+### G3.6 — 第六批10组合离线准入（已启动）
+
+G3.5工具goal已实际完成，用时14分21秒，主线收尾`b810198`，完成分支已删除。
+G3.6已激活于`codex/robotwin-g3-offline-batch6`。范围为place_dual_shoes.randomized、
+place_empty_cup/place_fan/place_mouse_pad/place_object_basket各clean/randomized、
+place_object_scale.clean，共20条、262816205字节。[冻结计划](validation/robotwin-g3-offline-batch6-plan.json)
+绑定真实完成回执和部署快照，沿用原目标2/比较10及900秒/512MiB/零原生预算。
+按实际历史覆盖补缺；不能把旧terminated说明当作truncated全false证明。继续复用
+已验证工具，产品不变不重复全测，为目录加载和Git收尾留足时间。当前仅激活，
+未开始本批数组核验或修改gate；验证页tab7保留，下一批仅合后刷新。
