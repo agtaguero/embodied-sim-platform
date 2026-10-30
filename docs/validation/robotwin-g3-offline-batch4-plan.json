@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.4",
-  "status": "ACTIVE",
+  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
   "activated_at": "2026-10-30T05:15:21.777702+00:00",
   "base_commit": "0db71f94bed684a42edbb818b9ba370558aa60a8",
   "branch": "codex/robotwin-g3-offline-batch4",
@@ -135,12 +135,12 @@
       "identity_sha256": "e98a38b7089375fd3150d75d034a1f0b3d81433bf6d6a8937b229255b45d4cc6"
     }
   ],
-  "execution_started": false,
+  "execution_started": true,
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
     "persistent_repl_handle": "g33Tab",
     "use": "Reuse only after next main gate update/deployed snapshot. Do not reload before deployment or trigger redundant full catalog baseline check."
   },
-  "current_note": "G3.4 activated after G3.3 actual goal completion and full deployed closeout; no new payload reads or gate changes. Reuse validated checker, task-specific historical audit and actual prior deployment baseline; verify exceptions before affected admission."
+  "current_note": "Independent review passed exact10 identity/20once-hashed payloads/phase3 coverage/complete8failures/source-output isolation/2of10 gate. Await actual ff-main/deployment/UI closeout."
 }
