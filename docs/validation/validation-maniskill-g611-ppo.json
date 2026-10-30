@@ -140,5 +140,15 @@
   ],
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/final-integration-record.json",
   "next": "G6.1.2: three official PushCube-v1/Panda/state policy publications; fixedmetadata/weights/preflight before frozen candidates.",
-  "cleanup_status": "Complete: fullpytesttemporaryroot/link removed;80 redundantworker/publicationfiles removed,23,971,478logicalbytes;canonical20episodes unchanged."
+  "cleanup_status": "Complete: fullpytesttemporaryroot/link removed;80 redundantworker/publicationfiles removed,23,971,478logicalbytes;canonical20episodes unchanged.",
+  "integration": {
+    "feature_commit": "6caa1f31dc122d888892068ee0518d6234c2561d",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/api-review.json",
+    "api_review_sha256": "c1c9f75563a2645c7397ada930d2cbb5a4658d6e9b6165b287f0e9785bf68ac3",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/ui-review.json",
+    "ui_review_sha256": "1a2a19afc48ebb8abd08aa398531e7d04ac6800f9f507d6e64add0bd1131280f",
+    "api_ui_status": "passed;bothrecipesavailable10/10,17prioridentitiespreserved,3policyoptionsselectableandfreezeenabled",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/final-integration-record.json"
+  }
 }

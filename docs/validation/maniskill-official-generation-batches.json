@@ -190,7 +190,7 @@
     },
     {
       "id": "G6.1.1",
-      "status": "DONE_NATIVE_VALIDATION",
+      "status": "DONE",
       "scope": "Official PickCube Panda state EEposition/EEpose PPO, separateprovider preserving17prioridentities.",
       "result_report": "validation-maniskill-g611-ppo.json",
       "accepted_bindings": [
