@@ -1,0 +1,330 @@
+{
+  "schema_version": "robotwin-g314-scope-closeout-plan.v1",
+  "created_at": "2026-10-30T08:50:38.185186+00:00",
+  "goal_id": "G3.14",
+  "status": "ACTIVE_PENDING_RECONCILIATION",
+  "reviewed_parent_plan": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robotwin-g3-followup-plan.json",
+    "sha256": "88e046dfb67dd0a13c3272f999ae09700a83269b4d86bcc9d691e2ed178256c6",
+    "pointer": "/goals/13"
+  },
+  "objective": "Reconcile the frozen official100 combinations and their exact source/admission/retention/deployment records once, document98 available and2 held if evidence confirms, and freeze precise remaining remediation without claiming full RoboTwin delivery.",
+  "scope": {
+    "kind": "scope_closeout",
+    "recipe_ids": [
+      "robotwin.adjust_bottle.clean.script.v1",
+      "robotwin.adjust_bottle.randomized.script.v1",
+      "robotwin.beat_block_hammer.clean.script.v1",
+      "robotwin.beat_block_hammer.randomized.script.v1",
+      "robotwin.blocks_ranking_rgb.clean.script.v1",
+      "robotwin.blocks_ranking_rgb.randomized.script.v1",
+      "robotwin.blocks_ranking_size.clean.script.v1",
+      "robotwin.blocks_ranking_size.randomized.script.v1",
+      "robotwin.click_alarmclock.clean.script.v1",
+      "robotwin.click_alarmclock.randomized.script.v1",
+      "robotwin.click_bell.clean.script.v1",
+      "robotwin.click_bell.randomized.script.v1",
+      "robotwin.dump_bin_bigbin.clean.script.v1",
+      "robotwin.dump_bin_bigbin.randomized.script.v1",
+      "robotwin.grab_roller.clean.script.v1",
+      "robotwin.grab_roller.randomized.script.v1",
+      "robotwin.handover_block.clean.script.v1",
+      "robotwin.handover_block.randomized.script.v1",
+      "robotwin.handover_mic.clean.script.v1",
+      "robotwin.handover_mic.randomized.script.v1",
+      "robotwin.hanging_mug.clean.script.v1",
+      "robotwin.hanging_mug.randomized.script.v1",
+      "robotwin.lift_pot.clean.script.v1",
+      "robotwin.lift_pot.randomized.script.v1",
+      "robotwin.move_can_pot.clean.script.v1",
+      "robotwin.move_can_pot.randomized.script.v1",
+      "robotwin.move_pillbottle_pad.clean.script.v1",
+      "robotwin.move_pillbottle_pad.randomized.script.v1",
+      "robotwin.move_playingcard_away.clean.script.v1",
+      "robotwin.move_playingcard_away.randomized.script.v1",
+      "robotwin.move_stapler_pad.clean.script.v1",
+      "robotwin.move_stapler_pad.randomized.script.v1",
+      "robotwin.open_laptop.clean.script.v1",
+      "robotwin.open_laptop.randomized.script.v1",
+      "robotwin.open_microwave.clean.script.v1",
+      "robotwin.open_microwave.randomized.script.v1",
+      "robotwin.pick_diverse_bottles.clean.script.v1",
+      "robotwin.pick_diverse_bottles.randomized.script.v1",
+      "robotwin.pick_dual_bottles.clean.script.v1",
+      "robotwin.pick_dual_bottles.randomized.script.v1",
+      "robotwin.place_a2b_left.clean.script.v1",
+      "robotwin.place_a2b_left.randomized.script.v1",
+      "robotwin.place_a2b_right.clean.script.v1",
+      "robotwin.place_a2b_right.randomized.script.v1",
+      "robotwin.place_bread_basket.clean.script.v1",
+      "robotwin.place_bread_basket.randomized.script.v1",
+      "robotwin.place_bread_skillet.clean.script.v1",
+      "robotwin.place_bread_skillet.randomized.script.v1",
+      "robotwin.place_burger_fries.clean.script.v1",
+      "robotwin.place_burger_fries.randomized.script.v1",
+      "robotwin.place_can_basket.clean.script.v1",
+      "robotwin.place_can_basket.randomized.script.v1",
+      "robotwin.place_cans_plasticbox.clean.script.v1",
+      "robotwin.place_cans_plasticbox.randomized.script.v1",
+      "robotwin.place_container_plate.clean.script.v1",
+      "robotwin.place_container_plate.randomized.script.v1",
+      "robotwin.place_dual_shoes.clean.script.v1",
+      "robotwin.place_dual_shoes.randomized.script.v1",
+      "robotwin.place_empty_cup.clean.script.v1",
+      "robotwin.place_empty_cup.randomized.script.v1",
+      "robotwin.place_fan.clean.script.v1",
+      "robotwin.place_fan.randomized.script.v1",
+      "robotwin.place_mouse_pad.clean.script.v1",
+      "robotwin.place_mouse_pad.randomized.script.v1",
+      "robotwin.place_object_basket.clean.script.v1",
+      "robotwin.place_object_basket.randomized.script.v1",
+      "robotwin.place_object_scale.clean.script.v1",
+      "robotwin.place_object_scale.randomized.script.v1",
+      "robotwin.place_object_stand.clean.script.v1",
+      "robotwin.place_object_stand.randomized.script.v1",
+      "robotwin.place_phone_stand.clean.script.v1",
+      "robotwin.place_phone_stand.randomized.script.v1",
+      "robotwin.place_shoe.clean.script.v1",
+      "robotwin.place_shoe.randomized.script.v1",
+      "robotwin.press_stapler.clean.script.v1",
+      "robotwin.press_stapler.randomized.script.v1",
+      "robotwin.put_bottles_dustbin.clean.script.v1",
+      "robotwin.put_bottles_dustbin.randomized.script.v1",
+      "robotwin.put_object_cabinet.clean.script.v1",
+      "robotwin.put_object_cabinet.randomized.script.v1",
+      "robotwin.rotate_qrcode.clean.script.v1",
+      "robotwin.rotate_qrcode.randomized.script.v1",
+      "robotwin.scan_object.clean.script.v1",
+      "robotwin.scan_object.randomized.script.v1",
+      "robotwin.shake_bottle.clean.script.v1",
+      "robotwin.shake_bottle.randomized.script.v1",
+      "robotwin.shake_bottle_horizontally.clean.script.v1",
+      "robotwin.shake_bottle_horizontally.randomized.script.v1",
+      "robotwin.stack_blocks_three.clean.script.v1",
+      "robotwin.stack_blocks_three.randomized.script.v1",
+      "robotwin.stack_blocks_two.clean.script.v1",
+      "robotwin.stack_blocks_two.randomized.script.v1",
+      "robotwin.stack_bowls_three.clean.script.v1",
+      "robotwin.stack_bowls_three.randomized.script.v1",
+      "robotwin.stack_bowls_two.clean.script.v1",
+      "robotwin.stack_bowls_two.randomized.script.v1",
+      "robotwin.stamp_seal.clean.script.v1",
+      "robotwin.stamp_seal.randomized.script.v1",
+      "robotwin.turn_switch.clean.script.v1",
+      "robotwin.turn_switch.randomized.script.v1"
+    ],
+    "official_task_count": 50,
+    "configuration_pair": [
+      "clean",
+      "randomized"
+    ],
+    "native_candidate_budget": 0,
+    "new_preparation_attempts": 0,
+    "new_native_execution": 0,
+    "new_large_array_reads_hashes_stats": 0,
+    "new_exports": 0,
+    "source_or_product_changes": false,
+    "engine": "SAPIEN",
+    "robot": "aloha-agilex",
+    "planner": "fixed official cuRobo configuration"
+  },
+  "activation_prerequisites": [
+    {
+      "id": "G313_terminal_receipt",
+      "required": true,
+      "status": "BOUND_AT_ACTIVATION",
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/goal-tool-completion.json",
+      "sha256": "2f4afc01a3f0248aa17b58dbe00bff7c73209dd9bd56c51b581ae51b95a4ba5f"
+    },
+    {
+      "id": "G313_main_integration",
+      "required": true,
+      "status": "BOUND_AT_ACTIVATION",
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/final-integration-record.json",
+      "sha256": "77670a70fa80be55857e8a400e5c81b208da16fd2634a70982ca056275170f9d"
+    },
+    {
+      "id": "G313_final_summary_and_cause",
+      "required": true,
+      "status": "BOUND_AT_ACTIVATION",
+      "paths": [
+        "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/cause-review.json",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/runtime-result.json",
+        "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/process-completion.json"
+      ],
+      "refs": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/cause-review.json",
+          "sha256": "b89b130cd03795064ee2905d7f5fb1fb23db5a259b236599206adb5a137b88c4"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/runtime-result.json",
+          "sha256": "f0a1335fe9213e9b57dc7fbd1b0438ee446640a4aa84b6e44c0146d72e5b74d6"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/process-completion.json",
+          "sha256": "9addb0fdf2ad8d614e4e8c2343122b0f2652749c5f9dee15b89ebb468adb20ce"
+        }
+      ]
+    },
+    {
+      "id": "current_main_gate_identity",
+      "required": true,
+      "status": "BOUND_AT_ACTIVATION",
+      "known_previous_gate_sha256": "1c121ce636d14aef5c51314dbd1ab379149fb1edb1ca8a0d932a5755473efc71",
+      "rule": "Verify unchanged gate/source/product continuity or explicitly account for a later delta; cached prior deployment is not a fresh live probe.",
+      "gate": {
+        "path": "/home/byd/Projects/sim-platform/docs/validation/validation-generation-capabilities.json",
+        "sha256": "1c121ce636d14aef5c51314dbd1ab379149fb1edb1ca8a0d932a5755473efc71"
+      }
+    }
+  ],
+  "stable_reference_seeds": {
+    "source_inventory": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/inventory.json",
+      "sha256": "510eb7b8383f6f6732ae053895620aef3281ae4d47855687018a057fc09a7645"
+    },
+    "contracts": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/contracts-review.json",
+      "sha256": "b8cb9a0ca345faf4be47d6b774a27f115f773a6270d4096c558062edb68f9de6"
+    },
+    "G313_static_preflight": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/static-preflight.json",
+      "sha256": "55be133a138f76ea0e503e214891a908cc727240ffe3c9b821fd230258a4214e"
+    },
+    "G313_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/cleanup-record.json",
+      "sha256": "2ad272ecb1b4bbd435ff21d3750aa117995bad6526958b2d6111b4f2d8f961af"
+    },
+    "last_deployed_snapshot": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/deployed-catalog.json",
+      "sha256": "b4499adb953797c638426084442e0161e850f8f8a05d7fb8426ff16b0bd2574e"
+    },
+    "last_deployed_api": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/deployment-api-check.json",
+      "sha256": "22b731fe8963ec68366f0b661f6c2ffc011459384ea27af9ba0bb782def20387"
+    },
+    "last_deployed_ui": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/deployment-ui-check.json",
+      "sha256": "36a9bfba7138fceb6922bf73f4c773968118569c9670278b5c943ffc4a75a750"
+    },
+    "held_clean_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/withheld-admission.json",
+      "sha256": "340aa6566b23b6a1ab432c93aae9c596d0f685bcdfedbd6a06a60ebb8558d3fe"
+    }
+  },
+  "expected_state_to_verify": {
+    "basis": "Root-provided closeout planning target; this draft does not perform G3.14 reconciliation.",
+    "exact_recipe_count": 100,
+    "available_count": 98,
+    "held_count": 2,
+    "held_recipe_ids": [
+      "robotwin.put_object_cabinet.randomized.script.v1",
+      "robotwin.put_bottles_dustbin.clean.script.v1"
+    ],
+    "original_inventory_successes": 410,
+    "expected_available_evidence_successes": 408,
+    "expected_held_successes": 2,
+    "counting_rule": "Retain originals:12 formal20 +83 small2 +4 partial1 =410; held bottles.clean accounts for2 stored successes, cabinet.randomized0. Reconcile these distinct originals; diagnostic episodes and reruns never add training successes."
+  },
+  "one_pass_checklist": [
+    {
+      "id": "C1_exact100",
+      "action": "Build one metadata-only row per parent recipe in exact frozen order. Require 100 unique rows,50task IDs,exact clean/randomized pairs and no extra/missing provider recipe.",
+      "output": "scope-matrix.json exact100 rows"
+    },
+    {
+      "id": "C2_source_and_execution_identity",
+      "action": "Bind each current recipe/gate to its exact provider/source/robot/config identity and original report+worker identity. Reuse completed batch and G313 small-file preflight proofs; preserve adjust_bottle and semantic-role wrapper identities, no fallback to generic identity.",
+      "output": "Per-row identity references plus SHA; current observations vs continuity explicitly labeled"
+    },
+    {
+      "id": "C3_admission",
+      "action": "For98 available rows resolve exact gate/report path+SHA and accepted count, policy scope and assessment target10. Original formal20 stays20/20; original diagnostic target2 and original status remain unchanged under offline_admission;1/10 and2/10 are partial. For held2 confirm no new admission and record distinct causes.",
+      "output": "Expected98 admitted /2held; stop and enumerate any mismatched binding rather than upgrading records"
+    },
+    {
+      "id": "C4_retention",
+      "action": "Reuse each batch payload-integrity/readback/retention/cleanup ledger and exact canonical manifest/metadata references; reconcile all410 original successes,408 currently eligible and2held if confirmed. Record stored vs metadata-only cases and preserved caches; do not rehash/stat/read100payloads or delete current evidence dependencies.",
+      "output": "Deduplicated retained dataset and episode counts; no new payload verification claim"
+    },
+    {
+      "id": "C5_diagnostic_boundary",
+      "action": "Bind G312 and G313 terminal execution receipts, budgets and cleanup. G313 has two rejected diagnostics,zero formal executions/accepted/publications and stop after same unresolved stage. Do not count diagnostics as training data or recycle unused6formal slots.",
+      "output": "Execution summary separated from original generation counts"
+    },
+    {
+      "id": "C6_deployment_continuity",
+      "action": "Reuse latest complete deployment snapshot/API/UI evidence with file hashes and current source/gate continuity. No repeated complete catalog/API/browser scan for unchanged metadata-only closure. If an actual gate/product change becomes necessary, stop this planned scope and require one appropriate deployment postcheck.",
+      "output": "Explicit last-observed deployment98/100 state and evidence age/continuity limits"
+    },
+    {
+      "id": "C7_truthful_closeout",
+      "action": "Write concise support/progress summary:98 available, cabinet.randomized zero withheld, bottles.clean quality/source-attribution withheld. Link exact next remediation scope for each; mark reconciliation complete only when all100rows accounted for, never declare full RoboTwin completion.",
+      "output": "Scope-closeout summary + precise pending-remediation records"
+    },
+    {
+      "id": "C8_workflow_and_cleanup",
+      "action": "Root performs metadata/doc diff/link checks, independent bounded review, normal local commit/linear main integration and clean branch handling. Reuse successful unchanged-code tests/builds; no new tests absent implementation changes. Preserve required reports/helpers/assets/cache and record any truly redundant small scratch cleanup.",
+      "output": "Local integration/goal progress receipts; then decide next remediation, not automatic ManiSkill activation"
+    }
+  ],
+  "held_followups": [
+    {
+      "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+      "state": "zero_success_keep_closed",
+      "latest_basis": "G3.13 both fixed seeds fail right-arm constrained grasp approach with INVALID_PARTIAL_POSE_COST_METRIC and valid_query=false before trajectory solve; first failure site differs by cabinet/object grasp. Root final cause report is authoritative.",
+      "next_scope": "Investigate compatibility of the frozen official grasp constraints, cuRobo pose-cost metric/frame settings and supported runtime revisions using source/docs first. Preserve original expert/fallback/predicates. If an official-supported code/config/runtime fix is established, freeze a separate identity-changing implementation plus bounded native revalidation goal before any execution.",
+      "excluded": "No silent disabling constraints, custom expert, engine port, automatic6seed continuation or automatic new envelope.",
+      "native_budget_in_this_draft": 0
+    },
+    {
+      "recipe_id": "robotwin.put_bottles_dustbin.clean.script.v1",
+      "state": "two_existing_successes_retained_but_quality_admission_withheld",
+      "latest_basis": "G3.7 generic IndexError source attribution remains unresolved for clean config; successful-data isolation and old task-predicate checks do not prove the rejected candidate source. Randomized G312 diagnosis does not automatically transfer.",
+      "next_scope": "Prepare a separate exact clean-config bounded traceback proposal on its original failed candidate, bind original spec/provider/source/assets and trace instrumentation; independently close cause and accepted-data impact before offline admission of its existing2successes. First reuse any applicable existing exact evidence, without claiming randomization equivalence.",
+      "excluded": "No silent reuse of G3.12 randomized budget or cabinet unused slots; no gate update based on count alone.",
+      "native_budget_in_this_draft": 0
+    }
+  ],
+  "completion_and_transition": {
+    "G314_success": "Every exact100 recipe has a fully referenced truthful disposition, source/admission/retention/deployment continuity and explicit followup for each held item.",
+    "RoboTwin_full_delivery_claim_allowed": false,
+    "expected_reconciliation_outcome": "RECONCILED_98_AVAILABLE_2_HELD_PENDING_REMEDIATION",
+    "start_ManiSkill_now": false,
+    "ManiSkill_gate": "Only after agreed RoboTwin scope is actually delivered or user explicitly revises its scope; this draft grants neither a scope exception nor a ManiSkill goal activation."
+  },
+  "base_commit": "f616a7befe619aa78d2124391d86784e8befafd9",
+  "branch": "codex/robotwin-g3-scope-closeout",
+  "activated_at": "2026-10-30T08:53:54.330054+00:00",
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030",
+  "goal_tool_created": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/goal-tool-created.json",
+    "sha256": "9404bde2b67e164ca614c8369a5bfb8eef732c06e03430fcfb47f676e282887f"
+  },
+  "draft_provenance": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/g314-draft.json",
+    "sha256": "c74d519b349784a90793e723c6baf8fbad55580a3c52bc6f6d5c2e57f5a36aba"
+  },
+  "reconciliation_executed": false,
+  "previous_final_report": {
+    "path": "/home/byd/Projects/sim-platform/docs/validation/validation-robotwin-g3-cabinet-investigation.json",
+    "sha256": "c1f9bae166ce79fddda964d8c1140d77d144e187b4e9dc082875ad37791ebd74"
+  },
+  "previous_independent_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/independent-review.json",
+    "sha256": "5e7edaf3ec7c3951fac43026938ffe51c9db23758e6709800c25e65f91fea404"
+  },
+  "official_compatibility_followup": {
+    "path": "/home/byd/Projects/sim-platform/docs/validation/robotwin-g3-cabinet-official-compatibility-followup.json",
+    "sha256": "093edc633d881ae7ce42ed89ae1e732be0dc4d5b170ee2f2fa262a7cf1d9bb70"
+  },
+  "operations_at_activation": {
+    "scope_parent_and_previous_completion_bound": true,
+    "native_candidates": 0,
+    "preparation_attempts": 0,
+    "payload_reads_hashes_stats": 0,
+    "reconciliation_rows_created": 0,
+    "api_ui_or_tests": 0
+  }
+}
