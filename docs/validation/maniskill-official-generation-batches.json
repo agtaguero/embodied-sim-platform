@@ -181,7 +181,25 @@
       "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen.",
       "result_report": "validation-maniskill-g61-ppo.json",
       "accepted_binding": "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
-      "next_subgoal": "G6.1.1 PickCube pd_ee_delta_pos and pd_ee_delta_pose official published weights"
+      "next_subgoal": "G6.1.2 PushCube official published policies",
+      "accepted_bindings": [
+        "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
+        "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+        "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1"
+      ]
+    },
+    {
+      "id": "G6.1.1",
+      "status": "DONE_NATIVE_VALIDATION",
+      "scope": "Official PickCube Panda state EEposition/EEpose PPO, separateprovider preserving17prioridentities.",
+      "result_report": "validation-maniskill-g611-ppo.json",
+      "accepted_bindings": [
+        "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+        "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1"
+      ],
+      "accepted_episodes": 20,
+      "attempted_candidates": 22,
+      "next_subgoal": "G6.1.2 PushCube official published policies"
     },
     {
       "id": "G6.2",

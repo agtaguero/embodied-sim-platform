@@ -1,0 +1,144 @@
+{
+  "schema_version": "maniskill-g611-ppo-validation.v1",
+  "status": "PASSED_FORMAL_TARGETS",
+  "base_commit": "5a1e87f",
+  "plan": "maniskill-g611-ppo-plan.json",
+  "official_binding": {
+    "task": "PickCube-v1",
+    "robot": "panda",
+    "runtime": "ManiSkill3.0.1",
+    "sim_backend": "physx_cuda",
+    "environments": 1,
+    "policy_state_dimension": 42,
+    "control_action_dimensions": {
+      "pd_ee_delta_pos": 4,
+      "pd_ee_delta_pose": 7
+    },
+    "hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "network": "Unchanged originallayer_init andAgent from SHA-boundofficialv3.0.1ppo_fast.py; strict weights_onlyload."
+  },
+  "native_result": {
+    "status": "passed",
+    "native_batches": 2,
+    "attempts": 22,
+    "accepted": 20,
+    "results": [
+      {
+        "recipe_id": "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+        "status": "passed",
+        "identity_sha256": "677180703e7d9c076ad7280c15d9ad4d03becebf480e0f01a96f557a078fc799",
+        "generation_id": "gen-55bb1eb3e6f54c58a408",
+        "dataset_id": "dataset-gen-55bb1eb3e6f54c58a408",
+        "dataset_sha256": "85e601aafca16f530d2e8a419ea04f9145aa41ee7e5d972afe0284269e935a36",
+        "attempted_candidates": 11,
+        "accepted_episodes": 10,
+        "commands": 225,
+        "training_reader_transitions": 225,
+        "rgb_observation_samples": 235,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T13:33:35.637986+00:00",
+        "finished_at": "2026-10-30T13:33:56.216373+00:00"
+      },
+      {
+        "recipe_id": "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+        "status": "passed",
+        "identity_sha256": "b45f8e67cfd7381c95a5ba49933833f1abf58083fc6a2c8604cada38de0dd43c",
+        "generation_id": "gen-a04a3561ca3e4c60bea3",
+        "dataset_id": "dataset-gen-a04a3561ca3e4c60bea3",
+        "dataset_sha256": "46ba92f5265dc8b27bd8f4ff5adadcadd298d9bc7d967eac58a6d89c87555f0d",
+        "attempted_candidates": 11,
+        "accepted_episodes": 10,
+        "commands": 131,
+        "training_reader_transitions": 131,
+        "rgb_observation_samples": 141,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T13:34:12.422841+00:00",
+        "finished_at": "2026-10-30T13:34:30.995536+00:00"
+      }
+    ],
+    "all_existing_gate_entries_unchanged": true
+  },
+  "quality": "All20episodes native success, finite, completeT+1, changingRGB, schema/hash and trainingreader passed. Eachbinding rejectedone native_horizon50;zeroexecutionerrors.",
+  "raw_action_fidelity": "Original float32 actor_mean submitted and recorded verbatim, even beyond declaredBox; officialcontroller alone performs clip/scale/L2projection. No doubleprojection or substituteIK.",
+  "controller_evidence": {
+    "review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/controller-review.json",
+    "implementation": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/controller-implementation-addendum.json",
+    "cpu": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/controller-cpu-check.json",
+    "gpu": "Both formal native bindings validated realGPU IK and complete success trajectories."
+  },
+  "version_limits": "Publishedmetadata commitbaab60ede2e89167c1b7aaed41a9aa8e690a9d1e/il-baselines used1024environments. This proves fixed3.0.1 singleGPUenv compatibility withfirstsuccess termination within50steps, not historical evaluation metric replication.",
+  "prior_admissions": "All17officialplanner/PPO identities/evidence retained; oldnative_ppo files unchanged. RoboTwin2 andxArmStackCube remain deferred without reruns.",
+  "tests": {
+    "focused": {
+      "passed": 17,
+      "seconds": 0.09,
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pytest-focused.log"
+    },
+    "full_regression": {
+      "schema_version": "maniskill-g611-test-report.v1",
+      "created_at": "2026-10-30T13:37:23.334890+00:00",
+      "full_regression": {
+        "scope": "complete platform test suite after frozen G6.1.1 implementation",
+        "status": "passed",
+        "exit_code": 0,
+        "passed": 4073,
+        "skipped": 12,
+        "failed": 0,
+        "warnings": 1,
+        "seconds": 202.49,
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pytest-full.log",
+        "log_sha256": "aef4a7b866263547baff4537a82d74c76dd89de4308fd41fd623d3e14baf39c9",
+        "basetemp": "/tmp/maniskill-g611-pytest-full",
+        "pipefail": true
+      },
+      "focused": {
+        "scope": [
+          "tests/test_generation_ppo_ee.py"
+        ],
+        "passed": 17,
+        "failed": 0,
+        "seconds": 0.09,
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pytest-focused.log",
+        "log_sha256": "ea1ce9a68348a0a0d3ffe88c0e035ba24ac8666e7b9a7cb809029e57c0b240fa"
+      },
+      "native_results": "Separate root-agent native validation; no native candidate launched by this test/cleanup task.",
+      "cleanup": {
+        "status": "completed",
+        "root": "/tmp/maniskill-g611-pytest-full",
+        "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pytest-full-cleanup.json.gz",
+        "entries": 86645,
+        "logical_regular_bytes": 83749872,
+        "initial_unique_inode_allocated_bytes": 420835328,
+        "fifo_test_fixtures": 5,
+        "protected": "All B611 logs/evidence/native outputs and all runtime/model/asset/cache directories are outside this root.",
+        "root_exists": false,
+        "compressed_manifest_sha256": "aa062ed143e274b2d50961d9e6376688c17b90ef3eab7c83f533876e43884c67",
+        "uncompressed_manifest_sha256": "0b56c83fa683930957f58ab5fafaae290bcbf2699bd5c8bc638d2aaca2d0da31",
+        "compressed_manifest_bytes": 1467056,
+        "temporary_link": {
+          "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+          "target": "/home/byd/Projects/sim-platform/.venv",
+          "created_by_this_run": true,
+          "dev": 66307,
+          "inode": 39849859,
+          "mtime_ns": 1793367213723235979,
+          "process_references": [],
+          "removed": true,
+          "target_environment_preserved": true
+        },
+        "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+      }
+    }
+  },
+  "frontend": "No frontend sourcechanges; existing verifiedG6.1 build supports multipleofficialpolicyrecipes.",
+  "retention": "Keep completecanonical20episodes andofficialmodels/metadata/source/installationcaches; cleanup endedfixtures and redundantworker/publicationcopies only.",
+  "cleanup_records": [
+    "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pos-cleanup.json",
+    "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pose-cleanup.json",
+    "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pytest-focused-cleanup.json",
+    "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pytest-full-cleanup.json.gz"
+  ],
+  "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/final-integration-record.json",
+  "next": "G6.1.2: three official PushCube-v1/Panda/state policy publications; fixedmetadata/weights/preflight before frozen candidates.",
+  "cleanup_status": "Complete: fullpytesttemporaryroot/link removed;80 redundantworker/publicationfiles removed,23,971,478logicalbytes;canonical20episodes unchanged."
+}

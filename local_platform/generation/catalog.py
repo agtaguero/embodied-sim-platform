@@ -210,6 +210,8 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
     definitions = {
         "maniskill": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib"), None),
         "maniskill_replay": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib", "h5py"), None),
+        "maniskill_ppo_ee": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py",
+            "pytorch-kinematics", "lxml", "pytorch-seed", "arm-pytorch-utilities", "pyyaml", "matplotlib", "absl-py"), None),
         "robotwin": ("robotwin", ("numpy", "sapien", "torch", "mplib", "nvidia-curobo"), "robotwin"),
         "mujoco": ("generation-mujoco", ("numpy", "mujoco"), None),
         "isaacsim": ("generation-isaacsim", ("numpy", "isaacsim", "mujoco"), None),
@@ -323,6 +325,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 execution["ppo_native_assets"] = asset_identity(runtime_root(), execution["maniskill_package_asset_root"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 PPO 模型或资产不可用：" + str(exc)
+        if recipe["provider"] == "maniskill_official_ppo_ee":
+            try:
+                from .native_ppo_ee.assets import asset_identity
+                execution["ppo_ee_native_assets"] = asset_identity(
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "官方 EE PPO 模型或 IK 资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_ycb_geometry":
             try:
                 from .native_ycb.assets import asset_identity
@@ -422,6 +431,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
          "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo", "release": "1.0.0",
          "robot_id": "panda", "control_mode": "pd_joint_delta_pos", "sampling_preset": "native_initial_state",
          "description": "固定官方 PPO 权重与原网络；GPU 单环境 state 策略推理、真实 RGB 和每步归一化关节命令。"}, "maniskill_replay")
+    from .native_ppo_ee.assets import MODES as PPO_EE_MODES
+    for mode, binding in PPO_EE_MODES.items():
+        add({"id": binding["recipe_id"], "name": f"PickCube-v1 · 官方 PPO · {mode}",
+             "benchmark_id": "maniskill", "task_id": "PickCube-v1", "backend_id": "sapien",
+             "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo_ee", "release": "1.0.0",
+             "robot_id": "panda", "control_mode": mode, "sampling_preset": "native_initial_state",
+             "description": "固定官方末端控制 PPO；GPU state 策略与原生 IK，原始 actor 命令及真实终止轨迹。"}, "maniskill_ppo_ee")
     add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
          "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",
          "method": "SCRIPT_PLANNER", "provider": "maniskill_ycb_geometry", "release": "1.0.0",

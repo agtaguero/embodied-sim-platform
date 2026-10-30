@@ -6024,6 +6024,42 @@
       "status": "passed",
       "target_reached": true,
       "worker_code_sha256": "7f63c17e16aa699a8710ae2ba99fd58b8f21a149938bb82fe2794c0134393513"
+    },
+    "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 225,
+      "dataset_sha256": "85e601aafca16f530d2e8a419ea04f9145aa41ee7e5d972afe0284269e935a36",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-55bb1eb3e6f54c58a408",
+      "identity_sha256": "677180703e7d9c076ad7280c15d9ad4d03becebf480e0f01a96f557a078fc799",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "8d6f7b6f71bb3fddf24fd58e16a1da5a54515e8d89a95bb85af9f253db44eb42",
+      "quantity_shortfall": null,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pos/report.json",
+      "raw_report_sha256": "afc231129de713a429efdc0b18a371fb1cd06a5acc492a50d89b6d88e4fb8270",
+      "report": "docs/validation/validation-maniskill-g611-ppo.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "811691e8f7f62d80908a030727d85980af81be67e5f69eff3d8b15bb7eef5557"
+    },
+    "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pose.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 131,
+      "dataset_sha256": "46ba92f5265dc8b27bd8f4ff5adadcadd298d9bc7d967eac58a6d89c87555f0d",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-a04a3561ca3e4c60bea3",
+      "identity_sha256": "b45f8e67cfd7381c95a5ba49933833f1abf58083fc6a2c8604cada38de0dd43c",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "ad21a6a513e4b284e9b6b696cc4cc722e29e7fb409d3cbf472872e3dc7f37501",
+      "quantity_shortfall": null,
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g611-ppo-pickcube-ee-20261030/pose/report.json",
+      "raw_report_sha256": "52e9ec63a096d45a66dd1a55caa8e0fc04db1f4be9a9b92297b84d270bdff3c9",
+      "report": "docs/validation/validation-maniskill-g611-ppo.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "811691e8f7f62d80908a030727d85980af81be67e5f69eff3d8b15bb7eef5557"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
