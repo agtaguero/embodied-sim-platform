@@ -6450,6 +6450,22 @@
       "worker_code_sha256": "c3486f05e65bde6dd1600099bf350349664116e35aa7c259706f5ae37529b95b",
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/joint/report.json",
       "raw_report_sha256": "c63761a23849403a7332a320a6dc567cc5c31f445d218122f3c8fd2186fec614"
+    },
+    "maniskill.PokeCube-v1.panda.source_replay.pd_joint_delta_pos.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 173,
+      "dataset_sha256": "5dc62d1f3afd961704689d0582335d0d26dfe4750bdcf150a1e4ac287f310e8b",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-2ec3e7c37ff04b8689fb",
+      "identity_sha256": "af204bf3f9111646b16e4b697d0cb370f13d0933a86a4da404157e4c03ab9e9e",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "28b443f1ce4e8d1314d69976185562b94153bef16cee530ffabd23d035425150",
+      "quantity_shortfall": null,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/joint/report.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "cea7a0e15e1c9cdff3646cb1d44eb59b20db735af9d1ca47ba0bb2a942c871be"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

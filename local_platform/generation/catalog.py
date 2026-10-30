@@ -285,6 +285,8 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
             try:
                 source_reader = {"libero_suite_source_replay": suite_source_identity,
                                  "libero_registry_source_replay": registry_source_identity}.get(recipe["provider"], replay_source_identity)
+                if recipe["provider"] == "maniskill_source_replay_pokecube_joint":
+                    from .source_replay_pokecube_joint.source import source_identity as source_reader
                 if recipe["provider"] == "robocasa_source_replay":
                     from .robocasa_sources import source_identity as source_reader
                 if recipe["provider"] == "robocasa_registry_source_replay":
@@ -301,7 +303,11 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     from .robocasa_software_renderer import identity as software_identity
                     execution["robocasa_source_identity"] = robocasa_identity(runtime_root())
                     execution["software_renderer"] = software_identity()
-                if recipe["benchmark_id"] == "maniskill":
+                if recipe["provider"] == "maniskill_source_replay_pokecube_joint":
+                    from .source_replay_pokecube_joint.assets import asset_identity
+                    execution["pokecube_joint_replay_assets"] = asset_identity(
+                        runtime_root(), execution["maniskill_package_asset_root"])
+                elif recipe["benchmark_id"] == "maniskill":
                     from .source_replay import physx_library_identity
                     from .source_replay_maniskill_layouts import robot_asset_identity
                     execution["physx_gpu_library"] = physx_library_identity(runtime_root())
@@ -665,13 +671,19 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
     sources += [(source, "robocasa_source_replay") for source in robocasa_source_definitions()]
     sources += [(source, "robocasa_registry_source_replay") for source in registry_source_definitions()]
     sources += [(source, "libero_registry_source_replay") for source in libero_registry_source_definitions()]
+    from .source_replay_pokecube_joint.source import definitions as pokecube_joint_sources
+    sources += [(source, "maniskill_source_replay_pokecube_joint") for source in pokecube_joint_sources()]
     for source, provider in sources:
         benchmark = source["benchmark_id"]
         recipe_id = f"{benchmark}.{source['task_id'].replace('/', '.')}.source_replay.v1"
+        recipe_name = f"{source['task_id']} · 官方示范重放"
+        if provider == "maniskill_source_replay_pokecube_joint":
+            recipe_id = source["recipe_id"]
+            recipe_name += " · " + source["control_mode"]
         if provider == "robocasa_registry_source_replay":
             recipe_id = f"robocasa.{source['task_id']}.source_replay.registry.v1"
         add({"id": recipe_id,
-             "name": f"{source['task_id']} · 官方示范重放", "benchmark_id": benchmark,
+             "name": recipe_name, "benchmark_id": benchmark,
              "task_id": source["task_id"], "backend_id": "sapien" if benchmark == "maniskill" else "mujoco",
              "method": "SOURCE_REPLAY", "provider": provider, "release": "1.0.0",
              "robot_id": source["robot_id"], "control_mode": source["control_mode"],

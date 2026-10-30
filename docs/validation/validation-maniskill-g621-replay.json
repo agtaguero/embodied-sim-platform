@@ -1,0 +1,293 @@
+{
+  "schema_version": "maniskill-g621-replay-validation.v1",
+  "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+  "base_commit": "dbc01e1886fd063313a4ef9142b682f15c94aae5",
+  "plan": "maniskill-g621-replay-plan.json",
+  "plan_sha256": "8609f16d6e025c77cd11547544e7d07ad47aa6585f370d7b3ed522c097a13690",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "PokeCube-v1",
+    "robot": "panda",
+    "method": "SOURCE_REPLAY",
+    "control_mode": "pd_joint_delta_pos",
+    "recipe_id": "maniskill.PokeCube-v1.panda.source_replay.pd_joint_delta_pos.v1",
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "camera_names": [
+      "base_camera"
+    ],
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "collection_commit": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e"
+  },
+  "native_result": {
+    "status": "passed",
+    "native_batches": 1,
+    "attempts": 10,
+    "accepted": 10,
+    "commands": 173,
+    "results": [
+      {
+        "recipe_id": "maniskill.PokeCube-v1.panda.source_replay.pd_joint_delta_pos.v1",
+        "status": "passed",
+        "identity_sha256": "af204bf3f9111646b16e4b697d0cb370f13d0933a86a4da404157e4c03ab9e9e",
+        "generation_id": "gen-2ec3e7c37ff04b8689fb",
+        "dataset_id": "dataset-gen-2ec3e7c37ff04b8689fb",
+        "dataset_sha256": "5dc62d1f3afd961704689d0582335d0d26dfe4750bdcf150a1e4ac287f310e8b",
+        "attempted_candidates": 10,
+        "accepted_episodes": 10,
+        "commands": 173,
+        "training_reader_transitions": 173,
+        "rgb_observation_samples": 183,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T21:32:03.074956+00:00",
+        "finished_at": "2026-10-30T21:32:19.697116+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/joint/report.json",
+        "raw_report_sha256": "2fa0f4aa677861d1ff87251356b09c3024507a01754753e91150534b5c79dc49"
+      }
+    ],
+    "rejection_reasons": {},
+    "extra_candidates": 0,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true,
+    "method": "SOURCE_REPLAY",
+    "new_synthesis_episodes": 0
+  },
+  "held_bindings": [],
+  "official_boundary": "Replay only, no new synthesized episodes, policy rollout, training, controller conversion, action clipping or normalization in the adapter. Native Panda controller applies its own official clipping. Reset source episode seed and restore all five native state leaves once as [1,D], then submit original float32 source actions until first native success or native50-step/source exhaustion.",
+  "success": "Unmodified native cube-goal XY distance <0.05 and agent.is_static(0.2); no grasp/alignment criterion substituted.",
+  "data_contract": {
+    "accepted_episodes": 10,
+    "commands": 173,
+    "training_reader_transitions": 173,
+    "rgb_observation_samples": 183,
+    "raw_action_dimension": 8,
+    "full_state_leaves": 5,
+    "t_plus_one": "passed",
+    "max_initial_restore_error": 1.1920928955078125e-07,
+    "independent_source_action_byte_comparison": false,
+    "action_fidelity_evidence": "Frozen straight-through implementation and behavioral tests, fixed source SHA, selected episode/provenance/T metadata alignment. Normal pipeline complete training readback passed; no additional independent source/output array byte comparison."
+  },
+  "lineage": "Archive/task/episode-key remains the conservative leakage family across control modes; exact H5/source ID is separately pinned. Equal family does not claim identical physical trajectories.",
+  "version_limits": "Current ManiSkill3.0.1 single-environment compatibility; historical1024-environment collection labels are not present native success, physics equivalence, or historical performance metrics.",
+  "preservation": {
+    "old_gate_entries": 238,
+    "old_provider_identities": 75,
+    "old_maniskill_replay_bindings": 6,
+    "old_official_planner_policy_bindings": 40,
+    "after_replay_bindings": 7,
+    "after_replay_task_coverage": "6 / 6"
+  },
+  "tests": {
+    "focused": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 21,
+      "skipped": 0,
+      "failed": 0,
+      "warnings": 0,
+      "seconds": 0.15,
+      "summary": "21 passed in 0.15s",
+      "counts_from_log": {
+        "passed": 21
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/pytest-focused.log",
+      "log_sha256": "adea1f3613edb71f4da679d20b2c5581c9602201aa6675b3768673f718464958",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/focused-report.json",
+      "context_sha256": "0bea786dc8323dde8518e3f43083f6294287936f9e9490b6ad28bd09bb7bd1f0",
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/focused-report.json",
+      "execution_report_sha256": "0bea786dc8323dde8518e3f43083f6294287936f9e9490b6ad28bd09bb7bd1f0",
+      "basetemp": "/tmp/maniskill-g621-pytest-focused",
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "scope": [
+        "tests/test_generation_source_replay_pokecube_joint.py"
+      ],
+      "cleanup": {
+        "status": "completed",
+        "root": "/tmp/maniskill-g621-pytest-focused",
+        "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/pytest-focused-cleanup.json.gz",
+        "entries": 40,
+        "logical_regular_bytes": 142568,
+        "initial_unique_inode_allocated_bytes": 294912,
+        "fifo_test_fixtures": 0,
+        "protected": "All G621 evidence, native outputs, runtime/model/asset/cache directories are outside this root.",
+        "root_exists": false,
+        "compressed_manifest_sha256": "250886588206c6ef61ff5fa46dd8cca5afa179f1dbf1ee370adcdad798c57b8a",
+        "uncompressed_manifest_sha256": "073d74b48146f2e05541b9e6e760c1e378ed801cb557d2e831bb1745ed617b85",
+        "compressed_manifest_bytes": 1978,
+        "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+      }
+    },
+    "full_regression": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4407,
+      "skipped": 14,
+      "failed": 0,
+      "warnings": 2,
+      "seconds": 202.64,
+      "summary": "4407 passed, 14 skipped, 2 warnings in 202.64s (0:03:22)",
+      "counts_from_log": {
+        "passed": 4407,
+        "skipped": 14,
+        "warnings": 2
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/pytest-verified.log",
+      "log_sha256": "03f761772de2e8d21c4e1b5023745a27f28652b12fec1efd038e7e39417d6941",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/pytest-verified-context.json",
+      "context_sha256": "8e55d71c12d4c2936d57ad2c8491fc29a1b4312a48776b24ca5b46771313adc0",
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/pytest-verified-context.json",
+      "execution_report_sha256": "8e55d71c12d4c2936d57ad2c8491fc29a1b4312a48776b24ca5b46771313adc0",
+      "basetemp": "/tmp/maniskill-g621-pytest-verified",
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "scope": "Complete platform suite after the reviewed two-line catalog-test fixture repair; frozen G6.2.1 implementation and execution plan unchanged.",
+      "exit_status_capture": "Actual pytest subprocess returncode and independently observed terminal process completion.",
+      "frozen_plan_sha256": "8609f16d6e025c77cd11547544e7d07ad47aa6585f370d7b3ed522c097a13690",
+      "implementation_source_sha256": {
+        "config/generation/maniskill-pokecube-joint-source.json": "e8940cd3127194702ae029026e6087bab629a6420a961abf315a4d45261ddf23",
+        "local_platform/generation/catalog.py": "983f72502329f81e249f1a2f0a6d6c61665c8337a8edf3a940dc2619a5151c15",
+        "local_platform/generation/providers/maniskill_source_replay_pokecube_joint.json": "71b1d292adab6a496d5ffe514d29fb4b644b838bcbe59a75c8599ec9e97dcda5",
+        "local_platform/generation/source_replay_pokecube_joint/__init__.py": "352a1f8dce6267de11875fb2575b3744b011ce19af8d047136e39ea25c6e684c",
+        "local_platform/generation/source_replay_pokecube_joint/assets.py": "da58afad6339250e859396bd1c2621fed619904b805bf70f5f053f6913d17b8f",
+        "local_platform/generation/source_replay_pokecube_joint/runtime.py": "d85de29d39add54d803d9d5a014b6a9cf3ca6934281386eb90da7b57d5620f7d",
+        "local_platform/generation/source_replay_pokecube_joint/source.py": "977554519c760ccb9f80d38edf1fe6b7ec806b5cd2e512e5370fba7c3d628ad1",
+        "tests/test_generation_source_replay_pokecube_joint.py": "275c5a438ba32ba05fa70584ea3be4ef9ec8ac1e6535b410678308c27272fa8f"
+      },
+      "base_commit": "dbc01e1886fd063313a4ef9142b682f15c94aae5",
+      "runner": {
+        "path": "/tmp/maniskill-g621-run-verified-pytest.py",
+        "sha256": "5696e70e74acb1ea28f2b500476b6df0f1c608873eba6ee2441e3baf449ee5ef",
+        "template": "G6111 corrected full runner",
+        "template_sha256": "c04aeac9469b3b9775075f05aa91217b1b7e1ba903c6b4d0494a6425d35808e7"
+      },
+      "existing_skip_explanation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/test-skip-review.json",
+        "sha256": "e3a53ecf021d7fffe7ab8beca94114bc7d4150786735dbddccc1d3b9394cbb12",
+        "skipped": 14,
+        "scope": "Actual verified-run -rs reasons exactly match the inherited baseline; no new PokeCube source replay skips."
+      },
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "SIM_PLATFORM_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_DATA": "/tmp/maniskill-g621-pytest-control-data"
+      },
+      "warning_notes": [
+        "/home/byd/Projects/sim-platform/.venv/lib/python3.10/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead."
+      ]
+    },
+    "test_fixture_fix": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/test-fix-review.json",
+      "sha256": "0cd1cf85d0b9d75343ae1ac23557512155bd1623dda10fa6a751765955e8782d"
+    },
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/test-report.json",
+      "sha256": "b1dd3ae5039c22bc6cecd6d1baa4bacc325bb11d0960a5b52389e29edeb38349"
+    },
+    "initial_full_failure": "Existing catalog freshness test omitted the new independent provider mock; first run4406passed/1failed/14skipped retained. Test-only repair; frozen production implementation and native identity unchanged."
+  },
+  "frontend": {
+    "changed": false,
+    "build": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/frontend-build.json",
+      "sha256": "f189a1134bed909eb1fc8cac6fa0f081032423c7fb063a49745a90cf5fed30f1"
+    },
+    "integration": "pending"
+  },
+  "references": {
+    "input-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/input-preflight.json",
+      "sha256": "43cc282fcc897bc201dd69dd39a4286373826e8d07010fdfd690d4b7c1965321"
+    },
+    "source-boundary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/source-boundary.json",
+      "sha256": "6c3b72ca6ae5c66252846508bb5bac5997a1ac9bae56ca9226a13992dd983f98"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/source-review.json",
+      "sha256": "057f97b2b956378e171f27cb8cd299e783bf5efa8e41a45bd33579d61c0cab1c"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/review.json",
+      "sha256": "4345048044078d25293a13b94dd985c9f5387bc9b3a0b9cdbc78a3c112a5e635"
+    },
+    "source-preparation.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/source-preparation.json",
+      "sha256": "97ca1dd688e7c176c2bd47adeccdac294c7bcbab9067f0a5859def050fb9da48"
+    },
+    "frozen-execution.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/frozen-execution.json",
+      "sha256": "f098bdc9a7dc1b4c9aa493d3d466d21cce9c727ffb4de4918d936f7da37f3e64"
+    },
+    "native-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/native-summary.json",
+      "sha256": "52401f732b29e6a045a81e530db78a89b69c18809c630c18787b90c675de26a2"
+    },
+    "data-contract-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/data-contract-review.json",
+      "sha256": "ca8af42bdbfe04132b0b0172ea29b9001f443f5b3d2391293f8fd9eb82e236ac"
+    },
+    "native-cleanup-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/native-cleanup-summary.json",
+      "sha256": "b80b56029d6b238761b0a3dd2fb3c01361f5e9c557d652271d64328eeaf64656"
+    },
+    "source-input-retention-check.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/source-input-retention-check.json",
+      "sha256": "aaaac32ce6066a79763ab9da4f681d8c5b53baa15ae2e39d85403bd51778844a"
+    },
+    "prior-api-observation.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/prior-api-observation.json",
+      "sha256": "30ac564d39089bbaab364b8e345976eb52d96c13b84ac97f90d387cb6300520a"
+    }
+  },
+  "cleanup": {
+    "native": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/native-cleanup-summary.json",
+      "sha256": "b80b56029d6b238761b0a3dd2fb3c01361f5e9c557d652271d64328eeaf64656"
+    },
+    "fixtures": {
+      "status": "completed",
+      "roots": [
+        "/tmp/maniskill-g621-pytest-focused",
+        "/tmp/maniskill-g621-pytest-full",
+        "/tmp/maniskill-g621-pytest-catalog-recheck",
+        "/tmp/maniskill-g621-pytest-verified",
+        "/tmp/maniskill-g621-pytest-control-data"
+      ],
+      "reports": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/focused-cleanup.json",
+          "sha256": "85a2e354127d3ebba13cd032ca3a09f76bc2d2fbb2835fcfe7a288bb32a208fe"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/initial-full-cleanup.json",
+          "sha256": "2b13982070925e2098d54578ea6d533086ce792a5161734f86eb356dbd4e9bd7"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/catalog-recheck-cleanup.json",
+          "sha256": "0e55404c9748a57f5428b93086bab4361361d8e64971f0de2ca419b6012b2f94"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/verified-cleanup.json",
+          "sha256": "e6b0b2a6af6bc356babc70abcb77e23ad16a657e1b62b4882d96e3453b296584"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g621-replay-pokecube-joint-20261031/control-data-cleanup.json",
+          "sha256": "1ddc33b4836ed1a41cf0f674c7924203b59314c11828de3fe045d083ceb2dbe1"
+        }
+      ],
+      "entries": 174228,
+      "logical_regular_bytes": 168061936,
+      "initial_unique_inode_allocated_bytes": 846004224,
+      "retained": "All original test logs and contexts, failure evidence, compact reports and compressed per-file manifests; official source, native outputs, runtime, model, download and install data unchanged.",
+      "temporary_link_removed": true,
+      "isolated_control_data_removed": true
+    }
+  },
+  "next": "G6.2.2: preflight the exact official PokeCube-v1/panda/pd_ee_delta_pose SOURCE_REPLAY source, then separately freeze and validate. Do not count G6.2 entire16-task/36-pair publication inventory as complete."
+}
