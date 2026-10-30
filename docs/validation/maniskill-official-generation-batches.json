@@ -406,9 +406,10 @@
         "G6.2.2",
         "G6.2.3",
         "G6.2.4",
-        "G6.2.5"
+        "G6.2.5",
+        "G6.2.6"
       ],
-      "next_subgoal": "G6.2.6 API/UI and Git closure",
+      "next_subgoal": "G6.2.7 exact official PullCube Panda EE-position replay source preflight",
       "publication_scope": "16 official task directories/36 H5-JSON pairs inspected; publication inventory is not an admission or all ManiSkill tasks count."
     },
     {
@@ -478,7 +479,7 @@
     },
     {
       "id": "G6.2.6",
-      "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+      "status": "DONE",
       "scope": "Official PullCube-v1/panda/pd_ee_delta_pose exact SOURCE_REPLAY, isolated provider/source; replay is not new synthesis.",
       "result_report": "validation-maniskill-g626-replay.json",
       "accepted_bindings": [
@@ -496,5 +497,5 @@
     }
   ],
   "cleanup": "Retain valid successfulcanonicaldata and installation/weight/downloadcaches; remove completed redundant worker copies after verified publication/hash checks.",
-  "current_goal_native_budget_note": "G6.2.5 bounded native batch is closed. G6.2.6 begins with source-only preflight; no new native batch until its own review and freeze."
+  "current_goal_native_budget_note": "G6.2.6 bounded native batch is closed. G6.2.7 begins with source-only preflight; no new native batch until its own review and freeze."
 }
