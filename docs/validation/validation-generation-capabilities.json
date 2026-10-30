@@ -3280,6 +3280,26 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/admission-report-v2.json",
       "report_sha256": "30c16a4706880888f600d100dd67a1421942def868bf3d41caa05ab800f496b6",
       "scope": "TurnSinkSpout/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+    },
+    "robocasa.TurnOnToaster.mimicgen.v1": {
+      "status": "passed",
+      "accepted_episodes": 10,
+      "commands": 968,
+      "dataset_sha256": "7f226c86b6d21aa191d3b48e4ff71b291397f5841540cd57953f8bc2ae03d701",
+      "generation_id": "gen-60ecd804c90842d2a94b",
+      "identity_sha256": "57475e40cc1b948e220768bcc6175477087d081b1002f5d81c96360730624b6a",
+      "plan_sha256": "15a6763d325dbff2076716874adf2381571fb1fecaea30353fffc78e4257ff32",
+      "worker_code_sha256": "4d748bb511e57f2bbd7766419cd35eeed03fac4c9691b024b1ad5db3eb3bdfe4",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": true,
+      "quantity_shortfall": null,
+      "provider_code_sha256": "79f155cba9770da006df96374bd6d55b8231cb1ae55680a559fcc55207dadd54",
+      "cumulative_attempted_candidates": 33,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/admission-report-v2.json",
+      "report_sha256": "f2bdf30c2882384e5b08627a2119cfe725c40a18511e563e49b833c9a99becee",
+      "scope": "TurnOnToaster/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

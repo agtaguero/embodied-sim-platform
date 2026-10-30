@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.21",
   "created_at": "2026-10-30T01:18:08.829326+00:00",
-  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_RUNNING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "activated": true,
   "goal_tool_created": true,
   "scope": [
@@ -151,12 +151,8 @@
         "success": "Original task chooses first obj-slot contact pair in ascending iteration with fallback0, then returns toaster.get_state(self,slot_pair=toast_slot)[\"turned_on\"]. Do not replace cached flag with instantaneous lever qpos threshold, require an extra contact condition, force slot0, or add knob/cancel/bread-doneness criteria.",
         "actual_fixture_refs": {},
         "actual_object_cfgs": "One original MJCF-backed sandwich_bread object per all108; original placement/reset_region retained",
-        "actual_task_refs": {
-          "present": false
-        },
-        "actual_refs": {
-          "present": false
-        },
+        "actual_task_refs": null,
+        "actual_refs": null,
         "actual_slot_pairs": [
           0,
           1
@@ -166,6 +162,246 @@
           "path": "/home/byd/Projects/robocasa/robocasa/models/assets/fixtures/toasters/Toaster059/model.xml",
           "sha256": "2b82322008c38280d62e7b9346929732f84f197fcbef1ff59b7f5f9492ef0e55",
           "model_name": "model"
+        },
+        "observation_scope": "One original fresh reset; not a distribution of the full source pool.",
+        "actual_objects": [
+          "obj"
+        ],
+        "actual_initial_target_state": {
+          "selected_slot_pair": 0,
+          "selected_side": "sideL_",
+          "selection_used_fallback_zero": false,
+          "slot_contact_by_pair": {
+            "0": true,
+            "1": false
+          },
+          "selected_cached_turned_on": false
+        },
+        "actual_cached_toaster_state": {
+          "state": {
+            "0": {
+              "button": 0.0,
+              "knob": 0.0,
+              "lever": 0.0
+            },
+            "1": {
+              "button": 0.0,
+              "knob": 0.0,
+              "lever": 0.0
+            }
+          },
+          "turned_on": {
+            "0": false,
+            "1": false
+          },
+          "num_steps_on": {
+            "0": 0,
+            "1": 0
+          },
+          "cooldown": {
+            "0": 0,
+            "1": 0
+          },
+          "official_get_state": {
+            "0": {
+              "button": 0.0,
+              "knob": 0.0,
+              "lever": 0.0,
+              "turned_on": false
+            },
+            "1": {
+              "button": 0.0,
+              "knob": 0.0,
+              "lever": 0.0,
+              "turned_on": false
+            }
+          }
+        },
+        "actual_observer_state_audit": {
+          "status": "passed",
+          "before_sha256": "eaf7efbeb26b67f4a6c2533695cb29ff50e0e898b5bebf6b6beb7e59c50eb2a4",
+          "after_sha256": "eaf7efbeb26b67f4a6c2533695cb29ff50e0e898b5bebf6b6beb7e59c50eb2a4",
+          "fields_checked": [
+            "cached_cooldown",
+            "cached_num_steps_on",
+            "cached_state",
+            "cached_turned_on",
+            "ctrl",
+            "environment_rng",
+            "fixture_rng",
+            "numpy_global_rng",
+            "python_global_rng",
+            "qpos",
+            "qvel",
+            "sim_state",
+            "site_rgba",
+            "site_size",
+            "site_xmat",
+            "site_xpos",
+            "time"
+          ],
+          "scope": "Exact canonical JSON equality of full sim state, qpos/qvel/time/ctrl/sites, environment/fixture/global RNG, and four original toaster caches; no setter or state refresh"
+        },
+        "actual_fresh_reset": {
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/resolved-gripper.json",
+            "sha256": "74a24ac168b8e8f4cdef1cc607cd04ab8bcdd1a87075a90fa225d51a6763d4f7"
+          },
+          "fixture_name": "toaster_main_group_1",
+          "joints": {
+            "button_0": {
+              "name": "toaster_main_group_1_sideL_button_cancel_joint",
+              "present_in_model": true,
+              "id": 37,
+              "raw_qpos": -0.007518083609177992,
+              "model_range": [
+                0.0,
+                0.00093404401443504
+              ],
+              "fixture_range": [
+                0.0,
+                0.00093404401443504
+              ],
+              "official_normalized_joint_value": -8.048960748092082,
+              "clipped_normalized_joint_value": 0.0
+            },
+            "button_1": {
+              "name": "toaster_main_group_1_sideR_button_cancel_joint",
+              "present_in_model": true,
+              "id": 40,
+              "raw_qpos": -0.007518083609177992,
+              "model_range": [
+                0.0,
+                0.00093404401443504
+              ],
+              "fixture_range": [
+                0.0,
+                0.00093404401443504
+              ],
+              "official_normalized_joint_value": -8.048960748092082,
+              "clipped_normalized_joint_value": 0.0
+            },
+            "knob_0": {
+              "name": "toaster_main_group_1_sideL_knob_doneness_joint",
+              "present_in_model": true,
+              "id": 38,
+              "raw_qpos": 0.0,
+              "model_range": [
+                0.0,
+                0.046702200721752005
+              ],
+              "fixture_range": [
+                0.0,
+                0.046702200721752005
+              ],
+              "official_normalized_joint_value": 0.0,
+              "clipped_normalized_joint_value": 0.0
+            },
+            "knob_1": {
+              "name": "toaster_main_group_1_sideR_knob_doneness_joint",
+              "present_in_model": true,
+              "id": 41,
+              "raw_qpos": 0.0,
+              "model_range": [
+                0.0,
+                0.046702200721752005
+              ],
+              "fixture_range": [
+                0.0,
+                0.046702200721752005
+              ],
+              "official_normalized_joint_value": 0.0,
+              "clipped_normalized_joint_value": 0.0
+            },
+            "lever_0": {
+              "name": "toaster_main_group_1_sideL_lever_joint",
+              "present_in_model": true,
+              "id": 39,
+              "raw_qpos": -0.00036271344947471273,
+              "model_range": [
+                0.0,
+                0.070053301082628
+              ],
+              "fixture_range": [
+                0.0,
+                0.070053301082628
+              ],
+              "official_normalized_joint_value": -0.005177678194592023,
+              "clipped_normalized_joint_value": 0.0
+            },
+            "lever_1": {
+              "name": "toaster_main_group_1_sideR_lever_joint",
+              "present_in_model": true,
+              "id": 42,
+              "raw_qpos": -0.0004253021078432197,
+              "model_range": [
+                0.0,
+                0.070053301082628
+              ],
+              "fixture_range": [
+                0.0,
+                0.070053301082628
+              ],
+              "official_normalized_joint_value": -0.006071121578433186,
+              "clipped_normalized_joint_value": 0.0
+            }
+          },
+          "contact_scope": "selected_single_lever_handle_geom",
+          "contact_geoms": [
+            "toaster_main_group_1_sideL_lever_handle"
+          ],
+          "official_success_after_reset": false,
+          "fixture_model": {
+            "path": "/home/byd/Projects/robocasa/robocasa/models/assets/fixtures/toasters/Toaster059/model.xml",
+            "sha256": "2b82322008c38280d62e7b9346929732f84f197fcbef1ff59b7f5f9492ef0e55",
+            "model_name": "model"
+          },
+          "slot_pairs": [
+            0,
+            1
+          ],
+          "selected_lever_joint": "toaster_main_group_1_sideL_lever_joint",
+          "task_state": {
+            "selected_slot_pair": 0,
+            "selected_side": "sideL_",
+            "selection_used_fallback_zero": false,
+            "slot_contact_by_pair": {
+              "0": true,
+              "1": false
+            },
+            "selected_cached_turned_on": false
+          },
+          "observer_state_audit": {
+            "status": "passed",
+            "before_sha256": "eaf7efbeb26b67f4a6c2533695cb29ff50e0e898b5bebf6b6beb7e59c50eb2a4",
+            "after_sha256": "eaf7efbeb26b67f4a6c2533695cb29ff50e0e898b5bebf6b6beb7e59c50eb2a4",
+            "fields_checked": [
+              "cached_cooldown",
+              "cached_num_steps_on",
+              "cached_state",
+              "cached_turned_on",
+              "ctrl",
+              "environment_rng",
+              "fixture_rng",
+              "numpy_global_rng",
+              "python_global_rng",
+              "qpos",
+              "qvel",
+              "sim_state",
+              "site_rgba",
+              "site_size",
+              "site_xmat",
+              "site_xpos",
+              "time"
+            ],
+            "scope": "Exact canonical JSON equality of full sim state, qpos/qvel/time/ctrl/sites, environment/fixture/global RNG, and four original toaster caches; no setter or state refresh"
+          }
+        },
+        "actual_optional_field_presence": {
+          "fixture_refs": true,
+          "task_refs": false,
+          "refs": false,
+          "object_cfgs": true
         }
       },
       "fixture_lifecycle": {
@@ -184,7 +420,7 @@
         "future_native_required": "After actual source audit, observe native toaster model, slot pair/lever geom selection, live normalized joint values, cached latch/counters/cooldown and original success on the one allowed fresh reset without extra controls, forward, reset_to, update_state, or setter probes."
       },
       "source_metadata": {
-        "status": "complete_input_and_fresh_reset_audited",
+        "status": "actual_input_preparation_and_native_lineage_audit_completed",
         "unknown_fields_not_inferred_from_code": true,
         "source_episode_count": 108,
         "source_samples": 10042,
@@ -292,6 +528,18 @@
         "observation": {
           "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/source-metadata-contract-observation.json",
           "sha256": "388e1db8b11ba576f63e84b3997f09bcc3ee0913db40282f65c4cb237e3a632c"
+        },
+        "detailed_source_metadata": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/input-readiness-summary.json",
+          "sha256": "47687b0a5890732f669dd2b164c29d2a2d0adc505eec0006410dbcfb2bcbbef2"
+        },
+        "native_stage_audit": {
+          "status": "audited",
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/admission-report-v2.json",
+            "sha256": "f2bdf30c2882384e5b08627a2119cfe725c40a18511e563e49b833c9a99becee"
+          },
+          "scope": "Both original toaster stages, their same selected source index/key, and per-action stage labels checked for every retained accepted episode; original offsets [0,5]/[0,0], no source regrouping or extra native sampling."
         }
       },
       "source_prepare": {
@@ -334,8 +582,8 @@
         "diagnostic_resets": 1,
         "cumulative_seconds": 84.11583345010877
       },
-      "native_status": "not_started",
-      "admission_status": "not_evaluated",
+      "native_status": "terminal",
+      "admission_status": "passed",
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/TurnOnToaster/20250820",
         "published_mg_path": "v1.0/pretrain/atomic/TurnOnToaster/20250820/mg/demo/2025-08-21-12-08-30",
@@ -350,7 +598,26 @@
         "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-toaster-power-20261030/TurnOnToaster-20250820-lerobot.tar"
       },
       "input_ready": true,
-      "currently_registered": true
+      "currently_registered": true,
+      "input_gaps": [],
+      "native_outcome": {
+        "formal_status": "passed",
+        "job_status": "succeeded",
+        "manifest_status": "READY",
+        "attempted_candidates": 33,
+        "accepted_episodes": 10,
+        "target_episodes": 10,
+        "target_reached": true,
+        "stop_reason": "target_reached",
+        "formal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-report.json",
+          "sha256": "cd6ccc934ed99d14e97bdfb98d839e7db773f05318a187ee5e07301942802c95"
+        },
+        "admission": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/admission-report-v2.json",
+          "sha256": "f2bdf30c2882384e5b08627a2119cfe725c40a18511e563e49b833c9a99becee"
+        }
+      }
     }
   ],
   "shared_binding": {
@@ -430,7 +697,24 @@
     "runtime_candidate": "Existing fixed two-stage generic task runtime is a candidate only; exact official dynamic lever pose getter and stateful fixture lifecycle require actual prepare/fresh-reset/formal evidence.",
     "source_converter": "Exact TurnOnToaster/20250820 isolated converter implemented and full108 arrays/XML/assets plus unchanged first10 byte readback passed; old converter and execution closures unchanged.",
     "source_selection": "Freeze unchanged official first10. No replacement demos, invented masks, slot filtering/regrouping, forced slots, or per-stage source reselection.",
-    "existing_execution_closures": "Capture fresh full provider/capture/closure/gate baseline only after G2.20 truly finishes. Do not assume a historical53-task count or reuse G2.20 baseline as next baseline."
+    "existing_execution_closures": "Capture fresh full provider/capture/closure/gate baseline only after G2.20 truly finishes. Do not assume a historical53-task count or reuse G2.20 baseline as next baseline.",
+    "status": "fixed_stage_implementation_and_native_admission_verified",
+    "source_converter_decision": "Actual TurnOnToaster source passed its exact isolated converter preserving empty fixture_refs, original object_cfgs, absent task_refs/refs, and original placement/reset regions. The unchanged official first10 and original metadata were verified; source reset-region names do not infer the native selected slot.",
+    "conditional_risks_scope": "Historical activation-time concerns; actual source/reset/native evidence is referenced in tasks and the resolution below.",
+    "resolution": {
+      "product_freeze": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/product-freeze.json",
+        "sha256": "0c176e8d85e556f4abf85a156fc1c846afcb6ddbf3c814440fb9b6b5346fb920"
+      },
+      "preparation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/input-preparation-summary.json",
+        "sha256": "90d62ace0bed5a1f8f539ad305c83108ebedef3d39766699f152125cf79b7b6e"
+      },
+      "admission": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/admission-summary-v2.json",
+        "sha256": "9cfcd0a8300ad9bd059dbf7b3429d75e3e9007f51aea52ca5bf44a370694cfc6"
+      }
+    }
   },
   "required_execution_order": [
     {
@@ -477,7 +761,7 @@
     }
   ],
   "execution_identity": {
-    "status": "baseline_captured",
+    "status": "native_admission_verified",
     "provider_count": 59,
     "capture_count": 3,
     "closure_file_count": 241,
@@ -490,8 +774,12 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/deploy-prior-gates.json",
       "sha256": "4ac997a9d026c31ea2d3d6783dc376ab234dcfd4766099212b37479c78d6a4f0"
     },
-    "product_commit": null,
-    "worker_sha256": null
+    "product_commit": "d3a6eaf1b7db2bc0ddeb5bc7d7c3a8dc9c1d5270",
+    "worker_sha256": "4d748bb511e57f2bbd7766419cd35eeed03fac4c9691b024b1ad5db3eb3bdfe4",
+    "product_freeze": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/product-freeze.json",
+      "sha256": "0c176e8d85e556f4abf85a156fc1c846afcb6ddbf3c814440fb9b6b5346fb920"
+    }
   },
   "base_commit": "8a3fdba09cc76c782eb0ed1866e92f760483636d",
   "branch": "codex/robocasa-mimicgen-g2-toaster-power",
@@ -721,8 +1009,8 @@
       ]
     }
   },
-  "next_action": "Run one final full platform regression and frontend cases/build; freeze complete product before bounded native generation.",
-  "updated_at": "2026-10-30T02:11:20.890644+00:00",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "updated_at": "2026-10-30T02:16:09.986497+00:00",
   "frozen_official_sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
@@ -780,6 +1068,39 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/next-goal-independent-review.json",
       "sha256": "fed38ef79889699d5eb1df34fb9f4d145e21b36c75e720a56f7df7902bb4b29e"
     },
-    "implementation_and_native_pending": true
-  }
+    "implementation_and_native_pending": false,
+    "current_resolution": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/admission-summary-v2.json",
+      "sha256": "9cfcd0a8300ad9bd059dbf7b3429d75e3e9007f51aea52ca5bf44a370694cfc6"
+    }
+  },
+  "execution": {
+    "native_runs": 2,
+    "native_generation_candidates": 34,
+    "new_capability_gates": 1,
+    "completed_runs_scope": "1 completed diagnostic reports and 1 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "TurnOnToaster"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 33,
+    "formal_successes": 10,
+    "formal_targets_by_task": {
+      "TurnOnToaster": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 1,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending."
 }

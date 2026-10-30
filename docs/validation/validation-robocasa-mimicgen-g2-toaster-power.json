@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.21",
-  "status": "INPUT_PREPARED_PRODUCT_VALIDATION_RUNNING",
-  "updated_at": "2026-10-30T02:11:20.890644+00:00",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "updated_at": "2026-10-30T02:23:57.208596+00:00",
   "scope": [
     "TurnOnToaster"
   ],
@@ -15,7 +15,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-toaster-power-plan.json",
-    "sha256": "b21055360583cff1e09a0b84d3e3a6bc1a2387b84de422431a65504b0f84a2af"
+    "sha256": "675153d1db1d08d4eb281b4518b44e07fd71cb68d99ea9232fa569db6f2a806f"
   },
   "goal_tool_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/goal-tool-created.json",
@@ -98,17 +98,154 @@
         "diagnostic_resets": 1,
         "cumulative_seconds": 84.11583345010877
       },
-      "native_preflight": "not_started",
-      "formal": "not_started",
-      "admission_opened": false,
-      "official_parser_valid_source_count": 10
+      "native_preflight": {
+        "status": "passed_native_path",
+        "job_status": "succeeded",
+        "accepted_episodes": 1,
+        "attempted_candidates": 1,
+        "generation_elapsed_seconds": 50.663007993018255,
+        "stop_reason": "target_reached",
+        "generation_id": "gen-86d8c29999204d06b0f5",
+        "identity_sha256": "57475e40cc1b948e220768bcc6175477087d081b1002f5d81c96360730624b6a",
+        "worker_code_sha256": "4d748bb511e57f2bbd7766419cd35eeed03fac4c9691b024b1ad5db3eb3bdfe4",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/preflight-report.json",
+        "report_sha256": "0b1ce47eac7d1652294ea350fce6d56065d15ab1064824bba5e8991e2b64a6d0"
+      },
+      "formal": {
+        "status": "passed",
+        "job_status": "succeeded",
+        "accepted_episodes": 10,
+        "attempted_candidates": 33,
+        "generation_elapsed_seconds": 242.7194983230438,
+        "stop_reason": "target_reached",
+        "dataset_id": "dataset-gen-60ecd804c90842d2a94b",
+        "generation_id": "gen-60ecd804c90842d2a94b",
+        "identity_sha256": "57475e40cc1b948e220768bcc6175477087d081b1002f5d81c96360730624b6a",
+        "worker_code_sha256": "4d748bb511e57f2bbd7766419cd35eeed03fac4c9691b024b1ad5db3eb3bdfe4",
+        "maximum_observed_output_bytes": 186997688,
+        "minimum_observed_free_bytes": 465179045888,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-report.json",
+        "report_sha256": "cd6ccc934ed99d14e97bdfb98d839e7db773f05318a187ee5e07301942802c95",
+        "formal_target_episodes": 10,
+        "formal10_target_reached": true,
+        "original_dataset_status": "READY",
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 23,
+        "candidate_rejection_reasons": {
+          "native_task_failure": 23
+        },
+        "supervisor_wall_cancellation_verified": false,
+        "supervisor_cancellation": null,
+        "audit_note": "Original outcome retained; separate v2 audit covers every retained success under the same actual native worker."
+      },
+      "admission_opened": true,
+      "official_parser_valid_source_count": 10,
+      "native_status": "terminal",
+      "admission_status": "passed",
+      "canonical_retained_episodes": 10,
+      "admission_v2": {
+        "status": "passed",
+        "accepted_episodes": 10,
+        "commands": 968,
+        "dataset_sha256": "7f226c86b6d21aa191d3b48e4ff71b291397f5841540cd57953f8bc2ae03d701",
+        "generation_id": "gen-60ecd804c90842d2a94b",
+        "identity_sha256": "57475e40cc1b948e220768bcc6175477087d081b1002f5d81c96360730624b6a",
+        "plan_sha256": "15a6763d325dbff2076716874adf2381571fb1fecaea30353fffc78e4257ff32",
+        "worker_code_sha256": "4d748bb511e57f2bbd7766419cd35eeed03fac4c9691b024b1ad5db3eb3bdfe4",
+        "acceptance_policy": "generation-positive-success.v1",
+        "minimum_successful_episodes": 1,
+        "formal_target_episodes": 10,
+        "target_reached": true,
+        "quantity_shortfall": null,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/admission-report-v2.json",
+        "report_sha256": "f2bdf30c2882384e5b08627a2119cfe725c40a18511e563e49b833c9a99becee",
+        "audit_status": "passed",
+        "actual_dataset_status": "READY",
+        "native_hdf5": {
+          "arrays_checked": 260,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-60ecd804c90842d2a94b",
+          "dataset_sha256": "7f226c86b6d21aa191d3b48e4ff71b291397f5841540cd57953f8bc2ae03d701",
+          "download_url": "/api/dataset-exports/export-c882b19ae08241708ee7fefc2be65912",
+          "format": "native_hdf5",
+          "id": "export-c882b19ae08241708ee7fefc2be65912",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/generation/exports/export-c882b19ae08241708ee7fefc2be65912.hdf5",
+          "sha256": "5dbbe2bbb36647c24970b2ffb3b33f2e12f48c71d17d4d002c65caccd6fc323b",
+          "size_bytes": 41816939
+        },
+        "rgb_observation_samples": 1956,
+        "training_reader_transitions": 968,
+        "official_any_step_successes": 10,
+        "final_state_successes": 10,
+        "original_records_byte_unchanged": true,
+        "additional_native_candidates": 0
+      }
     }
   },
   "tests": {
-    "status": "running"
+    "status": "passed",
+    "integration": {
+      "status": "passed",
+      "tested_product_commit": "d3a6eaf1b7db2bc0ddeb5bc7d7c3a8dc9c1d5270",
+      "full_platform": {
+        "status": "passed",
+        "passed": 3901,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "warnings": 2,
+        "seconds": 217.58,
+        "summary": "3901 passed, 2 warnings in 217.58s (0:03:37)",
+        "log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/full-pytest.log",
+        "log_sha256": "99e0763b6d22a85fb174949cf23a130016fd6a7eeb7fa17f2185d15497c9ab30"
+      },
+      "frontend": {
+        "status": "passed",
+        "failed": 0,
+        "skipped": 0,
+        "cases_passed": 104,
+        "test_entry_files_passed": 2,
+        "executed_entry_files": [
+          "apps/web/tests/generation-display.test.cjs",
+          "apps/web/tests/polling.test.cjs"
+        ],
+        "command": [
+          "/home/byd/.nvm/versions/node/v24.13.0/bin/node",
+          "--test",
+          "--test-isolation=none",
+          "apps/web/tests/generation-display.test.cjs",
+          "apps/web/tests/polling.test.cjs"
+        ],
+        "test_isolation": "none",
+        "cases_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/frontend-cases.log",
+        "build_log": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/frontend-build.log",
+        "build_modules": 1590,
+        "dist_manifest": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/frontend-dist-manifest.json",
+          "sha256": "cb5820a6b9ecd9e86eab3db40554791ae78afa19f02493670b245db0aebf0c37"
+        }
+      }
+    },
+    "active_sessions": {},
+    "session_terminal_evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/validation-sessions.json",
+      "sha256": "e4fa5fb46e3fd647eeabf74d3aec2fe9e52148d1226399156c74e0c3cd20939b"
+    }
   },
   "cleanup": {
-    "status": "not_started"
+    "status": "native_and_cpu_completed_build_links_pending",
+    "summary": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/cleanup-summary.json",
+      "sha256": "31e67adb464e537cd47eb916073d36aeb700280fb3d6b8ef11d1a01bbed558ed"
+    },
+    "removed_task_array_files": 23,
+    "removed_cpu_entries": 45588,
+    "total_content_bytes_removed": 213183648,
+    "canonical_episodes_retained": 10,
+    "hdf5_files_retained": 1,
+    "source_prepared_archives_caches_retained": true,
+    "original_isolated_jobs_retry_resume_supported": false,
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
   },
   "deployment": {
     "status": "not_started"
@@ -116,10 +253,13 @@
   "integration": {
     "status": "not_started"
   },
-  "next_action": "Run one final full platform regression and frontend cases/build; freeze complete product before bounded native generation.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "execution": {
-    "native_runs": 0,
-    "native_generation_candidates": 0
+    "native_runs": 2,
+    "native_generation_candidates": 34,
+    "new_capability_gates": 1,
+    "old_extra_candidates_transferred": 0,
+    "completed_runs_scope": "1 completed diagnostic reports and 1 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   },
   "evidence_files": [
     {
@@ -173,6 +313,102 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/implementation-product-freeze.json",
       "sha256": "57c862a39c357ef90fe038f8d461b00e2f49301f439f00388a8ede36436276ed"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/admission-report-v2.json",
+      "sha256": "f2bdf30c2882384e5b08627a2119cfe725c40a18511e563e49b833c9a99becee"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-report.json",
+      "sha256": "cd6ccc934ed99d14e97bdfb98d839e7db773f05318a187ee5e07301942802c95"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/product-freeze.json",
+      "sha256": "0c176e8d85e556f4abf85a156fc1c846afcb6ddbf3c814440fb9b6b5346fb920"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/admission-summary-v2.json",
+      "sha256": "9cfcd0a8300ad9bd059dbf7b3429d75e3e9007f51aea52ca5bf44a370694cfc6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/validation-sessions.json",
+      "sha256": "e4fa5fb46e3fd647eeabf74d3aec2fe9e52148d1226399156c74e0c3cd20939b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/deploy-prior-gates.json",
+      "sha256": "4ac997a9d026c31ea2d3d6783dc376ab234dcfd4766099212b37479c78d6a4f0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/preflight-report.json",
+      "sha256": "0b1ce47eac7d1652294ea350fce6d56065d15ab1064824bba5e8991e2b64a6d0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/generation/plans/gplan-62a7e00232ba49f29c23.json",
+      "sha256": "41c42b9ea851679d552690ceb2d4114d8d5da17f00616cb064268942ee8ff53f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/generation/jobs/gen-60ecd804c90842d2a94b.json",
+      "sha256": "a8e91d06fab190ce7daeedb0f9e8ae419fa0deca7a67dc1f28aca761c32e5a29"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/datasets/dataset-gen-60ecd804c90842d2a94b/manifest.json",
+      "sha256": "439b714f878934354df0b1043dff08b8b98b6b7721f6a2a133415d1748c8f07f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/generation/source-families.json",
+      "sha256": "4ae33b969b4fa9c9895634b27605bf44a99b404ebc9a74004549df74c60c1ab0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/generation/source-family-aliases.json",
+      "sha256": "9ee316c6f830b425de6dc9cabecb6259ca84556601b8bc740ba938e94eebd77d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/prepare-result.json",
+      "sha256": "313639de4ad36dbc4f5c13992b2f72e257c4c59ce53239956d2b7b42685ef106"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/resolved-gripper.json",
+      "sha256": "74a24ac168b8e8f4cdef1cc607cd04ab8bcdd1a87075a90fa225d51a6763d4f7"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/official-parser.json",
+      "sha256": "3ed30cec41a85af79130f44dc4f4603645620662e0df82a116e012dc9962d3fc"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/input-configs/assets/TurnOnToaster.json",
+      "sha256": "e11df2507696a1a93317a2e7a35fad0035f1fb092e23ed0bcf1605768d5fdf11"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/cleanup-summary.json",
+      "sha256": "31e67adb464e537cd47eb916073d36aeb700280fb3d6b8ef11d1a01bbed558ed"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/cleanup-result.json",
+      "sha256": "f661241e38a20fffd6e1a724149723367023874b6e69a21f254277f27ccc45e3"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/cleanup-plan.json",
+      "sha256": "19411030edc9200e9d4f2b4eb478be26de0ee133f95a18ecfb3b4166eeecea8d"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/cleanup-execute.json",
+      "sha256": "8864fb16a3647469a45f209179a19d51a9347a25cf84d97f73877f28cfbc27ac"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/task-cleanup-retention-before.json",
+      "sha256": "fd541d43ab028f2ab52c5f90b1e63efda49bdefd329f02d51a020c019222d53e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/cpu-cleanup-result.json",
+      "sha256": "28bb6ab712bb337bcbb189f5161bfc09b7b6c9f1906bac306732bb72e138c513"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/cpu-cleanup-postcheck.json",
+      "sha256": "27e3d7ee8ea50cc6c08ef8f19049b8ef9e311e022f0234affd49e1d0e2376d1f"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/formal-coordinator-terminal.json",
+      "sha256": "08461d60bd3574e7a2870a55d0dcdf5b39d906b1d640d837d9622b7cf4693b14"
     }
   ],
   "admission_policy": {
@@ -194,5 +430,77 @@
     "historical_formal_job_manifest_records_rewritten": false,
     "unused_previous_candidates_transferred": 0,
     "additional_native_candidates_authorized": 0
+  },
+  "implementation": {
+    "commit": "d3a6eaf1b7db2bc0ddeb5bc7d7c3a8dc9c1d5270",
+    "current_verified_commit": "d3a6eaf1b7db2bc0ddeb5bc7d7c3a8dc9c1d5270",
+    "worker_code_sha256": "4d748bb511e57f2bbd7766419cd35eeed03fac4c9691b024b1ad5db3eb3bdfe4",
+    "current_worker_code_sha256": "4d748bb511e57f2bbd7766419cd35eeed03fac4c9691b024b1ad5db3eb3bdfe4",
+    "product_freeze": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/product-freeze.json",
+      "sha256": "0c176e8d85e556f4abf85a156fc1c846afcb6ddbf3c814440fb9b6b5346fb920"
+    },
+    "execution_identity_check": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/execution-identity-final.json",
+      "sha256": "317345e1a64deb499c5a9b321568b4b957d816e0a4ec2fd089d60f5355729efc"
+    },
+    "prior_providers_unchanged": 59,
+    "capture_backends_unchanged": 3,
+    "closure_files_unchanged": 241,
+    "previous_capability_gates": 170,
+    "previous_identities_unchanged": true,
+    "previous_providers": 59,
+    "previous_capture_backends": 3,
+    "previous_closure_files": 241,
+    "new_provider_count": 1
+  },
+  "formal_totals": {
+    "accepted_episodes": 10,
+    "attempted_candidates": 33,
+    "commands": 968,
+    "rgb_observation_samples": 1956,
+    "training_reader_transitions": 968,
+    "official_any_step_successes": 10,
+    "final_state_successes": 10,
+    "all_formal_targets_reached": true,
+    "all_tasks_admissible_under_current_policy": true,
+    "native_execution_errors": 0,
+    "hdf5_arrays_checked": 260,
+    "diagnostic_candidates_additional": 1,
+    "additional_candidates_after_user_revision": 0
+  },
+  "active_coordinator": {
+    "status": "completed",
+    "reports": [
+      {
+        "task": "TurnOnToaster",
+        "formal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-report.json",
+          "sha256": "cd6ccc934ed99d14e97bdfb98d839e7db773f05318a187ee5e07301942802c95"
+        },
+        "job": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/formal-platform/generation/jobs/gen-60ecd804c90842d2a94b.json",
+          "sha256": "a8e91d06fab190ce7daeedb0f9e8ae419fa0deca7a67dc1f28aca761c32e5a29"
+        },
+        "admission": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/admission-report-v2.json",
+          "sha256": "f2bdf30c2882384e5b08627a2119cfe725c40a18511e563e49b833c9a99becee"
+        }
+      }
+    ],
+    "process_exit_claimed": true,
+    "restart_authorized": false,
+    "session_id": 51853,
+    "observed_exit_code": 0,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/formal-coordinator-terminal.json",
+      "sha256": "08461d60bd3574e7a2870a55d0dcdf5b39d906b1d640d837d9622b7cf4693b14"
+    }
+  },
+  "next_goal_activated": false,
+  "closeout": {
+    "status": "pending",
+    "completed_branch_deleted": false,
+    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
   }
 }
