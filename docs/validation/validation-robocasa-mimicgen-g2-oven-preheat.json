@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.19",
-  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
-  "updated_at": "2026-10-30T00:22:10.542802+00:00",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "updated_at": "2026-10-30T00:33:55.879509+00:00",
   "scope": [
     "PreheatOven"
   ],
@@ -19,7 +19,7 @@
   },
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-oven-preheat-plan.json",
-    "sha256": "b187525344fc60d4251a3e77119950e92e0a9e5d19116390ae4f0119ca2c36ad"
+    "sha256": "c5196d98e12aadeb96fecad7838e453b3cdcb8df59f0364f4c17797f6f4cf0cc"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-oven-preheat-plan.json",
   "tracked_plan_written": true,
@@ -37,7 +37,11 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/next-goal-root-static-review.json",
       "sha256": "ffaa327db96fc3c59253eb1b92b997bf0d32a560aa71a8deccf38aa122c27ca6"
     },
-    "implementation_and_native_pending": true
+    "implementation_and_native_pending": false,
+    "current_resolution": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/admission-summary-v2.json",
+      "sha256": "3102889570384cfef8594bbf1ec48b71bf2b9494e98c010ff9cf38e5ef1db319"
+    }
   },
   "admission_policy": {
     "id": "generation-positive-success.v1",
@@ -167,11 +171,88 @@
         "diagnostic_resets": 1,
         "cumulative_seconds": 87.11878606607206
       },
-      "native_preflight": "not_started",
-      "formal": "not_started",
-      "admission_opened": false,
-      "canonical_retained_episodes": null,
-      "official_parser_valid_source_count": 10
+      "native_preflight": {
+        "status": "passed_native_path",
+        "job_status": "failed",
+        "accepted_episodes": 0,
+        "attempted_candidates": 1,
+        "generation_elapsed_seconds": 47.14360485901125,
+        "stop_reason": "candidate_budget",
+        "generation_id": "gen-4ba31b4dfe08447c9730",
+        "identity_sha256": "3eb12a25212eb2d24736d5367aecd8ee222428aae115e0f714e5acfd779847d6",
+        "worker_code_sha256": "07d95c78d824e39467e7974a124f6a44c2cde84b5175db64cb5b95e93f13e27e",
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/preflight-report.json",
+        "report_sha256": "4fe9da2e7796a6fabee1ce38d6873310f99cc5a3ec35669455fac9f99a704e75"
+      },
+      "formal": {
+        "status": "passed",
+        "job_status": "succeeded",
+        "accepted_episodes": 10,
+        "attempted_candidates": 44,
+        "generation_elapsed_seconds": 452.285926718032,
+        "stop_reason": "target_reached",
+        "dataset_id": "dataset-gen-db3f46a9d3ec47bf8d1e",
+        "generation_id": "gen-db3f46a9d3ec47bf8d1e",
+        "identity_sha256": "3eb12a25212eb2d24736d5367aecd8ee222428aae115e0f714e5acfd779847d6",
+        "worker_code_sha256": "07d95c78d824e39467e7974a124f6a44c2cde84b5175db64cb5b95e93f13e27e",
+        "maximum_observed_output_bytes": 217594240,
+        "minimum_observed_free_bytes": 465744367616,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-report.json",
+        "report_sha256": "7b89cd5c16d6597c9c93497e2cdfa6a2e9423b492fd58577a083443f03e16bd4",
+        "formal_target_episodes": 10,
+        "formal10_target_reached": true,
+        "original_dataset_status": "READY",
+        "native_execution_errors": 0,
+        "normal_native_task_failures": 34,
+        "candidate_rejection_reasons": {
+          "native_task_failure": 34
+        },
+        "supervisor_wall_cancellation_verified": false,
+        "supervisor_cancellation": null,
+        "audit_note": "Original outcome retained; separate v2 audit covers every retained success under the same actual native worker."
+      },
+      "admission_opened": true,
+      "canonical_retained_episodes": 10,
+      "official_parser_valid_source_count": 10,
+      "native_status": "terminal",
+      "admission_status": "passed",
+      "admission_v2": {
+        "status": "passed",
+        "accepted_episodes": 10,
+        "commands": 1836,
+        "dataset_sha256": "55a0d68b30d636502f5acf827ca180cdbd0356d596849a6e6816f048ad81d367",
+        "generation_id": "gen-db3f46a9d3ec47bf8d1e",
+        "identity_sha256": "3eb12a25212eb2d24736d5367aecd8ee222428aae115e0f714e5acfd779847d6",
+        "plan_sha256": "25c3984e78d477fb7c16df27b53efe772df557b3e7a6c0dd396a01003050cb81",
+        "worker_code_sha256": "07d95c78d824e39467e7974a124f6a44c2cde84b5175db64cb5b95e93f13e27e",
+        "acceptance_policy": "generation-positive-success.v1",
+        "minimum_successful_episodes": 1,
+        "formal_target_episodes": 10,
+        "target_reached": true,
+        "quantity_shortfall": null,
+        "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/admission-report-v2.json",
+        "report_sha256": "f881c7eca735272915946806691bd512dc25c738c72a740ed300f13426049acf",
+        "audit_status": "passed",
+        "actual_dataset_status": "READY",
+        "native_hdf5": {
+          "arrays_checked": 250,
+          "bitwise_readback": true,
+          "dataset_id": "dataset-gen-db3f46a9d3ec47bf8d1e",
+          "dataset_sha256": "55a0d68b30d636502f5acf827ca180cdbd0356d596849a6e6816f048ad81d367",
+          "download_url": "/api/dataset-exports/export-e0605a2b637548648f7bebddb21d6863",
+          "format": "native_hdf5",
+          "id": "export-e0605a2b637548648f7bebddb21d6863",
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/generation/exports/export-e0605a2b637548648f7bebddb21d6863.hdf5",
+          "sha256": "be47344cdf283d218588ae827dfa89af3535f59fd5d715efecd259667bffd502",
+          "size_bytes": 48311302
+        },
+        "rgb_observation_samples": 3692,
+        "training_reader_transitions": 1836,
+        "official_any_step_successes": 10,
+        "final_state_successes": 10,
+        "original_records_byte_unchanged": true,
+        "additional_native_candidates": 0
+      }
     }
   },
   "tests": {
@@ -204,10 +285,7 @@
         }
       }
     ],
-    "active_sessions": {
-      "full_platform": 75194,
-      "frontend": 59195
-    },
+    "active_sessions": {},
     "native_preparation_rerun": false,
     "integration": {
       "status": "passed",
@@ -250,17 +328,34 @@
           "sha256": "ccf40dd6afa8edb4a468480b33012a815f3fbbc35a1de474431fdf22add8db42"
         }
       }
+    },
+    "session_terminal_evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/validation-sessions.json",
+      "sha256": "4054475935504fe6372888ffa978e3d2c781425c5c5129013b0056bc3486436e"
     }
   },
   "execution": {
-    "native_runs": 0,
-    "native_generation_candidates": 0,
-    "new_capability_gates": 0,
+    "native_runs": 2,
+    "native_generation_candidates": 45,
+    "new_capability_gates": 1,
     "old_extra_candidates_transferred": 0,
-    "additional_native_candidates_authorized": 0
+    "additional_native_candidates_authorized": 0,
+    "completed_runs_scope": "1 completed diagnostic reports and 1 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
   },
   "cleanup": {
-    "status": "not_started"
+    "status": "native_and_cpu_completed_build_links_pending",
+    "summary": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/cleanup-summary.json",
+      "sha256": "3066061f449202bda2685ec7e9f8dfcf12b73fdc2bb30ef13ad8b735d907821e"
+    },
+    "removed_task_array_files": 20,
+    "removed_cpu_entries": 81732,
+    "total_content_bytes_removed": 309754509,
+    "canonical_episodes_retained": 10,
+    "hdf5_files_retained": 1,
+    "source_prepared_archives_caches_retained": true,
+    "original_isolated_jobs_retry_resume_supported": false,
+    "space_note": "Removed file content bytes, not physical reclaimed-space bytes."
   },
   "deployment": {
     "status": "not_started"
@@ -268,7 +363,7 @@
   "integration": {
     "status": "not_started"
   },
-  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "goal_tool": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/goal-tool-created.json",
     "sha256": "950f1bf50b4e234c55c591c279dffc9092f558bd9ed94c921da2c3ac5c9092d5"
@@ -290,5 +385,156 @@
     "native_prepare_invocations": 1,
     "fresh_reset_invocations": 1,
     "cumulative_seconds": 87.11878606607206
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/admission-report-v2.json",
+      "sha256": "f881c7eca735272915946806691bd512dc25c738c72a740ed300f13426049acf"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-report.json",
+      "sha256": "7b89cd5c16d6597c9c93497e2cdfa6a2e9423b492fd58577a083443f03e16bd4"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/product-freeze.json",
+      "sha256": "7d12519f3f91d35da8ad7675be0ee0ec3c27b45df1321326ed91f712094082b9"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/admission-summary-v2.json",
+      "sha256": "3102889570384cfef8594bbf1ec48b71bf2b9494e98c010ff9cf38e5ef1db319"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/validation-sessions.json",
+      "sha256": "4054475935504fe6372888ffa978e3d2c781425c5c5129013b0056bc3486436e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/deploy-prior-gates.json",
+      "sha256": "91626d08bf2b77c11d7e156fb93d11f94003668bdcd71dcb67f8263ce26975a1"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/preflight-report.json",
+      "sha256": "4fe9da2e7796a6fabee1ce38d6873310f99cc5a3ec35669455fac9f99a704e75"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/generation/plans/gplan-c901c444e3c34ade9d4d.json",
+      "sha256": "075c4fddf571bd956397877c0e28a2e8a6e8789af6e0e465c2312c22603e3441"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/generation/jobs/gen-db3f46a9d3ec47bf8d1e.json",
+      "sha256": "57473c223abd40d74c16c27e7c76679e0ba48f4698ab2c4a120882d77a727d2b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/datasets/dataset-gen-db3f46a9d3ec47bf8d1e/manifest.json",
+      "sha256": "77c052c6ab812c9a5cd96ffd145072ffcafe793fd29fdf48b29e2d6c45d0af04"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/generation/source-families.json",
+      "sha256": "92b3ed2f67b28e4521dabf040d300ae77abdc6e9c45d3da2a9ac865cff0db90c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/generation/source-family-aliases.json",
+      "sha256": "0667788422a53689cdea3f7cda6b3edac72e3e20499b186559e8d2e793321e2b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/input-readiness-summary.json",
+      "sha256": "904e6153f32fc199acc9a37128052917c2440ae81347c6a7486944f646848017"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/input-preparation-summary.json",
+      "sha256": "1a12c197e7ed52df383a5ca1b17c7a357fb7d68581275b6a494450a0980ba971"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/prepare-result.json",
+      "sha256": "bb0ddf2c4ee910fb6fc9ae86a8d8ce6d8d766b2edf6d4a26c379cff77601c44c"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/resolved-gripper.json",
+      "sha256": "2e430eca436ac4518943e9632dee0ec0728c6a72c7b83fc427ed838f9b9b9265"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/official-parser.json",
+      "sha256": "4470a517f0da8b08d211c1422767b651b9d7392bdef9d980784c11815e174d53"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/cleanup-summary.json",
+      "sha256": "3066061f449202bda2685ec7e9f8dfcf12b73fdc2bb30ef13ad8b735d907821e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/cleanup-result.json",
+      "sha256": "e3a04457dee697b22c911649fbb70cbc0a78ce8adae849dc2dd4a0af1560b542"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/cleanup-plan.json",
+      "sha256": "d8d2f6fc448c5a3652a89d0791ad4f654f54155937b10d0d8010080164b363a0"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/cleanup-execute.json",
+      "sha256": "801ce274760d01d4b055f2ae15589b68db334418b04de382f379976cd7d11064"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/task-cleanup-retention-before.json",
+      "sha256": "7c2649b2cc224325e43acb37faefe832763afcdb1de7360038ff89322c07f7d2"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/cpu-cleanup-result.json",
+      "sha256": "66ba1ee7532fbe6185d36e723db21b63ad8775d89c5ec74fcd71f00f20a1ad02"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/cpu-cleanup-postcheck.json",
+      "sha256": "4cdbd92517249908d31ced653b658ef4c7050a87c8de3ea493d011f8d7d20cfc"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/formal-coordinator-terminal.json",
+      "sha256": "c1703d9239d826c28cc04529f099cbaa2ff99bdb9a30ec07985386d1b910e47b"
+    }
+  ],
+  "formal_totals": {
+    "accepted_episodes": 10,
+    "attempted_candidates": 44,
+    "commands": 1836,
+    "rgb_observation_samples": 3692,
+    "training_reader_transitions": 1836,
+    "official_any_step_successes": 10,
+    "final_state_successes": 10,
+    "all_formal_targets_reached": true,
+    "all_tasks_admissible_under_current_policy": true,
+    "native_execution_errors": 0,
+    "hdf5_arrays_checked": 250,
+    "diagnostic_candidates_additional": 1,
+    "additional_candidates_after_user_revision": 0
+  },
+  "active_coordinator": {
+    "status": "completed",
+    "reports": [
+      {
+        "task": "PreheatOven",
+        "formal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-report.json",
+          "sha256": "7b89cd5c16d6597c9c93497e2cdfa6a2e9423b492fd58577a083443f03e16bd4"
+        },
+        "job": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-platform/generation/jobs/gen-db3f46a9d3ec47bf8d1e.json",
+          "sha256": "57473c223abd40d74c16c27e7c76679e0ba48f4698ab2c4a120882d77a727d2b"
+        },
+        "admission": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/admission-report-v2.json",
+          "sha256": "f881c7eca735272915946806691bd512dc25c738c72a740ed300f13426049acf"
+        }
+      }
+    ],
+    "process_exit_claimed": true,
+    "restart_authorized": false,
+    "session_id": 9950,
+    "observed_exit_code": 0,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/formal-coordinator-terminal.json",
+      "sha256": "c1703d9239d826c28cc04529f099cbaa2ff99bdb9a30ec07985386d1b910e47b"
+    }
+  },
+  "next_goal_activated": false,
+  "closeout": {
+    "status": "pending",
+    "completed_branch_deleted": false,
+    "required_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
   }
 }

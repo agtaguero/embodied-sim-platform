@@ -3220,6 +3220,26 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/admission-report-v2.json",
       "report_sha256": "31eed0c1a5d246cc494b6160f772a0a70b7d94df3978575dc8b3245f1ecc443b",
       "scope": "OpenFridge/PandaOmron official same-name MimicGen; 6/10 audited native successes; 156 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained"
+    },
+    "robocasa.PreheatOven.mimicgen.v1": {
+      "status": "passed",
+      "accepted_episodes": 10,
+      "commands": 1836,
+      "dataset_sha256": "55a0d68b30d636502f5acf827ca180cdbd0356d596849a6e6816f048ad81d367",
+      "generation_id": "gen-db3f46a9d3ec47bf8d1e",
+      "identity_sha256": "3eb12a25212eb2d24736d5367aecd8ee222428aae115e0f714e5acfd779847d6",
+      "plan_sha256": "25c3984e78d477fb7c16df27b53efe772df557b3e7a6c0dd396a01003050cb81",
+      "worker_code_sha256": "07d95c78d824e39467e7974a124f6a44c2cde84b5175db64cb5b95e93f13e27e",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": true,
+      "quantity_shortfall": null,
+      "provider_code_sha256": "c0de0393e9b49278497050afdbdba21d795e54ef44b8141cd99f1536de3eecf9",
+      "cumulative_attempted_candidates": 44,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/admission-report-v2.json",
+      "report_sha256": "f881c7eca735272915946806691bd512dc25c738c72a740ed300f13426049acf",
+      "scope": "PreheatOven/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

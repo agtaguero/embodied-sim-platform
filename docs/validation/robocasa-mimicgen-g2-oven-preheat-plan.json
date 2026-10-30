@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.19",
   "title": "Official PreheatOven fixed two-stage knob task",
-  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "created_at": "2026-10-29T13:58:44.017723+00:00",
   "scope": [
     "PreheatOven"
@@ -45,7 +45,7 @@
     }
   },
   "shared_adapter_assessment": {
-    "status": "static_fixed_stage_compatible_pending_actual_input_and_native",
+    "status": "fixed_stage_implementation_and_native_admission_verified",
     "shared_runtime_change_expected": false,
     "new_task_local_registration_required": true,
     "existing_task_native_identity_change_authorized": false,
@@ -54,12 +54,27 @@
       "Two fixed knob stages with select_src_per_subtask=false already fit generic source-index lineage, including repeated same-source indices.",
       "MG inherits empty dynamic stages, skip_stage=False and identity postprocess; no Open/Close dynamic-stage provider needed."
     ],
-    "source_converter_decision": "Pending complete actual source metadata audit. Static register_fixture_ref and inherited empty object config are not payload proof. Use generic converter only if actual contract passes; otherwise independently review a bounded exact-task converter while preserving older module bytes and identities.",
+    "source_converter_decision": "Actual 107-episode source contract passed the unchanged generic converter; frozen first10, original metadata and official prepare were verified.",
     "conditional_risks": [
       "Actual source robot/controller/default gripper, missing/null kwargs, fixture_refs/object_cfgs and complete model/object assets remain unknown.",
       "Actual reset must establish temperature geom/joint, full knob body contact geometry, rack cache availability and initialized default gripper; native acceptance remains unproven.",
       "Preserve normalized cached temperature threshold and official update sequence; do not substitute raw qpos, Celsius, direct contact success, forced temperature or extra native observations."
-    ]
+    ],
+    "conditional_risks_scope": "Historical activation-time concerns; actual source/reset/native evidence is referenced in tasks and the resolution below.",
+    "resolution": {
+      "product_freeze": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/product-freeze.json",
+        "sha256": "7d12519f3f91d35da8ad7675be0ee0ec3c27b45df1321326ed91f712094082b9"
+      },
+      "preparation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/input-preparation-summary.json",
+        "sha256": "1a12c197e7ed52df383a5ca1b17c7a357fb7d68581275b6a494450a0980ba971"
+      },
+      "admission": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/admission-summary-v2.json",
+        "sha256": "3102889570384cfef8594bbf1ec48b71bf2b9494e98c010ff9cf38e5ef1db319"
+      }
+    }
   },
   "tasks": [
     {
@@ -201,14 +216,8 @@
         "actual_fixture_refs": {
           "oven": "oven_right_group_1"
         },
-        "actual_task_refs": {
-          "present": false,
-          "value": null
-        },
-        "actual_refs": {
-          "present": false,
-          "value": null
-        },
+        "actual_task_refs": null,
+        "actual_refs": null,
         "actual_objects": [],
         "actual_temperature_state": -4.2014714998319947e-22,
         "actual_rack_state": {
@@ -221,6 +230,40 @@
         "actual_reset_report": {
           "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/resolved-gripper.json",
           "sha256": "2e430eca436ac4518943e9632dee0ec0728c6a72c7b83fc427ed838f9b9b9265"
+        },
+        "observation_scope": "One original fresh reset; not a distribution of the full source pool.",
+        "actual_fresh_reset": {
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/resolved-gripper.json",
+            "sha256": "2e430eca436ac4518943e9632dee0ec0728c6a72c7b83fc427ed838f9b9b9265"
+          },
+          "fixture_name": "oven_right_group_1",
+          "temperature_joint": {
+            "name": "oven_right_group_1_knob_temp_joint",
+            "id": 74,
+            "qpos_after_reset": -1.3565959553642948e-21,
+            "normalized_joint_value": -4.2014714998319947e-22,
+            "range": [
+              0.0,
+              3.2288591161895095
+            ],
+            "fixture_joint_info": {
+              "range": [
+                0.0,
+                3.2288591161895095
+              ]
+            }
+          },
+          "contact_geoms": [
+            "oven_right_group_1_g24",
+            "oven_right_group_1_g25",
+            "oven_right_group_1_knob_temp_main"
+          ],
+          "official_success_after_reset": false
+        },
+        "actual_optional_field_presence": {
+          "task_refs": false,
+          "refs": false
         }
       },
       "source_metadata": {
@@ -310,7 +353,7 @@
         "input_sha256": "14df5ec040d4d0819dc326e6ef85b14ece454a92d41905bbb6958a565dbe7323",
         "prepared_sha256": "29109547492c2b0f9a13a0be2dd7f9d625fef17246a2fcc9f5826beaaea4413a",
         "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
-        "status": "actual_input_and_official_preparation_verified_native_generation_pending",
+        "status": "actual_input_preparation_and_native_lineage_audit_completed",
         "unknown_fields_not_inferred_from_code": true,
         "task_bootstrap_sha256": "d86792dd85e099c61b99951d8aff50a8936e6786b026a9f47a95279a152f50a9",
         "optional_field_presence": {
@@ -322,6 +365,18 @@
         "input_readiness": {
           "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/input-readiness-summary.json",
           "sha256": "904e6153f32fc199acc9a37128052917c2440ae81347c6a7486944f646848017"
+        },
+        "detailed_source_metadata": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/input-readiness-summary.json",
+          "sha256": "904e6153f32fc199acc9a37128052917c2440ae81347c6a7486944f646848017"
+        },
+        "native_stage_audit": {
+          "status": "audited",
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/admission-report-v2.json",
+            "sha256": "f881c7eca735272915946806691bd512dc25c738c72a740ed300f13426049acf"
+          },
+          "scope": "Both fixed knob stages and same-source lineage checked for every retained accepted episode; no extra native sampling."
         }
       },
       "source_prepare": {
@@ -364,8 +419,27 @@
         "diagnostic_resets": 1,
         "cumulative_seconds": 87.11878606607206
       },
-      "native_status": "not_started",
-      "admission_status": "not_evaluated"
+      "native_status": "terminal",
+      "admission_status": "passed",
+      "input_gaps": [],
+      "native_outcome": {
+        "formal_status": "passed",
+        "job_status": "succeeded",
+        "manifest_status": "READY",
+        "attempted_candidates": 44,
+        "accepted_episodes": 10,
+        "target_episodes": 10,
+        "target_reached": true,
+        "stop_reason": "target_reached",
+        "formal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/formal-report.json",
+          "sha256": "7b89cd5c16d6597c9c93497e2cdfa6a2e9423b492fd58577a083443f03e16bd4"
+        },
+        "admission": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/admission-report-v2.json",
+          "sha256": "f881c7eca735272915946806691bd512dc25c738c72a740ed300f13426049acf"
+        }
+      }
     }
   ],
   "template_source_note": "Historical v0.1 2024-05-02 HDF5 path,100_demos mask and num_trials3010 are template evidence, not the campaign source or budget. Audit same-name 20250903 human data and freeze first10 without fabricated mask.",
@@ -618,7 +692,7 @@
     }
   },
   "execution_identity": {
-    "status": "baseline_captured",
+    "status": "native_admission_verified",
     "provider_count": 56,
     "capture_count": 3,
     "closure_file_count": 231,
@@ -627,8 +701,8 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/execution-identity-baseline.json",
       "sha256": "e6469385b695b58defb45efb3a1d38aa098418d74d0b7de741eca1c0c7ba6e6e"
     },
-    "product_commit": null,
-    "worker_sha256": null,
+    "product_commit": "28bfd8a6a6a8602c9138f3d4110ca36bdd69de9a",
+    "worker_sha256": "07d95c78d824e39467e7974a124f6a44c2cde84b5175db64cb5b95e93f13e27e",
     "prior_gates": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/deploy-prior-gates.json",
       "sha256": "91626d08bf2b77c11d7e156fb93d11f94003668bdcd71dcb67f8263ce26975a1"
@@ -636,12 +710,16 @@
     "temporary_links": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/temporary-validation-links.json",
       "sha256": "63acf76d02159285056cc91eb04ac4a29fa8a5c2cbca0e5fe21d0a73155fdc1a"
+    },
+    "product_freeze": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/product-freeze.json",
+      "sha256": "7d12519f3f91d35da8ad7675be0ee0ec3c27b45df1321326ed91f712094082b9"
     }
   },
   "branch": "codex/robocasa-mimicgen-g2-oven-preheat",
   "base_commit": "332fac4b75ec8baa71939a6f82793ae51f79ef0e",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029",
-  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
   "updated_at": "2026-10-30T00:22:10.542806+00:00",
   "independent_review": {
     "status": "approved_static_draft_reverified",
@@ -653,10 +731,43 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/next-goal-root-static-review.json",
       "sha256": "ffaa327db96fc3c59253eb1b92b997bf0d32a560aa71a8deccf38aa122c27ca6"
     },
-    "implementation_and_native_pending": true
+    "implementation_and_native_pending": false,
+    "current_resolution": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/admission-summary-v2.json",
+      "sha256": "3102889570384cfef8594bbf1ec48b71bf2b9494e98c010ff9cf38e5ef1db319"
+    }
   },
   "previous_final_integration": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/final-integration-record.json",
     "sha256": "54ddddcfdaa5cd1fdf083cd3a06633c3307a19e45d18f1fb7640166861927a5e"
-  }
+  },
+  "execution": {
+    "native_runs": 2,
+    "native_generation_candidates": 45,
+    "new_capability_gates": 1,
+    "completed_runs_scope": "1 completed diagnostic reports and 1 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "PreheatOven"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 44,
+    "formal_successes": 10,
+    "formal_targets_by_task": {
+      "PreheatOven": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 1,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending."
 }
