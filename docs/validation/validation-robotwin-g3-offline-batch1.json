@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-g3-offline-admission-closeout.v1",
   "goal": "G3.1",
-  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
+  "status": "COMPLETED",
   "base_commit": "187a08a2e9a07a8fc1f1b4a406f9fe78e3041046",
   "branch": "codex/robotwin-g3-offline-batch1",
   "scope": [
@@ -223,11 +223,46 @@
     "record": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/cleanup-test-result.json",
       "sha256": "833ce06f3c51587968d2a8a64ad8b4d3cf01983b23bce16a745c7f5b77c95570"
-    }
+    },
+    "unattributed_interrupted_test_scratch": "Interrupted focused pytest did not save a basetemp path; no matching lock PID found. No deletion guessed from age/name."
   },
-  "next_goal": "G3.2 only after this full goal completion",
+  "next_goal": "G3.2 after actual tool completion receipt",
   "audit_plan_snapshot": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/frozen-plan.json",
     "sha256": "74216e8ca5083e4dc06d820e8a73249bceba7776034a6129db20756d40985c87"
+  },
+  "completed_at": "2026-10-30T04:45:16.351500+00:00",
+  "integration": {
+    "main_code_commit": "adf5edea11e29bf7703fae2cfa4dae0b3bfede22",
+    "ff_only": true,
+    "main_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/main-postcheck.json",
+      "sha256": "ec16615200e262e2a186cf7aa88c23c508b767bea1523b171af6e501b2a46d61"
+    },
+    "restart": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/deployment-restart.json",
+      "sha256": "87f2a5b66325df5583ca22c80dd301aae21b5ef50999224fe62a591a5c2a89e0"
+    },
+    "api": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/deployment-api-check.json",
+      "sha256": "903687cae93de72809e6b066307cd4b2218f3ad95813030e6a171f1f9d485392"
+    },
+    "ui": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/deployment-ui-check.json",
+      "sha256": "85ce80c208928728cc0436d9a403bd939e40f4f777ce53c9c709f78d04eda0db"
+    },
+    "branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/branch-cleanup.json",
+      "sha256": "3d0a8591345e44a15bb884e150511f34000d5d77d07ad860978d154053a120c2"
+    },
+    "documentation_closeout": "This document is committed after completed deployed checks and actual branch deletion.",
+    "pushed": false
+  },
+  "resource_accounting": {
+    "native_executions": 0,
+    "offline_payload_check_seconds": 0.373475031927228,
+    "new_evidence_bytes_before_final_docs": 67921240,
+    "minimum_free_bytes_observed": 464647966720,
+    "timing_note": "900-second limit applies to offline batch data verification; goal elapsed also includes product implementation/review, tests, cleanup and first deployed full catalog load. Actual goal elapsed is preserved in tool completion receipt."
   }
 }

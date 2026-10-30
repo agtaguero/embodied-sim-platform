@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.1",
-  "status": "ACTIVE",
+  "status": "COMPLETED",
   "activated_at": "2026-10-30T04:07:50.247342+00:00",
   "base_commit": "187a08a2e9a07a8fc1f1b4a406f9fe78e3041046",
   "branch": "codex/robotwin-g3-offline-batch1",
@@ -12,7 +12,7 @@
   "scope": {
     "id": "G3.1",
     "kind": "offline_small2_admission",
-    "status": "ACTIVE",
+    "status": "COMPLETED",
     "recipe_ids": [
       "robotwin.stack_blocks_two.clean.script.v1",
       "robotwin.stack_blocks_two.randomized.script.v1",
@@ -128,6 +128,7 @@
     }
   ],
   "execution_started": true,
-  "current_note": "20 retained payloads verified once;10 offline admissions reviewed; tests passed after worktree interpreter-entry repair. Main/deployment/cleanup pending.",
-  "result": "docs/validation/validation-robotwin-g3-offline-batch1.json"
+  "current_note": "10 offline admissions deployed and UI verified;20 retained canonical files each byte-verified once;2/10 partial with original2/2 preserved;4011 unique tests passed/12 skipped; attributable scratch removed;ff-only main merged;branch deleted. Actual goal-tool completion follows closeout commit.",
+  "result": "docs/validation/validation-robotwin-g3-offline-batch1.json",
+  "completed_at": "2026-10-30T04:45:16.351500+00:00"
 }
