@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.5",
-  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
+  "status": "COMPLETED",
   "activated_at": "2026-10-30T05:31:58.195344+00:00",
   "base_commit": "718b8999bb2031d7766f4cc52a6c9cbb4981fd07",
   "branch": "codex/robotwin-g3-offline-batch5",
@@ -12,7 +12,7 @@
   "scope": {
     "id": "G3.5",
     "kind": "offline_small2_admission",
-    "status": "ACTIVE",
+    "status": "COMPLETED",
     "recipe_ids": [
       "robotwin.place_bread_basket.randomized.script.v1",
       "robotwin.place_bread_skillet.clean.script.v1",
@@ -139,8 +139,9 @@
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
-    "persistent_repl_handle": "g34Tab",
+    "persistent_repl_handle": "g35Tab",
     "use": "Reuse only after next main gate update/deployed snapshot. Avoid predeployment stale catalog reads. If old tool session reports unavailable browser.user, reset cua then bind existing tab; do not open redundant tabs."
   },
-  "current_note": "Independent review passed exact scope/identities/history gaps/failures/success isolation/9updates1add. Await ff-main and deployed API/UI closeout."
+  "current_note": "All10 offline2/10 verified,9gate updates1new admission; ff-main/API/UI passed, original failures retained. Branch deleted/no push. Canonical/caches preserved, no disposable payloads. Final docs integration and actual goal receipt follow.",
+  "completed_at": "2026-10-30T05:45:37.773508+00:00"
 }

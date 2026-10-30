@@ -891,7 +891,7 @@ place_dual_shoes.clean，共20条、381867080字节。[冻结计划](validation/
 不重复前批数据或产品回归；当前仅激活，尚未核验本批数组或修改gate。合后复用IAB
 tab7，部署前仍以保存快照为基线；工具会话失效时先重置并重绑原页，避免重复打开。
 
-### G3.5 — 第五批10组合离线审核（待合后复核）
+### G3.5 — 第五批10组合离线审核（已完成）
 
 20条现存轨迹各完成一次当前SHA核验。前9项复用phase3，place_dual_shoes.clean复用
 phase4 child-readback；后者明确验证旧padding，但未明确truncated全false，因此精确
@@ -902,4 +902,10 @@ phase4 child-readback；后者明确验证旧padding，但未明确truncated全f
 9项原可用，place_dual_shoes.clean此前缺少gate；候选门禁为9更新+1新增，其他165项不变。
 10项均按现行2/10部分成功准入，保留原诊断2/2。产品不变、不重复全回归/构建；
 零原生/prepare/下载/HDF5，无新增数组副本或待删测试数据，canonical与安装缓存保留。
-[本批记录](validation/validation-robotwin-g3-offline-batch5.json)绑定证据，待独立审核后合入及页面复核。
+[本批记录](validation/validation-robotwin-g3-offline-batch5.json)绑定证据，独立审核、合入及页面复核已通过。
+
+G3.5以`cbb74a7`快进main；产品不变、服务未重启。一次合后后台目录加载约231秒，
+实际API及页面逐项核对10项2/10说明通过，place_dual_shoes.clean新增可用。
+总可用175、RoboTwin原生脚本组合62；已有8作业/8数据集/56运行摘要不变。
+20条最终stat与一次SHA核验时一致，未重读数组。完成分支已删除，未推送；
+只保留必要小型证据及canonical，无新增废弃测试数据，官方资产/安装缓存保留。
