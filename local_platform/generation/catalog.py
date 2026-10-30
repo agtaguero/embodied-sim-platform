@@ -317,6 +317,12 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     execution["asset_root"], execution["maniskill_package_asset_root"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "xArm6 原生专家资产不可用：" + str(exc)
+        if recipe["provider"] == "maniskill_official_ppo":
+            try:
+                from .native_ppo.assets import asset_identity
+                execution["ppo_native_assets"] = asset_identity(runtime_root(), execution["maniskill_package_asset_root"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "官方 PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_ycb_geometry":
             try:
                 from .native_ycb.assets import asset_identity
@@ -411,6 +417,11 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "method": "SCRIPT_PLANNER", "provider": "maniskill_xarm6_motionplanning", "release": "1.0.0",
              "robot_id": "xarm6_robotiq", "control_mode": "pd_joint_pos", "sampling_preset": "native_initial_state",
              "description": "固定 xArm6/Robotiq 官方规划器；七维原始关节角、真实 RGB 与完整终止状态。"}, "maniskill_replay")
+    add({"id": "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1", "name": "PickCube-v1 · 官方 PPO 策略",
+         "benchmark_id": "maniskill", "task_id": "PickCube-v1", "backend_id": "sapien",
+         "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo", "release": "1.0.0",
+         "robot_id": "panda", "control_mode": "pd_joint_delta_pos", "sampling_preset": "native_initial_state",
+         "description": "固定官方 PPO 权重与原网络；GPU 单环境 state 策略推理、真实 RGB 和每步归一化关节命令。"}, "maniskill_replay")
     add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
          "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",
          "method": "SCRIPT_PLANNER", "provider": "maniskill_ycb_geometry", "release": "1.0.0",
@@ -543,6 +554,8 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         coverage.append({"benchmark_id": benchmark, "total_tasks": len(tasks),
                          "implemented_script_tasks": len({item["task_id"] for item in recipes if item["method"] == "SCRIPT_PLANNER"}),
                          "validated_script_tasks": len({item["task_id"] for item in available if item["method"] == "SCRIPT_PLANNER"}),
+                         "implemented_policy_tasks": len({item["task_id"] for item in recipes if item["method"] == "POLICY_ROLLOUT"}),
+                         "validated_policy_tasks": len({item["task_id"] for item in available if item["method"] == "POLICY_ROLLOUT"}),
                          "validated_augmentation_tasks": len({item["task_id"] for item in available if item["method"] == "DEMO_AUGMENT"}),
                          "implemented_source_replay_tasks": len({item["task_id"] for item in recipes if item["method"] == "SOURCE_REPLAY"}),
                          "validated_source_replay_tasks": len({item["task_id"] for item in available if item["method"] == "SOURCE_REPLAY"}),

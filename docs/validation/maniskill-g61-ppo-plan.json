@@ -1,0 +1,59 @@
+{
+  "schema_version": "maniskill-g61-ppo-plan.v1",
+  "goal": "G6.1",
+  "base_commit": "2290aa7",
+  "scope": "One official pretrained PPO rollout binding; no training or new network definition.",
+  "task": "PickCube-v1",
+  "robot": "panda",
+  "method": "POLICY_ROLLOUT",
+  "control_mode": "pd_joint_delta_pos",
+  "observation_mode": "state",
+  "state_dimensions": 42,
+  "action_dimensions": 8,
+  "official_model_definition": "Unchanged layer_init and Agent AST nodes from complete SHA-verified official v3.0.1 examples/baselines/ppo/ppo_fast.py; identical np/torch/nn/Normal bindings. Training-only imports and entrypoint are not executed.",
+  "source_sha256": "ffe4f019513de92d2d2e6638126422865bf24e06390f77df68e71a1d2e237f77",
+  "checkpoint": {
+    "hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "path": "demos/PickCube-v1/rl/ppo_pd_joint_delta_pos_ckpt.pt",
+    "sha256": "78959417279892d73e4ed5930a6d8de8626a24eee0ec553dfc6af61391b0b356",
+    "bytes": 1156130,
+    "strict_load": "17 state_dict keys,287505 parameters; missing/unexpected keys empty; all weights finite."
+  },
+  "published_metadata": {
+    "git_blob_sha1": "8ec6d121c429d877ba53ef638bd3724c0e4b7f6e",
+    "original_commit": "baab60ede2e89167c1b7aaed41a9aa8e690a9d1e",
+    "original_branch": "il-baselines",
+    "original_num_envs": 1024,
+    "max_episode_steps": 50,
+    "binding_limit": "The publication commit differs from current3.0.1; this is a fresh compatibility validation, not a claim of identical training/runtime version or reproduction of official vectorized metrics."
+  },
+  "execution": {
+    "sim_backend": "physx_cuda",
+    "num_envs": 1,
+    "native_horizon": 50,
+    "policy": "deterministic official Agent.actor_mean",
+    "action_recording": "Finite raw actor output; clip normalized command to native[-1,1] bounds with documented equivalence to native controller preprocessing. Arm delta0.1rad from measured position; gripper absolute0.015+0.025*a meters.",
+    "observation_recording": "Keep original native state42 insertion order for policy. Independently capture official sensor RGB and native proprio/full state; T+1 frames and actual8D commands.",
+    "terminal_protocol": "First native success ends platform demonstration with complete final state. This differs from official default fixed50step ignore-terminations evaluation."
+  },
+  "limits": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "max_steps_safety_ceiling": 2000,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "requirements": [
+    "Exact current provider/source/checkpoint/metadata/robot/assets/PhysX library/runtime identities frozen before candidates",
+    "No hidden native warmup; first native environment construction is part of counted candidate",
+    "No runtime downloads or training; preserve canonical model/source caches",
+    "Focused tests, one final platform regression, frontend build, complete new dataset quality/training reader check",
+    "At least1 audited complete success may admit partial;0 or unresolved execution errors remain closed",
+    "Only actual admission changes trigger API/UI review; preserve16existing planner identities",
+    "Clean completed disposable test and intermediate payload; preserve canonical evidence and required fault reproduction",
+    "Local commit/mainff/postmerge verification/branch cleanup; no push"
+  ],
+  "preflight_evidence_root": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030",
+  "next": "Extend only other G4 listed official published combinations through shared provider after independent binding and bounded validation."
+}

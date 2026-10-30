@@ -172,13 +172,16 @@
     },
     {
       "id": "G6.1",
-      "status": "QUEUED",
+      "status": "DONE_FIRST_BINDING",
       "scope": "Official pretrained PPO rollout; start with one supported simple task and exact published weight/control/config, then extendsharedprovider to other bound combinations.",
       "weight_revision": "d674485bbffdd533914e52d272fdda34c0515608",
       "candidate_publications": 26,
       "activation_requirement": "Bind checkpoint LFS hash, official network definition, state/action dims, training metadata and compatible runtime/control identity; download only chosen missingweights and retaincache. Freeze nativebudget beforelaunch.",
       "training_only_rows": "AnymalC-Spin,PegInsertionSide,UnitreeG1PlaceAppleInBowl,UnitreeG1TransportBox have no checkpoint in inspectedrepositoryrevision; no automatic training or admission.",
-      "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen."
+      "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen.",
+      "result_report": "validation-maniskill-g61-ppo.json",
+      "accepted_binding": "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
+      "next_subgoal": "G6.1.1 PickCube pd_ee_delta_pos and pd_ee_delta_pose official published weights"
     },
     {
       "id": "G6.2",

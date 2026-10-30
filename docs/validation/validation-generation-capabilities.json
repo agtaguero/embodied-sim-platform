@@ -6008,6 +6008,22 @@
       "status": "passed",
       "target_reached": true,
       "worker_code_sha256": "78afbd518b8dd93b22fe63ccfb744752af214adb0f9b0d132c633054f8137f23"
+    },
+    "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 165,
+      "dataset_sha256": "73be1b5468ed5d70c040623ac000af7d5c1edacb5c28ab59d84b3c3a71333dac",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-1ae80c4b25404652bbe0",
+      "identity_sha256": "d081809dba9cf08a0ba2a3cd79266617b6316472f454a696131f577ce12aa3f4",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "048d302a26b69ffd3de008f6fc782355a3bd4fe90abeae498c96fe76409d53d2",
+      "quantity_shortfall": null,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030/native/report.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "7f63c17e16aa699a8710ae2ba99fd58b8f21a149938bb82fe2794c0134393513"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
