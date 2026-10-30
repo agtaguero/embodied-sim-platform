@@ -219,3 +219,30 @@ MakeIcedCoffee、CheesyBread、LowerHeat、PackDessert）暂不接入。不要�
 本阶段只保留后续需要的小型审计 JSON；无新仿真数组可清理。原始官方归档、安装缓存、
 资产、G1 有效输入及 20 条 READY / HDF5 均保留。旧 G1 中间数组已按其验收记录清理，
 仅剩元数据的历史不能声称仍可完整读回。
+
+
+## G2.22 官方 toaster oven 控制支持边界
+
+按 G2.0 原队列 `later_batches[13]` 的顺序接入 `AdjustToasterOvenTemperature`、
+`TurnOnToasterOven`；中间的 `SlideToasterOvenRack` 已有独立接入，保持原绑定。
+本节只说明官方契约；实际源、prepare、原生结果和准入状态见
+[本批计划](validation/robocasa-mimicgen-g2-toaster-oven-controls-plan.json)及
+[本批进度](validation/validation-robocasa-mimicgen-g2-toaster-oven-controls.json)，不由静态支持推定验收通过。
+
+两项均有冻结版本中的同名模板、配置、接口、环境和 `20250820` human 数据发布路径。
+配置继承 `ManipulateKnob_Config`：两阶段均引用 `knob`，首段结束信号为
+`stage_contact_knob`，原偏移 `[10,20]`；末段原值 `None`，有效偏移 `[0,0]`。
+保留 `select_src_per_subtask=false`、两阶段同一源示范、noise 0、插值 5 步及 NN 5。
+历史模板的 2024 HDF5 路径、`100_demos` mask 和 3010 trials 只作官方证据，
+不能覆盖实际 20250820 human 源身份或当前每任务预算。
+
+| 任务 | 官方姿态 / 接触对象 | 官方成功条件 |
+|---|---|---|
+| AdjustToasterOvenTemperature | `knob_temp_main` geom / `knob_temp` body 下全部 geom | `initial_temp < 0.5` 时缓存温度相对初值增加至少 0.15；否则降低至少 0.15 |
+| TurnOnToasterOven | `knob_time_main` geom / `knob_time` body 下全部 geom | 缓存 `time >= 0.1` |
+
+保留原始 `initial_temp` 的存在性和值、原场景设置及归一化关节语义，不重分配温度方向。
+定时器沿用官方 `update_state` 的循环顺序、`_last_time_update` 更新和 setter 前缓存值；
+保留任务中 `get_state(self)` 的原调用及 rack/tray 回退，不修补上游行为或追加 updater、
+setter、reset、forward、随机数调用。实际机器人、控制器、夹爪、fixture refs 和资源必须
+由各自源归档与正式 prepare/reset 观测确认，不借用其他任务的值或扩大引擎支持。

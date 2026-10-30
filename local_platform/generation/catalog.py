@@ -48,6 +48,8 @@ MIMICGEN_TASK_BINDINGS = (
     ("AdjustWaterTemperature", "robocasa_mimicgen_adjust_water_temperature", "robocasa-adjust-water-temperature-pretrain-20250820-mimicgen-v1"),
     ("TurnSinkSpout", "robocasa_mimicgen_turn_sink_spout", "robocasa-turn-sink-spout-pretrain-20250820-mimicgen-v1"),
     ("TurnOnToaster", "robocasa_mimicgen_turn_on_toaster", "robocasa-turn-on-toaster-pretrain-20250820-mimicgen-v1"),
+    ("AdjustToasterOvenTemperature", "robocasa_mimicgen_adjust_toaster_oven_temperature", "robocasa-adjust-toaster-oven-temperature-pretrain-20250820-mimicgen-v1"),
+    ("TurnOnToasterOven", "robocasa_mimicgen_turn_on_toaster_oven", "robocasa-turn-on-toaster-oven-pretrain-20250820-mimicgen-v1"),
     ("TurnOnMicrowave", "robocasa_mimicgen_turn_on_microwave", "robocasa-turn-on-microwave-pretrain-20250819-mimicgen-v1"),
     ("TurnOffMicrowave", "robocasa_mimicgen_turn_off_microwave", "robocasa-turn-off-microwave-pretrain-20250819-mimicgen-v1"),
     ("TurnOnStove", "robocasa_mimicgen_turn_on_stove", "robocasa-turn-on-stove-pretrain-20250819-mimicgen-v1"),

@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.22",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
-  "updated_at": "2026-10-30T02:33:24.121968+00:00",
+  "status": "INPUTS_PREPARED_IMPLEMENTATION_VALIDATION_PENDING",
+  "updated_at": "2026-10-30T02:59:11.521226+00:00",
   "scope": [
     "AdjustToasterOvenTemperature",
     "TurnOnToasterOven"
@@ -16,7 +16,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-toaster-oven-controls-plan.json",
-    "sha256": "620a8f78a2b4c8b9adad98c6a366b041c8debd20ba81b25cd51387f0a45eda9f"
+    "sha256": "6856db7ca7452a9cac32ce16a42a8e487a16d79bb0ccc56550211f306c6afb15"
   },
   "goal_tool_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/goal-tool-created.json",
@@ -45,18 +45,126 @@
   },
   "tasks": {
     "AdjustToasterOvenTemperature": {
-      "input_audit": "not_started",
-      "source_prepare": "not_started",
+      "input_audit": {
+        "status": "passed",
+        "archive_sha256": "a4408614a466d37211fa8d5971bdbd6def9c5d341d61ee73d5be0716d4d9496d",
+        "source_episodes": 107,
+        "source_frames": 21328,
+        "official_first10_unchanged": true,
+        "converter": "unchanged_generic",
+        "full_arrays_xml_assets_audit": "passed",
+        "source_samples": 21328,
+        "selected_samples": 1944,
+        "bootstrap_resources": 3605,
+        "input_sha256": "155c5db7b8efcd1a0e562b4a55da25f03d375288329d2a3f3c30c0ed647325c6",
+        "prepared_sha256": "703b89165552912d24be1ef4578a891a9650a8b798622025d90ae4dcc0c6e2d6",
+        "original_task_index_mapping_preserved": true
+      },
+      "source_prepare": {
+        "status": "passed",
+        "prepared_sha256": "703b89165552912d24be1ef4578a891a9650a8b798622025d90ae4dcc0c6e2d6",
+        "valid_source_count": 10,
+        "resolved_gripper_binding": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "actual_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/prepare-result.json",
+          "sha256": "61a3b4c4c9ec85bd55bc0ef8a2d6730963cd9dd9738480f3f46f234f3401cea8"
+        },
+        "parser_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/official-parser.json",
+          "sha256": "2316081f4a62dfee61a9b72c5cc9d8d224c8a94196b03c9df040c8f1a8094edf"
+        },
+        "diagnostic_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/resolved-gripper.json",
+          "sha256": "cd532ae594aa3324dd97a84ff6dc5a892e286ca02ad57c195ce2338214c53b1f"
+        },
+        "official_prepare_invocations": 1,
+        "diagnostic_resets": 1,
+        "cumulative_seconds": 81.11460415483452
+      },
       "native_preflight": "not_started",
       "formal": "not_started",
-      "admission_opened": false
+      "admission_opened": false,
+      "official_parser_valid_source_count": 10
     },
     "TurnOnToasterOven": {
-      "input_audit": "not_started",
-      "source_prepare": "not_started",
+      "input_audit": {
+        "status": "passed",
+        "archive_sha256": "ec5a291b21bf85e69f3f70170565c8549503b6345de99a646bb4546e563da07a",
+        "source_episodes": 103,
+        "source_frames": 17051,
+        "official_first10_unchanged": true,
+        "converter": "unchanged_generic",
+        "full_arrays_xml_assets_audit": "passed",
+        "source_samples": 17051,
+        "selected_samples": 1825,
+        "bootstrap_resources": 3402,
+        "input_sha256": "695860c70de966286ab50aadeb70299b7b3982223a5f40478d35b46fc39c5c72",
+        "prepared_sha256": "8adbf94530d948a96a03e2f7b4fcb713210a46c488f6b586250eb0f40880fed4",
+        "original_task_index_mapping_preserved": true
+      },
+      "source_prepare": {
+        "status": "passed",
+        "prepared_sha256": "8adbf94530d948a96a03e2f7b4fcb713210a46c488f6b586250eb0f40880fed4",
+        "valid_source_count": 10,
+        "resolved_gripper_binding": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "actual_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/prepare-result.json",
+          "sha256": "582d72e1448e70be2bc6c9e968109bf30ae5fb4fb300c4e0c3e4087bac8328b1"
+        },
+        "parser_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/official-parser.json",
+          "sha256": "fe3f4458a64d64c4cfe8dc1d7ae6f50f5a8b835b06e8970d3177171e52d0ee8e"
+        },
+        "diagnostic_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/resolved-gripper.json",
+          "sha256": "a1fffddd4d9b42ec4d0f5427c35523d613d4b78ada45ed6bde02c3bac46a1960"
+        },
+        "official_prepare_invocations": 1,
+        "diagnostic_resets": 1,
+        "cumulative_seconds": 82.11589232296683
+      },
       "native_preflight": "not_started",
       "formal": "not_started",
-      "admission_opened": false
+      "admission_opened": false,
+      "official_parser_valid_source_count": 10
     }
   },
   "tests": {
@@ -71,7 +179,7 @@
   "integration": {
     "status": "not_started"
   },
-  "next_action": "Review exact G2.22 helpers, then audit AdjustToasterOvenTemperature and TurnOnToasterOven 20250820 human sources in original order; select converters from actual metadata. Preserve false per-stage selection, offsets [10,20]/[0,0], initial_temp/direction and cached time lifecycle. No inherited source counts, extra controls, upstream repairs or old budgets.",
+  "next_action": "Run one combined full platform regression plus frontend cases/build on fully bound product, then freeze and execute serial bounded diagnostic/formal phases.",
   "admission_policy": {
     "id": "generation-positive-success.v1",
     "formal_target_episodes_per_task": 10,
@@ -95,5 +203,55 @@
   "execution": {
     "native_runs": 0,
     "native_generation_candidates": 0
-  }
+  },
+  "input_readiness": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/input-readiness-summary.json",
+    "sha256": "a378041400e7415e4c14d65de86c598050a1be706fade92641e488552f30ed51"
+  },
+  "preparation": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/input-preparation-summary.json",
+    "sha256": "c50879f6256e58c371be06dae4a1ac7d4ae8c9c42c8692f7cceb77390f58cb87"
+  },
+  "preparation_session": {
+    "session_id": 46831,
+    "observed_exit_code": 0,
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/preparation-terminal.json",
+      "sha256": "fcafe41db2e23ab8753773abd2e0f5c69bda8021a1936f001a068cc5048b744e"
+    }
+  },
+  "temporary_validation_links": {
+    "status": "active_for_current_validation",
+    "ledger": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/temporary-validation-links.json",
+      "sha256": "4a0959ba568e9c52941f39308b9fbd3669dfb26bba788d0e7ec7c046307fd2d7"
+    },
+    "targets_retained": true
+  },
+  "evidence_files": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/input-readiness-summary.json",
+      "sha256": "a378041400e7415e4c14d65de86c598050a1be706fade92641e488552f30ed51"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/input-preparation-summary.json",
+      "sha256": "c50879f6256e58c371be06dae4a1ac7d4ae8c9c42c8692f7cceb77390f58cb87"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/input-contract-root-review.json",
+      "sha256": "0e534bdaa11b4268a50d7ad08086c2f36d58fd8357efd91785c41cbb8ab18b78"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/installer-root-review.json",
+      "sha256": "574a94163fa1752bc4c77172c6f7d02f983db1eb825abecee2337e06a3221f44"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/prepare-tools-root-review.json",
+      "sha256": "a8d38b7e692f9462c6edddb51066664221e6122a58c645b35142c9f5879a685b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/native-tools-independent-review.json",
+      "sha256": "a91501160320210c95ad9fccca3f4cd59a9469e199c4295223dbabd9193c0fe3"
+    }
+  ]
 }

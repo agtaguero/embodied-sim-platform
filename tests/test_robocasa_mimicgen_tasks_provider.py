@@ -378,7 +378,7 @@ def test_identity_verification_precedes_official_imports(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('select_per_subtask', [True, False])
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'PreheatOven', 'TurnOnToaster'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'PreheatOven', 'TurnOnToaster', 'AdjustToasterOvenTemperature', 'TurnOnToasterOven'])
 def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path, select_per_subtask, task_id):
     original = config()
     original.experiment.generation.select_src_per_subtask = select_per_subtask
@@ -415,6 +415,8 @@ def test_config_applies_only_bound_official_pretrain_and_single_candidate_settin
     ('TurnOffStove', 'robocasa_mimicgen_turn_off_stove'),
     ('PreheatOven', 'robocasa_mimicgen_preheat_oven'),
     ('TurnOnToaster', 'robocasa_mimicgen_turn_on_toaster'),
+    ('AdjustToasterOvenTemperature', 'robocasa_mimicgen_adjust_toaster_oven_temperature'),
+    ('TurnOnToasterOven', 'robocasa_mimicgen_turn_on_toaster_oven'),
 ])
 def test_template_passes_single_source_selection_and_preserves_repeated_stage_indices(tmp_path, monkeypatch, task_id, provider_id):
     created, calls, _ = install(monkeypatch)
@@ -484,6 +486,8 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_adjust_water_temperature', 'AdjustWaterTemperature'),
     ('robocasa_mimicgen_turn_sink_spout', 'TurnSinkSpout'),
     ('robocasa_mimicgen_turn_on_toaster', 'TurnOnToaster'),
+    ('robocasa_mimicgen_adjust_toaster_oven_temperature', 'AdjustToasterOvenTemperature'),
+    ('robocasa_mimicgen_turn_on_toaster_oven', 'TurnOnToasterOven'),
     ('robocasa_mimicgen_turn_on_microwave', 'TurnOnMicrowave'),
     ('robocasa_mimicgen_turn_off_microwave', 'TurnOffMicrowave'),
     ('robocasa_mimicgen_turn_on_stove', 'TurnOnStove'),

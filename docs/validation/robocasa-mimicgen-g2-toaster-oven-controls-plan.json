@@ -2,14 +2,14 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.22",
   "created_at": "2026-10-30T02:19:45.411588+00:00",
-  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "status": "INPUTS_PREPARED_IMPLEMENTATION_VALIDATION_PENDING",
   "activated": true,
   "goal_tool_created": true,
   "scope": [
     "AdjustToasterOvenTemperature",
     "TurnOnToasterOven"
   ],
-  "scope_note": "Original later_batches index13 kitchen_toaster_oven remaining tasks, preserving original order; SlideToasterOvenRack already registered and excluded. G2.22 name is proposed only.",
+  "scope_note": "Original later_batches index13 kitchen_toaster_oven remaining tasks, preserving original order; SlideToasterOvenRack already registered and excluded. G2.22 is activated; actual input and preparation evidence recorded below.",
   "activation_preconditions": [
     "G2.21 original coordinator/formal and independent offline audit statuses recorded; all retained successes read back, exact cleanup complete.",
     "G2.21 local commits linearly integrated, main/post-merge/deployment/API/UI checked, completed branch/worktree released as applicable, current goal truly completed.",
@@ -179,19 +179,229 @@
         "fresh_reset_required": "Once per actual task, observe native toaster oven model/joint ranges, rack/tray fallback, exact knob pose/contact geoms, cached temperature/time, initial_temp/should_increase where applicable, _last_time_update and original success; observational before/after state and RNG must match."
       },
       "source_metadata": {
-        "status": "pending_actual_archive_audit",
+        "status": "actual_source_and_official_prepare_verified",
         "unknown_fields_not_inferred_from_code": true,
-        "source_episode_count": null,
-        "source_samples": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types_present": null,
+        "source_episode_count": 107,
+        "source_samples": 21328,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "composite_controller_specific_configs": {
+            "left_offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_offset": [
+              -0.15,
+              0.0,
+              0.35
+            ],
+            "left2arm_transform": [
+              [
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1
+              ]
+            ],
+            "right2arm_transform": [
+              [
+                0,
+                0.7071068,
+                0.7071068,
+                0
+              ],
+              [
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0.7071068,
+                -0.7071068,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1
+              ]
+            ],
+            "left2finger_transform": [
+              [
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1
+              ]
+            ],
+            "right2finger_transform": [
+              [
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1
+              ]
+            ],
+            "body_part_ordering": [
+              "right",
+              "right_gripper",
+              "base",
+              "torso"
+            ]
+          },
+          "body_parts": {
+            "right": {
+              "type": "OSC_POSE",
+              "input_max": 1,
+              "input_min": -1,
+              "output_max": [
+                0.05,
+                0.05,
+                0.05,
+                0.5,
+                0.5,
+                0.5
+              ],
+              "output_min": [
+                -0.05,
+                -0.05,
+                -0.05,
+                -0.5,
+                -0.5,
+                -0.5
+              ],
+              "kp": 150,
+              "damping_ratio": 1,
+              "impedance_mode": "fixed",
+              "kp_limits": [
+                0,
+                300
+              ],
+              "damping_ratio_limits": [
+                0,
+                10
+              ],
+              "position_limits": null,
+              "orientation_limits": null,
+              "uncouple_pos_ori": true,
+              "input_type": "delta",
+              "input_ref_frame": "base",
+              "interpolation": null,
+              "ramp_ratio": 0.2,
+              "gripper": {
+                "type": "GRIP"
+              }
+            },
+            "torso": {
+              "type": "JOINT_POSITION",
+              "interpolation": "null",
+              "kp": 2000
+            },
+            "base": {
+              "type": "JOINT_VELOCITY",
+              "interpolation": "null"
+            }
+          }
+        },
+        "gripper_types_present": false,
         "gripper_types": null,
-        "post_reset_gripper": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "task_refs": null,
-        "refs": null,
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "fixture_refs": {
+          "{\"toaster_oven\": \"toaster_oven_left_group\"}": 17,
+          "{\"toaster_oven\": \"toaster_oven_left_group_1\"}": 22,
+          "{\"toaster_oven\": \"toaster_oven_right_group_1\"}": 21,
+          "{\"toaster_oven\": \"toaster_oven_main_group\"}": 18,
+          "{\"toaster_oven\": \"toaster_oven_main_group_1\"}": 20,
+          "{\"toaster_oven\": \"toaster_oven_front_group_1\"}": 7,
+          "{\"toaster_oven\": \"toaster_oven_front_group_2\"}": 2
+        },
+        "object_cfgs": {
+          "0": 107
+        },
+        "task_refs": {
+          "all_absent": true
+        },
+        "refs": {
+          "all_absent": true
+        },
         "initial_temp": null,
         "initial_should_increase": null,
         "toaster_oven_model": null,
@@ -207,18 +417,73 @@
         "action_layout": null,
         "state_layout": null,
         "fps": null,
-        "collection_versions": null,
-        "frozen_input_pool": null,
-        "official_parser_valid_source_count": null,
-        "input_sha256": null,
-        "prepared_sha256": null,
-        "assets_manifest_sha256": null
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "frozen_input_pool": [
+          "episode_000000",
+          "episode_000001",
+          "episode_000002",
+          "episode_000003",
+          "episode_000004",
+          "episode_000005",
+          "episode_000006",
+          "episode_000007",
+          "episode_000008",
+          "episode_000009"
+        ],
+        "official_parser_valid_source_count": 10,
+        "input_sha256": "155c5db7b8efcd1a0e562b4a55da25f03d375288329d2a3f3c30c0ed647325c6",
+        "prepared_sha256": "703b89165552912d24be1ef4578a891a9650a8b798622025d90ae4dcc0c6e2d6",
+        "assets_manifest_sha256": null,
+        "detailed_source_metadata": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/source-metadata-contract-observation.json",
+          "sha256": "d3dfd7e684fdd6aad02b296d2e7ba8521653d11e20faedf3b3973b0c6bb7a14a"
+        },
+        "initial_temp_present_episodes": 107,
+        "original_should_increase_present_episodes": 0
       },
       "source_prepare": {
-        "status": "not_started",
-        "prepared_sha256": null,
-        "valid_source_count": null,
-        "resolved_gripper_binding": null
+        "status": "passed",
+        "prepared_sha256": "703b89165552912d24be1ef4578a891a9650a8b798622025d90ae4dcc0c6e2d6",
+        "valid_source_count": 10,
+        "resolved_gripper_binding": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "actual_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/prepare-result.json",
+          "sha256": "61a3b4c4c9ec85bd55bc0ef8a2d6730963cd9dd9738480f3f46f234f3401cea8"
+        },
+        "parser_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/official-parser.json",
+          "sha256": "2316081f4a62dfee61a9b72c5cc9d8d224c8a94196b03c9df040c8f1a8094edf"
+        },
+        "diagnostic_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/resolved-gripper.json",
+          "sha256": "cd532ae594aa3324dd97a84ff6dc5a892e286ca02ad57c195ce2338214c53b1f"
+        },
+        "official_prepare_invocations": 1,
+        "diagnostic_resets": 1,
+        "cumulative_seconds": 81.11460415483452
       },
       "native_status": "not_started",
       "admission_status": "not_evaluated",
@@ -229,13 +494,13 @@
         "archive_key": "pretrain/atomic/AdjustToasterOvenTemperature/20250820/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/h0b3914va87p9d23o1efibppvvzc5j55",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/h0b3914va87p9d23o1efibppvvzc5j55.tar",
-        "network_verified": false,
-        "payload_status": "not_downloaded_or_read_in_this_static_review",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "archive_path": null
+        "network_verified": true,
+        "payload_status": "complete_archive_and_full_retained_payload_audited",
+        "archive_sha256": "a4408614a466d37211fa8d5971bdbd6def9c5d341d61ee73d5be0716d4d9496d",
+        "archive_size_bytes": 69437440,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-toaster-oven-controls-20261030/AdjustToasterOvenTemperature-20250820-lerobot.tar"
       },
-      "input_ready": false,
+      "input_ready": true,
       "currently_registered": false
     },
     {
@@ -401,19 +666,229 @@
         "fresh_reset_required": "Once per actual task, observe native toaster oven model/joint ranges, rack/tray fallback, exact knob pose/contact geoms, cached temperature/time, initial_temp/should_increase where applicable, _last_time_update and original success; observational before/after state and RNG must match."
       },
       "source_metadata": {
-        "status": "pending_actual_archive_audit",
+        "status": "actual_source_and_official_prepare_verified",
         "unknown_fields_not_inferred_from_code": true,
-        "source_episode_count": null,
-        "source_samples": null,
-        "robot_id": null,
-        "controller": null,
-        "gripper_types_present": null,
+        "source_episode_count": 103,
+        "source_samples": 17051,
+        "robot_id": "PandaOmron",
+        "controller": {
+          "type": "HYBRID_MOBILE_BASE",
+          "composite_controller_specific_configs": {
+            "left_offset": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "right_offset": [
+              -0.15,
+              0.0,
+              0.35
+            ],
+            "left2arm_transform": [
+              [
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1
+              ]
+            ],
+            "right2arm_transform": [
+              [
+                0,
+                0.7071068,
+                0.7071068,
+                0
+              ],
+              [
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0.7071068,
+                -0.7071068,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1
+              ]
+            ],
+            "left2finger_transform": [
+              [
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1
+              ]
+            ],
+            "right2finger_transform": [
+              [
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                1
+              ]
+            ],
+            "body_part_ordering": [
+              "right",
+              "right_gripper",
+              "base",
+              "torso"
+            ]
+          },
+          "body_parts": {
+            "right": {
+              "type": "OSC_POSE",
+              "input_max": 1,
+              "input_min": -1,
+              "output_max": [
+                0.05,
+                0.05,
+                0.05,
+                0.5,
+                0.5,
+                0.5
+              ],
+              "output_min": [
+                -0.05,
+                -0.05,
+                -0.05,
+                -0.5,
+                -0.5,
+                -0.5
+              ],
+              "kp": 150,
+              "damping_ratio": 1,
+              "impedance_mode": "fixed",
+              "kp_limits": [
+                0,
+                300
+              ],
+              "damping_ratio_limits": [
+                0,
+                10
+              ],
+              "position_limits": null,
+              "orientation_limits": null,
+              "uncouple_pos_ori": true,
+              "input_type": "delta",
+              "input_ref_frame": "base",
+              "interpolation": null,
+              "ramp_ratio": 0.2,
+              "gripper": {
+                "type": "GRIP"
+              }
+            },
+            "torso": {
+              "type": "JOINT_POSITION",
+              "interpolation": "null",
+              "kp": 2000
+            },
+            "base": {
+              "type": "JOINT_VELOCITY",
+              "interpolation": "null"
+            }
+          }
+        },
+        "gripper_types_present": false,
         "gripper_types": null,
-        "post_reset_gripper": null,
-        "fixture_refs": null,
-        "object_cfgs": null,
-        "task_refs": null,
-        "refs": null,
+        "post_reset_gripper": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "fixture_refs": {
+          "{\"toaster_oven\": \"toaster_oven_left_group_1\"}": 21,
+          "{\"toaster_oven\": \"toaster_oven_front_group_1\"}": 8,
+          "{\"toaster_oven\": \"toaster_oven_main_group_1\"}": 31,
+          "{\"toaster_oven\": \"toaster_oven_right_group_1\"}": 17,
+          "{\"toaster_oven\": \"toaster_oven_main_group\"}": 11,
+          "{\"toaster_oven\": \"toaster_oven_left_group\"}": 14,
+          "{\"toaster_oven\": \"toaster_oven_front_group_2\"}": 1
+        },
+        "object_cfgs": {
+          "0": 103
+        },
+        "task_refs": {
+          "all_absent": true
+        },
+        "refs": {
+          "all_absent": true
+        },
         "initial_temp": null,
         "initial_should_increase": null,
         "toaster_oven_model": null,
@@ -429,18 +904,73 @@
         "action_layout": null,
         "state_layout": null,
         "fps": null,
-        "collection_versions": null,
-        "frozen_input_pool": null,
-        "official_parser_valid_source_count": null,
-        "input_sha256": null,
-        "prepared_sha256": null,
-        "assets_manifest_sha256": null
+        "collection_versions": {
+          "mujoco_version": "3.3.1",
+          "robocasa_version": "0.5.1",
+          "robosuite_version": "1.5.2"
+        },
+        "frozen_input_pool": [
+          "episode_000000",
+          "episode_000001",
+          "episode_000002",
+          "episode_000003",
+          "episode_000004",
+          "episode_000005",
+          "episode_000006",
+          "episode_000007",
+          "episode_000008",
+          "episode_000009"
+        ],
+        "official_parser_valid_source_count": 10,
+        "input_sha256": "695860c70de966286ab50aadeb70299b7b3982223a5f40478d35b46fc39c5c72",
+        "prepared_sha256": "8adbf94530d948a96a03e2f7b4fcb713210a46c488f6b586250eb0f40880fed4",
+        "assets_manifest_sha256": null,
+        "detailed_source_metadata": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/source-metadata-contract-observation.json",
+          "sha256": "f2b620c9a47f673fd2f285df929dd367d46f4b212056b9173642d939aa07520a"
+        },
+        "initial_temp_present_episodes": 0,
+        "original_should_increase_present_episodes": 0
       },
       "source_prepare": {
-        "status": "not_started",
-        "prepared_sha256": null,
-        "valid_source_count": null,
-        "resolved_gripper_binding": null
+        "status": "passed",
+        "prepared_sha256": "8adbf94530d948a96a03e2f7b4fcb713210a46c488f6b586250eb0f40880fed4",
+        "valid_source_count": 10,
+        "resolved_gripper_binding": {
+          "selection": "official_environment_default",
+          "robots": [
+            {
+              "robot_model": "robosuite.models.robots.compositional.PandaOmron",
+              "default_gripper": {
+                "right": "PandaGripper"
+              },
+              "requested_gripper": {
+                "right": "default"
+              },
+              "grippers": {
+                "right": {
+                  "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+                  "dof": 1
+                }
+              }
+            }
+          ]
+        },
+        "actual_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/prepare-result.json",
+          "sha256": "582d72e1448e70be2bc6c9e968109bf30ae5fb4fb300c4e0c3e4087bac8328b1"
+        },
+        "parser_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/official-parser.json",
+          "sha256": "fe3f4458a64d64c4cfe8dc1d7ae6f50f5a8b835b06e8970d3177171e52d0ee8e"
+        },
+        "diagnostic_report": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/resolved-gripper.json",
+          "sha256": "a1fffddd4d9b42ec4d0f5427c35523d613d4b78ada45ed6bde02c3bac46a1960"
+        },
+        "official_prepare_invocations": 1,
+        "diagnostic_resets": 1,
+        "cumulative_seconds": 82.11589232296683
       },
       "native_status": "not_started",
       "admission_status": "not_evaluated",
@@ -451,13 +981,13 @@
         "archive_key": "pretrain/atomic/TurnOnToasterOven/20250820/lerobot.tar",
         "box_shared_url": "https://utexas.box.com/s/nhqcpfvibyo5ctabai4ljn0buf64ob04",
         "derived_direct_archive_url": "https://utexas.box.com/shared/static/nhqcpfvibyo5ctabai4ljn0buf64ob04.tar",
-        "network_verified": false,
-        "payload_status": "not_downloaded_or_read_in_this_static_review",
-        "archive_sha256": null,
-        "archive_size_bytes": null,
-        "archive_path": null
+        "network_verified": true,
+        "payload_status": "complete_archive_and_full_retained_payload_audited",
+        "archive_sha256": "ec5a291b21bf85e69f3f70170565c8549503b6345de99a646bb4546e563da07a",
+        "archive_size_bytes": 59392000,
+        "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-toaster-oven-controls-20261030/TurnOnToasterOven-20250820-lerobot.tar"
       },
-      "input_ready": false,
+      "input_ready": true,
       "currently_registered": false
     }
   ],
@@ -943,8 +1473,8 @@
     }
   },
   "template_source_note": "Historical2024 HDF5 paths/100_demos masks/3010trials/case-sensitive kitchen_ToasterOven output paths are evidence only. Audit exact published20250820 human archives and preserve original first10; no implied availability or compatibility.",
-  "next_action": "Review exact G2.22 helpers, then audit AdjustToasterOvenTemperature and TurnOnToasterOven 20250820 human sources in original order; select converters from actual metadata. Preserve false per-stage selection, offsets [10,20]/[0,0], initial_temp/direction and cached time lifecycle. No inherited source counts, extra controls, upstream repairs or old budgets.",
-  "updated_at": "2026-10-30T02:33:24.121968+00:00",
+  "next_action": "Run one combined full platform regression plus frontend cases/build on fully bound product, then freeze and execute serial bounded diagnostic/formal phases.",
+  "updated_at": "2026-10-30T02:59:11.521226+00:00",
   "frozen_official_sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
