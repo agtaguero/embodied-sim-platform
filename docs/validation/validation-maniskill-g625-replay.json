@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g625-replay-validation.v1",
-  "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+  "status": "ACCEPTED_WITH_QUANTITY_SHORTFALL",
   "base_commit": "a088d2fc68f2a2b7cb8697fdccc66d74fd01501d",
   "plan": "maniskill-g625-replay-plan.json",
   "plan_sha256": "6589427e9582eedd8fa1592a9b63692d86b445f326600cb3413d4494cac0ad8c",
@@ -229,7 +229,7 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g625-replay-pusht-pos-20261031/frontend-build.json",
       "sha256": "821e138c990410b5dbae9dfcb7322e6e3e7212399f1939ff9a7aabfb496854db"
     },
-    "integration": "pending"
+    "integration": "Actual API/UI passed, new mode label selected, panda_stick and freeze-plan availability verified; no generation submitted."
   },
   "references": {
     "input-preflight.json": {
@@ -274,11 +274,11 @@
     },
     "next-goal-preflight.json": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g625-replay-pusht-pos-20261031/next-goal-preflight.json",
-      "sha256": "4196cc69a450a7b501d955934b8c5617120da4f2814c9b7d868f0695e25fe625"
+      "sha256": "4c713fda2f517c9c3e0793d6dbbd3acf0478d89bcedde3e8447ebac02b03e174"
     },
     "next-candidate-audit.json": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g625-replay-pusht-pos-20261031/next-candidate-audit.json",
-      "sha256": "c19427cd690b8a3eda9b7df435da2262c63be0df99eca2297e2075ccdb496cce"
+      "sha256": "6b7fbe1a06ba1c85074324faa4f109b91055292e4ba3c79b264ffe02427e0f6c"
     }
   },
   "published_inventory_reconciliation": {
@@ -341,5 +341,20 @@
       "isolated_control_data_removed": true
     }
   },
-  "next": "G6.2.6: exact official PullCube-v1/panda/pd_ee_delta_pose SOURCE_REPLAY preflight. Verify the exact official H5 and metadata, full-state layout, raw action/controller compatibility and native50-step horizon before any execution. No native validation or admission implied by this proposal; held scopes stay excluded. G6.2 stays IN_PROGRESS."
+  "next": "G6.2.6: exact official PullCube-v1/panda/pd_ee_delta_pose SOURCE_REPLAY preflight. Verify the exact official H5 and metadata, full-state layout, raw action/controller compatibility and native50-step horizon before any execution. No native validation or admission implied by this proposal; held scopes stay excluded. G6.2 stays IN_PROGRESS.",
+  "integration": {
+    "feature_commit": "a4d7339469f0777d04717d0c57b92acb669330c8",
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g625-replay-pusht-pos-20261031/api-review.json",
+    "api_review_sha256": "1e97d7292c84654f5fde898f19e03921b64fd1db2cdec3ac70c26088cb85f773",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g625-replay-pusht-pos-20261031/ui-review.json",
+    "ui_review_sha256": "bfaa18c8c1298902dc8d56650562ebaf579a26718dddc245f5e4de18309fc14b",
+    "main_linear_ff": true,
+    "source_equal_to_tested": true,
+    "pushed": false,
+    "branch_cleanup": "Delete completed branch after this documentation-only fast-forward and clean-tree check."
+  },
+  "next_preflight": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g625-replay-pusht-pos-20261031/next-goal-preflight.json",
+    "sha256": "4c713fda2f517c9c3e0793d6dbbd3acf0478d89bcedde3e8447ebac02b03e174"
+  }
 }
