@@ -206,7 +206,7 @@
     },
     {
       "id": "G6.1.2",
-      "status": "NATIVE_PASSED_INTEGRATION_PENDING",
+      "status": "DONE",
       "scope": "Official PushCube Panda state35 EEposition/EEpose/jointdelta PPO, independent provider preserving19 prior identities.",
       "result_report": "validation-maniskill-g612-ppo.json",
       "accepted_bindings": [
