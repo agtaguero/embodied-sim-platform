@@ -1,0 +1,129 @@
+{
+  "schema_version": "robotwin-g315-official-compatibility-plan.v1",
+  "goal_id": "G3.15",
+  "status": "ACTIVE_PENDING_COMPATIBILITY_AUDIT",
+  "activated_at": "2026-10-30T09:16:06.027123+00:00",
+  "base_commit": "768e1f7f0ad34cf6f8654de5ba99f79f688ab94e",
+  "branch": "codex/robotwin-g3-cabinet-compatibility",
+  "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+  "reviewed_parent": {
+    "path": "/home/byd/Projects/sim-platform/docs/validation/robotwin-g3-remaining-remediation-plan.json",
+    "sha256": "028e677be96ccbeadb9901eaf0b35d2043817e50b3099a2eaca2f4179709c323"
+  },
+  "parent_pointer": "/items/0",
+  "scope_document": {
+    "path": "/home/byd/Projects/sim-platform/docs/validation/robotwin-g3-cabinet-official-compatibility-followup.json",
+    "sha256": "093edc633d881ae7ce42ed89ae1e732be0dc4d5b170ee2f2fa262a7cf1d9bb70"
+  },
+  "previous_goal_completion": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/goal-tool-completion.json",
+    "sha256": "d30f874357522c2570b8c6a433d0f47f08ccb74511ca7da419ed4525ad7cd65d"
+  },
+  "previous_main_integration": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/final-integration-record.json",
+    "sha256": "f1131e20a0bc67fcef2e9a7b90f0df414988499161151247fbcbe3d31304b501"
+  },
+  "previous_independent_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/independent-review.json",
+    "sha256": "395d18655917a5978f115386c68bd0b58b4cd02e45683c5132f515eb5f1b1475"
+  },
+  "goal_tool_created": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030/goal-tool-created.json",
+    "sha256": "0c22bf2b58a04030f0bf6dda3a8afbc98fac7ed29f508effbe7f803827e33705"
+  },
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-compatibility-20261030",
+  "frozen_execution_context": {
+    "official_robotwin_commit": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+    "installed_curobo_commit": "d64c4b005459db10c5dd867d8b30a87d5bda9bdb",
+    "installed_curobo_metadata_version": "0.7.8",
+    "provider_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+    "engine": "SAPIEN",
+    "robot": "aloha-agilex",
+    "configuration": "randomized"
+  },
+  "limits": {
+    "new_native_candidates": 0,
+    "new_preparation_attempts": 0,
+    "payload_reads_hashes_stats": 0,
+    "new_exports": 0,
+    "source_provider_capture_protocol_product_gate_changes": 0,
+    "dependency_installs_upgrades": 0,
+    "service_restarts": 0,
+    "full_regression_build_API_UI": 0
+  },
+  "existing_proof_refs": {
+    "diagnostic-0.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/diagnostic-0.json",
+      "sha256": "8ab7483661552ae8e74414ad459f678ce953abbb410f3f21f415b350bbdcd199"
+    },
+    "diagnostic-1.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/diagnostic-1.json",
+      "sha256": "4d30ca654ed265c28d6245d7126579e567303600efe0e84c9db566ac6c615a32"
+    },
+    "cause-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/cause-review.json",
+      "sha256": "b89b130cd03795064ee2905d7f5fb1fb23db5a259b236599206adb5a137b88c4"
+    },
+    "runtime-result.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/runtime-result.json",
+      "sha256": "f0a1335fe9213e9b57dc7fbd1b0438ee446640a4aa84b6e44c0146d72e5b74d6"
+    },
+    "static-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/static-preflight.json",
+      "sha256": "55be133a138f76ea0e503e214891a908cc727240ffe3c9b821fd230258a4214e"
+    },
+    "cleanup-record.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/cleanup-record.json",
+      "sha256": "2ad272ecb1b4bbd435ff21d3750aa117995bad6526958b2d6111b4f2d8f961af"
+    }
+  },
+  "reconciled_scope": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/scope-matrix.json",
+    "sha256": "d10364573287fd14350da63c716a06be6256e4a8e34476ddbe59b4c1d149c3e8"
+  },
+  "current_identity_continuity": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-scope-closeout-20261030/identity-deployment-review.json",
+    "sha256": "19163a0e2bb22622b2b6ffdeb1fe2a8a7a07401fb3cfce2fee56a350997839df"
+  },
+  "current_gate_sha256": "1c121ce636d14aef5c51314dbd1ab379149fb1edb1ca8a0d932a5755473efc71",
+  "known_direct_cause": "Both fixed diagnostic seeds return INVALID_PARTIAL_POSE_COST_METRIC/valid_query=false inright-arm constrained-grasp approach; firstplanfalse atcabinetline80 vsobjectline79. Earliercaughtbatch shapeexceptions aredistinct.",
+  "unknowns": [
+    "Actual FK/projected_pose/orientation distance operands were not sampled.",
+    "No proved frame-conversion bug or applicable official correction.",
+    "Not evidence that alloriginal8seeds sharethisdynamiccause."
+  ],
+  "work": [
+    {
+      "id": "C1",
+      "action": "Bind actual localofficialsource,installation/dependencyinstructions,cuRoboeditableorigin/revision androbot/constraintconfig; distinguish declaredrequirementsfromworkingobservedversions."
+    },
+    {
+      "id": "C2",
+      "action": "Trace exact official constraint/mask/frame path and cuRobo rejectionguard usingretainedJSON observations; distinguish directlyobserved facts,sourceinference andunmeasuredmechanism. No newFK/sim/runtimeexperiment."
+    },
+    {
+      "id": "C3",
+      "action": "Consult necessary official repositorydocumentation/commits/issues andcuRoboofficialdocs; retainexactURLs,revisions,accessdates andapplicability. Do not use third-party workaround asofficialsupport."
+    },
+    {
+      "id": "C4",
+      "action": "Produce version/supportmatrix and official-compatibility-report.json. Ifsupportedremedyexists,prepareconcreteminimalimplementation/identity/revalidationplan only; otherwisefreeze exactremainingblocker andminimalnext evidence. Searchabsence isnotproofunsupported."
+    },
+    {
+      "id": "C5",
+      "action": "Independentreview,mappedrequirementsanddoclinks; normal localcommit/mainff-only/postmerge/branchcleanup. Onlynecessarysmallresearchartifacts retained; officialdata/assets/installcachesprotected."
+    }
+  ],
+  "prohibited_shortcuts": [
+    "Do notalterexpert/taskposes ordisableconstraints.",
+    "Do notrelaxnativeplan/check_success/jointlegalityconditions.",
+    "Do notclaimdifferenttask/seed/configsuccess proves thisrecipe.",
+    "Do notcountdiagnostics asnewtrainingdata orautomaticallyspendunused6/newnativeenvelope.",
+    "Do notdeclarecabinetfixed/admitted,RoboTwinfulldelivery orstartManiSkill."
+  ],
+  "completion": "A source-backed official compatibility assessment and concrete reviewed nextstep, documented and integrated; not capabilitysuccess.",
+  "separate_remaining_recipe": "robotwin.put_bottles_dustbin.clean.script.v1 keepsits2existingheldsuccesses andindependentexactexception-sourcefollowup.",
+  "execution_started": false,
+  "native_candidates": 0,
+  "payload_operations": 0
+}
