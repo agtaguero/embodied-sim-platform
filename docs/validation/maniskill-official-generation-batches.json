@@ -181,7 +181,7 @@
       "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen.",
       "result_report": "validation-maniskill-g61-ppo.json",
       "accepted_binding": "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
-      "next_subgoal": "G6.1.6 StackCube official published policies",
+      "next_subgoal": "G6.1.7 LiftPegUpright official published policies",
       "accepted_bindings": [
         "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
         "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
@@ -196,7 +196,10 @@
         "maniskill.PokeCube-v1.panda.ppo.pd_joint_delta_pos.v1",
         "maniskill.RollBall-v1.panda.ppo.pd_ee_delta_pos.v1",
         "maniskill.RollBall-v1.panda.ppo.pd_ee_delta_pose.v1",
-        "maniskill.RollBall-v1.panda.ppo.pd_joint_delta_pos.v1"
+        "maniskill.RollBall-v1.panda.ppo.pd_joint_delta_pos.v1",
+        "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pos.v1",
+        "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pose.v1",
+        "maniskill.StackCube-v1.panda_wristcam.ppo.pd_joint_delta_pos.v1"
       ]
     },
     {
@@ -279,6 +282,28 @@
         }
       },
       "next_subgoal": "G6.1.6 StackCube official published policies"
+    },
+    {
+      "id": "G6.1.6",
+      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "scope": "Official StackCube PandaWristCam state48 EEposition/EEpose/jointdelta PPO; independent provider preserves30 prior identities, v3URDF and both native cameras/horizon50.",
+      "result_report": "validation-maniskill-g616-ppo.json",
+      "accepted_bindings": [
+        "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pos.v1",
+        "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pose.v1",
+        "maniskill.StackCube-v1.panda_wristcam.ppo.pd_joint_delta_pos.v1"
+      ],
+      "accepted_episodes": 24,
+      "attempted_candidates": 41,
+      "held_bindings": [],
+      "quantity_shortfalls": {
+        "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pos.v1": {
+          "actual": 4,
+          "reason": "candidate_budget",
+          "target": 10
+        }
+      },
+      "next_subgoal": "G6.1.7 LiftPegUpright official published policies"
     },
     {
       "id": "G6.2",

@@ -1371,3 +1371,10 @@ ManiSkill官方规划现为17组合中16项准入、65条成功证据；xArm6 St
 保留官方机器人根位姿初始化及reached_status奖励行为，成功仅按球与目标xy距离<0.1判定；原始actor动作直接交给官方控制器。三组模型、metadata、源码和资产按固定版本核对，旧27项身份与证据未变，Poke位置/RoboTwin两项/xArmStackCube不重跑。
 针对性13项、完整回归4196项通过（12跳过）。完整正式21条与官方缓存保留，84个重复中间文件约39.5MB及测试临时目录已清理。实际API/UI确认位置控制1/10部分准入并标注缺口，末端姿态与关节控制各10/10可用；旧27项准入身份未变。功能已线性合入main，Git最终状态见验收记录所链本地收尾报告。
 详见[冻结计划](validation/maniskill-g615-ppo-plan.json)与[本轮验收](validation/validation-maniskill-g615-ppo.json)。
+
+### G6.1.6 — StackCube官方PPO原生验证完成，进行集成收尾
+
+固定3.0.1/PandaWristCam/state48/GPU单环境，`pd_ee_delta_pos` 20次候选/4条成功；`pd_ee_delta_pose` 10次候选/10条成功；`pd_joint_delta_pos` 11次候选/10条成功。共41候选、24条完整成功、372步及训练读取通过；拒绝均为官方50步时限，无执行错误、额外预热或追加候选。
+保留官方PandaWristCam/v3URDF、初始化与采样；成功由原生堆叠位置、静止和松手条件判定。原始actor动作直接交给官方控制器，两路RGB逐帧完整并分别核对质量。固定模型、metadata、源码与资产校验通过，历史默认机器人也已核实；旧30项身份与证据未变，延期项不重跑。
+针对性17项、完整回归4213项通过（12跳过）。完整正式24条与官方缓存保留，96个重复中间文件约52.7MB及测试临时目录已清理。按实际成功数量准入或停用；API/UI和Git收尾尚待完成。
+详见[冻结计划](validation/maniskill-g616-ppo-plan.json)与[本轮验收](validation/validation-maniskill-g616-ppo.json)。

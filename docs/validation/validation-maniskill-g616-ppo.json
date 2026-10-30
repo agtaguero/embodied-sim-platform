@@ -1,0 +1,211 @@
+{
+  "schema_version": "maniskill-g616-ppo-validation.v1",
+  "status": "ACCEPTED_WITH_QUANTITY_SHORTFALL_PENDING_API_UI_GIT",
+  "base_commit": "dcaea08",
+  "plan": "maniskill-g616-ppo-plan.json",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "StackCube-v1",
+    "robot": "panda_wristcam",
+    "policy_observation": "state",
+    "policy_state_dimension": 48,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "camera_names": [
+      "base_camera",
+      "hand_camera"
+    ]
+  },
+  "native_result": {
+    "status": "passed_with_quantity_shortfall",
+    "native_batches": 3,
+    "attempts": 41,
+    "accepted": 24,
+    "commands": 372,
+    "results": [
+      {
+        "recipe_id": "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pos.v1",
+        "status": "partial",
+        "identity_sha256": "9b8196b02ced1ee6d2128cb7df22e1148d5c918e3f003fe65b724c6c76f80331",
+        "generation_id": "gen-fbb67612281f49e68037",
+        "dataset_id": "dataset-gen-fbb67612281f49e68037",
+        "dataset_sha256": "f912476786b9aa2b2c3798efab4c8f750ff0d7bc25e8e99ded04086fd269b45d",
+        "attempted_candidates": 20,
+        "accepted_episodes": 4,
+        "commands": 88,
+        "training_reader_transitions": 88,
+        "rgb_observation_samples": 184,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T15:22:03.937684+00:00",
+        "finished_at": "2026-10-30T15:22:52.054791+00:00",
+        "quantity_shortfall": {
+          "actual": 4,
+          "reason": "candidate_budget",
+          "target": 10
+        },
+        "target_reached": false,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/pos/report.json",
+        "raw_report_sha256": "cb146a7cac0b1d66a379e3d4991c5a3a46ca7fa10661d3227abeaa7342edc754"
+      },
+      {
+        "recipe_id": "maniskill.StackCube-v1.panda_wristcam.ppo.pd_ee_delta_pose.v1",
+        "status": "passed",
+        "identity_sha256": "6217c198bcb60f9d078ca13a12c7a043ff0ecf67a454bf9bfac2978f828b4cde",
+        "generation_id": "gen-f8c3ae3732d14d5ea8c3",
+        "dataset_id": "dataset-gen-f8c3ae3732d14d5ea8c3",
+        "dataset_sha256": "3be32e39729e3c7d7d898b6e5c9375b49beadf1c61fda2caa6cae006d1b80a6f",
+        "attempted_candidates": 10,
+        "accepted_episodes": 10,
+        "commands": 119,
+        "training_reader_transitions": 119,
+        "rgb_observation_samples": 258,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T15:22:52.288433+00:00",
+        "finished_at": "2026-10-30T15:23:12.404307+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/pose/report.json",
+        "raw_report_sha256": "fc2f6c347caee66f471338d0ce6921b9aa6d40efe13380b27355d4e00ddaafbe"
+      },
+      {
+        "recipe_id": "maniskill.StackCube-v1.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+        "status": "passed",
+        "identity_sha256": "767d5dd0569559985ed35228923a29a22b0bdad31431208656dae506b0866933",
+        "generation_id": "gen-8d11c62d19854e21a123",
+        "dataset_id": "dataset-gen-8d11c62d19854e21a123",
+        "dataset_sha256": "903fe1afa436f3f593185197c2f81c137bd6e2bfb4a79d64b950f292ce8b59a1",
+        "attempted_candidates": 11,
+        "accepted_episodes": 10,
+        "commands": 165,
+        "training_reader_transitions": 165,
+        "rgb_observation_samples": 350,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T15:23:12.654257+00:00",
+        "finished_at": "2026-10-30T15:23:34.542233+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/joint/report.json",
+        "raw_report_sha256": "8438d4355f0825a1674c63df7b548266664bea7085af9fab738c99084c40431a"
+      }
+    ],
+    "rejection_reasons": {
+      "native_horizon": 17
+    },
+    "extra_candidates": 0,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true
+  },
+  "held_bindings": [],
+  "success": "Unmodified native evaluate/info.success: cube XY distance<=norm(cube_half_size[:2])+.005; zoffset error from twice half-height<=.005; cubeA is_static(.01,.5); not agent.is_grasping(cubeA).",
+  "official_state_semantics": "Unchanged native48D state in official insertion order, PandaWristCam/v3URDF and native table initialization, placement sampler and two cube z rotations. Complete T+1 RGB separately for base_camera and hand_camera plus proprio/fullstate/commands/native success/training reader. Per-camera complete/nonuniform/change evidence recorded before publication without rereading arrays.",
+  "action_fidelity": "Original float32 actor_mean submitted and recorded unchanged; only official native controller handles clipping/scaling/rotation projection and GPU IK.",
+  "version_limits": "All three fixed metadata bind baab60ede2e89167c1b7aaed41a9aa8e690a9d1e historical1024-env rollouts. Official historical default confirmed PandaWristCam; robot source identical and task method AST equal ignoring type annotations. Table build implementation changed historical dynamic AABB to fixed constants. Current3.0.1 single-GPU first-success episodes prove current compatibility, not historical metrics.",
+  "prior_admissions": "Previous30 official planner/PPO admitted identities/evidence unchanged; Poke position0/20, RoboTwin2 and xArmStackCube remain deferred without reruns.",
+  "preflight": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/preflight.json",
+  "review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/review.json",
+  "tests": {
+    "focused": {
+      "scope": [
+        "tests/test_generation_maniskill_ppo_stack.py"
+      ],
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0,
+      "warnings": 0,
+      "seconds": 0.15,
+      "summary": "17 passed in 0.15s",
+      "counts_from_log": {
+        "passed": 17
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/pytest-focused.log",
+      "log_sha256": "ba9c0f95a246eeefd91c454aff27dac63c228e2d212a2e5ec5b42a45abe68b50"
+    },
+    "full_regression": {
+      "scope": "complete platform test suite after frozen G6.1.6 implementation",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4213,
+      "skipped": 12,
+      "failed": 0,
+      "warnings": 1,
+      "seconds": 204.53,
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/pytest-full.log",
+      "log_sha256": "9519b4ac38e5cb87e4e7f80195360e5b44cb72085aa4006c1a0e52287ffc9a60",
+      "basetemp": "/tmp/maniskill-g616-pytest-full",
+      "pipefail": false,
+      "exit_status_capture": "direct subprocess returncode; no pipeline",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/pytest-run-context.json",
+      "context_sha256": "8954ec2f57856255d0eaf07b86328c2e3e42b07fabbe808ba6c09a063d4f9256",
+      "frozen_plan_sha256": "8a23c8445f60e2cb64ced1f89bb71f69b4c883c1f13ea557e7a2a67d76cdb6e5",
+      "implementation_source_sha256": {
+        "local_platform/generation/catalog.py": "ae945a830b72d933ff6eb4e73c36865f89c234ce54de8fa766ac9f242924036e",
+        "local_platform/generation/native_ppo_stack/__init__.py": "62ddaff0f61b8161bc56521a643fa3f38ac0ea8e44f5dc0b8fb45844747df988",
+        "local_platform/generation/native_ppo_stack/assets.py": "0546d3003e562aa2c1a78609475892e819eb3beb787c637d29db5cef3e7d33be",
+        "local_platform/generation/native_ppo_stack/policy.py": "2f0e64585591b49980f8d17a652f7a96615cb0b0822484c8898de2bff7e4c66a",
+        "local_platform/generation/providers/maniskill_official_ppo_stack.json": "0e26325cae2ab0b686c6db4da997d1159de74137793e02201bb9c61c6d6dd4c5",
+        "tests/test_generation_maniskill_ppo_stack.py": "921bcc18810249138bce89359e2375aa11e0135f2794d3c13a8942fc188d4f23"
+      },
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "base_commit": "dcaea086a08de0b1801c01b4bda60a170d24dee6",
+      "runner": {
+        "path": "/tmp/maniskill-g616-run-pytest.py",
+        "sha256": "53969a3f9b43465577faf0e708928cc4dba1f62b57c899c36925fb5c1c3f0053",
+        "reused_source": "/tmp/maniskill-g614-run-pytest.py",
+        "reused_source_sha256": "5d5c4c5b6a2dc11b71e11c2fad2fe91aa89037b38fe905568d6e21a4f839ac37"
+      }
+    },
+    "invocation_note": "Initial focused command used wrong filename and collected zero tests; error log retained separately. Correct file ran once:17passed; full suite ran once:4213passed."
+  },
+  "frontend": "No frontend source changes; reuse hash-verified G6.1 build.",
+  "retention": {
+    "canonical_episodes": 24,
+    "removed_native_files": 96,
+    "removed_native_logical_bytes": 52745504,
+    "native_cleanup": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/native-cleanup-summary.json",
+    "fixture_cleanup": {
+      "status": "completed",
+      "root": "/tmp/maniskill-g616-pytest-full",
+      "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/pytest-full-cleanup.json.gz",
+      "entries": 86887,
+      "logical_regular_bytes": 83751600,
+      "initial_unique_inode_allocated_bytes": 421826560,
+      "fifo_test_fixtures": 5,
+      "protected": "All B616 logs/evidence/native outputs and all runtime/model/asset/cache directories are outside this root.",
+      "root_exists": false,
+      "compressed_manifest_sha256": "18485c8c438876d251d05a28a73fd9c9daf7775467c280506ed3aa1e8aca6df7",
+      "uncompressed_manifest_sha256": "e2f83a60b93dd621ac1d8a9ce7de7038b73f35d71dc5f1185b95c4e5ed616390",
+      "compressed_manifest_bytes": 1474413,
+      "temporary_link": {
+        "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+        "target": "/home/byd/Projects/sim-platform/.venv",
+        "created_by_this_run": true,
+        "dev": 66307,
+        "inode": 39849931,
+        "mode": 41471,
+        "size": 37,
+        "mtime_ns": 1793373741129703687,
+        "ctime_ns": 1793373741129703687,
+        "process_references": [],
+        "removed": true,
+        "target_environment_preserved": true
+      },
+      "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+    },
+    "official_models_source_runtime_install_caches_preserved": true
+  },
+  "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/final-integration-record.json",
+  "next": "G6.1.7 LiftPegUpright official published EEpose/jointdelta: inspect metadata, state32, horizon50, official Euler/height success. No published EEposition model; do not invent it.",
+  "camera_quality_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/camera-quality-review.json",
+    "sha256": "5b847dbe2bbde2d3e041952ffb02e963f40b0bb073f7d7903a611d6f07d26375",
+    "episodes": 24,
+    "camera_sequences": 48,
+    "array_reread": false
+  }
+}
