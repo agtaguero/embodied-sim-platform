@@ -1217,7 +1217,14 @@
   "previous_goal_turn_classification": "progress: created and committed G2.23 plan and activated actual tool goal",
   "integration": {
     "record": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/final-integration-record.json",
-    "scope": "Separate subsequent actual Git/tool receipt; this static audit itself does not claim future integration."
+    "scope": "Separate subsequent actual Git/tool receipt; this static audit itself does not claim future integration.",
+    "verified_main_commit": "d5f8900b67b65378869ebd85c3d61956ee3e26b9",
+    "linear_ff_only": true,
+    "completed_branch_deleted": true,
+    "closeout": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/git-closeout.json",
+      "sha256": "3a7c595f176aeeb706a961c79218a9afefed55fbe1937045954f616d7b6f7389"
+    }
   },
   "cleanup": {
     "new_native_or_test_outputs": 0,
@@ -1244,5 +1251,9 @@
     "actual_implementation_blockers_in_proven_robocasa_scope": 0,
     "robocasa_deferred_tasks": 22,
     "tracked_plan_path": "docs/validation/robotwin-g3-evidence-plan.json"
+  },
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/completion-audit.json",
+    "sha256": "2b2ada6cefd25ce77756e0b266774616e730948071eba165f229c1a5ba75d7a0"
   }
 }

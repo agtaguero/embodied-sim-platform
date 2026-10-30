@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.22 AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；部署、页面、清理及既有分支收口已核实，最终文档提交的实际完成另存本批次 final-integration-record.json。
+G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 G2.22已完成。G2.23已收口本冻结版43项明确支持范围，22项官方依据待明确的任务保留边界；下一阶段G3.0先核对RoboTwin现有证据。
 
 ## 官方支持边界
 
@@ -73,7 +73,7 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.20 | DONE | AdjustWaterTemperature 10/10（passed）；TurnSinkSpout 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.21 |
 | G2.21 | DONE | TurnOnToaster 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.22 |
 | G2.22 | DONE | AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | 下一独立审核批次 |
-| G2.23 | VERIFIED | 65项静态核对完成：43项已准入，17项映射待证、5项入口未明确；本地集成记录另存 | G3.0 |
+| G2.23 | DONE | 65项静态核对完成：43项已准入，17项映射待证、5项入口未明确；已合入并清理完成分支 | G3.0 |
 | G2.n | PROVEN_SCOPE_COVERED | 固定版本42同名+1教程映射共43项均准入；22项缺少明确官方依据，保留重开条件；不宣称所有RoboCasa环境完成 | G3.0；官方新证据出现时另开RoboCasa批次 |
 | G3.0 | QUEUED | RoboTwin100组合证据与政策衔接：12正式、83小批、4部分成功、1零成功；现行60条gate、59项可用，先核查导出/完整性及过期gate，原生预算0 | 审核后冻结G3.1等小批 |
 | G3.n | QUEUED | 依G3.0证据复用或补齐适用完整审计，必要时另定有界原生；目标10、至少1条完整审计可部分准入，保留所有旧目标和失败统计 | G4，前提是RoboTwin阶段交付完成 |
@@ -702,7 +702,7 @@ G2.22 验收与既有分支收口已核实：AdjustToasterOvenTemperature 10/10,
 <!-- g222-final-progress:end -->
 
 
-### G2.23 — 官方支持范围收口（静态审核通过）
+### G2.23 — 官方支持范围收口（完成）
 
 固定四仓与当前产品未变，65项逐一归类：42个精确同名加1个官方教程映射均已准入，
 38项 passed、5项 accepted_partial。43个任务绑定实际使用42个provider注册，
