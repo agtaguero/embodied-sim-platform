@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.21",
   "created_at": "2026-10-30T01:18:08.829326+00:00",
-  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
+  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
   "activated": true,
   "goal_tool_created": true,
   "scope": [
@@ -779,6 +779,18 @@
     "product_freeze": {
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/product-freeze.json",
       "sha256": "0c176e8d85e556f4abf85a156fc1c846afcb6ddbf3c814440fb9b6b5346fb920"
+    },
+    "temporary_links": {
+      "status": "retired_after_verified_deployment",
+      "ledger": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/temporary-validation-links.json",
+        "sha256": "f0b9a78c8e21a48fbc3b3e9f1e1d61cd391a049547036c1a2a5e0e0606984a81"
+      },
+      "cleanup": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/build-links-cleanup-result.json",
+        "sha256": "6cd022eba50d3c316b3883a12494bf56bc3703c6e06d1d25a621fc28fe973cf1"
+      },
+      "targets_retained": true
     }
   },
   "base_commit": "8a3fdba09cc76c782eb0ed1866e92f760483636d",
@@ -1009,7 +1021,7 @@
       ]
     }
   },
-  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
   "updated_at": "2026-10-30T02:16:09.986497+00:00",
   "frozen_official_sources": {
     "robocasa": {
@@ -1094,13 +1106,13 @@
     "preflight_candidates": 1,
     "native_execution_errors": 0,
     "gate_records_prepared": true,
-    "deployed": false,
+    "deployed": true,
     "additional_candidates": 0,
     "native_cpu_cleanup_completed": true,
-    "build_links_cleanup_completed": false
+    "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending."
+  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending."
 }
