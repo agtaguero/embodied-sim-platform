@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g615-ppo-validation.v1",
-  "status": "ACCEPTED_WITH_QUANTITY_SHORTFALL_PENDING_API_UI_GIT",
+  "status": "ACCEPTED_WITH_ONE_QUANTITY_SHORTFALL",
   "base_commit": "569cfb5",
   "plan": "maniskill-g615-ppo-plan.json",
   "official_binding": {
@@ -195,5 +195,15 @@
     "official_models_source_runtime_install_caches_preserved": true
   },
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/final-integration-record.json",
-  "next": "G6.1.6 StackCube official published controls: independently confirm fixed metadata, defaultPandaWristCam, state48, horizon50, URDFv3 and both RGB cameras."
+  "next": "G6.1.6 StackCube official published controls: independently confirm fixed metadata, defaultPandaWristCam, state48, horizon50, URDFv3 and both RGB cameras.",
+  "integration": {
+    "feature_commit": "173f79a668cc5a193e9511c5bd9a13ded49cac3a",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/api-review.json",
+    "api_review_sha256": "9b1d2361c5b84d52a510c8bd2a441d41e35309c1b1c30c55707dbdc20b310ae2",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/ui-review.json",
+    "ui_review_sha256": "ab7da2c5bea9cac66ac0676dcd33edb9e7563b08259ac38b1d30c1c6022b4504",
+    "api_ui_status": "passed; position1/10 partial, pose and joint each10/10 available;27 previous identities preserved;15 official policy options across5 tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/final-integration-record.json"
+  }
 }

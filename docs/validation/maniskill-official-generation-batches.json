@@ -260,7 +260,7 @@
     },
     {
       "id": "G6.1.5",
-      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "status": "DONE_WITH_ONE_QUANTITY_SHORTFALL",
       "scope": "Official RollBall Panda state44 EEposition/EEpose/jointdelta PPO; independent provider preserves27 prior identities and native80 horizon/root relocation/reward.",
       "result_report": "validation-maniskill-g615-ppo.json",
       "accepted_bindings": [
