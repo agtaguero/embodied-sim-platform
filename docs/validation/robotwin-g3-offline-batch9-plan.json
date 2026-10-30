@@ -29,7 +29,7 @@
     "sha256": "340aa6566b23b6a1ab432c93aae9c596d0f685bcdfedbd6a06a60ebb8558d3fe"
   },
   "goal_id": "G3.9",
-  "status": "VERIFIED_PENDING_DEPLOYMENT",
+  "status": "COMPLETED",
   "activated_at": "2026-10-30T06:50:43+00:00",
   "base_commit": "510845ec699d22df8f2baf4ca9e480dcff64dcc8",
   "branch": "codex/robotwin-g3-offline-batch9",
@@ -77,7 +77,7 @@
     "persistent_repl_handle": "g38Tab",
     "use": "Reuse existing tab. After ready API save immediately check all3 UI; no new job. Rebind only if stale."
   },
-  "current_note": "Exact3 scoped checks and once-only6 payload SHA passed; historical phase9 coverage complete. No new native or arrays. Pending independent review and deployed API/UI closeout.",
+  "current_note": "All3 partial admissions verified, existing records unchanged, cleanup and branch deletion done. Final integration receipt in evidence directory.",
   "selected_metadata_pointers": [
     {
       "recipe_id": "robotwin.stamp_seal.randomized.script.v1",
@@ -97,5 +97,6 @@
       "original_report_sha256": "53e8e02b9d73600ef21a081dfb3cda4f9837164862aa2188ce4671af1aedb309",
       "identity_sha256": "806bd7af94f8a5c05f43cf9d656c5de707530549a15058ba1c8046fae6fa4ef0"
     }
-  ]
+  ],
+  "closeout_report": "docs/validation/validation-robotwin-g3-offline-batch9.json"
 }
