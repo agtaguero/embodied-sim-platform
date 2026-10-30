@@ -240,7 +240,7 @@
     },
     {
       "id": "G6.1.4",
-      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "status": "DONE_WITH_ONE_HELD_BINDING",
       "scope": "Official PokeCube Panda state54 EEposition/EEpose/jointdelta PPO; independent provider preserves25 prior identities and native field semantics.",
       "result_report": "validation-maniskill-g614-ppo.json",
       "accepted_bindings": [

@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g614-ppo-validation.v1",
-  "status": "COMPLETED_WITH_HELD_BINDINGS_PENDING_API_UI_GIT",
+  "status": "COMPLETED_WITH_ONE_HELD_BINDING",
   "base_commit": "36bad02",
   "plan": "maniskill-g614-ppo-plan.json",
   "official_binding": {
@@ -167,5 +167,15 @@
     "official_models_source_runtime_install_caches_preserved": true
   },
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/final-integration-record.json",
-  "next": "G6.1.5 RollBall three official PPO controls: independently verify state44, official80-step horizon and relocated robot pose before frozen native budgets."
+  "next": "G6.1.5 RollBall three official PPO controls: independently verify state44, official80-step horizon and relocated robot pose before frozen native budgets.",
+  "integration": {
+    "feature_commit": "c218687262ca86dba689a15e8dfa0d29bbe9c328",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/api-review.json",
+    "api_review_sha256": "9034e285e7ba3b690310ab5ca8a42c420d69507ec4f596807edb94fbbe0eae70",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/ui-review.json",
+    "ui_review_sha256": "829aea52c89517a7be66092b1b42fca0e014cd69224eabd4d5a46dbe12b903ae",
+    "api_ui_status": "passed; position0/20 remains disabled, pose and joint each10/10 available;25 previous identities preserved;12 official policy options across4 tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g614-ppo-pokecube-20261030/final-integration-record.json"
+  }
 }
