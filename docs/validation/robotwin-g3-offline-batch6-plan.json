@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.6",
-  "status": "ACTIVE",
+  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
   "activated_at": "2026-10-30T05:46:27.300297+00:00",
   "base_commit": "b810198f0a6715fd13deacd5c4825718751ee883",
   "branch": "codex/robotwin-g3-offline-batch6",
@@ -135,12 +135,12 @@
       "identity_sha256": "3843dd779a392e96d5484ad493f5f307737e426bcc67113eeec490bed5dfa0be"
     }
   ],
-  "execution_started": false,
+  "execution_started": true,
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
     "persistent_repl_handle": "g35Tab",
     "use": "Reuse after main update; reset cua and rebind same tab immediately if stale browser.user unavailable. Bind may inspect old AX without refreshing; reload only after deployed API ready. No predeployment catalog request."
   },
-  "current_note": "G3.6 activated after G3.5 actual goal completion861s and full main/deployed closeout. No new batch payload reads or gate updates. Reuse validated audit machinery and actual per-task historical coverage; phase4 explicit padding may be reusable but truncated=false must be explicitly covered or supplemented. Preserve all failures and reserve deployment/Git time."
+  "current_note": "Independent review passed exact scope/identity/original targets and failures/phase4+5 history/20current-byte and flags/10new gates. Await ff-main and actual deployed API/UI closeout."
 }

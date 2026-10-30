@@ -920,3 +920,16 @@ place_object_scale.clean，共20条、262816205字节。[冻结计划](validatio
 按实际历史覆盖补缺；不能把旧terminated说明当作truncated全false证明。继续复用
 已验证工具，产品不变不重复全测，为目录加载和Git收尾留足时间。当前仅激活，
 未开始本批数组核验或修改gate；验证页tab7保留，下一批仅合后刷新。
+
+### G3.6 — 第六批10组合离线审核（待合后复核）
+
+20条现存轨迹各完成一次当前SHA核验，仅补completion flags，全部通过；历史前6项
+phase4、后4项phase5已明确逐条prefix/padding及clock检查，可复用，未重新遍历reader。
+29候选/20成功/9拒绝完整保留：任务失败4、规划失败3、空目标AssertionError1、
+初始化UnStableError1。核对官方guard、静态可达链及成功输出隔离；未声称唯一失败
+分支、具体几何原因或修复上游源码。
+
+10项此前均未准入，候选gate新增10项、其余175项不变；均保留原诊断2/2，现行按2/10
+部分成功准入。产品不变、不重复全回归/构建，零原生/prepare/下载/HDF5；无新数组
+副本或待删测试数据，canonical/官方资产/安装缓存保留。
+[本批记录](validation/validation-robotwin-g3-offline-batch6.json)绑定证据，待独立审核后合入及页面复核。
