@@ -1,0 +1,318 @@
+{
+  "schema_version": "maniskill-g622-replay-validation.v1",
+  "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+  "base_commit": "e891e0bfbb075398a68d41794e39cbc3b40018be",
+  "plan": "maniskill-g622-replay-plan.json",
+  "plan_sha256": "c015a5cc88a49bd0abe3e55bf1000b5692b1fce6adde5951daecc955b960b773",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "PokeCube-v1",
+    "robot": "panda",
+    "control_mode": "pd_ee_delta_pose",
+    "method": "SOURCE_REPLAY",
+    "recipe_id": "maniskill.PokeCube-v1.panda.source_replay.pd_ee_delta_pose.v1",
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "camera_names": [
+      "base_camera"
+    ],
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "source_episode_count": 579
+  },
+  "native_result": {
+    "status": "passed",
+    "native_batches": 1,
+    "attempts": 10,
+    "accepted": 10,
+    "commands": 203,
+    "results": [
+      {
+        "recipe_id": "maniskill.PokeCube-v1.panda.source_replay.pd_ee_delta_pose.v1",
+        "status": "passed",
+        "identity_sha256": "c009e7c47fb44a4f673377ed7a6713766d44bba66b77b2f0a199e7d297109d8b",
+        "generation_id": "gen-ab18fe40c6b24b3ab814",
+        "dataset_id": "dataset-gen-ab18fe40c6b24b3ab814",
+        "dataset_sha256": "d6bc05286a393e068bab3e48a238eed83ca7fd65721c61b6b7bd856e4db7a4bf",
+        "attempted_candidates": 10,
+        "accepted_episodes": 10,
+        "commands": 203,
+        "training_reader_transitions": 203,
+        "rgb_observation_samples": 213,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T22:07:24.317762+00:00",
+        "finished_at": "2026-10-30T22:07:44.238789+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/pose/report.json",
+        "raw_report_sha256": "e86147183bcdda89498b3af6f1abe0970418a9b480a9f8e079b0b946d8014527"
+      }
+    ],
+    "rejection_reasons": {},
+    "extra_candidates": 0,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true,
+    "method": "SOURCE_REPLAY",
+    "new_synthesis_episodes": 0
+  },
+  "held_bindings": [],
+  "official_boundary": "Exact official float32 raw7 replay only, no policy rollout, training, controller conversion, new scenes or new synthesized episodes. Reset source seed, restore all five complete state leaves once as [1,D], then raw commands until first native success or source/native50-step exhaustion.",
+  "controller": "PDEEPoseController: root_translation:root_aligned_body_rotation. Native translation clips each raw coordinate and scales by0.1; rotation projects onto the unit L2 ball and multiplies by rot_lower=-0.1. GPU use_target=False passes the processed6D delta directly to native Jacobian/Levenberg-Marquardt IK. Preserve the official sign and route; no adapter clipping, normalization, Euler/quaternion conversion, target-state forcing, IK replacement or retry fallback. Absolute mimic gripper retains native[-.01,.04]mapping.",
+  "success": "Unmodified native cube-goal XY distance<0.05 AND agent.is_static(0.2).",
+  "data_contract": {
+    "accepted_episodes": 10,
+    "commands": 203,
+    "training_reader_transitions": 203,
+    "rgb_observation_samples": 213,
+    "raw_action_dimension": 7,
+    "full_state_leaves": 5,
+    "t_plus_one": "passed",
+    "max_initial_restore_error": 1.1920928955078125e-07,
+    "independent_source_action_byte_comparison": false,
+    "proof_scope": "Frozen straight-through implementation, behavioral tests, fixed source hashes and selected episode/provenance/T metadata alignment; normal pipeline full training readback. No additional independent source/output array byte comparison."
+  },
+  "lineage": "Conservative archive/task/episode-key family retained across modes; exact H5/sourceID pinned separately. Family equality does not establish equal physical trajectories.",
+  "version_limits": "Current single GPU ManiSkill3.0.1 compatibility only. Historical1024-env collection success labels and earlier source package are not present acceptance or historical physics/performance equivalence.",
+  "preservation": {
+    "old_gate_entries": 239,
+    "old_provider_identities": 76,
+    "old_maniskill_replay_bindings": 7,
+    "old_official_planner_policy_bindings": 40,
+    "after_replay_bindings": 8,
+    "after_replay_task_coverage": "6 / 6"
+  },
+  "tests": {
+    "focused": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 35,
+      "skipped": 0,
+      "failed": 0,
+      "warnings": 0,
+      "seconds": 1.24,
+      "summary": "35 passed in 1.24s",
+      "counts_from_log": {
+        "passed": 35
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/pytest-focused.log",
+      "log_sha256": "50f0f27bc897e7524d1299dfb4745ec3e64994fb150bdb4ef07e07dfdf62666a",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/focused-report.json",
+      "context_sha256": "0419e86d7154ed00d7eb3e9590f9feb0337aa1d0cd566db30aaabbb2f15434e2",
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/focused-report.json",
+      "execution_report_sha256": "0419e86d7154ed00d7eb3e9590f9feb0337aa1d0cd566db30aaabbb2f15434e2",
+      "basetemp": "/tmp/maniskill-g622-pytest-focused",
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "SIM_PLATFORM_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_DATA": "/tmp/maniskill-g622-pytest-control-data"
+      },
+      "new_provider_passed": 32,
+      "inherited_catalog_passed": 3,
+      "junit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/pytest-focused.xml",
+        "sha256": "58847f7271ae5b894cbcea06c5131eb7b71b4377d931c848d323093a29a6a8cc"
+      },
+      "inherited_catalog_nodes": [
+        "test_official_maniskill_and_libero_sources_are_fresh_each_request",
+        "test_selected_recipes_match_full_objects_and_keep_catalog_order",
+        "test_selection_does_not_probe_unrelated_runtime_provider_or_source"
+      ],
+      "scope": [
+        "tests/test_generation_source_replay_pokecube_pose.py",
+        "tests/test_generation_catalog.py::test_official_maniskill_and_libero_sources_are_fresh_each_request",
+        "tests/test_generation_catalog.py::test_selected_recipes_match_full_objects_and_keep_catalog_order",
+        "tests/test_generation_catalog.py::test_selection_does_not_probe_unrelated_runtime_provider_or_source"
+      ],
+      "cleanup": {
+        "status": "completed",
+        "root": "/tmp/maniskill-g622-pytest-focused",
+        "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/pytest-focused-cleanup.json.gz",
+        "entries": 49,
+        "logical_regular_bytes": 151480,
+        "initial_unique_inode_allocated_bytes": 339968,
+        "fifo_test_fixtures": 0,
+        "protected": "Only this completed test run isolated fixture/control-data root; native outputs and real runtime/model/asset/cache/official source data remain outside scope.",
+        "root_exists": false,
+        "compressed_manifest_sha256": "cb9ca688afb38efc7e5489857a38f5dee189df588e477a062c936e682360b61c",
+        "uncompressed_manifest_sha256": "6d321940640a74f4516c878d1f648257cbbd80faccb24bfe3c0e3d01bedd3568",
+        "compressed_manifest_bytes": 2187,
+        "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+      }
+    },
+    "full_regression": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4439,
+      "skipped": 14,
+      "failed": 0,
+      "warnings": 2,
+      "seconds": 203.66,
+      "summary": "4439 passed, 14 skipped, 2 warnings in 203.66s (0:03:23)",
+      "counts_from_log": {
+        "passed": 4439,
+        "skipped": 14,
+        "warnings": 2
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/pytest-full.log",
+      "log_sha256": "0a0457375cdfdc4563b359f0330eb92cc2840d88a5d252efb9dd10086df12cd6",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/pytest-run-context.json",
+      "context_sha256": "e5f68650fbc9702475c8673974daa7d9b237bd8121773b89a02e481a4e422bd7",
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/pytest-run-context.json",
+      "execution_report_sha256": "e5f68650fbc9702475c8673974daa7d9b237bd8121773b89a02e481a4e422bd7",
+      "basetemp": "/tmp/maniskill-g622-pytest-full",
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "SIM_PLATFORM_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_DATA": "/tmp/maniskill-g622-pytest-control-data"
+      },
+      "scope": "Complete platform suite after frozen G6.2.2 pose replay implementation",
+      "exit_status_capture": "Direct pytest subprocess returncode and actual terminal completion",
+      "frozen_plan_sha256": "c015a5cc88a49bd0abe3e55bf1000b5692b1fce6adde5951daecc955b960b773",
+      "implementation_source_sha256": {
+        "local_platform/generation/catalog.py": "dfe91a6203e8eeda2da1025891a81c05e285804eca37d6dc64dc68296c591864",
+        "config/generation/maniskill-pokecube-pose-source.json": "1b6ccdaa0a02dd7cdd819e3ddc6fc7e620c1a5c28e3274fe19ce6a4472809c40",
+        "local_platform/generation/providers/maniskill_source_replay_pokecube_pose.json": "139ba0618bb08a2f25a7e1284911440ebf53248d9fcb2fc4c90d32640ea5635e",
+        "local_platform/generation/source_replay_pokecube_pose/__init__.py": "d3644fcf6e12885418c1a4223b827ddeac92737d6957058d4fb4360fe58ea51b",
+        "local_platform/generation/source_replay_pokecube_pose/source.py": "227fb68eb2c0f29c93658463f1d3dcbbb9c3c9673bfc8ba6d9ddee878e666867",
+        "local_platform/generation/source_replay_pokecube_pose/assets.py": "83af7d997c5ba8301d5ed402b15188bd96fbcc963a63f1cdb12f5e3b2fec1542",
+        "local_platform/generation/source_replay_pokecube_pose/runtime.py": "0bc693edf9c122044836a7913ae89082fe99cdd9f3ac33e463aabca046cfcaad",
+        "tests/test_generation_source_replay_pokecube_pose.py": "143141715279ab3445ee99d3042eb8f0e1ba0802bd838891d5e1810e0c6890af",
+        "tests/test_generation_catalog.py": "56357582df1125924e09da0760a3247878cf4c6b2c75c3effc358ede95cad2ef"
+      },
+      "base_commit": "e891e0bfbb075398a68d41794e39cbc3b40018be",
+      "runner": {
+        "path": "/tmp/maniskill-g622-run-tests.py",
+        "sha256": "2be859f0f698d3bd5ee404b01a8b76489df3545426d091eca254e7d784d33717"
+      },
+      "existing_skip_explanation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/test-skip-review.json",
+        "sha256": "62a1f71fbd1f3aa5e102832cc3d569ff045c663746bfcfae0473df359a30ef99",
+        "skipped": 14,
+        "scope": "Actual current inherited reasons; no new pose replay skips."
+      },
+      "passed_increment_from_previous": 32,
+      "warning_notes": [
+        "/home/byd/Projects/sim-platform/.venv/lib/python3.10/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead."
+      ]
+    },
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/test-report.json",
+      "sha256": "ebabcf64dfbf66c2b262e6d22770bd5889f5c6db5fea88e8a12534b651c89c7e"
+    },
+    "catalog_freshness": "New isolated pose source mocked before verification; existing all-source freshness assertions retained."
+  },
+  "frontend": {
+    "changed": false,
+    "build": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/frontend-build.json",
+      "sha256": "31787a03653403d7ec3c671630e218bc129ab53056474410dfb98b1d800f0b1e"
+    },
+    "integration": "pending"
+  },
+  "references": {
+    "input-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/input-preflight.json",
+      "sha256": "c9d37b4fad66db9ba8ce50f2e1344477d107b4ad87f6e812e8939624e1fe9def"
+    },
+    "source-boundary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/source-boundary.json",
+      "sha256": "5c5daa0314db9cfdffb9a86004fbe3a5cd97fff6125b435995f1950dbe0b4385"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/implementation-report.json",
+      "sha256": "e8ee02ada32a257212d89e2c237fa80ceaacd70a62e80fa2708a99cb8ae8416b"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/source-review.json",
+      "sha256": "c3518a3b709f8e5ffd5bcb07b25e4ab0db21d6b1be7f18394db086fbaa3567e8"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/review.json",
+      "sha256": "45f78271521debbecfbf701e11ea6ce0145e026e836df64522fb5306baaf3661"
+    },
+    "source-preparation.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/source-preparation.json",
+      "sha256": "6762bc418c0cf999e7d9ea9dabdd0314c456456b27200a90d6ebf8b1417cedc5"
+    },
+    "frozen-execution.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/frozen-execution.json",
+      "sha256": "7f61f85ca9bc789075dcfdf75276c30aa26428436b4871d0aaa3f6d111250c80"
+    },
+    "native-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/native-summary.json",
+      "sha256": "892557afb3587200e838325baa6a4172b4b60a96d7f4d14f1402e96f81bc3b0a"
+    },
+    "data-contract-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/data-contract-review.json",
+      "sha256": "663a5f5f0b3af4bafdaaeb28b08a704bbbfcdf77ef1abd1a879c32462f24062a"
+    },
+    "native-cleanup-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/native-cleanup-summary.json",
+      "sha256": "995a6473c7e13a48aa16265f769ad865f647e1f335529c270229e2329247efe2"
+    },
+    "next-goal-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/next-goal-preflight.json",
+      "sha256": "05b1b3973a3bd61732d30feea6a38ffcf6be48050ef783f0620657fa643f932d"
+    }
+  },
+  "cleanup": {
+    "native": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/native-cleanup-summary.json",
+      "sha256": "995a6473c7e13a48aa16265f769ad865f647e1f335529c270229e2329247efe2"
+    },
+    "fixtures": {
+      "status": "completed",
+      "roots": [
+        "/tmp/maniskill-g622-pytest-focused",
+        "/tmp/maniskill-g622-pytest-control-data",
+        "/tmp/maniskill-g622-pytest-full",
+        "/tmp/maniskill-g622-pytest-control-data"
+      ],
+      "reports": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/focused-cleanup.json",
+          "sha256": "cf0e2226ca998a45b3d1958a5e719480ed3b1b8f2b0702d2bf8b13ac1d35b3ad"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/focused-control-data-cleanup.json",
+          "sha256": "298d7a6ceeff9da1e7c37a2aa38300cde99cc7558d90abd978ae9fc2dbdef91e"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/full-cleanup.json",
+          "sha256": "370ee79c84ae40601017a54ce405a478897fab6212773229221949eb52d18deb"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/control-data-cleanup.json",
+          "sha256": "e1607ed7ab2d2d2ba0a922f387c35b8af2224625f8c45ca87700afaeb5411ede"
+        }
+      ],
+      "entries": 87182,
+      "logical_regular_bytes": 84301070,
+      "initial_unique_inode_allocated_bytes": 423534592,
+      "retained": "Test logs, contexts, terminal evidence, compact reports and compressed per-file manifests; official sources, native output, runtimes, models, downloads and installation caches untouched.",
+      "temporary_link": {
+        "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+        "target": "/home/byd/Projects/sim-platform/.venv",
+        "created_by_this_run": true,
+        "dev": 66307,
+        "inode": 39850019,
+        "mode": 41471,
+        "size": 37,
+        "mtime_ns": 1793398047110150843,
+        "ctime_ns": 1793398047110150843,
+        "process_references": [],
+        "removed": true,
+        "target_environment_preserved": true
+      },
+      "isolated_control_data_removed": true
+    }
+  },
+  "next": "G6.2.3: exact official RollBall-v1/panda/pd_ee_delta_pose SOURCE_REPLAY source preflight. Verify its own full state, relocated robot root and official80-step horizon; do not inherit PokeCube assumptions or rerun held EE-position diagnostic. G6.2 stays IN_PROGRESS."
+}

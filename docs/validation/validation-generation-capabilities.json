@@ -6466,6 +6466,22 @@
       "status": "passed",
       "target_reached": true,
       "worker_code_sha256": "cea7a0e15e1c9cdff3646cb1d44eb59b20db735af9d1ca47ba0bb2a942c871be"
+    },
+    "maniskill.PokeCube-v1.panda.source_replay.pd_ee_delta_pose.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 203,
+      "dataset_sha256": "d6bc05286a393e068bab3e48a238eed83ca7fd65721c61b6b7bd856e4db7a4bf",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-ab18fe40c6b24b3ab814",
+      "identity_sha256": "c009e7c47fb44a4f673377ed7a6713766d44bba66b77b2f0a199e7d297109d8b",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "7db823923331af8b35f33f7dcecd74230ab8a87a5c84ff08f77eb5bdd6d1bd64",
+      "quantity_shortfall": null,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g622-replay-pokecube-pose-20261031/pose/report.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "702a2d01aca1c394beb6baf8b6d826313e95146b04b96eda8c43a5473328e118"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

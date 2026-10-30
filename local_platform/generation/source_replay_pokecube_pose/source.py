@@ -1,0 +1,169 @@
+"""Finite official PokeCube pose commands, independently pinned from ee replay."""
+from __future__ import annotations
+
+from pathlib import Path
+import shutil
+import tempfile
+import zipfile
+
+import numpy as np
+
+from ..dataset import atomic_json, read_json
+from ..source_replay import checked_file, file_hash, validate_hdf5_links
+
+ROOT = Path(__file__).resolve().parents[3]
+REGISTRY = ROOT / 'config/generation/maniskill-pokecube-pose-source.json'
+PROVIDER = 'maniskill_source_replay_pokecube_pose'
+RECIPE_ID = 'maniskill.PokeCube-v1.panda.source_replay.pd_ee_delta_pose.v1'
+SOURCE_ID = 'maniskill-PokeCube-v1-panda-pd_ee_delta_pose-v1'
+MODE = 'pd_ee_delta_pose'
+HORIZON = 50
+
+
+def registry():
+    value = read_json(REGISTRY)
+    source = value['source']
+    if (value.get('schema_version') != 'generation-maniskill-pokecube-pose-source.v1'
+            or value.get('runtime_version') != '3.0.1' or value.get('native_horizon') != HORIZON
+            or source.get('id') != SOURCE_ID or source.get('recipe_id') != RECIPE_ID
+            or source.get('task_id') != 'PokeCube-v1' or source.get('robot_id') != 'panda'
+            or source.get('control_mode') != MODE or source.get('benchmark_id') != 'maniskill'
+            or source['sha256'] != source['archive']['sha256']):
+        raise ValueError('Invalid isolated official PokeCube pose replay registry')
+    return value
+
+
+def definition(source_id=SOURCE_ID):
+    if source_id != SOURCE_ID:
+        raise ValueError('Unregistered PokeCube pose replay source')
+    return registry()['source']
+
+
+def definitions():
+    return [definition()]
+
+
+def metadata_index(metadata, source):
+    binding = source['source_metadata_binding']
+    if {key: value for key, value in metadata.items() if key != 'episodes'} != binding:
+        raise ValueError('Official PokeCube collection metadata differs from its fixed binding')
+    episodes = metadata.get('episodes', [])
+    if len(episodes) != source['episode_count']:
+        raise ValueError('Official PokeCube source episode count differs')
+    result = []
+    for item in episodes:
+        if (type(item.get('episode_id')) is not int or item['episode_id'] < 0
+                or type(item.get('episode_seed')) is not int or not 0 <= item['episode_seed'] < 2**32
+                or type(item.get('elapsed_steps')) is not int or not 1 <= item['elapsed_steps'] <= HORIZON
+                or item.get('control_mode') != MODE or item.get('reset_kwargs') != {}
+                or type(item.get('success')) is not bool):
+            raise ValueError('Official PokeCube episode metadata is incompatible')
+        result.append({'key': 'traj_' + str(item['episode_id']), 'seed': item['episode_seed'],
+                       'steps': item['elapsed_steps'], 'source_success': item['success']})
+    if len({item['key'] for item in result}) != len(result):
+        raise ValueError('Repeated official PokeCube source episode')
+    return result
+
+
+def source_identity(source_id, runtime_root, *, fresh=False):
+    source = definition(source_id)
+    directory = Path(runtime_root).resolve() / '.local-data/source-replay' / source_id
+    path = directory / 'manifest.json'
+    if directory.is_symlink() or path.is_symlink() or not path.is_file():
+        raise ValueError('Official PokeCube pose source has not been prepared: ' + source_id)
+    if directory.resolve() != directory:
+        raise ValueError('Official PokeCube source path must not contain links')
+    files = {name: checked_file(directory / name, expected, fresh=fresh)
+             for name, expected in source['files'].items()}
+    metadata = read_json(directory / 'trajectory.json')
+    episodes = metadata_index(metadata, source)
+    manifest = read_json(path)
+    if (manifest.get('schema_version') != 'generation-source.v1'
+            or manifest.get('source') != source or manifest.get('episodes') != episodes):
+        raise ValueError('Official PokeCube source manifest differs from pinned bytes/index')
+    # Whole-file SHA checks freeze every array. Catalogue reads only JSON; finite
+    # selected episode payloads are structurally checked once by load_episode.
+    return {'source': source, 'directory': str(directory), 'files': files,
+            'source_metadata': source['source_metadata_binding'], 'episodes': episodes,
+            'manifest_sha256': file_hash(path)}
+
+
+def prepare(runtime_root, *, archive_path):
+    """Copy only two exact data members from the retained official archive, offline."""
+    source = definition()
+    root = Path(runtime_root).resolve()
+    directory = root / '.local-data/source-replay' / SOURCE_ID
+    if directory.exists():
+        return source_identity(SOURCE_ID, root, fresh=True)
+    checked_file(archive_path, source['archive'], fresh=True)
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix='.pokecube-pose-', dir=directory.parent))
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            for name, expected in source['files'].items():
+                entries = [item for item in archive.infolist() if item.filename == expected['member']]
+                if len(entries) != 1 or entries[0].file_size != expected['size_bytes']:
+                    raise ValueError('Official PokeCube archive member differs')
+                with archive.open(entries[0]) as src, (staging / name).open('xb') as dst:
+                    shutil.copyfileobj(src, dst, 1024**2)
+                checked_file(staging / name, expected, fresh=True)
+        episodes = metadata_index(read_json(staging / 'trajectory.json'), source)
+        atomic_json(staging / 'manifest.json', {'schema_version': 'generation-source.v1',
+                                               'source': source, 'episodes': episodes})
+        staging.rename(directory)
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)
+    return source_identity(SOURCE_ID, root, fresh=True)
+
+
+def verify_source(spec):
+    recipe, request, execution = spec['recipe'], spec['request'], spec['execution']
+    expected = {'id': RECIPE_ID, 'provider': PROVIDER, 'method': 'SOURCE_REPLAY',
+                'benchmark_id': 'maniskill', 'backend_id': 'sapien', 'task_id': 'PokeCube-v1',
+                'robot_id': 'panda', 'control_mode': MODE, 'official_source_id': SOURCE_ID}
+    if any(recipe.get(key) != value for key, value in expected.items()):
+        raise ValueError('Unregistered PokeCube task/robot/controller/source replay binding')
+    current = source_identity(SOURCE_ID, execution['runtime_root'], fresh=True)
+    if execution.get('official_source') != current:
+        raise ValueError('Official PokeCube source changed after plan freeze')
+    if not 1 <= int(request['max_candidates']) <= len(current['episodes']):
+        raise ValueError('Candidate budget exceeds the finite official PokeCube source')
+    return current
+
+
+def load_episode(source, episode):
+    """Read the exact selected command array; batch only the single native reset state."""
+    import h5py
+    with h5py.File(Path(source['directory']) / 'trajectory.h5', 'r') as data:
+        if not isinstance(data.get(episode['key'], getlink=True), h5py.HardLink):
+            raise ValueError('Official PokeCube episode must be a local hard link')
+        group = data[episode['key']]
+        validate_hdf5_links(group)
+        steps = episode['steps']
+        raw = group['actions']
+        if raw.shape != (steps, 7) or raw.dtype != np.dtype('float32'):
+            raise ValueError('PokeCube pose source requires float32 T x 7 raw commands')
+        actions = raw[:]
+        if not np.isfinite(actions).all():
+            raise ValueError('Nonfinite official PokeCube source command')
+        leaves = {}
+        def collect(name, value):
+            if isinstance(value, h5py.Dataset):
+                leaves[name] = value
+        group['env_states'].visititems(collect)
+        layout = source['source']['state_layout']
+        if set(leaves) != set(layout):
+            raise ValueError('PokeCube source full state fields differ')
+        initial = {}
+        for name, width in layout.items():
+            dataset = leaves[name]
+            if dataset.shape != (steps + 1, width) or dataset.dtype != np.dtype('float32'):
+                raise ValueError('PokeCube source state requires exact float32 T+1 native layout')
+            values = dataset[:]
+            if not np.isfinite(values).all():
+                raise ValueError('Nonfinite official PokeCube source state')
+            category, key = name.split('/')
+            # Native GPU Actor/Articulation.set_state requires [num_envs, width].
+            initial.setdefault(category, {})[key] = values[0:1].copy()
+    return actions, initial
