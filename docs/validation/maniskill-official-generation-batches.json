@@ -402,9 +402,10 @@
       "scope": "Official demonstration replay/conversion, separatelycounted; reuseexistinglocaldataand16publishedtaskdirectoryevidence.",
       "activation_requirement": "Exacth5/metadata/robot/control/initialstatebinding; no genericcontrollercross-conversion claims; nevercountreplayasnew synthesis.",
       "completed_subgoals": [
-        "G6.2.1"
+        "G6.2.1",
+        "G6.2.2"
       ],
-      "next_subgoal": "G6.2.2 API/UI and Git closure",
+      "next_subgoal": "G6.2.3 exact official RollBall EEpose replay source preflight",
       "publication_scope": "16 official task directories/36 H5-JSON pairs inspected; publication inventory is not an admission or all ManiSkill tasks count."
     },
     {
@@ -422,7 +423,7 @@
     },
     {
       "id": "G6.2.2",
-      "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+      "status": "DONE",
       "scope": "Official PokeCube-v1/panda/pd_ee_delta_pose exact SOURCE_REPLAY, isolated provider/source; replay is not new synthesis.",
       "result_report": "validation-maniskill-g622-replay.json",
       "accepted_bindings": [
@@ -440,5 +441,5 @@
     }
   ],
   "cleanup": "Retain valid successfulcanonicaldata and installation/weight/downloadcaches; remove completed redundant worker copies after verified publication/hash checks.",
-  "current_goal_native_budget_note": "G6.2.1 native batch is closed (10 attempts, max20/300s). G6.2.2 begins with source-only preflight; no new native batch until its own review and freeze."
+  "current_goal_native_budget_note": "G6.2.2 bounded native batch is closed. G6.2.3 begins with source-only preflight; no new native batch until its own review and freeze."
 }
