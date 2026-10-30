@@ -877,3 +877,16 @@ G3.4以`7e0550e`快进main，产品不变、服务未重启。一次合后后台
 摘要不变，总可用174、RoboTwin原生脚本61保持。浏览器旧工具会话失效后重置并复用tab7，
 未重新采集或核验数组。20条最终stat与单次SHA时一致。完成分支已删除，未推送；
 无新测试副本可删除，必要证据、canonical、官方资产及安装缓存保留。
+
+### G3.5 — 第五批10组合离线准入（已启动）
+
+G3.4工具goal已实际完成，主线收尾`718b899`，完成分支删除。完整goal耗时15分25秒：
+数据、独审、API/UI与最终stat均在900秒内完成，最终文档集成和完成回执多用25秒；
+超时部分如实记录，没有继续原生或数据验证。下一批为部署和Git收尾预留更多时间。
+
+G3.5已激活，分支`codex/robotwin-g3-offline-batch5`。精确范围为place_bread_basket.randomized、
+place_bread_skillet/place_burger_fries/place_can_basket/place_cans_plasticbox各clean/randomized、
+place_dual_shoes.clean，共20条、381867080字节。[冻结计划](validation/robotwin-g3-offline-batch5-plan.json)
+保留原目标2/比较10及900秒/512MiB/零原生预算。继续复用匹配历史审计，只补真实缺项，
+不重复前批数据或产品回归；当前仅激活，尚未核验本批数组或修改gate。合后复用IAB
+tab7，部署前仍以保存快照为基线；工具会话失效时先重置并重绑原页，避免重复打开。
