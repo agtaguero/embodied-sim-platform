@@ -949,3 +949,21 @@ put_bottles_dustbin.clean、put_object_cabinet.clean，共20条、283315137字�
 [冻结计划](validation/robotwin-g3-offline-batch7-plan.json)绑定真实前批完成回执和部署快照，
 沿用原目标2/比较10及900秒/512MiB/零原生预算；只补真实历史缺项，不重复全测或原生。
 当前仅激活，尚未核验本批数组或修改gate；tab7保留，只在合后API就绪时刷新。
+
+### G3.7 — 第七批10组合离线审核（待合后复核）
+
+20条现存轨迹各完成一次当前SHA及completion flags核验，全部通过；前3项复用phase5、
+后7项复用phase6明确的prefix/padding/clock与reader证据，不重复原生、完整数组或导出。
+原31候选/20成功/11拒绝原样保留：任务失败3、规划失败5、初始化UnStableError1、
+空目标AssertionError1、IndexError1。固定官方SAPIEN/aloha-agilex/cuRobo身份匹配。
+
+本批完整审查10项，其中9项拟按2/10部分成功准入，保留原诊断2/2；
+`put_bottles_dustbin.clean`按冻结停止规则暂缓。其历史IndexError无traceback，
+实际失败行仍未知；旧成功数据隔离及逐帧任务check_success重算不能替代异常归因。
+保留该项两条成功数据与全部原记录，另列独立有界traceback诊断待办；需先审定
+诊断范围和预算，不追加G3.7原生、不转移或占用G3.12随机配置预算。
+
+候选gate新增9项、其余185项不变，该暂缓项继续不可用。产品不变，不重复全测/构建。
+无新增数组，已删除退出的一次性报告组装脚本，保留必要证据、canonical和安装缓存。
+[本批记录](validation/validation-robotwin-g3-offline-batch7.json)绑定10项审核、9项准入与1项待诊断证据；
+独立审核、主线集成及实际API/UI复核完成后收尾。

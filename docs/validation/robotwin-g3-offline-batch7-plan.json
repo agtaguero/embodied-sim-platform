@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.7",
-  "status": "ACTIVE",
+  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
   "activated_at": "2026-10-30T05:57:28+00:00",
   "base_commit": "ee0303545b05f793645ec20c8d1460bc765f24bd",
   "branch": "codex/robotwin-g3-offline-batch7",
@@ -135,12 +135,12 @@
       "identity_sha256": "22e88c8bd3546d0a7d55bb1e71812a1c30fa99f2dc0029e61a167cfa1058f641"
     }
   ],
-  "execution_started": false,
+  "execution_started": true,
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
     "persistent_repl_handle": "g36Tab",
     "use": "Reuse after main update; reset cua and rebind same tab immediately if stale browser.user unavailable. Bind may inspect old AX without refreshing; reload only after deployed API ready. No predeployment catalog request."
   },
-  "current_note": "G3.6 actual goal complete in646s; main ee03035, branch deleted, API/UI passed. Activation only: no batch7 payload hash/read or catalog refresh yet. Reuse reviewed tools and fill only real coverage gaps."
+  "current_note": "Independent review passed all10 reviewed:9admitted2/10,1withheld by frozen stop. Await main/API/UI. Unresolved bottles.clean remains separate diagnosis backlog, no native budget transfer."
 }
