@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.22",
   "created_at": "2026-10-30T02:19:45.411588+00:00",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "activated": true,
   "goal_tool_created": true,
   "scope": [
@@ -2084,8 +2084,8 @@
     }
   },
   "template_source_note": "Historical2024 HDF5 paths/100_demos masks/3010trials/case-sensitive kitchen_ToasterOven output paths are evidence only. Audit exact published20250820 human archives and preserve original first10; no implied availability or compatibility.",
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
-  "updated_at": "2026-10-30T03:04:36.796109+00:00",
+  "next_action": "As of this one-time snapshot: root creates and ff-only integrates the final completion-record commit once, verifies main, records the actual result in C/final-integration-record.json, then updates the tool goal. Do not rewrite this historical snapshot to embed its own commit. Any next goal needs separate explicit activation.",
+  "updated_at": "2026-10-30T03:28:19.961470+00:00",
   "frozen_official_sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
@@ -2180,7 +2180,25 @@
     "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "Root final completion-record commit/ff-only integration and tool-goal update"
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending."
+  "current_progress": "Actual admission, tests, deployment/UI, artifact cleanup and existing branch closeout verified; final record commit is subsequent root work.",
+  "completed_at": "2026-10-30T03:28:19.961470+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/goal-completion-audit.json",
+    "sha256": "830bdcd61170a3b7071aabee1760cfa99af8013e581b78211a35f8e786e267ee"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "historical_snapshot": true,
+    "observed_at": "2026-10-30T03:28:19.961470+00:00",
+    "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+    "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/final-integration-record.json",
+    "subsequent_evidence_supersedes_snapshot": true,
+    "rewrite_snapshot_after_commit_required": false,
+    "tool_goal_status_updated": false
+  },
+  "pending_prerequisites_scope": "Historical as-of-helper snapshot; consult final_documentation.subsequent_actual_evidence_path for later actual integration."
 }
