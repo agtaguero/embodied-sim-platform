@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-g3-offline-admission-closeout.v1",
   "goal": "G3.4",
-  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
+  "status": "COMPLETED",
   "base_commit": "0db71f94bed684a42edbb818b9ba370558aa60a8",
   "branch": "codex/robotwin-g3-offline-batch4",
   "scope": [
@@ -132,19 +132,47 @@
     "current_audit": "fea28f72de35f64be7e144df2cd3b044ed4e76ed4254f1163e26f625d38d9898",
     "scoped_provider_unchanged": true
   },
-  "tests": "No product source changes; do not repeat previous complete regression/frontend build. Exact identity, evidence, payload and scoped public catalog checked; main/deployment/UI still required.",
+  "tests": "Product unchanged: previous regression/build not repeated. Exact identity/metadata/current-byte/gap checks, independent review, scoped public catalog, main and deployed API/UI all passed.",
   "cleanup": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch4-20261030/cleanup-record.json",
-    "sha256": "75e76c610adf0e5c87bf4cf755dc151119c29435634d339f0aef8b215248f76b"
+    "sha256": "d5e905ada26adecf4ffee67c16d1c8f77db1bbfdbd9c70dc9d1d33a4cca1b36e"
   },
   "resources": {
     "canonical_payload_count": 20,
     "canonical_payload_bytes": 231218372,
     "current_byte_check_seconds": 0.28390741092152894,
     "new_output_bytes_so_far": 794314,
-    "free_bytes": 464903393280,
+    "free_bytes": 464900780032,
     "wall_limit_seconds": 900,
-    "output_limit_bytes": 536870912
+    "output_limit_bytes": 536870912,
+    "new_output_bytes": 1122755,
+    "elapsed_wall_to_closeout_seconds": 896.866
   },
-  "next_goal": "G3.5 only after actual main/deployed closeout and goal completion"
+  "next_goal": "G3.5 only after actual main/deployed closeout and goal completion",
+  "completed_at": "2026-10-30T05:29:52.861962+00:00",
+  "final_retained_stat_check": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch4-20261030/final-retained-stat-check.json",
+    "sha256": "3b3ad7411d60362d617d236bce0fb2c58e98641cd3edc78eb76d8173e2505145"
+  },
+  "integration": {
+    "implementation_commit": "7e0550e08cabedcb3fef15338b905804cb823b74",
+    "main_ff_only": true,
+    "main_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch4-20261030/main-postcheck.json",
+      "sha256": "4915b09c4de8789e0879286b4eece077f462fa51fb3d2430d02a7b283b025ef1"
+    },
+    "deployed_api": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch4-20261030/deployment-api-check.json",
+      "sha256": "577e944e6586c6567778342a411fb8de062f32b444798ef77991c1f37dd7df63"
+    },
+    "deployed_ui": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch4-20261030/deployment-ui-check.json",
+      "sha256": "1db6fe045ef857da457498a9070c64a3ae4f585e9b75dbc982c98e330a42d469"
+    },
+    "branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch4-20261030/branch-cleanup.json",
+      "sha256": "e4e420d33af46eb9b50a30dd088835c3ddb27fe0d1ccfb23b0282bf59165019f"
+    },
+    "pushed": false
+  }
 }

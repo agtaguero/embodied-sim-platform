@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.4",
-  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
+  "status": "COMPLETED",
   "activated_at": "2026-10-30T05:15:21.777702+00:00",
   "base_commit": "0db71f94bed684a42edbb818b9ba370558aa60a8",
   "branch": "codex/robotwin-g3-offline-batch4",
@@ -12,7 +12,7 @@
   "scope": {
     "id": "G3.4",
     "kind": "offline_small2_admission",
-    "status": "ACTIVE",
+    "status": "COMPLETED",
     "recipe_ids": [
       "robotwin.open_microwave.clean.script.v1",
       "robotwin.pick_diverse_bottles.clean.script.v1",
@@ -139,8 +139,9 @@
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
-    "persistent_repl_handle": "g33Tab",
+    "persistent_repl_handle": "g34Tab",
     "use": "Reuse only after next main gate update/deployed snapshot. Do not reload before deployment or trigger redundant full catalog baseline check."
   },
-  "current_note": "Independent review passed exact10 identity/20once-hashed payloads/phase3 coverage/complete8failures/source-output isolation/2of10 gate. Await actual ff-main/deployment/UI closeout."
+  "current_note": "All10 independent offline_admission2/10 verified, main ff/API/UI passed; complete original failures retained. Branch deleted, no push; canonical/caches preserved and no disposable new payloads. Actual goal completion receipt follows final docs integration.",
+  "completed_at": "2026-10-30T05:29:52.861962+00:00"
 }
