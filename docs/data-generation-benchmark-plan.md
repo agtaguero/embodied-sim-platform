@@ -73,6 +73,7 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.20 | DONE | AdjustWaterTemperature 10/10（passed）；TurnSinkSpout 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.21 |
 | G2.21 | DONE | TurnOnToaster 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.22 |
 | G2.22 | DONE | AdjustToasterOvenTemperature 10/10（passed）；TurnOnToasterOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | 下一独立审核批次 |
+| G2.23 | ACTIVE | 原队列之后的官方支持范围收口；静态核对43项准入、17项映射待证及5项入口未明确 | 审核后确定后续goal |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -698,3 +699,8 @@ G2.21 验收与既有分支收口已核实：TurnOnToaster 10/10, 33 candidates,
 <!-- g222-final-progress:start -->
 G2.22 验收与既有分支收口已核实：AdjustToasterOvenTemperature 10/10, 40 candidates, v2=passed, original job=succeeded; TurnOnToasterOven 10/10, 25 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 20 条 canonical 和 2 份 HDF5；精确清理共 401025741 字节文件内容。已合入 main b8b4b199229ae2932937a7dfd645c4a174c8bd48，原任务分支已安全删除，W 已 detached。本记录生成时，其最终文档提交尚未创建，由 root 随后提交、ff-only 合入并更新 goal；后续目标未激活。详见 [G2.22 验收记录](validation/validation-robocasa-mimicgen-g2-toaster-oven-controls.json)。
 <!-- g222-final-progress:end -->
+
+
+### G2.23 — 官方支持范围收口（已启动）
+
+从 G2.22 完成提交 `68d76a7` 开始，逐项核对当前65个原子任务的官方入口与准入记录。现有43项准入（含5项部分成功）复用有效证据，17项名称映射待证与5项入口未明确继续保持边界。只进行静态检查，不下载、准备或运行新候选，不重复完整回归。是否进入 RoboTwin 由本次范围审核决定；不将原队列走完等同于所有环境均支持。详见[计划](validation/robocasa-mimicgen-g2-scope-closeout-plan.json)。
