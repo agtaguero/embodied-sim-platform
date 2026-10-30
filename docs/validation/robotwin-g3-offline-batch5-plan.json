@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.5",
-  "status": "ACTIVE",
+  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
   "activated_at": "2026-10-30T05:31:58.195344+00:00",
   "base_commit": "718b8999bb2031d7766f4cc52a6c9cbb4981fd07",
   "branch": "codex/robotwin-g3-offline-batch5",
@@ -135,12 +135,12 @@
       "identity_sha256": "db36593e85603a68f4f6d69a11ee73dc4e8496f635017723f58cdad0a8b3321c"
     }
   ],
-  "execution_started": false,
+  "execution_started": true,
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
     "persistent_repl_handle": "g34Tab",
     "use": "Reuse only after next main gate update/deployed snapshot. Avoid predeployment stale catalog reads. If old tool session reports unavailable browser.user, reset cua then bind existing tab; do not open redundant tabs."
   },
-  "current_note": "Activated after actual G3.4 completion; no G3.5 payload reads or gate changes. Reuse validated checker, actual per-task history and prior deployment snapshot; reserve time for final integration. G3.4 full goal925s included25s final integration overhead beyond900, with all data/API/UI/stat checks before900; record overrun honestly and do not repeat it."
+  "current_note": "Independent review passed exact scope/identities/history gaps/failures/success isolation/9updates1add. Await ff-main and deployed API/UI closeout."
 }

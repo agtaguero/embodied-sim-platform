@@ -890,3 +890,16 @@ place_dual_shoes.clean，共20条、381867080字节。[冻结计划](validation/
 保留原目标2/比较10及900秒/512MiB/零原生预算。继续复用匹配历史审计，只补真实缺项，
 不重复前批数据或产品回归；当前仅激活，尚未核验本批数组或修改gate。合后复用IAB
 tab7，部署前仍以保存快照为基线；工具会话失效时先重置并重绑原页，避免重复打开。
+
+### G3.5 — 第五批10组合离线审核（待合后复核）
+
+20条现存轨迹各完成一次当前SHA核验。前9项复用phase3，place_dual_shoes.clean复用
+phase4 child-readback；后者明确验证旧padding，但未明确truncated全false，因此精确
+补查18条padding和20条completion flags，全部通过，不重跑完整reader或原生。
+原24候选/20成功/4拒绝完整保留；2次规划失败、1次初始化UnStableError、1次原生任务失败
+均核对来源及成功输出隔离，未伪称具体失败几何原因或修复官方源码。
+
+9项原可用，place_dual_shoes.clean此前缺少gate；候选门禁为9更新+1新增，其他165项不变。
+10项均按现行2/10部分成功准入，保留原诊断2/2。产品不变、不重复全回归/构建；
+零原生/prepare/下载/HDF5，无新增数组副本或待删测试数据，canonical与安装缓存保留。
+[本批记录](validation/validation-robotwin-g3-offline-batch5.json)绑定证据，待独立审核后合入及页面复核。
