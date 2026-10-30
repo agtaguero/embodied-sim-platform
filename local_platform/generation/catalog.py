@@ -213,6 +213,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         "maniskill_ppo_ee": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py",
             "pytorch-kinematics", "lxml", "pytorch-seed", "arm-pytorch-utilities", "pyyaml", "matplotlib", "absl-py"), None),
         "maniskill_ppo_two_robot_pick": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d"), None),
+        "maniskill_ppo_anymal_reach": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d"), None),
         "maniskill_ppo_two_robot_stack": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d"), None),
         "maniskill_ppo_pusht": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d"), None),
         "maniskill_ppo_pusht_ee": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d",
@@ -400,6 +401,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 TwoRobotStackCube PPO 模型或双 PandaWristCam 资产不可用：" + str(exc)
+        if recipe["provider"] == "maniskill_official_ppo_anymal_reach":
+            try:
+                from .native_ppo_anymal_reach.assets import asset_identity
+                execution["ppo_anymal_reach_native_assets"] = asset_identity(
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "官方 AnymalC-Reach PPO 模型或四足资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_ycb_geometry":
             try:
                 from .native_ycb.assets import asset_identity
@@ -580,6 +588,14 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "sampling_preset": "native_initial_state",
              "description": "固定官方双臂 PPO；76 维原生 state、16 维原始策略动作、GPU 单环境、100 步时域、三相机与真实终止轨迹。"},
             "maniskill_ppo_two_robot_stack")
+    from .native_ppo_anymal_reach.assets import MODES as PPO_ANYMAL_REACH_MODES
+    for mode, binding in PPO_ANYMAL_REACH_MODES.items():
+        add({"id": binding["recipe_id"], "name": f"AnymalC-Reach-v1 · 官方四足 PPO · {mode}",
+             "benchmark_id": "maniskill", "task_id": "AnymalC-Reach-v1", "backend_id": "sapien",
+             "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo_anymal_reach", "release": "1.0.0",
+             "robot_id": "anymal_c", "control_mode": mode, "sampling_preset": "native_initial_state",
+             "description": "固定官方四足 PPO；35 维原生 state、12 维原始关节动作、GPU 单环境、200 步时域、根节点相机与原生到达判据。"},
+            "maniskill_ppo_anymal_reach")
     add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
          "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",
          "method": "SCRIPT_PLANNER", "provider": "maniskill_ycb_geometry", "release": "1.0.0",

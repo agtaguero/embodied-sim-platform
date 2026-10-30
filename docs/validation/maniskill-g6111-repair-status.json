@@ -1,0 +1,82 @@
+{
+  "schema_version": "maniskill-g6111-repair-status.v1",
+  "status": "FIXED_FULL_PASSED_NATIVE_RETRY_UNAPPROVED",
+  "base_commit": "69c95bf7cded82bffc5b40cbd269950da3992633",
+  "first_attempt": {
+    "plan": "maniskill-g6111-ppo-plan.json",
+    "attempted_native_environments": 20,
+    "accepted_episodes": 0,
+    "submitted_actions": 0,
+    "failure": "TimeLimitWrapper does not forward single_action_space; recorder checked wrapper attribute before calling env.step",
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/native-attempt-failure.json",
+      "sha256": "5bb3e35108d9687543ea0e97ab85181eebe4c25e6c99684f9f2a2bde77888823"
+    },
+    "candidate_budget_exhausted": true,
+    "admission": false
+  },
+  "fix": {
+    "change": "Use self.unwrapped.single_action_space for shape validation; retain reset/step through wrapper to preserve original horizon and terminal semantics.",
+    "files": [
+      "local_platform/generation/native_ppo_anymal_reach/__init__.py",
+      "tests/test_generation_ppo_anymal_reach.py"
+    ],
+    "targeted_tests": "42passed; directexit0; regression uses nonforwarding TimeLimitLike wrapper, success/failure/horizon paths and unchanged rawfloat32 commands",
+    "source_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/source-review.json",
+      "sha256": "0e5058fb44fb2757571ba502d0ea0d5d8042e82a11e70e61bdacc6de773594c6"
+    },
+    "review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/review.json",
+      "sha256": "9a138c30a9d264def0dafdb176d1166349bd0bc34f365ae4362e815abe360f26"
+    },
+    "focused_report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/focused-report.json",
+      "sha256": "9b6717da1f6bc45349f34f0cdc11e8bf41540547b970b7120a8462ab088d77fa"
+    },
+    "frozen_plan": "maniskill-g6111-ppo-fix-plan.json",
+    "frozen_plan_sha256": "dd9a8f94535fc6071b04da44d650c86ca0dd569e2b48f7f04fc7ac2d8789b55b",
+    "native_environments": 0,
+    "formal_native_validation": "Required for corrected execution identity; not yet authorized",
+    "full_regression": {
+      "passed": 4386,
+      "skipped": 14,
+      "exit_code": 0,
+      "record": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/test-report.json",
+        "sha256": "475f636c834bbde03cbe16ca85402c292d28aa3db092b51cb9f32a786e46f685"
+      }
+    }
+  },
+  "old_full_regression": {
+    "status": "INVALIDATED",
+    "actual_returncode": -2,
+    "printed_summary": "4386 passed,14 skipped,2 warnings",
+    "reason": "Known recorder bug invalidates this source; process was interrupted before terminalexit. Printed summary is not a successful exit or current-source validation.",
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/interrupted-test-report.json",
+      "sha256": "bffd0f6a5306d1c23f525bf0f86a0fb7b9c5846e49b34db3c047f74c0f189676"
+    }
+  },
+  "preservation": {
+    "prior39admittedidentities_unchanged": true,
+    "gate_modified": false,
+    "main_merged": false,
+    "original_frozen_reports_unchanged": true,
+    "required_old_source_snapshot_files": 7,
+    "required_old_source_snapshot_bytes": 126751,
+    "models_runtime_install_download_caches_preserved": true
+  },
+  "cleanup": {
+    "first_attempt_fixture_entries": 87327,
+    "first_attempt_fixture_logical_bytes": 97184397,
+    "original_native_arrays_produced": 0,
+    "native_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/native-cleanup-summary.json",
+      "sha256": "57630c994b81af6bd2aab326cead9360f3460e72573b597702ea70b73700997e"
+    },
+    "all_fixture_entries": 174408,
+    "all_fixture_logical_bytes": 180968533
+  },
+  "next_decision": "Request one supplemental batch target10/max20/native200/300seconds for corrected execution identity. No automatic native retry; otherwise keep binding deferred, without claiming new-source native acceptance."
+}
