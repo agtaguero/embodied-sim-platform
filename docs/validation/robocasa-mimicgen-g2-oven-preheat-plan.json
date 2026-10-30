@@ -2,7 +2,7 @@
   "schema_version": 1,
   "goal_id": "G2.19",
   "title": "Official PreheatOven fixed two-stage knob task",
-  "status": "PREPARED_PRODUCT_REGRESSION_PENDING",
+  "status": "IMPLEMENTATION_VALIDATED_NATIVE_PENDING",
   "created_at": "2026-10-29T13:58:44.017723+00:00",
   "scope": [
     "PreheatOven"
@@ -641,8 +641,8 @@
   "branch": "codex/robocasa-mimicgen-g2-oven-preheat",
   "base_commit": "332fac4b75ec8baa71939a6f82793ae51f79ef0e",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029",
-  "next_action": "Run one final host full platform regression and frontend cases/build on the frozen actual product, then commit and freeze execution identities before the single bounded diagnostic/formal.",
-  "updated_at": "2026-10-29T15:58:56.018658+00:00",
+  "next_action": "Run the bounded serial native preflights only after reviewing this immutable freeze; no formal/native admission is claimed by CPU/frontend checks.",
+  "updated_at": "2026-10-30T00:22:10.542806+00:00",
   "independent_review": {
     "status": "approved_static_draft_reverified",
     "review": {
