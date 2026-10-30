@@ -285,7 +285,7 @@
     },
     {
       "id": "G6.1.6",
-      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "status": "DONE_WITH_ONE_QUANTITY_SHORTFALL",
       "scope": "Official StackCube PandaWristCam state48 EEposition/EEpose/jointdelta PPO; independent provider preserves30 prior identities, v3URDF and both native cameras/horizon50.",
       "result_report": "validation-maniskill-g616-ppo.json",
       "accepted_bindings": [

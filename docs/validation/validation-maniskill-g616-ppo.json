@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g616-ppo-validation.v1",
-  "status": "ACCEPTED_WITH_QUANTITY_SHORTFALL_PENDING_API_UI_GIT",
+  "status": "ACCEPTED_WITH_ONE_QUANTITY_SHORTFALL",
   "base_commit": "dcaea08",
   "plan": "maniskill-g616-ppo-plan.json",
   "official_binding": {
@@ -207,5 +207,15 @@
     "episodes": 24,
     "camera_sequences": 48,
     "array_reread": false
+  },
+  "integration": {
+    "feature_commit": "42624f794453cc202d4561f5b752ab1bd6990a57",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/api-review.json",
+    "api_review_sha256": "8d7dbbed43a3b9aff2641165a5f9540bd4c5c2a41646b2f8fc557a1feacd0186",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/ui-review.json",
+    "ui_review_sha256": "eeea60cf470fca3722e7fcf5d5f7da85bc4fc168dfda172ddf6d56a2f6910ff6",
+    "api_ui_status": "passed; position4/10 partial, pose and joint each10/10 available;30 previous identities preserved;18 official policy options across6 tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/final-integration-record.json"
   }
 }
