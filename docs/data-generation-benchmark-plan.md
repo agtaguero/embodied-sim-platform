@@ -1236,3 +1236,17 @@ bottles.clean原始candidate0的IndexError；保留已有2条成功，不借用r
 仅保留精简诊断及审查证据，没有新增可丢弃轨迹；官方资产、安装缓存与两条成功数据保留。
 后续柜子实际姿态误差采样按既有独立方案处理，不转移本轮额度；ManiSkill仍未开始。
 本节表示有界调查完成，不表示该recipe已交付或RoboTwin全部完成。
+
+### G3.17 — 用户指定的两项各一次重跑完成，均未通过
+
+用户明确要求“两项各重跑一次，没问题就准入”，据此采用[本次范围](validation/robotwin-g3-two-held-reruns-plan.json)，
+替代此前“必须先还原历史异常才能评估新成功”的前提。使用现有正常官方生成路径，各1个候选，
+请求seed42、candidate0实际seed3844042475；成功后本可按1/10独立审核准入。
+
+[实测结果](validation/validation-robotwin-g3-two-held-reruns.json)：bottles.clean在50.66秒内以
+`IndexError: list index out of range`失败；cabinet.randomized在27.43秒内以`motion_plan_failed`失败。
+两项均1次准备、1个候选、0条成功，无追加重试；外层与原生进程组均已退出。
+98/100组合准入、408条已准入成功数不变，两项继续暂缓；原有bottles.clean的2条成功数据保留。
+本次没有成功输出或数组读取，未改官方任务/依赖/provider/capture/准入表，未重复pytest/build/API/UI。
+保留约几十KB的必要运行记录及脚本，无新增废弃轨迹；不把同类错误信息当作精确根因证明。
+后续修复需基于官方支持边界；本次各一次的授权已执行完，不自动追加候选或启动ManiSkill。

@@ -1,0 +1,108 @@
+{
+  "schema_version": "robotwin-g317-two-reruns.validation.v1",
+  "goal_id": "G3.17",
+  "status": "REQUESTED_PAIR_COMPLETED_BOTH_FAILED_NO_ADMISSION",
+  "recorded_at": "2026-10-30T10:21:09.431452+00:00",
+  "base_commit": "57dcfbce6431a3691603fbc234dde04b7521ba74",
+  "user_instruction": "直接把这两个各自进行一次重跑，没问题就进行准入",
+  "rule": "User supersedes historical-attribution prerequisite: each new complete official success may enter after quality audit at1/10. Neither rerun produced a successful candidate, so no admission occurred.",
+  "results": [
+    {
+      "recipe_id": "robotwin.put_bottles_dustbin.clean.script.v1",
+      "attempted_candidates": 1,
+      "accepted_episodes": 0,
+      "preparation_attempts": 1,
+      "seed": 3844042475,
+      "candidate_index": 0,
+      "outcome": {
+        "candidate_id": "candidate-000000",
+        "detail": "list index out of range",
+        "error_type": "IndexError",
+        "index": 0,
+        "reason": "native_execution_error",
+        "seed": 3844042475,
+        "status": "rejected"
+      },
+      "elapsed_seconds_including_cleanup": 50.659867575159296,
+      "recipe_identity_sha256": "18664b3c7269c4cb93bd1d9e8f81679ae9a278bf6105391a01224dc906602bbc",
+      "worker_code_sha256": "e0ca3da504e3b60f5f18115365553c32d6aa4b38caf55061bde893acee6dccad",
+      "native_and_outer_groups_gone": true,
+      "raw_validation_scope": "diagnostic",
+      "raw_report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/clean-rerun/report.json",
+        "sha256": "b55b93496079d0e195f546307323a2551ca6f15f5ac3be23f70078fbdd012136"
+      },
+      "completion": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/clean-rerun/completion.json",
+        "sha256": "e8f8cffcfefa72d4fafdc30aad804251ab431dbda858af18e4fdaa0491d24961"
+      }
+    },
+    {
+      "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+      "attempted_candidates": 1,
+      "accepted_episodes": 0,
+      "preparation_attempts": 1,
+      "seed": 3844042475,
+      "candidate_index": 0,
+      "outcome": {
+        "candidate_id": "candidate-000000",
+        "index": 0,
+        "reason": "motion_plan_failed",
+        "seed": 3844042475,
+        "status": "rejected"
+      },
+      "elapsed_seconds_including_cleanup": 27.43322575604543,
+      "recipe_identity_sha256": "b7e21892c3cd6bd9319824144f3197ec131aafccb20d4d759399bc8b835aeeb9",
+      "worker_code_sha256": "e0ca3da504e3b60f5f18115365553c32d6aa4b38caf55061bde893acee6dccad",
+      "native_and_outer_groups_gone": true,
+      "raw_validation_scope": "diagnostic",
+      "raw_report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/cabinet-rerun/report.json",
+        "sha256": "cd49d9a689cabe29341062d32dbdcaae7c72f4660bbb11c85acb6c79b1717d38"
+      },
+      "completion": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/cabinet-rerun/completion.json",
+        "sha256": "a5a69c64cc293018adb93b9ef35f57728e8b8e8dfeb12bd4009cd80dac6f9f11"
+      }
+    }
+  ],
+  "total_new_candidates": 2,
+  "total_new_successes": 0,
+  "total_elapsed_seconds_including_cleanup": 78.09309333120473,
+  "no_automatic_retries": true,
+  "gate": {
+    "changed": false,
+    "sha256": "1c121ce636d14aef5c51314dbd1ab379149fb1edb1ca8a0d932a5755473efc71",
+    "RoboTwin_combinations_admitted": 98,
+    "RoboTwin_combinations_held": 2,
+    "admitted_successes_unchanged": 408,
+    "historical_clean_successes_retained_but_not_admitted": 2
+  },
+  "identity_boundary": "Normal current service/worker pipeline, official task/expert unchanged. Current worker aggregate is recorded separately from the older original-run aggregate; no relabeling of old evidence. Same clean IndexError class/message is not proof of its exact failing source frame. Cabinet motion-plan failure has no newly captured planner root cause.",
+  "operations": {
+    "normal_native_preparations": 2,
+    "normal_native_candidates": 2,
+    "new_training_exports": 0,
+    "training_payload_reads": 0,
+    "official_source_runtime_provider_capture_changes": 0,
+    "gate_or_product_code_changes": 0,
+    "tests_build_API_UI": 0,
+    "service_restarts": 0
+  },
+  "validation": "Actual normal CLI/service/worker runs, per-candidate terminal ledgers and group exit checks. Both zero-success, so success-only dataset audits not entered. Documentation/JSON/diff checks; no redundant tests/API/UI.",
+  "frozen_plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/frozen-plan.json",
+    "sha256": "ecfd6d6022979091845a25b78ab868dbde1f2e68ad090f96616eb76cd5f96e04"
+  },
+  "cleanup": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/cleanup-record.json",
+    "sha256": "be3eebf670b30051b3eca3f45c33e68183bc48db144f9479a78a4e2e784769ae"
+  },
+  "independent_review_receipt": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/result-review.json",
+  "integration_receipt": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/final-integration-record.json",
+  "next": "Both remain unavailable. No further rerun or unsupported workaround authorized by this one-rerun request; any later repair must preserve official boundaries. ManiSkill not started in this goal.",
+  "independent_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-two-held-reruns-20261030/result-review.json",
+    "sha256": "cd4ec7ac216598ade47787eb3350a3b6bf2f2c1b40e1d976d5d8d6b70d1fd114"
+  }
+}
