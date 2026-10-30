@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-rejection-traceback-plan.v1",
   "goal_id": "G3.12",
-  "status": "ACTIVE_PENDING_PREFLIGHT",
+  "status": "VERIFIED_PENDING_DEPLOYMENT",
   "activated_at": "2026-10-30T07:44:20+00:00",
   "base_commit": "c355868ed71c93f7de7f933d6da782f131553fd9",
   "branch": "codex/robotwin-g3-rejection-traceback",
@@ -12,7 +12,7 @@
   "scope": {
     "id": "G3.12",
     "kind": "bounded_rejection_traceback",
-    "status": "ACTIVE_PENDING_PREFLIGHT",
+    "status": "VERIFIED_PENDING_DEPLOYMENT",
     "recipe_ids": [
       "robotwin.open_microwave.randomized.script.v1",
       "robotwin.put_bottles_dustbin.randomized.script.v1"
@@ -180,9 +180,9 @@
       ]
     }
   ],
-  "execution_started": false,
-  "diagnostic_execution_started": false,
-  "payload_reads": 0,
+  "execution_started": true,
+  "diagnostic_execution_started": true,
+  "payload_reads": 2,
   "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030",
   "assessment_target_per_recipe": 10,
   "activation_checks": "Original raw report and manifest hashes verified; canonical stat only. Current runtime/source/assets/task execution preflight must complete before any seed/setup/reset. No native import or diagnosis performed.",
@@ -201,5 +201,10 @@
     "tab_id": "7",
     "persistent_repl_handle": "g311Tab",
     "use": "Reuse latest deployment only with continuity checks; gate change requires actual new deployment API/UI, do not force repeated scans."
-  }
+  },
+  "execution_plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/diagnostic-execution-plan.json",
+    "sha256": "ff818b2bcd084381d0a39212d59cc90187fd545e73ac4b1a5235abb3c8a6af0e"
+  },
+  "current_note": "Each recipe one first-seed diagnostic, complete actionable traceback captured and buffers not published. Cause/impact and missing checks passed; two existing successes assessed1/10. Original6/4 terminal candidates plus one unterminated progress each reserved conservatively; cumulative upper8/6. Regression closed with full-run pass coverage plus14 affected tests after environment repair. Main/API/UI/cleanup pending."
 }

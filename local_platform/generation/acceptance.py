@@ -39,12 +39,14 @@ def _offline_admission_matches_original(evidence):
     original_target = evidence.get("original_target_episodes")
     original_count = evidence.get("original_accepted_episodes")
     original_status = evidence.get("original_status")
+    diagnostics = evidence.get("diagnostic_native_executions", 0)
     if (evidence.get("validation_scope") != "offline_admission"
             or evidence.get("acceptance_policy") != ADMISSION_POLICY
             or type(target) is not int or target < MIN_FORMAL_EPISODES
             or target != evidence.get("formal_target_episodes")
             or evidence.get("target_basis") != OFFLINE_TARGET_BASIS
             or evidence.get("native_execution_performed") is not False
+            or type(diagnostics) is not int or diagnostics < 0
             or evidence.get("original_validation_scope") != "diagnostic"
             or type(original_target) is not int or not 1 <= original_target < MIN_FORMAL_EPISODES
             or type(original_count) is not int or not 1 <= original_count <= original_target
@@ -108,8 +110,11 @@ def admission_display_fields(evidence):
         original_target = evidence["original_target_episodes"]
         original_status = evidence["original_status"]
         verb = "完成" if original_status == "passed" else "记录"
+        diagnostics = evidence.get("diagnostic_native_executions", 0)
+        diagnostic_note = (f"另做{diagnostics}次原生诊断，诊断数据未计入准入。" if diagnostics
+                           else "未新增原生运行。")
         note = (f"原诊断批次{verb}{actual}/{original_target}条成功轨迹（原状态：{original_status}）；"
                 f"本次离线准入按{actual}/{target}条比较，数量目标未达，已按部分成功准入；"
-                "未新增原生运行。")
+                f"{diagnostic_note}")
     return {"validation_accepted_episodes": actual, "validation_target_episodes": target,
             "validation_quantity_shortfall": partial, "validation_note": note}

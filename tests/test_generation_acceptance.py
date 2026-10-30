@@ -130,3 +130,26 @@ def test_scope_rename_alone_does_not_admit_diagnostic_data():
     assert not evidence_meets_minimum(evidence)
     assert not evidence_meets_minimum(offline_evidence(1, 2, 'passed'))
     assert not evidence_meets_minimum(offline_evidence(3, 2, 'passed'))
+
+
+@pytest.mark.parametrize('diagnostics', [1, 2])
+def test_offline_admission_discloses_separate_diagnostics_without_counting_them(diagnostics):
+    evidence = offline_evidence(1, 2, 'failed')
+    evidence['diagnostic_native_executions'] = diagnostics
+    before = copy.deepcopy(evidence)
+    assert evidence_meets_minimum(evidence)
+    public = admission_display_fields(evidence)
+    assert evidence == before
+    assert public['validation_accepted_episodes'] == 1
+    assert '原状态：failed' in public['validation_note']
+    assert '按1/10条比较' in public['validation_note']
+    assert f'另做{diagnostics}次原生诊断，诊断数据未计入准入' in public['validation_note']
+    assert '未新增原生运行' not in public['validation_note']
+
+
+@pytest.mark.parametrize('diagnostics', [-1, True, 1.0, '1', None])
+def test_invalid_separate_diagnostic_count_blocks_offline_admission(diagnostics):
+    evidence = offline_evidence(1, 2, 'failed')
+    evidence['diagnostic_native_executions'] = diagnostics
+    assert not evidence_meets_minimum(evidence)
+    assert admission_display_fields(evidence) == {}
