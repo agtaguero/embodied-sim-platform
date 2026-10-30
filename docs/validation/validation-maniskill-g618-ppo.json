@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g618-ppo-validation.v1",
-  "status": "COMPLETED_WITH_HELD_BINDINGS_PENDING_API_UI_GIT",
+  "status": "COMPLETED_WITH_HELD_BINDINGS",
   "base_commit": "bb40bde",
   "plan": "maniskill-g618-ppo-plan.json",
   "official_binding": {
@@ -224,5 +224,15 @@
     "official_models_source_runtime_install_caches_preserved": true
   },
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g618-ppo-pusht-20261030/final-integration-record.json",
-  "next": "G6.1.9 TwoRobotPickCube official joint-delta PPO: independently audit dual PandaWristCam, official action flattening, expected state66/action16/native100 and all3 cameras; verify fixed metadata/tensors before freeze."
+  "next": "G6.1.9 TwoRobotPickCube official joint-delta PPO: independently audit dual PandaWristCam, official action flattening, expected state66/action16/native100 and all3 cameras; verify fixed metadata/tensors before freeze.",
+  "integration": {
+    "feature_commit": "97d27ea3dcd1434686c99a16de7b68d35494a332",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g618-ppo-pusht-20261030/api-review.json",
+    "api_review_sha256": "7e04674edc615afb477004f2a8313666392e120378a7a680dca6d36285e0c742",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g618-ppo-pusht-20261030/ui-review.json",
+    "ui_review_sha256": "7b3adf06719778c070b4cc7e71af5061f2a73a2f73eb5fc09c631135a2e36db7",
+    "api_ui_status": "passed; actual accepted quantities and availability verified;35 previous identities preserved;23 official policy options across8 implemented tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g618-ppo-pusht-20261030/final-integration-record.json"
+  }
 }

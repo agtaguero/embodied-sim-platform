@@ -326,7 +326,7 @@
     },
     {
       "id": "G6.1.8",
-      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "status": "COMPLETED_WITH_HELD_BINDINGS",
       "scope": "Official PushT PandaStick state31 EEposition/EEpose/jointdelta PPO; independent7joint arm-only validation preserves35 prior identities, native100 and unmodified pixel intersection/goal-area>=.90 success.",
       "result_report": "validation-maniskill-g618-ppo.json",
       "accepted_bindings": [
