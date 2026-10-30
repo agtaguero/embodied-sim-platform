@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g6110-ppo-validation.v1",
-  "status": "ACCEPTED_PENDING_API_UI_GIT",
+  "status": "ACCEPTED",
   "base_commit": "0f50f47",
   "plan": "maniskill-g6110-ppo-plan.json",
   "official_binding": {
@@ -227,5 +227,15 @@
     "official_models_source_runtime_install_caches_preserved": true
   },
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/final-integration-record.json",
-  "next": "G6.1.11 remaining G4 official publication group audit (AnymalC-Reach candidate): verify task, robot, original Agent/state/controller and historical support before any native execution."
+  "next": "G6.1.11 remaining G4 official publication group audit (AnymalC-Reach candidate): verify task, robot, original Agent/state/controller and historical support before any native execution.",
+  "integration": {
+    "feature_commit": "981729694dc466e384aa3b5c25cfabfac1d5431a",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/api-review.json",
+    "api_review_sha256": "090fdaf0e578ccce9356a69a5b92d7f7bd67df9f48df8c5fd022451120798d5d",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/ui-review.json",
+    "ui_review_sha256": "ae713ff46652ae62b7d61b64d0f50c0477849d1490eed22dd000a156c0171468",
+    "api_ui_status": "passed; actual accepted quantities and availability verified;38 previous identities preserved;25 official policy options across10 implemented tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/final-integration-record.json"
+  }
 }

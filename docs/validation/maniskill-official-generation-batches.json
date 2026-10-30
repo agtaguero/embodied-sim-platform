@@ -359,7 +359,7 @@
     },
     {
       "id": "G6.1.10",
-      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "status": "DONE",
       "scope": "Official TwoRobotStackCube dual PandaWristCam state76 jointdelta PPO; native100, original FlattenActionSpaceWrapper raw16 and3real cameras, preserves38priorbindings.",
       "result_report": "validation-maniskill-g6110-ppo.json",
       "accepted_bindings": [
