@@ -1,0 +1,182 @@
+{
+  "reviewed_parent_plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/reviewed-followup-plan.json",
+    "sha256": "88e046dfb67dd0a13c3272f999ae09700a83269b4d86bcc9d691e2ed178256c6"
+  },
+  "limits": {
+    "native_candidates": 0,
+    "prepare_reset_calls": 0,
+    "downloads": 0,
+    "optional_hdf5_exports": 0,
+    "max_wall_seconds_per_batch": 900,
+    "max_new_output_bytes": 536870912,
+    "minimum_free_bytes": 5368709120,
+    "payload_policy": "For each selected retained file verify byte SHA once. Reuse hash-bound complete historical array/semantic/reader audits; fill only uncovered checks. No duplicate whole-dataset exports or blanket native replay. Record fresh byte verification versus historical semantic/readback proof separately.",
+    "stop": "Identity/source mismatch, corrupted or missing payload, uncovered mandatory semantics, unresolved actual execution errors, wall/output/free-space bound: stop affected recipe, preserve evidence and classify gap; no auto retry or budget transfer.",
+    "cleanup": "Keep all current canonical arrays, original official source/assets/archives/caches and needed failure inputs. Delete only new unneeded temporary outputs after task exit and explicit per-file ledger; do not delete prerequisite datasets or rewrite original manifests."
+  },
+  "source_inventory": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/inventory.json",
+    "sha256": "510eb7b8383f6f6732ae053895620aef3281ae4d47855687018a057fc09a7645"
+  },
+  "contracts": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/contracts-review.json",
+    "sha256": "b8cb9a0ca345faf4be47d6b774a27f115f773a6270d4096c558062edb68f9de6"
+  },
+  "previous_withheld_diagnosis": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/withheld-admission.json",
+    "sha256": "340aa6566b23b6a1ab432c93aae9c596d0f685bcdfedbd6a06a60ebb8558d3fe"
+  },
+  "schema_version": "robotwin-formal20-retention-plan.v1",
+  "goal_id": "G3.10",
+  "status": "ACTIVE",
+  "activated_at": "2026-10-30T07:05:54+00:00",
+  "base_commit": "1030c04e891dba17492fa4c8324f6f3590bad389",
+  "branch": "codex/robotwin-g3-formal20-retention",
+  "scope": {
+    "id": "G3.10",
+    "kind": "formal20_retention_confirmation",
+    "status": "ACTIVE",
+    "recipe_ids": [
+      "robotwin.adjust_bottle.clean.script.v1",
+      "robotwin.adjust_bottle.randomized.script.v1",
+      "robotwin.move_playingcard_away.clean.script.v1",
+      "robotwin.move_playingcard_away.randomized.script.v1",
+      "robotwin.move_stapler_pad.clean.script.v1",
+      "robotwin.place_container_plate.clean.script.v1",
+      "robotwin.place_container_plate.randomized.script.v1",
+      "robotwin.place_object_stand.clean.script.v1",
+      "robotwin.shake_bottle.clean.script.v1",
+      "robotwin.shake_bottle.randomized.script.v1",
+      "robotwin.shake_bottle_horizontally.clean.script.v1",
+      "robotwin.shake_bottle_horizontally.randomized.script.v1"
+    ],
+    "native_candidate_budget": 0,
+    "offline_limits": "common_offline_limits",
+    "accepted_episodes_available": 240,
+    "canonical_bytes_stat_only": 2664549752,
+    "workflow": "Keep original formal20 targets and all 240 successful episodes. Reuse all 24 formal audit references after identity and retained-payload SHA verification; do not re-run full array/reader audit when complete coverage remains valid. Preserve adjust and semantic-role wrapper identities. No gate rewrite if existing evidence remains valid."
+  },
+  "original_target_per_recipe": 20,
+  "preserve_existing_gate_if_valid": true,
+  "previous_goal_completion": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030/goal-tool-completion.json",
+    "sha256": "11bb2f1e67d66a92d6cf5d72d1b2d28afe1065f2b9a85f4a43cd202267e2f646"
+  },
+  "previous_main_integration": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030/final-integration-record.json",
+    "sha256": "a17da6d65ed7c93f3f362422b0b1cd48e323db962bd735ef93002e980be835e8"
+  },
+  "previous_deployed_snapshot": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030/deployed-catalog.json",
+    "sha256": "b83b8090b23382bd2decc66ede8a6fc4c7e2723f0987f0f90c319f4aad7faf8e"
+  },
+  "previous_deployed_api": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030/deployment-api-check.json",
+    "sha256": "0775fdead91b512aae3ee844138673333db63bfa1d72630043efd6f605e5ba42"
+  },
+  "previous_deployed_ui": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030/deployment-ui-check.json",
+    "sha256": "5cf4d77c6b29c5d53fb5b7e2cd83772488cd87f544d424fbb1eb8cff61e03193"
+  },
+  "goal_tool_created": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-formal20-retention-20261030/goal-tool-created.json",
+    "sha256": "bc0657652d6d5523de6cb9744cb987aee8deadc11099f6ce7b3b0fab4d989a99"
+  },
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-formal20-retention-20261030",
+  "baseline_gate_sha256": "45cb9768abbeb74924017c3e63f6197e7e0387877b60504dfc951f2e7964b59b",
+  "execution_started": false,
+  "ui_handoff": {
+    "browser": "IAB",
+    "tab_id": "7",
+    "persistent_repl_handle": "g39Tab",
+    "use": "No automatic reload. Evaluate applicability of existing deployed snapshot per12 scope when product/gate unchanged; new UI only for actual uncovered requirement."
+  },
+  "current_note": "Activation only; G3.9 complete and branch removed. Keep original formal20 and240 trajectories, no new candidate or gate rewrite. Reuse24 applicable audits, once-only current byte SHA; do not repeat old batches/full catalog without relevant changes.",
+  "selected_metadata_pointers": [
+    {
+      "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
+      "pointer": "/recipes/0",
+      "original_report_sha256": "d68da7fe7202a8300a957ad20bfabc6aea0cf89fac9eed7b3d2ae7bbc0b61635",
+      "identity_sha256": "d33c2c265ea18866b8a1eb3aa4f3ca8b81f6eaf2c7a3e84d1136e6ae99dda987",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.adjust_bottle.randomized.script.v1",
+      "pointer": "/recipes/1",
+      "original_report_sha256": "81784554854e7639e4d229a8490f39cd041745a551cafd215c1b8867bfa4c267",
+      "identity_sha256": "24a55ce275481c2fe914c5dd55874d3532f26cb258e023915180e3dd36fd2845",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.move_playingcard_away.clean.script.v1",
+      "pointer": "/recipes/28",
+      "original_report_sha256": "17b58a7b6a863a526dc3f693d157b34b35bf0dabe76632d88fbb2562769132b6",
+      "identity_sha256": "7a4d8e0d8fcc96d5b22142ad4690f248c63945a719f68705dd82d9e49980e38c",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+      "pointer": "/recipes/29",
+      "original_report_sha256": "6ec5fad550c95f69577a5907365268e3df1221501958da009af3ede752f80f6d",
+      "identity_sha256": "7b8d1559bb426c654ed0d2a56b9202a6d1487506016b59b229e093133ab535be",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.move_stapler_pad.clean.script.v1",
+      "pointer": "/recipes/30",
+      "original_report_sha256": "eddb1f500524b50a8482862a3345fa67c301b4ff4ed6c8b85fe3ac886a61a986",
+      "identity_sha256": "5d9a7a6cf0d2b0729dfb7445191fdd3210c92860505ac0f8e7557705d70b96c5",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.place_container_plate.clean.script.v1",
+      "pointer": "/recipes/54",
+      "original_report_sha256": "e3f0ce7a9ae8d1d640ad5ed0427c2c7a9157356b1bc30bb44cd58e80ba985481",
+      "identity_sha256": "18123ae1fdd052196315b2d6be9eb3e1881911732a89730eff72e27c5ed05da9",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+      "pointer": "/recipes/55",
+      "original_report_sha256": "b3e2987523023998df224fb1ce536c581c06a7c17cdea2c0545e55d1530b457b",
+      "identity_sha256": "8411b83c79a35821cc1e28d99ef5b39794d6222bc35c6eee4c62160548c71f7b",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.place_object_stand.clean.script.v1",
+      "pointer": "/recipes/68",
+      "original_report_sha256": "79559e133eab8ae88d067c3956e1218da7fe79a559ffde2bb47f4e15bb4c6071",
+      "identity_sha256": "1848abe26cc70c8744804b752760b723d0c1ce933d17be0e37efb7ca4cd3b22d",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle.clean.script.v1",
+      "pointer": "/recipes/84",
+      "original_report_sha256": "c8bb1d016ecad0d568d8986f57d76b199a3c8e5c6da4e4c1605834d10a05c824",
+      "identity_sha256": "fa33bbadf5a267f2a607c956e92b02f714f258c7845bb04bfdc7ebd19592e3ee",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle.randomized.script.v1",
+      "pointer": "/recipes/85",
+      "original_report_sha256": "586de70eabfb70de5c6d0b657cc95eed4e9653d8f43f0f3c6782d8116ebbb9b2",
+      "identity_sha256": "4f30378844592f08cb98846dea4a830ee49f931e2374044f0dabf7cda14b2173",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle_horizontally.clean.script.v1",
+      "pointer": "/recipes/86",
+      "original_report_sha256": "ad80517bd87f1ed8092f1f678b337026b7cec96d86fcbf0435d9cae3d780a6d9",
+      "identity_sha256": "84151a3bb85e59a927b2c120141933c5a18cf90557765b19be2f9ff9779844ab",
+      "original_target_episodes": 20
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle_horizontally.randomized.script.v1",
+      "pointer": "/recipes/87",
+      "original_report_sha256": "b286768b20050a8ae94405fb4d0f5612a0d99f3963dc02ffb81271e3fbe7af2a",
+      "identity_sha256": "ead449aa47679b1b219a151acf12a7d75924ba03a47a6938664a2f8450f3977c",
+      "original_target_episodes": 20
+    }
+  ]
+}
