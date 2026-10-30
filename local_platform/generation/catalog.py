@@ -353,6 +353,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 PokeCube PPO 模型或资产不可用：" + str(exc)
+        if recipe["provider"] == "maniskill_official_ppo_roll":
+            try:
+                from .native_ppo_roll.assets import asset_identity
+                execution["ppo_roll_native_assets"] = asset_identity(
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "官方 RollBall PPO 模型或资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_ycb_geometry":
             try:
                 from .native_ycb.assets import asset_identity
@@ -482,6 +489,14 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo_poke", "release": "1.0.0",
              "robot_id": "panda", "control_mode": mode, "sampling_preset": "native_initial_state",
              "description": "固定官方 PokeCube PPO；54 维原生 state、GPU 单环境、原始策略动作与真实终止轨迹。"},
+            "maniskill_replay" if mode == "pd_joint_delta_pos" else "maniskill_ppo_ee")
+    from .native_ppo_roll.assets import MODES as PPO_ROLL_MODES
+    for mode, binding in PPO_ROLL_MODES.items():
+        add({"id": binding["recipe_id"], "name": f"RollBall-v1 · 官方 PPO · {mode}",
+             "benchmark_id": "maniskill", "task_id": "RollBall-v1", "backend_id": "sapien",
+             "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo_roll", "release": "1.0.0",
+             "robot_id": "panda", "control_mode": mode, "sampling_preset": "native_initial_state",
+             "description": "固定官方 RollBall PPO；44 维原生 state、GPU 单环境、80 步时域、原始策略动作与真实终止轨迹。"},
             "maniskill_replay" if mode == "pd_joint_delta_pos" else "maniskill_ppo_ee")
     add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
          "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",

@@ -1,0 +1,199 @@
+{
+  "schema_version": "maniskill-g615-ppo-validation.v1",
+  "status": "ACCEPTED_WITH_QUANTITY_SHORTFALL_PENDING_API_UI_GIT",
+  "base_commit": "569cfb5",
+  "plan": "maniskill-g615-ppo-plan.json",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "RollBall-v1",
+    "robot": "panda",
+    "policy_observation": "state",
+    "policy_state_dimension": 44,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608"
+  },
+  "native_result": {
+    "status": "passed_with_quantity_shortfall",
+    "native_batches": 3,
+    "attempts": 40,
+    "accepted": 21,
+    "commands": 810,
+    "results": [
+      {
+        "recipe_id": "maniskill.RollBall-v1.panda.ppo.pd_ee_delta_pos.v1",
+        "status": "partial",
+        "identity_sha256": "022aa8ea35ac258e15174351381fb8a2e174fc0bf2b8558406a889dcbb58e3e2",
+        "generation_id": "gen-51fa0f561e554241819c",
+        "dataset_id": "dataset-gen-51fa0f561e554241819c",
+        "dataset_sha256": "7108b53225bd4b9d43e4eed73cb8525dcbb3c514d20a3b68793616228766d10b",
+        "attempted_candidates": 20,
+        "accepted_episodes": 1,
+        "commands": 41,
+        "training_reader_transitions": 41,
+        "rgb_observation_samples": 42,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T15:02:02.625905+00:00",
+        "finished_at": "2026-10-30T15:02:48.898776+00:00",
+        "quantity_shortfall": {
+          "actual": 1,
+          "reason": "candidate_budget",
+          "target": 10
+        },
+        "target_reached": false,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/pos/report.json",
+        "raw_report_sha256": "0578bbe2a1261e46af3b8274f067d0e8bf46169ed9a1805bdde5db993d56993e"
+      },
+      {
+        "recipe_id": "maniskill.RollBall-v1.panda.ppo.pd_ee_delta_pose.v1",
+        "status": "passed",
+        "identity_sha256": "225c9d553c63c245979d8ca34c9010677452e675206aafbe30f786bfe5288e29",
+        "generation_id": "gen-03f8b45e44ff4f36a9db",
+        "dataset_id": "dataset-gen-03f8b45e44ff4f36a9db",
+        "dataset_sha256": "d7e3cdc7a853845c9a790f20a37dc868c83c45eb4aff776fefb56f7097e3bd33",
+        "attempted_candidates": 10,
+        "accepted_episodes": 10,
+        "commands": 327,
+        "training_reader_transitions": 327,
+        "rgb_observation_samples": 337,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T15:02:49.133944+00:00",
+        "finished_at": "2026-10-30T15:03:08.243204+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/pose/report.json",
+        "raw_report_sha256": "6ea5ed26df059f9df8cff046c915618dee79bdd2ed4bf0692b8aac881e305d5d"
+      },
+      {
+        "recipe_id": "maniskill.RollBall-v1.panda.ppo.pd_joint_delta_pos.v1",
+        "status": "passed",
+        "identity_sha256": "c2a8f4a15e49ada07baf4371fd6f749196b02371d810fd80e3642db94db23bd8",
+        "generation_id": "gen-09af8dd7064c4f9c9a4c",
+        "dataset_id": "dataset-gen-09af8dd7064c4f9c9a4c",
+        "dataset_sha256": "b65523af6f24cccb32bc1f11a40a4a59414f8c01336f59fbbbdbc639101a4a3d",
+        "attempted_candidates": 10,
+        "accepted_episodes": 10,
+        "commands": 442,
+        "training_reader_transitions": 442,
+        "rgb_observation_samples": 452,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T15:03:08.456708+00:00",
+        "finished_at": "2026-10-30T15:03:27.061572+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/joint/report.json",
+        "raw_report_sha256": "c0b97fbd588da07e2647648839032863c186f678394feae8e8a2a95980f5c38c"
+      }
+    ],
+    "rejection_reasons": {
+      "native_horizon": 19
+    },
+    "extra_candidates": 0,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true
+  },
+  "held_bindings": [],
+  "success": "Only official RollBall evaluate/info.success: ball-goal xy distance<goal_radius0.1 metres; no extra static/grasp condition.",
+  "official_state_semantics": "Native44D state in official insertion order; task robot-root relocation and reached_status reward kept unchanged. Complete T+1 RGB/proprio/fullstate, commands, native success and training reader.",
+  "action_fidelity": "Original float32 actor_mean submitted and recorded unchanged; only official native controller handles clipping/scaling/rotation projection and GPU IK.",
+  "version_limits": "All three metadata independently bind baab60ede2e89167c1b7aaed41a9aa8e690a9d1e historical 1024-env rollout. Current fixed3.0.1 single-GPU-env first-success termination demonstrates compatibility, not metric replication.",
+  "prior_admissions": "Previous27 official planner/PPO identities and evidence unchanged. Poke position0/20, RoboTwin2 and xArmStackCube deferred without reruns.",
+  "preflight": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/preflight.json",
+  "review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/review.json",
+  "tests": {
+    "focused": {
+      "scope": [
+        "tests/test_generation_ppo_roll.py"
+      ],
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "warnings": 0,
+      "seconds": 0.13,
+      "summary": "13 passed in 0.13s",
+      "counts_from_log": {
+        "passed": 13
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/pytest-focused.log",
+      "log_sha256": "8c12836c6b318891ee679126094dd1eeac5dd90cd0672445010f59f187a7d53a"
+    },
+    "full_regression": {
+      "scope": "complete platform test suite after frozen G6.1.5 implementation",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4196,
+      "skipped": 12,
+      "failed": 0,
+      "warnings": 1,
+      "seconds": 206.04,
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/pytest-full.log",
+      "log_sha256": "68a93e0b3594d66b80a155020575fffda5e28b277c140dda0297f6786bd847ba",
+      "basetemp": "/tmp/maniskill-g615-pytest-full",
+      "pipefail": false,
+      "exit_status_capture": "direct subprocess returncode; no pipeline",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/pytest-run-context.json",
+      "context_sha256": "072accc472ffc5d427514e237ac966e56a868ccdf30c86417265b54ddd04312a",
+      "frozen_plan_sha256": "3289899def08c3664ac4209254e927f99d4df4a54445ac56e65ddd5e6330e9bc",
+      "implementation_source_sha256": {
+        "local_platform/generation/catalog.py": "f6757e075484a531ea5b839fa3942290a432a9a05ce83ef7af9d75118731fef2",
+        "local_platform/generation/native_ppo_roll/__init__.py": "02d72c3bcc9be5d98ee5fbb38ba342aeffde36b171dc6631429943e85f4c9fc3",
+        "local_platform/generation/native_ppo_roll/assets.py": "4f29784d6068de504704ccd1b0db8628fba7b782424239e58eca91800dc6072a",
+        "local_platform/generation/native_ppo_roll/policy.py": "d74f4471532393f4d167ae0e81618bde3a3993f0835b2ec5a9345ab166650bde",
+        "local_platform/generation/providers/maniskill_official_ppo_roll.json": "e9014b23c10a34598add9489b30999e7565c6299bb024a6a056d924cf9bb17a1",
+        "tests/test_generation_ppo_roll.py": "fea55188d0f5aa390c808ba85fc95323fa6fecfe62ea7ff71d11811e60e54ff2"
+      },
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "base_commit": "569cfb50e3c6ea19f7ecd877e9b4be3ee450aee2",
+      "runner": {
+        "path": "/tmp/maniskill-g615-run-pytest.py",
+        "sha256": "95e631aeda13907ea0ff6f15911a6d6a351181dd16f02fd56c2acdd51af2fb19",
+        "reused_source": "/tmp/maniskill-g614-run-pytest.py",
+        "reused_source_sha256": "5d5c4c5b6a2dc11b71e11c2fad2fe91aa89037b38fe905568d6e21a4f839ac37"
+      }
+    }
+  },
+  "frontend": "No frontend source changes; reuse hash-verified G6.1 build.",
+  "retention": {
+    "canonical_episodes": 21,
+    "removed_native_files": 84,
+    "removed_native_logical_bytes": 39467482,
+    "native_cleanup": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/native-cleanup-summary.json",
+    "fixture_cleanup": {
+      "status": "completed",
+      "root": "/tmp/maniskill-g615-pytest-full",
+      "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/pytest-full-cleanup.json.gz",
+      "entries": 86873,
+      "logical_regular_bytes": 83751960,
+      "initial_unique_inode_allocated_bytes": 421769216,
+      "fifo_test_fixtures": 5,
+      "protected": "All B615 logs/evidence/native outputs and all runtime/model/asset/cache directories are outside this root.",
+      "root_exists": false,
+      "compressed_manifest_sha256": "df6c590abb953f07714224945424c052f79e75ba1f66c22dd747a261511c25f5",
+      "uncompressed_manifest_sha256": "673b71fe6f8c8550bca5eacaf688daf0fbaf7dadc07f2adf56a035bf39b5c361",
+      "compressed_manifest_bytes": 1471091,
+      "temporary_link": {
+        "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+        "target": "/home/byd/Projects/sim-platform/.venv",
+        "created_by_this_run": true,
+        "dev": 66307,
+        "inode": 39849923,
+        "mode": 41471,
+        "size": 37,
+        "mtime_ns": 1793372544952044251,
+        "ctime_ns": 1793372544952044251,
+        "process_references": [],
+        "removed": true,
+        "target_environment_preserved": true
+      },
+      "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+    },
+    "official_models_source_runtime_install_caches_preserved": true
+  },
+  "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g615-ppo-rollball-20261030/final-integration-record.json",
+  "next": "G6.1.6 StackCube official published controls: independently confirm fixed metadata, defaultPandaWristCam, state48, horizon50, URDFv3 and both RGB cameras."
+}

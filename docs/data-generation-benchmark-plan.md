@@ -1364,3 +1364,10 @@ ManiSkill官方规划现为17组合中16项准入、65条成功证据；xArm6 St
 保留官方`goal_pos=peg.pose.p`、peg head直接位置偏移及xy距离<0.05且机器人静止的原生成功条件；原始actor动作直接交给官方控制器。三组模型、metadata、源码和资产按固定版本核对，旧25项身份与证据未变。
 针对性68项、完整回归4183项通过（12跳过）。完整正式20条与官方缓存保留，80个重复中间文件约26.7MB及测试临时目录已清理。实际API/UI确认末端姿态与关节控制各10/10可用，位置控制0/20停用；旧25项准入身份未变。功能已线性合入main，Git最终状态见验收记录所链本地收尾报告。
 详见[冻结计划](validation/maniskill-g614-ppo-plan.json)与[本轮验收](validation/validation-maniskill-g614-ppo.json)。下一批G6.1.5为RollBall三种官方PPO，需要独立核对44维输入、80步官方时限和机器人根位姿。
+
+### G6.1.5 — RollBall官方PPO原生验证完成，进行集成收尾
+
+固定3.0.1/Panda/state44/GPU单环境，`pd_ee_delta_pos` 20次候选/1条成功；`pd_ee_delta_pose` 10次候选/10条成功；`pd_joint_delta_pos` 10次候选/10条成功。共40候选、21条完整成功、810步及训练读取通过；拒绝均为官方80步时限，无执行错误、额外预热或追加候选。
+保留官方机器人根位姿初始化及reached_status奖励行为，成功仅按球与目标xy距离<0.1判定；原始actor动作直接交给官方控制器。三组模型、metadata、源码和资产按固定版本核对，旧27项身份与证据未变，Poke位置/RoboTwin两项/xArmStackCube不重跑。
+针对性13项、完整回归4196项通过（12跳过）。完整正式21条与官方缓存保留，84个重复中间文件约39.5MB及测试临时目录已清理。按实际成功数量准入或停用；API/UI和Git收尾尚待完成。
+详见[冻结计划](validation/maniskill-g615-ppo-plan.json)与[本轮验收](validation/validation-maniskill-g615-ppo.json)。
