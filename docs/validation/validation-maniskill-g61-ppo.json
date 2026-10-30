@@ -127,5 +127,28 @@
     "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030/publication-cleanup.json"
   ],
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030/final-integration-record.json",
-  "next": "G6.1.1: bind other two official PickCube PPO control modes using reusable official loader/capture components while preserving this admitted identity."
+  "next": "G6.1.1: bind other two official PickCube PPO control modes using reusable official loader/capture components while preserving this admitted identity.",
+  "display_followup": {
+    "defect": "Actual public API omitted implemented_policy_tasks/validated_policy_tasks through display coverage whitelist.",
+    "fix": "Preserve only those two additional public coverage fields, including durable cached display.",
+    "focused": {
+      "passed": 31,
+      "warnings": 1,
+      "seconds": 0.63,
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030/pytest-display-fix.log"
+    },
+    "final_full_regression": {
+      "passed": 4056,
+      "skipped": 12,
+      "warnings": 1,
+      "seconds": 204.91,
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030/pytest-final-full.log",
+      "sha256": "8bf9ae1f3e7ad568175bf26db946d462bec2eaec4922b05d3616de1d0557f5fd"
+    },
+    "provider_code_identity_unchanged": "60921b5c46198ce162dc5bb1090d5fad52691a683772d299bf96e6a3d031bdad",
+    "native_reruns": 0,
+    "review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030/display-followup-review.json",
+    "cleanup": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030/final-pytest-cleanup.json",
+    "api_ui_final": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g61-ppo-pickcube-20261030/final-integration-record.json"
+  }
 }

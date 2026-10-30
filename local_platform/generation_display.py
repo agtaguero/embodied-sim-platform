@@ -44,7 +44,8 @@ SCAN_TIMEOUT_SECONDS = 900.
 SCAN_TERMINATE_SECONDS = 1.
 SCAN_REAP_SECONDS = 5.
 COVERAGE_FIELDS = frozenset({'benchmark_id', 'total_tasks', 'implemented_script_tasks',
-    'validated_script_tasks', 'validated_augmentation_tasks', 'implemented_source_replay_tasks',
+    'validated_script_tasks', 'implemented_policy_tasks', 'validated_policy_tasks',
+    'validated_augmentation_tasks', 'implemented_source_replay_tasks',
     'validated_source_replay_tasks', 'remaining_reason'})
 
 

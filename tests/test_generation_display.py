@@ -20,7 +20,8 @@ from local_platform.generation.service import GenerationService
 def value(name='recipe'):
     return {'items': [{'id': name, 'available': True, 'execution': {'secret': 'large-index'},
                        'validation_evidence': {'large': [1, 2, 3]}}],
-            'coverage': [{'benchmark_id': 'unit', 'validated_script_tasks': 1, 'private': 'drop'}]}
+            'coverage': [{'benchmark_id': 'unit', 'validated_script_tasks': 1,
+                          'implemented_policy_tasks': 2, 'validated_policy_tasks': 1, 'private': 'drop'}]}
 
 
 def context(version='A'):
@@ -42,7 +43,9 @@ def test_restart_returns_history_while_slow_singleflight_refreshes(tmp_path):
     original = settled(cache); cache.close()
     disk = json.loads((tmp_path/'cache/last-success.json').read_text())
     assert disk['catalog']['items'] == [{'id': 'old', 'available': True}]
-    assert disk['catalog']['coverage'] == [{'benchmark_id': 'unit', 'validated_script_tasks': 1}]
+    expected_coverage = [{'benchmark_id': 'unit', 'validated_script_tasks': 1,
+                          'implemented_policy_tasks': 2, 'validated_policy_tasks': 1}]
+    assert original['coverage'] == disk['catalog']['coverage'] == expected_coverage
     assert 'execution' not in (tmp_path/'cache/last-success.json').read_text()
     entered, release = threading.Event(), threading.Event()
     calls = []
@@ -54,6 +57,7 @@ def test_restart_returns_history_while_slow_singleflight_refreshes(tmp_path):
         with ThreadPoolExecutor(8) as pool:
             first = pool.submit(cache.read).result(timeout=1)
             assert first['items'] == original['items']
+            assert first['coverage'] == expected_coverage
             assert first['catalog_status'] == dict(state='ready', checked_at=original['catalog_status']['checked_at'],
                 error=None, refreshing=True, cached=True, stale=True, storage_error=None)
             assert entered.wait(1)
@@ -65,6 +69,7 @@ def test_restart_returns_history_while_slow_singleflight_refreshes(tmp_path):
     finally: release.set()
     fresh = settled(cache)
     assert fresh['items'][0]['id'] == 'new'
+    assert fresh['coverage'] == expected_coverage
     assert not fresh['catalog_status']['cached'] and not fresh['catalog_status']['stale']
     cache.close()
 
