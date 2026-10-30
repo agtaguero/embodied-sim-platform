@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-g3-offline-admission-closeout.v1",
   "goal": "G3.7",
-  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
+  "status": "VERIFIED_PENDING_FINAL_GIT_CLOSEOUT",
   "base_commit": "ee0303545b05f793645ec20c8d1460bc765f24bd",
   "branch": "codex/robotwin-g3-offline-batch7",
   "scope": [
@@ -154,20 +154,50 @@
     "current_audit": "fea28f72de35f64be7e144df2cd3b044ed4e76ed4254f1163e26f625d38d9898",
     "scoped_provider_unchanged": true
   },
-  "tests": "Exact metadata/identity/current bytes/gap checks and scoped catalog9available1withheld passed. Product unchanged; full regression/build not repeated. Independent review passed9admitted1withheld; main/API/UI pending.",
+  "tests": "Exact10 review:9 partial admissions and1 stop. Current20once-SHA/flags, history applicability, independent review, scoped catalog, main metadata, actual API/UI and finalstat passed. Source unchanged; full regression/build not repeated.",
   "cleanup": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/cleanup-record.json",
-    "sha256": "8448e805ba6140b6be7e8adac91192aa18b92af506a95f8eb2025dc711c470a2"
+    "sha256": "6331243899197e00f07d99e64ecae51fe7cce91436a66a76fabb10979838c848"
   },
   "resources": {
     "canonical_payload_count": 20,
     "canonical_payload_bytes": 283315137,
     "current_byte_check_seconds": 0.2640809949953109,
-    "new_output_bytes_so_far": 745571,
-    "free_bytes": 464886579200,
+    "new_output_bytes_so_far": 1087097,
+    "free_bytes": 465385816064,
     "wall_limit_seconds": 900,
     "output_limit_bytes": 536870912,
-    "wall_seconds_so_far": 461.589
+    "wall_seconds_so_far": 461.589,
+    "authorized_closeout_seconds": 360
   },
-  "next_goal": "G3.8 only after exact10 review with documented stopped item, main/API/UI closeout and actual goal completion; unresolved bottles.clean diagnosis stays explicit separate backlog."
+  "next_goal": "G3.8 only after exact10 review with documented stopped item, main/API/UI closeout and actual goal completion; unresolved bottles.clean diagnosis stays explicit separate backlog.",
+  "final_stat_check": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/final-retained-stat-check.json",
+    "sha256": "a7e79d94286411898effa0433eec91bbb1ae423c76edf030be20d6a90499d941"
+  },
+  "closeout_extension": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/closeout-extension.json",
+    "sha256": "ec637baba292d63bc3b9fe98306de8b53193015e1446e0fec31edf9bf763e817"
+  },
+  "integration": {
+    "implementation_commit": "54b65e22cca9d8fc2c8b56fd291fd9f0a1d6548f",
+    "main_ff_only": true,
+    "main_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/main-postcheck.json",
+      "sha256": "4392a6a3bae9351d42229886c1b6e8358b14466ef984770fdf460b7e843d5e56"
+    },
+    "deployed_api": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/deployment-api-check.json",
+      "sha256": "e7c412b878538701ff7e6c600811cf7ac95f5ef898faf4227c6f800fdc9ad1be"
+    },
+    "deployed_ui": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/deployment-ui-check.json",
+      "sha256": "e63b5912e923f38adb314ed638d0920550546a442c5703b2addd5f38301c95c6"
+    },
+    "continuity_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/closeout-continuity-review.json",
+      "sha256": "64f355ada179b91a0a9a243a192e77aa3f383bad0ad20da02bb24b87cf9365c0"
+    },
+    "pushed": false
+  }
 }

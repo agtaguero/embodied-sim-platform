@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.7",
-  "status": "WALL_BUDGET_STOP_CLOSEOUT_PENDING",
+  "status": "VERIFIED_PENDING_FINAL_GIT_CLOSEOUT",
   "activated_at": "2026-10-30T05:57:28+00:00",
   "base_commit": "ee0303545b05f793645ec20c8d1460bc765f24bd",
   "branch": "codex/robotwin-g3-offline-batch7",
@@ -139,42 +139,16 @@
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
-    "persistent_repl_handle": "g36Tab",
+    "persistent_repl_handle": "g37Tab",
     "use": "Reuse after main update; reset cua and rebind same tab immediately if stale browser.user unavailable. Bind may inspect old AX without refreshing; reload only after deployed API ready. No predeployment catalog request."
   },
-  "current_note": "After explicit bounded wall-budget extension, use actual public validation_* fields and current running background catalog result, finish UI/records/cleanup/Git. Do not restart scan/native or create G3.8 before completion.",
-  "closeout_progress": {
-    "status": "stopped_at_wall_budget_closeout_pending",
-    "at": "2026-10-30T06:13:09.998572+00:00",
-    "wall_seconds": 941.9985845088959,
-    "limit_seconds": 900,
-    "implementation_main_commit": "54b65e22cca9d8fc2c8b56fd291fd9f0a1d6548f",
-    "batch_review": "10 reviewed;9admitted;1withheld",
-    "completed": [
-      "identity",
-      "historical applicability",
-      "20once SHA",
-      "20completion flags",
-      "independent review",
-      "scoped catalog",
-      "ff-only main",
-      "main metadata check"
-    ],
-    "incomplete": [
-      "fresh deployed API and unchanged user records proof",
-      "UI exact9 available plus1 withheld",
-      "final stat",
-      "final cleanup ledger",
-      "branch deletion",
-      "goal completion"
-    ],
-    "deployment_observer": "First ready observer terminated KeyError because public API omits internal validation_evidence. Actual public fields then inspected; observed ready checked_at06:10:32.295449Z but stale=true refreshing=true. Corrected assertion stopped; a second automatic background refresh was triggered after TTL. No forced refresh, service restart, native candidates or new arrays.",
-    "latest_observed_scope_sample": {
-      "place_object_scale.randomized": "available=true validated_partial 2/10 note original2/2",
-      "put_bottles_dustbin.clean": "available=false dependencies_checked"
-    },
-    "next_action": "After explicit bounded wall-budget extension, use actual public validation_* fields and current running background catalog result, finish UI/records/cleanup/Git. Do not restart scan/native or create G3.8 before completion.",
-    "branch_retained": "codex/robotwin-g3-offline-batch7",
-    "payload_repeat_reads": 0
+  "current_note": "User authorized360s closeout extension. API/UI and20stat passed;9admitted,1withheld unchanged. Final Git closeout pending.",
+  "closeout_extension": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/closeout-extension.json",
+    "sha256": "ec637baba292d63bc3b9fe98306de8b53193015e1446e0fec31edf9bf763e817"
+  },
+  "prior_interruption": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/interruption-progress.json",
+    "sha256": "1be4771d601e66f88bbf929235295be8f998890f51a925f6441b1adac03d5ad6"
   }
 }
