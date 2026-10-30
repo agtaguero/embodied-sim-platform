@@ -212,6 +212,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         "maniskill_replay": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "mplib", "h5py"), None),
         "maniskill_ppo_ee": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py",
             "pytorch-kinematics", "lxml", "pytorch-seed", "arm-pytorch-utilities", "pyyaml", "matplotlib", "absl-py"), None),
+        "maniskill_ppo_two_robot_pick": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d"), None),
         "maniskill_ppo_pusht": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d"), None),
         "maniskill_ppo_pusht_ee": ("generation-maniskill", ("numpy", "scipy", "mani-skill", "sapien", "torch", "h5py", "transforms3d",
             "pytorch-kinematics", "lxml", "pytorch-seed", "arm-pytorch-utilities", "pyyaml", "matplotlib", "absl-py"), None),
@@ -384,6 +385,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
             except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
                 source_reason = "官方 PushT PPO 模型或 PandaStick 资产不可用：" + str(exc)
+        if recipe["provider"] == "maniskill_official_ppo_two_robot_pick":
+            try:
+                from .native_ppo_two_robot_pick.assets import asset_identity
+                execution["ppo_two_robot_pick_native_assets"] = asset_identity(
+                    runtime_root(), execution["maniskill_package_asset_root"], recipe["control_mode"])
+            except (ValueError, OSError, KeyError, TypeError, AttributeError) as exc:
+                source_reason = "官方 TwoRobotPickCube PPO 模型或双 PandaWristCam 资产不可用：" + str(exc)
         if recipe["provider"] == "maniskill_ycb_geometry":
             try:
                 from .native_ycb.assets import asset_identity
@@ -432,7 +440,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         reason = runtime[runtime_key].get("reason", "") or port_reason or source_reason
         if not reason and recipe["benchmark_id"] == "maniskill":
             from local_platform.runners.maniskill import missing_assets, task_metadata
-            robots = [recipe["robot_id"]]
+            robots = recipe["robot_id"] if isinstance(recipe["robot_id"], list) else [recipe["robot_id"]]
             if recipe["method"] == "SOURCE_REPLAY":
                 from .source_replay_maniskill_layouts import native_robots
                 robots = native_robots(execution["official_source"]["source"])
@@ -546,6 +554,15 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "robot_id": "panda_stick", "control_mode": mode, "sampling_preset": "native_initial_state",
              "description": "固定官方 PushT PPO；31 维原生 state、七关节 PandaStick、GPU 单环境、100 步时域、原始策略动作与真实终止轨迹。"},
             "maniskill_ppo_pusht" if mode == "pd_joint_delta_pos" else "maniskill_ppo_pusht_ee")
+    from .native_ppo_two_robot_pick.assets import MODES as PPO_TWO_ROBOT_PICK_MODES
+    for mode, binding in PPO_TWO_ROBOT_PICK_MODES.items():
+        add({"id": binding["recipe_id"], "name": f"TwoRobotPickCube-v1 · 官方双臂 PPO · {mode}",
+             "benchmark_id": "maniskill", "task_id": "TwoRobotPickCube-v1", "backend_id": "sapien",
+             "method": "POLICY_ROLLOUT", "provider": "maniskill_official_ppo_two_robot_pick", "release": "1.0.0",
+             "robot_id": ["panda_wristcam", "panda_wristcam"], "control_mode": mode,
+             "sampling_preset": "native_initial_state",
+             "description": "固定官方双臂 PPO；66 维原生 state、16 维原始策略动作、GPU 单环境、100 步时域、三相机与真实终止轨迹。"},
+            "maniskill_ppo_two_robot_pick")
     add({"id": "maniskill.PickSingleYCB-v1.geometry.v1", "name": "PickSingleYCB-v1 · 几何规划",
          "benchmark_id": "maniskill", "task_id": "PickSingleYCB-v1", "backend_id": "sapien",
          "method": "SCRIPT_PLANNER", "provider": "maniskill_ycb_geometry", "release": "1.0.0",

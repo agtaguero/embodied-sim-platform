@@ -1,0 +1,107 @@
+{
+  "schema_version": "maniskill-g619-ppo-plan.v1",
+  "status": "FROZEN_BEFORE_NATIVE",
+  "frozen_at": "2026-10-30T16:31:22.389775+00:00",
+  "base_commit": "4067578ec8037963aea6b0d75b5d135e555c80b0",
+  "scope": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "TwoRobotPickCube-v1",
+    "robot": [
+      "panda_wristcam",
+      "panda_wristcam"
+    ],
+    "policy_observation": "state",
+    "policy_state_dimension": 66,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "camera_names": [
+      "base_camera",
+      "panda_wristcam-0-hand_camera",
+      "panda_wristcam-1-hand_camera"
+    ]
+  },
+  "bindings": [
+    {
+      "recipe_id": "maniskill.TwoRobotPickCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+      "control_mode": "pd_joint_delta_pos",
+      "identity_sha256": "7b63741b3be443566e74a46b14b5e923ea48c077c3dfa2a927dc4305a1ddef0b",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/TwoRobotPickCube-v1/ppo_pd_joint_delta_pos_ckpt.pt",
+        "size_bytes": 1213602,
+        "sha256": "d0d89fad8d02c158695fbfcb873dda7a27218987105ed00beffca3cbd2550e77"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/TwoRobotPickCube-v1/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+        "size_bytes": 275260,
+        "sha256": "03a579f5067e5487f3d0bb8d18096e83e7b4f63b815c41fd49ae8cacf1145214"
+      },
+      "action_dimension": 16
+    }
+  ],
+  "per_binding_budget": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "request_max_steps": 2000,
+    "native_horizon": 100,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "native_order": [
+    "maniskill.TwoRobotPickCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1"
+  ],
+  "warmups": 0,
+  "extra_candidates": 0,
+  "action_fidelity": "Unchanged original float32 actor_mean16 passed to original FlattenActionSpaceWrapper; original Dict order panda_wristcam-0 then panda_wristcam-1,8D each. Only original native controllers clip/scale. No manual replacement mapping.",
+  "state_and_data": "Original native66D state: both agents qpos9/qvel9, left/rightTCP7 each,cube7,left/rightTCP-to-cube3 each,cube-to-goal3. Real dual PandaWristCam with original v3URDF/MultiAgent and TableSceneBuilder shared-noise initialization. All3 native RGB cameras T+1 and per-camera quality, both-arm nested proprio/fullstate,rawcommands,native success and training-reader. No hidden environments.",
+  "admission": "10 full; 1-9 complete quality successes partial with shortfall; 0 or unresolved execution error disabled. No budget extension.",
+  "runtime_fidelity": "Fixed metadata binds historicalbaab60ede2e89167c1b7aaed41a9aa8e690a9d1e1024-env rollouts; official historical/current differences in source-review. Current3.0.1 singleGPU first-success episodes prove compatibility only, not historical metrics.",
+  "preservation": "Previous37 official planner/PPO admitted identities/evidence unchanged; Poke position,PushT position,RoboTwin2,xArmStackCube remain deferred without reruns.",
+  "references": {
+    "fetch-record.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/fetch-record.json",
+      "sha256": "eb4fa4c4e23cfaab94210249fe4835fa1b55a8c9f085d7f69a9e058fd8ad9563"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/source-review.json",
+      "sha256": "ccf48d845caa06352557f71561e7e63d12200f441a14cf6c39ab53c38235c773"
+    },
+    "checkpoint-inspection.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/checkpoint-inspection.json",
+      "sha256": "e6a7ad8189a26919c022e2811b21c9a77f7ccf5cf08b440d6146d3ebda7bfe27"
+    },
+    "catalog-implementation-check.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/catalog-implementation-check.json",
+      "sha256": "4b1f4f3e422a9572f31be7b238e61908ee46107aad6fd788f5d01365f568708a"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/review.json",
+      "sha256": "c55a841447e06e5c29d54487b3dbafa0a260c312c50fe6ecf9b940b9982a323b"
+    },
+    "frontend-build.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/frontend-build.json",
+      "sha256": "21dee2d77e6793fcd6fad9deb519134af5ceccd88fed507515209e40f1bb8ce8"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/implementation-report.json",
+      "sha256": "1f4cbb199259d2d86bb4d1cb9f9eab62a303c3d3e32319154515b6dd5450bb04"
+    },
+    "focused-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/focused-report.json",
+      "sha256": "12652f1815ce02bf74e5d6ff14e3cfbf998896f60622cb1cd2b935d8e4a9c0b0"
+    },
+    "pytest-focused.log": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/pytest-focused.log",
+      "sha256": "33627c59795ec9f8b83f1d12198a461eb9be2b3c8849079a8c5a4ed7691f955a"
+    },
+    "preflight-ready.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/preflight-ready.json",
+      "sha256": "3e712b935da70e25ab6b8305e9683121989a13468939ed93d72b31dc82c3ce4f"
+    }
+  },
+  "cleanup": "Retain canonical full success, necessary failure, official models/source/install caches. Remove ended fixture and redundant worker/publication files after identity/no-reference checks.",
+  "completion": "Focused/full regression, current frontend build, reviewed gate, actual API/UI once shared refresh, docs,local commit/main ff/postcheck/branch cleanup; no push.",
+  "native_success": "Unmodified native evaluate/info.success: cube-goal distance<=.025 and right_agent.is_static(.2). No left-arm static/grasp or relaxed condition."
+}
