@@ -22,7 +22,7 @@
 G2.6 的 OpenDishwasher 为200候选／6成功／原目标10，已补齐独立离线全数据审计；
 CloseDishwasher 为35候选／10成功，已复用完整正式验收并核验保留文件摘要。
 原报告不改写；准入、部署、页面复核和清理已完成，阶段按新政策收尾。
-G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.21 TurnOnToaster 10/10（passed）；部署/UI及清理复核完成，分支收口待完成。
+G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge 6/10 均已按部分成功规则准入，部署、页面与清理复核完成。 当前 G2.21 TurnOnToaster 10/10（passed）；部署、页面、清理及既有分支收口已核实，最终文档提交的实际完成另存本批次 final-integration-record.json。
 
 ## 官方支持边界
 
@@ -71,7 +71,7 @@ G2.7至G2.18已完成批次见下方队列；G2.18 OpenCabinet 2/10、OpenFridge
 | G2.18 | DONE | OpenCabinet 2/10、OpenFridge 6/10 部分准入；3639后端/92前端及构建通过，主线、部署、页面与清理完成 | G2.19 |
 | G2.19 | DONE | PreheatOven 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.20 |
 | G2.20 | DONE | AdjustWaterTemperature 10/10（passed）；TurnSinkSpout 10/10（passed）；部署、页面、清理及既有分支收口已核实 | G2.21 |
-| G2.21 | ACTIVE | TurnOnToaster 10/10（passed）；部署/UI及清理复核完成，分支收口待完成 | 下一独立审核批次 |
+| G2.21 | DONE | TurnOnToaster 10/10（passed）；部署、页面、清理及既有分支收口已核实 | 下一独立审核批次 |
 | G2.n | QUEUED | RoboCasa官方支持模板分批接入；先形成冻结版本支持矩阵，按共享实现分批验收。仅通过项开放；全部受支持项的接入结果及未解决缺口明确记录 | G3.n，前提是RoboCasa阶段交付完成；实际阻塞不得静默跳过 |
 | G3.n | QUEUED | RoboTwin复用官方专家，按固定任务/配置清单分批完成正式验收。复用有效12项证据，处理剩余83个小批通过组合及5个未达标组合；官方定义与失败统计保持 | G4，前提是RoboTwin阶段交付完成 |
 | G4 | QUEUED | ManiSkill完整核对：选定并冻结官方版本，交叉核对任务卡、注册项、机器人变体、规划/策略/重放入口、官方权重和数据，形成有来源的支持矩阵与本地缺口 | G5.n |
@@ -681,12 +681,10 @@ G2.20 验收与既有分支收口已核实：AdjustWaterTemperature 10/10, 67 ca
 G2.20输入审计历史快照（2026-10-30，后续状态见上方最终进展）：AdjustWaterTemperature 106条/20953帧，TurnSinkSpout 109条/11130帧，完整归档、源数组/XML/资产及首10无损读回通过。水温复用generic转换器；水嘴使用精确任务隔离转换器，保留官方空fixture_refs与task_refs。首次归档审计因根README额外文件停止，已复用原下载补审，没有重下载。该快照时两任务正式候选尚未开始，默认夹爪与parser有效源尚待本轮官方准备观察；安装下载缓存及全部有效输入保留。
 
 
-### G2.21 — 官方 TurnOnToaster（部署/UI及清理复核完成，分支收口待完成）
+### G2.21 — 官方 TurnOnToaster（验收及既有分支收口已核实）
 
 从已完成 G2.20 的 main `8a3fdba` 启动；两阶段同源、首段 offset [0,5]、原 slot-floor 接触与 side lever 选择、缓存 turned_on 状态机均保持。实际108条输入与隔离converter已核验，prepared/default-gripper已实测绑定；原生生成与准入审计已通过，旧身份和预算不转移。
 
 <!-- g221-final-progress:start -->
-G2.21实现`d3a6eaf`验证记录保持不变；TurnOnToaster 10/10，33候选，242.719秒，v2=passed，原job=succeeded，stop=target_reached。共核验260个HDF5数组、968条训练转换；官方any-step成功10，final-state成功10。
-
-已按实际清理报告删除23个中间数组文件，含CPU临时树共213183648字节文件内容；保留10条canonical轨迹和1份HDF5。部署`438f20b`、页面与临时链接/重复构建清理已验证；最终文档合入和分支清理仍待完成。后续目标须另行选择和激活。详见[G2.21验收记录](validation/validation-robocasa-mimicgen-g2-toaster-power.json)。
+G2.21 验收与既有分支收口已核实：TurnOnToaster 10/10, 33 candidates, v2=passed, original job=succeeded。测试、原生和部署证据保持原样，未增加候选或重跑。保留 10 条 canonical 和 1 份 HDF5；精确清理共 213635039 字节文件内容。已合入 main 6200558fddb2f9fed190239c44bce2f379ee2a82，原任务分支已安全删除，W 已 detached。本记录生成时，其最终文档提交尚未创建，由 root 随后提交、ff-only 合入并更新 goal；后续目标未激活。详见 [G2.21 验收记录](validation/validation-robocasa-mimicgen-g2-toaster-power.json)。
 <!-- g221-final-progress:end -->

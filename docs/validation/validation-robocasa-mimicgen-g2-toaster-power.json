@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.21",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
-  "updated_at": "2026-10-30T02:30:21.173392+00:00",
+  "status": "COMPLETED",
+  "updated_at": "2026-10-30T02:31:00.371580+00:00",
   "scope": [
     "TurnOnToaster"
   ],
@@ -15,7 +15,7 @@
   "activation_authorized": true,
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-toaster-power-plan.json",
-    "sha256": "a415b29098dae80acd34cc2d4a7d768924f964c7159c8cc26d466cfd4b66c1c3"
+    "sha256": "959af4aaeeb5d519b8dc924f01ea1f6534bbf97c4b9f775d901603e8e980f301"
   },
   "goal_tool_record": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/goal-tool-created.json",
@@ -275,15 +275,24 @@
     "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
   },
   "integration": {
-    "status": "main_verified_after_deployment",
-    "main_commit": "438f20b52264ca53a323b7e50ae65278d5554733",
-    "tested_product_commit": "d3a6eaf1b7db2bc0ddeb5bc7d7c3a8dc9c1d5270",
-    "product_tree_matches_tested_commit": true,
-    "goal_range_merge_commits": 0,
-    "final_documentation_integration_pending": true,
-    "branch_deletion_claimed": false
+    "status": "passed",
+    "main_commit": "6200558fddb2f9fed190239c44bce2f379ee2a82",
+    "branch_cleanup": "completed",
+    "linear_ff_only": true,
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "historical_snapshot": true,
+      "observed_at": "2026-10-30T02:31:00.371580+00:00",
+      "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+      "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/final-integration-record.json",
+      "subsequent_evidence_supersedes_snapshot": true,
+      "rewrite_snapshot_after_commit_required": false,
+      "tool_goal_status_updated": false
+    }
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "As of this one-time snapshot: root creates and ff-only integrates the final completion-record commit once, verifies main, records the actual result in C/final-integration-record.json, then updates the tool goal. Do not rewrite this historical snapshot to embed its own commit. Any next goal needs separate explicit activation.",
   "execution": {
     "native_runs": 2,
     "native_generation_candidates": 34,
@@ -553,9 +562,24 @@
   },
   "next_goal_activated": false,
   "closeout": {
-    "status": "pending",
-    "completed_branch_deleted": false,
-    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "status": "completed_before_final_record_commit",
+    "completed_branch_deleted": true,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/goal-completion-audit.json",
+      "sha256": "ae69daf22bc7e2c82d7147acb09cdd6f8666911abea3427ff60d99e7c9d17a79"
+    },
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "historical_snapshot": true,
+      "observed_at": "2026-10-30T02:31:00.371580+00:00",
+      "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+      "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/final-integration-record.json",
+      "subsequent_evidence_supersedes_snapshot": true,
+      "rewrite_snapshot_after_commit_required": false,
+      "tool_goal_status_updated": false
+    }
   },
   "ui": {
     "status": "passed",
@@ -584,5 +608,53 @@
       "sha256": "6cd022eba50d3c316b3883a12494bf56bc3703c6e06d1d25a621fc28fe973cf1"
     },
     "targets_retained": true
+  },
+  "completed_at": "2026-10-30T02:31:00.371580+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/goal-completion-audit.json",
+    "sha256": "ae69daf22bc7e2c82d7147acb09cdd6f8666911abea3427ff60d99e7c9d17a79"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "historical_snapshot": true,
+    "observed_at": "2026-10-30T02:31:00.371580+00:00",
+    "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+    "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/final-integration-record.json",
+    "subsequent_evidence_supersedes_snapshot": true,
+    "rewrite_snapshot_after_commit_required": false,
+    "tool_goal_status_updated": false
+  },
+  "git": {
+    "status": "passed",
+    "at": "2026-10-30T02:31:00.371580+00:00",
+    "main_commit": "6200558fddb2f9fed190239c44bce2f379ee2a82",
+    "merged_branch_tip": "6200558fddb2f9fed190239c44bce2f379ee2a82",
+    "branch_base_commit": "8a3fdba09cc76c782eb0ed1866e92f760483636d",
+    "product_commit": "d3a6eaf1b7db2bc0ddeb5bc7d7c3a8dc9c1d5270",
+    "deployed_commit": "438f20b52264ca53a323b7e50ae65278d5554733",
+    "linear_ff_only": true,
+    "merged_commits_have_no_merge_commit": true,
+    "worktrees_clean": true,
+    "completed_branch": "codex/robocasa-mimicgen-g2-toaster-power",
+    "completed_branch_deleted": true,
+    "workspace_detached_for_reuse": true,
+    "no_worktree_references_completed_branch": true,
+    "product_tree_unchanged_from_freeze": true,
+    "worktree_inventory_sha256": "e903aed2a36849816ee36bd2b099961a720945da679852e8385076290003bf1d",
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "historical_snapshot": true,
+      "observed_at": "2026-10-30T02:31:00.371580+00:00",
+      "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+      "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/final-integration-record.json",
+      "subsequent_evidence_supersedes_snapshot": true,
+      "rewrite_snapshot_after_commit_required": false,
+      "tool_goal_status_updated": false
+    },
+    "scope": "Existing branch/product/admission/deploy closeout only; future generated documentation commit is not claimed merged"
   }
 }
