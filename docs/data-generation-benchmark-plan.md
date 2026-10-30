@@ -998,3 +998,12 @@ stamp_seal.clean，共20条、414096646字节。
 沿用独立900秒/512MiB/零原生预算，当前仅激活，尚未读取本批payload或修改gate。
 本批提前留至少120秒Git收尾，实际API使用公开validation_*字段，就绪快照立即保存
 并检查UI；工具步骤按退出码串行判断，任一核验失败不得直接标记goal完成。
+
+### G3.8 — 第八批离线准入核验完成，待部署收尾
+
+20条canonical各一次当前SHA通过；复用phase7×3、phase8×5、phase9×2的完整历史证据，
+completion flags等无缺项，不重读数组。原29候选/20成功/9拒绝保留，无执行异常；
+十组合按原2/2、现行2/10部分成功准入，gate新增10项、其余194项不变。
+产品未改，不重复全回归/构建；原生/prepare/reset/下载/HDF5均0。保留官方资产、
+安装缓存及必要证据，无一次性大型产物。bottles.clean继续暂缓，未挪用预算。
+[本批记录](validation/validation-robotwin-g3-offline-batch8.json)记录实际范围，独审与部署收尾后才完成goal。

@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.8",
-  "status": "ACTIVE",
+  "status": "VERIFIED_PENDING_DEPLOYMENT",
   "activated_at": "2026-10-30T06:25:35+00:00",
   "base_commit": "339a920c11f143eef58f3cda991404be73364fdc",
   "branch": "codex/robotwin-g3-offline-batch8",
@@ -139,12 +139,12 @@
       "identity_sha256": "0b6db354df354eac05e5dc8a905e5db967486dfe3d3439c07a902c9834ea6905"
     }
   ],
-  "execution_started": false,
+  "execution_started": true,
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
     "persistent_repl_handle": "g37Tab",
     "use": "Reuse existing tab; bind only when handle absent/stale. Refresh only immediately after ready API saved; public API exposes validation_* fields, not internal validation_evidence."
   },
-  "current_note": "Activation only. G3.7 completed10review9admitted1withheld with actual API/UI/stat/main/branch cleanup. Additional360s authorized, final bookkeeping completed at362s and explicitly recorded. G3.8 has its own reviewed900s budget; no payload read/hash or gate change yet. bottles.clean diagnosis remains separate and unbudgeted."
+  "current_note": "20 current payload hashes passed once; complete history reused without array reread. Ten partial admissions verified; awaiting independent review and deployed API/UI."
 }
