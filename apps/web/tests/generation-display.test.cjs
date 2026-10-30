@@ -63,7 +63,7 @@ function mimicgenForm(selected=officialMimicgen) {
   choose(h,'任务目录','robocasa');choose(h,'生成方法','DEMO_AUGMENT')
   return h
 }
-for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'CloseCabinet', 'CloseFridge', 'OpenCabinet', 'OpenFridge']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
+for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnToaster', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'CloseCabinet', 'CloseFridge', 'OpenCabinet', 'OpenFridge']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
   const selected = {...officialMimicgen, id:`robocasa.${task}.mimicgen.v1`, task_id:task}
   const h=mimicgenForm(selected)
   assert.equal(officialMimicgen.provider,undefined)
@@ -91,7 +91,7 @@ test('other augmentation recipes still require a published source dataset', () =
   }
 })
 
-for (const task of ['OpenDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'PreheatOven']) for (const historical of [false, true]) test(`${task} partial-success admission shows shortfall and remains usable (historical=${historical})`, async () => {
+for (const task of ['OpenDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnToaster', 'PreheatOven']) for (const historical of [false, true]) test(`${task} partial-success admission shows shortfall and remains usable (historical=${historical})`, async () => {
   const selected={...officialMimicgen,id:`robocasa.${task}.mimicgen.v1`,task_id:task,validation_status:'validated_partial',validation_quantity_shortfall:true,validation_accepted_episodes:6,validation_target_episodes:10}
   const h=mimicgenForm(selected)
   h.update({historical})

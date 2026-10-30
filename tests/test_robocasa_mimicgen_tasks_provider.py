@@ -378,7 +378,7 @@ def test_identity_verification_precedes_official_imports(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize('select_per_subtask', [True, False])
-@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'PreheatOven'])
+@pytest.mark.parametrize('task_id', ['CloseFridgeDrawer', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'PreheatOven', 'TurnOnToaster'])
 def test_config_applies_only_bound_official_pretrain_and_single_candidate_settings(tmp_path, select_per_subtask, task_id):
     original = config()
     original.experiment.generation.select_src_per_subtask = select_per_subtask
@@ -414,6 +414,7 @@ def test_config_applies_only_bound_official_pretrain_and_single_candidate_settin
     ('TurnOnStove', 'robocasa_mimicgen_turn_on_stove'),
     ('TurnOffStove', 'robocasa_mimicgen_turn_off_stove'),
     ('PreheatOven', 'robocasa_mimicgen_preheat_oven'),
+    ('TurnOnToaster', 'robocasa_mimicgen_turn_on_toaster'),
 ])
 def test_template_passes_single_source_selection_and_preserves_repeated_stage_indices(tmp_path, monkeypatch, task_id, provider_id):
     created, calls, _ = install(monkeypatch)
@@ -482,6 +483,7 @@ def test_resolved_gripper_change_fails_before_generator_controls(tmp_path, monke
     ('robocasa_mimicgen_turn_off_sink_faucet', 'TurnOffSinkFaucet'),
     ('robocasa_mimicgen_adjust_water_temperature', 'AdjustWaterTemperature'),
     ('robocasa_mimicgen_turn_sink_spout', 'TurnSinkSpout'),
+    ('robocasa_mimicgen_turn_on_toaster', 'TurnOnToaster'),
     ('robocasa_mimicgen_turn_on_microwave', 'TurnOnMicrowave'),
     ('robocasa_mimicgen_turn_off_microwave', 'TurnOffMicrowave'),
     ('robocasa_mimicgen_turn_on_stove', 'TurnOnStove'),
@@ -502,6 +504,8 @@ def test_provider_identity_covers_only_its_task_and_shared_implementation(tmp_pa
         task_id in {'TurnOnSinkFaucet', 'TurnOffSinkFaucet'})
     assert ('local_platform/generation/robocasa_mimicgen_sink_spout_source.py' in entry['sources']) == (
         task_id == 'TurnSinkSpout')
+    assert ('local_platform/generation/robocasa_mimicgen_toaster_power_source.py' in entry['sources']) == (
+        task_id == 'TurnOnToaster')
     assert ('local_platform/generation/robocasa_mimicgen_microwave_power_source.py' in entry['sources']) == (
         task_id in {'TurnOnMicrowave', 'TurnOffMicrowave'})
     assert ('local_platform/generation/robocasa_mimicgen_stove_source.py' in entry['sources']) == (

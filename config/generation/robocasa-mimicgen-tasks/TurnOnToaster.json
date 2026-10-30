@@ -1,0 +1,274 @@
+{
+  "official_task_name": "TurnOnToaster",
+  "runtime": {
+    "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "input_provenance": ".local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/input/provenance.json",
+    "input_provenance_sha256": "f119633207ab8845d6e47b74247889a54dc580aa1cfe26a9127e8f3195d87dc5",
+    "input_sha256": "f8c161d6bddf4aa9aa98669118e774ebe563d822783b92d2e88519c6000b595b",
+    "official_config_class": "TurnOnToasterConfig",
+    "official_subtasks": [
+      {
+        "effective": {
+          "action_noise": 0.0,
+          "apply_noise_during_interpolation": false,
+          "num_fixed_steps": 0,
+          "num_interpolation_steps": 5,
+          "object_ref": "lever",
+          "pad_zero": null,
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "subtask_term_offset_range": [
+            0,
+            5
+          ],
+          "subtask_term_signal": "stage_contact_lever"
+        },
+        "raw": {
+          "action_noise": 0.0,
+          "num_interpolation_steps": 5,
+          "object_ref": "lever",
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "subtask_term_offset_range": [
+            0,
+            5
+          ],
+          "subtask_term_signal": "stage_contact_lever"
+        },
+        "stage": "stage_1"
+      },
+      {
+        "effective": {
+          "action_noise": 0.0,
+          "apply_noise_during_interpolation": false,
+          "num_fixed_steps": 0,
+          "num_interpolation_steps": 5,
+          "object_ref": "lever",
+          "pad_zero": null,
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "subtask_term_offset_range": [
+            0,
+            0
+          ],
+          "subtask_term_signal": null
+        },
+        "raw": {
+          "action_noise": 0.0,
+          "num_interpolation_steps": 5,
+          "object_ref": "lever",
+          "selection_strategy": "nearest_neighbor_interpolation",
+          "selection_strategy_kwargs": {
+            "nn_k": 5
+          },
+          "subtask_term_offset_range": null,
+          "subtask_term_signal": null
+        },
+        "stage": "stage_2"
+      }
+    ],
+    "prepared": {
+      "demo_keys": [
+        "demo_0",
+        "demo_1",
+        "demo_2",
+        "demo_3",
+        "demo_4",
+        "demo_5",
+        "demo_6",
+        "demo_7",
+        "demo_8",
+        "demo_9"
+      ],
+      "interface_name": "MG_TurnOnToaster",
+      "interface_type": "robosuite",
+      "path": ".local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/prepared.hdf5",
+      "sha256": "f5e135fa040fc9d1bed29965cc7f91ea8f07ddf5a595530a0a8a3a3ac2fff461",
+      "source_input_sha256": "f8c161d6bddf4aa9aa98669118e774ebe563d822783b92d2e88519c6000b595b"
+    },
+    "pretrain_compat": {
+      "kwargs": {
+        "layout_ids": -2,
+        "obj_instance_split": "pretrain",
+        "style_ids": -2
+      },
+      "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+      "source": "robocasa/utils/env_utils.py"
+    },
+    "provider_id": "robocasa_mimicgen_turn_on_toaster",
+    "recipe_id": "robocasa.TurnOnToaster.mimicgen.v1",
+    "resolved_gripper_binding": {
+      "robots": [
+        {
+          "default_gripper": {
+            "right": "PandaGripper"
+          },
+          "grippers": {
+            "right": {
+              "class_name": "robosuite.models.grippers.panda_gripper.PandaGripper",
+              "dof": 1
+            }
+          },
+          "requested_gripper": {
+            "right": "default"
+          },
+          "robot_model": "robosuite.models.robots.compositional.PandaOmron"
+        }
+      ],
+      "selection": "official_environment_default"
+    },
+    "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
+    "selected_source_episodes": [
+      {
+        "adapted_hdf5_key": "demo_0",
+        "episode_metadata_sha256": "a025a7e63f7d040be65e70ab1a2d31cb678e2ab4eeae1c4579450e23a3c6f448",
+        "source_key": "episode_000000",
+        "state_width": 226,
+        "steps": 83
+      },
+      {
+        "adapted_hdf5_key": "demo_1",
+        "episode_metadata_sha256": "0d36ca8bbfb50927928c6efc56ddffe56160e0ef6954e0b601d268a0d097cbb6",
+        "source_key": "episode_000001",
+        "state_width": 204,
+        "steps": 90
+      },
+      {
+        "adapted_hdf5_key": "demo_2",
+        "episode_metadata_sha256": "5f684de1f9501ca94bfe73637d5d953d1a72bfe0dc6be9985506fc57412f4ef6",
+        "source_key": "episode_000002",
+        "state_width": 200,
+        "steps": 126
+      },
+      {
+        "adapted_hdf5_key": "demo_3",
+        "episode_metadata_sha256": "fda9a0fc5d95214278e4221de19b6be589bcd069cf976f60e96a8afb270cbf83",
+        "source_key": "episode_000003",
+        "state_width": 164,
+        "steps": 81
+      },
+      {
+        "adapted_hdf5_key": "demo_4",
+        "episode_metadata_sha256": "8f57d512a187ee58ce494b86d26b0eb2f9608fac7fe63fd0b4a78c05d3355663",
+        "source_key": "episode_000004",
+        "state_width": 192,
+        "steps": 72
+      },
+      {
+        "adapted_hdf5_key": "demo_5",
+        "episode_metadata_sha256": "fd7e4fd08f2c0a6d375551e4418e4f8f3c5d285751c63928a902b2a40c85bde0",
+        "source_key": "episode_000005",
+        "state_width": 168,
+        "steps": 87
+      },
+      {
+        "adapted_hdf5_key": "demo_6",
+        "episode_metadata_sha256": "2917e319f6acfda3438086c9f385207d3afdc73e4803ef93f3d7da7090f4adce",
+        "source_key": "episode_000006",
+        "state_width": 198,
+        "steps": 83
+      },
+      {
+        "adapted_hdf5_key": "demo_7",
+        "episode_metadata_sha256": "35f3cb0ac104f83a935375420c6e7de07772f9f7fdbbda95a32f5c774bd5f88b",
+        "source_key": "episode_000007",
+        "state_width": 198,
+        "steps": 75
+      },
+      {
+        "adapted_hdf5_key": "demo_8",
+        "episode_metadata_sha256": "5c9b0608a9824cccdcf1375bc39d008a292378fb2860c364890914adefbf28d5",
+        "source_key": "episode_000008",
+        "state_width": 188,
+        "steps": 61
+      },
+      {
+        "adapted_hdf5_key": "demo_9",
+        "episode_metadata_sha256": "1a8a9d5f99b39989e5c4d3eb72366d8369c22de96f642aa071d8b235fd17097b",
+        "source_key": "episode_000009",
+        "state_width": 222,
+        "steps": 63
+      }
+    ],
+    "sources": {
+      "mimicgen": {
+        "directory": "robocasa-mimicgen-source",
+        "revision": "b89c3b5e02927ceb8599401cc01551a8da21fbf8"
+      },
+      "robocasa": {
+        "directory": "robocasa-source",
+        "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
+      },
+      "robomimic": {
+        "directory": "robocasa-robomimic-source",
+        "revision": "271a76c2d55c8b0f94d3d589f26fcae0d47f64a1"
+      },
+      "robosuite": {
+        "directory": "robocasa-robosuite-source",
+        "revision": "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+      }
+    },
+    "template": "mimicgen/exps/templates/robocasa/single_stage/kitchen_toaster/TurnOnToaster.json",
+    "template_sha256": "8f2c94e884d7452eab5101ccb27a8149be87c2fa27ca8e8da33050700c016b32"
+  },
+  "schema_version": "robocasa-mimicgen-task.v1",
+  "source": {
+    "archive": "tar",
+    "benchmark_id": "robocasa",
+    "bootstrap_assets_sha256": "e11df2507696a1a93317a2e7a35fad0035f1fb092e23ed0bcf1605768d5fdf11",
+    "bootstrap_manifest": "assets/TurnOnToaster.json",
+    "control_mode": "HYBRID_MOBILE_BASE_OSC_POSE",
+    "controller_sha256": "05f9ab3ec0de7a59bb5500ccbe776561dcc186702f3bf855d3a0fef35fe7a8e9",
+    "dataset_meta_sha256": "4fbcf7794e6cae39153555e3bd048b6ffa36e6db6607763acade15e3697fc78c",
+    "episode_count": 108,
+    "frozen_selected_episode_keys": [
+      "episode_000000",
+      "episode_000001",
+      "episode_000002",
+      "episode_000003",
+      "episode_000004",
+      "episode_000005",
+      "episode_000006",
+      "episode_000007",
+      "episode_000008",
+      "episode_000009"
+    ],
+    "gripper_types_status": "absent in original source; preserve official default",
+    "id": "robocasa-turn-on-toaster-pretrain-20250820-mimicgen-v1",
+    "info_sha256": "901408703b13500e96bd25a6ad7ce23c335c6d6f98986091de5f70f3453f2592",
+    "method": "SOURCE_REPLAY",
+    "modality_sha256": "59589093ca5f946ed06328319cb43d0609492dbd6c583b1c2617803ae3e473fb",
+    "native_action_permutation": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "robot_id": "PandaOmron",
+    "sha256": "bf10cfad1d0cd88c93ac0a4cdc46857bab3d4e18ece6556c0949872471af19fa",
+    "size_bytes": 43796480,
+    "source_collection_versions": {
+      "mujoco_version": "3.3.1",
+      "robocasa_version": "0.5.1",
+      "robosuite_version": "1.5.2"
+    },
+    "source_index_sha256": "456e30177233e0618b6bcfaf93598ed41d080f395fa16cdf8f421808b106d61e",
+    "task_id": "TurnOnToaster",
+    "url": "https://utexas.box.com/shared/static/scjjcg9tw9o9sf3rlk2gcc4vapnv7pfn.tar"
+  },
+  "task_id": "TurnOnToaster"
+}

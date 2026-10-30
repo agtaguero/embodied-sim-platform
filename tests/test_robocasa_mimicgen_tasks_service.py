@@ -17,7 +17,7 @@ from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_tasks_lineage import bound_plan, episode, frozen_bindings
 
 
-@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
+@pytest.fixture(params=['CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnToaster', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine'])
 def drawer(request, tmp_path, monkeypatch):
     spec = bound_plan(request.param)
     recipe = spec['recipe']
@@ -117,6 +117,8 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
     ('TurnOffStove', 'TurnOnStove'),
     ('PreheatOven', 'TurnOnStove'),
     ('PreheatOven', 'OpenOven'),
+    ('TurnOnToaster', 'PreheatOven'),
+    ('TurnOnToaster', 'TurnSinkSpout'),
     ('OpenBlenderLid', 'CloseBlenderLid'),
     ('CloseBlenderLid', 'OpenBlenderLid'),
     ('TurnOnBlender', 'OpenBlenderLid'),
@@ -126,7 +128,7 @@ def test_task_binding_publication_checks_actual_source_keys_and_reserves_whole_p
     ('StartCoffeeMachine', 'CoffeeServeMug'),
 ])
 def test_task_binding_catalog_requires_current_evidence_independently(monkeypatch, selected, sibling):
-    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor','OpenDishwasher','CloseDishwasher','OpenMicrowave','CloseMicrowave','OpenStandMixerHead','CloseStandMixerHead','OpenElectricKettleLid','CloseElectricKettleLid','TurnOnElectricKettle','TurnOnSinkFaucet','TurnOffSinkFaucet','AdjustWaterTemperature','TurnSinkSpout','TurnOnMicrowave','TurnOffMicrowave','TurnOnStove','TurnOffStove','PreheatOven','OpenBlenderLid','CloseBlenderLid','TurnOnBlender','CoffeeServeMug','CoffeeSetupMug','StartCoffeeMachine')}
+    keys={f'robocasa.{task}.mimicgen.v1' for task in ('CloseFridgeDrawer','OpenFridgeDrawer','SlideDishwasherRack','SlideOvenRack','SlideToasterOvenRack','OpenOven','CloseOven','OpenToasterOvenDoor','CloseToasterOvenDoor','OpenDishwasher','CloseDishwasher','OpenMicrowave','CloseMicrowave','OpenStandMixerHead','CloseStandMixerHead','OpenElectricKettleLid','CloseElectricKettleLid','TurnOnElectricKettle','TurnOnSinkFaucet','TurnOffSinkFaucet','AdjustWaterTemperature','TurnSinkSpout','TurnOnToaster','TurnOnMicrowave','TurnOffMicrowave','TurnOnStove','TurnOffStove','PreheatOven','OpenBlenderLid','CloseBlenderLid','TurnOnBlender','CoffeeServeMug','CoffeeSetupMug','StartCoffeeMachine')}
     monkeypatch.setattr(catalog,'_runtime',lambda *a:{'available':True,'reason':'','versions':{'mimicgen':'fixed','robomimic':'fixed'},'python':'/test/python'})
     monkeypatch.setattr(runtime,'execution_binding',lambda root,task:{'task_id':task,'mimicgen_input':{'selected_episodes':[{}]*10}})
     evidence={}
