@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-evidence-policy-plan.v1",
   "goal_id": "G3.0",
-  "status": "ACTIVE_METADATA_RECONCILIATION",
+  "status": "AUDITED_PENDING_GIT_CLOSEOUT",
   "created_at": "2026-10-30T03:41:41.000812+00:00",
   "sequence": [
     "RoboCasa proven-scope closeout",
@@ -85,7 +85,7 @@
     "retained_canonical_episodes": 410,
     "canonical_payload_check": "existence and metadata size only; no new payload hash or array audit",
     "native_hdf5": "No native_hdf5 field in the 100 selected original reports and no HDF5 in their standard exports directories; determine route-specific required export or equivalent before declaring a gap solved.",
-    "partial_integrity": "Four positive partial reports lack complete T/T+1 and training-reader audit conclusions; preserve raw and canonical data. Classify actual AssertionError/IndexError before any admission."
+    "partial_integrity": "Superseded by completed failure review: all four partials have separate historical readback; raw-report field absence alone is not an audit gap. Current byte/semantic coverage still requires explicit follow-up."
   },
   "acceptance_policy": {
     "new_formal_target": 10,
@@ -134,5 +134,7 @@
   },
   "goal_tool_record": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/goal-tool-created.json",
   "goal_tool_created": true,
-  "goal_tool_record_sha256": "6338c05fba6e8809a070e3e99cfc3cad98cdfce6d7ceac1eea091269a0dad0bf"
+  "goal_tool_record_sha256": "6338c05fba6e8809a070e3e99cfc3cad98cdfce6d7ceac1eea091269a0dad0bf",
+  "result": "docs/validation/validation-robotwin-g3-evidence.json",
+  "followup_plan": "docs/validation/robotwin-g3-followup-plan.json"
 }

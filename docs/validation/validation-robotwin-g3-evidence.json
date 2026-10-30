@@ -1,0 +1,2073 @@
+{
+  "schema_version": "robotwin-g3-evidence-review.v1",
+  "goal": "G3.0",
+  "status": "AUDITED_PENDING_GIT_CLOSEOUT",
+  "created_at": "2026-10-30T04:00:38.542353+00:00",
+  "base_commit": "38e038c57003465b80fd271a4f166651a50a5cf3",
+  "summary": {
+    "combinations": 100,
+    "tasks": 50,
+    "category_counts": {
+      "historical_formal20": 12,
+      "historical_small2_only": 83,
+      "partial_success": 4,
+      "zero_success": 1
+    },
+    "selected_report_hash_matches": 100,
+    "historical_matrix_report_hash_matches": 100,
+    "canonical_manifests": 100,
+    "canonical_episode_metadata_files": 410,
+    "canonical_arrays_present": 410,
+    "canonical_array_sizes_match_metadata": 410,
+    "canonical_array_bytes_stat_only": 5305391567,
+    "canonical_array_content_reads_or_hashes": 0,
+    "current_provider_identity_matches_selected": 100,
+    "deployed_identity_matches_selected": 100,
+    "current_gate_entries": 60,
+    "current_gate_count_distribution": {
+      "1": 1,
+      "2": 47,
+      "20": 12
+    },
+    "deployed_available": 59,
+    "stale_gate_recipe_ids": [
+      "robotwin.stack_blocks_two.clean.script.v1"
+    ],
+    "existing_formal_audit_refs": 24,
+    "existing_formal_audit_ref_hash_matches": 24,
+    "original_t_plus_one_passed": 95,
+    "original_training_reader_field_present": 95,
+    "partial_recipe_ids": [
+      "robotwin.dump_bin_bigbin.randomized.script.v1",
+      "robotwin.open_microwave.randomized.script.v1",
+      "robotwin.put_bottles_dustbin.randomized.script.v1",
+      "robotwin.scan_object.randomized.script.v1"
+    ],
+    "zero_recipe_ids": [
+      "robotwin.put_object_cabinet.randomized.script.v1"
+    ],
+    "standard_export_hdf5_paths": []
+  },
+  "inventory": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/inventory.json",
+    "sha256": "510eb7b8383f6f6732ae053895620aef3281ae4d47855687018a057fc09a7645"
+  },
+  "inventory_helper": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/inventory-helper.py",
+    "sha256": "887772e2aa47411e86d6e064e6b369c0a2cc72699727127645e5781543782c84"
+  },
+  "contracts": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/contracts-review.json",
+    "sha256": "b8cb9a0ca345faf4be47d6b774a27f115f773a6270d4096c558062edb68f9de6"
+  },
+  "failures": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/failure-review.json",
+    "sha256": "b0fa2b2b10d5e167815803fc6c10cbd13b480bad51fdd50e6ba7b5fb9e57b8bf"
+  },
+  "policy_baseline": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/acceptance-policy-before-g30.md",
+    "sha256": "93c23606819731d746a6ccfe946978d1f27b04aed22c4907503f14121bea8225"
+  },
+  "official_contract": {
+    "source": {
+      "repository": "https://github.com/RoboTwin-Platform/RoboTwin.git",
+      "revision": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+      "registry_sha256": "948931440aef34ba856c67a957aabfd75b798363bc6577af92353b602922507f",
+      "step_limits_sha256": "41c62bd26184977bae45aee555edd0cc21de5cddf560c2595921fc23a1e3b551",
+      "curobo": {
+        "repository": "https://github.com/NVlabs/curobo.git",
+        "revision": "d64c4b005459db10c5dd867d8b30a87d5bda9bdb",
+        "tag": "v0.7.8"
+      },
+      "runtime_assets": {
+        "repository": "https://huggingface.co/datasets/TianxingChen/RoboTwin2.0",
+        "revision": "3dc3b798668feb99ac61cc9086d84cbcc3d79186"
+      }
+    },
+    "frozen_catalog_task_count": 50,
+    "task_config_pairs": 100,
+    "engine": "SAPIEN",
+    "robot": "aloha-agilex dual arm",
+    "planner": "official cuRobo configuration",
+    "control": "native_dense_joint_position_velocity: actual articulation position/velocity drive targets and qf captured before each scene.step; measured get_obs joint_action is not substituted for actions.",
+    "configurations": [
+      "demo_clean.yml",
+      "demo_randomized.yml"
+    ],
+    "configuration_boundary": "Official per-config domain randomization is preserved. Platform disables official save_data/collect_data/video, sets native planning mode and captures its own episode schema. _configuration qpos is the setup/check interface; it does not redefine the saved expert action as measured qpos.",
+    "runtime": "Pinned local Python 3.11/PyTorch 2.7.1+cu126 stack; README explicitly distinguishes upstream recommended PyTorch 2.4.1. No fresh package imports or source-clean assertion was performed by this review; execution-time guards and historical runtime evidence are separate.",
+    "official_generation_boundary": "Official setup_demo, play_once, plan_success, check_success and planned_joints_legal remain the execution/success contract. Official collect_data.py first plans and then replays saved trajectories for its HDF5/video pipeline. Platform records actual commands during the first official expert execution, so its native_hdf5 is not a claim of byte/schema equivalence to official collector output.",
+    "excluded": "MuJoCo/Isaac Sim source replay ports, platform augmentation, other official robot variants, and upstream versions outside the source lock."
+  },
+  "current_source_check": {
+    "revision": "ea8b21121ebb3cd201ff5b3fe361944ac94eda3f",
+    "tracked_clean": true,
+    "method": "git rev-parse HEAD; git status --porcelain --untracked-files=no; no package/runtime imports"
+  },
+  "contract_decision": {
+    "native_hdf5_required_for_existing_canonical_data": false,
+    "reason": "native_hdf5 is an optional platform lossless container export. Canonical NPZ+JSON with complete hash-bound array/readback and training-reader evidence is the applicable equivalent. Absence of a native_hdf5 report field alone is not a validation gap.",
+    "actual_gap_criterion": "Missing applicable full canonical readback, dense-command semantics, current execution-identity binding, or task-specific semantic proof is a gap. A historical audit is not a fresh payload-integrity check.",
+    "robomimic_hdf5_supported_for_dense_robotwin_contract": false,
+    "multi_engine_or_other_robot_claim": false
+  },
+  "applicable_readback": [
+    "Bind manifest/episode metadata SHA, candidate identity, original report and full-audit file SHA, exact provider/worker/source/assets/runtime identities; independently assess wrapper-specific assets/roles where applicable.",
+    "Validate every canonical NPZ file byte SHA and size, every named array descriptor/dtype/shape and finite numeric content; manifest count/identity; T commands and rewards/flags vs T+1 observations/state/time. Final completion semantics require the native quality record and endpoint flag checks; generic validate_arrays alone permits no terminal flag.",
+    "Check all three float32 control tensors (T,15,J), declared joint ordering/units/drives, boolean mask (T,15), nonempty true-prefix masks, full nonfinal windows, zero-only invalid padding; summed valid substeps == native physics_steps; simulation time equals cumulative valid count * actual timestep with recorded rounding.",
+    "Check native initial_state_success=false and final plan_success/check_success/planned_joints_legal evidence, exact actor/robot poses and semantic-role/gripper-cache checks where required. Offline stored-state checks must not be presented as newly executing the official predicate.",
+    "Run the canonical training reader over every retained accepted transition; preserve complete command dictionaries including masks/substeps, T+1 alignment and RGB dtype/content. Privileged state must not enter observation dictionaries.",
+    "If native_hdf5 export is explicitly required later: read back every exported named array with identical shape/dtype/content, per-episode metadata, manifest and split masks; verify source/export identities. Do not reduce dense chunks to one 2D action or claim generic robomimic trainer/environment compatibility.",
+    "Reuse a matching existing full audit as historical evidence and state that scope accurately. Existence/size plus old SHA references do not prove present payload bytes; any fresh-integrity claim needs a separately authorized complete current byte read. G3.0 metadata-only work does not perform that read."
+  ],
+  "partial_history_correction": "All four partials have historical independent readback in separate records. Raw-report missing fields alone are not a missing-audit conclusion; exact coverage/remaining semantic gaps are recorded in failures. No current payload bytes verified in G3.0.",
+  "policy_decision": {
+    "old_diagnostic_2_remains_diagnostic": true,
+    "separate_new_scope": "offline_admission",
+    "assessment_target": 10,
+    "compatible_formal_target_field": "comparison alias, not original run target",
+    "native_execution_performed": false,
+    "original_formal20_preserved": true,
+    "current_gates_changed": false
+  },
+  "per_recipe_inventory": [
+    {
+      "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.clean.script.v1/validation.json",
+        "sha256": "d68da7fe7202a8300a957ad20bfabc6aea0cf89fac9eed7b3d2ae7bbc0b61635"
+      },
+      "identity_sha256": "d33c2c265ea18866b8a1eb3aa4f3ca8b81f6eaf2c7a3e84d1136e6ae99dda987",
+      "original_worker_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+      "provider": "robotwin_adjust_bottle_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/0",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.adjust_bottle.randomized.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window4-research-20261026-v1/native-preparation-v1/formal/robotwin.adjust_bottle.randomized.script.v1/validation.json",
+        "sha256": "81784554854e7639e4d229a8490f39cd041745a551cafd215c1b8867bfa4c267"
+      },
+      "identity_sha256": "24a55ce275481c2fe914c5dd55874d3532f26cb258e023915180e3dd36fd2845",
+      "original_worker_sha256": "640519c145b8ad01daa92b4b9cffe6a9c199a9553d9e709c2a51898dd627e1fb",
+      "provider": "robotwin_adjust_bottle_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/1",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.beat_block_hammer.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.beat_block_hammer.clean.script.v1.json",
+        "sha256": "e29fe04774d5beed6dc12bdce3e9aab4f80879631d16d9e1d731df5c621e6342"
+      },
+      "identity_sha256": "2c5261de08afaa4fae8bb326ada31636da47d8d685fe9fb63f4f4f44e8b8f6b4",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/2",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.beat_block_hammer.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.beat_block_hammer.randomized.script.v1.json",
+        "sha256": "bafe1b5bfd52859e3a3ddd2cca9c3e625b026f9699aa576e8b94301ecdb17706"
+      },
+      "identity_sha256": "206fdad817e8341520700933a32a1b930ca13e969cc79bd200046f73b58ed570",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/3",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.blocks_ranking_rgb.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.blocks_ranking_rgb.clean.script.v1.json",
+        "sha256": "c391b6ce602f781060a74bcebc312b10f7e60191b65b6cc9d6c5a57e040197e5"
+      },
+      "identity_sha256": "746d455a046646ce5b77dd46878295898e9410b930febf156c2871183332edd1",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/4",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.blocks_ranking_rgb.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.blocks_ranking_rgb.randomized.script.v1.json",
+        "sha256": "b8c4ece42b2d4bd6acb27631460705ea5e08bd5d06dbc3730f9a94c6e96dd70b"
+      },
+      "identity_sha256": "9d33e8b982bcfa9c7ecbd56f6df215c310d9a911d08b37fe3543c92b0484365d",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/5",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.blocks_ranking_size.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.blocks_ranking_size.clean.script.v1.json",
+        "sha256": "3a4cfb84c93ec269b8191ca2db85b41923a5c9b98d0e43678910442501938e54"
+      },
+      "identity_sha256": "2dd0e99229ffd2786fd2ae325eb6ee58da17be22143ff5a02fdbd74ca600081a",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/6",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.blocks_ranking_size.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.blocks_ranking_size.randomized.script.v1.json",
+        "sha256": "360dfba587f66231d65dacc5614c7cf7fcaee0ef64eb0f794637cd70f78acda7"
+      },
+      "identity_sha256": "c82d35232c1d3495c9ccfd82f78b6547f7e23074c913608aa6f23855c774424e",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/7",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.click_alarmclock.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.click_alarmclock.clean.script.v1.json",
+        "sha256": "56d9305c2cf5b415d312d86811f29233352265ac244395e4eda635d155fd087f"
+      },
+      "identity_sha256": "09391e9c1093719d02cf45b95aed1b2ce1b14f35735317db14f74c291b87b99e",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/8",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.click_alarmclock.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.click_alarmclock.randomized.script.v1.json",
+        "sha256": "a018161da3d42daa8869a1ca85d8fd554bc141e8f49d8867fd119d93f95c0bb1"
+      },
+      "identity_sha256": "7fc07c16953e63a070f88772e982b5e5915836d109c18c22aa8aae9d8c7c38ce",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/9",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.click_bell.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.click_bell.clean.script.v1.json",
+        "sha256": "32825051f36fd0f85845361b658680d37a833702e19f2aba846c5d9ad97f922c"
+      },
+      "identity_sha256": "bc7e6a0e9dadaebf939e2e804ca476f184cb39c3b5f6b9760d8fb34ff2c0d310",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/10",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.click_bell.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.click_bell.randomized.script.v1.json",
+        "sha256": "208bdadfce54d35c4ff6e34ab80103ee77dac9e0d3ef033c0c452c9500965ca3"
+      },
+      "identity_sha256": "980a74029b3963701d4ae4f79bfa32f5259033edcc341afa08440d44d210d8f2",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/11",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.dump_bin_bigbin.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.dump_bin_bigbin.clean.script.v1.json",
+        "sha256": "381f2104f8b81e13ca8a829c80b73a03b600856291ed02f8e6204f570e8a504e"
+      },
+      "identity_sha256": "7ebc7c8e31d66d9091010e63f72f0b49f43dbc08726e6779d002b8d31fbdd9a0",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/12",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
+      "category": "partial_success",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.dump_bin_bigbin.randomized.script.v1.json",
+        "sha256": "989b763f47f47b464fa77b9f0b2b26887ab5aa36fa913b3d80100780039a8066"
+      },
+      "identity_sha256": "2041c6ff3017c2406bda799ca3627f07230f01c425f03800bc857da73d2755fc",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 1,
+      "original_target": 2,
+      "original_status": "failed",
+      "canonical_episode_count": 1,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/13",
+      "next_goal": "G3.11"
+    },
+    {
+      "recipe_id": "robotwin.grab_roller.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.grab_roller.clean.script.v1.json",
+        "sha256": "3caa7a5f7ca75ea98403ab237325fb0044a3836032812f040fb5f1ebb4323b48"
+      },
+      "identity_sha256": "5c5c77f018131b3e24bab058e52c861c339b26b56c858fec377e0fe102bbcabb",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/14",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.grab_roller.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.grab_roller.randomized.script.v1.json",
+        "sha256": "f18d408a27409132aa2ed828f75f371313932431be1f19f75175f4025ad41c6a"
+      },
+      "identity_sha256": "db12c68492e5d8ef76d7c3b88f82672e4ab1247f3a5cc9c1b7b3f4806715b2b8",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/15",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.handover_block.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.handover_block.clean.script.v1.json",
+        "sha256": "8492e6e9a353d4a67d60556003933d4ae344b025b9a98683d32d9253fde4c526"
+      },
+      "identity_sha256": "e33a1d0a9c33d639154e97af5bd0618df8f88c8b27c258b521883268ff5ca908",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/16",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.handover_block.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.handover_block.randomized.script.v1.json",
+        "sha256": "0056705f4fe37b030f94de24f8ec230a77d4d68753d4a4b988567432a264bc08"
+      },
+      "identity_sha256": "e6399802cc5ab98e756e6734cf89fd60cce00984dcb23402b9e6fad2660b2e9a",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/17",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.handover_mic.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.handover_mic.clean.script.v1.json",
+        "sha256": "91d8367eacde7a2e92abfe3aaca9a3a123d66446c8169279c70faa6f09419940"
+      },
+      "identity_sha256": "c91b7e52d2f9a7143d0fc13b106a77fb6bbc2a4604252b9d6eebfc14c9e57483",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/18",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.handover_mic.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.handover_mic.randomized.script.v1.json",
+        "sha256": "39ca283869e57f586f5acb306bf9c162cb725ffd2fa61b275b5ceeab1a980f66"
+      },
+      "identity_sha256": "15336e3c4d5cf9bbfdf2553ee48e55c62b7feffb90cf37f4571da047b36d1999",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/19",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.hanging_mug.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.hanging_mug.clean.script.v1.json",
+        "sha256": "a44091b78e0cb0b56af8a60e7d16a0acac77cdff0e97d5f618b7b2d151f890ab"
+      },
+      "identity_sha256": "76c4ab9273ce51edce1cb39c73850d7958f5e7d82d55fb698d59d618d2590538",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/20",
+      "next_goal": "G3.2"
+    },
+    {
+      "recipe_id": "robotwin.hanging_mug.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.hanging_mug.randomized.script.v1.json",
+        "sha256": "4ec062cef05fc88daa77948a0e7667a0ad75da4a9230d5f933686edf0870776d"
+      },
+      "identity_sha256": "5bd1bd70352d07ece62e91e3088047b9b9d7560c67f9d65c4671ffa31dd673bb",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/21",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.lift_pot.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.lift_pot.clean.script.v1.json",
+        "sha256": "bfcb351ad282fb434b3ec5a7190112986aa8a83b9102d28f102a978589c3fb38"
+      },
+      "identity_sha256": "e06d9111111e65840d5a16fce0a0fb9b68823121522e126b3a4f67096629475d",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/22",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.lift_pot.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.lift_pot.randomized.script.v1.json",
+        "sha256": "f1283972c48ab5a933a5f5d560947d279b6e04610dcec786baf295c3fa667054"
+      },
+      "identity_sha256": "208183bd691795df8952735bef44033b6a2cfc5b21af6099ac89b7cc267ce529",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/23",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.move_can_pot.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_can_pot.clean.script.v1.json",
+        "sha256": "c77be89d7a526e8fbfc542a226a2f40b64368454e78fcdc1e818752ff8d6097f"
+      },
+      "identity_sha256": "891b064d89598917188b6fc4b0b3ff356b62dee7eb428b64fabf997ab377e164",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/24",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.move_can_pot.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_can_pot.randomized.script.v1.json",
+        "sha256": "686732995fb68c6479c11d1fa65bdfbe256fd1ae7f5892768d6231bb102b5e52"
+      },
+      "identity_sha256": "0cc0aaa3e939fd5f9912eed6a2bd252f17573f3466a81424156fb1e5b28d9b30",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/25",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.move_pillbottle_pad.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_pillbottle_pad.clean.script.v1.json",
+        "sha256": "e7fb3d626e992a59eab22aed4d2343aec11ca080598ff3221dbab5030fbbd4ba"
+      },
+      "identity_sha256": "c9970f0b72eea6e8e909e7e8385dde9a4ea23a3540a5f340221f0b56276389c1",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/26",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.move_pillbottle_pad.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_pillbottle_pad.randomized.script.v1.json",
+        "sha256": "6c9b98e4718df6cb0e04980d954a5518526d80806e8f11ce4b6a9fc8c05683c8"
+      },
+      "identity_sha256": "128ba9a7251da67de9c570c756bd41d096eb01460e00d3b4fd619a1d146de575",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/27",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.move_playingcard_away.clean.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/robotwin.move_playingcard_away.clean.script.v1/validation.json",
+        "sha256": "17b58a7b6a863a526dc3f693d157b34b35bf0dabe76632d88fbb2562769132b6"
+      },
+      "identity_sha256": "7a4d8e0d8fcc96d5b22142ad4690f248c63945a719f68705dd82d9e49980e38c",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/28",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/native-preparation-v2/formal/robotwin.move_playingcard_away.randomized.script.v1/validation.json",
+        "sha256": "6ec5fad550c95f69577a5907365268e3df1221501958da009af3ede752f80f6d"
+      },
+      "identity_sha256": "7b8d1559bb426c654ed0d2a56b9202a6d1487506016b59b229e093133ab535be",
+      "original_worker_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0",
+      "provider": "robotwin_semantic_roles_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/29",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.move_stapler_pad.clean.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-phase6-research-20261027-v1/native-preparation-v1/formal/move_stapler_pad/validation.json",
+        "sha256": "eddb1f500524b50a8482862a3345fa67c301b4ff4ed6c8b85fe3ac886a61a986"
+      },
+      "identity_sha256": "5d9a7a6cf0d2b0729dfb7445191fdd3210c92860505ac0f8e7557705d70b96c5",
+      "original_worker_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/30",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.move_stapler_pad.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.move_stapler_pad.randomized.script.v1.json",
+        "sha256": "d4de998c8d8752312fc78ccd9273e24a04dd25e291baa4628acca7a3cd5be90b"
+      },
+      "identity_sha256": "7f59e55411fbfc36b4b39929a91d8ac77ddb0044692a35445e21513c5987b4da",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/31",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.open_laptop.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.open_laptop.clean.script.v1.json",
+        "sha256": "3218c7ed4e72051081e5d28e0fe98913823b5d8ea394c1abbdaac567d8a66d16"
+      },
+      "identity_sha256": "20e616b79a8a6347889caafdaba971933e556a0bf3e59c482f2b70f108b3cdd3",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/32",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.open_laptop.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.open_laptop.randomized.script.v1.json",
+        "sha256": "5d45f14c8573f71f82fa0db5b83f29e625238bbc00002dc451a00c0810a9d28e"
+      },
+      "identity_sha256": "8f3ba1884b156863e489f2cf2238afe2f8364a97751f9f8b23bd163ba4a34b16",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/33",
+      "next_goal": "G3.3"
+    },
+    {
+      "recipe_id": "robotwin.open_microwave.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.open_microwave.clean.script.v1.json",
+        "sha256": "0cd4aef43cad4dd0020eaaf2e5ef3960c5d73b4558409b6e7af3a6115f2c1f6b"
+      },
+      "identity_sha256": "e61ef9783e52da596940ca777a7005acb001710241b84e8b5de82a78fdcf17e0",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/34",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.open_microwave.randomized.script.v1",
+      "category": "partial_success",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.open_microwave.randomized.script.v1.json",
+        "sha256": "8a5a71fbd5e045dd467695e864448e83b40feddd232dfb73ec23a890ed3059dc"
+      },
+      "identity_sha256": "2ef0cf508e25f9160b67db9a191204a89aec241121a5982eec5aa3c1dd3e6056",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 1,
+      "original_target": 2,
+      "original_status": "failed",
+      "canonical_episode_count": 1,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/35",
+      "next_goal": "G3.12"
+    },
+    {
+      "recipe_id": "robotwin.pick_diverse_bottles.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.pick_diverse_bottles.clean.script.v1.json",
+        "sha256": "69d4a8ac0ed1f277a91a351b084372b399243e6bef73e7184c82712f432e124c"
+      },
+      "identity_sha256": "58d430a24385c81bf2cf76f52ba663eccf6616fe7dfc93e3764ed37ade78ec7c",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/36",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.pick_diverse_bottles.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.pick_diverse_bottles.randomized.script.v1.json",
+        "sha256": "4643659ab9a411d13da23c1deb15060202e372cdc58f1ab43af7b4915e894272"
+      },
+      "identity_sha256": "b38c2919c85e6a0391251b8bf5491f027d24f758e9e2238e820f823b54c2c1c8",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/37",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.pick_dual_bottles.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.pick_dual_bottles.clean.script.v1.json",
+        "sha256": "537755c6d3c438a5cf8c5c5750994527b751e7ca3678effa24b127753aa059f6"
+      },
+      "identity_sha256": "5bad2fc20abf255df9b1af01101a09c1d04f04963351bbea5ad73b27f8b14833",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/38",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.pick_dual_bottles.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.pick_dual_bottles.randomized.script.v1.json",
+        "sha256": "d4446053d2ff241508091fbd7eb933550183d05596e3fec40f184dd5a1d45ce6"
+      },
+      "identity_sha256": "0869ffc7a6a27c1e9979620e22fb824e3ecc2598d8f3fd3b391c941699c99426",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/39",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.place_a2b_left.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_a2b_left.clean.script.v1.json",
+        "sha256": "d02a8deb4eb6ad47cdae75e7e6e43bac812ae6da610abb866b707b87ad5120af"
+      },
+      "identity_sha256": "51800c619c2d329ae184ef307ec324cc77d4b5f20bd9d2404fd949549fec72f5",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/40",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.place_a2b_left.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_a2b_left.randomized.script.v1.json",
+        "sha256": "892112966dbae9955faa24882cce68cce943d98704a8d8fe6b9d85cc86ed3ddc"
+      },
+      "identity_sha256": "3e4dc9d19da9a005550130583b116a1c3ea0c283f28f6a602921c535548562b8",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/41",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.place_a2b_right.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_a2b_right.clean.script.v1.json",
+        "sha256": "8731b887ccd99a0774bda3b9a092358395efa021cd248958952554f43a950208"
+      },
+      "identity_sha256": "093e0622ac52048bf7324e385b6ab9af1b2eb0718a6e5e68a8940f53ee316242",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/42",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.place_a2b_right.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_a2b_right.randomized.script.v1.json",
+        "sha256": "456bcdb4413f4734eede15c1da98696b104d65c3120acbcaa8877c45179970c5"
+      },
+      "identity_sha256": "2a821a29e3f71bc10c2478756e2e9ac996a2f5aae8dc511ee2e63a91a7eb0d7e",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/43",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.place_bread_basket.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_bread_basket.clean.script.v1.json",
+        "sha256": "7f41b403abbea5111496e6a4ba7107c858a06639c7345d117cd7feeb534a7b4b"
+      },
+      "identity_sha256": "e98a38b7089375fd3150d75d034a1f0b3d81433bf6d6a8937b229255b45d4cc6",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/44",
+      "next_goal": "G3.4"
+    },
+    {
+      "recipe_id": "robotwin.place_bread_basket.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_bread_basket.randomized.script.v1.json",
+        "sha256": "6c8825d5bb81f3a1fa1486247fb97f2b149f792c838f90ebd8bef968c3160af5"
+      },
+      "identity_sha256": "89f5702e200d63fab375d7130fb95a94969f4f1a9215896e1ef4bca55eebf94e",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/45",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_bread_skillet.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_bread_skillet.clean.script.v1.json",
+        "sha256": "9a19aa83078481cd6066b37400022829d8aa9c603736eb3fe83cd16099e347fe"
+      },
+      "identity_sha256": "cc532ae7e1ee57d0aee7dff7ea6258655f8a59a0b2fd73a682a7b1af4c0fb0a5",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/46",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_bread_skillet.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_bread_skillet.randomized.script.v1.json",
+        "sha256": "5bd9553760830570e1d4af6cfca2b4d28c048d32c72ead556f80c9ba5c03448e"
+      },
+      "identity_sha256": "a2077a2950383a33f2b529428ee89b3cb2c5aea493a7f36438a6339ad624758f",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/47",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_burger_fries.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_burger_fries.clean.script.v1.json",
+        "sha256": "894e72ec20acf820c9d19210d4f52fc01d065d8f0e3a994ad54f8dfc1bbbabdc"
+      },
+      "identity_sha256": "727dd1177ad36b364fd62207ffaaec7c62b7f98aff27f3085020f6ec419d809f",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/48",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_burger_fries.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_burger_fries.randomized.script.v1.json",
+        "sha256": "bce84bd19bdff3d17f2b3d4f3ceb2fc56e233ef0249caaf325123b6e345772e2"
+      },
+      "identity_sha256": "b6bdcd547dde9582c14ee22d6a99819405727ba788ca607557552d7f7a047532",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/49",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_can_basket.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_can_basket.clean.script.v1.json",
+        "sha256": "776fca37441660b098205c1c8e2d64c7bf1e68c557277cd4ec047bdfd6839f8d"
+      },
+      "identity_sha256": "37dbbc3ae7572bb8063f0b8bb1d922d6db8218b0ea3244037ebe9441092f0f00",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/50",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_can_basket.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_can_basket.randomized.script.v1.json",
+        "sha256": "a8390eb047d54e0939830c3e3a8dddfb975a811e7eb768ee2bb9e851d3ca55ed"
+      },
+      "identity_sha256": "75f0a7f3049caef4ff27a8714353db8072a06aa1e1947ab2a2cac797459cf2d5",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/51",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_cans_plasticbox.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_cans_plasticbox.clean.script.v1.json",
+        "sha256": "bdf9b84f93779315e3c76ca53a7a1c83503981e6456e648c183c0837ecc62a45"
+      },
+      "identity_sha256": "e54cde8491904acc4fc5e55fae238dd1da7c7b9ad1b46c139da9de1a7163c03f",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/52",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_cans_plasticbox.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_cans_plasticbox.randomized.script.v1.json",
+        "sha256": "c9b2939bf44b27bd2fe50f7a73d06bfbdcbe7125823c813e9f4879a8d7d7e60a"
+      },
+      "identity_sha256": "89eea5cffb5a6d5e6940f249bfbc3d7f05745c81f35f1b0b8a28f1dda12655ce",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/53",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_container_plate.clean.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window3-20261026-v1/robotwin.place_container_plate.clean.script.v1/validation.json",
+        "sha256": "e3f0ce7a9ae8d1d640ad5ed0427c2c7a9157356b1bc30bb44cd58e80ba985481"
+      },
+      "identity_sha256": "18123ae1fdd052196315b2d6be9eb3e1881911732a89730eff72e27c5ed05da9",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/54",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-randomized-terminal-research-20261027-v1/native-preparation-v2/formal/robotwin.place_container_plate.randomized.script.v1/validation.json",
+        "sha256": "b3e2987523023998df224fb1ce536c581c06a7c17cdea2c0545e55d1530b457b"
+      },
+      "identity_sha256": "8411b83c79a35821cc1e28d99ef5b39794d6222bc35c6eee4c62160548c71f7b",
+      "original_worker_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0",
+      "provider": "robotwin_semantic_roles_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/55",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.place_dual_shoes.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_dual_shoes.clean.script.v1.json",
+        "sha256": "6a8d2687c40de5b70f347d863535b3094367b40569362da71b46f94c2bd7ff3e"
+      },
+      "identity_sha256": "db36593e85603a68f4f6d69a11ee73dc4e8496f635017723f58cdad0a8b3321c",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/56",
+      "next_goal": "G3.5"
+    },
+    {
+      "recipe_id": "robotwin.place_dual_shoes.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_dual_shoes.randomized.script.v1.json",
+        "sha256": "549b95fe2b56bb5b9ec1071a51edee77488de97b66fc58483d92e93d74699e1f"
+      },
+      "identity_sha256": "a3afa6b41fcaffd1bef9c8f5c72e55fc20295f23396bbd3a51ad43f0a41ad23b",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/57",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_empty_cup.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_empty_cup.clean.script.v1.json",
+        "sha256": "487732feb85150709087ed8d7d820959cfa5a73bb3834f6537f6a92349e366f9"
+      },
+      "identity_sha256": "23a4f03b53076501d73f38646904784a3b958b01c8c6b4fd486d42fdae7fcaf3",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/58",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_empty_cup.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_empty_cup.randomized.script.v1.json",
+        "sha256": "884e26deee97c9bd3a3b5b304fd6d145bbe2944e88e06be9658dfd09c25c8076"
+      },
+      "identity_sha256": "4dfea37db1e2c8eea3c1bc0600470e73ffce3c8fba473b7aaea4cd1f632ccb96",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/59",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_fan.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_fan.clean.script.v1.json",
+        "sha256": "d6d4137dc134676371b352c93491351c09f804709cfd735a21b7e548552df112"
+      },
+      "identity_sha256": "148d8f201322df2a0a32952f36c6a61367cb784f0cb00463aced980d8451286d",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/60",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_fan.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_fan.randomized.script.v1.json",
+        "sha256": "786bee4010e6ae7afabde061038257dc64023cbda68b4251773782561576002a"
+      },
+      "identity_sha256": "531e3a101fdbfc513a73eb9975d98a68bd1153dd26ae983a11756bcc2c86c2f1",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/61",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_mouse_pad.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_mouse_pad.clean.script.v1.json",
+        "sha256": "42693b690b675571d3c415bd023f960614b66d56cb4232dfe858233fae815716"
+      },
+      "identity_sha256": "fdb6ef65df81c6125741aa4a5d153a6e700b005e87be2efa45da0bed0a0fae69",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/62",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_mouse_pad.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_mouse_pad.randomized.script.v1.json",
+        "sha256": "8fdffc3de12f5ce9b17daf26bf6c8054017e935758efdf1a709a4cf6ecfc8b8c"
+      },
+      "identity_sha256": "4345d5bf9a30b62912ef759fe121b28e16192a15ca2450b7ba8ac5e12a1169e5",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/63",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_object_basket.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_object_basket.clean.script.v1.json",
+        "sha256": "9da779c68ffe2fd520b2c6ef8c1a26e6d72706e395bd71db3fc7e22183c4da2f"
+      },
+      "identity_sha256": "4fa07a39ebf99fa74a854d69ad723aad53bfddd8ed46a4e6d4a7123bb671c2a8",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/64",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_object_basket.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_object_basket.randomized.script.v1.json",
+        "sha256": "a00e080a1f86c582627ee934a906c2659f0c5872053f52ba90f68c786b50d5c2"
+      },
+      "identity_sha256": "9b96e67268ff560b411aecfee56534f3d45abac3c7e5fdf77a4aa702eafaaa26",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/65",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_object_scale.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_object_scale.clean.script.v1.json",
+        "sha256": "1b508510c43e805896fb9cb45d3b9d291933c17d137c23a1dcaf449fd8dd9821"
+      },
+      "identity_sha256": "3843dd779a392e96d5484ad493f5f307737e426bcc67113eeec490bed5dfa0be",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/66",
+      "next_goal": "G3.6"
+    },
+    {
+      "recipe_id": "robotwin.place_object_scale.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_object_scale.randomized.script.v1.json",
+        "sha256": "61e3ae6474edc841feb58cc418d1be58d5fcba6a801ca4e3641f1f39376e0637"
+      },
+      "identity_sha256": "68ae71ae3412e1113c6e7691fe3af0900f3c1e75dc44dcf04f023288f41b7ce3",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/67",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.place_object_stand.clean.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-phase6-research-20261027-v1/native-preparation-v1/formal/place_object_stand/validation.json",
+        "sha256": "79559e133eab8ae88d067c3956e1218da7fe79a559ffde2bb47f4e15bb4c6071"
+      },
+      "identity_sha256": "1848abe26cc70c8744804b752760b723d0c1ce933d17be0e37efb7ca4cd3b22d",
+      "original_worker_sha256": "b9eb156d633d45cec1218fe222aaa12188b8d84a9221267f173baead58c42ee0",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/68",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.place_object_stand.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_object_stand.randomized.script.v1.json",
+        "sha256": "b5f8d58149c02fa8b962e99959d9fbedfe5abafef51b2b9b5d57cd2c32a45847"
+      },
+      "identity_sha256": "5a7263f9c4a36ca013a49b307a030ea3a81a23e235dc8886c0c8866d72a54fe7",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/69",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.place_phone_stand.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_phone_stand.clean.script.v1.json",
+        "sha256": "dd10a33d3ec459446c23a04377fe235cecb6a0bff397d0eea82dcce69a0f05a9"
+      },
+      "identity_sha256": "1bbe1ade2814a8e3288cc7eb2f24c6fd79d19fbecc30dc3dd9f4bd4c63955461",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/70",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.place_phone_stand.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_phone_stand.randomized.script.v1.json",
+        "sha256": "80f0b11efd3104d92295958931fe9c1230449d707b4360ed02312598f0c9acbb"
+      },
+      "identity_sha256": "17e49cb2dd2a78f7f81d458387c2c44ef31ea56020e62563b0344349ef8fccdf",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/71",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.place_shoe.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_shoe.clean.script.v1.json",
+        "sha256": "21d5dc76f34241909d72505029441c31926d66e2c2982988b7e3295d4f9b7607"
+      },
+      "identity_sha256": "9b32a1576e51e4c64b5ab98af0d50d4da85169926395d36a25c91a761825b4fb",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/72",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.place_shoe.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.place_shoe.randomized.script.v1.json",
+        "sha256": "01b0f3b528a4774885544295b333a26047f7522d2e842ac06517194aefa0c171"
+      },
+      "identity_sha256": "0a23d63e318aa52b9846b6899e604da4ae845e3b1c0da2ad2706f08e4a423e0f",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/73",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.press_stapler.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.press_stapler.clean.script.v1.json",
+        "sha256": "49dce15831d1434782313557dcfe3c403da2679ae2d382ff8a2288c65d23a04f"
+      },
+      "identity_sha256": "83df325e001842b97f93f83824a20f0aa467e3c751f0d0cb3543cc0ae33bd5b6",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/74",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.press_stapler.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.press_stapler.randomized.script.v1.json",
+        "sha256": "d922888c08b78dc9bf22927e5a3b26980625c42d63f784d38b17cbfcb3ac9130"
+      },
+      "identity_sha256": "f43a924279a2cde215917f40a610a403f3b72aa4c07b6093750d61afdbf898f3",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/75",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.put_bottles_dustbin.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.put_bottles_dustbin.clean.script.v1.json",
+        "sha256": "bb0e0cef8dc22a44a593f4ed8280d7813e651e90ffeb84bbf10990c6cc3f2323"
+      },
+      "identity_sha256": "18664b3c7269c4cb93bd1d9e8f81679ae9a278bf6105391a01224dc906602bbc",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/76",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.put_bottles_dustbin.randomized.script.v1",
+      "category": "partial_success",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.put_bottles_dustbin.randomized.script.v1.json",
+        "sha256": "c9cc6f57332d1deaf123252a3551db3139cb9fbda7977251c16f16dcb1fe841e"
+      },
+      "identity_sha256": "24c2769279a523c0efe6440c2957c5b4c535420b7e0104d0d81c78556c1d6163",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 1,
+      "original_target": 2,
+      "original_status": "failed",
+      "canonical_episode_count": 1,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/77",
+      "next_goal": "G3.12"
+    },
+    {
+      "recipe_id": "robotwin.put_object_cabinet.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.put_object_cabinet.clean.script.v1.json",
+        "sha256": "da6cdc508e236a895432697104c16cb473494fb078d6c85d8f5eea8c7ecae181"
+      },
+      "identity_sha256": "22e88c8bd3546d0a7d55bb1e71812a1c30fa99f2dc0029e61a167cfa1058f641",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/78",
+      "next_goal": "G3.7"
+    },
+    {
+      "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+      "category": "zero_success",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.put_object_cabinet.randomized.script.v1.json",
+        "sha256": "b019cbba06b740b451f1e0026a76a9627cb2a972a2c4f1384355f09dc942b167"
+      },
+      "identity_sha256": "b7e21892c3cd6bd9319824144f3197ec131aafccb20d4d759399bc8b835aeeb9",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 0,
+      "original_target": 2,
+      "original_status": "failed",
+      "canonical_episode_count": 0,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/79",
+      "next_goal": "G3.13"
+    },
+    {
+      "recipe_id": "robotwin.rotate_qrcode.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.rotate_qrcode.clean.script.v1.json",
+        "sha256": "8a71d8e556bcf70367f37eec7542d7a5217151810afc81c18955bf3a0182a6c5"
+      },
+      "identity_sha256": "adae408888d57dddfdf9dcbb683ebfc62d09ca3032ae3e0e9a2731997bd031e5",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/80",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.rotate_qrcode.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.rotate_qrcode.randomized.script.v1.json",
+        "sha256": "4ea9e33f648d8612beb140b72b9e36b2c9df93dd563f2086d8fab32d7831d6ed"
+      },
+      "identity_sha256": "4b03af2cc1931aa428e369aa0bce601c4e874d58cf623b40c6224b4b83b3894f",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/81",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.scan_object.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.scan_object.clean.script.v1.json",
+        "sha256": "a7438de26f907ed38e25860633786d33a961945cb37e2d0981fe1b1a7b0afb94"
+      },
+      "identity_sha256": "7dd6a8c311a98e664476374cc9c5cb48277de0d1a8ebd7202caefe04693f7e23",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/82",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.scan_object.randomized.script.v1",
+      "category": "partial_success",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.scan_object.randomized.script.v1.json",
+        "sha256": "45a4a22f9f1f48fa32c7a3df09c8e89b7216eec2743b4dd0a11c2312a331e7c7"
+      },
+      "identity_sha256": "75ed4e4fd10640418683ba3225e937632f9db96c63c5af3b3ba81fd50a00fe9a",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 1,
+      "original_target": 2,
+      "original_status": "failed",
+      "canonical_episode_count": 1,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/83",
+      "next_goal": "G3.11"
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle.clean.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle.clean.script.v1/validation.json",
+        "sha256": "c8bb1d016ecad0d568d8986f57d76b199a3c8e5c6da4e4c1605834d10a05c824"
+      },
+      "identity_sha256": "fa33bbadf5a267f2a607c956e92b02f714f258c7845bb04bfdc7ebd19592e3ee",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/84",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle.randomized.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle.randomized.script.v1/validation.json",
+        "sha256": "586de70eabfb70de5c6d0b657cc95eed4e9653d8f43f0f3c6782d8116ebbb9b2"
+      },
+      "identity_sha256": "4f30378844592f08cb98846dea4a830ee49f931e2374044f0dabf7cda14b2173",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/85",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle_horizontally.clean.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window1-20261026-v1/robotwin.shake_bottle_horizontally.clean.script.v1/validation.json",
+        "sha256": "ad80517bd87f1ed8092f1f678b337026b7cec96d86fcbf0435d9cae3d780a6d9"
+      },
+      "identity_sha256": "84151a3bb85e59a927b2c120141933c5a18cf90557765b19be2f9ff9779844ab",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/86",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.shake_bottle_horizontally.randomized.script.v1",
+      "category": "historical_formal20",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-formal20-window2-20261026-v1/robotwin.shake_bottle_horizontally.randomized.script.v1/validation.json",
+        "sha256": "b286768b20050a8ae94405fb4d0f5612a0d99f3963dc02ffb81271e3fbe7af2a"
+      },
+      "identity_sha256": "ead449aa47679b1b219a151acf12a7d75924ba03a47a6938664a2f8450f3977c",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 20,
+      "original_target": 20,
+      "original_status": "passed",
+      "canonical_episode_count": 20,
+      "gate_present": true,
+      "deployed_available": true,
+      "metadata_pointer": "/recipes/87",
+      "next_goal": "G3.10"
+    },
+    {
+      "recipe_id": "robotwin.stack_blocks_three.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stack_blocks_three.clean.script.v1.json",
+        "sha256": "36a8df64771eea75807d4cac698b6812cb7e7d21965ee014986d295891134d34"
+      },
+      "identity_sha256": "7abf616926eabf71441ff40846eb628830bf435310950f704749391609afed53",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/88",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.stack_blocks_three.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stack_blocks_three.randomized.script.v1.json",
+        "sha256": "e4527c2a62b7a1cb7747d35b90a4eafb9d57ad75f9fe7dd88346f6d4769fd836"
+      },
+      "identity_sha256": "ab4d7c63108d235a40b6aa5af4fbd53ca979c311f1163844706631a90fac5156",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/89",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.stack_blocks_two.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stack_blocks_two.clean.script.v1.json",
+        "sha256": "c084095ae2c047ffcb507d4e68af488cf08566be655a9b111a89d0a4d7fc1824"
+      },
+      "identity_sha256": "04b1beaa1eebfc2603dfda54da9ee9b2f68ca75ae1ac5051220cc7f3b9614c32",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": true,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/90",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.stack_blocks_two.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stack_blocks_two.randomized.script.v1.json",
+        "sha256": "265eb5a63d8a5708eec88943b2bfe10aedc29375dfe421c261f78a78cd9c8d6d"
+      },
+      "identity_sha256": "ab36481dc519c8f4ffb94cb30c5ce0f5d9ddcb901c53792cc5733b6b04f3e700",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/91",
+      "next_goal": "G3.1"
+    },
+    {
+      "recipe_id": "robotwin.stack_bowls_three.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stack_bowls_three.clean.script.v1.json",
+        "sha256": "f6a5cbc67f07619fd1824942bd37599ac951a871b45df3e93309702fd2730c6f"
+      },
+      "identity_sha256": "965bcf707382b855f92b16d71e9d258b60e003be23c8d8ebfc0da28f0b836fbd",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/92",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.stack_bowls_three.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stack_bowls_three.randomized.script.v1.json",
+        "sha256": "55e972e5bb7b4f3266329fa88d3aaeb78e0b02abe072743a24a7877165970f89"
+      },
+      "identity_sha256": "548ce554f2f2ad0b4fd1ff70c1ad8dbe396e3265d0cf010e421b27431152b16a",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/93",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.stack_bowls_two.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stack_bowls_two.clean.script.v1.json",
+        "sha256": "03b6c1b92e5c1b4ae44ca1f2bea8d783869d2737101dcfbb86d0ecfd1320ead8"
+      },
+      "identity_sha256": "36eafa5ebc6084c1648d54faf9b9cb2c609be4cff95aaec7f81541acb9ba73ac",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/94",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.stack_bowls_two.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stack_bowls_two.randomized.script.v1.json",
+        "sha256": "69cb4b92070ee6c720ea3dd78c546c08aa66305b86892e3589dba10cb6a5e3cf"
+      },
+      "identity_sha256": "6cad8526b91cb5f484d696807adbb42b6d3c728c06f530b2be07e99d9ee0fef4",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/95",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.stamp_seal.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stamp_seal.clean.script.v1.json",
+        "sha256": "88a4380184d0b5878174cc1c9f4ea65e892e09d11c52e601f11fa9c37bec941e"
+      },
+      "identity_sha256": "0b6db354df354eac05e5dc8a905e5db967486dfe3d3439c07a902c9834ea6905",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/96",
+      "next_goal": "G3.8"
+    },
+    {
+      "recipe_id": "robotwin.stamp_seal.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.stamp_seal.randomized.script.v1.json",
+        "sha256": "93907ec53a2c3f8c0c118338bca75a68331353a017e46fcdc212febdfd18f40c"
+      },
+      "identity_sha256": "85e6754ac97cf1581983cc9a9c2ac6e06ef8af7013986a659efcf76997bbb02c",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/97",
+      "next_goal": "G3.9"
+    },
+    {
+      "recipe_id": "robotwin.turn_switch.clean.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.turn_switch.clean.script.v1.json",
+        "sha256": "280914bb10f06cf24cd6fd6cb18f3e7e0e44e8ebc9a28155b54850ecfb1f7ab5"
+      },
+      "identity_sha256": "0536b207cee3a63f9ed0a2b9ae5271bf87c5601c873651c56f756aac16c9e43d",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/98",
+      "next_goal": "G3.9"
+    },
+    {
+      "recipe_id": "robotwin.turn_switch.randomized.script.v1",
+      "category": "historical_small2_only",
+      "report": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.turn_switch.randomized.script.v1.json",
+        "sha256": "53e8e02b9d73600ef21a081dfb3cda4f9837164862aa2188ce4671af1aedb309"
+      },
+      "identity_sha256": "806bd7af94f8a5c05f43cf9d656c5de707530549a15058ba1c8046fae6fa4ef0",
+      "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "provider": "robotwin_expert",
+      "accepted_episodes": 2,
+      "original_target": 2,
+      "original_status": "passed",
+      "canonical_episode_count": 2,
+      "gate_present": false,
+      "deployed_available": false,
+      "metadata_pointer": "/recipes/99",
+      "next_goal": "G3.9"
+    }
+  ],
+  "next_plan": "docs/validation/robotwin-g3-followup-plan.json",
+  "next_goal": "G3.1",
+  "operations": {
+    "native_candidates": 0,
+    "prepare_reset_calls": 0,
+    "downloads": 0,
+    "full_regression_runs": 0,
+    "large_array_reads": 0,
+    "payload_hashes": 0,
+    "gate_changes": 0,
+    "product_changes": 0
+  },
+  "cleanup": {
+    "deleted_files": 1,
+    "bytes_reclaimed": 13111,
+    "reason": "Only small metadata/review/helper records created; all410 canonical arrays and retained raw failure inputs are next-goal dependencies. Preserve runtime/assets/official data/download and installation caches.",
+    "retained_canonical_bytes_stat_only": 5305391567,
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/cleanup.json",
+      "sha256": "a47eadbefac657fdae29f6e7e42249afb4e47fa7e070c76af6e38bae9f5f18e2"
+    }
+  },
+  "previous_goal_correction": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-scope-closeout-20261030/reference-correction-integration.json",
+    "sha256": "ff63dc672b36a41bd5dcdf693ab4deb33d1ced05c93a625f5d1b5e359433d4b6"
+  },
+  "independent_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/independent-review.json",
+    "sha256": "4eea6a72e7d132a4e37c7f116b2b6a4f19474ae110d46b4f742b87db88566019"
+  },
+  "reviewed_next_plan": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/reviewed-followup-plan.json",
+    "sha256": "88e046dfb67dd0a13c3272f999ae09700a83269b4d86bcc9d691e2ed178256c6"
+  },
+  "validation": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/static-validation-v2.json",
+    "sha256": "a103b2a550163de8d48ad6dad47be02d89be7dc9da9ebda847134a963ebdc4db"
+  }
+}
