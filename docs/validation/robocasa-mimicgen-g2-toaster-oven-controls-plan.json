@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.22",
   "created_at": "2026-10-30T02:19:45.411588+00:00",
-  "status": "INPUTS_PREPARED_IMPLEMENTATION_VALIDATION_PENDING",
+  "status": "ADMISSION_AUDITED_MAIN_DEPLOY_PENDING",
   "activated": true,
   "goal_tool_created": true,
   "scope": [
@@ -158,10 +158,274 @@
         "task_metadata_semantics": "Preserve original top-level initial_temp. _setup_kitchen_references uses metadata value when key exists, otherwise float(rng.random()); get_ep_meta emits original initial_temp and direction-dependent lang. should_increase is derived by original scene setup, not injected into metadata.",
         "scene_setup": "Original set_temperature(initial_temp), then should_increase=(initial_temp<0.5); exactly0.5 takes decrease branch. No clamping, direction rebalance, source regrouping, or extra setter by platform.",
         "success": "cached temperature-initial_temp >=0.15 when should_increase, else <=-0.15. Preserve official normalized coordinate and inclusive thresholds; do not substitute absolute temperature or direct live qpos.",
-        "actual_fixture_refs": null,
+        "actual_fixture_refs": {
+          "toaster_oven": "toaster_oven_front_group_1"
+        },
         "actual_object_cfgs": null,
         "actual_task_refs": null,
-        "actual_refs": null
+        "actual_refs": null,
+        "observation_scope": "One original fresh reset; not a distribution of the full source pool.",
+        "actual_objects": [],
+        "actual_initial_target_state": {
+          "initial_temp": {
+            "present": true,
+            "value": 0.087649919316101
+          },
+          "should_increase": {
+            "present": true,
+            "value": true
+          },
+          "cached_temperature": 0.08764992296408909,
+          "cached_time": -1.7244273330039022e-10,
+          "last_time_update": null,
+          "get_state_call": "Original get_state(environment) positional call; no rack argument repair",
+          "requested_rack_tray_keys": [
+            "rack<robocasa.environments.kitchen.atomic.kitchen_toaster_oven.AdjustToasterOvenTemperature object at 0x7491f55d2250>",
+            "tray<robocasa.environments.kitchen.atomic.kitchen_toaster_oven.AdjustToasterOvenTemperature object at 0x7491f55d2250>"
+          ],
+          "selected_rack_tray_key": "rack0",
+          "selected_rack_tray_collection": "rack",
+          "selection_used_fallback": true,
+          "temperature_delta": 3.64798809215916e-09,
+          "direction": "increase",
+          "metadata_initial_temp": {
+            "present": true,
+            "value": 0.087649919316101
+          }
+        },
+        "actual_cached_toaster_oven_state": {
+          "door": 0.0,
+          "doneness": 3.031848865757712e-09,
+          "function": -4.040595191691524e-10,
+          "temperature": 0.08764992296408909,
+          "time": -1.7244273330039022e-10,
+          "rack": {
+            "toaster_oven_front_group_1_rack0": 0.0,
+            "rack0": 0.0
+          },
+          "tray": {},
+          "door_target": null,
+          "last_time_update": null,
+          "official_get_state": {
+            "rack0": 0.0,
+            "door": 0.0,
+            "doneness": 3.031848865757712e-09,
+            "function": -4.040595191691524e-10,
+            "temperature": 0.08764992296408909,
+            "time": -1.7244273330039022e-10
+          }
+        },
+        "actual_observer_state_audit": {
+          "status": "passed",
+          "before_sha256": "0ba7b3503d3117fce7fada85adba6be271ee7a78eaaa1cea2984ee457c45c080",
+          "after_sha256": "0ba7b3503d3117fce7fada85adba6be271ee7a78eaaa1cea2984ee457c45c080",
+          "fields_checked": [
+            "cached_toaster_oven_state",
+            "ctrl",
+            "environment_rng",
+            "episode_metadata",
+            "fixture_rng",
+            "numpy_global_rng",
+            "python_global_rng",
+            "qpos",
+            "qvel",
+            "sim_state",
+            "site_rgba",
+            "site_size",
+            "site_xmat",
+            "site_xpos",
+            "task_attributes",
+            "time"
+          ],
+          "scope": "Exact canonical JSON equality of sim state/qpos/qvel/time/ctrl/sites, all RNG snapshots, nine toaster-oven caches including last_time_update, task attributes and original episode metadata; no setter or state refresh"
+        },
+        "actual_fresh_reset": {
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/resolved-gripper.json",
+            "sha256": "cd532ae594aa3324dd97a84ff6dc5a892e286ca02ad57c195ce2338214c53b1f"
+          },
+          "fixture_name": "toaster_oven_front_group_1",
+          "joints": {
+            "door": {
+              "name": "toaster_oven_front_group_1_door_joint",
+              "present_in_model": true,
+              "id": 83,
+              "raw_qpos": 0.0,
+              "model_range": [
+                0.0,
+                1.3707963267948966
+              ],
+              "fixture_range": [
+                0.0,
+                1.3707963267948966
+              ],
+              "official_normalized_joint_value": 0.0
+            },
+            "doneness": {
+              "name": "toaster_oven_front_group_1_knob_doneness_joint",
+              "present_in_model": true,
+              "id": 84,
+              "raw_qpos": 1.4287251185188462e-08,
+              "model_range": [
+                0.0,
+                4.71238898038469
+              ],
+              "fixture_range": [
+                0.0,
+                4.71238898038469
+              ],
+              "official_normalized_joint_value": 3.031848865757712e-09
+            },
+            "function": {
+              "name": "toaster_oven_front_group_1_knob_function_joint",
+              "present_in_model": true,
+              "id": 85,
+              "raw_qpos": -1.4104337967053705e-09,
+              "model_range": [
+                0.0,
+                3.490658503988659
+              ],
+              "fixture_range": [
+                0.0,
+                3.490658503988659
+              ],
+              "official_normalized_joint_value": -4.040595191691524e-10
+            },
+            "temperature": {
+              "name": "toaster_oven_front_group_1_knob_temp_joint",
+              "present_in_model": true,
+              "id": 86,
+              "raw_qpos": 0.42833832855596776,
+              "model_range": [
+                0.0,
+                4.886921905584122
+              ],
+              "fixture_range": [
+                0.0,
+                4.886921905584122
+              ],
+              "official_normalized_joint_value": 0.08764992296408909
+            },
+            "time": {
+              "name": "toaster_oven_front_group_1_knob_time_joint",
+              "present_in_model": true,
+              "id": 87,
+              "raw_qpos": -8.78830492431241e-10,
+              "model_range": [
+                0.0,
+                5.096361415823442
+              ],
+              "fixture_range": [
+                0.0,
+                5.096361415823442
+              ],
+              "official_normalized_joint_value": -1.7244273330039022e-10
+            },
+            "rack": {
+              "name": "toaster_oven_front_group_1_rack0_joint",
+              "present_in_model": true,
+              "id": 88,
+              "raw_qpos": 0.0,
+              "model_range": [
+                0.0,
+                0.24014319198503142
+              ],
+              "fixture_range": [
+                0.0,
+                0.24014319198503142
+              ],
+              "official_normalized_joint_value": 0.0
+            },
+            "tray": {
+              "name": "toaster_oven_front_group_1_tray0_joint",
+              "present_in_model": false
+            }
+          },
+          "contact_scope": "all_descendant_geoms_of_original_selected_knob_body",
+          "contact_geoms": [
+            "toaster_oven_front_group_1_g33",
+            "toaster_oven_front_group_1_g34",
+            "toaster_oven_front_group_1_knob_temp_main"
+          ],
+          "official_success_after_reset": false,
+          "fixture_model": {
+            "path": "/home/byd/Projects/robocasa/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven055/model.xml",
+            "sha256": "674e690f78ade7788a2b89bca516fdcaf7c8c99b08d5c00330ca75cf29044464",
+            "model_name": "model"
+          },
+          "contact_body": "toaster_oven_front_group_1_knob_temp",
+          "model_rack_tray_joints": [
+            {
+              "name": "toaster_oven_front_group_1_rack0_joint",
+              "id": 88,
+              "raw_qpos": 0.0,
+              "model_range": [
+                0.0,
+                0.24014319198503142
+              ],
+              "official_normalized_joint_value": 0.0
+            }
+          ],
+          "task_state": {
+            "initial_temp": {
+              "present": true,
+              "value": 0.087649919316101
+            },
+            "should_increase": {
+              "present": true,
+              "value": true
+            },
+            "cached_temperature": 0.08764992296408909,
+            "cached_time": -1.7244273330039022e-10,
+            "last_time_update": null,
+            "get_state_call": "Original get_state(environment) positional call; no rack argument repair",
+            "requested_rack_tray_keys": [
+              "rack<robocasa.environments.kitchen.atomic.kitchen_toaster_oven.AdjustToasterOvenTemperature object at 0x7491f55d2250>",
+              "tray<robocasa.environments.kitchen.atomic.kitchen_toaster_oven.AdjustToasterOvenTemperature object at 0x7491f55d2250>"
+            ],
+            "selected_rack_tray_key": "rack0",
+            "selected_rack_tray_collection": "rack",
+            "selection_used_fallback": true,
+            "temperature_delta": 3.64798809215916e-09,
+            "direction": "increase",
+            "metadata_initial_temp": {
+              "present": true,
+              "value": 0.087649919316101
+            }
+          },
+          "observer_state_audit": {
+            "status": "passed",
+            "before_sha256": "0ba7b3503d3117fce7fada85adba6be271ee7a78eaaa1cea2984ee457c45c080",
+            "after_sha256": "0ba7b3503d3117fce7fada85adba6be271ee7a78eaaa1cea2984ee457c45c080",
+            "fields_checked": [
+              "cached_toaster_oven_state",
+              "ctrl",
+              "environment_rng",
+              "episode_metadata",
+              "fixture_rng",
+              "numpy_global_rng",
+              "python_global_rng",
+              "qpos",
+              "qvel",
+              "sim_state",
+              "site_rgba",
+              "site_size",
+              "site_xmat",
+              "site_xpos",
+              "task_attributes",
+              "time"
+            ],
+            "scope": "Exact canonical JSON equality of sim state/qpos/qvel/time/ctrl/sites, all RNG snapshots, nine toaster-oven caches including last_time_update, task attributes and original episode metadata; no setter or state refresh"
+          }
+        },
+        "actual_optional_field_presence": {
+          "fixture_refs": true,
+          "task_refs": false,
+          "refs": false,
+          "object_cfgs": true,
+          "initial_temp": true,
+          "should_increase": false
+        }
       },
       "fixture_lifecycle": {
         "construction": "Cached door/doneness/function/temperature/time all start at0; rack/tray dictionaries empty; _door_target and _last_time_update start None. Actual scene/model state must be observed, not inferred from constructor defaults.",
@@ -179,7 +443,7 @@
         "fresh_reset_required": "Once per actual task, observe native toaster oven model/joint ranges, rack/tray fallback, exact knob pose/contact geoms, cached temperature/time, initial_temp/should_increase where applicable, _last_time_update and original success; observational before/after state and RNG must match."
       },
       "source_metadata": {
-        "status": "actual_source_and_official_prepare_verified",
+        "status": "actual_input_preparation_and_native_lineage_audit_completed",
         "unknown_fields_not_inferred_from_code": true,
         "source_episode_count": 107,
         "source_samples": 21328,
@@ -439,11 +703,19 @@
         "prepared_sha256": "703b89165552912d24be1ef4578a891a9650a8b798622025d90ae4dcc0c6e2d6",
         "assets_manifest_sha256": null,
         "detailed_source_metadata": {
-          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/source-metadata-contract-observation.json",
-          "sha256": "d3dfd7e684fdd6aad02b296d2e7ba8521653d11e20faedf3b3973b0c6bb7a14a"
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/input-readiness-summary.json",
+          "sha256": "a378041400e7415e4c14d65de86c598050a1be706fade92641e488552f30ed51"
         },
         "initial_temp_present_episodes": 107,
-        "original_should_increase_present_episodes": 0
+        "original_should_increase_present_episodes": 0,
+        "native_stage_audit": {
+          "status": "audited",
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/admission-report-v2.json",
+            "sha256": "ed64a5743315f837eb7912231bc4f1db214290f7cf0df55e8e5d8b82966b47c3"
+          },
+          "scope": "Both original toaster-oven knob stages, their same selected source index/key, and per-action stage labels checked for every retained accepted episode; original offsets [10,20]/[0,0], no source regrouping or extra native sampling."
+        }
       },
       "source_prepare": {
         "status": "passed",
@@ -485,8 +757,8 @@
         "diagnostic_resets": 1,
         "cumulative_seconds": 81.11460415483452
       },
-      "native_status": "not_started",
-      "admission_status": "not_evaluated",
+      "native_status": "terminal",
+      "admission_status": "passed",
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/AdjustToasterOvenTemperature/20250820",
         "published_mg_path": "v1.0/pretrain/atomic/AdjustToasterOvenTemperature/20250820/mg/demo/2025-08-20-21-21-37",
@@ -501,7 +773,26 @@
         "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-toaster-oven-controls-20261030/AdjustToasterOvenTemperature-20250820-lerobot.tar"
       },
       "input_ready": true,
-      "currently_registered": false
+      "currently_registered": false,
+      "input_gaps": [],
+      "native_outcome": {
+        "formal_status": "passed",
+        "job_status": "succeeded",
+        "manifest_status": "READY",
+        "attempted_candidates": 40,
+        "accepted_episodes": 10,
+        "target_episodes": 10,
+        "target_reached": true,
+        "stop_reason": "target_reached",
+        "formal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/formal-report.json",
+          "sha256": "a5039dc495b7555d20191f43b53c2c91dac119e1837701b8cf97de6915a77ded"
+        },
+        "admission": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/admission-report-v2.json",
+          "sha256": "ed64a5743315f837eb7912231bc4f1db214290f7cf0df55e8e5d8b82966b47c3"
+        }
+      }
     },
     {
       "task_id": "TurnOnToasterOven",
@@ -645,10 +936,270 @@
         "task_metadata_semantics": "Task get_ep_meta adds only task language after super. Actual refs/object configs/task refs/extra fields must be observed and preserved.",
         "scene_setup": "Task _setup_scene only calls super (Kitchen pass); no platform timer preactivation or initial-time setter.",
         "success": "cached get_state(self)[\"time\"]>=0.1, inclusive; no extra temperature/function/doneness/door condition or inferred boolean turned_on.",
-        "actual_fixture_refs": null,
+        "actual_fixture_refs": {
+          "toaster_oven": "toaster_oven_front_group_1"
+        },
         "actual_object_cfgs": null,
         "actual_task_refs": null,
-        "actual_refs": null
+        "actual_refs": null,
+        "observation_scope": "One original fresh reset; not a distribution of the full source pool.",
+        "actual_objects": [],
+        "actual_initial_target_state": {
+          "initial_temp": {
+            "present": false,
+            "value": null
+          },
+          "should_increase": {
+            "present": false,
+            "value": null
+          },
+          "cached_temperature": 3.929498105827072e-09,
+          "cached_time": -1.7244390126439052e-10,
+          "last_time_update": null,
+          "get_state_call": "Original get_state(environment) positional call; no rack argument repair",
+          "requested_rack_tray_keys": [
+            "rack<robocasa.environments.kitchen.atomic.kitchen_toaster_oven.TurnOnToasterOven object at 0x76fddc094050>",
+            "tray<robocasa.environments.kitchen.atomic.kitchen_toaster_oven.TurnOnToasterOven object at 0x76fddc094050>"
+          ],
+          "selected_rack_tray_key": "rack0",
+          "selected_rack_tray_collection": "rack",
+          "selection_used_fallback": true,
+          "metadata_initial_temp": {
+            "present": false,
+            "value": null
+          }
+        },
+        "actual_cached_toaster_oven_state": {
+          "door": 0.0,
+          "doneness": 3.031848865757659e-09,
+          "function": -4.040622558860249e-10,
+          "temperature": 3.929498105827072e-09,
+          "time": -1.7244390126439052e-10,
+          "rack": {
+            "toaster_oven_front_group_1_rack0": 0.0,
+            "rack0": 0.0
+          },
+          "tray": {},
+          "door_target": null,
+          "last_time_update": null,
+          "official_get_state": {
+            "rack0": 0.0,
+            "door": 0.0,
+            "doneness": 3.031848865757659e-09,
+            "function": -4.040622558860249e-10,
+            "temperature": 3.929498105827072e-09,
+            "time": -1.7244390126439052e-10
+          }
+        },
+        "actual_observer_state_audit": {
+          "status": "passed",
+          "before_sha256": "de62037faa8919f6b78281687e4a57b13151dc116a6c7fe219fe78bc846c1e17",
+          "after_sha256": "de62037faa8919f6b78281687e4a57b13151dc116a6c7fe219fe78bc846c1e17",
+          "fields_checked": [
+            "cached_toaster_oven_state",
+            "ctrl",
+            "environment_rng",
+            "episode_metadata",
+            "fixture_rng",
+            "numpy_global_rng",
+            "python_global_rng",
+            "qpos",
+            "qvel",
+            "sim_state",
+            "site_rgba",
+            "site_size",
+            "site_xmat",
+            "site_xpos",
+            "task_attributes",
+            "time"
+          ],
+          "scope": "Exact canonical JSON equality of sim state/qpos/qvel/time/ctrl/sites, all RNG snapshots, nine toaster-oven caches including last_time_update, task attributes and original episode metadata; no setter or state refresh"
+        },
+        "actual_fresh_reset": {
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/resolved-gripper.json",
+            "sha256": "a1fffddd4d9b42ec4d0f5427c35523d613d4b78ada45ed6bde02c3bac46a1960"
+          },
+          "fixture_name": "toaster_oven_front_group_1",
+          "joints": {
+            "door": {
+              "name": "toaster_oven_front_group_1_door_joint",
+              "present_in_model": true,
+              "id": 83,
+              "raw_qpos": 0.0,
+              "model_range": [
+                0.0,
+                1.3707963267948966
+              ],
+              "fixture_range": [
+                0.0,
+                1.3707963267948966
+              ],
+              "official_normalized_joint_value": 0.0
+            },
+            "doneness": {
+              "name": "toaster_oven_front_group_1_knob_doneness_joint",
+              "present_in_model": true,
+              "id": 84,
+              "raw_qpos": 1.4287251185188213e-08,
+              "model_range": [
+                0.0,
+                4.71238898038469
+              ],
+              "fixture_range": [
+                0.0,
+                4.71238898038469
+              ],
+              "official_normalized_joint_value": 3.031848865757659e-09
+            },
+            "function": {
+              "name": "toaster_oven_front_group_1_knob_function_joint",
+              "present_in_model": true,
+              "id": 85,
+              "raw_qpos": -1.4104433496493945e-09,
+              "model_range": [
+                0.0,
+                3.490658503988659
+              ],
+              "fixture_range": [
+                0.0,
+                3.490658503988659
+              ],
+              "official_normalized_joint_value": -4.040622558860249e-10
+            },
+            "temperature": {
+              "name": "toaster_oven_front_group_1_knob_temp_joint",
+              "present_in_model": true,
+              "id": 86,
+              "raw_qpos": 1.9203150371317636e-08,
+              "model_range": [
+                0.0,
+                4.886921905584122
+              ],
+              "fixture_range": [
+                0.0,
+                4.886921905584122
+              ],
+              "official_normalized_joint_value": 3.929498105827072e-09
+            },
+            "time": {
+              "name": "toaster_oven_front_group_1_knob_time_joint",
+              "present_in_model": true,
+              "id": 87,
+              "raw_qpos": -8.788364447979072e-10,
+              "model_range": [
+                0.0,
+                5.096361415823442
+              ],
+              "fixture_range": [
+                0.0,
+                5.096361415823442
+              ],
+              "official_normalized_joint_value": -1.7244390126439052e-10
+            },
+            "rack": {
+              "name": "toaster_oven_front_group_1_rack0_joint",
+              "present_in_model": true,
+              "id": 88,
+              "raw_qpos": 0.0,
+              "model_range": [
+                0.0,
+                0.24014319198503142
+              ],
+              "fixture_range": [
+                0.0,
+                0.24014319198503142
+              ],
+              "official_normalized_joint_value": 0.0
+            },
+            "tray": {
+              "name": "toaster_oven_front_group_1_tray0_joint",
+              "present_in_model": false
+            }
+          },
+          "contact_scope": "all_descendant_geoms_of_original_selected_knob_body",
+          "contact_geoms": [
+            "toaster_oven_front_group_1_g36",
+            "toaster_oven_front_group_1_g37",
+            "toaster_oven_front_group_1_knob_time_main"
+          ],
+          "official_success_after_reset": false,
+          "fixture_model": {
+            "path": "/home/byd/Projects/robocasa/robocasa/models/assets/fixtures/toaster_ovens/ToasterOven055/model.xml",
+            "sha256": "674e690f78ade7788a2b89bca516fdcaf7c8c99b08d5c00330ca75cf29044464",
+            "model_name": "model"
+          },
+          "contact_body": "toaster_oven_front_group_1_knob_time",
+          "model_rack_tray_joints": [
+            {
+              "name": "toaster_oven_front_group_1_rack0_joint",
+              "id": 88,
+              "raw_qpos": 0.0,
+              "model_range": [
+                0.0,
+                0.24014319198503142
+              ],
+              "official_normalized_joint_value": 0.0
+            }
+          ],
+          "task_state": {
+            "initial_temp": {
+              "present": false,
+              "value": null
+            },
+            "should_increase": {
+              "present": false,
+              "value": null
+            },
+            "cached_temperature": 3.929498105827072e-09,
+            "cached_time": -1.7244390126439052e-10,
+            "last_time_update": null,
+            "get_state_call": "Original get_state(environment) positional call; no rack argument repair",
+            "requested_rack_tray_keys": [
+              "rack<robocasa.environments.kitchen.atomic.kitchen_toaster_oven.TurnOnToasterOven object at 0x76fddc094050>",
+              "tray<robocasa.environments.kitchen.atomic.kitchen_toaster_oven.TurnOnToasterOven object at 0x76fddc094050>"
+            ],
+            "selected_rack_tray_key": "rack0",
+            "selected_rack_tray_collection": "rack",
+            "selection_used_fallback": true,
+            "metadata_initial_temp": {
+              "present": false,
+              "value": null
+            }
+          },
+          "observer_state_audit": {
+            "status": "passed",
+            "before_sha256": "de62037faa8919f6b78281687e4a57b13151dc116a6c7fe219fe78bc846c1e17",
+            "after_sha256": "de62037faa8919f6b78281687e4a57b13151dc116a6c7fe219fe78bc846c1e17",
+            "fields_checked": [
+              "cached_toaster_oven_state",
+              "ctrl",
+              "environment_rng",
+              "episode_metadata",
+              "fixture_rng",
+              "numpy_global_rng",
+              "python_global_rng",
+              "qpos",
+              "qvel",
+              "sim_state",
+              "site_rgba",
+              "site_size",
+              "site_xmat",
+              "site_xpos",
+              "task_attributes",
+              "time"
+            ],
+            "scope": "Exact canonical JSON equality of sim state/qpos/qvel/time/ctrl/sites, all RNG snapshots, nine toaster-oven caches including last_time_update, task attributes and original episode metadata; no setter or state refresh"
+          }
+        },
+        "actual_optional_field_presence": {
+          "fixture_refs": true,
+          "task_refs": false,
+          "refs": false,
+          "object_cfgs": true,
+          "initial_temp": false,
+          "should_increase": false
+        }
       },
       "fixture_lifecycle": {
         "construction": "Cached door/doneness/function/temperature/time all start at0; rack/tray dictionaries empty; _door_target and _last_time_update start None. Actual scene/model state must be observed, not inferred from constructor defaults.",
@@ -666,7 +1217,7 @@
         "fresh_reset_required": "Once per actual task, observe native toaster oven model/joint ranges, rack/tray fallback, exact knob pose/contact geoms, cached temperature/time, initial_temp/should_increase where applicable, _last_time_update and original success; observational before/after state and RNG must match."
       },
       "source_metadata": {
-        "status": "actual_source_and_official_prepare_verified",
+        "status": "actual_input_preparation_and_native_lineage_audit_completed",
         "unknown_fields_not_inferred_from_code": true,
         "source_episode_count": 103,
         "source_samples": 17051,
@@ -926,11 +1477,19 @@
         "prepared_sha256": "8adbf94530d948a96a03e2f7b4fcb713210a46c488f6b586250eb0f40880fed4",
         "assets_manifest_sha256": null,
         "detailed_source_metadata": {
-          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/source-metadata-contract-observation.json",
-          "sha256": "f2b620c9a47f673fd2f285df929dd367d46f4b212056b9173642d939aa07520a"
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/input-readiness-summary.json",
+          "sha256": "a378041400e7415e4c14d65de86c598050a1be706fade92641e488552f30ed51"
         },
         "initial_temp_present_episodes": 0,
-        "original_should_increase_present_episodes": 0
+        "original_should_increase_present_episodes": 0,
+        "native_stage_audit": {
+          "status": "audited",
+          "report": {
+            "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/admission-report-v2.json",
+            "sha256": "9eee7c214627523f856b2ca9df6b0d5c1f3ef28ca0bb6f495d32b8428130c23d"
+          },
+          "scope": "Both original toaster-oven knob stages, their same selected source index/key, and per-action stage labels checked for every retained accepted episode; original offsets [10,20]/[0,0], no source regrouping or extra native sampling."
+        }
       },
       "source_prepare": {
         "status": "passed",
@@ -972,8 +1531,8 @@
         "diagnostic_resets": 1,
         "cumulative_seconds": 82.11589232296683
       },
-      "native_status": "not_started",
-      "admission_status": "not_evaluated",
+      "native_status": "terminal",
+      "admission_status": "passed",
       "official_source": {
         "human_source_path": "v1.0/pretrain/atomic/TurnOnToasterOven/20250820",
         "published_mg_path": "v1.0/pretrain/atomic/TurnOnToasterOven/20250820/mg/demo/2025-08-21-12-35-58",
@@ -988,7 +1547,26 @@
         "archive_path": "/home/byd/Projects/sim-platform/.cache/downloads/robocasa/mimicgen-toaster-oven-controls-20261030/TurnOnToasterOven-20250820-lerobot.tar"
       },
       "input_ready": true,
-      "currently_registered": false
+      "currently_registered": false,
+      "input_gaps": [],
+      "native_outcome": {
+        "formal_status": "passed",
+        "job_status": "succeeded",
+        "manifest_status": "READY",
+        "attempted_candidates": 25,
+        "accepted_episodes": 10,
+        "target_episodes": 10,
+        "target_reached": true,
+        "stop_reason": "target_reached",
+        "formal": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/formal-report.json",
+          "sha256": "b2f46d3a6401b774083ccf055cc568274627929179dd17a73d51042fa278bdc6"
+        },
+        "admission": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/admission-report-v2.json",
+          "sha256": "9eee7c214627523f856b2ca9df6b0d5c1f3ef28ca0bb6f495d32b8428130c23d"
+        }
+      }
     }
   ],
   "shared_binding": {
@@ -1069,7 +1647,24 @@
     "source_converter": "Select after all-episode actual metadata and resource audit. Official code registers toaster_oven but does not prove archive refs. Existing generic nonempty fixture_refs contract may be sufficient; do not select it blindly or widen any prior generic/sink/spout/toaster task/source contracts. Any needed adaptation must be new and exact-task scoped.",
     "source_selection": "Freeze original first10 unchanged per exact task. Do not replace parser failures, invent masks, filter/rebalance temperature direction, group by model, borrow other-task demos, or select different sources for stage2.",
     "existing_execution_closures": "Fresh provider/capture/closure/gate baseline only after G2.21 completes; historical counts are not a new baseline. Preserve every older execution closure and admission identity.",
-    "goal_boundaries": "Only these two exact same-name tasks. No source-to-new-task migration, task rename, engine expansion, setpoint policy invention or upstream timer/signature repair."
+    "goal_boundaries": "Only these two exact same-name tasks. No source-to-new-task migration, task rename, engine expansion, setpoint policy invention or upstream timer/signature repair.",
+    "status": "fixed_stage_implementation_and_native_admission_verified",
+    "source_converter_decision": "Both exact task sources passed their reviewed converter preserving original fixture_refs, object_cfgs and complete original metadata, including initial_temp presence and value. Unchanged official first10 and original metadata were verified; source direction is not substituted for the actual fresh scene direction.",
+    "conditional_risks_scope": "Historical activation-time concerns; actual source/reset/native evidence is referenced in tasks and the resolution below.",
+    "resolution": {
+      "product_freeze": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/product-freeze.json",
+        "sha256": "c72642a78c5b9c25b493f3d20744f903f49ac31d8989bb373d268eb5dc315f88"
+      },
+      "preparation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/input-preparation-summary.json",
+        "sha256": "c50879f6256e58c371be06dae4a1ac7d4ae8c9c42c8692f7cceb77390f58cb87"
+      },
+      "admission": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/admission-summary-v2.json",
+        "sha256": "844497b2715f2444ce27c6068c4f2bdd21837aa3b81fc26d005f69de84d16f53"
+      }
+    }
   },
   "required_execution_order": [
     {
@@ -1123,7 +1718,7 @@
     }
   ],
   "execution_identity": {
-    "status": "baseline_captured",
+    "status": "native_admission_verified",
     "provider_count": 60,
     "capture_count": 3,
     "closure_file_count": 245,
@@ -1136,8 +1731,12 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/deploy-prior-gates.json",
       "sha256": "fee8257426cdba38c7b76ac1810eb83dde59ab782cc72edaf3e9a4b1ce9e1d11"
     },
-    "product_commit": null,
-    "worker_sha256": null
+    "product_commit": "74bb6a86c92cffce4edcaebcef52a3a066d06088",
+    "worker_sha256": "66d8b4af68e2ab2e1b48e35cad4efb53eebaabd645d1a7a3e629b85c673c17a2",
+    "product_freeze": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/product-freeze.json",
+      "sha256": "c72642a78c5b9c25b493f3d20744f903f49ac31d8989bb373d268eb5dc315f88"
+    }
   },
   "base_commit": "3af67d5cd5a20251696ccf33b8f63d29158b9c4d",
   "branch": "codex/robocasa-mimicgen-g2-toaster-oven-controls",
@@ -1473,8 +2072,8 @@
     }
   },
   "template_source_note": "Historical2024 HDF5 paths/100_demos masks/3010trials/case-sensitive kitchen_ToasterOven output paths are evidence only. Audit exact published20250820 human archives and preserve original first10; no implied availability or compatibility.",
-  "next_action": "Run one combined full platform regression plus frontend cases/build on fully bound product, then freeze and execute serial bounded diagnostic/formal phases.",
-  "updated_at": "2026-10-30T02:59:11.521226+00:00",
+  "next_action": "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links.",
+  "updated_at": "2026-10-30T03:04:36.796109+00:00",
   "frozen_official_sources": {
     "robocasa": {
       "path": "/home/byd/Projects/sim-platform/.runtimes/robocasa-source",
@@ -1535,6 +2134,41 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/next-goal-independent-review.json",
       "sha256": "c02866ca5a68a2a75ecd10dd2bc031320fa633cf614686675b1e7f93abe4ef57"
     },
-    "implementation_and_native_pending": true
-  }
+    "implementation_and_native_pending": false,
+    "current_resolution": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/admission-summary-v2.json",
+      "sha256": "844497b2715f2444ce27c6068c4f2bdd21837aa3b81fc26d005f69de84d16f53"
+    }
+  },
+  "execution": {
+    "native_runs": 4,
+    "native_generation_candidates": 67,
+    "new_capability_gates": 2,
+    "completed_runs_scope": "2 completed diagnostic reports and 2 completed formal reports verified; original reports preserved. Root-observed coordinator exit=0."
+  },
+  "execution_progress": {
+    "formal_target_reached_tasks": [
+      "AdjustToasterOvenTemperature",
+      "TurnOnToasterOven"
+    ],
+    "partial_admitted_tasks": [],
+    "formal_candidates": 65,
+    "formal_successes": 20,
+    "formal_targets_by_task": {
+      "AdjustToasterOvenTemperature": 10,
+      "TurnOnToasterOven": 10
+    },
+    "formal_target_per_task": 10,
+    "preflight_candidates": 2,
+    "native_execution_errors": 0,
+    "gate_records_prepared": true,
+    "deployed": false,
+    "additional_candidates": 0,
+    "native_cpu_cleanup_completed": true,
+    "build_links_cleanup_completed": false
+  },
+  "pending_prerequisites": [
+    "Commit and ff-only integrate admission, deploy and check UI, then clean exact duplicate build files and temporary links."
+  ],
+  "current_progress": "Formal/admission and native/CPU cleanup verified; main deployment/UI/build-link cleanup pending."
 }
