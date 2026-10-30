@@ -817,3 +817,14 @@ G3.2已以`88f9403`快进main；产品代码未变，服务无需重启，检测
 没有强制刷新或strict全目录探测。API与页面逐项核对10项2/10说明通过，既有8作业、
 8数据集、56运行记录摘要不变；总可用174、RoboTwin原生脚本61保持。已删除完成分支，
 未推送。只保留必要小型证据和20条canonical，无可删除的新测试副本；不重复全回归。
+
+### G3.3 — 第三批10组合离线准入（已启动）
+
+G3.2工具goal已实际完成，约14分23秒；主线收尾`9e7f76e`，完成分支删除。
+G3.3工具goal已激活，分支`codex/robotwin-g3-offline-batch3`。范围为hanging_mug.randomized、
+lift_pot/ move_can_pot/ move_pillbottle_pad/ open_laptop各clean/randomized、
+move_stapler_pad.randomized，共20条、245365952字节。[冻结计划](validation/robotwin-g3-offline-batch3-plan.json)
+保留原目标2、比较目标10和900秒/512MiB/零原生预算。只复用已验证工具并补真实缺项，
+历史执行异常须保留原标签并核实来源和成功隔离，不能因有成功就直接放行。
+复用上一批部署快照作基线，避免部署前读取过期目录触发额外全扫描；合后仍做实际
+API/页面核验。当前仅激活，尚未核验本批数组或更新gate。
