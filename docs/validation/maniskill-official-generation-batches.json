@@ -163,11 +163,12 @@
     },
     {
       "id": "G5.2",
-      "status": "QUEUED",
+      "status": "DONE",
       "scope": "Reconcile existing12Panda(2each)and1SO100(20)against current partial policy using existing identity/quality/reader evidence.",
       "native_candidates": 0,
       "array_policy": "Only actual independently identified quality gaps may trigger one frozen pass; never regenerate for quantity.",
-      "historical_status": "Keep original target/status; do not label2episodes as10/10."
+      "historical_status": "Keep original target/status; do not label2episodes as10/10.",
+      "result_report": "validation-maniskill-g52-evidence.json"
     },
     {
       "id": "G6.1",

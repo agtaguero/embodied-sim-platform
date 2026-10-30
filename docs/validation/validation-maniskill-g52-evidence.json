@@ -1,0 +1,483 @@
+{
+  "schema_version": "maniskill-g52-evidence.v1",
+  "status": "COMPLETE_METADATA_RECONCILIATION",
+  "base_commit": "9cc8589f1478d4b1c938d920e5e21bf3add8b108",
+  "target_basis": "Current policy comparison is not the historical run target. Original reports/jobs/manifests remain unchanged.",
+  "native_candidates": 0,
+  "trajectory_array_reads": 0,
+  "new_datasets": 0,
+  "counts": {
+    "reviewed_recipes": 13,
+    "panda_offline_partial": 12,
+    "panda_successes": 24,
+    "so100_original_successes": 20,
+    "changed_admission_availability": 0
+  },
+  "reused_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g51-xarm6-official-20261030/g52-prereview.json",
+    "sha256": "2916845771f49c906e582f1610b8a2bd688f834aeff1848855ccf326af024819"
+  },
+  "quality_evidence": "Original successful readback reports include all episodes native_success, changed RGB, T+1/T, and matching training reader transition counts. Current source/runtime identities match; payload existence checked by filesystem metadata only, no claim of fresh byte revalidation.",
+  "recipes": [
+    {
+      "recipe_id": "maniskill.DrawSVG-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.DrawSVG-v1.script.v1.json",
+      "report_sha256": "51fd983089e780ed3d76133efb1f3159cdea9dda1ca2d8f22e2ac73b554043e5",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-ed279f074bab407f9c47/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.DrawTriangle-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.DrawTriangle-v1.script.v1.json",
+      "report_sha256": "b045d519377bdc4c380141c664ae85585d5845664fab7719a88a4ef94972affb",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-36cab58ce78547518000/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.LiftPegUpright-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.LiftPegUpright-v1.script.v1.json",
+      "report_sha256": "b96e85a6a115ef6d1ca045fd1be56f4006ec3e93a326288e3ea96e549476b3c2",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-ee82127e077d469ebc17/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.PegInsertionSide-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PegInsertionSide-v1.script.v1.json",
+      "report_sha256": "f116a2426125a5b10c0219fcbe7c7cef932cf7d69cbc05e29ca3c1a97a62741c",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-d84db8a33f654f009661/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.PickCube-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PickCube-v1.script.v1.json",
+      "report_sha256": "4f964d7d5f31cf42ad7b88929805ae999df6baa13761afbab1e6cebb852578f8",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-5071eb0bf6064996aed2/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.PlaceSphere-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PlaceSphere-v1.script.v1.json",
+      "report_sha256": "c3e09b55978ca58512bb8271d1e1d7fb0a7a581ef461900e75b0258dd2a65859",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-0e733ad374cb45b6aef2/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.PlugCharger-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PlugCharger-v1.script.v1.json",
+      "report_sha256": "7f22f501cb8bef93409966178fc6d95c586a238ced2388423acb560061ac5126",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-bdefd0274d4b48e49065/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.PullCube-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PullCube-v1.script.v1.json",
+      "report_sha256": "53f4ab9a1110b3ed41901e877fbff5de0cf5987cca150bc3fdfb9845420986ff",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-d633b4b3c68342709337/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.PullCubeTool-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PullCubeTool-v1.script.v1.json",
+      "report_sha256": "8562ab37be98ecee4e4a7442e8a973fccba4220e0e27d8b9c1bff178d50053a3",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-c1611af6726f4b42923d/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.PushCube-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PushCube-v1.script.v1.json",
+      "report_sha256": "8806acb5b1b2b8cf9c691d610de09076613dee6ffc61f79942ac25b4533208e6",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-9f3176758e684d999fc3/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.StackCube-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.StackCube-v1.script.v1.json",
+      "report_sha256": "55ffb3126c112b05abcb07912024a226b93ff8be01603b057050ed75f2e56e18",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-a568756e3df8412faece/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.StackPyramid-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.StackPyramid-v1.script.v1.json",
+      "report_sha256": "51e51042b96f2d46d64ffc2e0b1d627068e40f2fceeb054b13d72a6f2064c5b0",
+      "historical_target": 2,
+      "historical_status": "passed",
+      "accepted_episodes": 2,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 2,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/data/datasets/dataset-gen-f04d56b7898b4617aac0/manifest.json",
+          "status": "READY",
+          "episode_count": 2,
+          "payload_npz_count": 2
+        }
+      ],
+      "original_target": 2,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "accepted_partial",
+      "historical_gate_unchanged": false,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {
+        "validation_accepted_episodes": 2,
+        "validation_target_episodes": 10,
+        "validation_quantity_shortfall": true,
+        "validation_note": "原诊断批次完成2/2条成功轨迹（原状态：passed）；本次离线准入按2/10条比较，数量目标未达，已按部分成功准入；未新增原生运行。"
+      }
+    },
+    {
+      "recipe_id": "maniskill.PickCubeSO100-v1.script.v1",
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/report.json",
+      "report_sha256": "37ac117159655115ae79dfd96d09cead106bcf4bf062eacfa91b093a092a60b7",
+      "historical_target": 20,
+      "historical_status": "passed",
+      "accepted_episodes": 20,
+      "identity_matches": true,
+      "t_plus_one": "passed",
+      "reader_commands_match": true,
+      "episode_rows": 20,
+      "all_native_success": true,
+      "all_rgb_changed": true,
+      "canonical_manifests": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/so100-batch20-v1/data/datasets/dataset-gen-1478c3fe6773435f8199/manifest.json",
+          "status": "READY",
+          "episode_count": 20,
+          "payload_npz_count": 20
+        }
+      ],
+      "original_target": 20,
+      "original_status": "passed",
+      "current_policy_target": 10,
+      "current_assessment_status": "passed",
+      "historical_gate_unchanged": true,
+      "current_identity_verified": true,
+      "metadata_only": true,
+      "display": {}
+    }
+  ],
+  "gate_changes": "Only 12 Panda metadata entries updated to accepted_partial/offline_admission 2/10; original2/2passed disclosed. SO100 original20/20passed untouched.",
+  "stackcube_xarm6": "G5.1 held combination remains disabled; no new execution or relabelling.",
+  "checks": "All13 current filtered identities and availability matched. Exact historical report hashes matched prereview; policy functions accept all entries and12notes disclose original2/2 and current2/10.",
+  "cleanup": "No new runtime data or copies; canonical data and package caches retained.",
+  "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g52-evidence-20261030/final-integration-record.json",
+  "original_plan_and_manifest_check": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g52-evidence-20261030/original-plan-check.json",
+    "sha256": "d757da1ee9e11ac2e75206b25d575e1dd3adea6964eb676cd5b48c4d2814a457",
+    "result": "All13 original target counts and plan hashes match old reports; canonical manifest self-digests match report dataset_sha256, native_success_verified true. No NPZ reads."
+  }
+}

@@ -71,8 +71,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.DrawSVG-v1.script.v1.json",
       "raw_report_sha256": "51fd983089e780ed3d76133efb1f3159cdea9dda1ca2d8f22e2ac73b554043e5",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.DrawTriangle-v1.script.v1": {
       "accepted_episodes": 2,
@@ -84,8 +103,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.DrawTriangle-v1.script.v1.json",
       "raw_report_sha256": "b045d519377bdc4c380141c664ae85585d5845664fab7719a88a4ef94972affb",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.LiftPegUpright-v1.script.v1": {
       "accepted_episodes": 2,
@@ -97,8 +135,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.LiftPegUpright-v1.script.v1.json",
       "raw_report_sha256": "b96e85a6a115ef6d1ca045fd1be56f4006ec3e93a326288e3ea96e549476b3c2",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.PegInsertionSide-v1.script.v1": {
       "accepted_episodes": 2,
@@ -110,8 +167,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PegInsertionSide-v1.script.v1.json",
       "raw_report_sha256": "f116a2426125a5b10c0219fcbe7c7cef932cf7d69cbc05e29ca3c1a97a62741c",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.PickCube-v1.augment.v1": {
       "accepted_episodes": 20,
@@ -136,8 +212,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PickCube-v1.script.v1.json",
       "raw_report_sha256": "4f964d7d5f31cf42ad7b88929805ae999df6baa13761afbab1e6cebb852578f8",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.PlaceSphere-v1.script.v1": {
       "accepted_episodes": 2,
@@ -149,8 +244,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PlaceSphere-v1.script.v1.json",
       "raw_report_sha256": "c3e09b55978ca58512bb8271d1e1d7fb0a7a581ef461900e75b0258dd2a65859",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.PlugCharger-v1.script.v1": {
       "accepted_episodes": 2,
@@ -162,8 +276,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PlugCharger-v1.script.v1.json",
       "raw_report_sha256": "7f22f501cb8bef93409966178fc6d95c586a238ced2388423acb560061ac5126",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.PokeCube-v1.source_replay.v1": {
       "accepted_episodes": 20,
@@ -186,8 +319,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PullCube-v1.script.v1.json",
       "raw_report_sha256": "53f4ab9a1110b3ed41901e877fbff5de0cf5987cca150bc3fdfb9845420986ff",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.PullCubeTool-v1.script.v1": {
       "accepted_episodes": 2,
@@ -199,8 +351,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PullCubeTool-v1.script.v1.json",
       "raw_report_sha256": "8562ab37be98ecee4e4a7442e8a973fccba4220e0e27d8b9c1bff178d50053a3",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.PushCube-v1.augment.v1": {
       "accepted_episodes": 20,
@@ -253,8 +424,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.PushCube-v1.script.v1.json",
       "raw_report_sha256": "8806acb5b1b2b8cf9c691d610de09076613dee6ffc61f79942ac25b4533208e6",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.PushT-v1.source_replay.v1": {
       "accepted_episodes": 20,
@@ -288,8 +478,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.StackCube-v1.script.v1.json",
       "raw_report_sha256": "55ffb3126c112b05abcb07912024a226b93ff8be01603b057050ed75f2e56e18",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.StackPyramid-v1.script.v1": {
       "accepted_episodes": 2,
@@ -301,8 +510,27 @@
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-maniskill-smoke-v1/maniskill.StackPyramid-v1.script.v1.json",
       "raw_report_sha256": "51e51042b96f2d46d64ffc2e0b1d627068e40f2fceeb054b13d72a6f2064c5b0",
       "report": "docs/validation/validation-generation-registry-pipelines.json",
-      "status": "passed",
-      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594"
+      "status": "accepted_partial",
+      "worker_code_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+      "acceptance_policy": "generation-positive-success.v1",
+      "minimum_successful_episodes": 1,
+      "formal_target_episodes": 10,
+      "target_reached": false,
+      "quantity_shortfall": {
+        "actual": 2,
+        "target": 10,
+        "reason": "Original 2-episode diagnostic target; existing complete successes reused without new native execution."
+      },
+      "validation_scope": "offline_admission",
+      "assessment_target_episodes": 10,
+      "target_basis": "current_policy_reference_not_original_run_target",
+      "native_execution_performed": false,
+      "original_validation_scope": "diagnostic",
+      "original_target_episodes": 2,
+      "original_accepted_episodes": 2,
+      "original_target_reached": true,
+      "original_status": "passed",
+      "offline_admission_report": "docs/validation/validation-maniskill-g52-evidence.json"
     },
     "maniskill.TwoRobotPickCube-v1.source_replay.v1": {
       "accepted_episodes": 20,
