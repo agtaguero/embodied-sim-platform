@@ -762,3 +762,17 @@ G3.0工具goal已实际完成（约20分钟），G3.1工具goal已激活。新�
 分支`codex/robotwin-g3-offline-batch1`；[G3.1冻结计划](validation/robotwin-g3-offline-batch1-plan.json)
 记录精确10组合、20条现存数据、900秒离线处理及零原生预算。当前仅启动goal，尚未
 读取数组、更新gate或宣称本批准入完成。
+
+### G3.1 — 首批10组合离线准入（验收通过，待部署收尾）
+
+复用stack_blocks_two、beat_block_hammer、blocks_ranking_rgb、blocks_ranking_size、
+click_alarmclock各clean/randomized的20条轨迹，每项按2/10部分准入，保留原诊断2/2
+及全部失败记录。20个文件各核验一次SHA；16条补齐dense补零及末帧终止检查，4条
+stack轨迹复用已有完整审计。原生/准备/下载/HDF5导出均0。新增明确离线准入说明，
+不把现行比较目标10称为历史正式运行。过期stack clean gate引用已替换为后续有效
+2条证据，未改原始报告。
+
+独立审查确认gate只改10项（更新9、新增1），其他164行保持；完整回归首次因工作树
+缺少.venv入口有13项未通过，临时复用现有环境后两个受影响模块14项全通过；合并
+去重结果4011通过、12跳过，未重复整个回归。详见
+[G3.1记录](validation/validation-robotwin-g3-offline-batch1.json)。

@@ -3,6 +3,7 @@
 FORMAL_POLICY = "generation-formal-10.v1"
 ADMISSION_POLICY = "generation-positive-success.v1"
 MIN_FORMAL_EPISODES = 10
+OFFLINE_TARGET_BASIS = "current_policy_reference_not_original_run_target"
 
 
 def validation_scope(target):
@@ -32,10 +33,40 @@ def admission_evidence_fields(accepted_episodes, target_episodes=MIN_FORMAL_EPIS
                 "actual": accepted_episodes, "target": target_episodes, "reason": shortfall_reason}}
 
 
+def _offline_admission_matches_original(evidence):
+    """Check scalar provenance; the admission writer verifies reports and data."""
+    target = evidence.get("assessment_target_episodes")
+    original_target = evidence.get("original_target_episodes")
+    original_count = evidence.get("original_accepted_episodes")
+    original_status = evidence.get("original_status")
+    if (evidence.get("validation_scope") != "offline_admission"
+            or evidence.get("acceptance_policy") != ADMISSION_POLICY
+            or type(target) is not int or target < MIN_FORMAL_EPISODES
+            or target != evidence.get("formal_target_episodes")
+            or evidence.get("target_basis") != OFFLINE_TARGET_BASIS
+            or evidence.get("native_execution_performed") is not False
+            or evidence.get("original_validation_scope") != "diagnostic"
+            or type(original_target) is not int or not 1 <= original_target < MIN_FORMAL_EPISODES
+            or type(original_count) is not int or not 1 <= original_count <= original_target
+            or original_count != evidence.get("accepted_episodes")
+            or type(evidence.get("original_target_reached")) is not bool
+            or original_status not in ("passed", "partial", "failed")):
+        return False
+    reached = original_count >= original_target
+    return (evidence["original_target_reached"] == reached
+            and (original_status != "passed" or reached)
+            and (original_status != "partial" or not reached))
+
+
 def evidence_meets_minimum(evidence, *, official_mimicgen=False):
     """Admit audited positive results while retaining historical policy semantics."""
     policy = evidence.get("acceptance_policy")
-    if evidence.get("validation_scope") == "diagnostic":
+    scope = evidence.get("validation_scope")
+    if scope not in (None, "formal", "offline_admission"):
+        return False
+    offline = scope == "offline_admission" or any(key in evidence for key in (
+        "assessment_target_episodes", "original_validation_scope", "target_basis"))
+    if offline and not _offline_admission_matches_original(evidence):
         return False
     count = evidence.get("accepted_episodes", 0)
     if policy == ADMISSION_POLICY:
@@ -73,5 +104,12 @@ def admission_display_fields(evidence):
     partial = not evidence["target_reached"]
     note = (f"已验证{actual}条成功轨迹，未达到{target}条目标；已按部分成功准入。" if partial
             else f"已验证{actual}条成功轨迹，达到{target}条目标。")
+    if evidence.get("validation_scope") == "offline_admission":
+        original_target = evidence["original_target_episodes"]
+        original_status = evidence["original_status"]
+        verb = "完成" if original_status == "passed" else "记录"
+        note = (f"原诊断批次{verb}{actual}/{original_target}条成功轨迹（原状态：{original_status}）；"
+                f"本次离线准入按{actual}/{target}条比较，数量目标未达，已按部分成功准入；"
+                "未新增原生运行。")
     return {"validation_accepted_episodes": actual, "validation_target_episodes": target,
             "validation_quantity_shortfall": partial, "validation_note": note}

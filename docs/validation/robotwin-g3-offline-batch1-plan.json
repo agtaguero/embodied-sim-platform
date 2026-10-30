@@ -127,6 +127,7 @@
       "identity_sha256": "ab36481dc519c8f4ffb94cb30c5ce0f5d9ddcb901c53792cc5733b6b04f3e700"
     }
   ],
-  "execution_started": false,
-  "current_note": "Goal activated; no arrays read, gate changed, native launched or admission claimed yet."
+  "execution_started": true,
+  "current_note": "20 retained payloads verified once;10 offline admissions reviewed; tests passed after worktree interpreter-entry repair. Main/deployment/cleanup pending.",
+  "result": "docs/validation/validation-robotwin-g3-offline-batch1.json"
 }

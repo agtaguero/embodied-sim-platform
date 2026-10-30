@@ -1,0 +1,233 @@
+{
+  "schema_version": "robotwin-g3-offline-admission-closeout.v1",
+  "goal": "G3.1",
+  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
+  "base_commit": "187a08a2e9a07a8fc1f1b4a406f9fe78e3041046",
+  "branch": "codex/robotwin-g3-offline-batch1",
+  "scope": [
+    "robotwin.stack_blocks_two.clean.script.v1",
+    "robotwin.stack_blocks_two.randomized.script.v1",
+    "robotwin.beat_block_hammer.clean.script.v1",
+    "robotwin.beat_block_hammer.randomized.script.v1",
+    "robotwin.blocks_ranking_rgb.clean.script.v1",
+    "robotwin.blocks_ranking_rgb.randomized.script.v1",
+    "robotwin.blocks_ranking_size.clean.script.v1",
+    "robotwin.blocks_ranking_size.randomized.script.v1",
+    "robotwin.click_alarmclock.clean.script.v1",
+    "robotwin.click_alarmclock.randomized.script.v1"
+  ],
+  "result": {
+    "admission_reports": 10,
+    "accepted_episodes": 20,
+    "assessment_target_per_recipe": 10,
+    "original_target_per_recipe": 2,
+    "status_per_recipe": "accepted_partial",
+    "native_executions": 0,
+    "prepare_reset_calls": 0,
+    "downloads": 0,
+    "hdf5_exports": 0,
+    "attempted_candidates_original": 21,
+    "rejections_original": 1,
+    "rejection": "planned_joint_limit_violation; original records preserved",
+    "gate_changes": {
+      "updated": 9,
+      "added": 1,
+      "unrelated_rows_unchanged": 164
+    },
+    "stale_stack_clean": "Replaced old1 identity88fb... with audited later2 identity04b1...; original report untouched"
+  },
+  "reports": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.stack_blocks_two.clean.script.v1/admission-report.json",
+      "sha256": "d6b5ae44be0169cebd2027894bfe1164fc79f22c9c7f3dc45a3fafafa8c23b0a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.stack_blocks_two.randomized.script.v1/admission-report.json",
+      "sha256": "06562d0e4a3eac0dbd5b4612d0305d88eede01604f1f2dd85fe6ceb18b880a20"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.beat_block_hammer.clean.script.v1/admission-report.json",
+      "sha256": "48ef1c6152c59330fb47e429d7792c357a6bf0193026d6138a4469aa9a1a938e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.beat_block_hammer.randomized.script.v1/admission-report.json",
+      "sha256": "3568751aebb45e580de23ce149f2ba9f35f95ed4397c9398d926e9c2c6015b8e"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.blocks_ranking_rgb.clean.script.v1/admission-report.json",
+      "sha256": "c028db066da538515aa86c8be7157f27aab0cd3f3c799c3553a5eb839d5b22fb"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.blocks_ranking_rgb.randomized.script.v1/admission-report.json",
+      "sha256": "c00e45f9156f9dc099afe423c63dbacfe7a9f8cb40752c8dc7ce8bc76a3c5c8b"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.blocks_ranking_size.clean.script.v1/admission-report.json",
+      "sha256": "10908c58b6a755a81a6d93858abc846fd84b0088d5c6b47cc95f6011a5e06bc4"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.blocks_ranking_size.randomized.script.v1/admission-report.json",
+      "sha256": "322b476e275d9fa46551d0ef9b71b51aa59e1bedb5e7d5a81ab6250f046f78a5"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.click_alarmclock.clean.script.v1/admission-report.json",
+      "sha256": "e4d9f2690df583728e67b69330d4cd3ac85d914b5c9faab9778f2aca2f1240b8"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/robotwin.click_alarmclock.randomized.script.v1/admission-report.json",
+      "sha256": "2ba320d3c9aaaea7df02f333ecbbff26ea78bb037da71c242af73878b77961e0"
+    }
+  ],
+  "audits": {
+    "history_first8": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/history-first8.json",
+      "sha256": "5515e7300591ff36b07651ba3bfd8cceceb480bf42cb970682133c6faa820bdc"
+    },
+    "history_stack2": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/history-stack2.json",
+      "sha256": "e297110d8f3527a6d61f8ea7358a16f448b13c815c374717c41e90a5f55a765f"
+    },
+    "current_identity": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/preflight.json",
+      "sha256": "673fb898e6cb4087229d0cd4e5e23492e1b7e11e382f59ba8e1658fb9ea332d9"
+    },
+    "current_payload_bytes": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/payload-integrity.json",
+      "sha256": "400fc65b07bf1f4ec0de089a99d93be4e4151cecb7707136af6f8600aed286d3"
+    },
+    "missing_check_coverage": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/coverage.json",
+      "sha256": "85183a3ee3565f80bf9ad66ec4ae7fabd75b9c0db5f03232a48ed2ba666732c6"
+    },
+    "independent_review": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/independent-review.json",
+      "sha256": "04c4382e85216a269c0e0b45b56fba2c7bd8eb02a1a0da9d70bbdb56ebd12eb4"
+    },
+    "candidate_catalog": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/candidate-catalog-check.json",
+      "sha256": "2e581430d86277c6cf0dbe5616e75ecbbcb9222248278e99274e99c6f1c383b9"
+    },
+    "gate_ui_implementation": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/gate-ui-review.json",
+      "sha256": "fbfedf089399be1286c671467b23b9c749c2eb994491ff3b3ec9bf4f75d0ab23"
+    }
+  },
+  "checker": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/scripts/validation/verify_robotwin_retained.py",
+    "sha256": "17980eaa410ba2dc046314923251162af0da5596e86d2006d95b4c0fc46fadae"
+  },
+  "payload_verification": "20 canonical files /370332988 bytes each SHA checked once;16 target missing dense padding+completion flags checked;4 stack episodes reuse exact historical full-array audit. No blanket array rerun.",
+  "official_success": "Original unchanged official source/native worker executed plan_success AND check_success AND planned_joints_legal. No new native run or complete offline official predicate recomputation claimed.",
+  "training_reader": "Reused original actual reader traversal tied to unchanged report/metadata/payload SHA; not newly traversed.",
+  "worker_identity": {
+    "original": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+    "audit": "fea28f72de35f64be7e144df2cd3b044ed4e76ed4254f1163e26f625d38d9898",
+    "difference": "Admission/display code changes global worker hash; scoped RoboTwin provider and original execution match. Original worker retained."
+  },
+  "tests": {
+    "at": "2026-10-30T04:31:20.828820+00:00",
+    "status": "passed_after_environment_repair",
+    "first_full_suite": {
+      "passed": 3998,
+      "skipped": 12,
+      "failed": 6,
+      "errors": 7,
+      "seconds": 193.03,
+      "reason_all13": "Fixture subprocesses require repository .venv/bin/python; absent in worktree. Exact failing13 node identities all covered and passed in recheck.",
+      "xml": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/pytest-full.xml",
+        "sha256": "bcbcd8c440ed8e84277509d8af95c139ecbdcaf6c4119da781b2580340d67895"
+      }
+    },
+    "affected_module_recheck": {
+      "passed": 14,
+      "seconds": 9.11,
+      "xml": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/pytest-model-recheck.xml",
+        "sha256": "fb5de992587d6300dac7e2bd0763210589b28fdee0d44e510c07c7121ea15b9e"
+      }
+    },
+    "final_unique_passed": 4011,
+    "final_skipped": 12,
+    "failed_node_ids_covered": [
+      [
+        "tests.test_model_artifacts",
+        "test_validated_weight_export_rejects_changed_files_and_unlisted_paths"
+      ],
+      [
+        "tests.test_model_control",
+        "test_cancellation_and_checkpoint_publication_have_one_commit_boundary[publication_complete]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_cancellation_and_checkpoint_publication_have_one_commit_boundary[validation_complete]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_corrupt_native_training_artifacts_are_rejected[configuration]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_corrupt_native_training_artifacts_are_rejected[job]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_corrupt_native_training_artifacts_are_rejected[no_transitions]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_corrupt_native_training_artifacts_are_rejected[seeds]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_corrupt_native_training_artifacts_are_rejected[task]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_corrupt_native_training_artifacts_are_rejected[weights]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_native_training_publishes_exact_reported_weights_and_runtime"
+      ],
+      [
+        "tests.test_model_control",
+        "test_queued_training_rejects_changed_binding_before_start[code]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_queued_training_rejects_changed_binding_before_start[configuration]"
+      ],
+      [
+        "tests.test_model_control",
+        "test_queued_training_rejects_changed_binding_before_start[package]"
+      ]
+    ],
+    "checker_targeted": "12 passed; all also in full regression",
+    "stalled_sandbox_attempt": "Focused acceptance/catalog/snapshot run stopped in TestClient wait; incomplete, no pass claim. Only its own PID2616423 terminated; host full run covered all tests.",
+    "frontend": "No frontend source changes; existing UI consumes updated backend validation_note. Browser check pending."
+  },
+  "cleanup": {
+    "retained_canonical_files": 20,
+    "retained_canonical_bytes": 370332988,
+    "raw_original_reports": true,
+    "official_assets_and_install_download_caches": "preserved",
+    "new_temporary_test_outputs": "Removed after terminal test sessions; per-file plan and two journals retained, including hardlink ctime correction.",
+    "status": "completed",
+    "files_deleted": 46020,
+    "reclaimed_file_bytes": 84036923,
+    "symlinks_removed": 873,
+    "environment_target_retained": true,
+    "canonical_episodes_retained": 20,
+    "interrupted_first_pass": "Stopped on expected hardlink ctime change after6134 entries; remaining39886 verified and removed with independent resume ledger.",
+    "record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/cleanup-test-result.json",
+      "sha256": "833ce06f3c51587968d2a8a64ad8b4d3cf01983b23bce16a745c7f5b77c95570"
+    }
+  },
+  "next_goal": "G3.2 only after this full goal completion",
+  "audit_plan_snapshot": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch1-20261030/frozen-plan.json",
+    "sha256": "74216e8ca5083e4dc06d820e8a73249bceba7776034a6129db20756d40985c87"
+  }
+}

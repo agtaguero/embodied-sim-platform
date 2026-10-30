@@ -59,3 +59,74 @@ def test_inconsistent_or_diagnostic_partial_evidence_stays_blocked(changes):
 def test_legacy_quantity_is_not_relabelled_as_new_policy():
     assert admission_display_fields({'status': 'passed', 'accepted_episodes': 1}) == {}
     assert not evidence_meets_minimum({'status': 'accepted_partial', 'accepted_episodes': 1})
+
+
+def offline_evidence(count=2, original_target=2, original_status='passed'):
+    return dict(accepted_episodes=count, **admission_evidence_fields(
+        count, shortfall_reason='Original diagnostic target; no new native execution'),
+        validation_scope='offline_admission', assessment_target_episodes=10,
+        target_basis='current_policy_reference_not_original_run_target',
+        native_execution_performed=False, original_validation_scope='diagnostic',
+        original_target_episodes=original_target, original_accepted_episodes=count,
+        original_target_reached=count >= original_target, original_status=original_status)
+
+
+@pytest.mark.parametrize('count,original_target,status', [
+    (1, 1, 'passed'), (2, 2, 'passed'), (9, 9, 'passed'),
+    (1, 2, 'partial'), (1, 2, 'failed'),
+])
+def test_offline_admission_preserves_diagnostic_facts(count, original_target, status):
+    evidence = offline_evidence(count, original_target, status)
+    before = copy.deepcopy(evidence)
+    assert evidence_meets_minimum(evidence)
+    public = admission_display_fields(evidence)
+    assert evidence == before
+    assert public['validation_accepted_episodes'] == count
+    assert public['validation_target_episodes'] == 10
+    assert public['validation_quantity_shortfall'] is True
+    assert f'{count}/{original_target}条成功轨迹' in public['validation_note']
+    assert f'原状态：{status}' in public['validation_note']
+    assert f'本次离线准入按{count}/10条比较' in public['validation_note']
+    assert '未新增原生运行' in public['validation_note']
+    assert '正式' not in public['validation_note']
+
+
+@pytest.mark.parametrize('changes', [
+    {'validation_scope': 'diagnostic'}, {'validation_scope': 'formal'},
+    {'validation_scope': None}, {'validation_scope': 'renamed_diagnostic'},
+    {'assessment_target_episodes': 20}, {'assessment_target_episodes': True},
+    {'assessment_target_episodes': 10.0}, {'formal_target_episodes': 20},
+    {'native_execution_performed': True}, {'native_execution_performed': 0},
+    {'original_validation_scope': 'formal'}, {'original_target_episodes': 0},
+    {'original_target_episodes': 10}, {'original_target_episodes': True},
+    {'original_target_episodes': 2.0}, {'original_accepted_episodes': 1},
+    {'original_accepted_episodes': 2.0}, {'original_accepted_episodes': True},
+    {'original_target_reached': False}, {'original_target_reached': 1},
+    {'original_status': 'partial'}, {'original_status': 'unknown'},
+    {'target_basis': 'original_run_target'}, {'acceptance_policy': None},
+    {'status': 'passed'}, {'accepted_episodes': 0},
+])
+def test_inconsistent_offline_admission_cannot_relabel_diagnostics(changes):
+    evidence = offline_evidence()
+    evidence.update(changes)
+    assert not evidence_meets_minimum(evidence)
+    assert admission_display_fields(evidence) == {}
+
+
+@pytest.mark.parametrize('field', [
+    'assessment_target_episodes', 'formal_target_episodes', 'target_basis',
+    'native_execution_performed', 'original_validation_scope', 'original_target_episodes',
+    'original_accepted_episodes', 'original_target_reached', 'original_status',
+])
+def test_offline_admission_requires_explicit_original_facts(field):
+    evidence = offline_evidence()
+    del evidence[field]
+    assert not evidence_meets_minimum(evidence)
+
+
+def test_scope_rename_alone_does_not_admit_diagnostic_data():
+    evidence = dict(accepted_episodes=2, validation_scope='offline_admission',
+                    **admission_evidence_fields(2, shortfall_reason='diagnostic'))
+    assert not evidence_meets_minimum(evidence)
+    assert not evidence_meets_minimum(offline_evidence(1, 2, 'passed'))
+    assert not evidence_meets_minimum(offline_evidence(3, 2, 'passed'))
