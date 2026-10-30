@@ -1117,3 +1117,10 @@ open_microwave.randomized、put_bottles_dustbin.randomized，
 完整回归4005通过/12跳过；缺工作树Python入口导致的6失败7错误，在临时复用现有环境后
 补跑两个受影响模块14项全部通过，入口已移除；未重复其余测试。
 [本批记录](validation/validation-robotwin-g3-rejection-traceback.json)保留首轮失败及补跑、独审证据。
+
+G3.12 已完成：main合后、真实API/UI均通过；总可用211项、RoboTwin原生脚本98项。
+两项页面保留原failed/1of2、现行1/10，明确另做1次原生诊断且诊断不计成功；
+8作业/8数据集/56运行摘要不变。无额外原生候选或重复轨迹读回。
+已清理本轮两处pytest临时目录约84MB和退出的部署观察脚本，移除临时环境链接；
+保留两条准入canonical、精简诊断证据与逐文件清理清单、官方资产及安装缓存。
+完成分支安全删除，未推送；G3.13按已审零成功cabinet范围继续，bottles.clean仍暂缓。

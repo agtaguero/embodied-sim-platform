@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-rejection-traceback-closeout.v1",
   "goal": "G3.12",
-  "status": "VERIFIED_PENDING_DEPLOYMENT",
+  "status": "COMPLETED",
   "base_commit": "c355868ed71c93f7de7f933d6da782f131553fd9",
   "branch": "codex/robotwin-g3-rejection-traceback",
   "scope": [
@@ -165,5 +165,60 @@
     }
   },
   "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030",
-  "next_goal": "G3.13 after actual completed G3.12; no extra G3.12 candidate budget."
+  "next_goal": "G3.13 after actual completed G3.12; no extra G3.12 candidate budget.",
+  "completed_at": "2026-10-30T08:24:23.041862+00:00",
+  "integration": {
+    "implementation_commit": "684b48bed0bcfd28693906d89625a1fcb6bf7a95",
+    "main_ff_only": true,
+    "main_postcheck": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/main-postcheck.json",
+      "sha256": "ab14e8a392f882c55008b49f3d9a88a6849d58a52b043736b0f0e80f3c91315d"
+    },
+    "deployed_api": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/deployment-api-check.json",
+      "sha256": "22b731fe8963ec68366f0b661f6c2ffc011459384ea27af9ba0bb782def20387"
+    },
+    "deployed_ui": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/deployment-ui-check.json",
+      "sha256": "36a9bfba7138fceb6922bf73f4c773968118569c9670278b5c943ffc4a75a750"
+    },
+    "service_restart": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/service-restart.json",
+      "sha256": "7bd0ef18e0e7c63fb2331db4d7dfc4bfbfad4a3295304b2393f406d538cec585"
+    },
+    "branch_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/branch-cleanup.json",
+      "sha256": "614bfd7ee5360aad069d34cbbdf377df3a6955aec3cb008d2933932c6b64cc12"
+    },
+    "pushed": false,
+    "final_commit_receipt_path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/final-integration-record.json"
+  },
+  "cleanup": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/cleanup-record.json",
+    "sha256": "cf437ad5e52577a65f826d56993f2ad8a86ce834195333fdde00b5cbea469d82"
+  },
+  "final_stat_check": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/final-stat-check.json",
+    "sha256": "a981b0f0c50fa86f51887480dd7cfd611aa555e2270a80d24d6f6497dc720866"
+  },
+  "deployed_counts": {
+    "all_available": 211,
+    "robotwin_native_available": 98,
+    "jobs": 8,
+    "datasets": 8,
+    "runs": 56
+  },
+  "resources": {
+    "goal_elapsed_seconds_at_closeout": 2403.043,
+    "native_limits_per_recipe_seconds": 210,
+    "native_actual_seconds": [
+      44.088209783891216,
+      42.59087443607859
+    ],
+    "current_evidence_output_bytes": 37767053,
+    "accounted_evidence_plus_deleted_test_bytes": 121819250,
+    "new_output_limit_bytes": 134217728,
+    "free_bytes": 465257668608,
+    "scope_note": "Native per-recipe clocks include preparation and process cleanup. Test artifacts tracked separately in cleanup ledger; no claim of full-system instantaneous disk peak."
+  }
 }
