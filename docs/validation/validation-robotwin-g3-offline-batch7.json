@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-g3-offline-admission-closeout.v1",
   "goal": "G3.7",
-  "status": "VERIFIED_PENDING_FINAL_GIT_CLOSEOUT",
+  "status": "COMPLETED_WITH_ONE_RECIPE_WITHHELD",
   "base_commit": "ee0303545b05f793645ec20c8d1460bc765f24bd",
   "branch": "codex/robotwin-g3-offline-batch7",
   "scope": [
@@ -199,5 +199,10 @@
       "sha256": "64f355ada179b91a0a9a243a192e77aa3f383bad0ad20da02bb24b87cf9365c0"
     },
     "pushed": false
+  },
+  "completed_at": "2026-10-30T06:23:34.817841+00:00",
+  "branch_cleanup": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/branch-cleanup.json",
+    "sha256": "e5692dbf655c5ce2294abd4cfc157914cb445b7a664bd92f855c32c391ae49bd"
   }
 }

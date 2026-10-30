@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.7",
-  "status": "VERIFIED_PENDING_FINAL_GIT_CLOSEOUT",
+  "status": "COMPLETED_WITH_ONE_RECIPE_WITHHELD",
   "activated_at": "2026-10-30T05:57:28+00:00",
   "base_commit": "ee0303545b05f793645ec20c8d1460bc765f24bd",
   "branch": "codex/robotwin-g3-offline-batch7",
@@ -12,7 +12,7 @@
   "scope": {
     "id": "G3.7",
     "kind": "offline_small2_admission",
-    "status": "ACTIVE",
+    "status": "COMPLETED_WITH_ONE_RECIPE_WITHHELD",
     "recipe_ids": [
       "robotwin.place_object_scale.randomized.script.v1",
       "robotwin.place_object_stand.randomized.script.v1",
@@ -142,7 +142,7 @@
     "persistent_repl_handle": "g37Tab",
     "use": "Reuse after main update; reset cua and rebind same tab immediately if stale browser.user unavailable. Bind may inspect old AX without refreshing; reload only after deployed API ready. No predeployment catalog request."
   },
-  "current_note": "User authorized360s closeout extension. API/UI and20stat passed;9admitted,1withheld unchanged. Final Git closeout pending.",
+  "current_note": "User-authorized closeout complete: API/UI9partial+1withheld, records unchanged,20stat unchanged, cleanup and ff-only main passed; completed branch deleted, no push. bottles.clean needs separately reviewed bounded traceback diagnosis.",
   "closeout_extension": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/closeout-extension.json",
     "sha256": "ec637baba292d63bc3b9fe98306de8b53193015e1446e0fec31edf9bf763e817"
@@ -150,5 +150,10 @@
   "prior_interruption": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/interruption-progress.json",
     "sha256": "1be4771d601e66f88bbf929235295be8f998890f51a925f6441b1adac03d5ad6"
+  },
+  "completed_at": "2026-10-30T06:23:34.817841+00:00",
+  "branch_cleanup": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch7-20261030/branch-cleanup.json",
+    "sha256": "e5692dbf655c5ce2294abd4cfc157914cb445b7a664bd92f855c32c391ae49bd"
   }
 }
