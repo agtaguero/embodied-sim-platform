@@ -6554,6 +6554,22 @@
       "status": "passed",
       "target_reached": true,
       "worker_code_sha256": "4a67cac121967e1a50ecc4037612711ebba50441a4fdc058a0a0e34ca969c9c9"
+    },
+    "maniskill.PullCube-v1.panda.source_replay.pd_ee_delta_pos.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 60,
+      "dataset_sha256": "77a3322f050b12a8aa1513fdd36ed8e9dc4a697d0df6c0b51bb8d858570c43ac",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-f41497a4bff0405eaba3",
+      "identity_sha256": "cd56e06ece9affe6f2820f872ddca6c318a47253bc282b0b506ba11127c27a09",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "3c07ce6f3b877a5b8b2477caa2686a5419bc1d831df1861d633d509c582c44a7",
+      "quantity_shortfall": null,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g627-replay-pullcube-pos-20261031/pos/report.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "e55473b708b7f5716672916a07e86639b4f76d3c8f96ca368521011817571151"
     }
   },
   "schema_version": "generation-capability-evidence.v1"
