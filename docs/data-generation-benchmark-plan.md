@@ -1046,3 +1046,14 @@ G3.10按已审核范围激活12组合、240条canonical、2664549752字节，保
 [冻结计划](validation/robotwin-g3-formal20-retention-plan.json)绑定前批真实完成及部署证据。
 当前仅激活，未读取本批payload；核对24项原审计适用性和当前字节，完整历史覆盖不重跑。
 原gate有效则不重写；无相关变更不重复全目录扫描，900秒/512MiB新增输出/零原生预算。
+
+### G3.10 — 正式20条留存核对完成，待集成收尾
+
+12组合240条canonical当前SHA各核对一次，2664549752字节全部匹配；24份原审计适用，
+flags/dense/padding/clock及reader无缺项，不重复数组解包。原20目标、三类worker和
+adjust2/semantic-role2/generic8执行身份完整保留，原312候选/240成功/72拒绝不改写。
+拒绝包含58初始化UnStableError、4明确None-target guard和10普通失败，来源与成功隔离
+已审核，未宣称重新复现具体动态分支。无新生成、无gate变更、无原生/下载/导出。
+复用已部署API对本批12项的可用性证据与当前身份核对；旧UI回执仅作未变控件回归，
+不冒称本批12项逐项UI新测试。无临时大型数据可删，保留全部有效准入输入及安装缓存。
+[本批记录](validation/validation-robotwin-g3-formal20-retention.json)保存精确范围和证据边界。

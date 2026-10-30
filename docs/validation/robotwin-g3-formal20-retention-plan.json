@@ -29,7 +29,7 @@
   },
   "schema_version": "robotwin-formal20-retention-plan.v1",
   "goal_id": "G3.10",
-  "status": "ACTIVE",
+  "status": "VERIFIED_PENDING_INTEGRATION",
   "activated_at": "2026-10-30T07:05:54+00:00",
   "base_commit": "1030c04e891dba17492fa4c8324f6f3590bad389",
   "branch": "codex/robotwin-g3-formal20-retention",
@@ -85,14 +85,14 @@
   },
   "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-formal20-retention-20261030",
   "baseline_gate_sha256": "45cb9768abbeb74924017c3e63f6197e7e0387877b60504dfc951f2e7964b59b",
-  "execution_started": false,
+  "execution_started": true,
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
     "persistent_repl_handle": "g39Tab",
     "use": "No automatic reload. Evaluate applicability of existing deployed snapshot per12 scope when product/gate unchanged; new UI only for actual uncovered requirement."
   },
-  "current_note": "Activation only; G3.9 complete and branch removed. Keep original formal20 and240 trajectories, no new candidate or gate rewrite. Reuse24 applicable audits, once-only current byte SHA; do not repeat old batches/full catalog without relevant changes.",
+  "current_note": "240 once-only current byte hashes and24 formal historical references verified; original20 targets/gates preserved. New generated0, gate mutations0. Independent review/main closeout pending.",
   "selected_metadata_pointers": [
     {
       "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
