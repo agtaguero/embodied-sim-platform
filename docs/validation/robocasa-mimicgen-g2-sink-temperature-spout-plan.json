@@ -2,7 +2,7 @@
   "schema_version": "robocasa-mimicgen-g2-batch-plan.v1",
   "goal_id": "G2.20",
   "created_at": "2026-10-30T00:24:03.907851+00:00",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
+  "status": "COMPLETED",
   "activated": true,
   "scope": [
     "AdjustWaterTemperature",
@@ -1111,7 +1111,7 @@
   },
   "base_commit": "ee3149cccb7a11507397dcaf4657316552200c71",
   "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030",
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "As of this one-time snapshot: root creates and ff-only integrates the final completion-record commit once, verifies main, records the actual result in C/final-integration-record.json, then updates the tool goal. Do not rewrite this historical snapshot to embed its own commit. Any next goal needs separate explicit activation.",
   "evidence": {
     "registry": {
       "repository": "robocasa",
@@ -1300,7 +1300,7 @@
       }
     }
   },
-  "updated_at": "2026-10-30T01:16:29.918048+00:00",
+  "updated_at": "2026-10-30T01:48:30.913504+00:00",
   "branch": "codex/robocasa-mimicgen-g2-sink-temperature-spout",
   "frozen_official_sources": {
     "robocasa": {
@@ -1444,7 +1444,7 @@
     "build_links_cleanup_completed": true
   },
   "pending_prerequisites": [
-    "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "Root final completion-record commit/ff-only integration and tool-goal update"
   ],
   "coordinator_history": [
     {
@@ -1459,5 +1459,23 @@
       "resume_note": "Resume observation of the existing coordinator; never restart an existing preflight/formal phase or reset its budget."
     }
   ],
-  "current_progress": "Formal/admission and native/CPU cleanup verified; deployment/UI/build-links verified; final branch closeout pending."
+  "current_progress": "Actual admission, tests, deployment/UI, artifact cleanup and existing branch closeout verified; final record commit is subsequent root work.",
+  "completed_at": "2026-10-30T01:48:30.913504+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/goal-completion-audit.json",
+    "sha256": "8bdda2fa994a04bd394e11004a647cf526d9e06b0e2fe58cac3a6c105e424539"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "historical_snapshot": true,
+    "observed_at": "2026-10-30T01:48:30.913504+00:00",
+    "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+    "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/final-integration-record.json",
+    "subsequent_evidence_supersedes_snapshot": true,
+    "rewrite_snapshot_after_commit_required": false,
+    "tool_goal_status_updated": false
+  },
+  "pending_prerequisites_scope": "Historical as-of-helper snapshot; consult final_documentation.subsequent_actual_evidence_path for later actual integration."
 }
