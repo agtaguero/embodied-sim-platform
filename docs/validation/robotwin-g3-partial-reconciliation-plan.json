@@ -41,7 +41,7 @@
   },
   "schema_version": "robotwin-partial-reconciliation-plan.v1",
   "goal_id": "G3.11",
-  "status": "ACTIVE",
+  "status": "VERIFIED_PENDING_DEPLOYMENT",
   "activated_at": "2026-10-30T07:19:06+00:00",
   "base_commit": "63136747392a246e969293fa90004be6f3ce989d",
   "branch": "codex/robotwin-g3-partial-reconciliation",
@@ -85,14 +85,14 @@
   },
   "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030",
   "baseline_gate_sha256": "45cb9768abbeb74924017c3e63f6197e7e0387877b60504dfc951f2e7964b59b",
-  "execution_started": false,
+  "execution_started": true,
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
     "persistent_repl_handle": "g39Tab",
     "use": "Rebind existing tab if stale. Only changed-gate deployment needs one new scan; save ready result and inspect UI immediately. Reuse old snapshot only with exact unchanged proof and honest scope."
   },
-  "current_note": "Activation only. Each selected old batch achieved1 of original2; current reference10 does not change historical status. Resolve official contract and full evidence applicability before any gate decision; missing mandatory scanner/gripper proof or unresolved exception means keep closed and scoped followup, never relax predicate. No payload/native run yet.",
+  "current_note": "Official contract decision and real missing checks passed; actual436 reader transitions and2 unique payload hashes, original failed/partial1of2 retained. Two1/10 admissions independently reviewed; user authorized existing closeout until complete.",
   "selected_metadata_pointers": [
     {
       "recipe_id": "robotwin.dump_bin_bigbin.randomized.script.v1",
@@ -110,5 +110,9 @@
       "original_target_episodes": 2,
       "original_accepted_episodes": 1
     }
-  ]
+  ],
+  "closeout_authorization": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-partial-reconciliation-20261030/closeout-authorization.json",
+    "sha256": "9079c63797a0d29fd66657c71ba021d495a6d3162802b42a5e7d32bb9f051ea0"
+  }
 }

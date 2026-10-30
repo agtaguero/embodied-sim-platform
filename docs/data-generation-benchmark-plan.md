@@ -1072,3 +1072,15 @@ G3.11按已审范围激活dump_bin_bigbin.randomized和scan_object.randomized，
 先审官方契约、历史完整性、训练/所需导出及失败来源；scan缺少功能变换/夹爪cache
 不得冒称完整predicate重算。原native成功与历史审计若满足契约才准入1/10；必需证据
 仍缺则保持关闭并冻结有限后续，数量不足的新规则不豁免质量。当前仅激活，未读payload。
+
+### G3.11 — 两项真实缺项补齐，待部署收尾
+
+原16候选/2成功/14拒绝、failed/partial与1/2未达目标均保留。7初始化稳定性异常、
+5任务失败、2规划失败已有来源与成功隔离证明。生产reader实际遍历dump270+scan166条，
+每canonical仅一次SHA/read_episode；dump缺失的完整数组、RGB、dense/padding/clock/flags
+从该次读取补齐，scan保留历史canonical审计，仅补实际reader。未新导出或原生运行。
+官方契约决定：普通provider的原native成功与完整数据/reader证据足够；scan缺失功能变换
+和夹爪cache不能独立重算，未使用actor运动替代，也未自创额外官方要求。独审通过，
+两项按1/10部分准入，gate新增2项、其余207项不变，bottles.clean继续暂缓。
+[本批记录](validation/validation-robotwin-g3-partial-reconciliation.json)保存契约、真实补检和原状态。
+用户已明确仅本次现有API/UI、清理和Git收尾追加至完成，不再读取轨迹或新增候选。
