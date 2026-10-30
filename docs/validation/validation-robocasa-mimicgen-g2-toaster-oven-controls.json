@@ -1,0 +1,99 @@
+{
+  "schema_version": "robocasa-mimicgen-goal-progress.v1",
+  "goal": "G2.22",
+  "status": "ACTIVE_INPUT_AUDIT_PENDING",
+  "updated_at": "2026-10-30T02:33:24.121968+00:00",
+  "scope": [
+    "AdjustToasterOvenTemperature",
+    "TurnOnToasterOven"
+  ],
+  "branch": "codex/robocasa-mimicgen-g2-toaster-oven-controls",
+  "base_commit": "3af67d5cd5a20251696ccf33b8f63d29158b9c4d",
+  "campaign_root": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030",
+  "previous_goal": "G2.21",
+  "previous_goal_completed": true,
+  "goal_created": true,
+  "activation_authorized": true,
+  "plan": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-toaster-oven-controls-plan.json",
+    "sha256": "620a8f78a2b4c8b9adad98c6a366b041c8debd20ba81b25cd51387f0a45eda9f"
+  },
+  "goal_tool_record": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/goal-tool-created.json",
+    "sha256": "63fb8050cbe558b384525bfcfee3fddcb9918ff07f8b295148396b8dffe9d6d8"
+  },
+  "previous_final_integration": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/final-integration-record.json",
+    "sha256": "2ddfc6569a7d7f976b1c24a4a4175492eaca8b96bec387b4bf30a0a1e7161ba6"
+  },
+  "baseline": {
+    "status": "baseline_captured",
+    "provider_count": 60,
+    "capture_count": 3,
+    "closure_file_count": 245,
+    "gate_count": 171,
+    "baseline_record": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/execution-identity-baseline.json",
+      "sha256": "22f17779440df6f7ce7e0171877983e2a7fde3098e40eaf9b0bf6e80adc94dd6"
+    },
+    "prior_gates": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/deploy-prior-gates.json",
+      "sha256": "fee8257426cdba38c7b76ac1810eb83dde59ab782cc72edaf3e9a4b1ce9e1d11"
+    },
+    "product_commit": null,
+    "worker_sha256": null
+  },
+  "tasks": {
+    "AdjustToasterOvenTemperature": {
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false
+    },
+    "TurnOnToasterOven": {
+      "input_audit": "not_started",
+      "source_prepare": "not_started",
+      "native_preflight": "not_started",
+      "formal": "not_started",
+      "admission_opened": false
+    }
+  },
+  "tests": {
+    "status": "not_started"
+  },
+  "cleanup": {
+    "status": "not_started"
+  },
+  "deployment": {
+    "status": "not_started"
+  },
+  "integration": {
+    "status": "not_started"
+  },
+  "next_action": "Review exact G2.22 helpers, then audit AdjustToasterOvenTemperature and TurnOnToasterOven 20250820 human sources in original order; select converters from actual metadata. Preserve false per-stage selection, offsets [10,20]/[0,0], initial_temp/direction and cached time lifecycle. No inherited source counts, extra controls, upstream repairs or old budgets.",
+  "admission_policy": {
+    "id": "generation-positive-success.v1",
+    "formal_target_episodes_per_task": 10,
+    "minimum_successful_episodes_per_task": 1,
+    "positive_with_shortfall": "accepted_partial",
+    "frontend_partial_status": "validated_partial",
+    "zero_success": "blocked",
+    "target_reached_recorded_separately": true,
+    "quantity_shortfall": {
+      "actual": "all actual qualified successes",
+      "target": 10,
+      "reason": "actual original stop reason"
+    },
+    "require_full_data_identity_and_official_quality_checks": true,
+    "retain_and_audit_all_actual_successes": true,
+    "official_success_unchanged": true,
+    "historical_formal_job_manifest_records_rewritten": false,
+    "unused_previous_candidates_transferred": 0,
+    "additional_native_candidates_authorized": 0
+  },
+  "execution": {
+    "native_runs": 0,
+    "native_generation_candidates": 0
+  }
+}
