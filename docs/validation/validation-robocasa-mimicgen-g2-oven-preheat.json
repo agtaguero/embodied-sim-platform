@@ -1,8 +1,8 @@
 {
   "schema_version": "robocasa-mimicgen-goal-progress.v1",
   "goal": "G2.19",
-  "status": "DEPLOYED_VERIFIED_BRANCH_CLOSEOUT_PENDING",
-  "updated_at": "2026-10-30T00:41:09.012572+00:00",
+  "status": "COMPLETED",
+  "updated_at": "2026-10-30T00:41:44.196581+00:00",
   "scope": [
     "PreheatOven"
   ],
@@ -19,7 +19,7 @@
   },
   "plan": {
     "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robocasa-mimicgen-g2-oven-preheat-plan.json",
-    "sha256": "f77de6ed9d22197d475ac19d8cef23b390888ec7e275bc064aad0c2a9954f2a2"
+    "sha256": "35c6f03bdb7aa39b6a833cd689f554e594e43de7016356285edf625868e30787"
   },
   "intended_tracked_plan": "docs/validation/robocasa-mimicgen-g2-oven-preheat-plan.json",
   "tracked_plan_written": true,
@@ -393,9 +393,24 @@
     "timing_scope": "One background catalog check; no job submission or native replay. HTTP response timing is not browser paint timing."
   },
   "integration": {
-    "status": "not_started"
+    "status": "passed",
+    "main_commit": "4f6a7e20156f54b336bc24f00fad5430af490c56",
+    "branch_cleanup": "completed",
+    "linear_ff_only": true,
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "historical_snapshot": true,
+      "observed_at": "2026-10-30T00:41:44.196581+00:00",
+      "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+      "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/final-integration-record.json",
+      "subsequent_evidence_supersedes_snapshot": true,
+      "rewrite_snapshot_after_commit_required": false,
+      "tool_goal_status_updated": false
+    }
   },
-  "next_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation.",
+  "next_action": "As of this one-time snapshot: root creates and ff-only integrates the final completion-record commit once, verifies main, records the actual result in C/final-integration-record.json, then updates the tool goal. Do not rewrite this historical snapshot to embed its own commit. Any next goal needs separate explicit activation.",
   "goal_tool": {
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/goal-tool-created.json",
     "sha256": "950f1bf50b4e234c55c591c279dffc9092f558bd9ed94c921da2c3ac5c9092d5"
@@ -589,9 +604,24 @@
   },
   "next_goal_activated": false,
   "closeout": {
-    "status": "pending",
-    "completed_branch_deleted": false,
-    "required_action": "Commit/integrate final documentation, perform main review and safely delete the completed branch; subsequent goals require separate selection and activation."
+    "status": "completed_before_final_record_commit",
+    "completed_branch_deleted": true,
+    "evidence": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/goal-completion-audit.json",
+      "sha256": "1641d117f04f414f58728a1c9c320c77c5c5283d3616fbad6a04fee7bdeb62a7"
+    },
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "historical_snapshot": true,
+      "observed_at": "2026-10-30T00:41:44.196581+00:00",
+      "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+      "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/final-integration-record.json",
+      "subsequent_evidence_supersedes_snapshot": true,
+      "rewrite_snapshot_after_commit_required": false,
+      "tool_goal_status_updated": false
+    }
   },
   "ui": {
     "status": "passed",
@@ -606,5 +636,53 @@
     "all_fixed_official10_and_freeze_enabled": true,
     "live_jobs_submitted": 0,
     "live_plans_created": 0
+  },
+  "completed_at": "2026-10-30T00:41:44.196581+00:00",
+  "completion_audit": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/goal-completion-audit.json",
+    "sha256": "1641d117f04f414f58728a1c9c320c77c5c5283d3616fbad6a04fee7bdeb62a7"
+  },
+  "final_documentation": {
+    "status": "pending_root_commit_and_ff_integration",
+    "commit": null,
+    "merged": false,
+    "historical_snapshot": true,
+    "observed_at": "2026-10-30T00:41:44.196581+00:00",
+    "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+    "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/final-integration-record.json",
+    "subsequent_evidence_supersedes_snapshot": true,
+    "rewrite_snapshot_after_commit_required": false,
+    "tool_goal_status_updated": false
+  },
+  "git": {
+    "status": "passed",
+    "at": "2026-10-30T00:41:44.196581+00:00",
+    "main_commit": "4f6a7e20156f54b336bc24f00fad5430af490c56",
+    "merged_branch_tip": "4f6a7e20156f54b336bc24f00fad5430af490c56",
+    "branch_base_commit": "332fac4b75ec8baa71939a6f82793ae51f79ef0e",
+    "product_commit": "28bfd8a6a6a8602c9138f3d4110ca36bdd69de9a",
+    "deployed_commit": "705b0993376cb24d2d612a60b085520656b0f1c3",
+    "linear_ff_only": true,
+    "merged_commits_have_no_merge_commit": true,
+    "worktrees_clean": true,
+    "completed_branch": "codex/robocasa-mimicgen-g2-oven-preheat",
+    "completed_branch_deleted": true,
+    "workspace_detached_for_reuse": true,
+    "no_worktree_references_completed_branch": true,
+    "product_tree_unchanged_from_freeze": true,
+    "worktree_inventory_sha256": "a7c26e88e3737af4aad0a61b0b076b9b32eb4216299fc5bba7a39c01efc9c848",
+    "final_documentation": {
+      "status": "pending_root_commit_and_ff_integration",
+      "commit": null,
+      "merged": false,
+      "historical_snapshot": true,
+      "observed_at": "2026-10-30T00:41:44.196581+00:00",
+      "scope": "One-time snapshot before the commit containing this record exists; not a continually refreshed live status.",
+      "subsequent_actual_evidence_path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/final-integration-record.json",
+      "subsequent_evidence_supersedes_snapshot": true,
+      "rewrite_snapshot_after_commit_required": false,
+      "tool_goal_status_updated": false
+    },
+    "scope": "Existing branch/product/admission/deploy closeout only; future generated documentation commit is not claimed merged"
   }
 }
