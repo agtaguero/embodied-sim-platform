@@ -1351,3 +1351,9 @@ ManiSkill官方规划现为17组合中16项准入、65条成功证据；xArm6 St
 独立接入官方`pd_ee_delta_pos`、`pd_ee_delta_pose`、`pd_joint_delta_pos`，固定3.0.1/Panda/state35/GPU单环境，分别13、11、10次候选得到各10条成功；共312步完整轨迹及训练读取通过。4次拒绝均为官方50步时限，零执行错误，无额外预热、训练或追加候选。
 三份权重和元数据均按固定HF revision核对，原始actor动作直接交给官方控制器；历史1024环境与当前单环境首次成功终止的差异已明确记录，原有19项官方准入身份不变。
 针对性25项、完整回归4098项通过（12跳过），实际API/UI复核通过。正式30条和官方模型/安装缓存保留，120个重复中间文件约21.5MB及测试临时目录已清理。完整回归、API/UI和Git状态见[本轮验收](validation/validation-maniskill-g612-ppo.json)；参数见[冻结计划](validation/maniskill-g612-ppo-plan.json)。下一批G6.1.3接入PullCube三种官方已发布PPO控制组合，先核固定元数据与模型再冻结原生预算。
+
+### G6.1.3 — PullCube三种官方PPO已通过准入检查
+
+固定3.0.1/Panda/state35/GPU单环境，官方`pd_ee_delta_pos`在20次候选内得到8条完整成功，按8/10部分准入并记录缺口；`pd_ee_delta_pose`和`pd_joint_delta_pos`均10候选/10成功。共40候选、28成功、233步与训练读取一致，12次拒绝均为50步时限，无执行错误，也未为补数量追加。
+独立绑定三份固定官方模型/元数据及PullCube源码，按其原生xy距离成功条件记录，保留原始actor动作与控制器语义；此前22项身份和证据不变。完整正式28条及官方缓存保留，重复测试产物逐项清理。
+测试、API/UI和Git结果见[本轮验收](validation/validation-maniskill-g613-ppo.json)，预算见[冻结计划](validation/maniskill-g613-ppo-plan.json)。下一批G6.1.4为PokeCube三种官方已发布PPO，需独立核对54维状态及官方`goal_pos`字段实际语义。

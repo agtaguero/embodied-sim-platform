@@ -1,0 +1,125 @@
+{
+  "schema_version": "maniskill-g613-ppo-plan.v1",
+  "status": "FROZEN_BEFORE_NATIVE",
+  "frozen_at": "2026-10-30T14:16:18.155256+00:00",
+  "base_commit": "86745a8c1f710d6c8c3e5905c32d53b79904b690",
+  "scope": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "PullCube-v1",
+    "robot": "panda",
+    "policy_observation": "state",
+    "policy_state_dimension": 35,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608"
+  },
+  "bindings": [
+    {
+      "recipe_id": "maniskill.PullCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+      "control_mode": "pd_ee_delta_pos",
+      "identity_sha256": "c5b76db65bd64fafc8a3b44a0fa1b0786c23c508b61ef6ee0fce5ff1a3800a56",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PullCube-v1/ppo_pd_ee_delta_pos_ckpt.pt",
+        "size_bytes": 1137698,
+        "sha256": "76a7275c0c67adad46fcf32c98c0a7d7bb1397c9119b57b56f80a823292c60ad"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PullCube-v1/trajectory.none.pd_ee_delta_pos.physx_cuda.json",
+        "size_bytes": 192342,
+        "sha256": "56487cf86740dccd6ffcdce084a0049abb847d6f7390e0cf6dd25a1fa77d17fc"
+      },
+      "action_dimension": 4
+    },
+    {
+      "recipe_id": "maniskill.PullCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+      "control_mode": "pd_ee_delta_pose",
+      "identity_sha256": "b36f811c8483ffb9d421371283a9c82a049bd7647eab88f4cf9f094c4f57fff4",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PullCube-v1/ppo_pd_ee_delta_pose_ckpt.pt",
+        "size_bytes": 1140770,
+        "sha256": "796b1a1a8930da1e95198e26163d87d3a09b19622ffaadc6581ad826e91e0c8d"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PullCube-v1/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+        "size_bytes": 193062,
+        "sha256": "3726932dda702b509259295e219b4bdbd74102258622ed76595d40cbb725b679"
+      },
+      "action_dimension": 7
+    },
+    {
+      "recipe_id": "maniskill.PullCube-v1.panda.ppo.pd_joint_delta_pos.v1",
+      "control_mode": "pd_joint_delta_pos",
+      "identity_sha256": "a71fbc5e8b7fd3bb5df08999f322bebd90ce3227f929434e56170ce2f6fb9776",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PullCube-v1/ppo_pd_joint_delta_pos_ckpt.pt",
+        "size_bytes": 1141794,
+        "sha256": "fe27ff2ebfc09becf70adf22ccf96f5b336f158408700c155b410dd93a32953a"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/PullCube-v1/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+        "size_bytes": 195582,
+        "sha256": "99ee6a8058e9e087df6d0763ddfd5efd4bde6f624554af1f761340bdfdc7f3a9"
+      },
+      "action_dimension": 8
+    }
+  ],
+  "per_binding_budget": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "request_max_steps": 2000,
+    "native_horizon": 50,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "native_order": [
+    "maniskill.PullCube-v1.panda.ppo.pd_ee_delta_pos.v1",
+    "maniskill.PullCube-v1.panda.ppo.pd_ee_delta_pose.v1",
+    "maniskill.PullCube-v1.panda.ppo.pd_joint_delta_pos.v1"
+  ],
+  "warmups": 0,
+  "extra_candidates": 0,
+  "action_fidelity": "Original float32 actor_mean submitted and recorded unchanged; only official native controller handles clipping/scaling/rotation projection and GPU IK.",
+  "state_and_data": "Native 35D state in official insertion order; complete T+1 RGB/proprio/fullstate, commands, native success and training reader.",
+  "admission": "10 full; 1-9 complete quality successes partial with shortfall; 0 or unresolved execution error disabled. No budget extension.",
+  "runtime_fidelity": "All three metadata independently bind baab60ede2e89167c1b7aaed41a9aa8e690a9d1e historical 1024-env rollout. Current fixed3.0.1 single-GPU-env first-success termination demonstrates compatibility, not metric replication.",
+  "preservation": "Previous22 official planner/PPO identities and evidence unchanged. RoboTwin2 and xArmStackCube deferred without reruns.",
+  "references": {
+    "preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/preflight.json",
+      "sha256": "0324fd040085595950d9006dee57b969c2ac0c1ad064ad5b05eb2eac156e0540"
+    },
+    "fetch-record.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/fetch-record.json",
+      "sha256": "349f2727dff7be914a1b9713896bef526b95d6a5feb92c43263bda3f2753243f"
+    },
+    "checkpoint-inspection.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/checkpoint-inspection.json",
+      "sha256": "86d232d01bd7c0569a524967bc9d0fdfc1ea81123389e545f550c6f5f0b80fd9"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/source-review.json",
+      "sha256": "5d0a6548c98620088ba9215d87b1464a9458a9689c36bb0773668e10f6b0e6da"
+    },
+    "pytest-focused.log": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/pytest-focused.log",
+      "sha256": "7b5ab41a6447fb409d2fa009970d63ddec9af5939138fddb27339e8dad9ad520"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/implementation-report.json",
+      "sha256": "006c196cb30d67a2a172c62dfe34860292d4787b7919312e072dec2374104f1b"
+    },
+    "catalog-implementation-check.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/catalog-implementation-check.json",
+      "sha256": "e295f6a275d9836a18518ac9bbb4253f3fd79e65858a4c8211a0fc31487731ab"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g613-ppo-pullcube-20261030/review.json",
+      "sha256": "7dc6e77dc9c851452d13cf87ffe8e7219789411f9be2b35775515dd1baf648bf"
+    }
+  },
+  "cleanup": "Retain canonical full success, necessary failure, official models/source/install caches. Remove ended fixture and redundant worker/publication files after identity/no-reference checks.",
+  "completion": "Focused/full regression, reviewed gate, API/UI, docs, local commit/main ff/postcheck/branch cleanup; no push.",
+  "native_success": "Only official PullCube evaluate/info.success: object-goal xy distance<0.1 metres, with no additional height predicate."
+}
