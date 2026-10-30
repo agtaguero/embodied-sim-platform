@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-cabinet-investigation-plan.v1",
   "goal_id": "G3.13",
-  "status": "ACTIVE_PENDING_PREFLIGHT",
+  "status": "COMPLETED_WITH_WITHHELD_RECIPE",
   "base_commit": "b0ec2e574596480989bce1ab03fb15999c9e9f60",
   "branch": "codex/robotwin-g3-cabinet-investigation",
   "activated_at": "2026-10-30T08:26:09+00:00",
@@ -12,7 +12,7 @@
   "scope": {
     "id": "G3.13",
     "kind": "bounded_zero_success_investigation",
-    "status": "ACTIVE_PENDING_PREFLIGHT",
+    "status": "COMPLETED_WITH_WITHHELD_RECIPE",
     "recipe_ids": [
       "robotwin.put_object_cabinet.randomized.script.v1"
     ],
@@ -199,8 +199,8 @@
     },
     "only_if_diagnosis_closed_and_within_existing8_and240_limits": true
   },
-  "execution_started": false,
-  "native_candidates": 0,
+  "execution_started": true,
+  "native_candidates": 2,
   "payload_reads": 0,
   "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030",
   "minimum_free_bytes": 5368709120,
@@ -218,5 +218,20 @@
     "use": "For actual gate change use public validation_* and actual UI; no API validation_evidence assumption."
   },
   "cleanup_policy": "Keep all current canonical arrays, original official source/assets/archives/caches and needed failure inputs. Delete only new unneeded temporary outputs after task exit and explicit per-file ledger; do not delete prerequisite datasets or rewrite original manifests.",
-  "excluded_withheld_recipe": "robotwin.put_bottles_dustbin.clean.script.v1"
+  "excluded_withheld_recipe": "robotwin.put_bottles_dustbin.clean.script.v1",
+  "result_document": "docs/validation/validation-robotwin-g3-cabinet-investigation.json",
+  "execution_result": {
+    "new_diagnostic_candidates": 2,
+    "formal_candidates": 0,
+    "native_seconds": 65.13000978413038,
+    "successes": 0,
+    "admission": "withheld",
+    "original_evidence_unchanged": true,
+    "unused_candidate_budget_not_transferred": 6
+  },
+  "independent_closeout_review": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/independent-review.json",
+    "sha256": "5e7edaf3ec7c3951fac43026938ffe51c9db23758e6709800c25e65f91fea404"
+  },
+  "closeout_receipt": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/final-integration-record.json"
 }

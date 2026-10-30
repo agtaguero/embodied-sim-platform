@@ -1135,3 +1135,21 @@ G3.13仅处理put_object_cabinet.randomized，
 两次相同未解释阶段失败即停，需修改源码或协议则另立范围，零成功保持关闭。
 正式seed已由原master42、indices8–13预先冻结，只有诊断闭合才可执行；当前原生/数据读取均0。
 G3.12部署观察曾误读不公开字段，已用保存的ready公开API结果完成复核，未重扫；下一批沿用公开字段。
+
+### G3.13 — 两次诊断完成，柜子随机配置继续暂缓
+
+本轮原生准备一次2.448秒，两次固定seed均复现motion_plan_failed；含进程退出和清理
+共65.130秒，低于240秒。原8次+新2次共10次已知候选，原准备次数/耗时仍未知；
+正式候选0、成功0，未用6次不追加或转移，原REJECTED/target2不改。
+两次首次失败均为右臂带约束的抓取接近：首seed在抓柜子，第2seed在抓物体。
+cuRobo返回INVALID_PARTIAL_POSE_COST_METRIC、valid_query=false，尚未进入轨迹求解；
+更早发生的batch形状异常被官方代码捕获，不能冒充最终首次plan_success=false的原因。
+实际姿态误差及兼容修复尚未证明，不改官方脚本、采集或成功条件，不以换seed掩盖问题。
+[本批证据](validation/validation-robotwin-g3-cabinet-investigation.json)及
+[后续官方兼容性范围](validation/robotwin-g3-cabinet-official-compatibility-followup.json)已记录；
+后续范围原生预算为0，先做G3.14精确100组合收尾，再冻结真正必要的独立修复/重验。
+产品、gate及前端未变，因此不重复全量测试、build或API/UI；继续引用G3.12的98项RoboTwin
+可用记录。bottles.clean仍独立暂缓，不能宣称RoboTwin全部交付或提前进入ManiSkill。
+
+G3.13有限调查已收尾；独审、预算、失败定位及保留证据通过。零成功继续关闭，
+本轮不宣称功能准入；主线合入、合后检查与分支删除结果见本批报告所指Git收尾记录。
