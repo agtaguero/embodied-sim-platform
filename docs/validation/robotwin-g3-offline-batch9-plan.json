@@ -29,7 +29,7 @@
     "sha256": "340aa6566b23b6a1ab432c93aae9c596d0f685bcdfedbd6a06a60ebb8558d3fe"
   },
   "goal_id": "G3.9",
-  "status": "ACTIVE",
+  "status": "VERIFIED_PENDING_DEPLOYMENT",
   "activated_at": "2026-10-30T06:50:43+00:00",
   "base_commit": "510845ec699d22df8f2baf4ca9e480dcff64dcc8",
   "branch": "codex/robotwin-g3-offline-batch9",
@@ -70,14 +70,14 @@
   },
   "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-offline-batch9-20261030",
   "baseline_gate_sha256": "bf6b82e03e95848517d7a7e63aeb7bd8e81f583f85890ee582aec08e88c4770a",
-  "execution_started": false,
+  "execution_started": true,
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
     "persistent_repl_handle": "g38Tab",
     "use": "Reuse existing tab. After ready API save immediately check all3 UI; no new job. Rebind only if stale."
   },
-  "current_note": "Activation only. G3.8 complete and branch deleted. No current payload SHA, gate change, native execution or tests started for G3.9. Use reviewed exact3 scope; do not copy hardcoded10/20. Prepare closeout before deployment, start scan by minute5.",
+  "current_note": "Exact3 scoped checks and once-only6 payload SHA passed; historical phase9 coverage complete. No new native or arrays. Pending independent review and deployed API/UI closeout.",
   "selected_metadata_pointers": [
     {
       "recipe_id": "robotwin.stamp_seal.randomized.script.v1",

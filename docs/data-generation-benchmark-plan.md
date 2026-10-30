@@ -1022,3 +1022,12 @@ bottles.clean继续暂缓。G3.9按既定计划激活：stamp_seal.randomized及
 [冻结计划](validation/robotwin-g3-offline-batch9-plan.json)绑定前批真实完成与部署证据。
 当前仅激活，无本批payload读取或gate变更；复用工具时先去掉10项/20条硬编码，
 尽早启动部署检查，提前备好文档Git收尾，就绪后立即检查UI，避免缓存过期重复扫描。
+
+### G3.9 — 三组合证据核验完成，待部署收尾
+
+6条canonical各一次当前SHA通过，复用phase9明确的flags/dense/padding/clock与reader证据，
+无缺项补读。原9候选/6成功/3拒绝保持，规划失败2、任务失败1，无执行异常。
+三组合均按原2/2、现行2/10部分准入，gate新增3项、其余204项不变，bottles.clean继续暂缓。
+Stamp缺少目标/夹爪cache、switch缺少独立关节状态与限位，保留原生成功证据，
+不把可观察运动写成完整predicate重算。产品与官方身份未改，无新原生、下载或导出。
+[本批记录](validation/validation-robotwin-g3-offline-batch9.json)绑定实际范围，独审及部署完成后收尾。
