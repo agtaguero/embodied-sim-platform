@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-evidence-policy-plan.v1",
   "goal_id": "G3.0",
-  "status": "AUDITED_PENDING_GIT_CLOSEOUT",
+  "status": "COMPLETED",
   "created_at": "2026-10-30T03:41:41.000812+00:00",
   "sequence": [
     "RoboCasa proven-scope closeout",
@@ -136,5 +136,9 @@
   "goal_tool_created": true,
   "goal_tool_record_sha256": "6338c05fba6e8809a070e3e99cfc3cad98cdfce6d7ceac1eea091269a0dad0bf",
   "result": "docs/validation/validation-robotwin-g3-evidence.json",
-  "followup_plan": "docs/validation/robotwin-g3-followup-plan.json"
+  "followup_plan": "docs/validation/robotwin-g3-followup-plan.json",
+  "completion": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/git-closeout.json",
+    "sha256": "3fe23f9812b26ef4cb6cfcab1be96ac7c67b42f9ffc6c8d74ccb485bce907a9b"
+  }
 }
