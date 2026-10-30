@@ -788,3 +788,14 @@ G3.1实现`adf5ede`已快进main并部署，页面逐项选择10个组合均显�
 独占basetemp、无匹配PID锁，不能准确归属，未按时间猜测删除。清理账本已保存。
 主线合后复核通过，完成分支已实际删除；未推送、未创建PR。G3.2将在本goal工具
 实际完成后激活，复用本轮工具和原20条证据，零原生预算，不重复本批验证。
+
+### G3.2 — 第二批10组合离线准入（已启动）
+
+G3.1工具goal已实际完成，用时约39分钟，主线收尾`af97037`，完成分支已删除。
+G3.2工具goal已激活，分支`codex/robotwin-g3-offline-batch2`。精确范围为click_bell、
+grab_roller、handover_block、handover_mic各clean/randomized，另含dump_bin_bigbin.clean
+和hanging_mug.clean；20条现存轨迹、242431812字节，目标2保留、现行比较目标10。
+[冻结计划](validation/robotwin-g3-offline-batch2-plan.json)绑定已审父计划和真实完成/启动回执。
+继续零原生/prepare/下载/HDF5预算、900秒离线处理和512MiB新增输出上限；复用
+已验证工具，只补实际缺项，不重读前批数组或在产品不变时重复全回归。当前只激活，
+尚未开始本批payload核验或更新gate。
