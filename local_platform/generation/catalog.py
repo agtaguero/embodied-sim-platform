@@ -293,6 +293,8 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                     from .source_replay_rollball_pose.source import source_identity as source_reader
                 if recipe["provider"] == "maniskill_source_replay_pusht_pose":
                     from .source_replay_pusht_pose.source import source_identity as source_reader
+                if recipe["provider"] == "maniskill_source_replay_pusht_pos":
+                    from .source_replay_pusht_pos.source import source_identity as source_reader
                 if recipe["provider"] == "robocasa_source_replay":
                     from .robocasa_sources import source_identity as source_reader
                 if recipe["provider"] == "robocasa_registry_source_replay":
@@ -324,6 +326,10 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
                 elif recipe["provider"] == "maniskill_source_replay_pusht_pose":
                     from .source_replay_pusht_pose.assets import asset_identity
                     execution["pusht_pose_replay_assets"] = asset_identity(
+                        runtime_root(), execution["maniskill_package_asset_root"])
+                elif recipe["provider"] == "maniskill_source_replay_pusht_pos":
+                    from .source_replay_pusht_pos.assets import asset_identity
+                    execution["pusht_pos_replay_assets"] = asset_identity(
                         runtime_root(), execution["maniskill_package_asset_root"])
                 elif recipe["benchmark_id"] == "maniskill":
                     from .source_replay import physx_library_identity
@@ -481,7 +487,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
         if not reason and recipe["benchmark_id"] == "maniskill":
             from local_platform.runners.maniskill import missing_assets, task_metadata
             robots = recipe["robot_id"] if isinstance(recipe["robot_id"], list) else [recipe["robot_id"]]
-            if recipe["method"] == "SOURCE_REPLAY" and recipe["provider"] not in {"maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose", "maniskill_source_replay_pusht_pose"}:
+            if recipe["method"] == "SOURCE_REPLAY" and recipe["provider"] not in {"maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose", "maniskill_source_replay_pusht_pose", "maniskill_source_replay_pusht_pos"}:
                 from .source_replay_maniskill_layouts import native_robots
                 robots = native_robots(execution["official_source"]["source"])
             missing = sorted({asset for robot in robots for asset in
@@ -697,11 +703,13 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
     sources += [(source, "maniskill_source_replay_rollball_pose") for source in rollball_pose_sources()]
     from .source_replay_pusht_pose.source import definitions as pusht_pose_sources
     sources += [(source, "maniskill_source_replay_pusht_pose") for source in pusht_pose_sources()]
+    from .source_replay_pusht_pos.source import definitions as pusht_pos_sources
+    sources += [(source, "maniskill_source_replay_pusht_pos") for source in pusht_pos_sources()]
     for source, provider in sources:
         benchmark = source["benchmark_id"]
         recipe_id = f"{benchmark}.{source['task_id'].replace('/', '.')}.source_replay.v1"
         recipe_name = f"{source['task_id']} · 官方示范重放"
-        if provider in {"maniskill_source_replay_pokecube_joint", "maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose", "maniskill_source_replay_pusht_pose"}:
+        if provider in {"maniskill_source_replay_pokecube_joint", "maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose", "maniskill_source_replay_pusht_pose", "maniskill_source_replay_pusht_pos"}:
             recipe_id = source["recipe_id"]
             recipe_name += " · " + source["control_mode"]
         if provider == "robocasa_registry_source_replay":
@@ -713,7 +721,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None):
              "robot_id": source["robot_id"], "control_mode": source["control_mode"],
              "sampling_preset": "fixed_source_episode", "official_source_id": source["id"],
              "description": "固定摘要的官方示范：仅恢复初始状态一次、执行原始动作并重新记录 RGB/T+1 状态和原生成功判定；有限源重放，不是新场景扩增。"},
-            "maniskill_ppo_pusht_ee" if provider == "maniskill_source_replay_pusht_pose" else
+            "maniskill_ppo_pusht_ee" if provider in {"maniskill_source_replay_pusht_pose", "maniskill_source_replay_pusht_pos"} else
             "maniskill_ppo_ee" if provider in {"maniskill_source_replay_pokecube_pose", "maniskill_source_replay_rollball_pose"} else
             "maniskill_replay" if benchmark == "maniskill" else "robocasa_replay" if benchmark == "robocasa" else "libero_replay")
 
