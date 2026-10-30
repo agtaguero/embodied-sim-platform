@@ -1,0 +1,107 @@
+{
+  "schema_version": "maniskill-g6110-ppo-plan.v1",
+  "status": "FROZEN_BEFORE_NATIVE",
+  "frozen_at": "2026-10-30T17:14:12.633096+00:00",
+  "base_commit": "0f50f4783817d4ac2c0c37836ae0618efad66029",
+  "scope": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "TwoRobotStackCube-v1",
+    "robot": [
+      "panda_wristcam",
+      "panda_wristcam"
+    ],
+    "policy_observation": "state",
+    "policy_state_dimension": 76,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "camera_names": [
+      "base_camera",
+      "panda_wristcam-0-hand_camera",
+      "panda_wristcam-1-hand_camera"
+    ]
+  },
+  "bindings": [
+    {
+      "recipe_id": "maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+      "control_mode": "pd_joint_delta_pos",
+      "identity_sha256": "32ac012a3cc4953fd6e8098880068c2b6abab777fa0d8e57337f071e7bbf0dc4",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/TwoRobotStackCube-v1/ppo_pd_joint_delta_pos_ckpt.pt",
+        "size_bytes": 1234082,
+        "sha256": "96a6f3bc26769f0308054e27dbf2dd5fe83b2f78fbe8f7f5e0b0c62cba8c3ab3"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/TwoRobotStackCube-v1/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+        "size_bytes": 281507,
+        "sha256": "ad6ec9174ef77b1fde5a052ba8825dab048f839c4dcf5aa9c2c2b14cab8af5f2"
+      },
+      "action_dimension": 16
+    }
+  ],
+  "per_binding_budget": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "request_max_steps": 2000,
+    "native_horizon": 100,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "native_order": [
+    "maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1"
+  ],
+  "warmups": 0,
+  "extra_candidates": 0,
+  "action_fidelity": "Unchanged original float32 actor_mean16 passed to original FlattenActionSpaceWrapper; original Dict order panda_wristcam-0 then panda_wristcam-1,8D each. Only original native controllers clip/scale. No manual replacement mapping.",
+  "state_and_data": "Original native76D state: both agents qpos9/qvel9, left/rightTCP7 each,goal_region_pos3,cubeA7,cubeB7,leftTCP-to-A3,rightTCP-to-B3,A-to-B3. Real dual PandaWristCam with original v3URDF/MultiAgent and TableSceneBuilder shared-noise initialization. All3 native RGB cameras T+1 and per-camera quality, both-arm nested proprio/fullstate,rawcommands,native success and training-reader. No hidden environments.",
+  "admission": "10 full; 1-9 complete quality successes partial with shortfall; 0 or unresolved execution error disabled. No budget extension.",
+  "runtime_fidelity": "Fixed metadata binds historicalbaab60ede2e89167c1b7aaed41a9aa8e690a9d1e1024-env rollouts; official historical/current differences in source-review. Current3.0.1 singleGPU first-success episodes prove compatibility only, not historical metrics.",
+  "preservation": "Previous38 official planner/PPO admitted identities/evidence unchanged; Poke position,PushT position,RoboTwin2,xArmStackCube remain deferred without reruns.",
+  "references": {
+    "fetch-record.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/fetch-record.json",
+      "sha256": "8487277c3d8088e5e55b597a54201538d15d810cbe41f256a1919724b5fe97da"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/source-review.json",
+      "sha256": "505530cd5e188a8564ed8b0faa3859f801f09ab462b5050e8a17dc2d8e6d9b15"
+    },
+    "checkpoint-inspection.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/checkpoint-inspection.json",
+      "sha256": "6048a5792be0c4d69b8e15dd92584094d75d7f765497a8eeaa2b446a5bcc635b"
+    },
+    "catalog-implementation-check.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/catalog-implementation-check.json",
+      "sha256": "9fe364d048b9f719b5c3f49f873532823caed5ab82ea16c74e287ae066e7a5f3"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/review.json",
+      "sha256": "117859637144bfe965ee3a88eefa3c31209bb84323248c5dc296fea2a86de61b"
+    },
+    "frontend-build.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/frontend-build.json",
+      "sha256": "d3f90eb0a423ba1c66064a5a31bcf86492eb40b48f3c648e63d8052af9684006"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/implementation-report.json",
+      "sha256": "5e90870f02687bac46430d6c20d6a6eb4f6be446ab264c2d0e7e25a3b0232be9"
+    },
+    "focused-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/focused-report.json",
+      "sha256": "4cbc70e56ed30fe2708211ea6472cbd6c1eed56bd115d647c1f1717103d1809b"
+    },
+    "pytest-focused.log": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/pytest-focused.log",
+      "sha256": "315f5f97aad3b946f352252f774a53e9817067cff8b42f08f476b1c1b612e0f0"
+    },
+    "preflight-ready.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/preflight-ready.json",
+      "sha256": "5bd4284dd209fe98dee87a6074e80d72794a6f3af58c1977b2265156aebc32c0"
+    }
+  },
+  "cleanup": "Retain canonical full success, necessary failure, official models/source/install caches. Remove ended fixture and redundant worker/publication files after identity/no-reference checks.",
+  "completion": "Focused/full regression, unchanged G619 frontend build hash reuse, reviewed gate, actual API/UI once shared refresh, docs,local commit/main ff/postcheck/branch cleanup; no push.",
+  "native_success": "Unmodified native evaluate/info.success: A-on-B XY<=norm(halfsizeXY)+.005 and abs(zoffset-.04)<=.005; B-goal XY<.06; left not grasp A and right not grasp B. No static condition. Official goal y=-.1 and all initialization RNG calls preserved."
+}

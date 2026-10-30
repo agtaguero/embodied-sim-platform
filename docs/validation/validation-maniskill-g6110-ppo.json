@@ -1,0 +1,231 @@
+{
+  "schema_version": "maniskill-g6110-ppo-validation.v1",
+  "status": "ACCEPTED_PENDING_API_UI_GIT",
+  "base_commit": "0f50f47",
+  "plan": "maniskill-g6110-ppo-plan.json",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "TwoRobotStackCube-v1",
+    "robot": [
+      "panda_wristcam",
+      "panda_wristcam"
+    ],
+    "policy_observation": "state",
+    "policy_state_dimension": 76,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "camera_names": [
+      "base_camera",
+      "panda_wristcam-0-hand_camera",
+      "panda_wristcam-1-hand_camera"
+    ]
+  },
+  "native_result": {
+    "status": "passed",
+    "native_batches": 1,
+    "attempts": 10,
+    "accepted": 10,
+    "commands": 164,
+    "results": [
+      {
+        "recipe_id": "maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+        "status": "passed",
+        "identity_sha256": "32ac012a3cc4953fd6e8098880068c2b6abab777fa0d8e57337f071e7bbf0dc4",
+        "generation_id": "gen-d0924d9a403042368eaf",
+        "dataset_id": "dataset-gen-d0924d9a403042368eaf",
+        "dataset_sha256": "0277bd47b269ff8df1598664aa401294d7d85305ae59d8f3cc6769c8ff7c2409",
+        "attempted_candidates": 10,
+        "accepted_episodes": 10,
+        "commands": 164,
+        "training_reader_transitions": 164,
+        "rgb_observation_samples": 522,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T17:14:27.359495+00:00",
+        "finished_at": "2026-10-30T17:14:49.585872+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/joint/report.json",
+        "raw_report_sha256": "94a7e4d5d38fc0e68abc6369332d79fecc900517860c45cddd21ae3b31095af5"
+      }
+    ],
+    "rejection_reasons": {},
+    "extra_candidates": 0,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true
+  },
+  "held_bindings": [],
+  "native_success": "Unmodified native evaluate/info.success: A-on-B XY<=norm(halfsizeXY)+.005 and abs(zoffset-.04)<=.005; B-goal XY<.06; left not grasp A and right not grasp B. No static condition. Official goal y=-.1 and all initialization RNG calls preserved.",
+  "state_and_data": "Original native76D state: both agents qpos9/qvel9, left/rightTCP7 each,goal_region_pos3,cubeA7,cubeB7,leftTCP-to-A3,rightTCP-to-B3,A-to-B3. Real dual PandaWristCam with original v3URDF/MultiAgent and TableSceneBuilder shared-noise initialization. All3 native RGB cameras T+1 and per-camera quality, both-arm nested proprio/fullstate,rawcommands,native success and training-reader. No hidden environments.",
+  "action_fidelity": "Unchanged original float32 actor_mean16 passed to original FlattenActionSpaceWrapper; original Dict order panda_wristcam-0 then panda_wristcam-1,8D each. Only original native controllers clip/scale. No manual replacement mapping.",
+  "version_limits": "Fixed metadata binds historicalbaab60ede2e89167c1b7aaed41a9aa8e690a9d1e1024-env rollouts; official historical/current differences in source-review. Current3.0.1 singleGPU first-success episodes prove compatibility only, not historical metrics.",
+  "prior_admissions": "Previous38 official planner/PPO admitted identities/evidence unchanged; Poke position,PushT position,RoboTwin2,xArmStackCube remain deferred without reruns.",
+  "tests": {
+    "focused": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 34,
+      "skipped": 0,
+      "failed": 0,
+      "warnings": 0,
+      "seconds": 0.19,
+      "summary": "34 passed in 0.19s",
+      "counts_from_log": {
+        "passed": 34
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/pytest-focused.log",
+      "log_sha256": "315f5f97aad3b946f352252f774a53e9817067cff8b42f08f476b1c1b612e0f0",
+      "basetemp": "/tmp/maniskill-g6110-pytest-focused",
+      "sources_unchanged": true,
+      "scope": [
+        "tests/test_generation_ppo_two_robot_stack.py"
+      ],
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/focused-report.json",
+      "execution_report_sha256": "4cbc70e56ed30fe2708211ea6472cbd6c1eed56bd115d647c1f1717103d1809b",
+      "cleanup": {
+        "status": "completed",
+        "root": "/tmp/maniskill-g6110-pytest-focused",
+        "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/pytest-focused-cleanup.json.gz",
+        "entries": 25,
+        "logical_regular_bytes": 190,
+        "initial_unique_inode_allocated_bytes": 102400,
+        "fifo_test_fixtures": 0,
+        "protected": "All G6110 evidence, native outputs, runtime/model/asset/cache directories are outside this root.",
+        "root_exists": false,
+        "compressed_manifest_sha256": "3c07d9834fbb93594b643ea07d32154cce50916b7a4ca35697ef79f338fe9cbe",
+        "uncompressed_manifest_sha256": "4d7f3164b6d93f7b29fae75ce5e05fad8c92db3e0bcf1a86187c58914d6d2e86",
+        "compressed_manifest_bytes": 1387,
+        "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+      }
+    },
+    "full_regression": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4344,
+      "skipped": 14,
+      "failed": 0,
+      "warnings": 2,
+      "seconds": 203.26,
+      "summary": "4344 passed, 14 skipped, 2 warnings in 203.26s (0:03:23)",
+      "counts_from_log": {
+        "passed": 4344,
+        "skipped": 14,
+        "warnings": 2
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/pytest-full.log",
+      "log_sha256": "bdf9d864fc16e1250b72e9c7df370fe54b26bfea07a625838a1851434198ffba",
+      "basetemp": "/tmp/maniskill-g6110-pytest-full",
+      "sources_unchanged": true,
+      "scope": "complete platform test suite after frozen G6.1.10 implementation",
+      "exit_status_capture": "direct subprocess returncode; no pipeline",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/pytest-run-context.json",
+      "context_sha256": "1f88d2a80809c13c018af241194f1a4eca71eecc3769a849c926a8081d4a5231",
+      "frozen_plan_sha256": "e98e5e77f970f4a27fee2611705aa82e21e482c488fa9a5f56c4fa1b7bbf78c8",
+      "implementation_source_sha256": {
+        "local_platform/generation/catalog.py": "2a41041481e501e70256b5887bf32a929843e9b075ef5d30e4f3837c5aac902a",
+        "local_platform/generation/native_ppo_two_robot_stack/__init__.py": "05eac2ccef58eadbfd3450edc1cf6f1d411a3415dc97da4cad5da7185edf2115",
+        "local_platform/generation/native_ppo_two_robot_stack/assets.py": "5ba62d7e07a7239295f41b2b7fbf52cf5cfcc25d05bf7d19598deaae80c2e992",
+        "local_platform/generation/native_ppo_two_robot_stack/policy.py": "d47ae16dac8574f57075e7cf91360eccc67e2742713f5132795c4d36076624c2",
+        "local_platform/generation/native_ppo_two_robot_stack/validation.py": "87f39c2fa1c30212dc491504aeb630b76a59f7bd981e1dc32e4f71aa080924e8",
+        "local_platform/generation/providers/maniskill_official_ppo_two_robot_stack.json": "efdbe209173d219cecc4ceb4bf9daec3ecab1b0576fc5377211d49036ddbe949",
+        "tests/test_generation_ppo_two_robot_stack.py": "dc46be8bb5985e67430d826c28786649bb4306be88a257d64ba6b54e259a19bc"
+      },
+      "suite_sources_unchanged": true,
+      "base_commit": "0f50f4783817d4ac2c0c37836ae0618efad66029",
+      "runner": {
+        "path": "/tmp/maniskill-g6110-run-pytest.py",
+        "sha256": "1ccefb7bff3aa089f37dddb24125b12d1d7ed9a550bdf58c98209447b4e48770",
+        "reused_source": "/tmp/maniskill-g619-run-pytest.py",
+        "reused_source_sha256": "cdd9a745d206b2ff1a93c5a8fc4ecbb372a7c5bc71d1819b4ee0c2ad9b86ae94"
+      },
+      "existing_skip_explanation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/test-skip-review.json",
+        "sha256": "da7c00775228e607dddc0b3a742c2ae1e1fc62006550ca53e76669d1e4747ee7",
+        "skipped": 14,
+        "scope": "Actual current -rs reasons recorded; inherited14 skips unchanged and all34 new stack tests passed. No rerun."
+      },
+      "warning_notes": [
+        "Existing StarletteDeprecationWarning for httpx testclient.",
+        "Existing PytestRemovedIn10Warning for PushT zip parametrize; no new warning."
+      ]
+    }
+  },
+  "frontend": {
+    "change": "No frontend changes; all source and served G619 artifact hashes verified unchanged, no rebuild.",
+    "build_status": "passed",
+    "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/frontend-build.json"
+  },
+  "references": {
+    "preflight-ready.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/preflight-ready.json",
+      "sha256": "5bd4284dd209fe98dee87a6074e80d72794a6f3af58c1977b2265156aebc32c0"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/source-review.json",
+      "sha256": "505530cd5e188a8564ed8b0faa3859f801f09ab462b5050e8a17dc2d8e6d9b15"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/review.json",
+      "sha256": "117859637144bfe965ee3a88eefa3c31209bb84323248c5dc296fea2a86de61b"
+    },
+    "native-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/native-summary.json",
+      "sha256": "e879d169b8f25798a7b3de2436ff5c0864c11b686cffc66c87d5ebaadbba4ee6"
+    },
+    "data-contract-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/data-contract-review.json",
+      "sha256": "fb0bdd89f95b123a355da39e255b0d1737f80fb4442e4230298b9cf3b512bd71"
+    },
+    "test-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/test-report.json",
+      "sha256": "0b65b22728515be75aefbc2b7132a7a505338d31718d7cf42031aa544a978f6f"
+    },
+    "frontend-build.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/frontend-build.json",
+      "sha256": "d3f90eb0a423ba1c66064a5a31bcf86492eb40b48f3c648e63d8052af9684006"
+    },
+    "native-cleanup-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/native-cleanup-summary.json",
+      "sha256": "7e242f13781d1a2f3c56c3bb84c5ce89226df0f2bded91799a8d8f797aaa8bfc"
+    }
+  },
+  "retention": {
+    "canonical_episodes": 10,
+    "removed_native_files": 40,
+    "removed_native_logical_bytes": 30553442,
+    "fixture_cleanup": {
+      "status": "completed",
+      "root": "/tmp/maniskill-g6110-pytest-full",
+      "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/pytest-full-cleanup.json.gz",
+      "entries": 87018,
+      "logical_regular_bytes": 83761789,
+      "initial_unique_inode_allocated_bytes": 422367232,
+      "fifo_test_fixtures": 5,
+      "protected": "All G6110 evidence, native outputs, runtime/model/asset/cache directories are outside this root.",
+      "root_exists": false,
+      "compressed_manifest_sha256": "7cfb58859823d11beafa44b257fec56563c3ca37099fcb2eb2c725356d909ac0",
+      "uncompressed_manifest_sha256": "b1f72e160158884062c979e6f063aa1cf62306c758754ae6bfec2a69015559f2",
+      "compressed_manifest_bytes": 1471170,
+      "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta.",
+      "temporary_link": {
+        "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+        "target": "/home/byd/Projects/sim-platform/.venv",
+        "created_by_this_run": true,
+        "dev": 66307,
+        "inode": 39849988,
+        "mode": 41471,
+        "size": 37,
+        "mtime_ns": 1793380473059526379,
+        "ctime_ns": 1793380473059526379,
+        "process_references": [],
+        "removed": true,
+        "target_environment_preserved": true
+      }
+    },
+    "official_models_source_runtime_install_caches_preserved": true
+  },
+  "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6110-ppo-two-robot-stack-20261031/final-integration-record.json",
+  "next": "G6.1.11 remaining G4 official publication group audit (AnymalC-Reach candidate): verify task, robot, original Agent/state/controller and historical support before any native execution."
+}

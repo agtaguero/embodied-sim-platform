@@ -181,7 +181,7 @@
       "metadata_revision_rule": "The inspected26policy-associated trajectory metadata JSONs plusPeg RL metadata were fetched frommain. Full bodies were not retained, so Gitblob comparison to the frozenHFtree was not performed. Extracted fields and SHA256 are recorded; before implementing each policy, fetch only its metadata at the pinnedrevision and verify. Weight links/LFSdigests are frozen.",
       "result_report": "validation-maniskill-g61-ppo.json",
       "accepted_binding": "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
-      "next_subgoal": "G6.1.10 TwoRobotStackCube official published policy",
+      "next_subgoal": "G6.1.11 remaining G4 official publication group audit",
       "accepted_bindings": [
         "maniskill.PickCube-v1.panda.ppo.pd_joint_delta_pos.v1",
         "maniskill.PickCube-v1.panda.ppo.pd_ee_delta_pos.v1",
@@ -204,7 +204,8 @@
         "maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1",
         "maniskill.PushT-v1.panda_stick.ppo.pd_ee_delta_pose.v1",
         "maniskill.PushT-v1.panda_stick.ppo.pd_joint_delta_pos.v1",
-        "maniskill.TwoRobotPickCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1"
+        "maniskill.TwoRobotPickCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1",
+        "maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1"
       ]
     },
     {
@@ -355,6 +356,20 @@
       "held_bindings": [],
       "quantity_shortfalls": {},
       "next_subgoal": "G6.1.10 TwoRobotStackCube official published policy"
+    },
+    {
+      "id": "G6.1.10",
+      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "scope": "Official TwoRobotStackCube dual PandaWristCam state76 jointdelta PPO; native100, original FlattenActionSpaceWrapper raw16 and3real cameras, preserves38priorbindings.",
+      "result_report": "validation-maniskill-g6110-ppo.json",
+      "accepted_bindings": [
+        "maniskill.TwoRobotStackCube-v1.panda_wristcam.panda_wristcam.ppo.pd_joint_delta_pos.v1"
+      ],
+      "accepted_episodes": 10,
+      "attempted_candidates": 10,
+      "held_bindings": [],
+      "quantity_shortfalls": {},
+      "next_subgoal": "G6.1.11 remaining G4 official publication group audit"
     },
     {
       "id": "G6.2",
