@@ -309,7 +309,7 @@
     },
     {
       "id": "G6.1.7",
-      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "status": "DONE",
       "scope": "Official LiftPegUpright Panda state32 EEpose/jointdelta PPO; independent provider preserves33 prior identities, v2URDF/native50 and unmodified Euler index2/height success. No published position model.",
       "result_report": "validation-maniskill-g617-ppo.json",
       "accepted_bindings": [

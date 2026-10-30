@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g617-ppo-validation.v1",
-  "status": "ACCEPTED_PENDING_API_UI_GIT",
+  "status": "ACCEPTED",
   "base_commit": "1fdc4f4",
   "plan": "maniskill-g617-ppo-plan.json",
   "official_binding": {
@@ -195,5 +195,15 @@
     "official_models_source_runtime_install_caches_preserved": true
   },
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/final-integration-record.json",
-  "next": "G6.1.8 PushT official published PPO: independently audit PandaStick/7 joints, state31, action3/6/7 and horizon100; verify tensors/metadata and exact native overlap success before freezing."
+  "next": "G6.1.8 PushT official published PPO: independently audit PandaStick/7 joints, state31, action3/6/7 and horizon100; verify tensors/metadata and exact native overlap success before freezing.",
+  "integration": {
+    "feature_commit": "7cc0dc28f36660f13e3435c2636d3e181085937d",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/api-review.json",
+    "api_review_sha256": "b03ad0ef2e991316c9d0f43c5b88b2540f86ef6e13507e0ee74ad4c1e866c72e",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/ui-review.json",
+    "ui_review_sha256": "a37aa555c69d8a23a52b23a45650c20b55d6768b5bdcdd5b502d1be29803fa43",
+    "api_ui_status": "passed; actual accepted quantities and availability verified;33 previous identities preserved;20 official policy options across7 implemented tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/final-integration-record.json"
+  }
 }
