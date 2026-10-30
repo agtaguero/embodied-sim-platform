@@ -1,0 +1,222 @@
+{
+  "schema_version": "robotwin-cabinet-investigation-plan.v1",
+  "goal_id": "G3.13",
+  "status": "ACTIVE_PENDING_PREFLIGHT",
+  "base_commit": "b0ec2e574596480989bce1ab03fb15999c9e9f60",
+  "branch": "codex/robotwin-g3-cabinet-investigation",
+  "activated_at": "2026-10-30T08:26:09+00:00",
+  "reviewed_parent_plan": {
+    "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/docs/validation/robotwin-g3-followup-plan.json",
+    "sha256": "88e046dfb67dd0a13c3272f999ae09700a83269b4d86bcc9d691e2ed178256c6"
+  },
+  "scope": {
+    "id": "G3.13",
+    "kind": "bounded_zero_success_investigation",
+    "status": "ACTIVE_PENDING_PREFLIGHT",
+    "recipe_ids": [
+      "robotwin.put_object_cabinet.randomized.script.v1"
+    ],
+    "native_candidate_budget": 8,
+    "historical": {
+      "candidates": 8,
+      "successes": 0,
+      "actual_job_seconds": 155.129855,
+      "report_outer_seconds": 155.663479,
+      "configured_wall_seconds": 240,
+      "target_episodes": 2,
+      "prior_preparation_count": null
+    },
+    "limits": {
+      "target_episodes": 10,
+      "total_new_candidate_executions_max": 8,
+      "diagnostic_candidates_included_max": 2,
+      "formal_candidates_after_diagnosis_max": 6,
+      "preparation_attempts_max": 1,
+      "preparation_wall_seconds_max": 30,
+      "new_total_wall_seconds_max_including_preparation_diagnostics_formal_cleanup": 240,
+      "max_steps_per_candidate": 2000,
+      "max_new_bytes": 2147483648,
+      "extra_warmup_resets": 0
+    },
+    "cumulative_caps": {
+      "candidate_executions_including_diagnostics": 16,
+      "historical_actual_job_plus_new_total_seconds": 395.129855,
+      "note": "Original preparation time/count is unavailable, so this is not a claimed complete lifetime native cost. New envelope includes preparation and cleanup; record real elapsed rather than rewriting configured historical240 as actual."
+    },
+    "stages": [
+      "One readiness/preparation pass; any simulator setup/reset attempting a seed counts in the eight-candidate envelope.",
+      "Inspect original seeds 3844042475 then 1930590470 with planner stage/result logging, at most two diagnostic candidates.",
+      "If both fail the same unresolved stage, stop and retain zero; do not spend remaining candidates blindly.",
+      "At most six formal candidates only after diagnosis explains the failure and exact official execution identity/contract is frozen. A required code fix interrupts this envelope for separate validation.",
+      "Reuse any qualifying success under the partial rule only after full data/identity checks; zero success remains closed."
+    ],
+    "seed_policy": "Original diagnostic seeds 3844042475 then 1930590470; any formal continuation seed list must be derived and frozen from the original seed=42 candidate schedule after existing candidate7, before execution. No seed substitution or warmup outside envelope.",
+    "remaining_zero": "Keep closed. Report actual investigated blocker and freeze any necessary further goal; do not claim full RoboTwin delivery or automatically spend another envelope."
+  },
+  "global_boundaries": [
+    "Only the frozen official 50 tasks x clean/randomized, SAPIEN, aloha-agilex, cuRobo; no engine port, upstream source modification, custom synthesis or robot expansion.",
+    "Existing 12 formal20 +83 small2 +4 partial1 =410 retained successes; target10 comparison does not authorize replacement or duplicate counting.",
+    "Future native maximum proposed =12 executions (4 exception diagnostics +8 cabinet envelope). This does not consume or transfer the old RoboCasa extra200 allowance. Activation requires task-specific source/runtime/identity checks and exact plan; no native execution in G3.0.",
+    "Record original wall-budget overruns honestly; prior preparation count/time unknown, so cumulative job+new-budget is not claimed total lifetime cost.",
+    "Reuse one audit implementation. Run appropriate tests only for implementation changes; do not repeat full regressions/builds for identical product code and metadata-only batches. Gate changes still need one main/deployed/UI postcheck with recorded scope.",
+    "No unchanged-state polling, blanket re-downloads or complete catalog probes more than needed for actual deployment verification."
+  ],
+  "original_evidence": {
+    "recipe_id": "robotwin.put_object_cabinet.randomized.script.v1",
+    "inventory_pointer": "/recipes/79",
+    "original_report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/registry-robotwin-smoke-v1/robotwin.put_object_cabinet.randomized.script.v1.json",
+      "sha256": "b019cbba06b740b451f1e0026a76a9627cb2a972a2c4f1384355f09dc942b167",
+      "size_bytes": 2951,
+      "expected_sha256": "b019cbba06b740b451f1e0026a76a9627cb2a972a2c4f1384355f09dc942b167",
+      "sha256_matches_expected": true
+    },
+    "original_plan": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/data/generation/plans/gplan-ed33a178e88548c49944.json",
+      "sha256": "4ca737d3df2e86639e87da8b15bd016572b8b3e7d3b8b00392d0c4a752713897",
+      "size_bytes": 3108
+    },
+    "original_job": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/data/generation/jobs/gen-8baa6074878e4c47b480.json",
+      "sha256": "a951979ef1baf6da198b64db7f2180c49e5338d040d9add91725edf204b98d48",
+      "size_bytes": 545
+    },
+    "original_identity_sha256": "b7e21892c3cd6bd9319824144f3197ec131aafccb20d4d759399bc8b835aeeb9",
+    "original_worker_sha256": "49c5d2ac1ceb9546243770bcc8e7bf301f8068437b5ab1b0f2cea9e75a930594",
+    "provider_sha256": "1958ea5a7bb4f8e97efee374726385cf5c922cbe00657048fcb8e7f08259472c",
+    "canonical_manifest": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/data/datasets/dataset-gen-8baa6074878e4c47b480/manifest.json",
+      "sha256": "e14606094813d272fb539d70480d0e5549181b4bc11b09957e9434655735edc0"
+    },
+    "canonical_episodes": 0,
+    "original_candidate_ledger": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/data/generation/outputs/gen-8baa6074878e4c47b480/candidates.json",
+      "sha256": "89591666f00b19025d7405cabfe842b6daea21471f88b81208e0389819e0b768"
+    },
+    "original_logs": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/data/generation/outputs/gen-8baa6074878e4c47b480/logs.jsonl",
+      "sha256": "cd1b94cebb56c32ef81248d097e5f6839a33e9efac6bed21de5bfa5057c3ba3f"
+    },
+    "original_spec": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/data/generation/outputs/gen-8baa6074878e4c47b480/spec.json",
+      "sha256": "f429dd137faaf110ad8ab9c80db992724851bf9beadec85d7a64ff67cb30f840"
+    },
+    "original_provider_result": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/generation-expansion-20261024/native/robotwin-window7-local-20261025-v1/data/generation/outputs/gen-8baa6074878e4c47b480/provider-result.json",
+      "sha256": "ede1cfa92948e53aa4b6f0ca4bd09fd419bbac32806e1abe0ccc08476c05a0d7"
+    },
+    "terminal_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "progress_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "unterminated_progress_indices": [],
+    "historical_preparation_count": null
+  },
+  "source_inventory": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/inventory.json",
+    "sha256": "510eb7b8383f6f6732ae053895620aef3281ae4d47855687018a057fc09a7645"
+  },
+  "contracts": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-evidence-20261030/contracts-review.json",
+    "sha256": "b8cb9a0ca345faf4be47d6b774a27f115f773a6270d4096c558062edb68f9de6"
+  },
+  "previous_goal_completion": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/goal-tool-completion.json",
+    "sha256": "7221396ff248575bdde4995360c82f38401502b5c501d0268121d18b96239669"
+  },
+  "previous_main_integration": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/final-integration-record.json",
+    "sha256": "ba2099b979c7bb4d93c176bcd8197f5015b30ceb02750d9927e3978cbd7dfb2a"
+  },
+  "previous_deployed_snapshot": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/deployed-catalog.json",
+    "sha256": "b4499adb953797c638426084442e0161e850f8f8a05d7fb8426ff16b0bd2574e"
+  },
+  "previous_deployed_api": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/deployment-api-check.json",
+    "sha256": "22b731fe8963ec68366f0b661f6c2ffc011459384ea27af9ba0bb782def20387"
+  },
+  "previous_deployed_ui": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-rejection-traceback-20261030/deployment-ui-check.json",
+    "sha256": "36a9bfba7138fceb6922bf73f4c773968118569c9670278b5c943ffc4a75a750"
+  },
+  "goal_tool_created": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030/goal-tool-created.json",
+    "sha256": "c3d0a98be58295268ccfb966ef4a49becba2b2cb72b01b5970697bb4f97643be"
+  },
+  "baseline_gate_sha256": "1c121ce636d14aef5c51314dbd1ab379149fb1edb1ca8a0d932a5755473efc71",
+  "diagnostic_seed_sequence": [
+    3844042475,
+    1930590470
+  ],
+  "formal_candidate_schedule": [
+    {
+      "index": 8,
+      "seed": 1730100794
+    },
+    {
+      "index": 9,
+      "seed": 1961025791
+    },
+    {
+      "index": 10,
+      "seed": 364532752
+    },
+    {
+      "index": 11,
+      "seed": 310065742
+    },
+    {
+      "index": 12,
+      "seed": 1699680096
+    },
+    {
+      "index": 13,
+      "seed": 376607143
+    }
+  ],
+  "formal_candidate_schedule_basis": {
+    "algorithm": "int.from_bytes(sha256(utf8(\"native-generation-v1:42:<index>\"))[:4], \"big\")",
+    "source": {
+      "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/local_platform/generation/native.py",
+      "sha256": "e260e686831927afaad9b36881ab9c4225f8740b798f40e6cf18eecb704ed85d"
+    },
+    "only_if_diagnosis_closed_and_within_existing8_and240_limits": true
+  },
+  "execution_started": false,
+  "native_candidates": 0,
+  "payload_reads": 0,
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-g3-cabinet-investigation-20261030",
+  "minimum_free_bytes": 5368709120,
+  "required_before_native": [
+    "Current exact official source/runtime/config/asset/provider identity and plan guard verification.",
+    "Independent review of bounded planner-stage diagnostics; no source/capture/protocol changes.",
+    "One preparation clock at first runtime activity, count any setup/reset in8; record diagnostic/formal worker identities separately.",
+    "Stop on two unexplained same-stage failures; no automatic new envelope."
+  ],
+  "activation_checks": "Original report/manifest hashes and completed ledger/progress0–7 checked. Empty REJECTED manifest; no array read or native run. Current runtime and diagnostic implementation verification remains pending.",
+  "ui_handoff": {
+    "browser": "IAB",
+    "tab_id": "7",
+    "persistent_repl_handle": "g312Tab",
+    "use": "For actual gate change use public validation_* and actual UI; no API validation_evidence assumption."
+  },
+  "cleanup_policy": "Keep all current canonical arrays, original official source/assets/archives/caches and needed failure inputs. Delete only new unneeded temporary outputs after task exit and explicit per-file ledger; do not delete prerequisite datasets or rewrite original manifests.",
+  "excluded_withheld_recipe": "robotwin.put_bottles_dustbin.clean.script.v1"
+}

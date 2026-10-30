@@ -1124,3 +1124,14 @@ G3.12 已完成：main合后、真实API/UI均通过；总可用211项、RoboTwi
 已清理本轮两处pytest临时目录约84MB和退出的部署观察脚本，移除临时环境链接；
 保留两条准入canonical、精简诊断证据与逐文件清理清单、官方资产及安装缓存。
 完成分支安全删除，未推送；G3.13按已审零成功cabinet范围继续，bottles.clean仍暂缓。
+
+### G3.13 — cabinet randomized 零成功有限调查（已激活，未执行）
+
+G3.12已完成，工具用时40分44秒，主线`b0ec2e5`；两项1/10准入后RoboTwin原生可用98项。
+G3.13仅处理put_object_cabinet.randomized，
+[冻结计划](validation/robotwin-g3-cabinet-investigation-plan.json)绑定前批实际完成、部署结果和原失败证据。
+原账本及progress均0–7，无未终结progress，8次规划失败、0成功、manifest为REJECTED且无数组。
+本轮先核对官方身份再在总240秒/8次内调查：准备≤30秒、诊断≤2次、正式≤6次、无额外warmup；
+两次相同未解释阶段失败即停，需修改源码或协议则另立范围，零成功保持关闭。
+正式seed已由原master42、indices8–13预先冻结，只有诊断闭合才可执行；当前原生/数据读取均0。
+G3.12部署观察曾误读不公开字段，已用保存的ready公开API结果完成复核，未重扫；下一批沿用公开字段。
