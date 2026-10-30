@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g619-ppo-validation.v1",
-  "status": "ACCEPTED_PENDING_API_UI_GIT",
+  "status": "ACCEPTED",
   "base_commit": "4067578",
   "plan": "maniskill-g619-ppo-plan.json",
   "official_binding": {
@@ -226,7 +226,25 @@
         "target_environment_preserved": true
       }
     },
-    "official_models_source_runtime_install_caches_preserved": true
+    "official_models_source_runtime_install_caches_preserved": true,
+    "all_fixture_cleanup": {
+      "status": "completed",
+      "logical_bytes": 171833161,
+      "entries": 174717,
+      "roots": [
+        "/tmp/maniskill-g619-pytest-full",
+        "/tmp/maniskill-g619-pytest-focused",
+        "/tmp/maniskill-g619-display-fix-pytest-full",
+        "/tmp/maniskill-g619-display-fix-pytest-focused"
+      ]
+    },
+    "frontend_cleanup": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/frontend-cleanup.json",
+      "sha256": "512e298719ab8a72e04c1389771bf7218d63a1d2c28bb8d1bd75bab46e688e3e",
+      "files": 4,
+      "logical_bytes": 833546
+    },
+    "total_logical_bytes_removed": 235673399
   },
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/final-integration-record.json",
   "next": "G6.1.10 TwoRobotStackCube official published joint-delta PPO: independently audit dual PandaWristCam task/state/controller/initialization/success; no reuse of native acceptance from PickCube.",
@@ -369,5 +387,15 @@
         "target_environment_preserved": true
       }
     }
+  },
+  "integration": {
+    "feature_commit": "23d3820082ce503284377bf8bdabc7e773c348ec",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/api-review.json",
+    "api_review_sha256": "3d81fc89a291854eb400b1e66ba08a4329541931fe52d6b506456126e19bbcbf",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/ui-review.json",
+    "ui_review_sha256": "2d439d8bac52a72224b8f6c334a25ff7e8b648e2cb4cca1749af47bda334bb8c",
+    "api_ui_status": "passed; actual accepted quantities and availability verified;37 previous identities preserved;24 official policy options across9 implemented tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g619-ppo-two-robot-pick-20261031/final-integration-record.json"
   }
 }

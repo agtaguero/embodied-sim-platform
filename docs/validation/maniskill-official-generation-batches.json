@@ -344,7 +344,7 @@
     },
     {
       "id": "G6.1.9",
-      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "status": "DONE",
       "scope": "Official TwoRobotPickCube dual PandaWristCam state66 jointdelta PPO; native100, original FlattenActionSpaceWrapper raw16 and3real cameras, preserves37priorbindings.",
       "result_report": "validation-maniskill-g619-ppo.json",
       "accepted_bindings": [
