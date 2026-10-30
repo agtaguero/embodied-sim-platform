@@ -1,7 +1,7 @@
 {
   "schema_version": "robotwin-offline-admission-plan.v1",
   "goal_id": "G3.6",
-  "status": "VERIFIED_PENDING_MAIN_AND_DEPLOYMENT",
+  "status": "COMPLETED",
   "activated_at": "2026-10-30T05:46:27.300297+00:00",
   "base_commit": "b810198f0a6715fd13deacd5c4825718751ee883",
   "branch": "codex/robotwin-g3-offline-batch6",
@@ -12,7 +12,7 @@
   "scope": {
     "id": "G3.6",
     "kind": "offline_small2_admission",
-    "status": "ACTIVE",
+    "status": "COMPLETED",
     "recipe_ids": [
       "robotwin.place_dual_shoes.randomized.script.v1",
       "robotwin.place_empty_cup.clean.script.v1",
@@ -139,8 +139,9 @@
   "ui_handoff": {
     "browser": "IAB",
     "tab_id": "7",
-    "persistent_repl_handle": "g35Tab",
+    "persistent_repl_handle": "g36Tab",
     "use": "Reuse after main update; reset cua and rebind same tab immediately if stale browser.user unavailable. Bind may inspect old AX without refreshing; reload only after deployed API ready. No predeployment catalog request."
   },
-  "current_note": "Independent review passed exact scope/identity/original targets and failures/phase4+5 history/20current-byte and flags/10new gates. Await ff-main and actual deployed API/UI closeout."
+  "current_note": "Exact10 independent review, ff-only main, actual API/UI, retained stat and cleanup passed. Original2/2 retained; current2/10 accepted_partial. Completed feature branch deleted, no push.",
+  "completed_at": "2026-10-30T05:56:39.115152+00:00"
 }

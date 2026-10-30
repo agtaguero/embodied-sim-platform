@@ -921,7 +921,7 @@ place_object_scale.clean，共20条、262816205字节。[冻结计划](validatio
 已验证工具，产品不变不重复全测，为目录加载和Git收尾留足时间。当前仅激活，
 未开始本批数组核验或修改gate；验证页tab7保留，下一批仅合后刷新。
 
-### G3.6 — 第六批10组合离线审核（待合后复核）
+### G3.6 — 第六批10组合离线审核（已完成）
 
 20条现存轨迹各完成一次当前SHA核验，仅补completion flags，全部通过；历史前6项
 phase4、后4项phase5已明确逐条prefix/padding及clock检查，可复用，未重新遍历reader。
@@ -932,4 +932,10 @@ phase4、后4项phase5已明确逐条prefix/padding及clock检查，可复用，
 10项此前均未准入，候选gate新增10项、其余175项不变；均保留原诊断2/2，现行按2/10
 部分成功准入。产品不变、不重复全回归/构建，零原生/prepare/下载/HDF5；无新数组
 副本或待删测试数据，canonical/官方资产/安装缓存保留。
-[本批记录](validation/validation-robotwin-g3-offline-batch6.json)绑定证据，待独立审核后合入及页面复核。
+[本批记录](validation/validation-robotwin-g3-offline-batch6.json)绑定证据，独立审核、合入及页面复核均通过。
+
+G3.6以`bf967d8`快进main，产品不变、未重启服务。一次合后后台目录加载231秒，
+实际API和页面逐项核对10项2/10说明及可选状态通过；总可用185、RoboTwin原生脚本72。
+已有8作业/8数据集/56运行摘要不变，20条最终stat与一次SHA核验时一致，无重读。
+完成分支已删除，未推送；本批无废弃数组或需删除的临时数据，只保留必要小型证据、
+canonical、官方资产及安装缓存。最终完成回执在下一目标激活时绑定。
