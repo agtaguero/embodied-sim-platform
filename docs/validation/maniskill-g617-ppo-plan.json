@@ -1,0 +1,115 @@
+{
+  "schema_version": "maniskill-g617-ppo-plan.v1",
+  "status": "FROZEN_BEFORE_NATIVE",
+  "frozen_at": "2026-10-30T15:41:40.547993+00:00",
+  "base_commit": "1fdc4f4b4902f44c3e3317eddfcdf08e4917aa7e",
+  "scope": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "LiftPegUpright-v1",
+    "robot": "panda",
+    "policy_observation": "state",
+    "policy_state_dimension": 32,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "camera_names": [
+      "base_camera"
+    ]
+  },
+  "bindings": [
+    {
+      "recipe_id": "maniskill.LiftPegUpright-v1.panda.ppo.pd_ee_delta_pose.v1",
+      "control_mode": "pd_ee_delta_pose",
+      "identity_sha256": "4372cef88dc2feeed6c186b6338df949842a0fc601f0129979ceab1008b7ff5a",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/ppo_pd_ee_delta_pose_ckpt.pt",
+        "size_bytes": 1134626,
+        "sha256": "4b0372fca3cf336f94ccb17a6e507890604ea0470dbc75e2a7971321afe83e95"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/trajectory.none.pd_ee_delta_pose.physx_cuda.json",
+        "size_bytes": 191843,
+        "sha256": "a8b33321ae27e4b92434ce45f2124aa96d5e49ab4c4701b16a7dc9f6f70f5f28"
+      },
+      "action_dimension": 7
+    },
+    {
+      "recipe_id": "maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1",
+      "control_mode": "pd_joint_delta_pos",
+      "identity_sha256": "62c613bd5b6be41fe27361ed6b4c7a17463c1fcb9b9594aa07a0e46d86965120",
+      "checkpoint": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/ppo_pd_joint_delta_pos_ckpt.pt",
+        "size_bytes": 1135650,
+        "sha256": "b042c08a81736c33c1730dbe30898560d38833120f29563bd6ebc42e9aed0a95"
+      },
+      "metadata": {
+        "path": "/home/byd/Projects/sim-platform/.models/maniskill-ppo/d674485bbffdd533914e52d272fdda34c0515608/LiftPegUpright-v1/trajectory.none.pd_joint_delta_pos.physx_cuda.json",
+        "size_bytes": 189683,
+        "sha256": "18eb06e3a85677949cc3c69d8254cf91626f91f2132c3012a20aa26be71b93ad"
+      },
+      "action_dimension": 8
+    }
+  ],
+  "per_binding_budget": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "request_max_steps": 2000,
+    "native_horizon": 50,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "native_order": [
+    "maniskill.LiftPegUpright-v1.panda.ppo.pd_ee_delta_pose.v1",
+    "maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1"
+  ],
+  "warmups": 0,
+  "extra_candidates": 0,
+  "action_fidelity": "Original float32 actor_mean submitted and recorded unchanged; only official native controller handles clipping/scaling/rotation projection and GPU IK.",
+  "state_and_data": "Unchanged native32D state: agent qpos9, qvel9, tcp pose7 and peg pose7. Panda/v2URDF and native table initialization/noise/root, two-color peg geometry, xy uniform[-.1,.1], z.025 and euler2quat(pi/2,0,0). Complete T+1 RGB/proprio/fullstate/commands/native success/training reader; no hidden environments.",
+  "admission": "10 full; 1-9 complete quality successes partial with shortfall; 0 or unresolved execution error disabled. No budget extension.",
+  "runtime_fidelity": "Both fixed metadata bind baab60ede2e89167c1b7aaed41a9aa8e690a9d1e historical1024-env rollouts. Historical default Panda and task evaluate/initialization AST unchanged; current state gating preserves32D. Current3.0.1 single-GPU first-success episodes prove current compatibility, not historical metrics.",
+  "preservation": "Previous33 official planner/PPO admitted identities/evidence unchanged; Poke position0/20, RoboTwin2 and xArmStackCube remain deferred without reruns.",
+  "references": {
+    "fetch-record.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/fetch-record.json",
+      "sha256": "07a132561f3932bf7d86234a7ec2a84db05a9fb13b1ba22b00f4f9b7a200108c"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/source-review.json",
+      "sha256": "c14d5eba2484d094d1f9c674f7aba58ca0e72aa4febb86ed6d6679014712ad42"
+    },
+    "checkpoint-inspection.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/checkpoint-inspection.json",
+      "sha256": "f11081a6c55a327cf50e77ac326222c98ac96c02ed207325a1bf4768639fd25a"
+    },
+    "catalog-implementation-check.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/catalog-implementation-check.json",
+      "sha256": "74d69f7e24e18d4658f0def940b6dc66f296ad281cf41011ec5763c685000648"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/review.json",
+      "sha256": "caa8154d457e113dfba2587850fb20906422e4224ecd42d7840f42695f232ce6"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/implementation-report.json",
+      "sha256": "a8da7e3d72ed646564e995653bf13130121b86fa060aae4f0c5ab423216dcf5a"
+    },
+    "focused-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/focused-report.json",
+      "sha256": "75a1cbeb12878a5e02103fcbde6d93a040dcb2f177bd5207dae5e1cb89f6fca2"
+    },
+    "pytest-focused.log": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/pytest-focused.log",
+      "sha256": "72690025f39d98a0af8086e4407fa1d24a55b7cce993df416016332500ca2896"
+    },
+    "preflight-ready.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/preflight-ready.json",
+      "sha256": "2659cd2cd2fcad3da414edc44edd08be0c2438dbc6080b241267ab3d8301e953"
+    }
+  },
+  "cleanup": "Retain canonical full success, necessary failure, official models/source/install caches. Remove ended fixture and redundant worker/publication files after identity/no-reference checks.",
+  "completion": "Focused/full regression, reviewed gate, API/UI, docs, local commit/main ff/postcheck/branch cleanup; no push.",
+  "native_success": "Unmodified native evaluate/info.success: abs(abs(matrix_to_euler_angles(quaternion_to_matrix(peg.q),XYZ)[:,2])-pi/2)<.08 and abs(peg.z-.12)<.005. Executable index2 is authoritative despite docstring saying y. No added static/grasp condition."
+}

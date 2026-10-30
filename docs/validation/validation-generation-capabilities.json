@@ -6324,6 +6324,42 @@
       "worker_code_sha256": "71f658c196516681a764cba2121ad52c46cb7186585d98166ba11507b695e650",
       "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g616-ppo-stackcube-20261030/joint/report.json",
       "raw_report_sha256": "8438d4355f0825a1674c63df7b548266664bea7085af9fab738c99084c40431a"
+    },
+    "maniskill.LiftPegUpright-v1.panda.ppo.pd_ee_delta_pose.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 113,
+      "dataset_sha256": "176a502d1ba1192b6a9fef41afdee457b36786d9ee817f1c05b00acd8d53323d",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-902a73abda3a43bebe80",
+      "identity_sha256": "4372cef88dc2feeed6c186b6338df949842a0fc601f0129979ceab1008b7ff5a",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "6fee13fb998a5f9b666bc695f6e4db97b191395299facf8539355cec9b702151",
+      "quantity_shortfall": null,
+      "report": "docs/validation/validation-maniskill-g617-ppo.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "f9772ccd2c8de224f1399b8f99ef7b5ddb65f9d3e7fb4e0caffa9a49ce058c8e",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/pose/report.json",
+      "raw_report_sha256": "412bb6ebbc50379a317ed074ff6312edcea42e56b978f574ea08e26f7e25cd18"
+    },
+    "maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 139,
+      "dataset_sha256": "1e34880075beb7a0e470942a1ef47f57bf37c0a8d748472e81a9f0786c41d7e1",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-47e7b6d3ebcf47c8a93e",
+      "identity_sha256": "62c613bd5b6be41fe27361ed6b4c7a17463c1fcb9b9594aa07a0e46d86965120",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "2752c7a6a089d4458006ef0ed757281d3a7b521f7cec696b88891b812b018fb7",
+      "quantity_shortfall": null,
+      "report": "docs/validation/validation-maniskill-g617-ppo.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "f9772ccd2c8de224f1399b8f99ef7b5ddb65f9d3e7fb4e0caffa9a49ce058c8e",
+      "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/joint/report.json",
+      "raw_report_sha256": "70f92cb9ade1de40efec038b446803a495203773ea2167a587b14eff18dbd620"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

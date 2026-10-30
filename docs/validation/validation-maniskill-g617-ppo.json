@@ -1,0 +1,199 @@
+{
+  "schema_version": "maniskill-g617-ppo-validation.v1",
+  "status": "ACCEPTED_PENDING_API_UI_GIT",
+  "base_commit": "1fdc4f4",
+  "plan": "maniskill-g617-ppo-plan.json",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "LiftPegUpright-v1",
+    "robot": "panda",
+    "policy_observation": "state",
+    "policy_state_dimension": 32,
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "camera_names": [
+      "base_camera"
+    ]
+  },
+  "native_result": {
+    "status": "passed",
+    "native_batches": 2,
+    "attempts": 23,
+    "accepted": 20,
+    "commands": 252,
+    "results": [
+      {
+        "recipe_id": "maniskill.LiftPegUpright-v1.panda.ppo.pd_ee_delta_pose.v1",
+        "status": "passed",
+        "identity_sha256": "4372cef88dc2feeed6c186b6338df949842a0fc601f0129979ceab1008b7ff5a",
+        "generation_id": "gen-902a73abda3a43bebe80",
+        "dataset_id": "dataset-gen-902a73abda3a43bebe80",
+        "dataset_sha256": "176a502d1ba1192b6a9fef41afdee457b36786d9ee817f1c05b00acd8d53323d",
+        "attempted_candidates": 11,
+        "accepted_episodes": 10,
+        "commands": 113,
+        "training_reader_transitions": 113,
+        "rgb_observation_samples": 123,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T15:42:13.173112+00:00",
+        "finished_at": "2026-10-30T15:42:31.009168+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/pose/report.json",
+        "raw_report_sha256": "412bb6ebbc50379a317ed074ff6312edcea42e56b978f574ea08e26f7e25cd18"
+      },
+      {
+        "recipe_id": "maniskill.LiftPegUpright-v1.panda.ppo.pd_joint_delta_pos.v1",
+        "status": "passed",
+        "identity_sha256": "62c613bd5b6be41fe27361ed6b4c7a17463c1fcb9b9594aa07a0e46d86965120",
+        "generation_id": "gen-47e7b6d3ebcf47c8a93e",
+        "dataset_id": "dataset-gen-47e7b6d3ebcf47c8a93e",
+        "dataset_sha256": "1e34880075beb7a0e470942a1ef47f57bf37c0a8d748472e81a9f0786c41d7e1",
+        "attempted_candidates": 12,
+        "accepted_episodes": 10,
+        "commands": 139,
+        "training_reader_transitions": 139,
+        "rgb_observation_samples": 149,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-30T15:42:31.229563+00:00",
+        "finished_at": "2026-10-30T15:42:49.807590+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/joint/report.json",
+        "raw_report_sha256": "70f92cb9ade1de40efec038b446803a495203773ea2167a587b14eff18dbd620"
+      }
+    ],
+    "rejection_reasons": {
+      "native_horizon": 3
+    },
+    "extra_candidates": 0,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true
+  },
+  "held_bindings": [],
+  "success": "Unmodified native evaluate/info.success: abs(abs(matrix_to_euler_angles(quaternion_to_matrix(peg.q),XYZ)[:,2])-pi/2)<.08 and abs(peg.z-.12)<.005. Executable index2 is authoritative despite docstring saying y. No added static/grasp condition.",
+  "official_state_semantics": "Unchanged native32D state: agent qpos9, qvel9, tcp pose7 and peg pose7. Panda/v2URDF and native table initialization/noise/root, two-color peg geometry, xy uniform[-.1,.1], z.025 and euler2quat(pi/2,0,0). Complete T+1 RGB/proprio/fullstate/commands/native success/training reader; no hidden environments.",
+  "action_fidelity": "Original float32 actor_mean submitted and recorded unchanged; only official native controller handles clipping/scaling/rotation projection and GPU IK.",
+  "version_limits": "Both fixed metadata bind baab60ede2e89167c1b7aaed41a9aa8e690a9d1e historical1024-env rollouts. Historical default Panda and task evaluate/initialization AST unchanged; current state gating preserves32D. Current3.0.1 single-GPU first-success episodes prove current compatibility, not historical metrics.",
+  "prior_admissions": "Previous33 official planner/PPO admitted identities/evidence unchanged; Poke position0/20, RoboTwin2 and xArmStackCube remain deferred without reruns.",
+  "preflight": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/preflight-ready.json",
+  "review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/review.json",
+  "tests": {
+    "focused": {
+      "scope": [
+        "tests/test_generation_ppo_lift.py"
+      ],
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "warnings": 1,
+      "seconds": 0.12,
+      "summary": "14 passed, 1 warning in 0.12s",
+      "counts_from_log": {
+        "passed": 14,
+        "warning": 1
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/pytest-focused.log",
+      "log_sha256": "72690025f39d98a0af8086e4407fa1d24a55b7cce993df416016332500ca2896",
+      "warning_note": "The logged PytestCacheWarning is a sandbox read-only .pytest_cache warning, not a code failure; focused tests were not rerun.",
+      "cleanup": {
+        "status": "completed",
+        "root": "/tmp/maniskill-g617-pytest-focused",
+        "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/pytest-focused-cleanup.json.gz",
+        "entries": 25,
+        "logical_regular_bytes": 241,
+        "initial_unique_inode_allocated_bytes": 102400,
+        "fifo_test_fixtures": 0,
+        "root_exists": false,
+        "compressed_manifest_sha256": "0b62483f2ab47182018eba81891d2c854dd94cb39904c1df5661addbf50ea47d",
+        "uncompressed_manifest_sha256": "29fdff8238ca0dcedd64db4f1a32612459e8b05fbeecd557229f30cf375789bf",
+        "compressed_manifest_bytes": 2165,
+        "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+      }
+    },
+    "full_regression": {
+      "scope": "complete platform test suite after frozen G6.1.7 implementation",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4227,
+      "skipped": 12,
+      "failed": 0,
+      "warnings": 1,
+      "seconds": 204.14,
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/pytest-full.log",
+      "log_sha256": "9ae8cc8b47fddd2d166dbea0e6154fee37fcd39f401e9c84af7bce28f795532d",
+      "basetemp": "/tmp/maniskill-g617-pytest-full",
+      "pipefail": false,
+      "exit_status_capture": "direct subprocess returncode; no pipeline",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/pytest-run-context.json",
+      "context_sha256": "99750b564c5320cde898a650a5f5220cb053df779960c2b6421342e953cc1a11",
+      "frozen_plan_sha256": "f1d6c0dd76e0cd34540d1fd6986e18bf5d2cf8226f0fbd44ad4d324348183c9a",
+      "implementation_source_sha256": {
+        "local_platform/generation/catalog.py": "2927cdbba2a986d2f69ed4b2489387158acc8930ca6ae6e6e1074eb81075ba07",
+        "local_platform/generation/native_ppo_lift/__init__.py": "b6795d8b26212b7df0ba96b88a53f1a247dab1d4a439b5cca2145148eef7a293",
+        "local_platform/generation/native_ppo_lift/assets.py": "ef54d0fac7d1c118d7454c2710692df388e484681eba8cc7713908d48c5ef1e9",
+        "local_platform/generation/native_ppo_lift/policy.py": "6f2bb156695ba0227ced36d618afc15dc5ac5e3973760412965dd0793837846b",
+        "local_platform/generation/providers/maniskill_official_ppo_lift.json": "c17c5960979544c8d812dce75a7b529f0d97674874d568429493626579fefe13",
+        "tests/test_generation_ppo_lift.py": "94c5d849d07a9bd2b6c083883e1d501ba2a92f173c9a37990e23d21557ca754e"
+      },
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "base_commit": "1fdc4f4b4902f44c3e3317eddfcdf08e4917aa7e",
+      "runner": {
+        "path": "/tmp/maniskill-g617-run-pytest.py",
+        "sha256": "8d39cbc0899826621228efa72b08d2546957f0369ba212a4761b9931d767e119",
+        "reused_source": "/tmp/maniskill-g614-run-pytest.py",
+        "reused_source_sha256": "5d5c4c5b6a2dc11b71e11c2fad2fe91aa89037b38fe905568d6e21a4f839ac37"
+      },
+      "summary": "4227 passed, 12 skipped, 1 warning in 204.14s (0:03:24)",
+      "counts_from_log": {
+        "passed": 4227,
+        "skipped": 12,
+        "warning": 1
+      }
+    }
+  },
+  "frontend": "No frontend source changes; reuse hash-verified G6.1 build.",
+  "retention": {
+    "canonical_episodes": 20,
+    "removed_native_files": 80,
+    "removed_native_logical_bytes": 17414894,
+    "native_cleanup": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/native-cleanup-summary.json",
+    "fixture_cleanup": {
+      "status": "completed",
+      "root": "/tmp/maniskill-g617-pytest-full",
+      "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/pytest-full-cleanup.json.gz",
+      "entries": 86910,
+      "logical_regular_bytes": 83752512,
+      "initial_unique_inode_allocated_bytes": 421920768,
+      "fifo_test_fixtures": 5,
+      "protected": "All B617 logs/evidence/native outputs and all runtime/model/asset/cache directories are outside this root.",
+      "root_exists": false,
+      "compressed_manifest_sha256": "0ef443f63255b738e35d0944a4af259a66ca820731ec4db8d4f9156b12719ff4",
+      "uncompressed_manifest_sha256": "c49f75f4342045d81292e9f47c104bab53f876be94d5bbc1505e6332e584df56",
+      "compressed_manifest_bytes": 1473953,
+      "temporary_link": {
+        "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+        "target": "/home/byd/Projects/sim-platform/.venv",
+        "created_by_this_run": true,
+        "dev": 66307,
+        "inode": 39849939,
+        "mode": 41471,
+        "size": 37,
+        "mtime_ns": 1793374955775680934,
+        "ctime_ns": 1793374955775680934,
+        "process_references": [],
+        "removed": true,
+        "target_environment_preserved": true
+      },
+      "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+    },
+    "official_models_source_runtime_install_caches_preserved": true
+  },
+  "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g617-ppo-liftpeg-20261030/final-integration-record.json",
+  "next": "G6.1.8 PushT official published PPO: independently audit PandaStick/7 joints, state31, action3/6/7 and horizon100; verify tensors/metadata and exact native overlap success before freezing."
+}
