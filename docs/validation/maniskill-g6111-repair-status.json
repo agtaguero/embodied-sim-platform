@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g6111-repair-status.v1",
-  "status": "NATIVE_PASSED_PENDING_API_UI_GIT",
+  "status": "ACCEPTED_API_UI_MAIN_VERIFIED",
   "base_commit": "69c95bf7cded82bffc5b40cbd269950da3992633",
   "first_attempt": {
     "plan": "maniskill-g6111-ppo-plan.json",
@@ -69,7 +69,7 @@
   "preservation": {
     "prior39admittedidentities_unchanged": true,
     "gate_modified": true,
-    "main_merged": false,
+    "main_merged": true,
     "original_frozen_reports_unchanged": true,
     "required_old_source_snapshot_files": 7,
     "required_old_source_snapshot_bytes": 126751,
@@ -92,7 +92,7 @@
     },
     "all_fixture_and_native_logical_bytes": 184823087
   },
-  "next_decision": "No further budget decision pending. Complete API/UI/main integration and branch cleanup, then activate G6.2.",
+  "next_decision": "No pending decision; G6.1 closure verified, activate G6.2 after final Git audit.",
   "publication_reconciliation": {
     "scope": "26 fixed official PPO task/control publications; this is not the full official task registry.",
     "record": {
@@ -106,12 +106,12 @@
     "accepted_episodes": 223,
     "held_zero_success_bindings": 2,
     "fixed_pending_native_validation_bindings": 0,
-    "main_implemented_bindings": 25,
-    "additional_wip_binding": 1,
+    "main_implemented_bindings": 26,
+    "additional_wip_binding": 0,
     "current_anymal_native_acceptance": true,
     "previously_held_bindings_retried": 0,
     "trajectory_arrays_reopened": 0,
-    "goal_completed": false
+    "goal_completed": true
   },
   "next_stage_preflight": {
     "record": {
@@ -131,5 +131,6 @@
     "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/native-retry-authorization.json",
     "sha256": "16f054e3e45654525a7574a27d0af926f07c1a28391f144193ea2d47b55f649f"
   },
-  "cumulative_attempted_candidates": 30
+  "cumulative_attempted_candidates": 30,
+  "final_integration_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/final-integration-record.json"
 }

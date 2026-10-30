@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g6111-ppo-validation.v1",
-  "status": "ACCEPTED_PENDING_API_UI_GIT",
+  "status": "ACCEPTED",
   "base_commit": "69c95bf7cded82bffc5b40cbd269950da3992633",
   "plan": "maniskill-g6111-ppo-fix-plan.json",
   "official_binding": {
@@ -242,5 +242,15 @@
     "official_models_source_runtime_install_caches_preserved": true
   },
   "final_api_ui_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/final-integration-record.json",
-  "next": "G6.2 official demonstration replay/conversion: reconcile16 official task directories with existing evidence/caches, exact H5/metadata/robot/controller/initialstate binding, count separately from new synthesis. No new training or held-policy retries."
+  "next": "G6.2 official demonstration replay/conversion: reconcile16 official task directories with existing evidence/caches, exact H5/metadata/robot/controller/initialstate binding, count separately from new synthesis. No new training or held-policy retries.",
+  "integration": {
+    "feature_commit": "2fae2b8eca6024fcebc4ee796bf6cc107432e7b3",
+    "main_linear_ff": true,
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/api-review.json",
+    "api_review_sha256": "9001758c21c7933ef492dd29c3de6d19fa3f510b49b25169c09b176719ae807d",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/ui-review.json",
+    "ui_review_sha256": "a9731263acf4cc17baec0a28d1ab7b7ba8af175004514bff0971d477827bf265",
+    "api_ui_status": "passed; actual accepted quantities and availability verified;39 previous identities preserved;26 official policy options across11 implemented tasks",
+    "final_git_record": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6111-ppo-anymal-reach-20261031/fix/final-integration-record.json"
+  }
 }

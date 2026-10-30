@@ -172,7 +172,7 @@
     },
     {
       "id": "G6.1",
-      "status": "ALL_PUBLICATIONS_AUDITED_PENDING_G6111_INTEGRATION",
+      "status": "DONE_WITH_HELD_BINDINGS",
       "scope": "Official pretrained PPO rollout; start with one supported simple task and exact published weight/control/config, then extendsharedprovider to other bound combinations.",
       "weight_revision": "d674485bbffdd533914e52d272fdda34c0515608",
       "candidate_publications": 26,
@@ -384,7 +384,7 @@
     },
     {
       "id": "G6.1.11",
-      "status": "NATIVE_COMPLETED_PENDING_API_UI_GIT",
+      "status": "DONE",
       "scope": "Official AnymalC-Reach anymal_c state35 rawjointdelta12; native200, floatingroot and onebodycamera, preserves39prioridentities. Current3.0.1 compatibility only; historical SAPIEN velocity-layout difference recorded, no stateadapter.",
       "result_report": "validation-maniskill-g6111-ppo.json",
       "accepted_bindings": [
