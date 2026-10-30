@@ -967,3 +967,9 @@ put_bottles_dustbin.clean、put_object_cabinet.clean，共20条、283315137字�
 无新增数组，已删除退出的一次性报告组装脚本，保留必要证据、canonical和安装缓存。
 [本批记录](validation/validation-robotwin-g3-offline-batch7.json)绑定10项审核、9项准入与1项待诊断证据；
 独立审核、主线集成及实际API/UI复核完成后收尾。
+
+G3.7在900秒边界保存进度：`54b65e2`已快进main且合后元数据检查通过，
+API观察脚本误用内部字段，改用公开validation_*字段时缓存已过期并自动刷新。
+最新已见9项中的抽样2/10可用及bottles.clean不可用，但完整部署/UI与用户记录不变证明
+尚未收尾，不能称goal完成。保留`codex/robotwin-g3-offline-batch7`，不进入G3.8，
+不重复payload或原生；待明确追加有限收尾时间后复用在途目录结果完成剩余核验。
