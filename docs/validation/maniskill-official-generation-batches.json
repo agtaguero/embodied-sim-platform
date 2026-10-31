@@ -410,7 +410,7 @@
         "G6.2.6",
         "G6.2.7"
       ],
-      "next_subgoal": "G6.2.8: exact official PullCube-v1/panda/pd_joint_delta_pos SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS.",
+      "next_subgoal": "G6.2.8 API/UI and Git closure",
       "publication_scope": "16 official task directories/36 H5-JSON pairs inspected; publication inventory is not an admission or all ManiSkill tasks count."
     },
     {
@@ -503,6 +503,19 @@
       "accepted_episodes": 10,
       "attempted_candidates": 10,
       "next_subgoal": "G6.2.8: exact official PullCube-v1/panda/pd_joint_delta_pos SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS."
+    },
+    {
+      "id": "G6.2.8",
+      "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+      "scope": "Official PullCube-v1/panda/pd_joint_delta_pos exact SOURCE_REPLAY, isolated provider/source; replay is not new synthesis.",
+      "result_report": "validation-maniskill-g628-replay.json",
+      "accepted_bindings": [
+        "maniskill.PullCube-v1.panda.source_replay.pd_joint_delta_pos.v1"
+      ],
+      "held_bindings": [],
+      "accepted_episodes": 10,
+      "attempted_candidates": 10,
+      "next_subgoal": "G6.2.9: exact official PushCube-v1/panda/pd_ee_delta_pos SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS."
     },
     {
       "id": "G6.3",

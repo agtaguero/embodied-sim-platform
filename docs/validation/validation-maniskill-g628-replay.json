@@ -1,0 +1,422 @@
+{
+  "schema_version": "maniskill-g628-replay-validation.v1",
+  "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+  "base_commit": "9d170db3cf1671b2b20ce5f4c325c2bfecda5281",
+  "plan": "maniskill-g628-replay-plan.json",
+  "plan_sha256": "d40ea7cf8eef8270bd9ce4524de2d7f02cc47cbf19152a3aaa79cf396f57e59f",
+  "official_binding": {
+    "benchmark": "maniskill",
+    "version": "3.0.1",
+    "task": "PullCube-v1",
+    "robot": "panda",
+    "control_mode": "pd_joint_delta_pos",
+    "method": "SOURCE_REPLAY",
+    "recipe_id": "maniskill.PullCube-v1.panda.source_replay.pd_joint_delta_pos.v1",
+    "simulation_backend": "physx_cuda",
+    "environments_per_candidate": 1,
+    "camera_names": [
+      "base_camera"
+    ],
+    "official_hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "source_episode_count": 1024
+  },
+  "native_result": {
+    "status": "passed",
+    "native_batches": 1,
+    "attempts": 10,
+    "accepted": 10,
+    "commands": 111,
+    "results": [
+      {
+        "recipe_id": "maniskill.PullCube-v1.panda.source_replay.pd_joint_delta_pos.v1",
+        "status": "passed",
+        "identity_sha256": "0dac53f13da86104c51485f5a17261ebb3bcd06e131a481d9e2f049fb86c7a6c",
+        "generation_id": "gen-8e3ec1a9d6fd4f3e991a",
+        "dataset_id": "dataset-gen-8e3ec1a9d6fd4f3e991a",
+        "dataset_sha256": "eca5796a4159be0078f2a8a41d1b67c40d2d029670c8a4a4513f162859031ec6",
+        "attempted_candidates": 10,
+        "accepted_episodes": 10,
+        "commands": 111,
+        "training_reader_transitions": 111,
+        "rgb_observation_samples": 121,
+        "t_plus_one_contract": "passed",
+        "created_at": "2026-10-31T00:08:23.999074+00:00",
+        "finished_at": "2026-10-31T00:08:40.638777+00:00",
+        "quantity_shortfall": null,
+        "target_reached": true,
+        "admitted": true,
+        "raw_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/joint/report.json",
+        "raw_report_sha256": "2b1393882f03d545621d0f66bddd4f04a61fca48f73b935e30d854687c3fe3e6"
+      }
+    ],
+    "rejection_reasons": {},
+    "extra_candidates": 0,
+    "hidden_warmups": 0,
+    "all_previous_gate_entries_unchanged": true,
+    "method": "SOURCE_REPLAY",
+    "new_synthesis_episodes": 0
+  },
+  "held_bindings": [],
+  "admission_policy_result": {
+    "accepted": 10,
+    "target": 10,
+    "quantity_shortfall": 0,
+    "basis": "User-authorized positive complete success admission; quantity shortfall remains explicit; no additional native candidates."
+  },
+  "official_boundary": "Exact official float32 raw8 replay only, no policy rollout, training, controller conversion, new scenes or new synthesized episodes. Reset source seed, restore all four complete state leaves once as [1,D], then raw commands until first native success or source/native50-step exhaustion.",
+  "task_extra_state": "The randomized goal_region is part of the serialized full physical state. Source initial state is restored once after native reset; no fixed PushT goals, masks, world-to-goal attributes, target reconstruction or custom state repair. Native observation/reward/success read current actor poses.",
+  "historical_source_review_correction": "The pinned scene loader does expand 1D articulation state before passing it onward; earlier G622 rationale claiming otherwise was inaccurate. Singleton source[0:1] remains the matching official batch form. Prior frozen evidence was not rewritten.",
+  "controller": "Official Panda PDJointPosController arm7 joint-delta plus absolute PDJointPosMimic gripper1. Native arm target=current7qpos+0.1*clip(raw[:7],-1,1), use_delta=True/use_target=False; gripper=0.015+0.025*clip(raw[7],-1,1). No adapter clipping/scaling/reordering, EE conversion, zero-angular padding or IK.",
+  "success": "Unmodified native object-goal XY Euclidean distance < native goal_radius0.1 only; no extra grasp, height or static requirement.",
+  "data_contract": {
+    "accepted_episodes": 10,
+    "commands": 111,
+    "training_reader_transitions": 111,
+    "rgb_observation_samples": 121,
+    "raw_action_dimension": 8,
+    "full_state_leaves": 4,
+    "t_plus_one": "passed",
+    "max_initial_restore_error": 1.1920928955078125e-07,
+    "independent_source_action_byte_comparison": false,
+    "proof_scope": "Frozen straight-through implementation, behavioral tests, fixed source hashes and selected episode/provenance/T metadata alignment; normal pipeline full training readback. No additional independent source/output array byte comparison."
+  },
+  "lineage": "Conservative archive/task/episode-key family retained across modes; exact H5/sourceID pinned separately. Family equality does not establish equal physical trajectories.",
+  "runtime_overlay": "Actual worker NumPy1.26.4 overlay is pinned separately from base NumPy2.5.4. Static base-site source-boundary remains historical audit evidence; runtime-overlay-boundary.json records actual worker resolution. No environment installation or mutation.",
+  "version_limits": "Current single GPU ManiSkill3.0.1 compatibility only. Historical1024-env labels are not current acceptance or historical physics/performance equivalence. Historical and current base-camera differ; actual current native RGB is recorded.",
+  "preservation": {
+    "old_gate_entries": 245,
+    "old_provider_identities": 82,
+    "old_maniskill_replay_bindings": 13,
+    "old_official_planner_policy_bindings": 40,
+    "after_replay_bindings": 14,
+    "after_replay_task_coverage": "7 / 7"
+  },
+  "tests": {
+    "focused": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 64,
+      "skipped": 0,
+      "failed": 0,
+      "warnings": 0,
+      "seconds": 1.68,
+      "summary": "64 passed in 1.68s",
+      "counts_from_log": {
+        "passed": 64
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/pytest-focused.log",
+      "log_sha256": "d564c9243de9fd9e5241ade084796a2bc789267c1d59dbe542844762578a033a",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/focused-report.json",
+      "context_sha256": "9e8dac39730555cd8a4f2bd151e1404b2084489743ad93f3866228261b8af129",
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/focused-report.json",
+      "execution_report_sha256": "9e8dac39730555cd8a4f2bd151e1404b2084489743ad93f3866228261b8af129",
+      "basetemp": "/tmp/maniskill-g628-pytest-focused",
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "SIM_PLATFORM_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_DATA": "/tmp/maniskill-g628-pytest-control-data"
+      },
+      "new_provider_passed": 61,
+      "inherited_catalog_passed": 3,
+      "junit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/pytest-focused.xml",
+        "sha256": "51e510a56a5f590fa5cf77cf3f74515e03c806109c01e803c538cd0759f52412"
+      },
+      "inherited_catalog_nodes": [
+        "test_official_maniskill_and_libero_sources_are_fresh_each_request",
+        "test_selected_recipes_match_full_objects_and_keep_catalog_order",
+        "test_selection_does_not_probe_unrelated_runtime_provider_or_source"
+      ],
+      "scope": [
+        "tests/test_generation_source_replay_pullcube_joint.py",
+        "tests/test_generation_catalog.py::test_official_maniskill_and_libero_sources_are_fresh_each_request",
+        "tests/test_generation_catalog.py::test_selected_recipes_match_full_objects_and_keep_catalog_order",
+        "tests/test_generation_catalog.py::test_selection_does_not_probe_unrelated_runtime_provider_or_source"
+      ],
+      "cleanup": {
+        "status": "completed",
+        "root": "/tmp/maniskill-g628-pytest-focused",
+        "manifest": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/pytest-focused-cleanup.json.gz",
+        "entries": 111,
+        "logical_regular_bytes": 235336,
+        "initial_unique_inode_allocated_bytes": 671744,
+        "fifo_test_fixtures": 0,
+        "protected": "Only this completed test run isolated fixture/control-data root; native outputs and real runtime/model/asset/cache/official source data remain outside scope.",
+        "root_exists": false,
+        "compressed_manifest_sha256": "02dd09198ea070ad9950f03c0b5945f8bef5ac33cabb95bb1e51b085e9d74c34",
+        "uncompressed_manifest_sha256": "aa154e69ba12e85efb51f842a8e170e8aaf1f6633be3d7dbe4b4ea5cd1c9313f",
+        "compressed_manifest_bytes": 4399,
+        "space_accounting": "Logical bytes count paths; initial unique allocated inode blocks deduplicate hardlinks, not a live filesystem free-space delta."
+      }
+    },
+    "full_regression": {
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 4729,
+      "skipped": 14,
+      "failed": 0,
+      "warnings": 2,
+      "seconds": 206.87,
+      "summary": "4729 passed, 14 skipped, 2 warnings in 206.87s (0:03:26)",
+      "counts_from_log": {
+        "passed": 4729,
+        "skipped": 14,
+        "warnings": 2
+      },
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/pytest-full.log",
+      "log_sha256": "6956e6f36de97042f421072e3fc010fe66d09456e23bfed53af62b00082fafbe",
+      "context": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/pytest-run-context.json",
+      "context_sha256": "e2670b37db3b522f968838614f03c1f4275f8bf63fcb48462851a65902845f8a",
+      "execution_report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/pytest-run-context.json",
+      "execution_report_sha256": "e2670b37db3b522f968838614f03c1f4275f8bf63fcb48462851a65902845f8a",
+      "basetemp": "/tmp/maniskill-g628-pytest-full",
+      "sources_unchanged": true,
+      "suite_sources_unchanged": true,
+      "environment_overrides": {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "SIM_PLATFORM_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT": "/home/byd/Projects/sim-platform",
+        "SIM_PLATFORM_DATA": "/tmp/maniskill-g628-pytest-control-data"
+      },
+      "junit": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/pytest-full.xml",
+        "sha256": "7aefbac5eea3960ffa984f6e3c2e6ed17f43b79275b576e604b9275fe954fa9c"
+      },
+      "junit_total": 4743,
+      "junit_passed": 4729,
+      "junit_skipped": 14,
+      "junit_skipped_cases": [
+        {
+          "classname": "tests.test_checkpoint_bridge",
+          "name": "test_actual_frozen_libero_fixture_is_exact_when_installed",
+          "reason": "Optional native LIBERO fixture is not installed"
+        },
+        {
+          "classname": "tests.test_generation_native_ports",
+          "name": "test_real_asset_model_preserves_joint_frames_mass_and_finger_directions",
+          "reason": "Run the offline original-asset preparation for native model checks"
+        },
+        {
+          "classname": "tests.test_generation_native_ports",
+          "name": "test_native_panda_frames_match_current_joint_and_free_body_state",
+          "reason": "Run the offline original-asset preparation for native model checks"
+        },
+        {
+          "classname": "tests.test_generation_panda_isaac_textures",
+          "name": "test_real_usd_authorship_ignores_extra_pngs_without_simulation",
+          "reason": "Pinned Isaac USD libraries and original Panda snapshot are not installed"
+        },
+        {
+          "classname": "tests.test_generation_ppo_two_robot_pick",
+          "name": "test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "classname": "tests.test_generation_ppo_two_robot_pick",
+          "name": "test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "classname": "tests.test_generation_robotwin_isaac_assets",
+          "name": "test_real_frozen_aloha_usd_authorship_without_simulation",
+          "reason": "Pinned Isaac USD libraries and original Aloha snapshot are not installed"
+        },
+        {
+          "classname": "tests.test_generation_robotwin_native_ports",
+          "name": "test_real_original_asset_loader_preserves_all_native_drives_and_uv",
+          "reason": "Original RoboTwin snapshot not installed"
+        },
+        {
+          "classname": "tests.test_generation_source_replay_layouts",
+          "name": "test_pinned_upstream_flatten_wrapper_preserves_all_16_commands",
+          "reason": "Pinned ManiSkill runtime is not installed"
+        },
+        {
+          "classname": "tests.test_libero_suites",
+          "name": "test_catalog_matches_pinned_native_task_map_and_all_official_assets",
+          "reason": "Optional pinned LIBERO source is not installed"
+        },
+        {
+          "classname": "tests.test_new_benchmarks",
+          "name": "test_frozen_catalog_matches_complete_pinned_source[robocasa-365]",
+          "reason": "Optional official source checkout unavailable"
+        },
+        {
+          "classname": "tests.test_new_benchmarks",
+          "name": "test_frozen_catalog_matches_complete_pinned_source[robotwin-50]",
+          "reason": "Optional official source checkout unavailable"
+        },
+        {
+          "classname": "tests.test_new_benchmarks",
+          "name": "test_frozen_catalog_matches_complete_pinned_source[simpler-72]",
+          "reason": "Optional official source checkout unavailable"
+        },
+        {
+          "classname": "tests.test_pi05_reference_qa",
+          "name": "test_frozen_official_args_class_compiles_in_real_module",
+          "reason": "Optional frozen native OpenPI checkout is not installed"
+        }
+      ],
+      "scope": "Complete platform suite after frozen G6.2.8 joint replay implementation",
+      "exit_status_capture": "Direct pytest subprocess returncode and actual terminal completion",
+      "frozen_plan_sha256": "d40ea7cf8eef8270bd9ce4524de2d7f02cc47cbf19152a3aaa79cf396f57e59f",
+      "implementation_source_sha256": {
+        "config/generation/maniskill-pullcube-joint-source.json": "af7f928cf3c74bf062c567a79960bc7d8a6b845bf316845e5118f99d30731e23",
+        "local_platform/generation/providers/maniskill_source_replay_pullcube_joint.json": "64f57cc2cf0a53325e2055c2c760989a00ec5af5cbbb3231f882d595f71b12a6",
+        "local_platform/generation/source_replay_pullcube_joint/__init__.py": "3bd196d499518018ab592e9059a36aa297bc069dae9e513e8344fab63ccc0e75",
+        "local_platform/generation/source_replay_pullcube_joint/assets.py": "49e8ae2fc67451f0f60b34e27627fdf4ca6b53e5489ba606611741bc463f2d35",
+        "local_platform/generation/source_replay_pullcube_joint/source.py": "4a92826d5bc15f224ba0731ab1f56d23ebb47a392806a59e9d3282cbde7381eb",
+        "local_platform/generation/source_replay_pullcube_joint/runtime.py": "8c4f1b98e25e027c8c9cc54f56278c48b9369de74688a3dd4f36b73280c881d2",
+        "local_platform/generation/catalog.py": "d3c54e929d3627f56c7f5eb9e9f06241c078b91319402e0a15cf0ade2a5e2d7d",
+        "tests/test_generation_source_replay_pullcube_joint.py": "2146062397deb8070a79cc78ffe132f910e9e3cba4218e3381be81370b2b0a19",
+        "tests/test_generation_catalog.py": "903b35010ec28e3051868aa8a2b5aefa6529b9ef41140651ae9f31645949b756"
+      },
+      "base_commit": "9d170db3cf1671b2b20ce5f4c325c2bfecda5281",
+      "runner": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/test-runner.py",
+        "sha256": "821b19818facad15e52eb8d8db19e6a67a0b459d7abbecc036d096a5d17e60df"
+      },
+      "existing_skip_explanation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/test-skip-review.json",
+        "sha256": "697b4d43d7af75d96fecae770b41f75707700d93d927198aee4de6ec3c94ca09",
+        "skipped": 14,
+        "scope": "Actual current inherited reasons; no new joint replay skips."
+      },
+      "passed_increment_from_previous": 61,
+      "warning_notes": [
+        "/home/byd/Projects/sim-platform/.venv/lib/python3.10/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead."
+      ]
+    },
+    "report": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/test-report.json",
+      "sha256": "5a26874b2bdfa269d1ca162d669c3e9542e545efeee26b94068aa93c40fd57fc"
+    },
+    "catalog_freshness": "New isolated joint-delta source mocked before verification; existing all-source freshness assertions retained."
+  },
+  "frontend": {
+    "changed": false,
+    "build": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/frontend-build.json",
+      "sha256": "1c7b5733be5c5f084862f7feccf2e0d88f10e68fe5e423d2586c9d4c571b178e"
+    },
+    "integration": "pending"
+  },
+  "references": {
+    "input-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/input-preflight.json",
+      "sha256": "295165be2123763a7ff570fec27d7ddf023e620cb787fff91419ab6e338d58a5"
+    },
+    "source-boundary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/source-boundary.json",
+      "sha256": "55e473f1b812393845e10d68083c9f9a48be66e65ae22afd4accfd76cd26d6ec"
+    },
+    "runtime-overlay-boundary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/runtime-overlay-boundary.json",
+      "sha256": "7dd3d0976f2373512f11be5e6eb511cc38b10d7a6da7007e9c0ae791dc25cff5"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/implementation-report.json",
+      "sha256": "75c2b9f7d7fc551235c3866086916459e26fa2479bde4ae45836ea97fb057ffd"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/source-review.json",
+      "sha256": "05369a8fb209578f34dd0c9428f532c14c04dfdabfb41b2edc3cf4e5517eebe1"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/review.json",
+      "sha256": "df121118e3cf86e9a953b4a2024a9d3e37e936e11a99b627529ca964e9df4819"
+    },
+    "source-preparation.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/source-preparation.json",
+      "sha256": "b49138daddf84a9911bc7e3e08885d752389b464f8d0bd96785c3e5fc7df2776"
+    },
+    "frozen-execution.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/frozen-execution.json",
+      "sha256": "3e35bbc1223d783aac09cc48ccef4eff2539b538a4f9e088ab28983ecb284981"
+    },
+    "native-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/native-summary.json",
+      "sha256": "868e7e66b230d80fba392c6d1d80ac859e49f55fa34148406f87267afece7374"
+    },
+    "data-contract-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/data-contract-review.json",
+      "sha256": "ae296052a58400380cecedbb3d406173548762ced74f8e7f21322cb1d2cad4c5"
+    },
+    "native-cleanup-summary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/native-cleanup-summary.json",
+      "sha256": "3c6618eeae9c625d4fd5c2357e853cdb936e071a93905f53376bf469cfec2dc6"
+    },
+    "next-goal-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/next-goal-preflight.json",
+      "sha256": "910f6ac4f9e8927a2ef85d4ebc24c595bdd0d27bc4bbd1062744804075a76d28"
+    },
+    "next-candidate-audit.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/next-candidate-audit.json",
+      "sha256": "148e9eb540d6aed42b8cf9fa5bce89d2f6403d3a905c9efbcc5328284e0b3b32"
+    }
+  },
+  "published_inventory_reconciliation": {
+    "published_task_directories": 16,
+    "published_pairs": 36,
+    "registered_after_current": 14,
+    "held_unregistered": 1,
+    "unregistered_without_execution_in_reviewed_reports": 21,
+    "scope": "Fixed published inventory, not all ManiSkill tasks. The retained unregistered RollBall EE-position diagnostic is explicitly excluded from retry."
+  },
+  "cleanup": {
+    "native": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/native-cleanup-summary.json",
+      "sha256": "3c6618eeae9c625d4fd5c2357e853cdb936e071a93905f53376bf469cfec2dc6"
+    },
+    "fixtures": {
+      "status": "completed",
+      "roots": [
+        "/tmp/maniskill-g628-pytest-focused",
+        "/tmp/maniskill-g628-pytest-control-data",
+        "/tmp/maniskill-g628-pytest-full",
+        "/tmp/maniskill-g628-pytest-control-data"
+      ],
+      "reports": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/focused-cleanup.json",
+          "sha256": "68afb002a937e1fe953cb45d8272a175029658b8d4786b60744115b44891b012"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/focused-control-data-cleanup.json",
+          "sha256": "2d609eb96acfed3a715e9e81af857ae9a5a7ebeecca25551dcb8ab5acc622f91"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/full-cleanup.json",
+          "sha256": "d303ad052af8523c973641b46ebca93411180eb7e0cb86e29ea2f4fa48b6bb61"
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g628-replay-pullcube-joint-20261031/control-data-cleanup.json",
+          "sha256": "eaa594bbb34cc78571e050b9f82ee1aa7463c832e237490e7919571fa731e8d3"
+        }
+      ],
+      "entries": 87636,
+      "logical_regular_bytes": 85683784,
+      "initial_unique_inode_allocated_bytes": 426659840,
+      "retained": "Test logs, contexts, terminal evidence, compact reports and compressed per-file manifests; official sources, native output, runtimes, models, downloads and installation caches untouched.",
+      "temporary_link": {
+        "path": "/home/byd/.codex/worktrees/robocasa-mimicgen-g1/sim-platform/.venv",
+        "target": "/home/byd/Projects/sim-platform/.venv",
+        "created_by_this_run": true,
+        "dev": 66307,
+        "inode": 39850079,
+        "mode": 41471,
+        "size": 37,
+        "mtime_ns": 1793405298279792660,
+        "ctime_ns": 1793405298279792660,
+        "process_references": [],
+        "removed": true,
+        "target_environment_preserved": true
+      },
+      "isolated_control_data_removed": true
+    }
+  },
+  "next": "G6.2.9: exact official PushCube-v1/panda/pd_ee_delta_pos SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS."
+}
