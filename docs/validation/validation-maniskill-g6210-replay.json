@@ -1,6 +1,6 @@
 {
   "schema_version": "maniskill-g6210-replay-validation.v1",
-  "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+  "status": "ACCEPTED",
   "base_commit": "06ea22e1f98a2b6ad06d3e7e33696088f8d73de7",
   "plan": "maniskill-g6210-replay-plan.json",
   "plan_sha256": "36584955eeb6711c521623d585cc9d79edc7720124b9c33d3904edd438b90eee",
@@ -303,7 +303,7 @@
       "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6210-replay-pushcube-joint-20261031/frontend-build.json",
       "sha256": "2152a33927301ff1f0f7d0fef0cbf94fba11fd60d8a1fcb490e61d29dd73c134"
     },
-    "integration": "pending"
+    "integration": "Actual API/UI passed, new mode label selected, panda and freeze-plan availability verified; no generation submitted."
   },
   "references": {
     "input-preflight.json": {
@@ -419,5 +419,20 @@
       "isolated_control_data_removed": true
     }
   },
-  "next": "G6.2.11: exact official PushCube-v1/panda/pd_ee_delta_pose SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS."
+  "next": "G6.2.11: exact official PushCube-v1/panda/pd_ee_delta_pose SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS.",
+  "integration": {
+    "feature_commit": "7485f6fad9cc3c082aeb306ac1f410d2e038970c",
+    "api_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6210-replay-pushcube-joint-20261031/api-review.json",
+    "api_review_sha256": "6848b31aa9c16833ff8ba2c8b61f99b3655a1c2b908dfd51c1ed5a2e0f43730e",
+    "ui_review": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6210-replay-pushcube-joint-20261031/ui-review.json",
+    "ui_review_sha256": "c60cc67956b707820bcb6c4096d0c41dc06df7505962d19fa19e0bff2b4f5728",
+    "main_linear_ff": true,
+    "source_equal_to_tested": true,
+    "pushed": false,
+    "branch_cleanup": "Delete completed branch after this documentation-only fast-forward and clean-tree check."
+  },
+  "next_preflight": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6210-replay-pushcube-joint-20261031/next-goal-preflight.json",
+    "sha256": "1828da670c42e4b0a06f25ce5802bcca6e84be837bd9783f6551d659dee4af93"
+  }
 }
