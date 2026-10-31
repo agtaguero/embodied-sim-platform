@@ -244,6 +244,7 @@ def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatc
     from local_platform.generation.source_replay_pullcube_joint import source as pullcube_joint_source
     from local_platform.generation.source_replay_pushcube_pos import source as pushcube_pos_source
     from local_platform.generation.source_replay_pushcube_joint import source as pushcube_joint_source
+    from local_platform.generation.source_replay_liftpeg_joint import source as liftpeg_joint_source
     from local_platform.generation.source_replay_pushcube_pose import source as pushcube_pose_source
     monkeypatch.setattr(catalog, '_runtime', ready_runtime)
     monkeypatch.setattr(catalog, '_evidence', lambda: {})
@@ -264,6 +265,7 @@ def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatc
     monkeypatch.setattr(pullcube_joint_source, 'source_identity', current_bytes)
     monkeypatch.setattr(pushcube_pos_source, 'source_identity', current_bytes)
     monkeypatch.setattr(pushcube_joint_source, 'source_identity', current_bytes)
+    monkeypatch.setattr(liftpeg_joint_source, 'source_identity', current_bytes)
     monkeypatch.setattr(pushcube_pose_source, 'source_identity', current_bytes)
     monkeypatch.setattr(libero_suite_sources, 'source_identity', current_bytes)
     monkeypatch.setattr(libero_registry_sources, 'source_identity', current_bytes)

@@ -6634,6 +6634,22 @@
       "status": "passed",
       "target_reached": true,
       "worker_code_sha256": "5c8e261521f9562906082374d8bd3b360feb964c55e40147212823e096af081d"
+    },
+    "maniskill.LiftPegUpright-v1.panda.source_replay.pd_joint_delta_pos.v1": {
+      "acceptance_policy": "generation-positive-success.v1",
+      "accepted_episodes": 10,
+      "commands": 134,
+      "dataset_sha256": "37df4c9140c61cab1febf2ec796b0fccd9429d6a16fca90ef54a0df708d23975",
+      "formal_target_episodes": 10,
+      "generation_id": "gen-f2d36676b13748b98592",
+      "identity_sha256": "9bf1e16a50fa0c4c83ae1ab82c55dcc2e2fb097ee363e03b8ffec9c9fce2414a",
+      "minimum_successful_episodes": 1,
+      "plan_sha256": "0a1a735621bb6a6927ff0a58b71cf432efbce8bfa7b56c56a844e7a04a97dbc3",
+      "quantity_shortfall": null,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/joint/report.json",
+      "status": "passed",
+      "target_reached": true,
+      "worker_code_sha256": "a8a0596daed94a1af112dd3be4b153771491a82b2bd072d9ab7ddbc5f3110fd8"
     }
   },
   "schema_version": "generation-capability-evidence.v1"

@@ -1,0 +1,159 @@
+{
+  "schema_version": "maniskill-g6212-replay-plan.v1",
+  "status": "FROZEN_BEFORE_NATIVE",
+  "frozen_at": "2026-10-31T01:17:39.836093+00:00",
+  "base_commit": "a22304496404cda8c1969bc0297950aeed3ed5e8",
+  "scope": {
+    "benchmark": "maniskill",
+    "task": "LiftPegUpright-v1",
+    "robot": "panda",
+    "control_mode": "pd_joint_delta_pos",
+    "method": "SOURCE_REPLAY",
+    "runtime_version": "3.0.1",
+    "hf_revision": "d674485bbffdd533914e52d272fdda34c0515608",
+    "official_path": "demos/LiftPegUpright-v1/rl/trajectory.none.pd_joint_delta_pos.physx_cuda.h5",
+    "recipe_id": "maniskill.LiftPegUpright-v1.panda.source_replay.pd_joint_delta_pos.v1",
+    "source_id": "maniskill-LiftPegUpright-v1-panda-pd_joint_delta_pos-v1",
+    "source_episode_count": 993,
+    "camera_names": [
+      "base_camera"
+    ]
+  },
+  "per_binding_budget": {
+    "target_episodes": 10,
+    "max_candidates": 20,
+    "max_wall_seconds": 300,
+    "request_max_steps": 50,
+    "native_horizon": 50,
+    "max_bytes": 1073741824,
+    "seed": 42
+  },
+  "native_order": [
+    "maniskill.LiftPegUpright-v1.panda.source_replay.pd_joint_delta_pos.v1"
+  ],
+  "warmups": 0,
+  "extra_candidates": 0,
+  "selected_source_episodes": {
+    "algorithm": "metadata.episodes[(request.seed + candidate_index) % 993]",
+    "seed": 42,
+    "candidate_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "keys": [
+      "traj_43",
+      "traj_44",
+      "traj_45",
+      "traj_46",
+      "traj_47",
+      "traj_48",
+      "traj_50",
+      "traj_51",
+      "traj_52",
+      "traj_53",
+      "traj_54",
+      "traj_55",
+      "traj_56",
+      "traj_57",
+      "traj_58",
+      "traj_59",
+      "traj_60",
+      "traj_61",
+      "traj_62",
+      "traj_63"
+    ],
+    "source_index_never_resorted": true,
+    "wraps_or_repeats": false,
+    "ordered_keys_sha256": "04333d8b6c00175e15c2ca86e5e869b899fa5b225ce9f370b4aba549c598e1a5"
+  },
+  "input_preflight_evidence_scope": "One selected20 semantic preflight with durable per-episode JSONL summaries plus all993 header checks; hashes/minmax/geometry persisted before final report assembly. Official source hashes independently pinned.",
+  "initial_state": "Original complete peg/table-workspace actors[1,13] and Panda articulation[1,31]; native reset(source seed), then set_state_dict once; no subsequent state forcing, target repair or added controller.reset.",
+  "action_fidelity": "Original float32 8D source command prefix (arm7 plus gripper1), no adapter clipping/scaling/reordering; native controller processes raw commands.",
+  "controller": "Exact official PDJointPosController/Config arm7 and PDJointPosMimicController/Config gripper1. Arm target=current measured qpos+.1*clip(raw[:7],-1,1), use_delta=True/use_target=False/interpolate=False; absolute gripper=.015+.025*clip(raw[7],-1,1), use_delta=False/use_target=False/interpolate=False. Adapter copies raw8 unchanged, no clipping/scaling/reordering/padding, EE conversion or IK replacement; joint mode does not execute IK.",
+  "task_extra_state": "Complete peg/table/Panda physical state restored once after source-seed reset. Native observation/reward/success use current state; no persistent reward history, extra controller reset, pose repair or subsequent forcing. Official procedural two-color peg half_size[.12,.025,.025].",
+  "historical_source_review_correction": "Pinned scene.py expands a 1D articulation state and passes expanded art_state onward. Prior G622 wording alleging otherwise was incorrect. Singleton source[0:1] is retained to match official batch replay, not to work around that alleged bug.",
+  "native_success": "Unmodified official LiftPegUpright success: e=matrix_to_euler_angles(quaternion_to_matrix(peg.q),XYZ)[:,2]; abs(abs(e)-pi/2)<.08 AND abs(peg.z-.12)<.005. Preserve executable index2 despite docstring y; no added grasp/static/velocity condition.",
+  "admission": "Target10;1-9 complete quality successes without unresolved execution errors may partial-admit;0/errors disabled. Structural execution error stops this batch immediately, no automatic retry.",
+  "lineage": "Conservative original archive/task/episode-key family across modes; exact H5+metadata identity separately pinned. Replay is not new synthesis or proof of equal cross-mode physical trajectories.",
+  "runtime_overlay": "Actual generation-maniskill worker imports NumPy1.26.4 from its overlay; base ManiSkill NumPy2.5.4 is not used by this execution. runtime-overlay-boundary.json supplements the base-site source audit and is included in the frozen references. Environment files were not changed.",
+  "runtime_fidelity": "Current ManiSkill3.0.1 single GPU compatibility only. Historical baab60e default Panda and eight task methods match by reviewed AST; table uses historical renderer AABB versus current stored constants. Camera coordinates and task success/reward match but do not imply historical physics or RGB equivalence. Current reward maximum3.",
+  "preservation": {
+    "old_gate_entries": 249,
+    "old_provider_identities": 86,
+    "old_maniskill_replays": 17,
+    "old_official_planning_policy": 40
+  },
+  "references": {
+    "input-preflight.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/input-preflight.json",
+      "sha256": "1e3f978e2648bc77443d2c4af8cdf413e8a64a9ad0bfd78e69259709ad84790e"
+    },
+    "source-boundary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/source-boundary.json",
+      "sha256": "a517947804823660dba77a9b1f7da84b1e66318dd36af7aede4d8997f22cd410"
+    },
+    "runtime-overlay-boundary.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/runtime-overlay-boundary.json",
+      "sha256": "d63311813ef860b082156b590a209dd6a8f4d96beed2a0890709a08a379183bd"
+    },
+    "source-review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/source-review.json",
+      "sha256": "3fca8c163e635a782430a3d8cc5f2f2097dc8bed074575b3bef1ac4ed58abd90"
+    },
+    "review.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/review.json",
+      "sha256": "a59284ddefe8fc4100650570c6cabca3a8297cf45432aaf0ad051bd7c3df2172"
+    },
+    "implementation-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/implementation-report.json",
+      "sha256": "0472c95dede9c7a414a8858ecc0883968a86be551bdbe232c290c532e2a99bf2"
+    },
+    "focused-report.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/focused-report.json",
+      "sha256": "ad5dd68f64deef1f09aa22c0c33584869ace2d5fc32afa6d438d886fc82d74d4"
+    },
+    "source-preparation.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/source-preparation.json",
+      "sha256": "0b83cfa9cfaf0be7f8c17be3effc651ff7d5403e4c13b7a21c9e4e4782bac274"
+    },
+    "prior-gate-baseline.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/prior-gate-baseline.json",
+      "sha256": "cc1b0c8bb31dbc6e030e1094ab8b9388daeb15ed254ee922b00a9b2dd1cfe8df"
+    },
+    "prior-provider-hashes.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/prior-provider-hashes.json",
+      "sha256": "9281f20aa0aea6343de07fde16b2f53d2259a62c1d500f9c4e9112091f566686"
+    },
+    "frontend-build.json": {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/maniskill-g6212-replay-liftpeg-joint-20261031/frontend-build.json",
+      "sha256": "29d3a39ee113f2ae8a83563a0b5998565efa53b15c67e4a7db4ca3fe47ea2202"
+    }
+  },
+  "independent_terminal_readback": "After normal training reader, read only saved state__actors_peg once per accepted episode, at most10, and apply pinned official quaternion/Euler XYZ index2 and z predicate; record additional array reads honestly.",
+  "completion": [
+    "one bounded native batch and formal training/lineage readback",
+    "data and duplicate cleanup",
+    "one final complete regression",
+    "actualAPI/UI",
+    "local commits/mainff/postcheck/branchcleanup",
+    "record next official gap"
+  ]
+}
