@@ -1484,3 +1484,10 @@ ManiSkill官方规划现为17组合中16项准入、65条成功证据；xArm6 St
 新增精确绑定 `PushCube-v1 / panda / pd_joint_delta_pos / SOURCE_REPLAY`。独立 provider 保留原 247 项 gate、84 个 provider 身份、15 项 ManiSkill 重放和 40 项官方规划/PPO。原始 8 维命令（七个关节增量加绝对夹爪）直送官方控制器，保留原生关节增量和夹爪映射，不转换为末端动作或使用 IK；只恢复一次完整初态，不转换控制器或计为新增合成。
 
 预算最多 20 候选／300 秒，实际 10 次候选、10/10 条成功、124 个控制步；完整训练读回通过。已达到 10 条目标，不追加候选。针对性测试 82 通过，完整回归 4878 通过／14 跳过。清理重复副本与测试夹具，保留正式数据、官方源及安装/下载缓存。精确边界与证据见 [G6.2.10 验收](validation/validation-maniskill-g6210-replay.json)。实际 API/UI 已通过，新模式可选，重放共 16 个准入绑定、覆盖 8/8 任务；已线性合入 main，完成文档提交后清理分支，不推送。下一项为 G6.2.11: exact official PushCube-v1/panda/pd_ee_delta_pose SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS. 先核对精确源文件、完整状态和官方控制器。
+
+
+### G6.2.11：PushCube 官方末端位姿示范重放（2026-10-31）
+
+新增精确绑定 `PushCube-v1 / panda / pd_ee_delta_pose / SOURCE_REPLAY`。独立 provider 保留原 248 项 gate、85 个 provider 身份、16 项 ManiSkill 重放和 40 项官方规划/PPO。原始 7 维命令（三维平移、三维旋转及绝对夹爪）直送官方控制器，保留原生旋转范数投影及符号、GPU 单步增量 IK 和夹爪映射，不替换官方控制器；只恢复一次完整初态，不转换控制器或计为新增合成。
+
+预算最多 20 候选／300 秒，实际 10 次候选、10/10 条成功、56 个控制步；完整训练读回通过。已达到 10 条目标，不追加候选。针对性测试 89 通过，完整回归 4964 通过／14 跳过。清理重复副本与测试夹具，保留正式数据、官方源及安装/下载缓存。精确边界与证据见 [G6.2.11 验收](validation/validation-maniskill-g6211-replay.json)。API/UI 和主线收尾待完成。下一项为 G6.2.12: exact official LiftPegUpright-v1/panda/pd_joint_delta_pos SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS. 先核对精确源文件、完整状态和官方控制器。
