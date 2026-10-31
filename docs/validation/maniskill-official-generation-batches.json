@@ -412,9 +412,10 @@
         "G6.2.8",
         "G6.2.9",
         "G6.2.10",
-        "G6.2.11"
+        "G6.2.11",
+        "G6.2.12"
       ],
-      "next_subgoal": "G6.2.12 API/UI and Git closure",
+      "next_subgoal": "G6.2.13: exact official LiftPegUpright-v1/panda/pd_ee_delta_pose SOURCE_REPLAY source preflight; held scopes stay excluded; G6.2 remains IN_PROGRESS.",
       "publication_scope": "16 official task directories/36 H5-JSON pairs inspected; publication inventory is not an admission or all ManiSkill tasks count."
     },
     {
@@ -562,7 +563,7 @@
     },
     {
       "id": "G6.2.12",
-      "status": "NATIVE_ACCEPTED_INTEGRATION_PENDING",
+      "status": "DONE",
       "scope": "Official LiftPegUpright-v1/panda/pd_joint_delta_pos exact SOURCE_REPLAY, isolated provider/source; replay is not new synthesis.",
       "result_report": "validation-maniskill-g6212-replay.json",
       "accepted_bindings": [
@@ -580,5 +581,5 @@
     }
   ],
   "cleanup": "Retain valid successfulcanonicaldata and installation/weight/downloadcaches; remove completed redundant worker copies after verified publication/hash checks.",
-  "current_goal_native_budget_note": "G6.2.11 bounded native batch is closed. G6.2.12 begins with source-only preflight; no new native batch until its own review and freeze."
+  "current_goal_native_budget_note": "G6.2.12 bounded native batch is closed. G6.2.13 begins with source-only preflight; no new native batch until its own review and freeze."
 }
