@@ -59,6 +59,24 @@ class Repository:
                 version_id TEXT NOT NULL REFERENCES versions(id),
                 checked_at TEXT NOT NULL, report TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS rollout_bindings (
+                version_id TEXT PRIMARY KEY REFERENCES versions(id), dataset_id TEXT UNIQUE NOT NULL,
+                expected TEXT NOT NULL, report TEXT NOT NULL, fingerprints TEXT NOT NULL,
+                current_state TEXT NOT NULL, created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS rollout_checks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                version_id TEXT NOT NULL REFERENCES versions(id), report TEXT NOT NULL
+            );
+            CREATE TRIGGER IF NOT EXISTS immutable_rollout_binding
+                BEFORE UPDATE OF version_id,dataset_id,expected,report,created_at ON rollout_bindings
+                BEGIN SELECT RAISE(ABORT,'Rollout identity is immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS retained_rollout_binding BEFORE DELETE ON rollout_bindings
+                BEGIN SELECT RAISE(ABORT,'Rollout files and bindings are retained'); END;
+            CREATE TRIGGER IF NOT EXISTS immutable_rollout_check BEFORE UPDATE ON rollout_checks
+                BEGIN SELECT RAISE(ABORT,'Rollout check history is immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS retained_rollout_check BEFORE DELETE ON rollout_checks
+                BEGIN SELECT RAISE(ABORT,'Rollout check history is retained'); END;
             CREATE TABLE IF NOT EXISTS acquisition_operations (
                 id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
                 request_sha256 TEXT NOT NULL, version_id TEXT NOT NULL UNIQUE REFERENCES versions(id),

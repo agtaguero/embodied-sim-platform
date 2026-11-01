@@ -4,6 +4,7 @@ import { api } from './api'
 import { usePolledResource } from './usePolledResource'
 import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
+import ModelGenerationPanel from './ModelGenerationPanel'
 
 type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string | string[]; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'|'official'; validation_accepted_episodes?: number; validation_target_episodes?: number; validation_quantity_shortfall?: boolean; validation_note?: string}
 type Coverage = {benchmark_id: string; total_tasks: number; implemented_script_tasks: number; validated_script_tasks: number; implemented_policy_tasks: number; validated_policy_tasks: number; validated_augmentation_tasks: number; implemented_source_replay_tasks: number; validated_source_replay_tasks: number; remaining_reason: string}
@@ -88,6 +89,7 @@ export default function GenerationCenter({view, refreshToken, showNotice}: {view
     {datasetResource.error && <ResourceError text={`数据集读取失败：${datasetResource.error}`} onRetry={() => void datasetResource.refresh()}/>}
     {view === 'generations' && datasetResource.loading && <p role="status">正在读取源示范数据集…</p>}
     {view === 'generations' && <>
+      <ModelGenerationPanel showNotice={showNotice}/>
       <GenerationForm recipes={recipes} datasets={datasets} checking={checkingCatalog} catalogError={catalogError} historical={!!(catalog.data?.catalog_status.cached || catalog.data?.catalog_status.stale)} checkedAt={catalog.data?.catalog_status.checked_at || null} refreshing={catalog.refreshing || checkingCatalog} onRefresh={() => void catalog.refresh('/generation-recipes?background=true&refresh=true')} onCreated={job => {setSelected(job); refresh()}} showNotice={showNotice}/>
       <section className="section-panel generation-section">
         <div className="section-heading"><div><h2>生成作业 <span className="count-badge">{jobs.length}</span></h2><p>目标数量、实际产出与失败候选分别记录。</p></div><button className="text-button" onClick={refresh}><RefreshCw size={14}/>刷新</button></div>

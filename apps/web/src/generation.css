@@ -8,3 +8,5 @@
 .generation-data-operations fieldset { margin: 16px 0; border: 1px solid var(--border, #ddd); border-radius: 6px; }
 .generation-observation-choice { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .generation-observation-choice input { width: auto; }
+
+.model-collection-form{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:8px}.model-collection-form textarea{width:100%;min-height:72px;border:1px solid #e3e6ef;border-radius:6px;padding:10px;background:#fff;color:#444e65;font:inherit;resize:vertical}.model-collection-history{display:flex;flex-direction:column;gap:7px;margin:18px 0}.model-collection-history select{max-width:100%;padding:10px;border:1px solid #e3e6ef;border-radius:6px;background:#fff;color:#444e65}@media(max-width:620px){.model-collection-form{grid-template-columns:1fr}.model-collection-form .generation-wide{grid-column:auto}}

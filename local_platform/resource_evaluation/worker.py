@@ -99,7 +99,7 @@ def _save_images(runtime, output, prefix):
     return result, encoded
 
 
-def execute(request, *, client_factory=PolicyClient):
+def execute(request, *, client_factory=PolicyClient, recorder=None):
     """The injected client is a test seam; production CLI always uses PolicyClient."""
     started = time.monotonic()
     contract, binding, identity, package, entry, config = _inputs(request)
@@ -131,6 +131,8 @@ def execute(request, *, client_factory=PolicyClient):
         model_observation = runtime.policy_observation()
         if not (restored == runtime.integration_state()).all():
             raise RuntimeError("Initial policy observation changed the restored state")
+        if recorder is not None:
+            recorder.begin(model_observation, restored, initial_observation)
         if contract["capture"]:
             files, encoded = _save_images(runtime, output, "before")
             images.update(files)
@@ -183,11 +185,16 @@ def execute(request, *, client_factory=PolicyClient):
             elif sequence == contract["max_steps"] or success:
                 trajectory.append(summary)
             final_observation = step["observation"]
+            next_observation = None
+            if recorder is not None:
+                # Passive boundary observation: no extra reset, policy call or physics step.
+                next_observation = runtime.policy_observation()
+                recorder.transition(row, next_observation, runtime.integration_state())
             if success:
                 termination = "success"
                 break
             if sequence < contract["max_steps"]:
-                model_observation = runtime.policy_observation()
+                model_observation = next_observation if recorder is not None else runtime.policy_observation()
         runtime.render_pair()
         if contract["capture"]:
             files, encoded = _save_images(runtime, output, "after")
@@ -249,7 +256,7 @@ def execute(request, *, client_factory=PolicyClient):
     return result
 
 
-def main(argv=None):
+def main(argv=None, *, executor=execute):
     # A killed parent must not leave this worker holding input leases or render resources.
     if sys.platform == "linux":
         import ctypes
@@ -270,7 +277,7 @@ def main(argv=None):
     if Path(request["output_dir"]).resolve() != args.output_dir.resolve():
         raise ValueError("Output directory differs from the private request")
     task_worker._configure_render_device()
-    result = execute(request)
+    result = executor(request)
     with (args.output_dir / "result.json").open("xb") as stream:
         stream.write(_encode(result))
     print(json.dumps({"execution_status": result["execution_status"], "success": result["success"]}), flush=True)

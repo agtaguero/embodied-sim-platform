@@ -1,0 +1,130 @@
+{
+  "schema_version": "model-rollout-collection-validation.v1",
+  "date": "2026-11-02",
+  "base_commit": "041dbe3",
+  "status": "VERIFIED_PENDING_MAIN",
+  "scope": "Fixed Panda instances; genuine validated models; independent complete SUCCESS or TASK_FAILURE trajectory assets; local serial execution",
+  "controlled_tests": {
+    "recording_and_preview": 16,
+    "service_and_assets": 17
+  },
+  "review": {
+    "reference_release_transaction": "FIXED_AND_REVIEWED",
+    "orphan_pin_recovery_under_exclusive_owner": "FIXED_AND_REVIEWED",
+    "cancellation_result_and_publication_barriers": "TESTED"
+  },
+  "native_preparation": {
+    "model_id": "a443519842344b81",
+    "model_status": "READY",
+    "frozen_instance": "ver_6391838962184d1a8ffabe2322580afa",
+    "model_code_and_weights_unchanged": true,
+    "temporary_runtime_launcher_preserves_actual_interpreter_identity": true,
+    "original_manifest_unchanged": true
+  },
+  "initial_launch_failure": {
+    "plan_id": "d07e924fb1324e839ef9f0dff87badf4",
+    "status": "BUDGET_EXHAUSTED",
+    "attempts": 1,
+    "published_episodes": 0,
+    "reason": "Feature worktree policy validation fixture was unavailable at initial startup; no native environment episode ran. Exact fixture copies were verified against the frozen model manifest before a new independent plan.",
+    "historical_plan_and_budget_preserved": true
+  },
+  "not_claimed": [
+    "Native model task success on this new route",
+    "Official benchmark scores",
+    "Compatibility with legacy successful-demo composition or arbitrary training frameworks",
+    "Parallel or multi-node execution"
+  ],
+  "evidence_directory": "/tmp/model-rollout-evidence-20261102",
+  "native": {
+    "plan_id": "88ef2d61f64d4c468a9b3de3ec2dd603",
+    "attempt_id": "3c313a209f0f41debc1e921f645e6a39",
+    "run_id": "0c89a31279da4fe7",
+    "asset_version_id": "data-version-60b41ba5a368473195787a4c5227d679",
+    "outcome": "TASK_FAILURE",
+    "steps": 360,
+    "frames": 361,
+    "actual_forwards": 72,
+    "source_frames_match_model_inputs": true,
+    "initial_snapshot_exact": true,
+    "independent_publication_all_bytes_equal": true,
+    "all_camera_frames_nonconstant_and_distinct": true,
+    "time_alignment_verified": true,
+    "bytes_without_manifest": 144829960,
+    "manifest_sha256": "fde8afeaaaa83ebc6ef14f3ebe24ddba0f30b9f9c28a4204caa0be8b71c73b16",
+    "model_id": "a443519842344b81",
+    "implementation_sha256": "79595b8b3c0350899c4d6c5d3128cac05f4937c026e1d73aedc0ab46225b0ae8",
+    "first_camera_means": {
+      "agentview_image": 73.22012329101562,
+      "robot0_eye_in_hand_image": 105.15028381347656
+    },
+    "last_camera_means": {
+      "agentview_image": 70.55414326985677,
+      "robot0_eye_in_hand_image": 101.57745869954427
+    },
+    "task_success_claimed": false,
+    "not_an_official_benchmark_score": true
+  },
+  "restart": {
+    "old_pid": 3507724,
+    "pid": 3519614,
+    "plans": 2,
+    "published_episodes": 1,
+    "plan_and_asset_unchanged": true,
+    "no_new_attempts": true
+  },
+  "identity": {
+    "providers_unchanged": 88,
+    "old_sources_unchanged": 250,
+    "intentional_change": "local_platform/resource_evaluation/worker.py",
+    "historical_resource_evaluation_plans_require_new_frozen_identity": true
+  },
+  "full_regression": {
+    "passed": 5935,
+    "skipped": 3,
+    "warnings": 3,
+    "seconds": 463.56,
+    "junit": "full-tests.xml",
+    "failures": 0,
+    "environment": "Host execution; default compute environment; isolated data root",
+    "skips": [
+      {
+        "test": "tests.test_generation_ppo_two_robot_pick.test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+        "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+      },
+      {
+        "test": "tests.test_generation_ppo_two_robot_pick.test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+        "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+      },
+      {
+        "test": "tests.test_protocol_execution_native.test_real_libero_saved_state_warmup_cameras_and_control",
+        "reason": "explicit native LIBERO environment required"
+      }
+    ]
+  },
+  "browser": {
+    "native_and_delivery": "PASSED",
+    "page_errors": [],
+    "preview_frames": [
+      0,
+      180,
+      360
+    ],
+    "download_audit": {
+      "archive_complete": true,
+      "verified_files": 363,
+      "outcome": "TASK_FAILURE",
+      "steps": 360,
+      "frames": 361,
+      "model_id": "a443519842344b81",
+      "instance_version_id": "ver_6391838962184d1a8ffabe2322580afa",
+      "implementation_sha256": "79595b8b3c0350899c4d6c5d3128cac05f4937c026e1d73aedc0ab46225b0ae8",
+      "manifest_sha256": "fde8afeaaaa83ebc6ef14f3ebe24ddba0f30b9f9c28a4204caa0be8b71c73b16",
+      "split": "TRAIN"
+    },
+    "restart_readback": "PASSED",
+    "preflight_conditions_final_ui_fix": "Built; pending main read-only UI confirmation"
+  },
+  "frontend_build": "PASSED",
+  "integration_status": "PENDING_MAIN_INTEGRATION"
+}

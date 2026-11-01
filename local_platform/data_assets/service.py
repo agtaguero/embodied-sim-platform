@@ -27,11 +27,18 @@ class DataAssetService:
         self.repository = Repository(directory)
         self.dataset_assets = None
         self.acquisitions = None
+        self.rollouts = None
 
     def _guard(self):
         return self.dataset_assets.lock if self.dataset_assets is not None else nullcontext()
 
     def _refresh_managed(self, db, **selection):
+        if self.rollouts is not None:
+            self.rollouts.refresh(db, **selection)
+        else:
+            db.execute("UPDATE rollout_bindings SET current_state=?", (canonical({
+                "availability":"UNKNOWN", "integrity":"NOT_CHECKED", "readability":"NOT_CHECKED",
+                "task_result":"NOT_CHECKED", "errors":["模型 rollout 存储服务尚未连接"]}),))
         if self.acquisitions is not None:
             self.acquisitions.refresh(db, **selection)
         else:
@@ -99,6 +106,14 @@ class DataAssetService:
             if result["last_official_check"]:
                 result["last_official_check"].pop("fingerprint", None)
             result["notice"] = "固定官方原文件已独立绑定；来源与格式检查不代表本次原生回放、任务成功或训练兼容。"
+        rollout = db.execute("SELECT * FROM rollout_bindings WHERE version_id=?", (version_id,)).fetchone()
+        if rollout:
+            result.update(json.loads(rollout["current_state"]))
+            result["rollout_binding"] = {"dataset_id":rollout["dataset_id"], "storage_kind":"MODEL_ROLLOUT",
+                "report":json.loads(rollout["report"])}
+            check = db.execute("SELECT report FROM rollout_checks WHERE version_id=? ORDER BY id DESC LIMIT 1", (version_id,)).fetchone()
+            result["last_rollout_check"] = json.loads(check[0]) if check else None
+            result["notice"] = "独立模型 rollout：原生 outcome 与文件检查分别记录；不是旧成功示范格式，也未授予训练兼容性。"
         return result
 
     @classmethod
@@ -253,6 +268,9 @@ class DataAssetService:
             if self.dataset_assets is not None:
                 for parent_id in spec["parent_version_ids"]:
                     self.dataset_assets.require_available(db, parent_id)
+            if self.rollouts is not None:
+                for parent_id in spec["parent_version_ids"]:
+                    self.rollouts.require_available(db, parent_id)
             parents = [self._version(db, parent_id) for parent_id in spec["parent_version_ids"]]
             if self.acquisitions is not None:
                 for parent_id in spec["parent_version_ids"]:
@@ -303,6 +321,8 @@ class DataAssetService:
     def add_reference(self, version_id, request):
         spec = Reference.model_validate(request).model_dump()
         with self._transaction() as db:
+            if self.rollouts is not None:
+                self.rollouts.require_available(db, version_id)
             if self.acquisitions is not None:
                 self.acquisitions.require_available(db, version_id)
             if self.dataset_assets is not None:
@@ -326,6 +346,10 @@ class DataAssetService:
         with self._transaction() as db:
             self._refresh_managed(db, version_id=version_id)
             version = self._version(db, version_id)
+            if self.rollouts is not None:
+                self.rollouts.require_idle(version_id)
+                if not spec["archived"]:
+                    self.rollouts.require_available(db, version_id)
             if spec["archived"] and self._references(db, version_id):
                 raise HTTPException(409, "该版本仍被派生版本或外部操作引用")
             if not spec["archived"]:

@@ -526,6 +526,7 @@ class Manager:
         self.compute_lock = threading.Lock()
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
         self.resource_evaluation = None
+        self.model_generation = None
         self.protocol_execution = None
 
     def config(self) -> dict:
@@ -766,6 +767,8 @@ class Manager:
             run = self.store.get(run_id)
             if run_id in self.executing or run_id in self.processes or run_id in self.policy_processes:
                 raise HTTPException(409, "运行进程仍在执行或清理中，请稍后重试")
+            if run.get("source_kind") == "model_generation":
+                raise HTTPException(409, "模型采集尝试属于持久账本，不能删除诊断或发布来源")
             self.store.delete(run_id)
             if run.get("source_kind") == "qualified_composed_instances" and self.resource_evaluation:
                 self.resource_evaluation.release_run(run_id)
@@ -854,6 +857,10 @@ class Manager:
             if self.compute_lock.acquire(timeout=.25):
                 try:
                     resource = self.resource_evaluation if self.store.get(run_id).get("source_kind") == "qualified_composed_instances" else None
+                    if self.store.get(run_id).get("source_kind") == "model_generation":
+                        resource = self.model_generation
+                        if resource is None:
+                            raise RuntimeError("模型采集执行服务未装配")
                     if self.store.get(run_id).get("source_kind") == "protocol_cases":
                         resource = self.protocol_execution
                         if resource is None:
@@ -1010,6 +1017,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .resource_generation.api import mount_resource_generation_api
     from .resource_evaluation.service import ResourceEvaluationService
     from .resource_evaluation.api import mount_resource_evaluation_api
+    from .model_generation.service import ModelGenerationService
+    from .model_generation.api import mount_model_generation_api
     from .protocol_execution.service import ProtocolExecutionService
     from .protocol_execution.api import mount_protocol_execution_api
     from .generation.api import mount_generation_api
@@ -1037,6 +1046,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     manager.resource_evaluation = resource_evaluation
     generation.resource_bindings = resource_generation
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
+    model_generation = ModelGenerationService(manager, resource_evaluation, data_assets, dataset_assets)
+    manager.model_generation = model_generation
     protocol_plans = ProtocolPlanService(manager.directory)
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
@@ -1045,6 +1056,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
         manager.start()
+        model_generation.start()
         generation.start()
         dataset_compositions.start()
         official_acquisitions.start()
@@ -1054,6 +1066,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         finally:
             try:
                 capture.close()
+                model_generation.close()
                 official_acquisitions.close()
                 dataset_compositions.close()
                 generation.close()
@@ -1079,6 +1092,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.official_acquisitions = official_acquisitions
     app.state.resource_generation = resource_generation
     app.state.resource_evaluation = resource_evaluation
+    app.state.model_generation = model_generation
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
     app.state.protocol_execution = protocol_execution
@@ -1097,6 +1111,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_generation_api(app, generation)
     mount_resource_generation_api(app, generation, resource_generation)
     mount_resource_evaluation_api(app, resource_evaluation)
+    mount_model_generation_api(app, model_generation)
     mount_preview_api(app, generation)
     mount_capture_api(app, capture)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
