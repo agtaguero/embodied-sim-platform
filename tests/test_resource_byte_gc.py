@@ -264,3 +264,155 @@ def test_file_disappearing_after_preflight_is_not_counted_as_collected(storage, 
         execute(gc, plan)
     assert gc.get(plan['id'])['removed_bytes'] == 0
     assert gc.get(plan['id'])['status'] == 'blocked'
+
+
+def crashed_hardlink_pair(tmp_path, kind):
+    """Real subprocess dies after publication but before request staging cleanup."""
+    script = '''import os,sys,hashlib,json
+from pathlib import Path
+from local_platform.resources import ResourceService
+from local_platform.resources.models import ResourceContent
+from local_platform.resource_files.service import ResourceFileService
+r=ResourceService(Path(sys.argv[1])); f=ResourceFileService(r,Path(sys.argv[1])); data=b'<mujoco/>'; sha=hashlib.sha256(data).hexdigest()
+if sys.argv[2]=='upload':
+    spec={'kind':'asset','name':'crashed','data':{'asset_type':'object','format':'mjcf','entrypoint':'a.xml','files':[{'path':'a.xml','size_bytes':len(data),'sha256':sha}]}}
+    record=r.create(ResourceContent.model_validate(spec)); item,t=f.begin_upload(record['resource_id'],record['version_id'],'a.xml');t.write(data)
+    f.finish_upload(record['resource_id'],record['version_id'],item,t,len(data),sha)
+    r.delete(record['resource_id'])
+else:
+    t=f.gc.temporary_directory('.package-import-'); path=Path(t.name)/sha;path.write_bytes(data)
+    f.gc.reserve_blob(path,sha);os.link(path,f.root/sha)
+os._exit(71)
+'''
+    result = subprocess.run([sys.executable, '-c', script, str(tmp_path), kind], timeout=10)
+    assert result.returncode == 71
+
+
+@pytest.mark.parametrize('kind', ['upload', 'package'])
+def test_same_inode_staging_and_blob_are_collected_in_one_plan(storage, tmp_path, kind):
+    resources, files, gc = storage
+    crashed_hardlink_pair(tmp_path, kind)
+    plan = gc.preview()
+    entries = [file for item in plan['objects'] for file in item['files']]
+    assert len(entries) == 2 and len({file['inode'] for file in entries}) == 1
+    assert all(file['nlink'] == 2 for file in entries)
+    result = execute(gc, plan)
+    assert result['status'] == 'completed' and result['removed_bytes'] == 2 * len(DATA)
+    assert len(result['removed']) == 2 and list(files.root.iterdir()) == []
+
+
+@pytest.mark.parametrize('kind', ['upload', 'package'])
+@pytest.mark.parametrize('crash_point', ['after_unlink', 'after_commit'])
+def test_same_inode_collection_resumes_after_first_alias(storage, tmp_path, kind, crash_point):
+    resources, files, gc = storage
+    crashed_hardlink_pair(tmp_path, kind)
+    plan = gc.preview()
+    script = '''import os,sys
+from pathlib import Path
+from local_platform.resources import ResourceService
+from local_platform.resource_files.service import ResourceFileService
+r=ResourceService(Path(sys.argv[1])); f=ResourceFileService(r,Path(sys.argv[1]))
+if sys.argv[4]=='after_unlink':
+    original=os.unlink
+    def crash(*args,**kwargs):
+        original(*args,**kwargs);os._exit(74)
+    os.unlink=crash
+else:
+    original=f.gc._unlink_file; calls=0
+    def crash(*args,**kwargs):
+        global calls
+        calls+=1
+        if calls==2:os._exit(74)
+        return original(*args,**kwargs)
+    f.gc._unlink_file=crash
+f.gc.execute(sys.argv[2],sys.argv[3])
+'''
+    assert subprocess.run([sys.executable, '-c', script, str(tmp_path), plan['id'], plan['sha256'], crash_point], timeout=10).returncode == 74
+    assert gc.get(plan['id'])['status'] == 'executing'
+    restarted = ResourceFileService(resources, tmp_path)
+    result = restarted.gc.get(plan['id'])
+    assert result['status'] == 'completed' and result['removed_bytes'] == 2 * len(DATA)
+    assert list(files.root.iterdir()) == []
+
+
+@pytest.mark.parametrize('mutation', ['content', 'mode', 'extra_link'])
+def test_external_change_between_alias_unlinks_still_blocks(storage, tmp_path, monkeypatch, mutation):
+    resources, files, gc = storage
+    crashed_hardlink_pair(tmp_path, 'upload')
+    plan = gc.preview()
+    blob = files.root / hashlib.sha256(DATA).hexdigest()
+    original = gc._unlink_file
+    calls = 0
+    def change(*args, **kwargs):
+        nonlocal calls
+        result = original(*args, **kwargs)
+        calls += 1
+        if calls == 1:
+            if mutation == 'content': blob.write_bytes(b'changed')
+            elif mutation == 'mode': blob.chmod(0o444)
+            else: os.link(blob, files.root / 'unknown-alias')
+        return result
+    monkeypatch.setattr(gc, '_unlink_file', change)
+    with pytest.raises(HTTPException):
+        execute(gc, plan)
+    assert gc.get(plan['id'])['status'] == 'blocked' and blob.exists()
+
+
+def test_failed_import_reservations_do_not_permanently_exhaust_gc(storage, tmp_path, monkeypatch):
+    from io import BytesIO
+    resources, files, gc = storage
+    source_resources = ResourceService(tmp_path / 'source')
+    source_files = ResourceFileService(source_resources, tmp_path / 'source')
+    target = ResourcePackageService(files)
+    def conflict(*args, **kwargs):
+        raise HTTPException(409, 'metadata conflict')
+    monkeypatch.setattr(resources, 'import_bundle', conflict)
+    try:
+        for index in range(13):
+            record = save(source_resources, source_files, DATA + str(index).encode())
+            with ResourcePackageService(source_files).export(record['resource_id']) as archive:
+                with pytest.raises(HTTPException):
+                    target.import_archive(BytesIO(archive.read()))
+        assert resources.repository.db.execute('SELECT COUNT(*) FROM resource_byte_objects').fetchone()[0] == 13
+        assert list(files.root.iterdir()) == []
+        # Keep the first full scan batch occupied by live rows; the persistent cursor
+        # must advance beyond them rather than starving later empty reservations.
+        kept = sorted((DATA + str(index).encode() for index in range(13)), key=lambda data: hashlib.sha256(data).hexdigest())[:4]
+        for data in kept: save(resources, files, data)
+        monkeypatch.setattr(gc_module, 'MAX_ENTRIES', 4)
+        with pytest.raises(HTTPException) as exc:
+            gc.preview()
+        assert exc.value.status_code == 413
+        assert resources.repository.db.execute('SELECT COUNT(*) FROM resource_byte_objects').fetchone()[0] == 13
+        restarted = ResourceFileService(resources, tmp_path)
+        with pytest.raises(HTTPException): restarted.gc.preview()
+        assert resources.repository.db.execute('SELECT COUNT(*) FROM resource_byte_objects').fetchone()[0] == 9
+        with pytest.raises(HTTPException): restarted.gc.preview()
+        assert resources.repository.db.execute('SELECT COUNT(*) FROM resource_byte_objects').fetchone()[0] == 5
+        assert restarted.gc.preview()['file_count'] == 0
+        assert resources.repository.db.execute('SELECT COUNT(*) FROM resource_byte_objects').fetchone()[0] == 4
+        assert all((files.root / hashlib.sha256(data).hexdigest()).read_bytes() == data for data in kept)
+    finally:
+        source_resources.close()
+
+
+def test_content_write_hidden_by_restored_mtime_during_unlink_is_rejected(storage, tmp_path, monkeypatch):
+    resources, files, gc = storage
+    crashed_hardlink_pair(tmp_path, 'upload')
+    plan = gc.preview()
+    blob = files.root / hashlib.sha256(DATA).hexdigest()
+    original = os.unlink
+    before = blob.stat()
+    changed = False
+    def mutate(*args, **kwargs):
+        nonlocal changed
+        original(*args, **kwargs)
+        if not changed:
+            changed = True
+            blob.write_bytes(b'x' * len(DATA))
+            os.utime(blob, ns=(before.st_atime_ns, before.st_mtime_ns))
+    monkeypatch.setattr(os, 'unlink', mutate)
+    with pytest.raises(HTTPException):
+        execute(gc, plan)
+    assert gc.get(plan['id'])['status'] == 'blocked'
+    assert blob.read_bytes() == b'x' * len(DATA)

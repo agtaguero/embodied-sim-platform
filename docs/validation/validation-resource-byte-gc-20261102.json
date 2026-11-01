@@ -15,10 +15,11 @@
     "related_and_direct_consumers": {
       "passed": 267,
       "skipped": 0,
-      "seconds": 60.6
+      "seconds": 60.6,
+      "phase": "before independent-review fixes"
     },
     "final_gc_fault_checks": {
-      "passed": 20,
+      "passed": 31,
       "includes": [
         "crash after unlink before transaction commit",
         "crashed package staging",
@@ -29,7 +30,11 @@
         "modified plan digest",
         "scan/hash limits",
         "file disappears after preflight",
-        "idempotence and restart"
+        "idempotence and restart",
+        "same inode upload/package staging plus blob collected together",
+        "restart after unlink and after committed first-alias result",
+        "external writes with restored mtime, permission and extra-link changes rejected",
+        "failed imports accumulate empty reservations; bounded cursor progresses across restart past live prefix"
       ]
     },
     "frontend_build": "npm --prefix apps/web run build -- --configLoader runner; passed (reused read-only dependency tree)",
@@ -52,7 +57,14 @@
         "history_persisted": true,
         "idempotence": true,
         "errors": []
-      }
+      },
+      "phase": "before recovery-only review fixes; frontend unchanged"
+    },
+    "review_fix_regression": {
+      "passed": 147,
+      "skipped": 0,
+      "seconds": 43.5,
+      "scope": "GC, file service, interrupted streams, full packages, package API, version registry"
     }
   },
   "identity": {
@@ -65,7 +77,7 @@
     "static_checker_changed": "ResourceFileService changed; isolated service restarted and real MJCF assets checked again. Historical checker reports retained."
   },
   "source_sha256": {
-    "local_platform/resource_files/gc.py": "477342a00d6d6d35fc6eb2679d4f9e920a198922e989b98455fc8bf15287eaf2",
+    "local_platform/resource_files/gc.py": "38254759deb65db11b49bb9bd1cd3e657736b843e8046353db28967107dbd1e6",
     "local_platform/resource_files/gc_api.py": "3e6b1629d44c05b8f363ecfc8a28196b7f84ea29698469ddc9e7ef61aaa7e049",
     "local_platform/resource_files/api.py": "ca4b358fceb56a5273dfc55ca9ac8236a5892bb109f177bdc1a298f4ff15a7cd",
     "local_platform/resource_files/package_api.py": "41c27e76927d8a1090e92e45a427ad75b6c6d5c2ed70bf7cf912452df9530979",
@@ -110,6 +122,16 @@
       "restart.cjs",
       "identity.py",
       "apps/web/dist for parent integration comparison"
-    ]
+    ],
+    "review_fix_cleanup": {
+      "files_removed": 1179,
+      "logical_bytes_removed": 28030059,
+      "inventory_sha256": "f01197d6e649417cbbc675d716706fceacbeabafaeed025247879a61340bf071"
+    }
+  },
+  "review_fixes": {
+    "hardlinks": "Exact post-unlink inode state and bounded same-FD content verification; recovery reconciles only durable missing intents with matching SHA/stable metadata and exact link-count decrease.",
+    "empty_reservations": "Exclusive lease, ownership check and bounded absent-path pruning, committed independently with a persistent scan cursor.",
+    "source_scope": "gc.py only; no provider, model, checker/parser, native worker or UI changes."
   }
 }

@@ -25,9 +25,14 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def fingerprint_keys():
+    return ('device', 'inode', 'size_bytes', 'mtime_ns', 'ctime_ns', 'nlink', 'mode', 'uid', 'gid')
+
+
 def fingerprint(info):
-    return dict(zip(('device', 'inode', 'size_bytes', 'mtime_ns', 'ctime_ns'),
-                    (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)))
+    return dict(zip(fingerprint_keys(),
+                    (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns,
+                     info.st_nlink, info.st_mode, info.st_uid, info.st_gid)))
 
 
 class OwnedTemporary:
@@ -98,6 +103,8 @@ class ResourceByteGC:
                 self.repo.db.executescript('''
                     CREATE TABLE IF NOT EXISTS resource_byte_objects(name TEXT PRIMARY KEY, kind TEXT NOT NULL, document TEXT NOT NULL);
                     CREATE TABLE IF NOT EXISTS resource_byte_gc(id TEXT PRIMARY KEY, created_at TEXT NOT NULL, document TEXT NOT NULL);
+                    CREATE TABLE IF NOT EXISTS resource_byte_scan_cursor(id INTEGER PRIMARY KEY CHECK(id=1), last_name TEXT NOT NULL);
+                    INSERT OR IGNORE INTO resource_byte_scan_cursor VALUES(1,'');
                 ''')
         # Resume only previously authorized, durably started plans, never a preview.
         with self.repo.lock:
@@ -223,40 +230,61 @@ class ResourceByteGC:
         self.repo.db.execute('UPDATE resource_byte_gc SET document=? WHERE id=?', (encoded(plan).decode(), plan['id']))
 
     def preview(self):
-        # All storage gates are nonblocking; never wait on a lease while holding SQLite.
-        with self.repo.transaction(), self.lease(exclusive=True):
-            live = self._live()
-            rows = self.repo.db.execute('SELECT name,kind,document FROM resource_byte_objects ORDER BY name LIMIT ?', (MAX_ENTRIES + 1,)).fetchall()
-            if len(rows) > MAX_ENTRIES:
-                raise HTTPException(413, '资源归属账本超过4096项预算')
-            known = {row[0] for row in rows}
-            unknown = 0
-            with os.scandir(self.root) as entries:
-                for index, entry in enumerate(entries):
-                    if index >= MAX_ENTRIES:
-                        raise HTTPException(413, '资源字节目录超过4096项扫描预算')
-                    unknown += entry.name not in known
-            candidates, retained = [], []
-            budget = {'entries': 0, 'bytes': 0}
-            for name, kind, raw in rows:
-                if kind == 'blob' and name in live:
-                    retained.append({'name': name, 'reason': '仍被资源版本声明引用'}); continue
-                try:
-                    item = self._inventory(name, kind, json.loads(raw), budget)
-                except FileNotFoundError:
-                    continue
-                except (ValueError, OSError) as exc:
-                    retained.append({'name': name, 'reason': str(exc)}); continue
-                candidates.append(item)
-            plan = {'id': 'rgc-' + uuid.uuid4().hex, 'created_at': now(), 'root': self.root_id,
-                'objects': candidates, 'retained': retained, 'unknown_retained': unknown,
-                'file_count': sum(len(item['files']) for item in candidates),
-                'byte_count': sum(file['size_bytes'] for item in candidates for file in item['files']),
-                'limits': {'entries': MAX_ENTRIES, 'bytes': MAX_BYTES, 'versions': MAX_VERSIONS}}
-            plan['sha256'] = hashlib.sha256(encoded(plan)).hexdigest()
-            plan.update(status='preview', intents=[], removed=[], removed_bytes=0)
-            self.repo.db.execute('INSERT INTO resource_byte_gc VALUES(?,?,?)', (plan['id'], plan['created_at'], encoded(plan).decode()))
-            return plan
+        # Bounded pruning commits separately: repeated requests make progress even if the
+        # remaining ledger exceeds the preview budget. An exclusive lease excludes publishers.
+        with self.repo.lock, self.lease(exclusive=True):
+            with self.repo.transaction():
+                self._prune_absent_reservations()
+            with self.repo.transaction():
+                return self._preview()
+
+    def _prune_absent_reservations(self):
+        cursor = self.repo.db.execute('SELECT last_name FROM resource_byte_scan_cursor WHERE id=1').fetchone()[0]
+        query = 'SELECT name,kind,document FROM resource_byte_objects WHERE name>? ORDER BY name LIMIT ?'
+        rows = self.repo.db.execute(query, (cursor, MAX_ENTRIES)).fetchall()
+        if not rows and cursor:
+            rows = self.repo.db.execute(query, ('', MAX_ENTRIES)).fetchall()
+        self.repo.db.execute('UPDATE resource_byte_scan_cursor SET last_name=? WHERE id=1', (rows[-1][0] if rows else '',))
+        for name, kind, raw in rows:
+            owner = json.loads(raw)
+            if (kind in {'blob', 'temporary', 'directory'} and name not in {'.', '..'}
+                    and Path(name).name == name and owner.get('root') == self.root_id
+                    and not os.path.lexists(self.root / name)):
+                self.repo.db.execute('DELETE FROM resource_byte_objects WHERE name=?', (name,))
+
+    def _preview(self):
+        live = self._live()
+        rows = self.repo.db.execute('SELECT name,kind,document FROM resource_byte_objects ORDER BY name LIMIT ?', (MAX_ENTRIES + 1,)).fetchall()
+        if len(rows) > MAX_ENTRIES:
+            raise HTTPException(413, '资源归属账本超过4096项预算')
+        known = {row[0] for row in rows}
+        unknown = 0
+        with os.scandir(self.root) as entries:
+            for index, entry in enumerate(entries):
+                if index >= MAX_ENTRIES:
+                    raise HTTPException(413, '资源字节目录超过4096项扫描预算')
+                unknown += entry.name not in known
+        candidates, retained = [], []
+        budget = {'entries': 0, 'bytes': 0}
+        for name, kind, raw in rows:
+            if kind == 'blob' and name in live:
+                retained.append({'name': name, 'reason': '仍被资源版本声明引用'}); continue
+            try:
+                item = self._inventory(name, kind, json.loads(raw), budget)
+            except FileNotFoundError:
+                continue
+            except (ValueError, OSError) as exc:
+                retained.append({'name': name, 'reason': str(exc)}); continue
+            candidates.append(item)
+        plan = {'id': 'rgc-' + uuid.uuid4().hex, 'created_at': now(), 'root': self.root_id,
+            'objects': candidates, 'retained': retained, 'unknown_retained': unknown,
+            'file_count': sum(len(item['files']) for item in candidates),
+            'byte_count': sum(file['size_bytes'] for item in candidates for file in item['files']),
+            'limits': {'entries': MAX_ENTRIES, 'bytes': MAX_BYTES, 'post_unlink_bytes': MAX_BYTES, 'versions': MAX_VERSIONS}}
+        plan['sha256'] = hashlib.sha256(encoded(plan)).hexdigest()
+        plan.update(status='preview', intents=[], removed=[], removed_bytes=0)
+        self.repo.db.execute('INSERT INTO resource_byte_gc VALUES(?,?,?)', (plan['id'], plan['created_at'], encoded(plan).decode()))
+        return plan
 
     def get(self, identifier):
         with self.repo.lock:
@@ -273,6 +301,7 @@ class ResourceByteGC:
     def _validate(self, plan):
         live = self._live()
         budget = {'entries': 0, 'bytes': 0}
+        actual_files, expected_files_all = {}, {}
         for item in plan['objects']:
             if item['kind'] == 'blob' and item['name'] in live:
                 raise HTTPException(409, '预览后新增资源引用，已保留文件；请重新预览')
@@ -286,9 +315,8 @@ class ResourceByteGC:
                 actual = {'files': [], 'directories': []}
             except (ValueError, OSError) as exc:
                 raise HTTPException(409, '预览后文件变化，已保留：' + str(exc)) from exc
-            for actual_file in actual['files']:
-                if expected_files.get(actual_file['path']) != actual_file or actual_file['path'] in plan['removed']:
-                    raise HTTPException(409, '预览后文件变化，已保留；请重新预览')
+            actual_files.update({file['path']: file for file in actual['files']})
+            expected_files_all.update(expected_files)
             present = {f['path'] for f in actual['files']}
             if any(path not in present and path not in plan['intents'] for path in expected_files):
                 raise HTTPException(409, '预览后文件丢失，请重新预览')
@@ -297,6 +325,35 @@ class ResourceByteGC:
                 raise HTTPException(409, '预览后目录丢失，请重新预览')
             if any(expected_dirs.get(d['path']) != d for d in actual['directories']):
                 raise HTTPException(409, '预览后目录变化，已保留')
+
+        # A crash can occur after unlink but before its result commits. Reconcile only
+        # missing paths with durable intents, a matching content hash/stable inode metadata,
+        # and exactly the corresponding link-count decrease. No unexplained ctime change.
+        observed = plan.setdefault('observed_unlinks', [])
+        for path, actual in actual_files.items():
+            original = expected_files_all.get(path)
+            if original is None or path in plan['removed']:
+                raise HTTPException(409, '预览后文件变化，已保留；请重新预览')
+            expected = self._current_file(original, plan)
+            if actual == expected:
+                continue
+            pending = [name for name in plan['intents'] if name not in observed and name not in actual_files
+                and name in expected_files_all and self._inode_key(expected_files_all[name]) == self._inode_key(original)]
+            stable = {key: value for key, value in expected.items() if key not in {'ctime_ns', 'nlink'}}
+            if (not pending or 'nlink' not in expected
+                    or any(actual.get(key) != value for key, value in stable.items())
+                    or actual['nlink'] != expected['nlink'] - len(pending)):
+                raise HTTPException(409, '预览后文件变化，已保留；请重新预览')
+            plan.setdefault('inode_updates', {})[self._inode_key(original)] = {
+                key: actual[key] for key in fingerprint_keys()}
+            observed.extend(pending)
+
+    @staticmethod
+    def _inode_key(file):
+        return str(file['device']) + ':' + str(file['inode'])
+
+    def _current_file(self, file, plan):
+        return {**file, **plan.get('inode_updates', {}).get(self._inode_key(file), {})}
 
     def execute(self, identifier, expected_sha):
         with self.repo.lock, self.lease(exclusive=True):
@@ -315,6 +372,7 @@ class ResourceByteGC:
                     self._validate(plan)
                     plan.update(status='executing', started_at=plan.get('started_at', now()))
                     self._save(plan)
+                verification_budget = {'bytes': 0}
                 for item in plan['objects']:
                     for file in item['files']:
                         path = file['path']
@@ -329,7 +387,12 @@ class ResourceByteGC:
                         with self.repo.transaction():
                             if item['kind'] == 'blob' and item['name'] in self._live():
                                 raise HTTPException(409, '回收期间新增引用，剩余文件已保留')
-                            self._unlink_file(file, item['directories'], allow_missing=allow_missing)
+                            updated = self._unlink_file(self._current_file(file, plan), item['directories'],
+                                allow_missing=allow_missing, verification_budget=verification_budget)
+                            if updated is not None:
+                                plan.setdefault('inode_updates', {})[self._inode_key(file)] = updated
+                            if path not in plan.setdefault('observed_unlinks', []):
+                                plan['observed_unlinks'].append(path)
                             plan['removed'].append(path)
                             plan['removed_bytes'] += file['size_bytes']
                             self._save(plan)
@@ -353,7 +416,7 @@ class ResourceByteGC:
                     self._save(plan)
                 raise HTTPException(409, plan['error']) from exc
 
-    def _unlink_file(self, file, directories, *, allow_missing):
+    def _unlink_file(self, file, directories, *, allow_missing, verification_budget):
         # Walk with no-follow directory descriptors so an ancestor swap cannot redirect unlink.
         parts = Path(file['path']).parts
         expected = {item['path']: item for item in directories}
@@ -380,8 +443,33 @@ class ResourceByteGC:
                 raise HTTPException(409, '回收期间文件丢失，请重新预览')
             if not stat.S_ISREG(info.st_mode) or fingerprint(info) != {key: file[key] for key in fingerprint(info)}:
                 raise HTTPException(409, '回收期间文件变化，已保留')
-            os.unlink(parts[-1], dir_fd=descriptor)
-            os.fsync(descriptor)
+            # Hold the verified inode across unlink so its precise resulting ctime/link
+            # count can be journaled for other aliases without relaxing their checks.
+            handle = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=descriptor)
+            try:
+                if fingerprint(os.fstat(handle)) != fingerprint(info):
+                    raise HTTPException(409, '回收期间文件句柄身份变化，已保留')
+                os.unlink(parts[-1], dir_fd=descriptor)
+                after = fingerprint(os.fstat(handle))
+                stable = {key: value for key, value in fingerprint(info).items() if key not in {'ctime_ns', 'nlink'}}
+                if any(after[key] != value for key, value in stable.items()) or after['nlink'] != info.st_nlink - 1:
+                    raise HTTPException(409, 'unlink期间发生额外文件或硬链接变化，剩余文件已保留')
+                if after['nlink']:
+                    verification_budget['bytes'] += file['size_bytes']
+                    if verification_budget['bytes'] > MAX_BYTES:
+                        raise HTTPException(413, '硬链接删除后核验超过2 GiB预算')
+                    digest, size = hashlib.sha256(), 0
+                    while chunk := os.read(handle, 1024**2):
+                        size += len(chunk)
+                        if size > file['size_bytes']:
+                            raise HTTPException(409, 'unlink期间文件增长，剩余文件已保留')
+                        digest.update(chunk)
+                    if digest.hexdigest() != file['sha256'] or fingerprint(os.fstat(handle)) != after:
+                        raise HTTPException(409, 'unlink期间文件内容变化，剩余文件已保留')
+                os.fsync(descriptor)
+                return after
+            finally:
+                os.close(handle)
         finally:
             os.close(descriptor)
 
