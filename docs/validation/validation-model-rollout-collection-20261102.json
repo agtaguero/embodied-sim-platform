@@ -2,7 +2,7 @@
   "schema_version": "model-rollout-collection-validation.v1",
   "date": "2026-11-02",
   "base_commit": "041dbe3",
-  "status": "MAIN_VERIFIED_ARTIFACTS_CLEANED",
+  "status": "INTEGRATED_VERIFIED_AND_CLEANED",
   "scope": "Fixed Panda instances; genuine validated models; independent complete SUCCESS or TASK_FAILURE trajectory assets; local serial execution",
   "controlled_tests": {
     "recording_and_preview": 16,
@@ -127,13 +127,15 @@
     "preflight_conditions_final_ui_fix": "PASSED: all 8 conditions visible on main; read-only verification"
   },
   "frontend_build": "PASSED",
-  "integration_status": "FAST_FORWARDED_MAIN_POSTCHECK_PASSED",
+  "integration_status": "INTEGRATED_VERIFIED_AND_CLEANED",
   "git": {
     "feature_commit": "1b57aa7",
     "merged_main": true,
     "pushed": false,
     "branch": "codex/model-rollout-datasets",
-    "branch_deleted": false
+    "branch_deleted": true,
+    "validation_commit": "9cccf92",
+    "worktree_removed": true
   },
   "postmerge": {
     "passed": 125,
@@ -199,6 +201,22 @@
         "mapping-final.json",
         "mapping-extra.json"
       ]
+    },
+    "final_evidence_deduplication": {
+      "files": 119,
+      "logical_bytes": 24198713,
+      "source_root_retained_entries": [
+        "data",
+        "RETENTION.json"
+      ],
+      "completion": "completion.json"
+    },
+    "total_logical_bytes_removed": 810233636,
+    "final_archive": {
+      "files": 137,
+      "bytes": 7443483,
+      "completion": "completion.json",
+      "fixture_pointer": "fixture-retention-pointer.json"
     }
   }
 }
