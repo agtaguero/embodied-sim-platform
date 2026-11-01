@@ -526,6 +526,7 @@ class Manager:
         self.compute_lock = threading.Lock()
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
         self.resource_evaluation = None
+        self.protocol_execution = None
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -853,6 +854,10 @@ class Manager:
             if self.compute_lock.acquire(timeout=.25):
                 try:
                     resource = self.resource_evaluation if self.store.get(run_id).get("source_kind") == "qualified_composed_instances" else None
+                    if self.store.get(run_id).get("source_kind") == "protocol_cases":
+                        resource = self.protocol_execution
+                        if resource is None:
+                            raise RuntimeError("协议案例执行服务未装配")
                     if resource:
                         resource.prepare_run(run_id)
                     with self.policy_session(run_id) as policy_config:
@@ -1003,6 +1008,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .resource_generation.api import mount_resource_generation_api
     from .resource_evaluation.service import ResourceEvaluationService
     from .resource_evaluation.api import mount_resource_evaluation_api
+    from .protocol_execution.service import ProtocolExecutionService
+    from .protocol_execution.api import mount_protocol_execution_api
     from .generation.api import mount_generation_api
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
@@ -1029,6 +1036,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
     protocol_plans = ProtocolPlanService(manager.directory)
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
+    protocol_execution = ProtocolExecutionService(manager, protocol_plans)
+    manager.protocol_execution = protocol_execution
 
     @asynccontextmanager
     async def lifespan(app):
@@ -1066,8 +1075,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.resource_evaluation = resource_evaluation
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
+    app.state.protocol_execution = protocol_execution
     mount_protocol_plans_api(app, protocol_plans)
     app.state.dataset_compositions = dataset_compositions
+    mount_protocol_execution_api(app, protocol_execution)
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)

@@ -1,0 +1,323 @@
+"""Fabricated lifecycle evidence; these tests make no native/model quality claim."""
+from copy import deepcopy
+import json
+import sys
+
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+import pytest
+
+from local_platform.evaluation_protocols import get_protocol
+from local_platform.protocol_plans.service import ProtocolPlanService
+from local_platform.protocol_execution.api import mount_protocol_execution_api
+from local_platform.protocol_execution.bindings import SUPPORTED_PROTOCOL, ProtocolExecutionBindings
+from local_platform.protocol_execution.service import ProtocolExecutionService
+from local_platform.server import Manager
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    manager = Manager(tmp_path)
+    plans = ProtocolPlanService(tmp_path)
+    service = ProtocolExecutionService(manager, plans)
+    manager.protocol_execution = service
+    model = {"id": "registered", "name": "Fabricated lifecycle fixture", "algorithm": "pi05-libero",
+             "model_kind": "vision_language_action", "status": "READY"}
+    manager.models._save("models", model)
+    fixed = {"model_id": model["id"], "model_manifest_sha256": "a"*64, "weights_sha256": "b"*64,
+             "runtime": {"python": sys.executable}, "protocol": {}, "protocol_sha256": "c"*64}
+    monkeypatch.setattr(manager.models, "evaluation_binding", lambda *_: deepcopy(fixed))
+    runtime = {"python": sys.executable, "python_version": "fixture", "versions": {},
+               "source_path": str(tmp_path), "runtime_identity": {"fixture_only": True}, "task_availability": {}}
+    monkeypatch.setattr(service.bindings, "runtime", lambda: deepcopy(runtime))
+    monkeypatch.setattr(service.bindings, "source_reasons", lambda *_: [])
+    monkeypatch.setattr(service.bindings, "configuration_reasons", lambda *_: [])
+    app = FastAPI()
+    mount_protocol_execution_api(app, service)
+    protocol = get_protocol(SUPPORTED_PROTOCOL)
+    record = plans.create({"name": "two saved states", "selection": {"protocol_id": protocol["id"],
+        "expected_sha256": protocol["sha256"], "configuration_ids": [protocol["configurations"][0]["id"]],
+        "overrides": {"initial_state_indices": [7, 19], "max_steps": 2, "eval_seeds": [81]}}})
+    with TestClient(app) as client:
+        yield service, manager, plans, client, {"plan_id": record["id"], "model_id": model["id"], "capture": False}, runtime, fixed
+    manager.store.db.close()
+    manager.models.db.close()
+
+
+def cases(service, identifier):
+    return service.cases(identifier)["items"]
+
+
+def complete(manager, case, *, success=False, large=False):
+    result = {"execution_status": "completed", "success": success, "case_id": case["case_id"],
+              "episodes": [{"outcome": "SUCCESS" if success else "TASK_FAILURE", "success": success, "steps": 2}]}
+    if large:
+        result["large_camera_data"] = "x" * 10000
+    manager.store.update(case["run_id"], status="succeeded", result=result, finished_at="fixture-finished")
+    return result
+
+
+def test_freeze_exact_case_set_and_idempotent_queue(setup):
+    service, manager, plans, client, request, _, _ = setup
+    before = plans.get(request["plan_id"], full=True)
+    created = client.post("/api/protocol-executions", json=request, headers={"Idempotency-Key": "freeze"})
+    assert created.status_code == 201, created.text
+    value = created.json()
+    assert value["status"] == "READY" and value["requested_cases"] == 2
+    assert value["denominators"]["protocol_expected_cases"] == 6500
+    assert value["denominators"]["reference_selected_cases"] == 50
+    assert value["official_benchmark_score"] is False
+    assert client.post("/api/protocol-executions", json=request).json()["id"] == value["id"]
+    assert client.post("/api/protocol-executions", json={**request, "capture": True}, headers={"Idempotency-Key": "freeze"}).status_code == 409
+    value = service.execute(value["id"])
+    frozen_cases = cases(service, value["id"])
+    assert [item["case_id"] for item in frozen_cases] == [item["case_id"] for item in before["plan"]["cases"]]
+    assert [item["scenario"]["init_state_index"] for item in frozen_cases] == [7, 19]
+    assert [item["policy_seed"] for item in frozen_cases] == [81, 82]
+    assert manager.queue.qsize() == 2
+    assert service.execute(value["id"]) == value
+    assert manager.queue.qsize() == 2
+    for case in frozen_cases:
+        run = manager.store.get(case["run_id"], private=True)
+        assert run["source_kind"] == "protocol_cases" and run["episodes"] == 1
+        assert run["init_state_index"] == case["scenario"]["init_state_index"]
+        assert run["seed"] == case["policy_seed"] and run["max_steps"] == 2
+        assert "cases" not in run["execution_binding"] and "plan" not in run["execution_binding"]
+        assert len(json.dumps(run)) < 30000
+        service.prepare_run(run["id"])
+    assert plans.get(request["plan_id"], full=True) == before
+    assert client.get("/api/protocol-executions/options", params={"plan_id": request["plan_id"]}).json()["executions"][0]["id"] == value["id"]
+
+
+def test_restart_resume_retries_execution_failure_only_and_preserves_attempts(setup):
+    service, manager, plans, _, request, _, _ = setup
+    value = service.create(request)
+    service.execute(value["id"])
+    first, interrupted = cases(service, value["id"])
+    complete(manager, first, success=False)
+    manager.store.update(interrupted["run_id"], status="running")
+    manager.store.recover()
+    assert service.get(value["id"])["counts"] == {"succeeded": 1, "failed": 1, "cancelled": 0, "queued": 0, "running": 0}
+    restarted = ProtocolExecutionService(manager, plans)
+    restarted.bindings = service.bindings
+    resumed = restarted.resume(value["id"])
+    first_after, retried = cases(restarted, value["id"])
+    assert first_after["run_id"] == first["run_id"] and len(first_after["attempts"]) == 1
+    assert retried["run_id"] != interrupted["run_id"] and len(retried["attempts"]) == 2
+    assert retried["attempts"][0]["status"] == "failed"
+    assert resumed["progress"]["denominator"] == 2
+    complete(manager, retried, success=True)
+    finished = restarted.get(value["id"])
+    assert finished["results_complete"] and finished["progress"]["success_rate"] == .5
+    assert restarted.resume(value["id"]) == finished
+
+
+def test_deleted_run_keeps_original_case_denominator_and_result(setup):
+    service, manager, _, client, request, _, _ = setup
+    value = service.create(request)
+    service.execute(value["id"])
+    first, second = cases(service, value["id"])
+    expected = complete(manager, first, success=True, large=True)
+    complete(manager, second, success=False)
+    manager.delete(first["run_id"])
+    page = cases(service, value["id"])
+    assert page[0]["run_deleted"] and page[0]["status"] == "succeeded"
+    assert "large_camera_data" not in page[0]["result"]
+    detail = client.get(f"/api/protocol-executions/{value['id']}/cases/{first['case_id']}").json()
+    assert detail["result"] == expected and not detail["run_artifacts_available"]
+    assert service.get(value["id"])["progress"] == {"completed_cases": 2, "finished_cases": 2, "successes": 1,
+        "denominator": 2, "coverage": 1., "success_rate": .5}
+    assert service.resume(value["id"])["counts"]["succeeded"] == 2
+
+
+def test_cancel_terminal_barrier_and_cleanup_prevent_duplicate_resume(setup):
+    service, manager, _, _, request, _, _ = setup
+    value = service.create(request)
+    service.execute(value["id"])
+    initial = cases(service, value["id"])
+    service.cancel(value["id"])
+    manager.store.update(initial[0]["run_id"], status="succeeded", result={"forged_late": True})
+    assert cases(service, value["id"])[0]["status"] == "cancelled"
+    manager.executing.add(initial[0]["run_id"])
+    with pytest.raises(HTTPException, match="清理"):
+        service.resume(value["id"])
+    manager.executing.clear()
+    service.resume(value["id"])
+    assert all(len(case["attempts"]) == 2 for case in cases(service, value["id"]))
+    with pytest.raises(HTTPException, match="清理"):
+        service.resume(value["id"])
+
+
+@pytest.mark.parametrize("identity", ["model", "runtime", "implementation"])
+def test_identity_drift_rejected_before_new_runs_or_resume(setup, monkeypatch, identity):
+    service, manager, _, _, request, runtime, fixed = setup
+    value = service.create(request)
+    service.execute(value["id"])
+    service.cancel(value["id"])
+    if identity == "model":
+        fixed["weights_sha256"] = "d"*64
+    elif identity == "runtime":
+        runtime["python_version"] = "changed"
+    else:
+        monkeypatch.setattr("local_platform.protocol_execution.service.implementation_identity", lambda: "d"*64)
+    with pytest.raises(HTTPException, match="身份"):
+        service.resume(value["id"])
+    assert len(manager.store.list()) == 2
+    with pytest.raises(HTTPException, match="身份"):
+        service.prepare_run(cases(service, value["id"])[0]["run_id"])
+
+
+def test_blocked_case_stays_in_denominator_and_cannot_be_scheduled(setup, monkeypatch):
+    service, manager, _, _, request, _, _ = setup
+    monkeypatch.setattr(service.bindings, "configuration_reasons", lambda *_: ["missing saved state file"])
+    value = service.create(request)
+    assert value["blocked_cases"] == value["requested_cases"] == 2 and value["status"] == "BLOCKED"
+    assert not value["execution_available"]
+    with pytest.raises(HTTPException, match="分母"):
+        service.execute(value["id"])
+    assert not manager.store.list() and len(cases(service, value["id"])) == 2
+
+
+def test_reference_protocol_and_unknown_controller_remain_blocked(setup):
+    service, _, plans, _, request, runtime, _ = setup
+    protocol = get_protocol("libero-full130-reference.v1")
+    record = plans.create({"name": "reference", "selection": {"protocol_id": protocol["id"],
+        "expected_sha256": protocol["sha256"], "configuration_ids": [protocol["configurations"][0]["id"]],
+        "overrides": {"episodes": 2}}})
+    value = service.create({**request, "plan_id": record["id"]})
+    assert value["status"] == "BLOCKED" and value["blocked_cases"] == 2
+    config = deepcopy(plans.get(request["plan_id"], full=True)["plan"]["configurations"][0])
+    runtime["task_availability"][config["task_id"]] = {"available": True}
+    for key, changed in (("controller", "UNKNOWN"), ("robot_id", "Unknown"), ("warmup_steps", 5), ("max_time_seconds", 3)):
+        bad = dict(config, **{key: changed})
+        assert any(key in reason for reason in ProtocolExecutionBindings.configuration_reasons(bad, runtime))
+
+
+def test_archive_blocks_new_bindings_and_resume_but_preserves_reads(setup):
+    service, _, plans, _, request, _, _ = setup
+    value = service.create(request, "original-freeze")
+    service.execute(value["id"])
+    service.cancel(value["id"])
+    plans.archive(request["plan_id"], True)
+    assert service.create(request, "original-freeze")["id"] == value["id"]
+    with pytest.raises(HTTPException, match="归档"):
+        service.create({**request, "capture": True})
+    with pytest.raises(HTTPException, match="身份"):
+        service.resume(value["id"])
+    assert len(cases(service, value["id"])) == 2
+
+
+def test_manager_routes_protocol_cases_through_shared_compute_and_policy_session(setup, monkeypatch):
+    from contextlib import contextmanager
+    service, manager, _, _, request, _, _ = setup
+    value = service.create(request)
+    service.execute(value["id"])
+    case = cases(service, value["id"])[0]
+    events = []
+    monkeypatch.setattr(service, "prepare_run", lambda run: events.append(("prepare", run)))
+    @contextmanager
+    def policy_session(run):
+        assert manager.compute_lock.locked()
+        events.append(("policy", run))
+        yield "fixture-policy-config"
+    monkeypatch.setattr(manager, "policy_session", policy_session)
+    monkeypatch.setattr(service, "execute_environment", lambda run, config: events.append(("worker", run, config)))
+    manager.execute(case["run_id"])
+    assert [item[0] for item in events] == ["prepare", "policy", "worker"]
+    assert not manager.compute_lock.locked()
+
+
+def test_create_api_rejects_user_results_paths_and_unbounded_requests(setup):
+    _, _, _, client, request, _, _ = setup
+    for field in ("cases", "result", "source_path", "seed"):
+        assert client.post("/api/protocol-executions", json={**request, field: "untrusted"}).status_code == 422
+    assert client.get("/api/protocol-executions?limit=101").status_code == 422
+    assert client.post("/api/protocol-executions", content=b"x" * (256*1024+1)).status_code == 413
+
+
+def test_worker_result_matches_service_binding_and_rejects_tampering(setup, tmp_path, monkeypatch):
+    from test_protocol_execution_native import FakeAdapter, TestClient as FixtureClient
+    from local_platform.protocol_execution import worker
+    service, manager, _, _, request, _, _ = setup
+    value = service.create(request)
+    service.execute(value["id"])
+    case = cases(service, value["id"])[1]
+    run = manager.store.get(case["run_id"], private=True)
+    frozen, _ = service._load(value["id"])
+    policy = run["execution_binding"]["policy"]
+    client_config = {"endpoint": "fixture", "token": "fixture", "scope": {"policy_epoch": run["_policy_epoch"]},
+        "model_identity": policy, "integration_plan": policy["integration_plan"],
+        "binding": {"model_id": run["model_id"], "model_manifest_sha256": policy["model_manifest_sha256"],
+                    "io_profile_id": "robot-observation-v1", "policy_adapter_release_id": "pi05-libero"}}
+    monkeypatch.setattr(worker, "runtime_identity", lambda *_: frozen["runtime"]["runtime_identity"])
+    monkeypatch.setattr(worker, "create_adapter", lambda *args: FakeAdapter(*args))
+    output = tmp_path / "worker-output"
+    result = worker.execute({"schema_version": "libero-protocol-execution-request.v1", "frozen_plan": frozen["plan"],
+        "case_id": case["case_id"], "runtime_identity": frozen["runtime"]["runtime_identity"],
+        "policy_config": client_config, "capture": False, "output_dir": str(output), "max_wall_seconds": 60},
+        client_factory=FixtureClient)
+    service.validate_result(result, run, frozen, output)
+    for field, changed in (("case_id", "other"), ("runtime_identity", {}), ("official_benchmark_score", True),
+                           ("capture", True), ("provenance", {}), ("frozen_case", {})):
+        with pytest.raises(RuntimeError):
+            service.validate_result({**result, field: changed}, run, frozen, output)
+    changed = deepcopy(result)
+    changed["episodes"][0]["initial_state_file_sha256"] = "d"*64
+    with pytest.raises(RuntimeError, match="来源摘要"):
+        service.validate_result(changed, run, frozen, output)
+    (output / result["episodes"][0]["trace"]["path"]).write_text("altered")
+    with pytest.raises(RuntimeError, match="轨迹摘要"):
+        service.validate_result(result, run, frozen, output)
+
+
+def test_protocol_file_is_shared_verified_and_run_payload_is_independent_of_case_count(setup):
+    service, _, plans, _, request, _, _ = setup
+    protocol = get_protocol(SUPPORTED_PROTOCOL)
+    saved = plans.create({"name": "all 6500 frozen cases", "selection": {
+        "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"]}})
+    value = service.create({**request, "plan_id": saved["id"]})
+    assert value["requested_cases"] == value["runnable_cases"] == 6500
+    frozen, _ = service._load(value["id"])
+    first = service._new_run(frozen, frozen["plan"]["cases"][0])
+    last = service._new_run(frozen, frozen["plan"]["cases"][-1])
+    assert max(len(json.dumps(run)) for run in (first, last)) < 30000
+    path, sha = service._plan_path(frozen)
+    assert service._plan_path(frozen) == (path, sha)
+    assert json.loads(path.read_bytes()) == frozen["plan"]
+    path.write_text("{}")
+    with pytest.raises(RuntimeError, match="已改变"):
+        service._plan_path(frozen)
+
+
+def test_failed_creation_of_one_run_rolls_back_whole_dispatch(setup, monkeypatch):
+    service, manager, _, _, request, _, _ = setup
+    value = service.create(request)
+    original = service._new_run
+    def fail_second(value, case, **kwargs):
+        if case["episode_index"] == 1:
+            raise RuntimeError("fixture build failure")
+        return original(value, case, **kwargs)
+    monkeypatch.setattr(service, "_new_run", fail_second)
+    with pytest.raises(RuntimeError, match="fixture"):
+        service.execute(value["id"])
+    assert not manager.store.list() and manager.queue.empty()
+    assert not service.get(value["id"])["started"]
+    assert all(not case["attempts"] for case in cases(service, value["id"]))
+
+
+def test_new_identity_can_bind_same_saved_plan_while_explicit_keys_replay_old_records(setup, monkeypatch):
+    service, manager, _, _, request, _, _ = setup
+    original = service.create(request, "first-freeze")
+    assert service.create(request)["id"] == original["id"]
+    monkeypatch.setattr("local_platform.protocol_execution.service.implementation_identity", lambda: "d"*64)
+    assert service.create(request, "first-freeze")["id"] == original["id"]
+    with pytest.raises(HTTPException, match="身份"):
+        service.execute(original["id"])
+    revised = service.create(request, "new-code-freeze")
+    assert revised["id"] != original["id"] and revised["plan_sha256"] == original["plan_sha256"]
+    assert service.create(request)["id"] == revised["id"]
+    assert service.create(request, "another-key")["id"] == revised["id"]
+    service.execute(revised["id"])
+    assert len(manager.store.list()) == 2
+    assert service.list(plan_id=request["plan_id"])["total"] == 2
+    assert all(not item["attempts"] for item in cases(service, original["id"]))

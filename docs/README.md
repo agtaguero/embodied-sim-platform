@@ -11,6 +11,7 @@
 - [固定实例的真实模型评测](resource-model-evaluation.md)：恢复原生初态、双相机观测、模型动作闭环、冻结计划与可恢复批次。
 - [官方协议目录与案例计划](evaluation-protocol-catalog.md)：固定来源、完整与子集案例、协议差异和明确的原生执行缺口。
 - [固定协议计划与任务集工作台](protocol-plan-workbench.md)：保存、复制、归档、案例分页与完整导出，保留历史版本和全部缺项。
+- [固定协议案例的真实执行](protocol-case-execution.md)：精确保存初态与种子、模型绑定、原生结果、持久尝试和取消恢复。
 - [前三项功能实施目标](platform-first-three-goals.md)：当前本地实施分步 goal、差距与验收条件，以及五项本地完成后容器化部署所需的前期架构边界。
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。
 - [多开源 Benchmark 模型评测](benchmark-evaluation-scope.md)：官方协议、完整与子集评测、多本体、并行执行及结果复现；包含 RoboDojo，ManiSkill 与 SimplerEnv 优先级靠后。
