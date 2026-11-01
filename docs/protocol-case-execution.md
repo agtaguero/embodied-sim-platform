@@ -111,5 +111,7 @@ worker、容器编排及其他本体接入继续按[前三项目标](platform-fi
 首轮271、245步的结果保留为修复前历史证据。两轮保存初态和首观测一致，GPU
 首动作存在微小数值差异，不能宣称完整轨迹逐位复现。修复后完整回归
 5957 passed / 3 skipped，XML无失败或错误；定向检查59 passed / 1 skipped，
-前端构建通过。当前状态为 `LOCAL_VERIFIED_PENDING_INTEGRATION`，主线集成、
-合后复核和最终归档清理待完成，见[精简验收记录](validation/validation-libero-reference-execution-20261102.json)。
+前端构建通过。`1e7b09a`已快进合入main；合后182项检查、构建一致性、
+主线执行资格与3组页面读回通过，当前模型和原生运行身份保持一致。原平台记录
+完整保留，功能分支已删除；正式证据已归档，隔离数据、别名和重复副本已清理。
+状态为 `INTEGRATED_VERIFIED_AND_CLEANED`，见[精简验收记录](validation/validation-libero-reference-execution-20261102.json)。
