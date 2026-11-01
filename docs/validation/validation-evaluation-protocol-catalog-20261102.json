@@ -67,8 +67,7 @@
   "not_covered": [
     "HTTP/UI integration and task-set persistence",
     "Native engines, model admission, official evaluator and actual scene resolution",
-    "Parallel execution/resume and complete benchmark long runs",
-    "Whole-platform regression: reserved for parent integration; no existing execution code modified"
+    "Parallel execution/resume and complete benchmark long runs"
   ],
   "artifacts": {
     "test_cleanup_manifest": "/tmp/protocol-catalog-final-cleanup-20261102.json",
@@ -79,9 +78,11 @@
     "retention_reason": "Small pinned original source evidence and filename lists for the next RoboDojo implementation unit; no runtime assets downloaded."
   },
   "git": {
-    "merged_to_main": false,
+    "merged_to_main": true,
     "pushed": false,
-    "integration_owner": "parent task"
+    "integration_owner": "parent task",
+    "feature_commit": "62c3fcfe570462c6e0365cc3a6abf318343a42b1",
+    "main_integration": "fast-forward; no execution source changes"
   },
   "validated_file_sha256": {
     "local_platform/evaluation_protocols/__init__.py": "66fabc2b528692f2980cd66dc7afed98576ce1f8c339b6e0d1ee6db34d2dfd05",
@@ -106,7 +107,68 @@
       "seconds": 397.59
     },
     "initial_environment_issue": "New worktree lacked ignored .venv: existing model tests failed. Temporary runtime references and verified fixture copies restored; affected 14 tests passed, then full regression passed. No runtime/code changes for diagnosis.",
-    "status": "verified_before_local_merge",
-    "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/protocol-catalog-20261102"
+    "status": "verified_and_merged_locally",
+    "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/protocol-catalog-20261102",
+    "postmerge": {
+      "passed": 70,
+      "seconds": 1.04
+    },
+    "branch_cleanup": "see evidence/final-state.json",
+    "cleanup": {
+      "environment-diagnosed": {
+        "roots": [
+          "/tmp/protocol-integration-evidence-20261102/pytest",
+          "/tmp/protocol-integration-evidence-20261102/environment-check"
+        ],
+        "files": 47906,
+        "links": 1164,
+        "logical_bytes": 231528090,
+        "special_nodes": 6,
+        "directories": 43867,
+        "inventory": "/tmp/protocol-integration-evidence-20261102/environment-diagnosed-inventory.jsonl.gz",
+        "active_references": [],
+        "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+      },
+      "final-tests": {
+        "roots": [
+          "/tmp/protocol-integration-evidence-20261102/pytest-final"
+        ],
+        "files": 47937,
+        "links": 1159,
+        "logical_bytes": 258946759,
+        "special_nodes": 6,
+        "directories": 43823,
+        "inventory": "/tmp/protocol-integration-evidence-20261102/final-tests-inventory.jsonl.gz",
+        "active_references": [],
+        "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+      },
+      "postmerge": {
+        "roots": [
+          "/tmp/protocol-integration-evidence-20261102/postmerge"
+        ],
+        "files": 15,
+        "links": 10,
+        "logical_bytes": 133903,
+        "special_nodes": 0,
+        "directories": 19,
+        "inventory": "/tmp/protocol-integration-evidence-20261102/postmerge-inventory.jsonl.gz",
+        "active_references": [],
+        "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+      },
+      "worktree-generated": {
+        "roots": [
+          "/tmp/sim-platform-official-protocols/.local-data",
+          "/tmp/sim-platform-official-protocols/.pytest_cache"
+        ],
+        "files": 23,
+        "links": 0,
+        "logical_bytes": 1339283,
+        "special_nodes": 0,
+        "directories": 18,
+        "inventory": "/tmp/protocol-integration-evidence-20261102/worktree-generated-inventory.jsonl.gz",
+        "active_references": [],
+        "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+      }
+    }
   }
 }
