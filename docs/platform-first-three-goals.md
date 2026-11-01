@@ -268,3 +268,21 @@ reference 档案新增五步零动作等待、显式执行种子、完整状态�
 删除约1.256GB逻辑文件，正式原生证据已独立归档，见[精简验收记录](validation/validation-libero-reference-execution-20261102.json)。
 另完成[RoboDojo接入前提审计](robodojo-native-readiness.md)，固定子模块和HF候选版本；
 未安装环境、下载大资产/权重或执行原生评测。G2及前三项总体继续进行中。
+
+
+### G2 冻结协议结果比较（2026-11-02）
+
+首个结果比较单元 `71498ad` 已线性合入 main。2–4 条冻结执行从同一只读事务
+生成报告，按最新 attempt 统计且保留完整分母与全部历史；缺失条件、不同条件
+或部分结果禁止分差。页面保存原响应文本并直接下载，避免浏览器数值编码变化
+破坏报告摘要。6118 passed / 3 skipped 完整回归、65 项定向检查、114 项合后
+复核、标准前端构建、22 项隔离页面检查和6项主线只读检查通过。两批既有 LIBERO
+原生结果读回后正确识别案例集合及实现差异；此次没有重跑原生执行或授予官方
+成绩。原生执行与模型身份不变，主服务用户数据库各表摘要一致。
+完整规模报告、组合计划和其他执行来源仍待完成，见[比较验收记录](validation/validation-protocol-comparison-20261102.json)。
+
+同日 RoboDojo 固定版本环境与权重获取继续实施。先前下载进程退出后已使用宿主
+有界后台任务续传，保留有效缓存；记录在 `.local-data/logs/setup/` 各 RoboDojo
+目录的 `supervised-20261101T230837Z/`。TLS 中断仍存在，状态文件的 running
+不能替代实际进程或最终校验；引擎仅允许 download/base/sources，GPU doctor
+与正式原生接入尚未验收。相关 `codex/robodojo-native` 在途分支继续保留。

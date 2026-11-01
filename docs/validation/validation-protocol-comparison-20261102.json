@@ -3,7 +3,7 @@
   "date": "2026-11-02",
   "base_commit": "b195b9db9e3cccff7cda6344f1d08ea06baf830f",
   "branch": "codex/protocol-result-comparison",
-  "status": "verified_before_main_integration",
+  "status": "accepted_local_unit",
   "scope": "Read-only comparisons of 2–4 frozen protocol execution ledgers; LIBERO saved cases first",
   "checks": {
     "focused_pytest": {
@@ -95,12 +95,71 @@
     "Training and teleoperation next phase; K8s after five local functions"
   ],
   "cleanup": {
-    "status": "pending"
+    "status": "completed",
+    "test_roots": {
+      "regular_files": 51385,
+      "regular_bytes": 521382991,
+      "symlinks": 1409,
+      "fifos": 6,
+      "directories": 47211,
+      "state": "completed",
+      "cleanup_directory": "/tmp/protocol-comparison-20261102/cleanup",
+      "authorized_root_count": 8,
+      "all_roots_removed": true,
+      "root_logs_xml_and_browser_v2_preserved": true
+    },
+    "worktree_test_data_and_aliases": {
+      "regular_files": 23,
+      "bytes": 680089,
+      "aliases": 6,
+      "targets_preserved": true
+    },
+    "browser_obsolete_bytes": 465746,
+    "evidence_compression_saved_bytes": 101891247,
+    "preserved": "Current runtimes, weights, assets, download/install/build caches; original native archives; one offline browser/report fixture",
+    "evidence": "cleanup/combined-summary.json; compression-manifest.json; archive-readme.json"
   },
   "main_integration": {
-    "status": "pending",
-    "pushed": false
+    "status": "fast_forward_merged_and_verified",
+    "implementation_commit": "71498ad904c3bb4b17d69f890a554d811ee2a529",
+    "postmerge_pytest": {
+      "passed": 114,
+      "warnings": 1,
+      "seconds": 27.37
+    },
+    "frontend_build": "passed; 7 files byte-identical to verified build",
+    "readonly_browser": {
+      "checks": 6,
+      "page_errors": 0,
+      "console_errors": 0,
+      "business_writes": 0,
+      "evidence": "postmerge-browser/results.json"
+    },
+    "existing_data": "All table counts and content hashes in 5 user databases unchanged; main-before.json and main-after.json",
+    "service": {
+      "pid": 3631831,
+      "port": 8080,
+      "status": "ok",
+      "capacity_status": "ready",
+      "cpu_slots": 1,
+      "active": 0,
+      "waiting": 0
+    },
+    "fast_forward_only": true,
+    "merge_commits": 0,
+    "pushed": false,
+    "branch_cleanup": "After this closeout document is committed and merged; final confirmation recorded in offline archive closeout.json"
   },
   "evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/protocol-comparison-20261102",
-  "overall_first_three_goals_complete": false
+  "overall_first_three_goals_complete": false,
+  "implementation_commit": "71498ad904c3bb4b17d69f890a554d811ee2a529",
+  "evidence_archive_details": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/validation/protocol-comparison-20261102",
+    "mode": "same-filesystem atomic rename after process and FD audit",
+    "manifested_files": 89,
+    "manifested_bytes": 18935114,
+    "manifest": "archive-inventory.json",
+    "historical_paths_preserved": true,
+    "offline_fixture_not_a_live_service_root": true
+  }
 }
