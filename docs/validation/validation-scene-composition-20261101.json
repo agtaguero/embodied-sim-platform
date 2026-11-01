@@ -1,0 +1,181 @@
+{
+  "schema_version": "scene-composition-validation.v1",
+  "date": "2026-11-01",
+  "source_commit": "fbfdb95",
+  "base_commit": "2e1ce84",
+  "scope": "G1 scene composition and visual editing; remaining G1/G2/G3 goal active",
+  "validation": {
+    "full_regression": {
+      "passed": 5549,
+      "skipped": 3,
+      "warnings": 3,
+      "seconds": 280.58
+    },
+    "targeted_integration": {
+      "passed": 62,
+      "seconds": 8.63
+    },
+    "postmerge": {
+      "commit": "fbfdb95",
+      "source_files_verified": 17,
+      "identical_build_files": 7,
+      "tests_passed": 62,
+      "tests_seconds": 8.73
+    },
+    "browser": {
+      "passed": 12,
+      "checks": [
+        "complete Panda, file object and file support compiled together",
+        "dirty draft invalidates displayed old evidence",
+        "pose, mass, camera, light and physics reach native model; v1 immutable",
+        "add fixed file asset version and compile actual geometry",
+        "replace asset while retaining node pose",
+        "copy and remove nodes with actual recompilation",
+        "63-bit seed exact request and report display",
+        "mobile editor without horizontal page overflow",
+        "no page exceptions or duplicate React keys",
+        "real pointer drag changes node pose and reaches saved native model",
+        "rotation control switches visibly",
+        "unsupported saved physics yields engine failure without task qualification"
+      ],
+      "page_errors": []
+    },
+    "frontend_build": {
+      "passed": true,
+      "identical_main_files": 7,
+      "warning": "Lazy shared Three.js asset preview chunk remains above the Vite 500 kB advisory threshold."
+    }
+  },
+  "native_evidence": {
+    "source": "MuJoCo Menagerie Panda b0655057a9df2abe39ea7fc989914ba6f248301c plus independent file object/support; source identities stay unverified claims",
+    "model": {
+      "engine": "mujoco",
+      "engine_version": "3.16.0",
+      "nq": 16,
+      "nv": 15,
+      "nu": 8,
+      "geom_count": 83,
+      "mesh_count": 67,
+      "mesh_vertex_count": 396791,
+      "mesh_face_count": 136590
+    },
+    "runtime_identity": {
+      "schema_version": "scene-native-runtime.v1",
+      "sha256": "c6812daa7f4528a91fefd0e9793d1e011036ca860b8f988a523b223cf55e1d54",
+      "sources": {
+        "local_platform/asset_inspection/worker.py": "844ef499522180c330c295bf2bb0f73da059bdf1791e510d7a6ad71a7eac320a",
+        "local_platform/generation/portable/task.py": "551d5f529e8654067c773733e99666c4ee9e21c2a96b1c5700c3a16f05ad7073",
+        "local_platform/resources/models.py": "dc138c72ccfff28dae89b74469f6adc7c2ff5665e256a193a56d3d646ddc65a0",
+        "local_platform/scene_composition/__init__.py": "a87e04e1a88c9537bd5bf134e339ed997c766daa6b4af55d585f14bdcb862c10",
+        "local_platform/scene_composition/api.py": "40b4d28868c3ec0fcd7f75ebe30987b4e16269c2cd35c039c43c20691a4569ab",
+        "local_platform/scene_composition/service.py": "2bfa49c5d4bfb55f7752c4bfdc500dcbdac1788bfabb2ba1f2681e264eb4c057",
+        "local_platform/scene_composition/worker.py": "49364b400d738fdb9681ecd8f1b2e07c36935bde91f5be49b1534da87e1d3cd4"
+      },
+      "versions": {
+        "mujoco": "3.16.0",
+        "numpy": "2.2.6",
+        "python": "3.10.12",
+        "python_implementation": "CPython"
+      }
+    },
+    "compiled_model_sha256": "d9ecd205ce0965b09ea8fc64272a28509dd2cf219606a0088faface6575f4a31",
+    "compiled_initial_state": {
+      "spec": "mjSTATE_INTEGRATION",
+      "value_count": 149,
+      "sha256": "7fdc5a92e6703698384b251adacb37567e19833ebd48b5307726fc2254d5db65"
+    },
+    "geometry": {
+      "sha256": "e42b4024599c89e7175d299d103a7a673f7068940e57fef3551016eb14a7ad7a",
+      "byte_count": 8582968,
+      "complete": true,
+      "omitted_geoms": [],
+      "url": "/api/scene-compositions/reports/ain-b71de335e4b44e3d867d6935340967d3/geometry"
+    },
+    "drag": {
+      "before_x": 0.65,
+      "displayed_after_x": 0.84617716,
+      "native_pose": {
+        "position": [
+          0.8461771567970611,
+          0.09999999999999998,
+          0.04
+        ],
+        "quaternion": [
+          0.9659258262890684,
+          0,
+          0,
+          0.2588190451025207
+        ]
+      }
+    },
+    "node_mass_kg": 0.2,
+    "camera_fov_deg": 45,
+    "light_intensity": 2,
+    "time_step_seconds": 0.003,
+    "seed_text_verified": "9223372036854775807",
+    "expected_rejection": {
+      "diagnosis": "ValueError: Scene physics requires engine=mujoco and only gravity_m_s2, timestep_seconds, optional friction",
+      "status": "failed"
+    },
+    "task_execution": "not_checked"
+  },
+  "local_rollout": {
+    "old_pid": 3317317,
+    "new_pid": 3329951,
+    "main_code_commit": "fbfdb95",
+    "health": "ok",
+    "feature_route_mounted": "/api/scene-compositions/absent/versions/absent",
+    "runs_preserved": 29,
+    "generations_preserved": 8,
+    "resources_preserved": 0,
+    "data_assets_preserved": 0,
+    "log_path": "/home/byd/Projects/sim-platform/.local-data/logs/platform-scene-composition-20261101.log",
+    "no_validation_fixtures_in_live_data": true
+  },
+  "cleanup": {
+    "entries_removed": 92080,
+    "regular_files": 47463,
+    "logical_bytes": 313553543,
+    "roots": [
+      "/tmp/scene-composition-gizmo.log",
+      "/tmp/scene-composition-browser.log",
+      "/tmp/scene-composition-api-final-20261101",
+      "/tmp/scene-composition-seed.log",
+      "/tmp/scene-composition-postmerge.log",
+      "/tmp/scene-composition-browser-server.log",
+      "/tmp/scene-composition-main-build.log",
+      "/tmp/scene-composition-base.log",
+      "/tmp/scene-composition-api.log",
+      "/tmp/scene-composition-integration.log",
+      "/tmp/scene-composition-api-final.log",
+      "/tmp/scene-composition-postmerge-20261101",
+      "/tmp/scene-composition-base-20261101",
+      "/tmp/scene-composition-integration-20261101",
+      "/tmp/scene-composition-browser-data-20261101",
+      "/tmp/scene-composition-full.log",
+      "/tmp/scene-composition-full-20261101",
+      "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/apps/web/dist",
+      "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/apps/web/tsconfig.tsbuildinfo",
+      "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/MUJOCO_LOG.TXT"
+    ],
+    "inventory": "/home/byd/Projects/sim-platform/.local-data/validation/scene-composition-20261101/cleanup-inventory.jsonl.gz",
+    "isolated_database_and_geometry_retired": true,
+    "readback": "Temporary report geometry URLs no longer resolve; retained reports/screenshots are historical. Reimport source and recompile to obtain new geometry.",
+    "retained": [
+      "official Panda source and download cache",
+      "runtime/model/asset and dependency caches",
+      "live user records",
+      "compact reports, screenshots, source manifests and per-file cleanup inventory"
+    ]
+  },
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/scene-composition-20261101",
+  "limitations": [
+    "Composition short stepping is not task/controller or stability qualification.",
+    "Geometry is compiled initial state; source keyframes and settling are not applied.",
+    "Position constraints are node-origin relations, not mesh clearance tests.",
+    "Saved full integration state is inspection evidence, not yet a restorable resource instance.",
+    "Source global options are explicitly overridden by scene options; native omissions and output bounds remain visible.",
+    "Other engines, scene task/controller binding, evaluation/generation consumption, byte garbage collection and remaining G2/G3 are pending.",
+    "No full Benchmark long-test, online training, teleoperation or K8s deployment claimed."
+  ]
+}
