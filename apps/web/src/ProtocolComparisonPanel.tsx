@@ -21,19 +21,21 @@ type ComparedExecution = {
   id: string; plan_id: string; plan_name: string; model_id: string; model_name: string
   protocol: {id: string; sha256: string}; classification: string; comparison_scope: string; denominators: Denominators
   conditions_sha256: string; model_identity: unknown; runtime_identity: unknown; implementation_sha256: string
-  results_complete: boolean; progress: Progress; counts: Record<string, number>; cases: ComparisonCase[]
+  results_complete: boolean; progress: Progress; counts: Record<string, number>; case_count: number
   conditions_complete: boolean; condition_issues: string[]; group_summaries: {suites: GroupSummary[]; tasks: GroupSummary[]}
   [key: string]: unknown
 }
-type ComparisonReport = {
-  schema_version: 'protocol-execution-comparison.v1'; sha256: string; execution_ids: string[]
+type ComparisonSnapshot = {
+  schema_version: 'protocol-comparison-snapshot.v1'; report_schema_version: 'protocol-execution-comparison.v2'
+  id: string; sha256: string; execution_ids: string[]; created_at: string; expires_at: string; download_url: string; bytes: number
   same_conditions: boolean; score_comparison_available: boolean; conditions_complete: boolean
   condition_issues: Record<string, string[]>; differences: {field: string; values: Record<string, unknown>}[]; reasons: string[]
   executions: ComparedExecution[]
   pairwise: {left_execution_id: string; right_execution_id: string; success_rate_difference: number}[]
 }
-type ReportSnapshot = {report: ComparisonReport; source: string}
 type Page<T> = {items: T[]; total: number}
+type CasePage = Page<ComparisonCase> & {offset: number; limit: number}
+type AxisPreview = {preview: unknown[]; total: number; sha256: string; truncated: boolean}
 const choicePageSize = 10, casePageSize = 20
 const statuses: Record<string, string> = {READY: '尚未发起', BLOCKED: '阻塞', queued: '排队中', running: '执行中', succeeded: '执行完成', failed: '执行异常', cancelled: '已取消'}
 const classifications: Record<string, string> = {complete: '完整目录', official_subset: '协议子集', custom: '自定义条件'}
@@ -55,6 +57,30 @@ const outcome = (item: ComparisonCase) => item.status === 'succeeded' && item.re
   ? item.result.success ? '任务成功' : '任务失败（正常结束）'
   : statuses[item.status] || item.status
 
+class SnapshotExpiredError extends Error {
+  constructor() {super('比较快照已失效，请点击“更新比较快照”重新生成。')}
+}
+
+async function readComparisonResponse<T>(response: Response): Promise<T> {
+  if (response.status === 410) throw new SnapshotExpiredError()
+  let value: unknown
+  try {value = await response.json()} catch {throw new Error(`服务响应无法解析（HTTP ${response.status}）`)}
+  if (!response.ok) {
+    const error = value as {detail?: unknown; message?: string; error?: string}
+    const detail = typeof error.detail === 'string' ? error.detail : Array.isArray(error.detail) ? error.detail.map((item: {msg?: string}) => item.msg).join('；') : error.detail && typeof error.detail === 'object' && 'message' in error.detail && typeof error.detail.message === 'string' ? error.detail.message : ''
+    throw new Error(detail || error.message || error.error || `请求失败（HTTP ${response.status}）`)
+  }
+  return value as T
+}
+
+function DifferenceValue({value}: {value: unknown}) {
+  if (value && typeof value === 'object' && 'preview' in value && Array.isArray(value.preview) && 'total' in value) {
+    const axis = value as AxisPreview
+    return <><p>{axis.truncated ? `仅预览前 ${axis.preview.length} / ${count(axis.total)} 项` : `共 ${count(axis.total)} 项`}</p><pre>{pretty(axis.preview)}</pre>{axis.truncated && <small>完整条件可在下方逐案例查看，也可下载完整报告留存。</small>}<details><summary>条件摘要 SHA256</summary><code>{axis.sha256}</code></details></>
+  }
+  return <pre>{show(value)}</pre>
+}
+
 function GroupTable({groups}: {groups: GroupSummary[]}) {
   return <div className="pc-table-scroll"><table><thead><tr><th>套件／任务</th><th>固定分母与覆盖</th><th>正常完成结果</th><th>其他案例状态</th></tr></thead><tbody>{groups.map(group => <tr key={group.id}>
     <td>{group.id}</td><td>固定分母 {count(group.progress.denominator)}<small>正常完成 {count(group.progress.completed_cases)} · 覆盖 {percent(group.progress.coverage)}</small></td>
@@ -63,13 +89,43 @@ function GroupTable({groups}: {groups: GroupSummary[]}) {
   </tr>)}</tbody></table></div>
 }
 
-function CaseTable({execution}: {execution: ComparedExecution}) {
-  const [offset, setOffset] = useState(0)
-  const items = execution.cases.slice(offset, offset + casePageSize)
-  return <section className="pc-case-section" aria-label={`${execution.model_name} 比较案例`}>
+function CaseTable({snapshotId, execution, expired, onExpired}: {snapshotId: string; execution: ComparedExecution; expired: boolean; onExpired: (value: boolean) => void}) {
+  const [offset, setOffset] = useState(0), [revision, setRevision] = useState(0)
+  const [page, setPage] = useState<{key: string; data: CasePage} | null>(null)
+  const [loading, setLoading] = useState(true), [error, setError] = useState('')
+  const requestController = useRef<AbortController | null>(null)
+  const requestKey = `${snapshotId}:${execution.id}:${offset}:${revision}`
+  useEffect(() => {
+    if (expired) {setLoading(false); return}
+    const controller = new AbortController()
+    requestController.current = controller
+    setLoading(true); setError('')
+    const query = new URLSearchParams({offset: String(offset), limit: String(casePageSize)})
+    void fetch(`/api/protocol-comparisons/${encodeURIComponent(snapshotId)}/executions/${encodeURIComponent(execution.id)}/cases?${query}`, {signal: controller.signal})
+      .then(response => readComparisonResponse<CasePage>(response)).then(value => {
+        if (value.offset !== offset || value.total !== execution.case_count || value.items.length > casePageSize) throw new Error('案例分页与快照不一致，请更新比较快照。')
+        if (!controller.signal.aborted && requestController.current === controller) setPage({key: requestKey, data: value})
+      }).catch(reason => {
+        if (!controller.signal.aborted && requestController.current === controller) {
+          setError(failure(reason))
+          if (reason instanceof SnapshotExpiredError) onExpired(true)
+        }
+      }).finally(() => {
+        if (!controller.signal.aborted && requestController.current === controller) setLoading(false)
+      })
+    return () => {controller.abort(); if (requestController.current === controller) requestController.current = null}
+  }, [snapshotId, execution.id, execution.case_count, offset, revision, requestKey, expired, onExpired])
+  const changePage = (next: number) => {
+    requestController.current?.abort(); requestController.current = null
+    setPage(null); setError(''); setLoading(true); setOffset(next)
+  }
+  const items = page?.key === requestKey ? page.data.items : []
+  return <section className="pc-case-section" aria-label={`${execution.model_name} 比较案例`} aria-busy={loading}>
     <h5>{execution.model_name} · 全部冻结案例</h5>
-    <p><code>{execution.id}</code> · 保留 {count(execution.cases.length)} 个案例，固定有效分母 {count(execution.progress.denominator)}。</p>
-    <div className="pc-table-scroll"><table className="pc-case-table"><thead><tr><th>任务／配置／案例</th><th>保存初态与执行条件</th><th>执行状态与任务结果</th><th>尝试与持久证据</th></tr></thead><tbody>{items.map(item => <tr key={item.case_id}>
+    <p><code>{execution.id}</code> · 保留 {count(execution.case_count)} 个案例，固定有效分母 {count(execution.progress.denominator)}。每页读取 {casePageSize} 个案例。</p>
+    {loading && <p role="status">正在读取第 {Math.floor(offset / casePageSize) + 1} 页比较案例…</p>}
+    {error && <p className="registry-error" role="alert">案例读取失败：{error}{!expired && <button className="text-button" onClick={() => {setError(''); setLoading(true); setRevision(old => old + 1)}}>重试当前页</button>}</p>}
+    {!!items.length && <div className="pc-table-scroll"><table className="pc-case-table"><thead><tr><th>任务／配置／案例</th><th>保存初态与执行条件</th><th>执行状态与任务结果</th><th>尝试与持久证据</th></tr></thead><tbody>{items.map(item => <tr key={item.case_id}>
       <td><strong>{item.task_id}</strong><small>{item.configuration_id}</small><code>{item.case_id}</code></td>
       <td>保存初态：{show(item.scenario.init_state_index)}<details><summary>完整案例条件</summary><pre>{pretty({scenario: item.scenario, conditions: item.conditions})}</pre></details>{!!item.condition_issues.length && <details><summary>条件证据缺项（{item.condition_issues.length}）</summary><ul>{item.condition_issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></details>}</td>
       <td><strong>{outcome(item)}</strong><small>账本状态：{item.status}</small>{item.result?.episodes?.[0] && <small>控制步数：{show(item.result.episodes[0].steps)}<br/>终止：{show(item.result.episodes[0].termination)}</small>}{item.error != null && <p className="pc-error">{show(item.error)}</p>}
@@ -79,35 +135,29 @@ function CaseTable({execution}: {execution: ComparedExecution}) {
         <details><summary>结果、来源与证据索引</summary>{item.result ? <pre>{pretty(item.result)}</pre> : <p>尚无持久结果；此案例仍计入固定分母。</p>}<p>关联运行：<code>{item.run_id || '尚无运行'}</code></p></details>
         {!!item.attempts.length && <details><summary>全部尝试记录</summary><ol>{item.attempts.map(attempt => <li key={attempt.ordinal}>第 {attempt.ordinal} 次 · {statuses[attempt.status] || attempt.status}<br/><code>{attempt.run_id}</code>{attempt.run_deleted && <small className="pc-error">此尝试运行已删除，媒体不可用</small>}{attempt.error != null && <p className="pc-error">{show(attempt.error)}</p>}</li>)}</ol></details>}
       </td>
-    </tr>)}</tbody></table></div>
-    {!items.length && <p className="pc-muted">此执行没有可展示的案例。</p>}
-    <div className="protocol-actions"><button className="button secondary" disabled={!offset} onClick={() => setOffset(old => Math.max(0, old - casePageSize))}>上一页比较案例</button><span>{execution.cases.length ? offset + 1 : 0}–{Math.min(offset + casePageSize, execution.cases.length)} / {count(execution.cases.length)}</span><button className="button secondary" disabled={offset + casePageSize >= execution.cases.length} onClick={() => setOffset(old => old + casePageSize)}>下一页比较案例</button></div>
+    </tr>)}</tbody></table></div>}
+    {!loading && !error && !expired && !items.length && <p className="pc-muted">此执行没有可展示的案例。</p>}
+    <div className="protocol-actions"><button className="button secondary" disabled={!offset || expired} onClick={() => changePage(Math.max(0, offset - casePageSize))}>上一页比较案例</button><span>{execution.case_count ? offset + 1 : 0}–{Math.min(offset + casePageSize, execution.case_count)} / {count(execution.case_count)}</span><button className="button secondary" disabled={offset + casePageSize >= execution.case_count || expired} onClick={() => changePage(offset + casePageSize)}>下一页比较案例</button></div>
   </section>
 }
 
-function Report({report, source}: ReportSnapshot) {
+function Report({report}: {report: ComparisonSnapshot}) {
+  const [expired, setExpired] = useState(false)
   const available = report.score_comparison_available && report.same_conditions && report.conditions_complete && report.executions.every(item => item.results_complete && item.progress.success_rate !== null)
   const executionName = (id: string) => {
     const value = report.executions.find(item => item.id === id)
     return value ? `${value.model_name}（${id}）` : id
   }
-  const download = () => {
-    // Preserve the response's numeric encoding (for example 1.0), which is part
-    // of the report digest and is otherwise changed by JSON.stringify in JS.
-    const url = URL.createObjectURL(new Blob([source], {type: 'application/json'}))
-    const link = document.createElement('a')
-    link.href = url; link.download = `protocol-comparison-${report.sha256.slice(0, 12)}.json`
-    link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 0)
-  }
   return <div className="pc-report" aria-label="协议执行比较报告">
-    <div className="pc-heading"><h4>执行结果比较快照</h4><button className="button secondary" onClick={download}>下载当前比较 JSON</button></div>
+    <div className="pc-heading"><h4>执行结果比较快照</h4>{expired ? <button className="button secondary" disabled>快照已失效，请更新后下载</button> : <a className="button secondary" href={report.download_url} download={`protocol-comparison-${report.sha256.slice(0, 12)}.json`} onClick={event => {if (Date.now() >= Date.parse(report.expires_at)) {event.preventDefault(); setExpired(true)}}}>下载当前比较 JSON</a>}</div>
+    {expired && <p className="pc-warning" role="alert">比较快照已失效，请点击“更新比较快照”重新生成。已下载的完整报告可继续留存。</p>}
     <p className={available ? 'pc-notice' : 'pc-warning'} role="status"><strong>{!report.conditions_complete ? '条件证据不完整，仅并列展示' : report.same_conditions ? available ? '同条件，结果完整，可查看成功率差值' : '同条件，结果未齐，仅并列展示' : '执行条件不同，仅并列展示'}</strong><br/>仅比较已保存的执行结果，不提供官方基准分数或胜负排名。</p>
     {!!report.reasons.length && <ul className="pc-reasons">{report.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
-    <p className="pc-muted">这是手动生成的固定快照。执行进度或关联运行记录变化后，点击“更新比较快照”；下载内容与当前表格使用同一份报告。</p>
-    <details><summary>报告身份、条件证据与差异</summary><p>版本：<code>{report.schema_version}</code><br/>报告 SHA256：<code>{report.sha256}</code></p>
+    <p className="pc-muted">这是手动生成的固定快照。执行进度或关联运行记录变化后，点击“更新比较快照”；分页与下载始终使用同一份报告。页面快照临时保存，最晚保留至 {new Date(report.expires_at).toLocaleString('zh-CN')}，也可能提前清理，请及时下载完整报告留存。</p>
+    <details><summary>报告身份、条件证据与差异</summary><p>完整报告版本：<code>{report.report_schema_version}</code><br/>快照版本：<code>{report.schema_version}</code><br/>快照 ID：<code>{report.id}</code><br/>生成时间：{new Date(report.created_at).toLocaleString('zh-CN')}<br/>完整报告大小：{count(report.bytes)} 字节<br/>报告 SHA256：<code>{report.sha256}</code></p>
       <p>条件证据：{report.conditions_complete ? '完整' : '不完整'} · 条件一致：{report.same_conditions ? '是' : '否'}</p>
       {!report.conditions_complete && <pre>{pretty(report.condition_issues)}</pre>}
-      {!!report.differences.length && <div className="pc-table-scroll"><table><thead><tr><th>不同条件</th>{report.executions.map(item => <th key={item.id}>{item.model_name}<small>{item.id}</small></th>)}</tr></thead><tbody>{report.differences.map((difference, index) => <tr key={`${difference.field}-${index}`}><td><code>{difference.field}</code></td>{report.executions.map(item => <td key={item.id}><pre>{show(difference.values[item.id])}</pre></td>)}</tr>)}</tbody></table></div>}
+      {!!report.differences.length && <div className="pc-table-scroll"><table><thead><tr><th>不同条件</th>{report.executions.map(item => <th key={item.id}>{item.model_name}<small>{item.id}</small></th>)}</tr></thead><tbody>{report.differences.map((difference, index) => <tr key={`${difference.field}-${index}`}><td><code>{difference.field}</code></td>{report.executions.map(item => <td key={item.id}><DifferenceValue value={difference.values[item.id]}/></td>)}</tr>)}</tbody></table></div>}
       {!report.differences.length && <p>没有记录到条件差异；是否可计算差值仍取决于条件证据与结果完整性。</p>}
     </details>
     <div className="pc-summary-grid">{report.executions.map(item => <article className="pc-summary" key={item.id}>
@@ -126,7 +176,7 @@ function Report({report, source}: ReportSnapshot) {
     </article>)}</div>
     {available && !!report.pairwise.length && <div className="pc-pairwise"><h5>同条件案例成功率差值</h5><p className="pc-muted">按选择顺序显示左侧减右侧，单位为百分点；不作排名。</p><ul>{report.pairwise.map(pair => <li key={`${pair.left_execution_id}-${pair.right_execution_id}`}>{executionName(pair.left_execution_id)} − {executionName(pair.right_execution_id)}：<strong>{pair.success_rate_difference > 0 ? '+' : ''}{(pair.success_rate_difference * 100).toLocaleString('zh-CN', {maximumFractionDigits: 2})} 个百分点</strong></li>)}</ul></div>}
     {!available && <p className="pc-muted">本报告不展示分差。所有未完成、阻塞、异常和取消案例继续保留在完整分母与逐案例表中。</p>}
-    {report.executions.map(item => <CaseTable key={item.id} execution={item}/>)}
+    {report.executions.map(item => <CaseTable key={`${report.id}:${item.id}`} snapshotId={report.id} execution={item} expired={expired} onExpired={setExpired}/>)}
   </div>
 }
 
@@ -135,7 +185,7 @@ export default function ProtocolComparisonPanel({planId}: {planId: string}) {
   const [page, setPage] = useState<Page<ExecutionChoice>>({items: [], total: 0}), [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState<ExecutionChoice[]>([])
   const [listLoading, setListLoading] = useState(true), [listError, setListError] = useState('')
-  const [snapshot, setSnapshot] = useState<ReportSnapshot | null>(null), [reportLoading, setReportLoading] = useState(false), [reportError, setReportError] = useState('')
+  const [snapshot, setSnapshot] = useState<ComparisonSnapshot | null>(null), [reportLoading, setReportLoading] = useState(false), [reportError, setReportError] = useState('')
   const reportController = useRef<AbortController | null>(null)
   const invalidateReport = () => {
     reportController.current?.abort(); reportController.current = null
@@ -165,15 +215,8 @@ export default function ProtocolComparisonPanel({planId}: {planId: string}) {
     reportController.current = controller; setReportLoading(true)
     try {
       const response = await fetch('/api/protocol-comparisons', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({execution_ids: selected.map(item => item.id)}), signal: controller.signal})
-      const source = await response.text()
-      let value: unknown
-      try {value = JSON.parse(source)} catch {throw new Error(`服务响应无法解析（HTTP ${response.status}）`)}
-      if (!response.ok) {
-        const error = value as {detail?: unknown; message?: string; error?: string}
-        const detail = typeof error.detail === 'string' ? error.detail : Array.isArray(error.detail) ? error.detail.map((item: {msg?: string}) => item.msg).join('；') : error.detail && typeof error.detail === 'object' && 'message' in error.detail && typeof error.detail.message === 'string' ? error.detail.message : ''
-        throw new Error(detail || error.message || error.error || `请求失败（HTTP ${response.status}）`)
-      }
-      if (!controller.signal.aborted && reportController.current === controller) setSnapshot({report: value as ComparisonReport, source})
+      const value = await readComparisonResponse<ComparisonSnapshot>(response)
+      if (!controller.signal.aborted && reportController.current === controller) setSnapshot(value)
     } catch (error) {if (!controller.signal.aborted) setReportError(failure(error))}
     finally {if (reportController.current === controller) {setReportLoading(false); reportController.current = null}}
   }
@@ -200,6 +243,6 @@ export default function ProtocolComparisonPanel({planId}: {planId: string}) {
     </div>
     <div className="protocol-actions"><button className="button primary" disabled={selected.length < 2 || selected.length > 4 || reportLoading} onClick={() => void compare()}>{snapshot ? '更新比较快照' : '生成比较报告'}</button><span>{reportLoading ? '正在读取并核对执行结果…' : selected.length < 2 ? `还需选择 ${2 - selected.length} 份执行` : '不会自动轮询或重新计算报告'}</span></div>
     {reportError && <p className="registry-error" role="alert">比较报告生成失败：{reportError}。请检查选择后重试。</p>}
-    {snapshot && <Report key={snapshot.report.sha256} {...snapshot}/>}
+    {snapshot && <Report key={snapshot.id} report={snapshot}/>}
   </section>
 }

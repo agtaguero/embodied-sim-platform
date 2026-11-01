@@ -366,6 +366,9 @@ def test_corrupt_records_fail_closed(saved, mode):
     with pytest.raises(HTTPException) as error:
         saved.service.compare(["left", "right"])
     assert error.value.status_code == 409
+    with pytest.raises(HTTPException) as streamed_error:
+        saved.service.compare(["left", "right"], case_sink=lambda *args: None)
+    assert streamed_error.value.status_code == 409
 
 
 @pytest.mark.parametrize("ids", [[], ["one"], ["same", "same"], ["a", "b", "c", "d", "e"], ["", "b"], [None, "b"], "ab"])
@@ -408,3 +411,138 @@ def test_binding_and_ledger_share_one_snapshot_during_concurrent_write(saved, mo
     assert saved.service.compare(["left", "right"]) == original
     assert changed
     assert saved.service.compare(["left", "right"])["sha256"] != original["sha256"]
+
+
+@pytest.mark.parametrize("status", ["complete", "failed", "cancelled", "blocked", "unstarted"])
+def test_case_sink_preserves_cases_summaries_and_canonical_condition_hashes(saved, status):
+    left = saved.create("left")
+    right = saved.create("right", blocked=status == "blocked")
+    _complete(saved, left)
+    if status == "complete":
+        saved.attempt(right, 0, status="failed", deleted=True)
+        saved.attempt(right, 0, status="cancelled", ordinal=2, deleted=True)
+        saved.attempt(right, 0, success=True, ordinal=3, deleted=True)
+        saved.attempt(right, 1, success=False)
+    elif status in {"failed", "cancelled"}:
+        saved.attempt(right, 0)
+        saved.attempt(right, 1, status=status)
+    expected = saved.service.compare(["left", "right"])
+    collected, positions = {"left": [], "right": []}, []
+    def collect(identifier, index, case):
+        positions.append((identifier, index))
+        collected[identifier].append(case)
+    summary = saved.service.compare(["left", "right"], case_sink=collect)
+    assert positions == [(identifier, index) for identifier in ("left", "right") for index in range(2)]
+    assert summary["sha256"] == digest({key: item for key, item in summary.items() if key != "sha256"})
+    for item in summary["executions"]:
+        assert "cases" not in item and item.pop("case_count") == 2
+        item["cases"] = collected[item["id"]]
+    summary["sha256"] = digest({key: item for key, item in summary.items() if key != "sha256"})
+    assert summary == expected
+
+
+def test_streamed_condition_hash_is_identical_to_original_canonical_document(saved):
+    from local_platform.evaluation_comparison import DENOMINATORS, _pick
+    values = [saved.create(name, profile=REFERENCE_PROFILE, reference_seed=71) for name in ("left", "right")]
+    for value in values:
+        _complete(saved, value)
+    report = saved.service.compare(["left", "right"])
+    for value, item in zip(values, report["executions"]):
+        plan, runtime = value["plan"], value["runtime"]
+        original = {"protocol": plan["protocol"], "classification": plan["classification"],
+            "comparison_scope": "reference_saved_protocol_cases", "capture": value["capture"],
+            "denominators": {key: plan[key] for key in DENOMINATORS}, "plan_sha256": plan["sha256"],
+            "case_set_sha256": plan["case_set_sha256"], "planner_sha256": value["planner_sha256"],
+            "runtime_identity_sha256": runtime["runtime_identity"]["sha256"],
+            "runtime_binding_sha256": digest(_pick(runtime, ("runtime_identity", "python", "python_version", "versions", "source_path"))),
+            "implementation_sha256": value["implementation_sha256"], "reference_seed": 71,
+            "cases": [case["conditions"] for case in item["cases"]]}
+        assert item["conditions_sha256"] == digest(original)
+
+
+def test_axis_differences_bound_preview_but_digest_every_unique_value(saved):
+    for name in ("left", "right"):
+        value = saved.create(name, overrides={"initial_state_indices": list(range(25))})
+        for index in range(25):
+            run_id, result = saved.attempt(value, index)
+            result["episodes"][0]["reference_state_sha256"] = digest((name if index == 24 else "common", index))
+            _rewrite_result(saved, run_id, result)
+    captured = {name: [] for name in ("left", "right")}
+    report = saved.service.compare(["left", "right"], case_sink=lambda name, index, case: captured[name].append(case))
+    difference = next(item for item in report["differences"] if item["field"] == "cases.actual.reference_state_sha256")
+    for name in captured:
+        expected = [digest((name if index == 24 else "common", index)) for index in range(25)]
+        assert difference["values"][name] == {"preview": expected[:20], "total": 25,
+            "sha256": digest(expected), "truncated": True}
+        assert len(captured[name]) == 25
+    assert not report["same_conditions"] and not report["pairwise"]
+
+
+def test_streaming_keeps_one_snapshot_through_callback_writes(saved):
+    for name in ("left", "right"):
+        _complete(saved, saved.create(name))
+    expected = saved.service.compare(["left", "right"])
+    captured = {name: [] for name in ("left", "right")}
+    def collect(name, index, case):
+        captured[name].append(case)
+        if (name, index) == ("left", 0):
+            with saved.store.db:
+                saved.store.db.execute("DELETE FROM runs WHERE id='right-0-1'")
+                saved.store.db.execute("UPDATE protocol_case_attempts SET run_deleted=1 WHERE run_id='right-0-1'")
+    summary = saved.service.compare(["left", "right"], case_sink=collect)
+    for item in summary["executions"]:
+        item.pop("case_count")
+        item["cases"] = captured[item["id"]]
+    summary["sha256"] = digest({key: item for key, item in summary.items() if key != "sha256"})
+    assert summary == expected
+    assert saved.service.compare(["left", "right"])["sha256"] != expected["sha256"]
+
+
+def test_case_cursor_uses_composite_index_and_never_fetches_all_results(saved, monkeypatch):
+    for name in ("left", "right"):
+        _complete(saved, saved.create(name))
+    sql = """SELECT a.*, r.id IS NOT NULL AS run_exists
+        FROM protocol_case_attempts a LEFT JOIN runs r ON r.id=a.run_id
+        WHERE a.execution_id=? AND a.case_id=? ORDER BY a.ordinal"""
+    query_plan = " ".join(row[3] for row in saved.store.db.execute("EXPLAIN QUERY PLAN " + sql, ("left", "unused")))
+    assert "INDEX sqlite_autoindex_protocol_case_attempts_" in query_plan
+    assert "(execution_id=? AND case_id=?)" in query_plan
+    assert "USE TEMP B-TREE" not in query_plan
+    connections = []
+    class Cursor(sqlite3.Cursor):
+        def fetchall(self):
+            pytest.fail("Comparison must not materialize full source query results")
+    class Connection(sqlite3.Connection):
+        def execute(self, sql, parameters=()):
+            if "SELECT a.*" in sql:
+                assert "a.execution_id=? AND a.case_id=?" in sql
+            return self.cursor(factory=Cursor).execute(sql, parameters)
+    connect = sqlite3.connect
+    def guarded(*args, **kwargs):
+        result = connect(*args, **kwargs, factory=Connection)
+        connections.append(result)
+        return result
+    monkeypatch.setattr("local_platform.evaluation_comparison.sqlite3.connect", guarded)
+    saved.service.compare(["left", "right"], case_sink=lambda *args: None)
+    assert len(connections) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connections[0].execute("SELECT 1")
+
+
+def test_sink_failure_propagates_and_closes_read_transaction(saved, monkeypatch):
+    for name in ("left", "right"):
+        _complete(saved, saved.create(name))
+    connections, connect = [], sqlite3.connect
+    def tracked(*args, **kwargs):
+        db = connect(*args, **kwargs)
+        connections.append(db)
+        return db
+    monkeypatch.setattr("local_platform.evaluation_comparison.sqlite3.connect", tracked)
+    error = ValueError("consumer could not persist report")
+    def fail(*args):
+        raise error
+    with pytest.raises(ValueError) as caught:
+        saved.service.compare(["left", "right"], case_sink=fail)
+    assert caught.value is error
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connections[0].execute("SELECT 1")

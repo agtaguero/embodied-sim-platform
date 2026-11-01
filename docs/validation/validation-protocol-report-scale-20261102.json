@@ -1,0 +1,138 @@
+{
+  "schema_version": "protocol-report-scale-validation.v1",
+  "date": "2026-11-02",
+  "base_commit": "4424b57a77f0fac39ba1699da7e06cd01327e1a8",
+  "branch": "codex/protocol-report-scale",
+  "status": "verified_pending_main_integration",
+  "scope": "Read-only immutable comparison snapshots, bounded pages and lossless deduplicated full export; no native identity changes",
+  "checks": {
+    "focused_pytest": {
+      "passed": 119,
+      "warnings": 1,
+      "seconds": 12.73
+    },
+    "full_pytest": {
+      "passed": 6172,
+      "skipped": 3,
+      "warnings": 3,
+      "seconds": 514.02
+    },
+    "frontend_build": "npm --prefix apps/web run build passed; existing chunk-size warning",
+    "actual_browser": {
+      "passed": true,
+      "checks": 14,
+      "page_errors": 0,
+      "unexpected_console_errors": 0,
+      "injected_http_errors": 2,
+      "viewport_mobile_width": 390,
+      "generation_seconds": 27.2975,
+      "health_during_generation_ms": 9.7877,
+      "rendered_case_rows": 80,
+      "evidence": [
+        "browser/result.json",
+        "browser/summary-fixture.json"
+      ]
+    },
+    "download_disconnect": [
+      "ASGI header-send failure",
+      "body-send failure",
+      "async cancellation"
+    ],
+    "cache_boundary": [
+      "writer contention",
+      "reader versus eviction",
+      "atomic publication",
+      "unknown content preservation",
+      "expiry",
+      "combined file budget",
+      "corruption detection"
+    ]
+  },
+  "synthetic_scale": {
+    "cases_per_execution": 6500,
+    "executions": 4,
+    "full_case_count": 26000,
+    "create_seconds": 26.262622867012396,
+    "summary_bytes": 181695,
+    "export_bytes": 111817756,
+    "cache_bytes": 250317698,
+    "rss_max_mib": 107.4296875,
+    "report_id": "pcr-3ddf8394ecb0869484a426329bb03411effc6bdfdd4fe22a0773c9d19fbbc4d1",
+    "report_sha256": "3ddf8394ecb0869484a426329bb03411effc6bdfdd4fe22a0773c9d19fbbc4d1"
+  },
+  "independent_export_audit": {
+    "synthetic_only": true,
+    "independent_decoder": true,
+    "compared_to_frozen_baseline": "4424b57",
+    "all_cases_canonical_bytes_equal": 26000,
+    "all_attempts_preserved": 26008,
+    "tasks_per_execution": 130,
+    "cases_per_execution": 6500,
+    "node_sha256_checks": 129384,
+    "report_sha256": "3ddf8394ecb0869484a426329bb03411effc6bdfdd4fe22a0773c9d19fbbc4d1",
+    "export_bytes": 111817756,
+    "seconds": 21.46550305490382,
+    "rss_max_mib": 963.89453125
+  },
+  "historical_native_readback": {
+    "source_archive": "/home/byd/Projects/sim-platform/.local-data/validation/protocol-comparison-20261102",
+    "source_database_bytes_unchanged": true,
+    "original_cases_equal": 3,
+    "source_executions": [
+      "pe-43dc6343d2f14cd0a5d1fefef11e91e6",
+      "pe-5f658b55680f43e08fa027a9bb75ecd8"
+    ],
+    "conditions_complete": true,
+    "same_conditions": false,
+    "pairwise": [],
+    "report_id": "pcr-f5307c613bcfc4f0754cb165f27e00192aa2cb458c26da7348a914b31833dfca",
+    "report_sha256": "f5307c613bcfc4f0754cb165f27e00192aa2cb458c26da7348a914b31833dfca",
+    "export_bytes": 45081,
+    "new_native_execution": false,
+    "reference_pipeline_conformance": "NOT_VERIFIED"
+  },
+  "execution_identity": {
+    "unchanged_files": 16,
+    "evidence": "execution-source-identity.json",
+    "new_native_execution": false,
+    "model_revalidation_required": false
+  },
+  "baseline": {
+    "frozen_commit": "4424b57",
+    "same_6500_by_4_input": "MemoryError under controlled 1536 MiB address-space limit",
+    "rss_max_mib": 1507.52734375,
+    "evidence": "profile/baseline-6500x4.json"
+  },
+  "report_contract": {
+    "summary_schema": "protocol-comparison-snapshot.v1",
+    "export_schema": "protocol-execution-comparison.v2",
+    "codec": "typed-json.v1",
+    "default_page_size": 20,
+    "max_page_size": 100,
+    "default_max_report_including_index_mib": 512,
+    "default_max_cache_mib": 2048,
+    "default_max_reports": 16,
+    "default_ttl_seconds": 86400,
+    "old_v1_downloads": "Remain valid under their original schema"
+  },
+  "cleanup": {
+    "status": "in_progress",
+    "retained_full_report": "retained-reports/synthetic-26000-cases-report-v2.json.gz",
+    "retention_reason": "Self-contained synthetic format fixture for composed-plan and G4 checks; all 26000 cases independently verified; source databases/cache duplicate not needed",
+    "compressed_bytes": 27239167,
+    "decompressed_sha256": "7d10dc97744f74ec67ac83d8f87bbebfa0f0dd7bdc6b53d4e7fdf4cb9110fbee",
+    "evidence": "retained-reports.json; cleanup/"
+  },
+  "main_integration": {
+    "status": "pending"
+  },
+  "remaining": [
+    "Combined multi-model/version/benchmark plans and other execution sources",
+    "Real full benchmark long runs and uncompleted native/control mappings",
+    "Evaluation parallel versus serial consistency",
+    "Single-host SQLite and flock; multi-node database/locking implementation still required",
+    "G1/G2/G3 remaining goals and G4 integrated acceptance",
+    "Training and teleoperation next phase; K8s after five local functions"
+  ],
+  "evidence_archive": ".local-data/validation/protocol-report-scale-20261102"
+}

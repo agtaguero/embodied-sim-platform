@@ -7,6 +7,8 @@ comparison subjects; missing or different evaluation conditions suppress deltas.
 from __future__ import annotations
 
 from copy import deepcopy
+from contextlib import contextmanager
+import hashlib
 from itertools import combinations
 import json
 import math
@@ -70,14 +72,89 @@ def _pick(value, fields):
     return {key: deepcopy(value[key]) for key in fields if key in value}
 
 
-def _axis_values(conditions, path):
-    unique = {}
-    for case in conditions["cases"]:
-        value = case
-        for key in path.split("."):
-            value = value.get(key) if isinstance(value, dict) else None
-        unique.setdefault(digest(value), value)
-    return list(unique.values())
+_ENCODER = json.JSONEncoder(sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+def _encoded(value):
+    # Bound temporary serialization storage even for a complete exported report.
+    for chunk in _ENCODER.iterencode(value):
+        yield chunk.encode("utf-8")
+
+
+def _stream_digest(value):
+    result = hashlib.sha256()
+    for chunk in _encoded(value):
+        result.update(chunk)
+    return result.hexdigest()
+
+
+class _CaseConditions:
+    """Hash the canonical case array and its enclosing conditions without storing it."""
+    def __init__(self, metadata):
+        self.array = hashlib.sha256(b"[")
+        self.document = hashlib.sha256(b"{")
+        self.metadata = metadata
+        self.before = sorted(key for key in metadata if key < "cases")
+        self.after = sorted(key for key in metadata if key > "cases")
+        for key in self.before:
+            self._field(key)
+            self.document.update(b",")
+        self.document.update(b'"cases":[')
+        self.count = 0
+
+    def _field(self, key):
+        for chunk in _encoded(key):
+            self.document.update(chunk)
+        self.document.update(b":")
+        for chunk in _encoded(self.metadata[key]):
+            self.document.update(chunk)
+
+    def add(self, conditions):
+        if self.count:
+            self.array.update(b",")
+            self.document.update(b",")
+        for chunk in _encoded(conditions):
+            self.array.update(chunk)
+            self.document.update(chunk)
+        self.count += 1
+
+    def finish(self):
+        self.array.update(b"]")
+        self.document.update(b"]")
+        for key in self.after:
+            self.document.update(b",")
+            self._field(key)
+        self.document.update(b"}")
+        return self.array.hexdigest(), self.document.hexdigest()
+
+
+class _AxisValues:
+    """Keep a bounded preview and an ordered fingerprint of every distinct value."""
+    def __init__(self):
+        self.seen = set()
+        self.preview = []
+        self.sha = hashlib.sha256(b"[")
+
+    def add(self, value):
+        identity = digest(value)
+        if identity in self.seen:
+            return
+        if self.seen:
+            self.sha.update(b",")
+        self.seen.add(identity)
+        for chunk in _encoded(value):
+            self.sha.update(chunk)
+        if len(self.preview) < 20:
+            self.preview.append(value)
+
+    def finish(self):
+        self.sha.update(b"]")
+        return {"preview": self.preview, "total": len(self.seen), "sha256": self.sha.hexdigest(),
+                "truncated": len(self.seen) > len(self.preview)}
+
+
+class _CaseSinkError(Exception):
+    """Keep consumer failures separate from source integrity validation errors."""
 
 
 def _error(value):
@@ -301,6 +378,7 @@ class EvaluationComparisonService:
     def __init__(self, store):
         self.store = store
 
+    @contextmanager
     def _snapshot(self, identifiers):
         # A separate read-only connection avoids committing or rolling back any
         # transaction owned by Store; BEGIN pins both selects to one WAL snapshot.
@@ -312,69 +390,32 @@ class EvaluationComparisonService:
         try:
             db.execute("BEGIN")
             placeholders = ",".join("?" for _ in identifiers)
-            bindings = db.execute(f"SELECT * FROM protocol_executions WHERE id IN ({placeholders})", identifiers).fetchall()
-            attempts = db.execute(f"""SELECT a.*, r.id IS NOT NULL AS run_exists
-                FROM protocol_case_attempts a LEFT JOIN runs r ON r.id=a.run_id
-                WHERE a.execution_id IN ({placeholders}) ORDER BY a.execution_id,a.case_id,a.ordinal""", identifiers).fetchall()
-            return {row["id"]: dict(row) for row in bindings}, [dict(row) for row in attempts]
+            # This first read pins the snapshot before any binding or ledger is
+            # decoded. Only IDs are materialized; large result bodies never are.
+            found = {row[0] for row in db.execute(
+                f"SELECT id FROM protocol_executions WHERE id IN ({placeholders})", identifiers)}
+            if len(found) != len(identifiers):
+                raise HTTPException(404, "协议执行绑定不存在")
+            yield db
         finally:
             db.close()
 
     @staticmethod
-    def _execution(row, ledger):
+    def _execution(row, db, case_sink=None):
         value = _decode_binding(row)
-        plan, issues = value["plan"], []
+        plan, issues = value["plan"], {}
         configs = {item["id"]: item for item in plan["configurations"]}
-        histories = {case["case_id"]: [] for case in plan["cases"]}
-        for attempt in ledger:
-            _require(attempt["case_id"] in histories, "账本包含冻结集合之外的案例")
-            history = histories[attempt["case_id"]]
-            _require(type(attempt["ordinal"]) is int and attempt["ordinal"] == len(history) + 1, "重试序号不连续")
-            _require(attempt["status"] in STATUSES and attempt["run_deleted"] in (0, 1), "账本状态无效")
-            _require(not history or history[-1]["status"] in {"failed", "cancelled"}, "已完成或在途案例出现非法重试")
-            _require(bool(attempt["run_deleted"]) == (not bool(attempt["run_exists"])), "账本运行删除标记不一致")
-            history.append(attempt)
-        _require(row["started"] or not ledger, "未开始执行却存在案例账本")
+        case_ids = {case["case_id"] for case in plan["cases"]}
+        for ledger_case in db.execute("SELECT DISTINCT case_id FROM protocol_case_attempts WHERE execution_id=?", (value["id"],)):
+            _require(ledger_case[0] in case_ids, "账本包含冻结集合之外的案例")
+            _require(row["started"], "未开始执行却存在案例账本")
         runtime = value.get("runtime") or {}
         identity = runtime.get("runtime_identity")
         if (not isinstance(identity, dict) or not _hash(identity.get("sha256"))
                 or identity.get("schema_version") != "libero-protocol-execution-runtime.v1"
                 or not identity.get("source_identity", {}).get("assets") or not identity.get("sources")
                 or not _hash(identity.get("python_executable_sha256"))):
-            issues.append("冻结记录缺少完整原生 runtime/资产身份")
-        cases, counts, successes, task_failures = [], dict.fromkeys((*STATUSES, "BLOCKED", "READY"), 0), 0, 0
-        for case in plan["cases"]:
-            config, history = configs[case["configuration_id"]], histories[case["case_id"]]
-            reasons = value["admission"][case["configuration_id"]]["reasons"] + value.get("case_admission", {}).get(case["case_id"], [])
-            _require(not reasons or not history, "阻塞案例不应含执行账本")
-            conditions, case_issues = _planned_conditions(value, case, config)
-            public_history = []
-            for attempt in history:
-                result, result_issues = _result(value, case, config, attempt["result"], attempt["status"], conditions)
-                public_history.append({**_pick(attempt, ("execution_id", "case_id", "ordinal", "run_id", "status",
-                    "created_at", "started_at", "finished_at")), "run_deleted": bool(attempt["run_deleted"]),
-                    "run_record_available": bool(attempt["run_exists"]), "error": _error(attempt["error"]), "result": result})
-                if attempt is history[-1]:
-                    case_issues.extend(result_issues)
-                    conditions["actual"] = result["actual_conditions"] if result else None
-            latest = public_history[-1] if public_history else {}
-            if not latest.get("result"):
-                case_issues.append("尚无实际案例条件证据")
-            status = latest.get("status", "BLOCKED" if reasons else "READY")
-            counts[status] += 1
-            if status == "succeeded":
-                successes += int(latest["result"]["success"])
-                task_failures += int(not latest["result"]["success"])
-            issues.extend(case_issues)
-            cases.append({**deepcopy(case), "metadata_status": case["status"], "status": status,
-                "metadata_blockers": deepcopy(case["blockers"]),
-                "blockers": [{"code": "execution_admission", "detail": reason} for reason in reasons],
-                "conditions": conditions, "condition_issues": case_issues, "attempts": public_history,
-                "result": latest.get("result"), "error": latest.get("error"), "run_id": latest.get("run_id"),
-                "run_deleted": latest.get("run_deleted", False), "run_record_available": latest.get("run_record_available", False)})
-        issues = list(dict.fromkeys(issues))
-        denominator = plan["effective_case_denominator"]
-        complete = counts["succeeded"] == denominator
+            issues["冻结记录缺少完整原生 runtime/资产身份"] = None
         scope = ("reference_saved_protocol_cases" if plan["protocol"]["id"] == REFERENCE_PROFILE else
                  "custom_saved_protocol_cases" if plan["protocol"]["id"] == PROFILE else "frozen_protocol_cases")
         conditions = {"protocol": plan["protocol"], "classification": plan["classification"], "comparison_scope": scope,
@@ -383,8 +424,71 @@ class EvaluationComparisonService:
             "case_set_sha256": plan["case_set_sha256"], "planner_sha256": value["planner_sha256"],
             "runtime_identity_sha256": (identity or {}).get("sha256"),
             "runtime_binding_sha256": digest(_pick(runtime, ("runtime_identity", "python", "python_version", "versions", "source_path"))) if runtime else None,
-            "implementation_sha256": value["implementation_sha256"], "reference_seed": value["request"].get("reference_seed"),
-            "cases": [case["conditions"] for case in cases]}
+            "implementation_sha256": value["implementation_sha256"], "reference_seed": value["request"].get("reference_seed")}
+        condition_hashes = _CaseConditions(conditions)
+        axes = {axis: _AxisValues() for axis in CONDITION_AXES}
+        groups = {"suites": {}, "tasks": {}}
+        cases, counts, successes, task_failures = [], dict.fromkeys((*STATUSES, "BLOCKED", "READY"), 0), 0, 0
+        for case_index, case in enumerate(plan["cases"]):
+            config = configs[case["configuration_id"]]
+            reasons = value["admission"][case["configuration_id"]]["reasons"] + value.get("case_admission", {}).get(case["case_id"], [])
+            case_conditions, case_issues = _planned_conditions(value, case, config)
+            public_history = []
+            latest_issues = []
+            # The composite primary key (execution_id, case_id, ordinal) serves
+            # this bounded read in ordinal order without sorting result bodies.
+            history = db.execute("""SELECT a.*, r.id IS NOT NULL AS run_exists
+                FROM protocol_case_attempts a LEFT JOIN runs r ON r.id=a.run_id
+                WHERE a.execution_id=? AND a.case_id=? ORDER BY a.ordinal""", (value["id"], case["case_id"]))
+            for attempt in history:
+                attempt = dict(attempt)
+                _require(not reasons, "阻塞案例不应含执行账本")
+                _require(type(attempt["ordinal"]) is int and attempt["ordinal"] == len(public_history) + 1, "重试序号不连续")
+                _require(attempt["status"] in STATUSES and attempt["run_deleted"] in (0, 1), "账本状态无效")
+                _require(not public_history or public_history[-1]["status"] in {"failed", "cancelled"}, "已完成或在途案例出现非法重试")
+                _require(bool(attempt["run_deleted"]) == (not bool(attempt["run_exists"])), "账本运行删除标记不一致")
+                result, latest_issues = _result(value, case, config, attempt["result"], attempt["status"], case_conditions)
+                public_history.append({**_pick(attempt, ("execution_id", "case_id", "ordinal", "run_id", "status",
+                    "created_at", "started_at", "finished_at")), "run_deleted": bool(attempt["run_deleted"]),
+                    "run_record_available": bool(attempt["run_exists"]), "error": _error(attempt["error"]), "result": result})
+            case_issues.extend(latest_issues)
+            latest = public_history[-1] if public_history else {}
+            case_conditions["actual"] = latest["result"]["actual_conditions"] if latest.get("result") else None
+            if not latest.get("result"):
+                case_issues.append("尚无实际案例条件证据")
+            status = latest.get("status", "BLOCKED" if reasons else "READY")
+            counts[status] += 1
+            if status == "succeeded":
+                successes += int(latest["result"]["success"])
+                task_failures += int(not latest["result"]["success"])
+            issues.update(dict.fromkeys(case_issues))
+            public_case = {**deepcopy(case), "metadata_status": case["status"], "status": status,
+                "metadata_blockers": deepcopy(case["blockers"]),
+                "blockers": [{"code": "execution_admission", "detail": reason} for reason in reasons],
+                "conditions": case_conditions, "condition_issues": case_issues, "attempts": public_history,
+                "result": latest.get("result"), "error": latest.get("error"), "run_id": latest.get("run_id"),
+                "run_deleted": latest.get("run_deleted", False), "run_record_available": latest.get("run_record_available", False)}
+            condition_hashes.add(case_conditions)
+            for axis, accumulator in axes.items():
+                axis_value = case_conditions
+                for key in axis.split("."):
+                    axis_value = axis_value.get(key) if isinstance(axis_value, dict) else None
+                accumulator.add(axis_value)
+            for name, group_id in (("suites", case["groups"].get("suite", "ungrouped")), ("tasks", case["task_id"])):
+                group = groups[name].setdefault(group_id, {"counts": dict.fromkeys(counts, 0), "successes": 0})
+                group["counts"][status] += 1
+                group["successes"] += int(status == "succeeded" and latest["result"]["success"])
+            if case_sink is None:
+                cases.append(public_case)
+            else:
+                try:
+                    case_sink(value["id"], case_index, public_case)
+                except Exception as exc:
+                    raise _CaseSinkError() from exc
+        issues = list(issues)
+        denominator = plan["effective_case_denominator"]
+        complete = counts["succeeded"] == denominator
+        conditions["cases"], conditions_sha256 = condition_hashes.finish()
         fixed = value.get("fixed_model") or {}
         public = {**_pick(value, ("id", "created_at", "plan_id", "plan_name", "model_id", "model_name", "capture", "source_kind")),
             "binding_sha256": row["sha256"], "started": bool(row["started"]),
@@ -393,53 +497,58 @@ class EvaluationComparisonService:
             "model_identity": {**_pick(fixed, ("model_id", "model_manifest_sha256", "weights_sha256", "protocol_sha256")),
                 "algorithm": value["model"].get("algorithm"), "runtime_sha256": digest(fixed["runtime"]) if fixed.get("runtime") else None},
             "runtime_identity": {"sha256": conditions["runtime_identity_sha256"], "binding_sha256": conditions["runtime_binding_sha256"]},
-            "conditions_sha256": digest(conditions), "conditions_complete": not issues, "condition_issues": issues,
+            "conditions_sha256": conditions_sha256, "conditions_complete": not issues, "condition_issues": issues,
             "results_complete": complete, "counts": counts, "task_failures": task_failures,
             "progress": {"completed_cases": counts["succeeded"], "finished_cases": sum(counts[k] for k in ("succeeded", "failed", "cancelled")),
                 "successes": successes, "denominator": denominator, "coverage": counts["succeeded"] / denominator,
                 "success_rate": successes / denominator if complete else None},
-            "official_benchmark_score": False, "official_score_available": False, "cases": cases}
+            "official_benchmark_score": False, "official_score_available": False,
+            **({"cases": cases} if case_sink is None else {"case_count": denominator})}
         public["group_summaries"] = {}
-        for name, key in (("suites", lambda case: case["groups"].get("suite", "ungrouped")),
-                          ("tasks", lambda case: case["task_id"])):
-            groups = {}
-            for case in cases:
-                groups.setdefault(key(case), []).append(case)
+        for name, entries in groups.items():
             public["group_summaries"][name] = []
-            for group_id, items in groups.items():
-                group_counts = {status: sum(case["status"] == status for case in items) for status in counts}
-                group_successes = sum(case["status"] == "succeeded" and case["result"]["success"] for case in items)
+            for group_id, group in entries.items():
+                group_counts, group_successes = group["counts"], group["successes"]
+                size = sum(group_counts.values())
                 public["group_summaries"][name].append({"id": group_id, "counts": group_counts,
                     "task_failures": group_counts["succeeded"] - group_successes,
-                    "progress": {"denominator": len(items), "completed_cases": group_counts["succeeded"],
+                    "progress": {"denominator": size, "completed_cases": group_counts["succeeded"],
                         "finished_cases": sum(group_counts[k] for k in ("succeeded", "failed", "cancelled")),
-                        "successes": group_successes, "coverage": group_counts["succeeded"] / len(items),
-                        "success_rate": group_successes / len(items) if group_counts["succeeded"] == len(items) else None}})
-        return public, conditions
+                        "successes": group_successes, "coverage": group_counts["succeeded"] / size,
+                        "success_rate": group_successes / size if group_counts["succeeded"] == size else None}})
+        return public, conditions, {axis: accumulator.finish() for axis, accumulator in axes.items()}
 
-    def compare(self, execution_ids):
+    def compare(self, execution_ids, *, case_sink=None):
+        """Compare one read snapshot; optionally deliver each case in plan order.
+
+        ``case_sink(execution_id, zero_based_index, public_case)`` receives the
+        complete case and attempt history while the snapshot is open. A sink
+        must consume or persist it synchronously. Summary executions then expose
+        ``case_count`` instead of ``cases``; consumer failures propagate after
+        closing the source connection.
+        """
         if (not isinstance(execution_ids, list) or not 2 <= len(execution_ids) <= 4
                 or any(not isinstance(identifier, str) or not identifier.strip() or len(identifier) > 240 for identifier in execution_ids)
                 or len(set(execution_ids)) != len(execution_ids)):
             raise HTTPException(422, "请选择 2–4 个不同的冻结协议执行 ID")
         try:
-            bindings, ledger = self._snapshot(execution_ids)
-            if len(bindings) != len(execution_ids):
-                raise HTTPException(404, "协议执行绑定不存在")
-            executions, conditions = [], []
-            for identifier in execution_ids:
-                execution, condition = self._execution(bindings[identifier], [row for row in ledger if row["execution_id"] == identifier])
-                executions.append(execution)
-                conditions.append(condition)
+            executions, conditions, axes = [], [], []
+            with self._snapshot(execution_ids) as db:
+                for identifier in execution_ids:
+                    row = db.execute("SELECT * FROM protocol_executions WHERE id=?", (identifier,)).fetchone()
+                    execution, condition, axis_values = self._execution(row, db, case_sink)
+                    executions.append(execution)
+                    conditions.append(condition)
+                    axes.append(axis_values)
             differences = []
             for field in conditions[0]:
                 if any(item[field] != conditions[0][field] for item in conditions[1:]):
-                    values = {identifier: (digest(item[field]) if field == "cases" else item[field])
+                    values = {identifier: item[field]
                               for identifier, item in zip(execution_ids, conditions)}
                     differences.append({"field": field, "values": values})
             if any(item["field"] == "cases" for item in differences):
                 for axis in CONDITION_AXES:
-                    values = {identifier: _axis_values(item, axis) for identifier, item in zip(execution_ids, conditions)}
+                    values = {identifier: item[axis] for identifier, item in zip(execution_ids, axes)}
                     if any(value != values[execution_ids[0]] for value in values.values()):
                         differences.append({"field": "cases." + axis, "values": values})
             conditions_complete = all(item["conditions_complete"] for item in executions)
@@ -460,7 +569,9 @@ class EvaluationComparisonService:
                 "pairwise": [{"left_execution_id": left["id"], "right_execution_id": right["id"],
                     "success_rate_difference": left["progress"]["success_rate"] - right["progress"]["success_rate"]}
                     for left, right in combinations(executions, 2)] if scores else []}
-            report["sha256"] = digest(report)
+            report["sha256"] = _stream_digest(report)
             return report
+        except _CaseSinkError as exc:
+            raise exc.__cause__
         except (ValueError, KeyError, TypeError, IndexError, AttributeError, sqlite3.DatabaseError) as exc:
             raise HTTPException(409, "冻结协议比较完整性校验失败：" + str(exc)) from exc
