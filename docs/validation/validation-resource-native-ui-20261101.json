@@ -1,0 +1,138 @@
+{
+  "schema_version": "resource-native-ui.validation.v1",
+  "status": "passed",
+  "base_main": "d8e8d9f",
+  "checks": [
+    {
+      "name": "template creates four assets, scene and task",
+      "task_version": "ver_7d41edd65e284286a6d0887b668460f6"
+    },
+    {
+      "name": "configuration validation says native_checked=false"
+    },
+    {
+      "name": "existing JSON/version workflow preserved; unsupported task rejected"
+    },
+    {
+      "name": "negative seed rejected in UI"
+    },
+    {
+      "name": "native sample uses selected exact old task version",
+      "instance_version": "ver_115134cdf6364a45a7e4ca7da965bf17",
+      "snapshot_sha256": "66383efaa734adb2d35708abbf2158cbae2344b40847f6467058d9dcb4ac8744"
+    },
+    {
+      "name": "over-limit steps rejected in UI"
+    },
+    {
+      "name": "120-step native success, five criteria, both rendered images and identity",
+      "trial_id": "trial_89f1054b2b284786a676e374e399ac72",
+      "quality": {
+        "accepted": true,
+        "cube_displacement_m": 0.15577041044297615,
+        "final_cube_speed_m_s": 1.18638232815467e-09,
+        "finite": true,
+        "goal_distance_m": 0.004075273897844765,
+        "native_success": true,
+        "success_definition": "cube XY goal distance <= 0.035 m, moved >= 0.09 m, center height 0.025 +/- 0.025 m, speed < 0.12 m/s"
+      },
+      "simulation_time": 5.999999999999952,
+      "runtime_identity": {
+        "schema_version": "resource-native-runtime.v1",
+        "sha256": "b1d0b3317ac995b8b4f2f02d46da79f2a07ef042cda8cd7a9bd2d078c4177f3c",
+        "sources": {
+          "local_platform/generation/portable/__init__.py": "bc837cd3cce454ea501a0183364f22a57df510c4ccf8638f41c6c919af3a9d11",
+          "local_platform/generation/portable/engines.py": "f26d27bbdbe6fa14450e80fabeae6d957c91ff69ca67cdbfe8526ee1e0de78df",
+          "local_platform/generation/portable/isaac.py": "b331c05c7049d48300da2918304b5fb8c451ee1d485c4bf1517cde8d05c7581a",
+          "local_platform/generation/portable/task.py": "551d5f529e8654067c773733e99666c4ee9e21c2a96b1c5700c3a16f05ad7073",
+          "local_platform/resource_execution/__init__.py": "c86e5bf8f43f7b3d00b4e8bcf85d50611d3e1ac15af884647a16042f0869c833",
+          "local_platform/resource_execution/api.py": "e8331b266ec1b351afc75fa0f73197f7d67a9e49fc0f576f1163d650c8904f79",
+          "local_platform/resource_execution/service.py": "050b50dc1430eee140fa0ac70ef6e4916b3c19600b470beb9c794c6f175b3a4c",
+          "local_platform/resource_execution/template.py": "168a0115e24357c03552fa427b25326c6daaa2ab52d123872286bd6edaf5ffae",
+          "local_platform/resource_execution/worker.py": "5b6e6477e229b56ad9f500ad4da0321e4d066b1846b4443651a7cad992dcec5e"
+        },
+        "versions": {
+          "mujoco": "3.16.0",
+          "numpy": "2.2.6",
+          "python": "3.10.12",
+          "python_implementation": "CPython"
+        }
+      }
+    },
+    {
+      "name": "resource_trial external reference visible and blocks resource deletion"
+    },
+    {
+      "name": "rerun restores identical observations; optional render off",
+      "trial_id": "trial_7e79479b079e4e18af1de7b79dd3545c",
+      "observations": 121
+    },
+    {
+      "name": "short trial completed with task failure, same step input preserved",
+      "trial_id": "trial_25caa6f7882b4e30815f324f83e82278",
+      "quality": {
+        "accepted": false,
+        "cube_displacement_m": 3.596783161018343e-15,
+        "final_cube_speed_m_s": 7.414994264094164e-13,
+        "finite": true,
+        "goal_distance_m": 0.15302866007710647,
+        "native_success": false,
+        "success_definition": "cube XY goal distance <= 0.035 m, moved >= 0.09 m, center height 0.025 +/- 0.025 m, speed < 0.12 m/s"
+      }
+    },
+    {
+      "name": "six records paginate at five per page"
+    },
+    {
+      "name": "metadata copy explicitly rejected without native evidence"
+    },
+    {
+      "name": "390px viewport has no document horizontal overflow"
+    },
+    {
+      "name": "deleting all six trials releases external references but preserves copied-resource dependency"
+    },
+    {
+      "name": "deleting metadata copy releases final reference and original instance can be deleted"
+    },
+    {
+      "name": "stable 390px navigation, native sample and short trial without sidebar overlap",
+      "trial_id": "trial_d68911f97b3144d9b442f41ddc913677",
+      "task_result": "failure"
+    }
+  ],
+  "page_errors": [],
+  "unexpected_responses": [],
+  "build_assets": {
+    "apps/web/dist/assets/index-B5NR5c3V.css": "c200b2d4422f216dde5c93bdbb6602a66a22778bf13f73d6f3e55c0f34042612",
+    "apps/web/dist/assets/index-DPvJqY6A.js": "6efe516dd43de555152a5cd34ccdee502321e062feabb307f94b48b91577064e",
+    "apps/web/dist/index.html": "b834e76abe34b0fcde6be37f8411c815fd4afd1612b5c1bb8c8a5d22156ad3ce"
+  },
+  "source_sha256": {
+    "apps/web/src/ResourceCenter.tsx": "eb04c27038f2f64ab9e4f335cb21fe05cdd54899d89f42675a576ab9a31cb88d",
+    "apps/web/src/NativeResourceWorkbench.tsx": "784d43ad84dd7df5b684cc97e63b81507bb84003f37b95f4b6c2fc7813f19ae9",
+    "apps/web/src/NativeResourceWorkbench.css": "c512213922c14a209de38d48f1e17581719bf0cee063ba37dad009206a33105e"
+  },
+  "harness_correction": "Initial final assertion omitted derived_from reference from intentionally created metadata copy. No product defect; removed copy through UI, then verified instance deletion.",
+  "verification_scope": "16 actual browser interaction groups, including real MuJoCo sampling/trials and mobile layout; unchanged backend full regression remains 5159 passed / 3 skipped at 32afd4c",
+  "cleanup": {
+    "roots": [
+      "/tmp/resource-native-ui-work",
+      "/tmp/resource-native-ui-data-20261101",
+      "/tmp/resource-native-ui-data-20261101-b"
+    ],
+    "entries_removed": 50,
+    "regular_files_removed": 31,
+    "logical_regular_bytes": 2370382,
+    "allocated_regular_entry_bytes": 2420736,
+    "space_metric": "Entry sums, not net filesystem recovery; hard links may overlap",
+    "all_roots_removed": true,
+    "inventory": "browser-files.jsonl.gz"
+  },
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/resource-native-ui-20261101",
+  "limitations": [
+    "bounded Panda configuration trial UI only; general asset file upload and 3D editor remain pending",
+    "no benchmark model evaluation or dataset publication from this workbench"
+  ],
+  "pushed": false
+}
