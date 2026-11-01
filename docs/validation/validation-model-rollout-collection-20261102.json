@@ -2,7 +2,7 @@
   "schema_version": "model-rollout-collection-validation.v1",
   "date": "2026-11-02",
   "base_commit": "041dbe3",
-  "status": "VERIFIED_PENDING_MAIN",
+  "status": "MAIN_VERIFIED_ARTIFACTS_CLEANED",
   "scope": "Fixed Panda instances; genuine validated models; independent complete SUCCESS or TASK_FAILURE trajectory assets; local serial execution",
   "controlled_tests": {
     "recording_and_preview": 16,
@@ -33,9 +33,10 @@
     "Native model task success on this new route",
     "Official benchmark scores",
     "Compatibility with legacy successful-demo composition or arbitrary training frameworks",
-    "Parallel or multi-node execution"
+    "Parallel or multi-node execution",
+    "Native collection with GR00T or OFT on this new route"
   ],
-  "evidence_directory": "/tmp/model-rollout-evidence-20261102",
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/model-rollout-collection-20261102",
   "native": {
     "plan_id": "88ef2d61f64d4c468a9b3de3ec2dd603",
     "attempt_id": "3c313a209f0f41debc1e921f645e6a39",
@@ -84,7 +85,7 @@
     "skipped": 3,
     "warnings": 3,
     "seconds": 463.56,
-    "junit": "full-tests.xml",
+    "junit": "full-tests.xml.gz",
     "failures": 0,
     "environment": "Host execution; default compute environment; isolated data root",
     "skips": [
@@ -123,8 +124,81 @@
       "split": "TRAIN"
     },
     "restart_readback": "PASSED",
-    "preflight_conditions_final_ui_fix": "Built; pending main read-only UI confirmation"
+    "preflight_conditions_final_ui_fix": "PASSED: all 8 conditions visible on main; read-only verification"
   },
   "frontend_build": "PASSED",
-  "integration_status": "PENDING_MAIN_INTEGRATION"
+  "integration_status": "FAST_FORWARDED_MAIN_POSTCHECK_PASSED",
+  "git": {
+    "feature_commit": "1b57aa7",
+    "merged_main": true,
+    "pushed": false,
+    "branch": "codex/model-rollout-datasets",
+    "branch_deleted": false
+  },
+  "postmerge": {
+    "passed": 125,
+    "warnings": 1,
+    "seconds": 53.69,
+    "junit": "main-tests.xml.gz",
+    "initial_command_error": "An invalid test filename selected no tests; corrected command passed. See main-tests-invalid-selector.log.",
+    "main_readback": {
+      "pid": 3522680,
+      "cwd": "/home/byd/Projects/sim-platform",
+      "port": 8143,
+      "plans_and_asset_identical": true,
+      "build_files_identical": 7
+    },
+    "final_browser": "browser-main-readonly-result.json"
+  },
+  "main_rollout": {
+    "pid": 3524238,
+    "preserved_counts": {
+      "runs": 29,
+      "generations": 8,
+      "resources": 0,
+      "data-assets": 8,
+      "protocol-plans": 0,
+      "protocol-executions": 0
+    },
+    "model_generation_plans": 0,
+    "official_acquisitions": 0
+  },
+  "cleanup": {
+    "full_regression": {
+      "regular_files": 50167,
+      "symlinks": 1276,
+      "fifo": 6,
+      "logical_bytes": 384317918,
+      "result": "cleanup-manifests/full-regression-result.json"
+    },
+    "retained_fixture": "/tmp/model-rollout-evidence-20261102/data",
+    "retention_reason": "One complete independently published model failure dataset, its registry and resource context are needed for the next G3 filtering/version-delivery integration; original worker array copy is redundant and will be retired after verified main readback.",
+    "released_batches": {
+      "regular_files": 51869,
+      "symlinks": 1467,
+      "fifo": 6,
+      "directories": 47057,
+      "logical_bytes": 786034923,
+      "summary": "cleanup-manifests/cleanup-summary.json"
+    },
+    "published_fixture": {
+      "path": "/tmp/model-rollout-evidence-20261102/data/model-generation/datasets/3c313a209f0f41debc1e921f645e6a39",
+      "files": 363,
+      "bytes": 144893128,
+      "manifest_sha256": "fde8afeaaaa83ebc6ef14f3ebe24ddba0f30b9f9c28a4204caa0be8b71c73b16",
+      "fully_readable": true
+    },
+    "original_worker_rollout": "METADATA_ONLY: redundant arrays removed after full independent publication verification; result, policy trace and images retained",
+    "approval_history": "Initial auto-review rejected the final batch; the same command was approved after attaching direct user AGENTS authorization and retained-copy proofs. No bypass was used.",
+    "compact_archive": {
+      "payload_files": 118,
+      "payload_bytes": 7194797,
+      "mapping_files": [
+        "archive-mapping.json",
+        "archive-mapping-engine.json",
+        "mapping-final.json",
+        "mapping-extra.json"
+      ]
+    }
+  }
 }
