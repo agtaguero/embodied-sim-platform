@@ -56,6 +56,7 @@ class ResourceGenerationBindings:
             "sampling_preset": "fixed_qualified_instances", "source_kind": "resource_instances",
             "description": "恢复已采样的固定原生初态，执行物理控制并仅发布通过任务判据的真实轨迹。",
             "available": False, "execution": {"python": self.composed.python,
+                "local_execution_profile": "composed-panda-software-egl.v1",
                 "resource_inputs_root": str(self.leases.directory),
                 "resource_binding_code_sha256": implementation_identity()}}
         try:

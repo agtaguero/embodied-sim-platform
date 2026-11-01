@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import queue
@@ -42,27 +43,59 @@ class CaptureService:
         self.sessions = {}
         self.stop = threading.Event()
         self.thread = None
+        self._recovered = False
+        # Real Manager acquires its durable owner at start, after constructing
+        # services. Legacy lock-only fixtures keep their constructor recovery.
+        if not hasattr(getattr(manager, "compute_lock", None), "claim"):
+            self._recover()
+
+    def _assert_owner(self):
+        capacity = getattr(self.manager, "compute_lock", None)
+        if hasattr(capacity, "claim"):
+            capacity.assert_owner()
+
+    def _assert_current(self, record):
+        if not record.get("owned") or record.get("ending"):
+            raise RuntimeError("Capture execution capacity has been released or is being reclaimed")
+        if record.get("execution_lease") is not None:
+            record["execution_lease"].assert_current()
+
+    def _recover(self):
+        if self._recovered:
+            return
+        self._assert_owner()
         for path in self.root.glob("cap-*/session.json"):
             saved = read_json(path)
             if saved.get("status") not in TERMINAL:
                 saved.update(status="interrupted", reason="control_plane_restarted", ended_at=now())
+                self._assert_owner()
                 atomic_json(path, saved)
             if not saved.get("recovery_directory"):
+                self._assert_owner()
                 shutil.rmtree(path.parent / "output", ignore_errors=True)
+        self._recovered = True
 
     def start(self):
+        with self.lock:
+            self._recover()
         if self.thread is None:
             self.thread = threading.Thread(target=self._watch, name="capture-watchdog", daemon=True)
             self.thread.start()
 
     def close(self):
         self.stop.set()
+        errors = []
         with self.lock:
             for record in self.sessions.values():
-                if record["summary"]["status"] not in TERMINAL:
-                    self._end(record, "interrupted", "control_plane_shutdown")
+                if record.get("owned") or record["summary"]["status"] not in TERMINAL:
+                    try:
+                        self._end(record, "interrupted", "control_plane_shutdown")
+                    except Exception as exc:
+                        errors.append(exc)
         if self.thread:
             self.thread.join(timeout=2)
+        if errors:
+            raise errors[0]
 
     def options(self):
         items = self.catalog()["items"]
@@ -85,19 +118,31 @@ class CaptureService:
     def create(self, request):
         request = CaptureRequest.model_validate(request).model_dump()
         with self.lock:
+            self._recover()
             recipe = self._recipe(request["recipe_id"])
-            if not self.manager.compute_lock.acquire(blocking=False):
-                raise HTTPException(409, "本机计算资源正被占用；请等待当前作业结束后采集")
             capture_id, token = "cap-" + uuid.uuid4().hex, secrets.token_urlsafe(32)
+            capacity = self.manager.compute_lock
+            if hasattr(capacity, "claim"):
+                lease = capacity.claim("capture", capture_id, mode="exclusive", timeout=0)
+                acquired = lease is not None
+            else:
+                # Compatibility for isolated thread-lock fixtures; real Manager
+                # always passes ExecutionCapacity, never this fallback.
+                lease, acquired = None, capacity.acquire(blocking=False)
+            if not acquired:
+                raise HTTPException(409, "本机计算资源正被占用；请等待当前作业结束后采集")
             directory = self.root / capture_id
-            record = {"owned": True, "process": None, "directory": directory, "responses": queue.Queue(maxsize=4),
+            record = {"owned": True, "execution_lease": lease,
+                      "process": None, "directory": directory, "responses": queue.Queue(maxsize=4),
                       "last_contact": time.monotonic(), "started": time.monotonic(), "view": {},
                       "summary": {"id": capture_id, "created_at": now(), "status": "starting", "request": request,
                                   "token_sha256": hashlib.sha256(token.encode()).hexdigest(), "steps": 0,
-                                  "capture_code_sha256": code_identity(recipe)}}
+                                  "capture_code_sha256": None}}
             self.sessions[capture_id] = record
             try:
+                self._assert_current(record)
                 directory.mkdir()
+                record["summary"]["capture_code_sha256"] = code_identity(recipe)
                 spec = {"id": capture_id, "recipe": recipe, "request": request,
                         "capture_code_sha256": record["summary"]["capture_code_sha256"],
                         "worker_code_sha256": worker_code_identity(), "execution": recipe["execution"]}
@@ -107,6 +152,7 @@ class CaptureService:
                 record["process"] = self._spawn(directory, recipe)
                 threading.Thread(target=self._read_responses, args=(record,), daemon=True).start()
                 record["view"] = self._receive(record, timeout=min(90, request["max_wall_seconds"]))
+                self._assert_current(record)
                 record["summary"]["status"] = "running"
                 record["last_contact"] = time.monotonic()
                 atomic_json(directory / "session.json", record["summary"])
@@ -116,6 +162,10 @@ class CaptureService:
                 raise
 
     def _spawn(self, directory, recipe):
+        record = self.sessions[directory.name]
+        self._assert_current(record)
+        lease = record.get("execution_lease")
+        pass_fds = lease.pass_fds if lease is not None else ()
         env = os.environ.copy()
         env.update(MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1",
                    PYTHONPATH=str(ROOT) + os.pathsep + env.get("PYTHONPATH", ""))
@@ -123,7 +173,8 @@ class CaptureService:
         return subprocess.Popen([recipe["execution"]["python"], "-u", "-m", "local_platform.generation.capture_worker",
                                  "--spec", str(directory / "spec.json"), "--output-dir", str(directory / "output")],
                                 cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, text=True, bufsize=1, start_new_session=True)
+                                stderr=subprocess.DEVNULL, text=True, bufsize=1, start_new_session=True,
+                                pass_fds=pass_fds)
 
     def _read_responses(self, record):
         process = record["process"]
@@ -191,6 +242,7 @@ class CaptureService:
             if operation == "cancel":
                 self._end(record, "cancelled", "operator_cancelled")
                 return self._public(record)
+            self._assert_current(record)
             if operation not in {"step", "heartbeat", "finish"}:
                 raise HTTPException(422, "未知采集操作")
             if time.monotonic() - record["last_contact"] > LEASE_SECONDS:
@@ -232,6 +284,7 @@ class CaptureService:
                 raise HTTPException(500, "采集已停止：" + str(exc)[:300]) from exc
 
     def _publish(self, record, path):
+        self._assert_current(record)
         spec = record["spec"]
         current = self._recipe(spec["recipe"]["id"])
         if current.get("identity_sha256") != spec["recipe"].get("identity_sha256") or current.get("execution") != spec["recipe"].get("execution"):
@@ -257,43 +310,71 @@ class CaptureService:
                         "target_episodes": 1, "split": split, "quality_origin": "native_teleoperation",
                         "format_verified": True, "native_success_verified": True, "device": spec["request"]["device"],
                         "capture_code_sha256": spec["capture_code_sha256"], "execution": spec["recipe"]["execution"]}
+            self._assert_current(record)
             atomic_json(generation.root / "source-families.json", families)
             atomic_json(generation.root / "source-family-aliases.json", aliases)
             return publish_dataset(publication, generation.datasets, manifest, [path], max_bytes=spec["request"]["max_bytes"])
 
     def _end(self, record, status, reason, *, preserve_output=False):
-        process = record.get("process")
-        if process is not None:
-            self.manager.terminate(process)
-            for stream in (process.stdin, process.stdout):
-                if stream:
-                    stream.close()
-        if record.get("owned"):
+        # create, HTTP commands, close and watchdog may run on different threads.
+        # Keep one explicit lease until both process reclamation and its durable
+        # release succeed; retrying a failed end must preserve its first result.
+        with self.lock:
+            if not record.get("owned"):
+                return
+            status, reason, preserve_output = record.setdefault("ending", (status, reason, preserve_output))
+            process = record.get("process")
+            if process is not None:
+                self.manager.terminate(process)
+                for stream in (process.stdin, process.stdout):
+                    if stream:
+                        stream.close()
+            lease = record.get("execution_lease")
+            if not record.get("execution_released") and lease is not None:
+                outcome = {"saved": "completed", "rejected": "completed", "cancelled": "cancelled",
+                           "expired": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
+                # release also fences retries in the service's releasing state;
+                # assert_current would incorrectly reject those safe retries.
+                lease.release(outcome)
+                record["execution_released"] = True
+            elif not record.get("execution_released"):
+                self.manager.compute_lock.release()
+                record["execution_released"] = True
+            self._assert_owner()
+            summary = dict(record["summary"], status=status, reason=reason, ended_at=now())
+            output = record["directory"] / "output"
+            if preserve_output and (output / "episodes/capture-episode.json").is_file():
+                summary["recovery_directory"] = str(output)
+                summary["recovery_note"] = "完整候选已保留；修复发布失败原因后仍需重新执行身份、来源和数据完整性校验"
+            atomic_json(record["directory"] / "session.json", summary)
+            record["summary"] = summary
             record["owned"] = False
-            self.manager.compute_lock.release()
-        record["summary"].update(status=status, reason=reason, ended_at=now())
-        output = record["directory"] / "output"
-        if preserve_output and (output / "episodes/capture-episode.json").is_file():
-            record["summary"]["recovery_directory"] = str(output)
-            record["summary"]["recovery_note"] = "完整候选已保留；修复发布失败原因后仍需重新执行身份、来源和数据完整性校验"
-        atomic_json(record["directory"] / "session.json", record["summary"])
-        if not record["summary"].get("recovery_directory"):
-            shutil.rmtree(output, ignore_errors=True)
-        record.get("view", {}).pop("frame_jpeg", None)
+            record["execution_lease"] = None
+            if not summary.get("recovery_directory"):
+                shutil.rmtree(output, ignore_errors=True)
+            record.get("view", {}).pop("frame_jpeg", None)
 
     def _watch(self):
         while not self.stop.wait(.5):
             with self.lock:
                 for record in self.sessions.values():
-                    if record["summary"]["status"] in TERMINAL:
+                    if record["summary"]["status"] in TERMINAL and not record.get("owned"):
                         continue
-                    elapsed = time.monotonic() - record["started"]
-                    if elapsed > record["summary"]["request"]["max_wall_seconds"]:
-                        self._end(record, "expired", "wall_budget")
-                    elif time.monotonic() - record["last_contact"] > LEASE_SECONDS:
-                        self._end(record, "expired", "device_disconnected")
-                    elif record["process"].poll() is not None:
-                        self._end(record, "failed", "native_worker_exited")
+                    try:
+                        if record.get("ending"):
+                            self._end(record, *record["ending"][:2], preserve_output=record["ending"][2])
+                            continue
+                        elapsed = time.monotonic() - record["started"]
+                        if elapsed > record["summary"]["request"]["max_wall_seconds"]:
+                            self._end(record, "expired", "wall_budget")
+                        elif time.monotonic() - record["last_contact"] > LEASE_SECONDS:
+                            self._end(record, "expired", "device_disconnected")
+                        elif record["process"].poll() is not None:
+                            self._end(record, "failed", "native_worker_exited")
+                    except Exception:
+                        # A failed kill or inherited child descriptor keeps its
+                        # capacity reserved. Leave the handle available to retry.
+                        logging.getLogger(__name__).exception("Capture cleanup remains pending: %s", record["summary"]["id"])
 
 
 def mount_capture_api(app, service):

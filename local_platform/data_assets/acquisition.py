@@ -354,5 +354,7 @@ class OfficialAcquisitionService:
                 if self.process:
                     self.process[1].kill(); self.process[1].wait()
                 self.thread.join(timeout=5)
+            if self.thread.is_alive():
+                raise RuntimeError("Official acquisition worker did not stop; worker lease remains held")
             self.thread=None
         if self.lease: self.lease.close(); self.lease=None

@@ -1,0 +1,570 @@
+"""A local slot budget, durable run leases, and one control-plane owner.
+
+The file lock is the authority for recovery; elapsed time is never evidence that
+an old worker stopped. Children inherit its open description, so closing the
+supervisor's descriptor cannot unlock a still-running child. This is a local
+CPU/exclusive budget, not a GPU allocator or a multi-host scheduler.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import fcntl
+import math
+import os
+from pathlib import Path
+import re
+import sqlite3
+import threading
+import time
+import uuid
+
+
+MODES = frozenset({"exclusive", "cpu_shared"})
+OUTCOMES = frozenset({"completed", "cancelled", "failed", "interrupted"})
+_SCOPE = re.compile(r"[a-z][a-z0-9_.:-]{0,63}\Z")
+_RUN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
+
+
+class CapacityOwnershipError(RuntimeError):
+    """This instance no longer owns the local control plane."""
+
+
+class LeaseLostError(CapacityOwnershipError):
+    """A run's fencing token no longer identifies its active lease."""
+
+
+class CapacityConflict(RuntimeError):
+    """The requested run or configuration conflicts with active work."""
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _validate_slots(value):
+    if type(value) is not int or value not in (1, 2):
+        raise ValueError("Local CPU slot capacity must be 1 or 2")
+
+
+def _validate_request(scope, run_id, mode):
+    if not isinstance(scope, str) or not _SCOPE.fullmatch(scope):
+        raise ValueError("Execution scope must be a lowercase identifier of at most 64 characters")
+    if not isinstance(run_id, str) or not _RUN.fullmatch(run_id):
+        raise ValueError("Execution run_id must be an identifier of at most 128 characters")
+    if not isinstance(mode, str) or mode not in MODES:
+        raise ValueError("Execution mode must be exclusive or cpu_shared")
+
+
+def _cancelled(cancel):
+    return bool(cancel() if callable(cancel) else cancel.is_set()) if cancel is not None else False
+
+
+@dataclass(frozen=True)
+class ExecutionLease:
+    """One fenced attempt. Release only after all child processes are reaped."""
+
+    id: str
+    fencing_token: int
+    owner: str
+    scope: str
+    run_id: str
+    mode: str
+    _capacity: "ExecutionCapacity" = field(repr=False, compare=False)
+
+    @property
+    def pass_fds(self):
+        return self._capacity._lease_pass_fds(self)
+
+    def assert_current(self):
+        self._capacity._assert_lease(self)
+        return self
+
+    def release(self, outcome="completed"):
+        return self._capacity._release(self, outcome)
+
+    def __enter__(self):
+        return self.assert_current()
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.release("failed" if exc_type else "completed")
+
+
+class ExecutionCapacity:
+    """Persistent FIFO capacity for supervisors sharing one canonical data root.
+
+    ``start`` must precede application recovery. A second control plane using
+    this root fails closed. ``close`` follows child termination and supervisor
+    joins. An inherited owner descriptor deliberately survives an early close.
+
+    ``claim`` returns None on timeout/cancellation. The Lock-compatible API uses
+    thread-local leases; ``scope`` supplies its actual run identity. Explicit
+    leases may be checked/released by another supervisor thread.
+    """
+
+    def __init__(self, directory, *, cpu_slots=1):
+        _validate_slots(cpu_slots)
+        self.directory = Path(directory).resolve()
+        self.database_path = self.directory / "execution-capacity.sqlite3"
+        self.owner_lock_path = self.directory / "execution-capacity.owner.lock"
+        self._lease_directory = self.directory / "execution-capacity-leases"
+        self._initial_cpu_slots = cpu_slots
+        self._condition = threading.Condition(threading.RLock())
+        self._local = threading.local()
+        self._db = None
+        self._owner_fd = None
+        self._owner_stat = None
+        self._owner = None
+        self._pid = None
+        self._started = False
+        self._closed = False
+        self._accepting = False
+        self._lease_fds = {}
+        self._lease_inodes = {}
+
+    @contextmanager
+    def _transaction(self):
+        self._db.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            self._db.execute("COMMIT")
+        except BaseException:
+            self._db.execute("ROLLBACK")
+            raise
+
+    def start(self):
+        with self._condition:
+            if self._started:
+                self._assert_owner()
+                return self
+            if self._closed:
+                raise CapacityOwnershipError("A closed capacity owner cannot be restarted; create a new instance")
+            self.directory.mkdir(parents=True, exist_ok=True)
+            descriptor = os.open(self.owner_lock_path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                os.close(descriptor)
+                raise CapacityOwnershipError("Another control plane or inherited worker still owns this data root") from exc
+            try:
+                db = sqlite3.connect(self.database_path, timeout=10, isolation_level=None,
+                                     check_same_thread=False)
+                db.row_factory = sqlite3.Row
+                self._db = db
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute("PRAGMA foreign_keys=ON")
+                db.executescript("""
+                    CREATE TABLE IF NOT EXISTS capacity_config(
+                        singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                        cpu_slots INTEGER NOT NULL CHECK(cpu_slots IN (1,2)),
+                        version INTEGER NOT NULL);
+                    CREATE TABLE IF NOT EXISTS capacity_owners(
+                        owner TEXT PRIMARY KEY, pid INTEGER NOT NULL,
+                        created_at TEXT NOT NULL, finished_at TEXT, state TEXT NOT NULL);
+                    CREATE UNIQUE INDEX IF NOT EXISTS capacity_one_owner
+                        ON capacity_owners(state) WHERE state='active';
+                    CREATE TABLE IF NOT EXISTS capacity_leases(
+                        fencing_token INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id TEXT NOT NULL UNIQUE, owner TEXT NOT NULL REFERENCES capacity_owners(owner),
+                        scope TEXT NOT NULL, run_id TEXT NOT NULL,
+                        mode TEXT NOT NULL CHECK(mode IN ('exclusive','cpu_shared')),
+                        state TEXT NOT NULL, created_at TEXT NOT NULL, finished_at TEXT);
+                    CREATE UNIQUE INDEX IF NOT EXISTS capacity_one_run
+                        ON capacity_leases(scope,run_id) WHERE state='active';
+                    CREATE UNIQUE INDEX IF NOT EXISTS capacity_one_live_run
+                        ON capacity_leases(scope,run_id) WHERE state IN ('active','releasing');
+                    CREATE TABLE IF NOT EXISTS capacity_waiters(
+                        position INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id TEXT NOT NULL UNIQUE, owner TEXT NOT NULL REFERENCES capacity_owners(owner),
+                        scope TEXT NOT NULL, run_id TEXT NOT NULL,
+                        mode TEXT NOT NULL CHECK(mode IN ('exclusive','cpu_shared')),
+                        created_at TEXT NOT NULL, UNIQUE(scope,run_id));
+                """)
+                self._lease_directory.mkdir(mode=0o700, exist_ok=True)
+                if self._lease_directory.is_symlink():
+                    raise CapacityOwnershipError("Execution lease directory cannot be a symlink")
+                owner, stamp = uuid.uuid4().hex, _now()
+                # Check individual inherited gates as well as the owner gate.
+                # This also fails closed if a caller passed only a lease FD.
+                with self._recoverable_lease_gates() as recovered:
+                    with self._transaction():
+                        db.execute("INSERT OR IGNORE INTO capacity_config VALUES(1,?,1)", (self._initial_cpu_slots,))
+                        db.execute("UPDATE capacity_leases SET state='interrupted',finished_at=? WHERE state IN ('active','releasing')", (stamp,))
+                        db.execute("DELETE FROM capacity_waiters")
+                        db.execute("UPDATE capacity_owners SET state='interrupted',finished_at=? WHERE state='active'", (stamp,))
+                        db.execute("INSERT INTO capacity_owners VALUES(?,?,?,NULL,'active')", (owner, os.getpid(), stamp))
+                    for path, _ in recovered:
+                        path.unlink()
+                self._owner_fd, self._owner = descriptor, owner
+                self._owner_stat = os.fstat(descriptor)
+                self._pid, self._started, self._accepting = os.getpid(), True, True
+            except BaseException:
+                if self._db is not None:
+                    self._db.close()
+                    self._db = None
+                os.close(descriptor)
+                raise
+            return self
+
+    @contextmanager
+    def _recoverable_lease_gates(self):
+        acquired = []
+        try:
+            for path in sorted(self._lease_directory.glob("*.lock")):
+                if not re.fullmatch(r"[a-f0-9]{32}\.lock", path.name):
+                    raise CapacityOwnershipError("Unrecognized execution lease lock file")
+                descriptor = os.open(path, os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
+                try:
+                    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BaseException as exc:
+                    os.close(descriptor)
+                    if isinstance(exc, BlockingIOError):
+                        raise CapacityOwnershipError("An inherited worker still owns a previous execution lease") from exc
+                    raise
+                acquired.append((path, descriptor))
+            yield acquired
+        finally:
+            for _, descriptor in acquired:
+                os.close(descriptor)
+
+    def _assert_owner(self):
+        if not self._started or self._db is None or self._pid != os.getpid() or self._owner_fd is None:
+            raise CapacityOwnershipError("This control plane does not own execution capacity")
+        try:
+            actual = os.fstat(self._owner_fd)
+        except OSError as exc:
+            raise CapacityOwnershipError("The execution owner descriptor is no longer open") from exc
+        if (actual.st_dev, actual.st_ino) != (self._owner_stat.st_dev, self._owner_stat.st_ino):
+            raise CapacityOwnershipError("The execution owner descriptor was replaced")
+        row = self._db.execute("SELECT state FROM capacity_owners WHERE owner=?", (self._owner,)).fetchone()
+        if row is None or row["state"] != "active":
+            raise CapacityOwnershipError("The durable execution owner is no longer current")
+
+    @property
+    def owner_pass_fds(self):
+        with self._condition:
+            self._assert_owner()
+            return (self._owner_fd,)
+
+    def assert_owner(self):
+        """Fence control-plane recovery or metadata writes without a run lease."""
+        with self._condition:
+            self._assert_owner()
+        return self
+
+    def begin_shutdown(self):
+        """Stop admission while retaining ownership for publication and cleanup.
+
+        Existing leases remain current. The application may call ``close`` only
+        after its worker and supervisor threads have actually finished; a failed
+        shutdown must leave this owner and its descriptors alive.
+        """
+        with self._condition:
+            self._assert_owner()
+            self._accepting = False
+            try:
+                with self._transaction():
+                    self._db.execute("DELETE FROM capacity_waiters WHERE owner=?", (self._owner,))
+            finally:
+                self._condition.notify_all()
+            return self.snapshot()
+
+    stop_accepting = begin_shutdown
+
+    def _lease_pass_fds(self, lease):
+        with self._condition:
+            self._assert_lease(lease)
+            descriptor = self._lease_fds.get(lease.id)
+            if descriptor is None:
+                raise LeaseLostError("Execution lease no longer owns its worker descriptor")
+            return (self._owner_fd, descriptor)
+
+    def claim(self, scope, run_id, mode="exclusive", timeout=None, *, cancel=None):
+        _validate_request(scope, run_id, mode)
+        if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, (float, int))
+                                    or not math.isfinite(timeout) or timeout < 0):
+            raise ValueError("Claim timeout must be a finite nonnegative number or None")
+        deadline = None if timeout is None else time.monotonic() + timeout
+        request_id = uuid.uuid4().hex
+        # Caller callbacks may take application locks. Never invoke them while
+        # holding the capacity lock: publication takes those locks before fencing.
+        cancelled = _cancelled(cancel)
+        with self._condition:
+            self._assert_owner()
+            if not self._accepting or cancelled:
+                return None
+            with self._transaction():
+                active = self._db.execute("SELECT 1 FROM capacity_leases WHERE scope=? AND run_id=? AND state IN ('active','releasing')",
+                                          (scope, run_id)).fetchone()
+                waiting = self._db.execute("SELECT 1 FROM capacity_waiters WHERE scope=? AND run_id=?", (scope, run_id)).fetchone()
+                if active or waiting:
+                    raise CapacityConflict("This execution scope/run already has an active lease or waiter")
+                self._db.execute("INSERT INTO capacity_waiters(id,owner,scope,run_id,mode,created_at) VALUES(?,?,?,?,?,?)",
+                                 (request_id, self._owner, scope, run_id, mode, _now()))
+        attempted = False
+        try:
+            while True:
+                cancelled = _cancelled(cancel)
+                with self._condition:
+                    if not self._started or not self._accepting:
+                        return None
+                    self._assert_owner()
+                    if cancelled:
+                        return None
+                    if attempted and deadline is not None and time.monotonic() >= deadline:
+                        return None
+                    with self._transaction():
+                        head = self._db.execute("SELECT id FROM capacity_waiters ORDER BY position LIMIT 1").fetchone()
+                        active = self._db.execute("SELECT mode FROM capacity_leases WHERE state IN ('active','releasing')").fetchall()
+                        slots = self._db.execute("SELECT cpu_slots FROM capacity_config WHERE singleton=1").fetchone()[0]
+                        eligible = not active or (mode == "cpu_shared" and len(active) < slots
+                                                   and all(row["mode"] == "cpu_shared" for row in active))
+                        if head and head["id"] == request_id and eligible:
+                            lease_id = uuid.uuid4().hex
+                            path = self._lease_directory / (lease_id + ".lock")
+                            descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
+                            try:
+                                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                                cursor = self._db.execute("INSERT INTO capacity_leases(id,owner,scope,run_id,mode,state,created_at) VALUES(?,?,?,?,?,'active',?)",
+                                                          (lease_id, self._owner, scope, run_id, mode, _now()))
+                                self._db.execute("DELETE FROM capacity_waiters WHERE id=?", (request_id,))
+                            except BaseException:
+                                os.close(descriptor)
+                                path.unlink()
+                                raise
+                            self._lease_fds[lease_id] = descriptor
+                            info = os.fstat(descriptor)
+                            self._lease_inodes[lease_id] = (info.st_dev, info.st_ino)
+                            lease = ExecutionLease(lease_id, cursor.lastrowid, self._owner, scope, run_id, mode, self)
+                        else:
+                            lease = None
+                    if lease is not None:
+                        self._condition.notify_all()
+                    else:
+                        attempted = True
+                        remaining = None if deadline is None else deadline - time.monotonic()
+                        if remaining is not None and remaining <= 0:
+                            return None
+                        # Cancellation is externally owned and need not notify
+                        # our condition. Releases also wake this wait promptly.
+                        self._condition.wait(min(0.05, remaining) if remaining is not None else 0.05)
+                if lease is not None:
+                    # The earlier False sample may predate a blocked acquisition
+                    # of the condition. Fence that race after the provisional
+                    # grant, before the caller can inherit any worker descriptor.
+                    # Arbitrary cancellation callbacks must still run unlocked.
+                    try:
+                        cancelled = _cancelled(cancel)
+                    except BaseException:
+                        lease.release("failed")
+                        raise
+                    with self._condition:
+                        if not self._started:
+                            return None  # close already retired this attempt.
+                        self._assert_owner()
+                        if cancelled or not self._accepting:
+                            lease.release("cancelled" if cancelled else "interrupted")
+                            return None
+                        lease.assert_current()
+                        return lease
+        finally:
+            with self._condition:
+                if self._started and self._db is not None:
+                    try:
+                        self._assert_owner()
+                    except CapacityOwnershipError:
+                        pass
+                    else:
+                        with self._transaction():
+                            self._db.execute("DELETE FROM capacity_waiters WHERE id=? AND owner=?", (request_id, self._owner))
+                        self._condition.notify_all()
+
+    def _lease_row(self, lease):
+        self._assert_owner()
+        if not isinstance(lease, ExecutionLease) or lease._capacity is not self or lease.owner != self._owner:
+            raise LeaseLostError("Execution lease belongs to another owner")
+        row = self._db.execute("SELECT * FROM capacity_leases WHERE id=? AND fencing_token=? AND owner=?",
+                               (lease.id, lease.fencing_token, lease.owner)).fetchone()
+        if row is None or (row["scope"], row["run_id"], row["mode"]) != (lease.scope, lease.run_id, lease.mode):
+            raise LeaseLostError("Execution lease fencing token or run scope changed")
+        return row
+
+    def _assert_lease(self, lease):
+        with self._condition:
+            row = self._lease_row(lease)
+            if row["state"] != "active":
+                raise LeaseLostError("Execution lease is no longer active")
+
+    def _release(self, lease, outcome):
+        if not isinstance(outcome, str) or outcome not in OUTCOMES:
+            raise ValueError("Lease release requires a terminal outcome")
+        with self._condition:
+            self._assert_owner()
+            with self._transaction():
+                row = self._lease_row(lease)
+                if row["state"] not in {"active", "releasing"}:
+                    return False
+                self._db.execute("UPDATE capacity_leases SET state='releasing' WHERE id=? AND fencing_token=? AND owner=? AND state='active'",
+                                 (lease.id, lease.fencing_token, lease.owner))
+            descriptor = self._lease_fds.pop(lease.id, None)
+            if descriptor is not None:
+                os.close(descriptor)
+            path = self._lease_directory / (lease.id + ".lock")
+            probe = None
+            try:
+                probe = os.open(path, os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
+                info = os.fstat(probe)
+                if (info.st_dev, info.st_ino) != self._lease_inodes.get(lease.id):
+                    raise CapacityConflict("Execution lease lock identity changed; capacity remains reserved")
+                try:
+                    fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError as exc:
+                    raise CapacityConflict("An inherited worker still holds the lease; capacity remains reserved until release is retried") from exc
+                with self._transaction():
+                    row = self._lease_row(lease)
+                    if row["state"] != "releasing":
+                        raise LeaseLostError("Execution lease changed during worker reclamation")
+                    self._db.execute("UPDATE capacity_leases SET state=?,finished_at=? WHERE id=? AND fencing_token=? AND owner=? AND state='releasing'",
+                                     (outcome, _now(), lease.id, lease.fencing_token, lease.owner))
+                try:
+                    path.unlink()
+                except OSError:
+                    # The terminal lease is durable and the worker gate was
+                    # acquired. An unused lock file can be retired on restart.
+                    pass
+                self._lease_inodes.pop(lease.id, None)
+            except OSError as exc:
+                raise CapacityConflict("Execution lease lock cannot be verified; capacity remains reserved") from exc
+            finally:
+                if probe is not None:
+                    os.close(probe)
+            self._condition.notify_all()
+            return True
+
+    def snapshot(self):
+        with self._condition:
+            base = {"schema_version": "local-execution-capacity.v1", "status": "unavailable",
+                    "accepting": False,
+                    "local_only": True, "multi_node": False, "gpu_parallelism": False,
+                    "exclusive_mode": "blocks_all_other_execution",
+                    "budget_kind": "local_cpu_slots_and_exclusive_execution",
+                    "cpu_slots": None, "configuration_version": None, "owner_id": None,
+                    "owner": None, "active": [], "waiting": [], "active_count": 0, "waiting_count": 0}
+            try:
+                self._assert_owner()
+            except CapacityOwnershipError:
+                return base
+            config = self._db.execute("SELECT cpu_slots,version FROM capacity_config WHERE singleton=1").fetchone()
+            owner = dict(self._db.execute("SELECT * FROM capacity_owners WHERE owner=?", (self._owner,)).fetchone())
+            active = [dict(row) for row in self._db.execute("SELECT * FROM capacity_leases WHERE state IN ('active','releasing') ORDER BY fencing_token")]
+            waiting = [dict(row) for row in self._db.execute("SELECT * FROM capacity_waiters ORDER BY position")]
+            return {**base, "status": "ready" if self._accepting else "draining",
+                    "accepting": self._accepting, "owner_id": self._owner,
+                    "cpu_slots": config["cpu_slots"], "configuration_version": config["version"],
+                    "owner": owner, "active": active, "waiting": waiting,
+                    "active_count": len(active), "waiting_count": len(waiting)}
+
+    def configure(self, cpu_slots):
+        _validate_slots(cpu_slots)
+        with self._condition:
+            self._assert_owner()
+            if not self._accepting:
+                raise CapacityConflict("Capacity configuration cannot change while the control plane is shutting down")
+            with self._transaction():
+                if (self._db.execute("SELECT 1 FROM capacity_leases WHERE state IN ('active','releasing') LIMIT 1").fetchone()
+                        or self._db.execute("SELECT 1 FROM capacity_waiters LIMIT 1").fetchone()):
+                    raise CapacityConflict("Capacity can change only when no leases or waiters are active")
+                self._db.execute("UPDATE capacity_config SET cpu_slots=?,version=version+1 WHERE singleton=1 AND cpu_slots<>?", (cpu_slots, cpu_slots))
+            return self.snapshot()
+
+    @contextmanager
+    def scope(self, scope, run_id, mode="exclusive"):
+        _validate_request(scope, run_id, mode)
+        if getattr(self._local, "lease", None) is not None:
+            raise RuntimeError("Cannot replace execution scope while this thread holds a lease")
+        previous = getattr(self._local, "scope", None)
+        self._local.scope = (scope, run_id, mode)
+        try:
+            yield self
+        finally:
+            self._local.scope = previous
+
+    def acquire(self, blocking=True, timeout=-1):
+        if getattr(self._local, "lease", None) is not None:
+            raise RuntimeError("Execution capacity lock is not reentrant")
+        if not blocking and timeout != -1:
+            raise ValueError("Cannot specify a timeout for a non-blocking acquire")
+        if timeout < 0 and timeout != -1:
+            raise ValueError("Lock timeout must be nonnegative or -1")
+        request = getattr(self._local, "scope", None) or ("legacy", uuid.uuid4().hex, "exclusive")
+        lease = self.claim(*request, timeout=0 if not blocking else None if timeout == -1 else timeout)
+        if lease is None:
+            return False
+        self._local.lease = lease
+        return True
+
+    @property
+    def current_lease(self):
+        lease = getattr(self._local, "lease", None)
+        return lease.assert_current() if lease is not None else None
+
+    def release(self):
+        lease = getattr(self._local, "lease", None)
+        if lease is None:
+            raise RuntimeError("This thread does not hold the execution capacity lock")
+        lease.release()
+        self._local.lease = None
+
+    def locked(self):
+        return bool(self.snapshot()["active"])
+
+    def __enter__(self):
+        if not self.acquire():
+            raise CapacityConflict("Execution capacity is no longer accepting new work")
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        lease = getattr(self._local, "lease", None)
+        if lease is None:
+            raise RuntimeError("This thread does not hold the execution capacity lock")
+        lease.release("failed" if exc_type else "completed")
+        self._local.lease = None
+
+    def close(self):
+        with self._condition:
+            if self._closed:
+                return
+            if not self._started:
+                self._closed = True
+                return
+            # A lost owner may close its own handles but must not modify records.
+            try:
+                self._assert_owner()
+                owned = True
+            except CapacityOwnershipError:
+                owned = False
+            try:
+                if owned:
+                    with self._transaction():
+                        stamp = _now()
+                        self._db.execute("UPDATE capacity_leases SET state='interrupted',finished_at=? WHERE owner=? AND state IN ('active','releasing')", (stamp, self._owner))
+                        self._db.execute("DELETE FROM capacity_waiters WHERE owner=?", (self._owner,))
+                        self._db.execute("UPDATE capacity_owners SET state='closed',finished_at=? WHERE owner=? AND state='active'", (stamp, self._owner))
+            finally:
+                self._started, self._closed, self._accepting = False, True, False
+                self._db.close()
+                self._db = None
+                for descriptor in self._lease_fds.values():
+                    os.close(descriptor)
+                self._lease_fds.clear()
+                self._lease_inodes.clear()
+                # Do not use LOCK_UN: it would unlock all inherited copies too.
+                try:
+                    actual = os.fstat(self._owner_fd)
+                    if (actual.st_dev, actual.st_ino) == (self._owner_stat.st_dev, self._owner_stat.st_ino):
+                        os.close(self._owner_fd)
+                except OSError:
+                    pass
+                self._owner_fd = None
+                self._condition.notify_all()

@@ -440,7 +440,8 @@ class ProtocolExecutionService:
                 self.store.update(run_id, status="running", started_at=now())
                 process = subprocess.Popen([value["runtime"]["python"], "-u", "-m", "local_platform.protocol_execution.worker",
                     "--request", str(directory / "request-private.json"), "--output-dir", str(directory)],
-                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                    pass_fds=getattr(self.manager, "execution_fds", lambda _id: ())(run_id))
                 self.manager.processes[run_id] = process
             try:
                 deadline = time.monotonic() + run["max_wall_seconds"] + 10
@@ -459,6 +460,7 @@ class ProtocolExecutionService:
                 failed = result["execution_status"] != "completed"
                 if process.returncode and not failed:
                     raise RuntimeError("协议执行器异常退出，不能采信完成结果")
+                getattr(self.manager, "execution_fds", lambda _id: ())(run_id)
                 self.store.update(run_id, status="failed" if failed else "succeeded", finished_at=now(), progress=1,
                     completed_episodes=0 if failed else 1, result=result,
                     error=json.dumps(result["episodes"][0].get("error"), ensure_ascii=False) if failed else None)

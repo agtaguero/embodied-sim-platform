@@ -14,6 +14,28 @@ import uuid
 from .model_control import atomic_json, bounded_json
 
 
+def inherited_execution_fds():
+    """Validate the controller's private JSON array of inherited lock FDs.
+
+    Only descriptors explicitly passed by ModelControl may reach both native
+    children. Missing metadata preserves standalone legacy worker behavior;
+    malformed or closed descriptors fail before either child starts.
+    """
+    raw = os.environ.get("SIM_PLATFORM_EXECUTION_PASS_FDS")
+    if raw is None:
+        return ()
+    try:
+        values = json.loads(raw)
+        if (not isinstance(values, list) or any(type(fd) is not int or fd < 3 for fd in values)
+                or len(set(values)) != len(values)):
+            raise ValueError("expected distinct non-standard file descriptors")
+        for fd in values:
+            os.fstat(fd)
+    except (ValueError, TypeError, OverflowError, OSError) as exc:
+        raise ValueError("Invalid inherited execution capacity descriptors") from exc
+    return tuple(values)
+
+
 def main():
     parent = os.getppid()
     if sys.platform == "linux":
@@ -24,6 +46,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     config = bounded_json(args.config)
+    pass_fds = inherited_execution_fds()
     folder = args.output_dir
     shard = {"project_id": "local-default", "session_id": config["id"], "shard_id": "shard-0", "worker_epoch": uuid.uuid4().hex}
     token = secrets.token_urlsafe(32)
@@ -33,7 +56,8 @@ def main():
     atomic_json(folder / "environment-private.json", environment)
     with (folder / "environment.log").open("w") as log:
         env = subprocess.Popen([sys.executable, "-u", "-m", "local_platform.training_env", "--config",
-            str(folder / "environment-private.json"), "--ready-file", str(folder / "ready-private.json")], stdout=log, stderr=subprocess.STDOUT)
+            str(folder / "environment-private.json"), "--ready-file", str(folder / "ready-private.json")],
+            stdout=log, stderr=subprocess.STDOUT, pass_fds=pass_fds)
         trainer = None
         try:
             started = time.monotonic()
@@ -49,7 +73,7 @@ def main():
             training.update(endpoint=ready["endpoint"], token=token, shard=shard)
             atomic_json(folder / "trainer-private.json", training)
             trainer = subprocess.Popen([sys.executable, "-u", "-m", "local_platform.trainer", "--config",
-                str(folder / "trainer-private.json"), "--output-dir", str(folder)])
+                str(folder / "trainer-private.json"), "--output-dir", str(folder)], pass_fds=pass_fds)
             while trainer.poll() is None:
                 if env.poll() is not None:
                     raise RuntimeError("训练过程中环境进程中断")

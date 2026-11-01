@@ -22,6 +22,7 @@ def services(tmp_path):
     generation = GenerationService(Manager(), lambda: [])
     assets = DataAssetService(tmp_path / "assets")
     bridge = PublishedDatasetAssets(assets, generation)
+    bridge.start()
     yield generation, assets, bridge
     assets.close()
 
@@ -260,6 +261,7 @@ def test_legacy_registration_reservations_are_adopted_by_shared_ledger(tmp_path)
         compute_lock = threading.Lock()
     generation = GenerationService(Manager(), lambda: [])
     bridge = PublishedDatasetAssets(assets, generation)
+    bridge.start()
     assert generation._families()["file-sha256-" + checksum] == "DEV"
     with pytest.raises(HTTPException):
         bridge.reserve_families({"file-sha256-" + checksum: "TRAIN"})

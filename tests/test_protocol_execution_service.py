@@ -19,6 +19,7 @@ from local_platform.server import Manager
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
     manager = Manager(tmp_path)
+    manager.compute_lock.start()
     plans = ProtocolPlanService(tmp_path)
     service = ProtocolExecutionService(manager, plans)
     manager.protocol_execution = service
@@ -41,6 +42,7 @@ def setup(tmp_path, monkeypatch):
         "overrides": {"initial_state_indices": [7, 19], "max_steps": 2, "eval_seeds": [81]}}})
     with TestClient(app) as client:
         yield service, manager, plans, client, {"plan_id": record["id"], "model_id": model["id"], "capture": False}, runtime, fixed
+    manager.compute_lock.close()
     manager.store.db.close()
     manager.models.db.close()
 

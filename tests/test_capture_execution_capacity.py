@@ -1,0 +1,271 @@
+"""Real transport children test capture capacity; no simulator assets are loaded."""
+import json
+import subprocess
+import sys
+import threading
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from local_platform.execution_capacity import CapacityConflict, CapacityOwnershipError, ExecutionCapacity
+from local_platform.generation import capture as module
+from local_platform.generation.capture import CaptureService
+from local_platform.generation.dataset import atomic_json, read_json
+from local_platform.server import Manager
+
+
+REAL_POPEN = subprocess.Popen
+TRANSPORT = '''
+import json, os, sys
+fds = json.loads(os.environ['CAPTURE_TEST_FDS'])
+for fd in fds:
+    os.fstat(fd)
+print(json.dumps({'ok': True, 'steps': 0, 'inherited_fds': fds}), flush=True)
+for line in sys.stdin:
+    operation = json.loads(line)['operation']
+    if operation == 'finish':
+        print(json.dumps({'ok': True, 'episode_path': None, 'quality': {'accepted': False}}), flush=True)
+        break
+    print(json.dumps({'ok': True, 'steps': 0}), flush=True)
+'''
+
+
+def wait_until(predicate, timeout=4):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(.02)
+    raise AssertionError("capture did not reach expected boundary")
+
+
+def in_thread(function):
+    result, errors = [], []
+
+    def call():
+        try:
+            result.append(function())
+        except BaseException as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=call)
+    thread.start()
+    thread.join(timeout=8)
+    assert not thread.is_alive()
+    if errors:
+        raise errors[0]
+    return result[0]
+
+
+@pytest.fixture
+def capture(tmp_path, monkeypatch):
+    capacity = ExecutionCapacity(tmp_path, cpu_slots=2).start()
+    manager = SimpleNamespace(directory=tmp_path, compute_lock=capacity, terminate=Manager.terminate)
+    recipe = {"id": "unit-capture-capacity", "task_id": "transport-only", "available": True,
+              "backend_id": "portable_mujoco", "execution": {"python": sys.executable}}
+    service = CaptureService(manager, None, catalog=lambda: {"items": [recipe]})
+    calls = []
+
+    def popen(argv, **kwargs):
+        assert "local_platform.generation.capture_worker" in argv
+        calls.append(kwargs)
+        environment = dict(kwargs["env"], CAPTURE_TEST_FDS=json.dumps(kwargs["pass_fds"]))
+        return REAL_POPEN([sys.executable, "-u", "-c", TRANSPORT], **{**kwargs, "env": environment})
+
+    monkeypatch.setattr(module.subprocess, "Popen", popen)
+    try:
+        yield service, capacity, calls
+    finally:
+        service.stop.set()
+        manager.terminate = Manager.terminate
+        for record in service.sessions.values():
+            if record.get("process") is not None:
+                Manager.terminate(record["process"])
+        try:
+            service.close()
+        except CapacityOwnershipError:
+            pass  # The stale-owner fixture deliberately leaves local tracking.
+        capacity.close()
+
+
+def create(service):
+    return service.create({"recipe_id": "unit-capture-capacity"})
+
+
+@pytest.mark.parametrize("operation,status", [("finish", "rejected"), ("cancel", "cancelled")])
+def test_create_and_end_on_different_threads_release_exact_lease(capture, operation, status):
+    service, capacity, calls = capture
+    session = in_thread(lambda: create(service))
+    record = service.sessions[session["id"]]
+    active = capacity.snapshot()["active"]
+    assert len(active) == 1
+    assert (active[0]["scope"], active[0]["run_id"], active[0]["mode"]) == ("capture", session["id"], "exclusive")
+    assert len(calls[0]["pass_fds"]) == 2
+    assert tuple(session["inherited_fds"]) == calls[0]["pass_fds"]
+    assert set(capacity.owner_pass_fds).issubset(calls[0]["pass_fds"])
+    result = service.command(session["id"], session["token"], operation)
+    assert result["status"] == status
+    assert not record["owned"] and record["execution_lease"] is None
+    assert record["process"].poll() is not None
+    assert not capacity.snapshot()["active"]
+    saved = (record["directory"] / "session.json").read_bytes()
+    # A second end cannot release an unrelated successor or rewrite the result.
+    successor = capacity.claim("evaluation", "successor", timeout=0)
+    in_thread(lambda: service._end(record, "failed", "late_end"))
+    assert successor.assert_current()
+    assert (record["directory"] / "session.json").read_bytes() == saved
+    successor.release("completed")
+
+
+def test_watchdog_expiry_releases_cross_thread_capture(capture):
+    service, capacity, _ = capture
+    session = in_thread(lambda: create(service))
+    record = service.sessions[session["id"]]
+    record["last_contact"] -= 9
+    service.start()
+    wait_until(lambda: not record["owned"])
+    assert record["summary"]["status"] == "expired"
+    assert record["process"].poll() is not None
+    assert not capacity.snapshot()["active"]
+
+
+def test_capture_rejects_busy_capacity_without_spawn(capture):
+    service, capacity, calls = capture
+    blocker = capacity.claim("evaluation", "cpu-active", mode="cpu_shared")
+    try:
+        with pytest.raises(module.HTTPException) as caught:
+            in_thread(lambda: create(service))
+        assert caught.value.status_code == 409
+        assert not calls and not service.sessions
+        assert len(capacity.snapshot()["active"]) == 1
+    finally:
+        blocker.release("completed")
+
+
+def test_live_inherited_child_keeps_capacity_reserved_until_end_retry(capture):
+    service, capacity, _ = capture
+    session = in_thread(lambda: create(service))
+    record = service.sessions[session["id"]]
+    holder = REAL_POPEN([sys.executable, "-c", "import time; time.sleep(30)"],
+                        pass_fds=record["execution_lease"].pass_fds, start_new_session=True)
+    try:
+        with pytest.raises(CapacityConflict, match="inherited worker"):
+            service.command(session["id"], session["token"], "cancel")
+        assert holder.poll() is None and record["process"].poll() is not None
+        assert record["owned"] and record["summary"]["status"] == "running"
+        assert record["execution_lease"] is not None
+        assert capacity.snapshot()["active"][0]["state"] == "releasing"
+        assert capacity.claim("evaluation", "cannot-overlap", timeout=0) is None
+        Manager.terminate(holder)
+        result = in_thread(lambda: service.command(session["id"], session["token"], "cancel"))
+        assert result["status"] == "cancelled" and not record["owned"]
+        assert not capacity.snapshot()["active"]
+    finally:
+        Manager.terminate(holder)
+
+
+def test_cleanup_failure_preserves_tracking_and_close_retries(capture):
+    service, capacity, _ = capture
+    session = in_thread(lambda: create(service))
+    record = service.sessions[session["id"]]
+    original = service.manager.terminate
+
+    def failed(process):
+        raise RuntimeError("fixture reaping failed")
+
+    service.manager.terminate = failed
+    with pytest.raises(RuntimeError, match="reaping failed"):
+        service.command(session["id"], session["token"], "cancel")
+    assert record["owned"] and record["process"].poll() is None
+    assert record["summary"]["status"] == "running"
+    assert capacity.claim("evaluation", "cannot-overlap", timeout=0) is None
+    service.manager.terminate = original
+    in_thread(service.close)
+    assert not record["owned"] and record["summary"]["status"] == "cancelled"
+    assert not capacity.snapshot()["active"]
+
+
+def test_watchdog_survives_reaping_failure_and_retries(capture):
+    service, capacity, _ = capture
+    session = in_thread(lambda: create(service))
+    record = service.sessions[session["id"]]
+    original = service.manager.terminate
+    attempts = []
+
+    def fail_once(process):
+        attempts.append(process)
+        if len(attempts) == 1:
+            raise RuntimeError("retryable watchdog reaping")
+        original(process)
+
+    service.manager.terminate = fail_once
+    record["last_contact"] -= 9
+    service.start()
+    wait_until(lambda: not record["owned"])
+    assert len(attempts) >= 2 and service.thread.is_alive()
+    assert record["summary"]["status"] == "expired"
+    assert not capacity.snapshot()["active"]
+
+
+def test_stale_owner_cannot_publish_end_or_release_successor(capture):
+    service, capacity, _ = capture
+    session = in_thread(lambda: create(service))
+    record = service.sessions[session["id"]]
+    saved = (record["directory"] / "session.json").read_bytes()
+    Manager.terminate(record["process"])
+    capacity.close()
+    replacement = ExecutionCapacity(service.manager.directory).start()
+    successor = replacement.claim("capture", session["id"])
+    try:
+        with pytest.raises(CapacityOwnershipError):
+            service._publish(record, "must-not-be-read")
+        for _ in range(2):
+            with pytest.raises(CapacityOwnershipError):
+                in_thread(lambda: service.command(session["id"], session["token"], "cancel"))
+            assert record["owned"] and record["execution_lease"] is not None
+            assert (record["directory"] / "session.json").read_bytes() == saved
+            assert successor.assert_current()
+    finally:
+        successor.release("completed")
+        replacement.close()
+
+
+def test_capture_recovery_waits_for_capacity_owner(tmp_path):
+    identifier = "cap-" + "a" * 32
+    folder = tmp_path / "capture" / identifier
+    folder.mkdir(parents=True)
+    atomic_json(folder / "session.json", {"id": identifier, "status": "running"})
+    output = folder / "output"
+    output.mkdir()
+    (output / "partial.npz").write_bytes(b"completed fixture for recovery")
+    before = (folder / "session.json").read_bytes()
+    capacity = ExecutionCapacity(tmp_path)
+    manager = SimpleNamespace(directory=tmp_path, compute_lock=capacity)
+    service = CaptureService(manager, None, catalog=lambda: {"items": []})
+    try:
+        assert (folder / "session.json").read_bytes() == before and output.exists()
+        with pytest.raises(CapacityOwnershipError):
+            service.start()
+        assert (folder / "session.json").read_bytes() == before and output.exists()
+        capacity.start()
+        service.start()
+        assert read_json(folder / "session.json")["status"] == "interrupted"
+        assert not output.exists()
+    finally:
+        service.close()
+        capacity.close()
+
+
+def test_spawn_failure_releases_capture_capacity(capture, monkeypatch):
+    service, capacity, _ = capture
+
+    def fail(*args, **kwargs):
+        raise OSError("fixture launch failed")
+
+    monkeypatch.setattr(module.subprocess, "Popen", fail)
+    with pytest.raises(OSError, match="fixture launch failed"):
+        in_thread(lambda: create(service))
+    record = next(iter(service.sessions.values()))
+    assert record["summary"]["status"] == "failed" and not record["owned"]
+    assert not capacity.snapshot()["active"]

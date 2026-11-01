@@ -35,7 +35,11 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(runtimes, "probe_system", metadata)
     monkeypatch.setattr(runtimes, "display_system", metadata)
     monkeypatch.setattr(runtimes, "invalidate_probe_cache", lambda: state.__setitem__("invalidations", state["invalidations"] + 1))
-    monkeypatch.setattr(server.Manager, "start", lambda self: None)
+    def start_without_dispatch(self):
+        # HTTP display fixtures own their root while leaving native dispatch disabled.
+        self.compute_lock.start()
+        self._started = True
+    monkeypatch.setattr(server.Manager, "start", start_without_dispatch)
     return state, tmp_path
 
 

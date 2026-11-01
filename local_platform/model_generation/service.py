@@ -409,6 +409,7 @@ class ModelGenerationService:
             if state['status']!='RUNNING' or self.stop.is_set():
                 self.store.update(run_id,status='cancelled',finished_at=now(),error='采集在结果提交前停止')
                 return False
+            getattr(self.manager,'execution_fds',lambda _id:())(run_id)
             self.store.update(run_id,status='failed' if failed else 'succeeded',finished_at=now(),progress=1,
                 completed_episodes=0 if failed else 1,result=result,error='原生执行异常；仅诊断' if failed else None)
             return True
@@ -435,7 +436,8 @@ class ModelGenerationService:
                     if self.store.get(run_id)['status']!='queued' or self.manager.stop.is_set(): return
                     self.store.update(run_id,status='running',started_at=now())
                     process=subprocess.Popen([binding['python'],'-u','-m','local_platform.model_generation.worker','--request',str(path),'--output-dir',str(directory)],
-                        cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True,pass_fds=lease['pass_fds'])
+                        cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True,
+                        pass_fds=tuple(dict.fromkeys((*lease['pass_fds'],*getattr(self.manager,'execution_fds',lambda _id:())(run_id)))))
                     self.manager.processes[run_id]=process
                 try:
                     deadline=time.monotonic()+run['max_wall_seconds']+10

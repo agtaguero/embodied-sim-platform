@@ -28,7 +28,9 @@ def setup(tmp_path, monkeypatch):
         task = make_task(client, scene, max_steps=10)
         saved = sample(client, task, 2**63-1)
         manager = Manager(tmp_path)
+        manager.compute_lock.start()
         service = ResourceEvaluationService(manager, tasks)
+        service.start()
         manager.resource_evaluation = service
         mount_resource_evaluation_api(client.app, service)
         install_evaluation_routes(client.app, manager)
@@ -47,6 +49,7 @@ def setup(tmp_path, monkeypatch):
         request = {"model_id": "registered", "instances": [reference(saved["instance"])], "max_steps": 10,
             "policy_seed": 42, "capture": False}
         yield service, manager, client, resources, request, execution, fixed
+        manager.compute_lock.close()
         manager.store.db.close()
 
 

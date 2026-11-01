@@ -1,0 +1,268 @@
+{
+  "schema_version": "execution-capacity-validation.v1",
+  "date": "2026-11-02",
+  "base_commit": "4228fb3ab317679149853b1cf4b40d40b8e56b58",
+  "branch": "codex/execution-capacity",
+  "status": "validated",
+  "scope": "Local durable CPU slots and exclusive execution; first qualified MuJoCo/Panda generation concurrency",
+  "native_parallel": {
+    "jobs": [
+      "gen-f153c233d1ec403b9580",
+      "gen-5ce9cdb0ffda449981bb"
+    ],
+    "steps": [
+      293,
+      296
+    ],
+    "array_groups_per_episode": 18,
+    "all_arrays_equal_to_serial": true,
+    "parallel_max_active": 2,
+    "serial_max_active": 1,
+    "parallel_running_overlap_observed": true,
+    "serial_running_overlap_observed": false,
+    "serial_waiter_observed": true,
+    "renderer": "EGL_MESA_device_software",
+    "busy_configuration_http_status": 409,
+    "worker_fd_snapshot_count": 1
+  },
+  "native_exclusive": {
+    "model_validation": {
+      "model_id": "afb427da82d9458e",
+      "status": "READY",
+      "manifest_sha256": "d8f53abd56deabdf938ff79811f45a7fcad0b4e8f21a01ad58a346c1a9b79d4a",
+      "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79",
+      "runtime_code_sha256": "df52214b4236f51bba0d4bc0cc8537e6f359d2d1680e5375eb1963c22fb2e53f",
+      "duration_seconds": 21.925818987889215
+    },
+    "resource_evaluation": {
+      "id": "544856c66c404179",
+      "status": "succeeded",
+      "source_kind": "qualified_composed_instances",
+      "max_steps": 360,
+      "execution_status": "completed",
+      "outcome": "TASK_FAILURE",
+      "termination": "time_limit",
+      "control_steps": 360,
+      "physics_steps": 3600,
+      "success": false,
+      "official_benchmark_score": false,
+      "actual_forward_chunks": 72
+    },
+    "model_generation": {
+      "id": "26646f2f87864fd2",
+      "status": "succeeded",
+      "source_kind": "model_generation",
+      "max_steps": 360,
+      "execution_status": "completed",
+      "outcome": "TASK_FAILURE",
+      "termination": "time_limit",
+      "control_steps": 360,
+      "physics_steps": 3600,
+      "success": false,
+      "official_benchmark_score": false,
+      "actual_forward_chunks": 72
+    },
+    "protocol_execution": {
+      "id": "361b73571c944f2f",
+      "status": "succeeded",
+      "source_kind": "protocol_cases",
+      "max_steps": 600,
+      "execution_status": "completed",
+      "outcome": "SUCCESS",
+      "termination": "success",
+      "control_steps": 319,
+      "physics_steps": 7975,
+      "success": true,
+      "official_benchmark_score": false,
+      "actual_forward_chunks": 64
+    },
+    "evidence": "exclusive/report.json"
+  },
+  "cancel_retry_restart": {
+    "immediate_retry_http_status": 409,
+    "retry_status": "succeeded",
+    "restart": {
+      "same_jobs": true,
+      "same_dataset_manifests": true,
+      "job_count": 6,
+      "dataset_count": 6,
+      "preserved_cpu_slots": 2,
+      "new_owner": true,
+      "no_active_or_waiting": true
+    },
+    "final_cancel_patch_http_check": {
+      "waiting_job_never_started": true,
+      "both_cancelled": true,
+      "capacity_released": true,
+      "restored_cpu_slots": 2
+    }
+  },
+  "browser": {
+    "initial_checks": 13,
+    "initial_checks_passed": true,
+    "final_targeted_recheck": {
+      "started_at": "2026-11-01T22:22:37.165Z",
+      "source_sha256": "551819f4c08f9619f9985a9ce6d01792fc892e8c443569e45ffc88b6f7f1c2d4",
+      "evidence": "page-local fixtures; no real capacity reads or writes",
+      "checks": [
+        {
+          "name": "automatic_refresh_preserves_503_save_feedback_and_draft",
+          "passed": true
+        },
+        {
+          "name": "manual_refresh_clears_old_error_and_shows_draining_without_conflicting_message",
+          "passed": true
+        },
+        {
+          "name": "automatic_refresh_preserves_409_save_feedback_and_draft",
+          "passed": true
+        },
+        {
+          "name": "manual_refresh_clears_old_409_feedback",
+          "passed": true
+        },
+        {
+          "name": "375_and_320_mobile_no_overflow_sidebar_fully_hidden_after_transition",
+          "passed": true
+        },
+        {
+          "name": "no_unexpected_errors_no_native_probes_no_real_mutations",
+          "passed": true
+        }
+      ],
+      "mobile": [
+        {
+          "viewport": 375,
+          "document": 375,
+          "body": 375,
+          "sidebar_right": 0,
+          "panel": {
+            "x": 14,
+            "y": 486.484375,
+            "width": 347,
+            "height": 1094.03125,
+            "top": 486.484375,
+            "right": 361,
+            "bottom": 1580.515625,
+            "left": 14
+          }
+        },
+        {
+          "viewport": 320,
+          "document": 320,
+          "body": 320,
+          "sidebar_right": 0,
+          "panel": {
+            "x": 14,
+            "y": -1.09375,
+            "width": 292,
+            "height": 1184.921875,
+            "top": -1.09375,
+            "right": 306,
+            "bottom": 1183.828125,
+            "left": 14
+          }
+        }
+      ],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+        "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      ],
+      "page_errors": [],
+      "forbidden_requests": [],
+      "success": true,
+      "finished_at": "2026-11-01T22:22:38.571Z"
+    },
+    "real_service_writes": 0,
+    "fixture_writes_are_page_local": true,
+    "evidence": "browser/report.json"
+  },
+  "tests": {
+    "capacity_latest": {
+      "passed": 26,
+      "seconds": 3.46
+    },
+    "lifecycle": {
+      "passed": 10,
+      "seconds": 8.14
+    },
+    "capture": {
+      "passed": 49,
+      "seconds": 8.3
+    },
+    "legacy_models": {
+      "passed": 61,
+      "seconds": 16.9
+    },
+    "resource_input_leases": {
+      "passed": 33,
+      "seconds": 11.57
+    },
+    "shutdown_services": {
+      "passed": 45,
+      "seconds": 24.05
+    },
+    "startup_integration": {
+      "passed": 66,
+      "seconds": 52.78
+    },
+    "manager_fixture_updates": {
+      "passed": 74,
+      "seconds": 55.96
+    },
+    "full_regression": {
+      "status": "passed",
+      "passed": 6053,
+      "skipped": 3,
+      "warnings": 3,
+      "seconds": 509.73,
+      "log": "checks/execution-capacity-full-regression-20261102-v3.log"
+    },
+    "earlier_full_runs": [
+      {
+        "passed": 222,
+        "setup_errors": 17,
+        "reason": "Legacy test fixtures skipped owner startup; four fixtures fixed"
+      },
+      {
+        "passed": 406,
+        "failed": 1,
+        "reason": "Cancellation after precheck before capacity grant; deterministically reproduced and fixed"
+      }
+    ],
+    "frontend_build": {
+      "status": "passed",
+      "warning": "Existing large-chunk advisory only"
+    }
+  },
+  "native_source_identity_note": "Normal-path native executions completed before the final claim cancellation fix. The fix changes only the capacity controller outside native/model binding identity; deterministic unit tests and a restarted final HTTP cancellation check cover the fix. Historical manifests were not rewritten.",
+  "uncovered": [
+    "GPU parallel scheduling",
+    "Multi-host or Kubernetes execution",
+    "All providers running concurrently",
+    "Full benchmark long runs or official benchmark score"
+  ],
+  "evidence_root": "/tmp/execution-capacity-evidence-20261102",
+  "cleanup": {
+    "status": "in_progress",
+    "synthetic_fixture_rejection": {
+      "original_action": "Delete initial full-regression v2 file list",
+      "reason": "Cache retention boundary",
+      "resolution": "Proved the only retained .pyc was a 17-byte literal synthetic test fixture; separate approved cleanup completed",
+      "proof": "checks/execution-capacity-v2-protected-cache-proof-20261102.json"
+    },
+    "native_duplicates": {
+      "status": "completed",
+      "files_removed": 371,
+      "logical_bytes": 176331760,
+      "allocated_bytes": 176779264,
+      "published_arrays_verified": 366,
+      "diagnostic_files_verified": 82,
+      "report": "checks/native-duplicate-array-cleanup-20261102.report.json"
+    }
+  },
+  "main_integration": {
+    "status": "pending"
+  },
+  "overall_first_three_goals_complete": false
+}

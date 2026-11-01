@@ -24,7 +24,16 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(runtimes, "probe_system", lambda config: {})
     monkeypatch.setattr(server, "result_packages", lambda spec: ("numpy",))
     monkeypatch.setattr(benchmark_rpc, "freeze_rpc_overlay", lambda *args: None)
-    monkeypatch.setattr(server.Manager, "start", lambda self: self.store.recover())
+    def start_without_dispatch(self):
+        # Plan-only fixtures still own the data root before any startup recovery.
+        self.compute_lock.start()
+        self._started = True
+        try:
+            self.store.recover()
+        except BaseException:
+            self.close()
+            raise
+    monkeypatch.setattr(server.Manager, "start", start_without_dispatch)
     with TestClient(server.create_app(tmp_path)) as instance:
         instance.app.state.fixture_catalog = catalog
         manager = instance.app.state.manager

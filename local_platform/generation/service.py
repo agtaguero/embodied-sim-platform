@@ -111,6 +111,9 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
         self.processes = {}
         self.log_cursors = {}
         self.thread = None
+        self.threads = []
+        self.executing = set()
+        self.capacity_leases = {}
         self.resource_bindings = None
         self.dataset_assets = None
 
@@ -164,8 +167,11 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                         pass
             self.stop.clear()
             self.queue = queue.Queue()
-            self.thread = threading.Thread(target=self._dispatch, daemon=True, name="generation-dispatch")
-            self.thread.start()
+            self.threads = [threading.Thread(target=self._dispatch, daemon=True,
+                            name=f"generation-dispatch-{index}") for index in range(2)]
+            self.thread = self.threads[0]
+            for thread in self.threads:
+                thread.start()
 
     def _link_dataset(self, manifest):
         """Recoverable metadata registration never repeats native generation."""
@@ -183,18 +189,22 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
     def close(self):
         self._catalog_snapshot.close()
         self.stop.set()
-        self.queue.put(None)
+        for _ in self.threads:
+            self.queue.put(None)
         with self.lock:
             processes = list(self.processes.values())
         for process in processes:
             self.manager.terminate(process)
-        if self.thread is not None:
-            self.thread.join(timeout=15)
+        for thread in self.threads:
+            thread.join(timeout=15)
+        if any(thread.is_alive() for thread in self.threads):
+            raise RuntimeError("生成执行线程仍在收尾，保持容量与输入所有权，不能重新启动")
         with self.lock:
             for job in self.list_jobs()["items"]:
                 if job["status"] not in TERMINAL:
                     self._update(job["id"], status="interrupted", finished_at=now(), error="控制服务已停止。")
             self.thread = None
+            self.threads = []
 
     def _resource(self, kind, resource_id):
         if not isinstance(resource_id, str) or not resource_id or Path(resource_id).name != resource_id or resource_id in {".", ".."}:
@@ -446,7 +456,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 parent = self.job(retry_of)
                 if parent["status"] not in TERMINAL or parent["status"] == "succeeded":
                     raise HTTPException(409, "仅未完成目标的已结束生成作业可重试")
-                if retry_of in self.processes:
+                if retry_of in self.processes or retry_of in self.executing:
                     raise HTTPException(409, "作业仍在完成取消收尾和数据发布，请稍后重试")
                 if any(v.get("retry_of") == retry_of for v in self.list_jobs()["items"]):
                     raise HTTPException(409, "此作业已创建重试，请查看已有重试作业")
@@ -583,23 +593,64 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
             job_id = self.queue.get()
             if job_id is None:
                 return
+            with self.lock:
+                if job_id in self.executing or self.job(job_id)["status"] != "queued":
+                    continue
+                self.executing.add(job_id)
             try:
                 self._execute(job_id)
             except Exception as exc:
+                if hasattr(self.manager.compute_lock, "assert_owner"):
+                    self.manager.compute_lock.assert_owner()
                 self.log(job_id, str(exc), "error")
                 if self.job(job_id)["status"] not in TERMINAL:
                     self._update(job_id, status="failed", finished_at=now(), error=str(exc))
+            finally:
+                with self.lock:
+                    self.executing.discard(job_id)
+
+    @staticmethod
+    def _capacity_mode(plan):
+        # Admission comes from the freshly verified server-side resource binding.
+        # User-supplied resource labels never grant shared execution.
+        return "cpu_shared" if (plan.get("resource_binding")
+            and plan.get("recipe", {}).get("provider") == "composed_panda_push"
+            and plan.get("execution", {}).get("local_execution_profile") == "composed-panda-software-egl.v1") else "exclusive"
+
+    def _assert_capacity(self, job_id):
+        lease = self.capacity_leases.get(job_id)
+        if lease is not None:
+            lease.assert_current()
 
     def _execute(self, job_id):
-        while not self.stop.is_set() and self.job(job_id)["status"] == "queued":
-            if self.manager.compute_lock.acquire(timeout=.25):
-                break
+        with self.lock:
+            if self.stop.is_set() or self.job(job_id)["status"] != "queued":
+                return
+            plan = self.plan(self.job(job_id)["plan_id"])
+            self._verify_plan(plan)
+            mode = self._capacity_mode(plan)
+        capacity = self.manager.compute_lock
+        capacity_lease = None
+        if hasattr(capacity, "claim"):
+            capacity_lease = capacity.claim("generation", job_id, mode=mode,
+                cancel=lambda: self.stop.is_set() or self.job(job_id)["status"] != "queued")
+            if capacity_lease is None:
+                return
+            self.capacity_leases[job_id] = capacity_lease
         else:
-            return
+            # Legacy unit fixtures provide a threading.Lock. Production Manager
+            # always provides persistent ExecutionCapacity and never uses this path.
+            while not self.stop.is_set() and self.job(job_id)["status"] == "queued":
+                if capacity.acquire(timeout=.25):
+                    break
+            else:
+                return
         lease = None
         process = None
+        outcome = "failed"
         try:
             with self.lock:
+                self._assert_capacity(job_id)
                 if self.stop.is_set() or self.job(job_id)["status"] != "queued":
                     return
                 plan = self.plan(self.job(job_id)["plan_id"])
@@ -612,19 +663,27 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 env = os.environ.copy()
                 env.update(PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl", OMNI_KIT_ACCEPT_EULA="YES")
                 env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
-                pass_fds = ()
+                pass_fds = capacity_lease.pass_fds if capacity_lease else ()
+                if mode == "cpu_shared":
+                    env.update(MUJOCO_GL="egl", PYOPENGL_PLATFORM="egl", LIBGL_ALWAYS_SOFTWARE="1",
+                        __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/50_mesa.json",
+                        OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", LP_NUM_THREADS="1")
+                    env.pop("MUJOCO_EGL_DEVICE_ID", None)
                 if plan.get("resource_binding"):
                     env.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", LP_NUM_THREADS="1")
                     pending_lease = self.resource_bindings.prepare(plan, job_id)
                     prepared = pending_lease.__enter__()
                     lease = pending_lease
-                    pass_fds = prepared["pass_fds"]
+                    pass_fds = tuple(dict.fromkeys((*pass_fds, *prepared["pass_fds"])))
                 process = subprocess.Popen([plan["execution"]["python"], "-u", str(WORKER_SCRIPT), "--spec", str(directory / "spec.json"), "--output-dir", str(directory)],
                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=ROOT, env=env,
                                            text=True, encoding="utf-8", errors="replace", start_new_session=True,
                                            pass_fds=pass_fds)
                 self.processes[job_id] = process
-                self._update(job_id, status="running", started_at=now())
+                self._update(job_id, status="running", started_at=now(), execution_capacity={
+                    "mode": mode, "lease_id": capacity_lease.id if capacity_lease else None,
+                    "fencing_token": capacity_lease.fencing_token if capacity_lease else None,
+                    "renderer": "EGL_MESA_device_software" if mode == "cpu_shared" else "provider_default"})
             lines = queue.Queue()
             def reader():
                 try:
@@ -663,6 +722,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     except ValueError:
                         continue
                     if isinstance(event, dict) and event.get("type") == "candidate":
+                        self._assert_capacity(job_id)
                         recorded = self._candidate(job_id, {k: v for k, v in event.items() if k != "type"})
                         if recorded.get("reason") == "byte_budget":
                             error = "生成达到冻结的数据字节预算"
@@ -672,6 +732,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 result_path = directory / "provider-result.json"
                 result = read_json(result_path, max_bytes=64 * 1024**2) if result_path.exists() and code == 0 else {}
                 for report in result.get("candidates", []):
+                    self._assert_capacity(job_id)
                     self._candidate(job_id, report)
                 if code and not error:
                     error = f"生成执行器退出码 {code}；请查看日志。"
@@ -679,6 +740,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 if code == 0 and not result_path.is_file():
                     error = "生成执行器未生成最终候选报告；已完整记录的数据仍保留。"
                     stop_reason = "worker_report_missing"
+                self._assert_capacity(job_id)
                 manifest = self._publish_job(job_id, plan)
                 job = self.job(job_id)
                 changes = {"dataset_id": manifest["id"] if manifest else None,
@@ -688,7 +750,10 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                     changes.update(status=status, finished_at=now(), error=error)
                 else:
                     changes["stopped_reason"] = job["stopped_reason"]
+                self._assert_capacity(job_id)
                 self._update(job_id, **changes)
+                status = self.job(job_id)["status"]
+                outcome = {"succeeded": "completed", "partial": "completed", "cancelled": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
             finally:
                 self.manager.terminate(process)
                 if process.stdout:
@@ -706,7 +771,11 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                 if lease is not None:
                     lease.__exit__(*sys.exc_info())
             finally:
-                self.manager.compute_lock.release()
+                if capacity_lease is not None:
+                    capacity_lease.release(outcome=outcome)
+                    self.capacity_leases.pop(job_id, None)
+                else:
+                    capacity.release()
 
     def _families(self):
         path = self.root / "source-families.json"
@@ -826,6 +895,7 @@ class GenerationService(DatasetExportMixin, DatasetLifecycleMixin):
                          "source_family_id": item["source_family_id"]}
                         for item in binding["instances"]]})
         with self.lock:
+            self._assert_capacity(job_id)
             families = self._merge_families(families)
             aliases = self._merge_aliases(aliases)
             if self.dataset_assets is not None:

@@ -172,9 +172,10 @@ def test_staging_uses_verified_files_inherited_lock_and_cleanup_ledger(setup):
             pass_fds=lease["pass_fds"], start_new_session=True)
         try:
             other = ResourceInputLeases(tasks, service.manager.directory)
-            with pytest.raises(HTTPException):
-                with other._gate():
-                    pass
+            with other._gate():
+                row = bindings.repo.db.execute("SELECT document FROM asset_inspections WHERE id=?", ("rgin-"+job["id"],)).fetchone()
+                assert json.loads(row[0])["status"] == "running"
+                assert directory.exists()
         finally:
             Manager.terminate(child)
     assert not directory.parent.exists()

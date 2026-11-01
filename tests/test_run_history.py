@@ -10,7 +10,16 @@ from local_platform import runtimes, server
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setattr(server.Manager, "start", lambda self: self.store.recover())
+    def start_without_dispatch(self):
+        # Persisted history needs ownership and recovery, without executing queued runs.
+        self.compute_lock.start()
+        self._started = True
+        try:
+            self.store.recover()
+        except BaseException:
+            self.close()
+            raise
+    monkeypatch.setattr(server.Manager, "start", start_without_dispatch)
     monkeypatch.setattr(runtimes, "get_catalog", lambda config: [])
     monkeypatch.setattr(runtimes, "probe_system", lambda config: {})
     with TestClient(server.create_app(tmp_path / "data")) as instance:

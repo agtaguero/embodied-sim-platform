@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import importlib.metadata
 import json
+import logging
 import os
 from pathlib import Path
 import queue
@@ -150,6 +151,72 @@ def validate_training_artifacts(job, report, weights, folder):
     canonical(report)  # Reject NaN/Infinity in diagnostics before publication.
 
 
+class _ThreadExecutionLease:
+    """Compatibility for isolated callers that explicitly provide a thread lock.
+
+    The real Manager always supplies ExecutionCapacity; a failed capacity claim
+    must never fall back to this process-local lock.
+    """
+    pass_fds = ()
+
+    def __init__(self, lock):
+        self.lock = lock
+        self.released = False
+
+    def assert_current(self):
+        if self.released:
+            raise RuntimeError("Execution lease has already been released")
+
+    def release(self, outcome):
+        if not self.released:
+            self.released = True
+            self.lock.release()
+
+
+def _claim_execution_lease(capacity, scope, identifier, cancel):
+    if hasattr(capacity, "claim"):
+        return capacity.claim(scope, identifier, mode="exclusive", cancel=cancel)
+    while not cancel():
+        if capacity.acquire(timeout=.25):
+            lease = _ThreadExecutionLease(capacity)
+            if cancel():
+                lease.release("cancelled")
+                return None
+            return lease
+    return None
+
+
+def _execution_pass_fds(capacity, lease):
+    return tuple(dict.fromkeys((*getattr(capacity, "owner_pass_fds", ()), *lease.pass_fds)))
+
+
+def _reap_execution(models, processes, pending, identifier, process, lease, outcome):
+    """Keep a retryable lease when descendant termination is unproven."""
+    try:
+        if process is not None:
+            models.terminate(process)
+            if process.stdout:
+                process.stdout.close()
+    except Exception:
+        with models.lock:
+            pending[identifier] = (process, lease, outcome)
+        raise
+    try:
+        lease.release(outcome)
+    except Exception:
+        # The leader may be gone while an inherited child still holds the
+        # lease, or this owner may have lost its fence. Keep the unreleased
+        # attempt for recovery; never treat a failed release as free capacity.
+        with models.lock:
+            if process is not None:
+                processes[identifier] = process
+            pending[identifier] = (process, lease, outcome)
+        raise
+    with models.lock:
+        processes.pop(identifier, None)
+        pending.pop(identifier, None)
+
+
 class ModelControl:
     def __init__(self, directory: Path, terminate, compute_lock=None):
         self.directory, self.terminate = directory, terminate
@@ -162,9 +229,11 @@ class ModelControl:
         self.queue = queue.Queue()
         self.stop = threading.Event()
         self.processes = {}
+        self._pending_execution_cleanup = {}
         self.thread = None
         from .vla.control import PretrainedControl
-        self.pretrained = PretrainedControl(self, compute_lock or threading.Lock())
+        self.compute_lock = compute_lock if compute_lock is not None else threading.Lock()
+        self.pretrained = PretrainedControl(self, self.compute_lock)
 
     def _save(self, table, item):
         assert table in {"models", "training_jobs"}
@@ -192,12 +261,29 @@ class ModelControl:
     def training(self, identifier):
         return self._get("training_jobs", identifier)
 
-    def register(self, name, weights: bytes, training=None, training_job_id=None, training_report=None):
+    def register(self, name, weights: bytes, training=None, training_job_id=None, training_report=None,
+                 execution_lease=None):
+        model_id = uuid.uuid4().hex[:16]
+        owned = execution_lease is None
+        lease = execution_lease or _claim_execution_lease(
+            self.compute_lock, "model_validation", model_id, self.stop.is_set)
+        if lease is None:
+            raise RuntimeError("服务停止，未启动模型验证")
+        outcome = "failed"
+        try:
+            lease.assert_current()
+            model = self._register(model_id, name, weights, training, training_job_id, training_report, lease)
+            outcome = "completed" if model["status"] == "READY" else "failed"
+            return model
+        finally:
+            if owned:
+                lease.release(outcome)
+
+    def _register(self, model_id, name, weights, training, training_job_id, training_report, lease):
         if training_job_id and training_report is None:
             raise ValueError("Training publication requires the validated training report")
         if not 0 < len(weights) <= 1024 * 1024:
             raise HTTPException(422, "本地线性策略权重必须为 1 MiB 以内的 safetensors 文件")
-        model_id = uuid.uuid4().hex[:16]
         folder = self.directory / "models" / model_id
         folder.mkdir(parents=True)
         manifest = {"id": model_id, "name": name, "created_at": now(), "algorithm": "linear-tanh-v1",
@@ -207,11 +293,14 @@ class ModelControl:
         atomic_json(folder / "manifest.json", manifest)
         model = dict(manifest, status="VALIDATING", manifest_sha256=digest(manifest), validation=None,
                      model_kind="continuous_control_baseline", error=None)
-        self._save("models", model)
+        with self.lock:
+            lease.assert_current()
+            self._save("models", model)
         try:
             validation = subprocess.run([POLICY_PYTHON, "-m", "local_platform.model_validate", "--weights",
                 str(folder / "weights.safetensors"), "--manifest", str(folder / "manifest.json"),
-                "--output", str(folder / "validation.json")], cwd=ROOT, capture_output=True, text=True, timeout=30)
+                "--output", str(folder / "validation.json")], cwd=ROOT, capture_output=True, text=True, timeout=30,
+                pass_fds=_execution_pass_fds(self.compute_lock, lease))
             report = bounded_json(folder / "validation.json")
             if validation.returncode or not report.get("valid"):
                 raise ValueError(report.get("error") or validation.stderr[-1500:] or "模型验证失败")
@@ -221,6 +310,7 @@ class ModelControl:
         except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
             model.update(status="REJECTED", error=str(exc))
         with self.lock:
+            lease.assert_current()
             if training_job_id:
                 job = self.training(training_job_id)
                 if job["status"] != "running" or self.stop.is_set():
@@ -310,18 +400,35 @@ class ModelControl:
 
     def close(self):
         self.stop.set()
-        self.pretrained.close()
+        errors = []
+        try:
+            self.pretrained.close()
+        except Exception as exc:
+            errors.append(exc)
         with self.lock:
             active = list(self.processes.items())
         for identifier, process in active:
             self._update_job(identifier, status="failed", error="服务停止，训练中断", finished_at=now())
-            self.terminate(process)
+            try:
+                self.terminate(process)
+            except Exception as exc:
+                errors.append(exc)
         self.queue.put(None)
         if self.thread:
             self.thread.join(timeout=10)
-
-    def _update_job(self, identifier, **changes):
         with self.lock:
+            pending = list(self._pending_execution_cleanup.items())
+        for identifier, (process, lease, outcome) in pending:
+            _reap_execution(self, self.processes, self._pending_execution_cleanup,
+                            identifier, process, lease, outcome)
+        if (self.processes or self.pretrained.processes or self._pending_execution_cleanup
+                or self.pretrained._pending_execution_cleanup or (self.thread and self.thread.is_alive())):
+            raise errors[-1] if errors else RuntimeError("训练子进程尚未完成回收")
+
+    def _update_job(self, identifier, execution_lease=None, **changes):
+        with self.lock:
+            if execution_lease is not None:
+                execution_lease.assert_current()
             job = self.training(identifier)
             if job["status"] in {"succeeded", "failed", "cancelled"}:
                 return job
@@ -354,27 +461,43 @@ class ModelControl:
                 break
             try:
                 self.execute(identifier)
-            except Exception as exc:
-                self._update_job(identifier, status="failed", error=str(exc)[-3000:], finished_at=now())
+            except Exception:
+                # execute records failures while its lease is current. A stale
+                # owner must leave recovery and terminal writes to its successor.
+                logging.getLogger(__name__).exception("Training execution failed: %s", identifier)
 
     def execute(self, identifier):
         job = self.training(identifier)
         if job["status"] != "queued":
             return
-        verify_training_binding(job)
-        folder = self.directory / "training" / identifier
-        folder.mkdir(parents=True)
-        atomic_json(folder / "config.json", job)
-        with self.lock:
-            if self.training(identifier)["status"] != "queued" or self.stop.is_set():
-                return
-            process = subprocess.Popen([job["execution_binding"]["runtime"]["python"], "-u", "-m", "local_platform.training_job_worker",
-                "--config", str(folder / "config.json"), "--output-dir", str(folder)], cwd=ROOT,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
-                env={**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"})
-            self.processes[identifier] = process
-            self._update_job(identifier, status="running", started_at=now())
+        cancelled = lambda: self.stop.is_set() or self.training(identifier)["status"] != "queued"
+        lease = _claim_execution_lease(self.compute_lock, "training", identifier, cancelled)
+        if lease is None:
+            return
+        process = None
+        outcome = "failed"
         try:
+            lease.assert_current()
+            verify_training_binding(job)
+            folder = self.directory / "training" / identifier
+            folder.mkdir(parents=True)
+            atomic_json(folder / "config.json", job)
+            with self.lock:
+                if cancelled():
+                    outcome = "cancelled"
+                    return
+                lease.assert_current()
+                pass_fds = _execution_pass_fds(self.compute_lock, lease)
+                environment = {**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
+                environment.pop("SIM_PLATFORM_EXECUTION_PASS_FDS", None)
+                if pass_fds:
+                    environment["SIM_PLATFORM_EXECUTION_PASS_FDS"] = json.dumps(pass_fds)
+                process = subprocess.Popen([job["execution_binding"]["runtime"]["python"], "-u", "-m", "local_platform.training_job_worker",
+                    "--config", str(folder / "config.json"), "--output-dir", str(folder)], cwd=ROOT,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True,
+                    env=environment, pass_fds=pass_fds)
+                self.processes[identifier] = process
+                self._update_job(identifier, execution_lease=lease, status="running", started_at=now())
             lines = queue.Queue()
             def read():
                 for line in process.stdout:
@@ -405,9 +528,10 @@ class ModelControl:
                             changes["progress"] = min(1, max(0, float(event.get("progress", 0))))
                     except (ValueError, TypeError):
                         pass
-                    self._update_job(identifier, **changes)
+                    self._update_job(identifier, execution_lease=lease, **changes)
             code = process.wait(timeout=10)
-            if self.training(identifier)["status"] in {"failed", "cancelled"}:
+            if self.training(identifier)["status"] in {"failed", "cancelled"} or self.stop.is_set():
+                outcome = "cancelled"
                 return
             if code:
                 raise RuntimeError(f"训练进程退出码 {code}：" + "\n".join(log[-5:]))
@@ -417,14 +541,18 @@ class ModelControl:
                 weights = stream.read(1024 * 1024 + 1)
             validate_training_artifacts(job, report, weights, folder)
             verify_training_binding(job)
+            lease.assert_current()
             model = self.register(job["name"], weights, {"source": "local_cem_grpc", "job_id": identifier,
                 "report_sha256": digest(report), "seed": job["seed"], "execution_binding": job["execution_binding"]},
-                training_job_id=identifier, training_report=report)
+                training_job_id=identifier, training_report=report, execution_lease=lease)
             if model["status"] != "READY":
                 raise RuntimeError(model["error"] or "训练权重未通过注册验证")
+            outcome = "completed"
+        except Exception as exc:
+            result = self._update_job(identifier, execution_lease=lease, status="failed", error=str(exc)[-3000:], finished_at=now())
+            if result["status"] == "cancelled":
+                outcome = "cancelled"
+            raise
         finally:
-            self.terminate(process)
-            if process.stdout:
-                process.stdout.close()
-            with self.lock:
-                self.processes.pop(identifier, None)
+            _reap_execution(self, self.processes, self._pending_execution_cleanup,
+                            identifier, process, lease, outcome)

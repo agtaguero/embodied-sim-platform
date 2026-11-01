@@ -25,6 +25,7 @@ def services(tmp_path):
     generation = GenerationService(Manager(), lambda: [])
     assets = DataAssetService(tmp_path / 'assets')
     bridge = PublishedDatasetAssets(assets, generation)
+    bridge.start()
     composition = DatasetCompositionService(assets, bridge)
     yield generation, assets, bridge, composition
     composition.close()
@@ -299,6 +300,7 @@ def test_new_service_reopens_durable_operation_and_parent_locks(services, monkey
     composition.close(); assets.close()
     reopened = DataAssetService(database_dir)
     new_bridge = PublishedDatasetAssets(reopened, generation)
+    new_bridge.start()
     restarted = DatasetCompositionService(reopened, new_bridge)
     try:
         assert reopened.references(one['version_id'])['items'][0]['kind'] == 'DATASET_COMPOSITION'

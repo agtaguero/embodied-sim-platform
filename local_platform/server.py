@@ -523,7 +523,10 @@ class Manager:
         self.inspection_pending: str | None = None
         self.inspection_epoch = 0
         self.thread: threading.Thread | None = None
-        self.compute_lock = threading.Lock()
+        self._started = False
+        from .execution_capacity import ExecutionCapacity
+        self.compute_lock = ExecutionCapacity(directory)
+        self.execution_leases = {}
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
         self.resource_evaluation = None
         self.model_generation = None
@@ -611,10 +614,20 @@ class Manager:
                 return catalog, system
 
     def start(self):
-        self.store.recover()
-        self.models.start()
-        self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-scheduler")
-        self.thread.start()
+        # Ownership must precede every restart recovery operation. Constructing
+        # the module-level ASGI app alone must not take over a running service.
+        if self._started:
+            return
+        self.compute_lock.start()
+        self._started = True
+        try:
+            self.store.recover()
+            self.models.start()
+            self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-scheduler")
+            self.thread.start()
+        except BaseException:
+            self.close()
+            raise
 
     @staticmethod
     def terminate(process: subprocess.Popen):
@@ -640,7 +653,10 @@ class Manager:
                 pass
         process.wait(timeout=5)
 
-    def close(self):
+    def close(self, *, release_owner=True):
+        if not self._started:
+            return
+        self.compute_lock.begin_shutdown()
         self.stop.set()
         self.models.close()
         with self.proc_lock:
@@ -649,8 +665,24 @@ class Manager:
             self.store.update(run_id, status="failed", finished_at=now(), error="服务停止，运行中断")
             self.terminate(process)
         self.queue.put(None)
-        if self.thread:
+        if self.thread and self.thread.ident is not None:
             self.thread.join(timeout=10)
+        threads = (self.thread, self.models.thread, self.models.pretrained.thread)
+        if any(thread is not None and thread.is_alive() for thread in threads):
+            raise RuntimeError("执行线程仍在收尾，控制面所有权保持占用")
+        if release_owner:
+            self.compute_lock.close()
+            self._started = False
+
+    def execution_fds(self, run_id):
+        with self.proc_lock:
+            lease = self.execution_leases.get(run_id)
+        if lease is None:
+            if self.thread is not None and self.thread.is_alive():
+                raise RuntimeError("运行缺少有效的执行容量租约")
+            return ()  # Standalone diagnostics which never start a scheduler.
+        lease.assert_current()
+        return lease.pass_fds
 
     def prepare(self, spec: RunCreate, *, policy_binding=None) -> dict:
         if spec.benchmark_id in RETIRED_BENCHMARKS:
@@ -816,7 +848,8 @@ class Manager:
                     return
                 process = subprocess.Popen([run["execution_binding"]["policy"]["runtime"]["python"], "-u", "-m",
                     "local_platform.policy_runtime", "--config", str(output / "policy-private.json"), "--ready-file", str(ready)],
-                    cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                    cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                    pass_fds=self.execution_fds(run_id))
                 self.policy_processes[run_id] = process
             try:
                 self.store.log(run_id, "加载已冻结的真实检查点，等待独立策略进程就绪。")
@@ -852,29 +885,40 @@ class Manager:
                     self.policy_processes.pop(run_id, None)
 
     def execute(self, run_id: str):
-        # Native renderers and multi-GB VLA validation share the local GPU budget.
-        while not self.stop.is_set() and self.store.get(run_id)["status"] == "queued":
-            if self.compute_lock.acquire(timeout=.25):
-                try:
-                    resource = self.resource_evaluation if self.store.get(run_id).get("source_kind") == "qualified_composed_instances" else None
-                    if self.store.get(run_id).get("source_kind") == "model_generation":
-                        resource = self.model_generation
-                        if resource is None:
-                            raise RuntimeError("模型采集执行服务未装配")
-                    if self.store.get(run_id).get("source_kind") == "protocol_cases":
-                        resource = self.protocol_execution
-                        if resource is None:
-                            raise RuntimeError("协议案例执行服务未装配")
-                    if resource:
-                        resource.prepare_run(run_id)
-                    with self.policy_session(run_id) as policy_config:
-                        if resource:
-                            resource.execute_environment(run_id, policy_config)
-                        else:
-                            self.execute_environment(run_id, policy_config)
-                finally:
-                    self.compute_lock.release()
+        lease = self.compute_lock.claim("run", run_id, mode="exclusive",
+            cancel=lambda: self.stop.is_set() or self.store.get(run_id)["status"] != "queued")
+        if lease is None:
+            return
+        with self.proc_lock:
+            self.execution_leases[run_id] = lease
+        outcome = "failed"
+        try:
+            lease.assert_current()
+            if self.stop.is_set() or self.store.get(run_id)["status"] != "queued":
                 return
+            resource = self.resource_evaluation if self.store.get(run_id).get("source_kind") == "qualified_composed_instances" else None
+            if self.store.get(run_id).get("source_kind") == "model_generation":
+                resource = self.model_generation
+                if resource is None:
+                    raise RuntimeError("模型采集执行服务未装配")
+            if self.store.get(run_id).get("source_kind") == "protocol_cases":
+                resource = self.protocol_execution
+                if resource is None:
+                    raise RuntimeError("协议案例执行服务未装配")
+            if resource:
+                resource.prepare_run(run_id)
+            with self.policy_session(run_id) as policy_config:
+                if resource:
+                    resource.execute_environment(run_id, policy_config)
+                else:
+                    self.execute_environment(run_id, policy_config)
+            lease.assert_current()
+            status = self.store.get(run_id)["status"]
+            outcome = {"succeeded": "completed", "cancelled": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
+        finally:
+            lease.release(outcome=outcome)
+            with self.proc_lock:
+                self.execution_leases.pop(run_id, None)
 
     def execute_environment(self, run_id: str, policy_config=None):
         run = self.store.get(run_id, private=True)
@@ -913,7 +957,7 @@ class Manager:
             self.store.update(run_id, status="running", started_at=now())
             process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                        cwd=ROOT, env=env, text=True, encoding="utf-8", errors="replace",
-                                       start_new_session=True, bufsize=1)
+                                       start_new_session=True, bufsize=1, pass_fds=self.execution_fds(run_id))
             self.processes[run_id] = process
         lines: queue.Queue[str | None] = queue.Queue()
 
@@ -979,6 +1023,7 @@ class Manager:
                 verify_integrated_trace(output / "policy-actions.jsonl", result)
             if spec["capture_mode"] != "none":
                 read_manifest(output, {**spec, "status": "running"}, require_complete=True)
+            self.execution_fds(run_id)  # Fence result publication under the owning lease.
             self.store.update(run_id, status="succeeded", finished_at=now(), progress=1,
                               completed_episodes=spec["episodes"], result=result)
             self.store.log(run_id, "真实环境验证完成，结果及来源信息已写入本地存储。")
@@ -1055,30 +1100,42 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app):
-        manager.start()
-        model_generation.start()
-        generation.start()
-        dataset_compositions.start()
-        official_acquisitions.start()
-        capture.start()
+        started = []
         try:
+            manager.start()
+            resource_evaluation.start()
+            dataset_assets.start()
+            for service in (model_generation, generation, dataset_compositions, official_acquisitions, capture):
+                started.append(service)
+                service.start()
             yield
         finally:
-            try:
-                capture.close()
-                model_generation.close()
-                official_acquisitions.close()
-                dataset_compositions.close()
-                generation.close()
-                manager.close()
-            finally:
+            errors = []
+            if manager._started:
+                manager.compute_lock.begin_shutdown()
+            for service in reversed(started):
                 try:
-                    resources.close()
-                finally:
-                    data_assets.close()
+                    service.close()
+                except BaseException as exc:
+                    errors.append(exc)
+            try:
+                manager.close(release_owner=not errors)
+            except BaseException as exc:
+                errors.append(exc)
+            if errors:
+                # A live publication thread may have no child process left to
+                # inherit the owner FD. Keep our FD and databases until that
+                # thread can be reaped; never permit a concurrent recovery.
+                raise RuntimeError("服务收尾未完成，已停止接单并保留控制面与数据所有权") from errors[0]
+            try:
+                resources.close()
+            finally:
+                data_assets.close()
 
     app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)
     app.state.manager = manager
+    from .execution_capacity.api import mount_execution_capacity_api
+    mount_execution_capacity_api(app, manager.compute_lock)
     app.state.generation = generation
     app.state.capture = capture
     app.state.resources = resources

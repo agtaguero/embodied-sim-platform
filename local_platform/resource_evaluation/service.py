@@ -40,6 +40,8 @@ class ResourceEvaluationService:
                 CREATE TABLE IF NOT EXISTS resource_evaluation_archives (
                     plan_id TEXT PRIMARY KEY REFERENCES evaluation_plans(id), archived_at TEXT NOT NULL);
             """)
+    def start(self):
+        self.manager.compute_lock.assert_owner()
         self._recover_pins()
 
     def _recover_pins(self):
@@ -366,7 +368,9 @@ class ResourceEvaluationService:
                     self.store.update(run_id, status="running", started_at=now())
                     process = subprocess.Popen([binding["python"], "-u", "-m", "local_platform.resource_evaluation.worker",
                         "--request", str(path), "--output-dir", str(directory)], cwd=ROOT, env=env, stdout=log,
-                        stderr=subprocess.STDOUT, start_new_session=True, pass_fds=lease["pass_fds"])
+                        stderr=subprocess.STDOUT, start_new_session=True,
+                        pass_fds=tuple(dict.fromkeys((*lease["pass_fds"],
+                            *getattr(self.manager, "execution_fds", lambda _id: ())(run_id)))))
                     self.manager.processes[run_id] = process
                 try:
                     deadline = time.monotonic() + run["max_wall_seconds"] + 10
@@ -385,6 +389,7 @@ class ResourceEvaluationService:
                     failed = result.get("execution_status") != "completed"
                     if process.returncode and not failed:
                         raise RuntimeError("评估执行器异常退出，不能采信完成结果")
+                    getattr(self.manager, "execution_fds", lambda _id: ())(run_id)
                     self.store.update(run_id, status="failed" if failed else "succeeded", finished_at=now(), progress=1,
                         completed_episodes=0 if failed else 1, result=result,
                         error=json.dumps(result["episodes"][0].get("error"), ensure_ascii=False) if failed else None)

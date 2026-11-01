@@ -21,6 +21,7 @@ def collection(setup, monkeypatch):
     assets=DataAssetService(manager.directory)
     generation=GenerationService(manager,lambda:[])
     published=PublishedDatasetAssets(assets,generation,resources)
+    published.start()
     service=ModelGenerationService(manager,evaluation,assets,published)
     monkeypatch.setattr(service.bindings,'runtime',evaluation.bindings.runtime)
     manager.model_generation=service

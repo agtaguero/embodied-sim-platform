@@ -24,7 +24,16 @@ def client(tmp_path, monkeypatch):
     # These exercise the control-plane transaction with a synthetic environment;
     # native engine admission and execution have separate tests and evidence.
     monkeypatch.setattr(server, "result_packages", lambda spec: ("numpy",))
-    monkeypatch.setattr(server.Manager, "start", lambda self: self.store.recover())
+    def start_without_dispatch(self):
+        # Keep the real ownership/recovery boundary, but leave synthetic runs queued.
+        self.compute_lock.start()
+        self._started = True
+        try:
+            self.store.recover()
+        except BaseException:
+            self.close()
+            raise
+    monkeypatch.setattr(server.Manager, "start", start_without_dispatch)
     with TestClient(server.create_app(tmp_path)) as instance:
         yield instance
 

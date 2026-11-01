@@ -25,12 +25,17 @@ class PublishedDatasetAssets:
         self.lock = generation.lock
         self.active_checks = {}
         self.compositions = None
-        # First reconcile pre-bridge metadata reservations. Do not maintain a
-        # second, independently writable split ledger for managed data.
-        with self.lock, data_assets.repository.lock:
-            self._ledger(data_assets.repository.db)
         data_assets.dataset_assets = self
         generation.dataset_assets = self
+
+    def start(self):
+        # Reconciliation writes the shared lineage ledger. App construction is
+        # not ownership: a second control plane must fail before this can run.
+        capacity = getattr(self.generation.manager, "compute_lock", None)
+        if hasattr(capacity, "assert_owner"):
+            capacity.assert_owner()
+        with self.lock, self.data_assets.repository.lock:
+            self._ledger(self.data_assets.repository.db)
 
     def _ledger(self, db):
         additions = dict(db.execute("SELECT family_id,split FROM family_splits"))

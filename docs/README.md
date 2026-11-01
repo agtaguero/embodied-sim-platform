@@ -14,6 +14,7 @@
 - [官方协议目录与案例计划](evaluation-protocol-catalog.md)：固定来源、完整与子集案例、协议差异和明确的原生执行缺口。
 - [固定协议计划与任务集工作台](protocol-plan-workbench.md)：保存、复制、归档、案例分页与完整导出，保留历史版本和全部缺项。
 - [固定协议案例的真实执行](protocol-case-execution.md)：精确保存初态与种子、模型绑定、原生结果、持久尝试和取消恢复。
+- [本地执行容量与所有权](local-execution-capacity.md)：持久预算、排他与共享租约、控制面接管、取消收尾和首个 Panda 双任务并发范围。
 - [RoboDojo 原生接入前提](robodojo-native-readiness.md)：固定源码与资产候选版本、本机缺项、控制和布局规则及下一接入单元；尚未安装或原生验收。
 - [前三项功能实施目标](platform-first-three-goals.md)：当前本地实施分步 goal、差距与验收条件，以及五项本地完成后容器化部署所需的前期架构边界。
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。

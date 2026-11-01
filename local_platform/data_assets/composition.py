@@ -313,6 +313,8 @@ class DatasetCompositionService:
                 pass
         if self.thread is not None:
             self.thread.join(timeout=125)
+            if self.thread.is_alive():
+                raise RuntimeError("Dataset composition dispatcher did not stop; worker lease remains held")
             self.thread = None
         if self.lease is not None:
             self.lease.close()

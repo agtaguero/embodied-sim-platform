@@ -1,5 +1,6 @@
 """Supervised registration for the three fixed public checkpoints, without ML imports."""
 import json
+import logging
 import os
 import queue
 import subprocess
@@ -9,7 +10,9 @@ import uuid
 
 from fastapi import HTTPException
 
-from local_platform.model_control import atomic_json, bounded_json, digest, now
+from local_platform.model_control import (
+    _claim_execution_lease, _execution_pass_fds, _reap_execution, atomic_json, bounded_json, digest, now,
+)
 from .artifacts import IncompleteInstallationError, validate_installation, verify_source, file_sha256
 from .catalog import MODELS, ROOT, paths
 from .profile import IO_PROFILE, protocol
@@ -45,6 +48,7 @@ class PretrainedControl:
         self.stop = threading.Event()
         self.thread = None
         self.processes = {}
+        self._pending_execution_cleanup = {}
 
     def catalog(self):
         registered = self.models.list()
@@ -121,8 +125,10 @@ class PretrainedControl:
         self.thread = threading.Thread(target=self.dispatch, daemon=True, name="vla-validation")
         self.thread.start()
 
-    def _update(self, identifier, **changes):
+    def _update(self, identifier, execution_lease=None, **changes):
         with self.models.lock:
+            if execution_lease is not None:
+                execution_lease.assert_current()
             model = self.models.model(identifier)
             if model["status"] == "VALIDATING":
                 model.update(changes)
@@ -145,11 +151,22 @@ class PretrainedControl:
         with self.models.lock:
             identifiers = [m["id"] for m in self.models.list()
                            if m.get("model_kind") == "vision_language_action" and m["status"] == "VALIDATING"]
+        errors = []
         for identifier in identifiers:
-            self.cancel(identifier)
+            try:
+                self.cancel(identifier)
+            except Exception as exc:
+                errors.append(exc)
         self.queue.put(None)
         if self.thread:
             self.thread.join(timeout=10)
+        with self.models.lock:
+            pending = list(self._pending_execution_cleanup.items())
+        for identifier, (process, lease, outcome) in pending:
+            _reap_execution(self.models, self.processes, self._pending_execution_cleanup,
+                            identifier, process, lease, outcome)
+        if self.processes or (self.thread and self.thread.is_alive()):
+            raise errors[-1] if errors else RuntimeError("模型验证子进程尚未完成回收")
 
     def dispatch(self):
         while not self.stop.is_set():
@@ -157,40 +174,46 @@ class PretrainedControl:
             if identifier is None:
                 return
             try:
-                while not self.stop.is_set() and self.models.model(identifier)["status"] == "VALIDATING":
-                    if self.compute_lock.acquire(timeout=.25):
-                        try:
-                            if not self.stop.is_set():
-                                self.execute(identifier)
-                        finally:
-                            self.compute_lock.release()
-                        break
-            except Exception as exc:
-                self._update(identifier, status="REJECTED", error=str(exc)[-3000:], validation_stage="failed")
+                self.execute(identifier)
+            except Exception:
+                # Failure publication belongs to execute's current lease. Never
+                # let a delayed dispatcher overwrite the successor's state.
+                logging.getLogger(__name__).exception("Model validation failed: %s", identifier)
 
     def execute(self, identifier):
         model = self.models.model(identifier)
         if model["status"] != "VALIDATING":
             return
-        key, folder = model["algorithm"], self.models.directory / "models" / identifier
-        if runtime_identity(key) != model["runtime"]:
-            raise RuntimeError("验证排队期间运行环境已改变，请重新验证")
-        config = {"vla_key": key, "manifest_path": str(folder / "manifest.json")}
-        atomic_json(folder / "validation-config.json", config)
-        with (folder / "validation.log").open("w") as log:
-            with self.models.lock:
-                if self.models.model(identifier)["status"] != "VALIDATING" or self.stop.is_set():
-                    return
-                process = subprocess.Popen([model["runtime"]["python"], "-u", "-m", "local_platform.vla.validate",
-                    "--config", str(folder / "validation-config.json"), "--output", str(folder / "validation.json")],
-                    cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-                    env={**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false"})
-                self.processes[identifier] = process
-                self._update(identifier, validation_stage="checkpoint_forward")
-            try:
+        cancelled = lambda: self.stop.is_set() or self.models.model(identifier)["status"] != "VALIDATING"
+        lease = _claim_execution_lease(self.compute_lock, "model_validation", identifier, cancelled)
+        if lease is None:
+            return
+        process = None
+        outcome = "failed"
+        try:
+            lease.assert_current()
+            key, folder = model["algorithm"], self.models.directory / "models" / identifier
+            if runtime_identity(key) != model["runtime"]:
+                raise RuntimeError("验证排队期间运行环境已改变，请重新验证")
+            config = {"vla_key": key, "manifest_path": str(folder / "manifest.json")}
+            atomic_json(folder / "validation-config.json", config)
+            with (folder / "validation.log").open("w") as log:
+                with self.models.lock:
+                    if cancelled():
+                        outcome = "cancelled"
+                        return
+                    lease.assert_current()
+                    process = subprocess.Popen([model["runtime"]["python"], "-u", "-m", "local_platform.vla.validate",
+                        "--config", str(folder / "validation-config.json"), "--output", str(folder / "validation.json")],
+                        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                        pass_fds=_execution_pass_fds(self.compute_lock, lease),
+                        env={**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false"})
+                    self.processes[identifier] = process
+                    self._update(identifier, execution_lease=lease, validation_stage="checkpoint_forward")
                 deadline = time.monotonic() + 1800
                 while process.poll() is None:
-                    if self.stop.is_set() or self.models.model(identifier)["status"] != "VALIDATING":
+                    if cancelled():
+                        outcome = "cancelled"
                         return
                     if time.monotonic() > deadline:
                         raise RuntimeError("模型验证超过 30 分钟墙钟预算")
@@ -204,11 +227,14 @@ class PretrainedControl:
                     raise RuntimeError("前向验证报告与冻结模型身份不一致")
                 if runtime_identity(key) != model["runtime"]:
                     raise RuntimeError("模型验证期间运行环境已改变")
-                self._update(identifier, status="READY", validation=report, validation_stage="complete")
-            finally:
-                self.models.terminate(process)
-                with self.models.lock:
-                    self.processes.pop(identifier, None)
+                result = self._update(identifier, execution_lease=lease, status="READY", validation=report, validation_stage="complete")
+                outcome = "completed" if result["status"] == "READY" else "cancelled"
+        except Exception as exc:
+            self._update(identifier, execution_lease=lease, status="REJECTED", error=str(exc)[-3000:], validation_stage="failed")
+            raise
+        finally:
+            _reap_execution(self.models, self.processes, self._pending_execution_cleanup,
+                            identifier, process, lease, outcome)
 
 
 def evaluation_protocol(model, task_id=None, init_state_index=0, episodes=1):

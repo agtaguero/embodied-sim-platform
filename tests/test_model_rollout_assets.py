@@ -24,8 +24,10 @@ def published(execution,tmp_path):
     result=worker.execute(request,client_factory=Client)
     report=result['model_rollout']
     directory=tmp_path/'store';manager=Manager(directory)
+    manager.compute_lock.start()
     assets=DataAssetService(directory);generation=GenerationService(manager,lambda:[])
     bridge=PublishedDatasetAssets(assets,generation)
+    bridge.start()
     pins=[]
     service=SimpleNamespace(manager=manager,stop=threading.Event(),published=bridge,publication_guard=lambda *args:nullcontext(),
         bindings=SimpleNamespace(composed=SimpleNamespace(python=sys.executable),_pin=lambda *args:pins.append(args)))
@@ -37,7 +39,7 @@ def published(execution,tmp_path):
     run={'id':'run','result':result,'task_id':'task-v1','execution_binding':{'resource_binding':{}}}
     association=storage.publish(plan,run,expected)
     yield storage,assets,association,plan,run,expected,source,pins
-    storage.close();assets.close();manager.store.db.close()
+    storage.close();assets.close();manager.compute_lock.close();manager.store.db.close()
 
 
 def test_task_failure_is_independent_publish_and_stream_checks(published):
