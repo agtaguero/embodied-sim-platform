@@ -134,5 +134,24 @@
     "bounded Panda configuration trial UI only; general asset file upload and 3D editor remain pending",
     "no benchmark model evaluation or dataset publication from this workbench"
   ],
-  "pushed": false
+  "pushed": false,
+  "source_commit": "7fe8409",
+  "main_build_sha_matches_browser_evidence": true,
+  "local_service_upgrade": {
+    "old_pid": 3134030,
+    "new_pid": 3281180,
+    "port": 8080,
+    "native_templates": 1,
+    "historical_runs_preserved": 29,
+    "generation_records_preserved": 8,
+    "persisted_id_status_rows_unchanged": {
+      ".local-data/platform.sqlite3:runs": 29
+    },
+    "active_jobs": 0,
+    "capture_sessions": 0,
+    "log": "/home/byd/Projects/sim-platform/.local-data/logs/platform-registry-native-20261101.log",
+    "user_fixture_created": false,
+    "shutdown_note": "Graceful stop waited for our read-only catalog scan; terminated only the verified catalog worker, then old service exited normally.",
+    "generation_ids_and_statuses_unchanged": true
+  }
 }
