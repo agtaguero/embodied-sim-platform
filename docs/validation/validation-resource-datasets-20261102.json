@@ -4,7 +4,7 @@
   "scope": "Fixed qualified instances consumed by native generation and published dataset assets",
   "base": "c8d1eff",
   "branch": "codex/resource-dataset-consumption",
-  "status": "verified_before_main_integration",
+  "status": "verified_and_merged_locally",
   "full_regression": {
     "passed": 5678,
     "skipped": 3,
@@ -78,7 +78,7 @@
       "logical_bytes": 278351410,
       "special_nodes": 6,
       "directories": 43669,
-      "inventory": "/tmp/resource-dataset-evidence-20261102/completed-inventory.jsonl.gz",
+      "inventory": "/home/byd/Projects/sim-platform/.local-data/validation/resource-datasets-20261102/completed-inventory.jsonl.gz",
       "active_references": [],
       "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
     },
@@ -96,7 +96,7 @@
       "logical_bytes": 13306156,
       "special_nodes": 0,
       "directories": 2081,
-      "inventory": "/tmp/resource-dataset-evidence-20261102/early-inventory.jsonl.gz",
+      "inventory": "/home/byd/Projects/sim-platform/.local-data/validation/resource-datasets-20261102/early-inventory.jsonl.gz",
       "active_references": [],
       "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
     },
@@ -104,13 +104,28 @@
     "agent_provider_bytes": 77524066,
     "agent_bridge_bytes": 6867672,
     "preserved": "official source/cache/runtime/models/live records; compact reports and per-file cleanup inventory",
-    "readback": "isolated datasets and source DB removed after independent audit; historical manifests do not retain arrays"
+    "readback": "isolated datasets and source DB removed after independent audit; historical manifests do not retain arrays",
+    "postmerge": {
+      "roots": [
+        "/tmp/resource-dataset-evidence-20261102/postmerge-pytest"
+      ],
+      "files": 558,
+      "links": 39,
+      "logical_bytes": 49680178,
+      "special_nodes": 0,
+      "directories": 614,
+      "inventory": "/home/byd/Projects/sim-platform/.local-data/validation/resource-datasets-20261102/postmerge-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "duplicate_build_bytes": 1344839
   },
-  "evidence": "/tmp/resource-dataset-evidence-20261102",
+  "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/resource-datasets-20261102",
   "git": {
-    "feature_commit": null,
-    "main_integration": "pending",
-    "pushed": false
+    "feature_commit": "f2a16d832b2607e2dd7d6be44eb7a5fcfd8850d8",
+    "main_integration": "fast-forward; postmerge verified",
+    "pushed": false,
+    "branch_cleanup": "see evidence/final-state.json"
   },
   "not_covered": [
     "real model evaluation on fixed composed instances",
@@ -119,5 +134,31 @@
     "parallel multi-worker scheduler",
     "failure trajectory delivery or training compatibility",
     "Kubernetes, training bridge, teleoperation"
-  ]
+  ],
+  "postmerge": {
+    "passed": 52,
+    "warnings": 1,
+    "seconds": 49.98,
+    "main_build_files_identical": 7
+  },
+  "local_rollout": {
+    "runs": {
+      "count": 29,
+      "ids_preserved": true
+    },
+    "generations": {
+      "count": 8,
+      "ids_preserved": true
+    },
+    "resource-generation/options": {
+      "count": 0
+    },
+    "data-assets": {
+      "count": 8
+    },
+    "resources": {
+      "count": 0
+    },
+    "pid": 3374156
+  }
 }

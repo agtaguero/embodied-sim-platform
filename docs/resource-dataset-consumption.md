@@ -62,3 +62,5 @@
 本单元没有实现分布式执行、并行容量调度、K8s 部署或训练/遥操接入。固定实例的
 真实模型评测、更多任务与引擎、四类数据路线、完整官方协议及长测继续按
 [前三项功能目标](platform-first-three-goals.md)推进。
+
+本单元[本地验收记录](validation/validation-resource-datasets-20261102.json)包含完整回归、真实浏览器、原生轨迹及清理范围。
