@@ -70,3 +70,7 @@ npm --prefix apps/web run build
 完整回归 5902 passed / 3 skipped、前端构建及重定位后完整原文件读回通过；
 88 个既有 provider 和 251 个旧执行源码文件保持一致。主线合入与合后复核状态见
 [精简验收记录](validation/validation-official-acquisition-20261102.json)。
+
+主线读回后已退役隔离验收绑定与托管 ZIP，完整五次检查历史、摘要、截图和清理清单保存在
+主工程 `.local-data/validation/official-data-acquisition-20261102`。原官方缓存保留；历史
+测试绑定不能直接重开，需要通过当前获取入口建立新绑定并重新检查。
