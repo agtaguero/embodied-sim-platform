@@ -262,6 +262,67 @@
         296,
         293
       ]
+    },
+    "full_platform_regression": {
+      "passed": 5808,
+      "skipped": 2,
+      "warnings": 3,
+      "duration_seconds": 367.99,
+      "scope": "pytest -q over the full tests collection after resolving protocol/composition server integration",
+      "python": "/home/byd/Projects/sim-platform/.venv/bin/python",
+      "temporary_environment": "3 runtime/model/environment symlinks and 2 copied LIBERO fixtures; all removed with originals preserved",
+      "exact_optional_flags": "not retained in result log; not reconstructed",
+      "validated_commit": "1cba6b54eaa331badfc6334d137fff555dbed6f0",
+      "evidence": "root-full-tests.log"
+    },
+    "postmerge_pytest": {
+      "passed": 72,
+      "warnings": 1,
+      "duration_seconds": 44.85,
+      "files": [
+        "tests/test_dataset_composition.py",
+        "tests/test_dataset_assets_bridge.py",
+        "tests/test_protocol_plans.py",
+        "tests/test_server.py"
+      ],
+      "python": "/home/byd/Projects/sim-platform/.venv/bin/python",
+      "exact_optional_flags": "not retained in result log; not reconstructed",
+      "evidence": "root-postmerge.log"
+    },
+    "main_readback": {
+      "passed": true,
+      "preview_sha256_unchanged": true,
+      "source_raw_npz_removed": true,
+      "original_candidate_metadata_retained": true,
+      "all_published_arrays_readable": true,
+      "composed_asset_available": true,
+      "unique_episodes": 2,
+      "steps": [
+        296,
+        293
+      ]
+    },
+    "main_frontend_build": {
+      "passed": true,
+      "command": "npm --prefix apps/web run build",
+      "identical_files": 7,
+      "evidence": [
+        "root-rebased-build.log",
+        "main-build.log",
+        "main-build-identity.json"
+      ]
+    },
+    "identity_preservation": {
+      "validated_tree": "1cba6b5",
+      "rebased_tree": "ee75a8f87a291d1850c56d2a0158e1e1d8edee6a",
+      "changed_paths": [
+        "docs/README.md",
+        "docs/platform-first-three-goals.md",
+        "docs/validation/validation-protocol-workbench-20261102.json"
+      ],
+      "all_code_and_test_files_identical": true,
+      "unchanged_provider_identities": 88,
+      "old_model_native_and_protocol_plan_sources_unchanged": true
     }
   },
   "review_fixes": [
@@ -280,22 +341,120 @@
     "reclaimed_regular_bytes": 33283668,
     "removed_fixture_symlinks": 78,
     "plan_sha256": "62fb4380c0368a9202f20b4b5f4b331e091fad9b9e1e8cdb8f2705b30fb8c676",
-    "retained": "published source and composition arrays, original candidate JSON/ledger and frozen plans, native task assets and snapshots, one downloaded ZIP/HDF5 per acceptance case, compact evidence and screenshots; retained for main postmerge readback",
+    "retained": "Complete source and composition arrays, original candidate JSON/ledger, frozen plans, native task assets/snapshots retained at original absolute fixture path for subsequent G3 consumption/export verification; download copies removed after audit",
     "historical_data_metadata_only": false,
-    "environments_models_caches_untouched": true
+    "environments_models_caches_untouched": true,
+    "closeout": {
+      "removed_regular_files": 131,
+      "removed_logical_bytes": 19731438,
+      "removed_dependency_symlinks": 49,
+      "removed_empty_directories": 39,
+      "retained_fixture_files": 159,
+      "retained_fixture_logical_bytes": 88960270,
+      "fixture_root": "/tmp/dataset-composition-evidence-20261102/data",
+      "fixture_path_is_frozen": true,
+      "downloads_removed_after_zip_and_hdf5_audit": true,
+      "main_dist_identical_files_retained": 7,
+      "environments_models_installation_caches_preserved": true,
+      "host_process_audit": "closeout-host-process-audit.json",
+      "host_audit_limitation": "201 same-user processes inspected; system session (sd-pam) PID 3191 fd/cwd unavailable; no observed validation references",
+      "timing_note": "Initial cleanup used sandbox process view; subsequent host audit found no references. Supplementary cleanup followed host audit.",
+      "journal_files": [
+        "closeout-cleanup-journal.jsonl",
+        "closeout-supplement-journal.jsonl"
+      ],
+      "historical_data_metadata_only": false
+    },
+    "full_regression": {
+      "roots": [
+        "/tmp/dataset-composition-evidence-20261102/root-full-tests-final"
+      ],
+      "files": 48442,
+      "links": 1181,
+      "logical_bytes": 278335653,
+      "special_nodes": 6,
+      "directories": 44395,
+      "inventory": "/tmp/dataset-composition-evidence-20261102/root-full-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "postmerge": {
+      "roots": [
+        "/tmp/dataset-composition-evidence-20261102/root-postmerge"
+      ],
+      "files": 693,
+      "links": 43,
+      "logical_bytes": 25770167,
+      "special_nodes": 0,
+      "directories": 829,
+      "inventory": "/tmp/dataset-composition-evidence-20261102/root-postmerge-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    }
   },
   "evidence_directory": "/tmp/dataset-composition-evidence-20261102",
   "not_covered": [
-    "full platform regression and main postmerge review are pending root integration",
     "heterogeneous task/profile composition",
     "training or teleoperation",
     "Kubernetes",
-    "full benchmark execution"
+    "full benchmark execution",
+    "G3.2 fixed-source acquisition",
+    "G3.3 complete four-route generation and G3.4 parallel production"
   ],
   "git": {
     "validation_precedes_local_commit": true,
-    "merged_to_main": false,
+    "merged_to_main": true,
     "pushed": false,
-    "integration_owner": "root task"
+    "integration_owner": "root task",
+    "implementation_commit": "ee75a8f87a291d1850c56d2a0158e1e1d8edee6a",
+    "original_feature_commit": "e95fe8815972bd96dc91400c7cc5d7d85261edf2",
+    "post_conflict_validated_commit": "1cba6b54eaa331badfc6334d137fff555dbed6f0",
+    "integration_base": "90bafa7",
+    "integration_method": "ff-only",
+    "branch_cleanup": "pending documentation closeout and root integration"
+  },
+  "main_rollout": {
+    "pid_at_rollout": 3448979,
+    "protocols": 6,
+    "test_plans_in_main": 0,
+    "preserved_records": {
+      "runs": 29,
+      "generations": 8,
+      "resources": 0,
+      "data-assets": 8
+    },
+    "active_jobs_at_rollout": [],
+    "evidence": "rollout.json"
+  },
+  "evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/dataset-composition-20261102",
+  "fixture_retention": {
+    "fixture_root": "/tmp/dataset-composition-evidence-20261102/data",
+    "evidence_source_root": "/tmp/dataset-composition-evidence-20261102",
+    "evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/dataset-composition-20261102",
+    "retention_reason": "Complete source and composed managed datasets, frozen resource assets/plans, original candidate JSON/ledger and registry DB retained for subsequent G3 consumption/export coverage",
+    "do_not_move": "Frozen descriptors contain absolute paths under fixture_root. Moving this directory requires an explicit migration and fresh validation; Git cannot restore it.",
+    "fixture_files": 159,
+    "fixture_logical_bytes": 88960270,
+    "inventory": "retained-fixture-inventory.jsonl.gz",
+    "last_readback": "main-readback.json",
+    "readback_script": "/tmp/dataset-composition-evidence-20261102/main-readback.py",
+    "browser_downloads": "Audited ZIP/HDF5 download copies removed; published arrays and metadata remain complete. Historical audit.py requires regenerated downloads and a running isolated service.",
+    "service": "Acceptance server 8138 stopped; main deployment uses its original data directory."
+  },
+  "integration_notes": [
+    "The initial collection attempt overlapped unresolved server.py rebase conflict markers and failed with 18 collection errors; this is not acceptance evidence. Both protocol plan and composition service registrations/lifecycles were preserved before the successful full rerun.",
+    "Final rebase changed only three unrelated documentation files; code/test identity matches the successful full-regression tree.",
+    "Original implementation hashes and browser download metadata above describe their original acceptance state; current implementation hashes and download retirement are recorded separately."
+  ],
+  "integrated_implementation_sha256": {
+    "local_platform/data_assets/composition.py": "24a2b61402c4c74a8e31007aa67b6b225f108283054b2d112c2d80b1b4ddeb92",
+    "local_platform/data_assets/composition_worker.py": "d73b8bfd11173bfaa4d5152f0809347cd2bec5ec9b36e582a8cfa86fa545151e",
+    "local_platform/data_assets/models.py": "a5ae8ae54d8ade9e702cf5351d5813c598081b1990f08ae35422999e18b578e2",
+    "local_platform/data_assets/api.py": "e8ad3882a1e2d7bdb9c2c981bf6798c1920ae2864c8a4f791ae56dbd90720907",
+    "local_platform/dataset_assets.py": "d290d95f7c57ad1b78ff1f10e21c093525f03a784425b52d8531ca1093b32b40",
+    "local_platform/server.py": "9c6fdfb996be6a609ab8996615ee07ce0b08e8cbdaad7c4b173f9cdf981fdef8",
+    "apps/web/src/DataAssetCenter.tsx": "e6ac135b72be8ad0c9618b8b30921d851b94b6089a7c600f6c28eaa2efb5e425",
+    "apps/web/src/registry.css": "efcbb5164079bf50dfc394731ecfab12238ef10ab79ff9cb26bfe3a4a9bf752f",
+    "tests/test_dataset_composition.py": "57799df4e1154a604f59ff4de5f22d3e3c912e3c25d068e25595b458b05d2368"
   }
 }
