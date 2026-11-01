@@ -19,6 +19,19 @@ def download(tmp_path):
 
     class Service:
         stream = None
+        leased = False
+
+        @property
+        def gc(self):
+            return self
+
+        @contextmanager
+        def lease(self):
+            self.leased = True
+            try:
+                yield
+            finally:
+                self.leased = False
 
         def declaration(self, resource_id, version_id, path):
             return {"path": path, "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
@@ -55,6 +68,7 @@ def test_download_closes_verified_handle_on_send_error(download, failure_stage):
             await response({"type": "http", "asgi": {"spec_version": "2.4"}}, receive, send)
         # Keep the response alive: resource release must not depend on garbage collection.
         assert service.stream.closed
+        assert not service.leased
 
     asyncio.run(run())
 
@@ -78,5 +92,6 @@ def test_download_closes_verified_handle_on_disconnect(download, disconnect_stag
 
         await response({"type": "http", "asgi": {"spec_version": "2.0"}}, receive, send)
         assert service.stream.closed
+        assert not service.leased
 
     asyncio.run(run())

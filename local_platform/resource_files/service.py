@@ -10,13 +10,22 @@ from pathlib import Path
 import stat
 import sys
 import pyexpat
-import tempfile
 import uuid
 
 from fastapi import HTTPException
 
 from ..resources.service import reference
 from .inspect import inspect_document
+from .gc import ResourceByteGC
+from functools import wraps
+
+
+def storage_operation(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self.gc.lease():
+            return method(self, *args, **kwargs)
+    return wrapped
 
 FILE_BYTES = 256 * 1024**2
 TOTAL_BYTES = 1024**3
@@ -44,6 +53,7 @@ class ResourceFileService:
         self.root.mkdir(parents=True, exist_ok=True)
         if self.root.is_symlink() or not self.root.is_dir():
             raise ValueError("Resource blob root must be a regular directory")
+        self.gc = ResourceByteGC(self, data_dir)
         with self.repository.transaction():
             self.repository.db.execute("""CREATE TABLE IF NOT EXISTS resource_file_checks (
                 id TEXT PRIMARY KEY, version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
@@ -71,6 +81,11 @@ class ResourceFileService:
 
     @contextmanager
     def open_verified(self, file):
+        with self.gc.lease(), self._open_verified(file) as stream:
+            yield stream
+
+    @contextmanager
+    def _open_verified(self, file):
         """Hash the same open descriptor subsequently handed to a consumer."""
         if file['size_bytes'] > FILE_BYTES:
             raise HTTPException(413, "文件超过256 MiB读回上限")
@@ -97,6 +112,7 @@ class ResourceFileService:
             stream.seek(0)
             yield stream
 
+    @storage_operation
     def status(self, resource_id, version_id):
         record = self.record(resource_id, version_id)
         self.check_limits(record)
@@ -118,13 +134,14 @@ class ResourceFileService:
         self.check_limits(record)
         file = self.declaration(resource_id, version_id, path)
         # Named staging files only live for one request; never visible as blobs.
-        return file, tempfile.NamedTemporaryFile(prefix='.upload-', dir=self.root)
+        return file, self.gc.temporary_file('.upload-')
 
     def finish_upload(self, resource_id, version_id, file, temporary, size, digest):
         if size != file['size_bytes'] or digest != file['sha256']:
             raise HTTPException(422, "上传字节数或SHA-256与固定版本的文件声明不符")
         temporary.flush()
         os.fsync(temporary.fileno())
+        self.gc.reserve_blob(temporary.name, file['sha256'])
         # Serialize with metadata deletion and recheck declaration before publication.
         with self.repository.transaction():
             if self.declaration(resource_id, version_id, file['path']) != file:
@@ -141,6 +158,7 @@ class ResourceFileService:
                 os.close(directory)
         return {**file, 'status': 'available'}
 
+    @storage_operation
     def check(self, resource_id, version_id):
         if checker_identity() != LOADED_CHECKER_SHA256:
             raise HTTPException(409, '文件检查器代码已变化，请重启服务后重新检查')

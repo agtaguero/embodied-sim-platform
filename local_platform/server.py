@@ -992,6 +992,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .resource_files.api import mount_resource_files_api
     from .resource_files.packages import ResourcePackageService
     from .resource_files.package_api import mount_resource_packages_api
+    from .resource_files.gc_api import mount_resource_gc_api
     from .asset_inspection.service import AssetInspectionService
     from .asset_inspection.api import mount_asset_inspection_api
     from .scene_composition.service import SceneCompositionService
@@ -1083,6 +1084,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)
     mount_resource_packages_api(app, resource_packages)
+    mount_resource_gc_api(app, resource_files.gc)
     mount_asset_inspection_api(app, asset_inspection)
     mount_scene_composition_api(app, scene_composition)
     mount_composed_tasks_api(app, composed_tasks)

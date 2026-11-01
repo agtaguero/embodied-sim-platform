@@ -1,4 +1,5 @@
 """Stream bytes against an immutable resource version, without archive extraction."""
+from contextlib import ExitStack
 import hashlib
 from urllib.parse import quote
 
@@ -51,9 +52,14 @@ def mount_resource_files_api(app, service):
 
     @router.get('/content')
     def download(resource_id: str, version_id: str, path: str = Query(max_length=500)):
-        file = service.declaration(resource_id, version_id, path)
-        handle = service.open_verified(file)
-        stream = handle.__enter__()
+        handle = ExitStack()
+        try:
+            handle.enter_context(service.gc.lease())
+            file = service.declaration(resource_id, version_id, path)
+            stream = handle.enter_context(service.open_verified(file))
+        except BaseException:
+            handle.close()
+            raise
         return VerifiedFileResponse(handle, stream, media_type='application/octet-stream', headers={
             'Content-Length': str(file['size_bytes']), 'X-Content-Type-Options': 'nosniff',
             'Content-Disposition': "attachment; filename*=UTF-8''" + quote(path.rsplit('/', 1)[-1], safe=''),

@@ -176,6 +176,14 @@ class ResourcePackageService:
         self.files = files
 
     def export(self, resource_id, version_id=None):
+        temporary = self.files.gc.temporary_file('.package-export-')
+        try:
+            return self._export(resource_id, version_id, temporary)
+        except BaseException:
+            temporary.close()
+            raise
+
+    def _export(self, resource_id, version_id, temporary):
         metadata = self.files.resources.export(resource_id, version_id, max_bytes=MAX_METADATA_BYTES)
         blobs = _declarations(metadata)
         manifest = {'schema_version': SCHEMA_VERSION, 'metadata': metadata, 'blobs': blobs}
@@ -183,7 +191,6 @@ class ResourcePackageService:
         encoded = _json_bytes(manifest)
         if len(encoded) > MAX_MANIFEST_BYTES:
             raise HTTPException(413, '资源文件包清单超过10 MiB')
-        temporary = tempfile.NamedTemporaryFile(prefix='.package-export-', dir=self.files.root)
         try:
             with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_STORED) as archive:
                 archive.writestr(zipfile.ZipInfo('manifest.json'), encoded)
@@ -212,7 +219,7 @@ class ResourcePackageService:
     def import_archive(self, file_like):
         # Copy from the supplied stream, never interpret its name as a storage path.
         # This also bounds non-seekable inputs before ZIP directory parsing.
-        with tempfile.TemporaryDirectory(prefix='.package-import-', dir=self.files.root) as directory:
+        with self.files.gc.temporary_directory('.package-import-') as directory:
             try:
                 with tempfile.TemporaryFile(dir=directory) as incoming:
                     count = 0
@@ -282,6 +289,9 @@ class ResourcePackageService:
                 _stream_member(archive, info, staged, file['size_bytes'], file['sha256'])
                 staged.flush()
                 os.fsync(staged.fileno())
+
+        for file in blobs:
+            self.files.gc.reserve_blob(directory / file['sha256'], file['sha256'])
 
         def publish():
             # All bytes and ALL metadata conflicts have been checked before this callback.

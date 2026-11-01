@@ -161,9 +161,16 @@ class ResourceService:
             ids = [version_id] if version_id else [item["version_id"] for item in self.repository.versions(resource_id)]
             incoming = [(item, path) for item, path in self.repository.incoming(ids) if item["version_id"] not in ids]
             if self.repository.external_incoming(ids):
-                raise HTTPException(409, "资源版本仍被原生试运行引用，请先删除对应试运行记录")
+                raise HTTPException(409, "资源版本仍被试运行、计划、作业或数据集引用，请先查看引用关系并处理对应记录")
             if incoming:
                 raise HTTPException(409, f"资源版本仍被 {len(incoming)} 处引用，不能删除；请先查看引用关系")
+            # Preserve deletion provenance independently of version cascades and byte GC.
+            for identifier in ids:
+                record = self.repository.by_version(identifier)
+                deletion = {"id": "rdel-" + uuid4().hex, "created_at": datetime.now(timezone.utc).isoformat(),
+                            "reason": "user_deleted_resource_version", "resource": record}
+                self.repository.db.execute("INSERT INTO resource_deletions VALUES(?,?,?)",
+                    (deletion["id"], deletion["created_at"], json.dumps(deletion, ensure_ascii=False)))
             self.repository.delete_versions(ids)
         return {"deleted": True}
 

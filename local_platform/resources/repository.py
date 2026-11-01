@@ -36,6 +36,9 @@ class ResourceRepository:
                 target_id TEXT NOT NULL REFERENCES versions(id) ON DELETE RESTRICT,
                 PRIMARY KEY(owner_kind,owner_id,target_id)
             );
+            CREATE TABLE IF NOT EXISTS resource_deletions (
+                id TEXT PRIMARY KEY, created_at TEXT NOT NULL, document TEXT NOT NULL
+            );
             CREATE INDEX IF NOT EXISTS resource_references_target ON resource_references(target_id);
         """)
         self.db.commit()

@@ -1,6 +1,5 @@
 """Full dependency packages with bounded streaming and request-scoped temporary files."""
 import os
-import tempfile
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request
@@ -42,7 +41,7 @@ def mount_resource_packages_api(app, service):
             if int(length) > MAX_ARCHIVE_BYTES:
                 raise HTTPException(413, '资源文件包超过1 GiB + 16 MiB上传上限')
         # Keep the upload on the configured blob volume, not an implicit host /tmp.
-        temporary = await run_in_threadpool(tempfile.NamedTemporaryFile, prefix='.package-upload-', dir=service.files.root)
+        temporary = await run_in_threadpool(service.files.gc.temporary_file, '.package-upload-')
         try:
             size = 0
             async for chunk in request.stream():

@@ -1,0 +1,115 @@
+{
+  "schema": "local-platform-validation.v1",
+  "date": "2026-11-02",
+  "unit": "G1 owned resource byte collection",
+  "base_commit": "90bafa7",
+  "branch": "codex/resource-byte-gc",
+  "status": "unit_verified_in_isolated_worktree; main_integration_pending",
+  "scope": [
+    "owned platform upload blobs and interrupted request staging",
+    "digest-bound preview/execute/history",
+    "persistent deletion tombstones and per-file intents",
+    "nonblocking storage leases and startup recovery"
+  ],
+  "checks": {
+    "related_and_direct_consumers": {
+      "passed": 267,
+      "skipped": 0,
+      "seconds": 60.6
+    },
+    "final_gc_fault_checks": {
+      "passed": 20,
+      "includes": [
+        "crash after unlink before transaction commit",
+        "crashed package staging",
+        "shared content and historical versions",
+        "cross-module pins",
+        "busy upload/download/export/import leases",
+        "changed references/bytes/inodes/missing files/symlinks",
+        "modified plan digest",
+        "scan/hash limits",
+        "file disappears after preflight",
+        "idempotence and restart"
+      ]
+    },
+    "frontend_build": "npm --prefix apps/web run build -- --configLoader runner; passed (reused read-only dependency tree)",
+    "browser": {
+      "groups": 8,
+      "js_errors": [],
+      "port": 8141,
+      "real_uploads_and_static_checks": true,
+      "old_and_final_resource_version_deletion": true,
+      "reclaimed_logical_bytes": 89,
+      "plan_id": "rgc-53e20da9315a48249f43c0330b6672b3",
+      "plan_sha256": "07447d09df0d8320f69e3791b091f3da4c83fa3ad06ed573f1ddd973bf140eba",
+      "retained_file_sha256": "bb94be580a3dc8477e01c87f63e2eb97f6e46d8657032e823519860a5af5322a",
+      "retained_zip_sha256": "cb4506bc1ee1d01f7eb4e4071b0100f2beb242223647aac31eebe6582910afe0",
+      "desktop_and_390px_mobile_checked": true,
+      "restart": {
+        "passed": true,
+        "file_readback": true,
+        "zip_readback": true,
+        "history_persisted": true,
+        "idempotence": true,
+        "errors": []
+      }
+    }
+  },
+  "identity": {
+    "unchanged_provider_count": 88,
+    "model_source_sha256": {
+      "groot17-libero10": "423086f3a38524f09814e6b404d7de184c7352287b1f5dba87ac5c21b7c7f21c",
+      "pi05-libero": "df52214b4236f51bba0d4bc0cc8537e6f359d2d1680e5375eb1963c22fb2e53f",
+      "oft-libero10": "1206bdb146602e229f29e0acedd37132e9a536894b3bee5e5e6f57487a98def8"
+    },
+    "static_checker_changed": "ResourceFileService changed; isolated service restarted and real MJCF assets checked again. Historical checker reports retained."
+  },
+  "source_sha256": {
+    "local_platform/resource_files/gc.py": "477342a00d6d6d35fc6eb2679d4f9e920a198922e989b98455fc8bf15287eaf2",
+    "local_platform/resource_files/gc_api.py": "3e6b1629d44c05b8f363ecfc8a28196b7f84ea29698469ddc9e7ef61aaa7e049",
+    "local_platform/resource_files/api.py": "ca4b358fceb56a5273dfc55ca9ac8236a5892bb109f177bdc1a298f4ff15a7cd",
+    "local_platform/resource_files/package_api.py": "41c27e76927d8a1090e92e45a427ad75b6c6d5c2ed70bf7cf912452df9530979",
+    "local_platform/resource_files/packages.py": "9e2329682e35303fadae83ef2cd1e0d5ae333307b37c7aed9d45fc86df5901f5",
+    "local_platform/resource_files/service.py": "91b21a2782e2e9d042f83ad365a16e0063ab9ab680397999127b319c3fb3f1e6",
+    "local_platform/resources/service.py": "7a5f3e481554debe739998c397ebaa3cb713d4b4f0bd4ec486df03d082e84069",
+    "local_platform/resources/repository.py": "2d351ea48f790be18381667f3d4be8401c426281706e6ff0c89ba139ff9d7362",
+    "local_platform/server.py": "687b8d0ef87a6d76417c30128f1a65c1e4e8dd4f01aafe6d17b5473f2415e6bf",
+    "apps/web/src/ResourceCenter.tsx": "efe34cb72def0ec5d477220d57655bc45cc7a02aa3168ff942f1a841236986bc",
+    "apps/web/src/ResourceByteGC.tsx": "b13de9c6ca9e50903f2ac48eb64b91d62eae4471c4443b5653b23f305750833a"
+  },
+  "build_sha256": {
+    "assets/AssetPreview-Co8q2DUw.css": "30370276a6b45316a882221b03f7899517936f51bf8d3b6faf18cf8816d7ff65",
+    "assets/AssetPreview-DfD0heSz.js": "cad769a08bc6450c1738b26f8003d50a75c56ea9a92560a5f178cfb9b28b1b98",
+    "assets/SceneEditor-DMzaGQY9.css": "952e3b086cb6de432b5c09d64876d6f5b2033dd8190d7cf4da77c1a349078f1f",
+    "assets/SceneEditor-XbQ-cLGJ.js": "f718ac6deefc91d4b497a8283968a8f09cb6f152884f810955532ae8cfbf5e2f",
+    "assets/index-COQyeKLU.js": "e446819a6fefd728c3828fe13f9bc13c03c1defce8269b660cb162683c977231",
+    "assets/index-TFeEHOGc.css": "09622a77618871180d03bc74749b432a739ef232c85a07bdf791a62c67a95a5d",
+    "index.html": "e3a77e3fef6f3d462a691f6f381da77d9c5dc31bca021ccfbc9cd183e69d0134"
+  },
+  "boundaries": [
+    "Unknown pre-existing bytes and incomplete ownership records are retained.",
+    "No automatic removal of cross-database pins.",
+    "No scanning environment, model weights, official datasets or installation/download caches.",
+    "Logical bytes unlinked are not filesystem allocated blocks.",
+    "Single-node local filesystem/SQLite; not multi-node validation.",
+    "No GPU, native model evaluation or full-platform pytest in this unit; parent runs full regression before integration."
+  ],
+  "cleanup": {
+    "status": "completed",
+    "file_count": 3131,
+    "logical_bytes_removed": 75785052,
+    "inventory_sha256": "e3b6c4cee06ebdc6ead28a5eae1ac8afec53f29a0fc38348a5b8b1ef4915e254",
+    "external_evidence_root": "/tmp/resource-byte-gc-evidence-20261102",
+    "retained": [
+      "browser-result.json",
+      "restart.json",
+      "identity.json",
+      "gc-desktop.png",
+      "mobile-full.png",
+      "acceptance.cjs",
+      "restart.cjs",
+      "identity.py",
+      "apps/web/dist for parent integration comparison"
+    ]
+  }
+}

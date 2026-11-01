@@ -228,6 +228,8 @@ def test_deleted_version_during_upload_cannot_publish(api):
 
 def test_server_mounts_configurable_storage(tmp_path, monkeypatch):
     monkeypatch.setenv('SIM_PLATFORM_RESOURCE_BLOBS', str(tmp_path / 'mounted'))
+    # The module-level app must use the same metadata owner as the explicit app.
+    monkeypatch.setenv('SIM_PLATFORM_DATA', str(tmp_path / 'server'))
     from local_platform.server import create_app
     app = create_app(tmp_path / 'server')
     try:
@@ -274,6 +276,7 @@ def test_stat_failure_closes_unmanaged_descriptor(api, monkeypatch):
             with files.open_verified(declaration):
                 pass
         assert exc.value.status_code == 409
-    assert len(opened) == 1
-    with pytest.raises(OSError):
-        os.fstat(opened[0])
+    assert len(opened) == 2  # Storage lease and verified content descriptor.
+    for descriptor in opened:
+        with pytest.raises(OSError):
+            os.fstat(descriptor)
