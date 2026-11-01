@@ -971,6 +971,10 @@ class Manager:
 def create_app(data_dir: Path | None = None) -> FastAPI:
     manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data"))))
 
+    from .resources.api import mount_resource_api
+    from .resources.service import ResourceService
+    from .data_assets.api import mount_data_assets_api
+    from .data_assets.service import DataAssetService
     from .generation.api import mount_generation_api
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
@@ -982,6 +986,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id),
         display_loader=generation_catalog)
     capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog()))
+    resources = ResourceService(manager.directory)
+    data_assets = DataAssetService(manager.directory)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -991,14 +997,24 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         try:
             yield
         finally:
-            capture.close()
-            generation.close()
-            manager.close()
+            try:
+                capture.close()
+                generation.close()
+                manager.close()
+            finally:
+                try:
+                    resources.close()
+                finally:
+                    data_assets.close()
 
     app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)
     app.state.manager = manager
     app.state.generation = generation
     app.state.capture = capture
+    app.state.resources = resources
+    app.state.data_assets = data_assets
+    mount_resource_api(app, resources)
+    mount_data_assets_api(app, data_assets)
     mount_generation_api(app, generation)
     mount_preview_api(app, generation)
     mount_capture_api(app, capture)
