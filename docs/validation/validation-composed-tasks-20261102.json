@@ -1,0 +1,212 @@
+{
+  "schema_version": "composed-task-validation.v1",
+  "date": "2026-11-02",
+  "source_commit": "07b4991",
+  "base_commit": "8cdd0ad",
+  "scope": "G1 composed task lifecycle; complete first-three-platform goal remains active",
+  "validation": {
+    "full_regression": {
+      "passed": 5643,
+      "skipped": 3,
+      "warnings": 3,
+      "seconds": 292.52
+    },
+    "api": {
+      "passed": 61,
+      "seconds": 17.12,
+      "includes_abrupt_process_exit_recovery": true,
+      "fake_worker_tests_are_not_native_proof": true
+    },
+    "native_worker": {
+      "passed": 33,
+      "seconds": 5.9,
+      "host_execution": true
+    },
+    "browser": {
+      "passed": 11,
+      "checks": [
+        "create immutable task bound to file scene and explicit native controller",
+        "configuration validation remains distinct from native qualification",
+        "full native sample saves complete state and exact 63bit seed",
+        "short execution completes while task result remains unsuccessful",
+        "actual file Panda pushes physical file object to goal and renders initial/final scenes",
+        "saved snapshot restores an exactly identical complete trajectory",
+        "persistent report readback retains commands and measured observations",
+        "raw report preserves exact large seed",
+        "mobile panel has no horizontal page overflow",
+        "delete releases selected trial while preserving task and instance",
+        "no page exceptions or duplicate React keys"
+      ],
+      "page_errors": []
+    },
+    "frontend_build": {
+      "passed": true,
+      "identical_main_files": 7,
+      "warning": "Existing shared Three.js lazy chunk exceeds Vite advisory 500 kB"
+    },
+    "postmerge": {
+      "commit": "07b4991",
+      "source_files_verified": 12,
+      "identical_build_files": 7,
+      "tests_passed": 94,
+      "tests_seconds": 17.85
+    }
+  },
+  "native_evidence": {
+    "source": "Complete cached Menagerie Panda b0655057a9df2abe39ea7fc989914ba6f248301c (80 files), file cube, file support and explicit goal marker; source claim does not grant official benchmark status",
+    "task": {
+      "kind": "task",
+      "resource_id": "res_a8b722b71bf84c0bba7074b19e3f9220",
+      "version_id": "ver_d65dc20e5545422ca99a842fe17cc941",
+      "content_sha256": "c0563b3e15aa092e6f81b66769fd7ac29d7d4cc09ff4351e8b6c3df8eabf4784"
+    },
+    "instance": {
+      "kind": "instance",
+      "resource_id": "res_2117dc7cfd3b4449b6e63b3989fdaa76",
+      "version_id": "ver_d86301b84d3c4636a038ee6fa78ae75f",
+      "content_sha256": "7bbd27e1d7a81215b0e9521b9bf8a0eff6fb5c71c2079fc2b6a11f19f79f2250"
+    },
+    "runtime_identity": {
+      "composition_runtime": {
+        "schema_version": "scene-native-runtime.v1",
+        "sha256": "c6812daa7f4528a91fefd0e9793d1e011036ca860b8f988a523b223cf55e1d54",
+        "sources": {
+          "local_platform/asset_inspection/worker.py": "844ef499522180c330c295bf2bb0f73da059bdf1791e510d7a6ad71a7eac320a",
+          "local_platform/generation/portable/task.py": "551d5f529e8654067c773733e99666c4ee9e21c2a96b1c5700c3a16f05ad7073",
+          "local_platform/resources/models.py": "dc138c72ccfff28dae89b74469f6adc7c2ff5665e256a193a56d3d646ddc65a0",
+          "local_platform/scene_composition/__init__.py": "a87e04e1a88c9537bd5bf134e339ed997c766daa6b4af55d585f14bdcb862c10",
+          "local_platform/scene_composition/api.py": "40b4d28868c3ec0fcd7f75ebe30987b4e16269c2cd35c039c43c20691a4569ab",
+          "local_platform/scene_composition/service.py": "2bfa49c5d4bfb55f7752c4bfdc500dcbdac1788bfabb2ba1f2681e264eb4c057",
+          "local_platform/scene_composition/worker.py": "49364b400d738fdb9681ecd8f1b2e07c36935bde91f5be49b1534da87e1d3cd4"
+        },
+        "versions": {
+          "mujoco": "3.16.0",
+          "numpy": "2.2.6",
+          "python": "3.10.12",
+          "python_implementation": "CPython"
+        }
+      },
+      "schema_version": "composed-task-runtime.v1",
+      "sha256": "925f1e963419bdd8b3a3dd67579692b1d4f7f0ee6731d34240fbe0ea3f33654e",
+      "sources": {
+        "local_platform/composed_tasks/contract.py": "40373eddd15dd197f16eb7e6fb8525b1b44b3c9f10deb321486256256c30053b",
+        "local_platform/composed_tasks/runtime.py": "a3cb386c19e9bf28819c16ea6eea5c4c57ae573190dd0b4abcf5003cdc6530d6",
+        "local_platform/composed_tasks/worker.py": "40f341cef9c6343901621915117e643203fb5d2581782b50aa0644fc4b0853f0"
+      },
+      "versions": {
+        "mujoco": "3.16.0",
+        "numpy": "2.2.6",
+        "python": "3.10.12",
+        "python_implementation": "CPython"
+      }
+    },
+    "model_identity_sha256": "b09160cf72c68d9cb374d22acca0d1c2eb453829a25d3d1d0b8d4ed19ab42720",
+    "source_composed_model_identity_sha256": "2c087f78f0cdd4d927f32af040f0f67afabc7af03d893a9ac1cb029903e9e94d",
+    "task_native_option_overrides": {
+      "integrator": {
+        "composition": 0,
+        "task": "implicitfast"
+      }
+    },
+    "snapshot": {
+      "spec": "mjSTATE_INTEGRATION",
+      "value_count": 155,
+      "sha256": "dbdd1d542b90aea2df823fba2f90869bfaf10a7037b087a4b08f10b8c44acfdb",
+      "seed_text": "9223372036854775807"
+    },
+    "actual_control_steps": 295,
+    "predicate": {
+      "checks": {
+        "displaced_toward_goal": true,
+        "height_preserved": true,
+        "low_velocity": true,
+        "near_goal": true,
+        "physically_supported": true,
+        "robot_contact_observed": true
+      },
+      "consecutive_success_steps": 5,
+      "displacement_toward_goal_m": 0.15437449805057926,
+      "final_distance_m": 0.005651430685754259,
+      "height_error_m": 7.795604439753134e-13,
+      "linear_speed_m_s": 2.858117124254052e-10,
+      "required_consecutive_success_steps": 5,
+      "robot_contact_control_steps": 157
+    },
+    "rendering": {
+      "backend": "egl",
+      "device_id": "2",
+      "device_selection": "EGL_MESA_device_software",
+      "height": 240,
+      "width": 320
+    },
+    "repeated_full_trajectory_exact_equal": true,
+    "short_budget": {
+      "requested_steps": 5,
+      "execution_status": "completed",
+      "task_success": false,
+      "termination": "time_limit"
+    },
+    "render_sha256": {
+      "after_png_base64": "33989b0921370e1a25645354f4b9868c9ad9b84ba79ce6fdbc65e033b8aa0be0",
+      "before_png_base64": "2953ba3db02a33763f9af656e46fe2e06c73b9606504916d0765e304a93113e5"
+    }
+  },
+  "identity_preservation": {
+    "old_resource_execution_unchanged": true,
+    "existing_generation_providers_unchanged": 87,
+    "baseline": "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/previous-identities.json"
+  },
+  "fixed_during_validation": [
+    "Sample operation remains durably running until cleanup; concurrent delete rejected and abrupt process death recovers",
+    "Select actual EGL software device before context initialization; host rendering stays within existing 2 GiB bound",
+    "Goal proximity uses 3D distance; unsupported goal height rejected"
+  ],
+  "local_rollout": {
+    "old_pid": 3329951,
+    "new_pid": 3357797,
+    "main_code_commit": "07b4991",
+    "health": "ok",
+    "feature_route_mounted": "/api/composed-tasks/capabilities",
+    "runs_preserved": 29,
+    "generations_preserved": 8,
+    "resources_preserved": 0,
+    "data_assets_preserved": 0,
+    "log_path": "/home/byd/Projects/sim-platform/.local-data/logs/platform-composed-task-runtime-20261102.log",
+    "no_validation_fixtures_in_live_data": true
+  },
+  "cleanup": {
+    "logical_bytes_removed": 517641058,
+    "accounting": "Logical per-file sizes; hard-linked test entries can share physical storage, so this is not an allocated-disk-byte claim.",
+    "records": [
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/superseded-tests-partial-cleanup.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/superseded-tests-resume-cleanup.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/verified-tests-cleanup.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/postmerge-tests-cleanup.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/redundant-artifacts-cleanup.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/api-tests-summary.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/api-tests-final-summary.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/worker-cleanup.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/worker-pytest-cleanup.json",
+      "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102/egl-probe-cleanup.json"
+    ],
+    "isolated_service_stopped": true,
+    "temporary_database_and_inputs_retired": true,
+    "temporary_environment_links_removed": true,
+    "retained": [
+      "Original Panda files and download cache",
+      "All model/runtime/dependency and reusable build caches",
+      "Live user records and main build",
+      "Compact evidence, screenshots, immutable source manifests and cleanup inventories"
+    ],
+    "readback": "Isolated API resources no longer exist; reports/screenshots are historical evidence. Reimport source files and resample with current execution identity for a new run."
+  },
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/composed-tasks-20261102",
+  "limitations": [
+    "Seven-joint position-controlled fixed-base file robot, single free rigid target, static non-colliding goal and physical support; unsupported configurations are rejected.",
+    "Configuration expert trial is not model evaluation or official Benchmark score.",
+    "Sample initialization uses explicit task-native integrator and settling; it is not the scene preview zero-control state.",
+    "No automatic retries, durable parallel queue or distributed scheduling claimed.",
+    "Evaluation/generation consumption, byte garbage collection and remaining G2/G3 are pending.",
+    "Training integration, teleoperation and K8s deployment remain later stages."
+  ]
+}
