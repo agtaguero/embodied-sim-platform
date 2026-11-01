@@ -4,7 +4,7 @@
   "scope": "Frozen LIBERO protocol cases with exact native initial states, real READY model execution, durable case attempts and browser evidence",
   "base": "a91fe56",
   "branch": "codex/libero-protocol-execution",
-  "status": "verified_before_local_merge",
+  "status": "verified_and_merged_locally",
   "full_regression": {
     "passed": 5845,
     "skipped": 3,
@@ -354,26 +354,29 @@
         "outcomes": [
           "SUCCESS",
           "SUCCESS"
-        ]
+        ],
+        "verified_again_after_source_data_removal": true
       },
       "preserved_for_root_postmerge_readback": {
         "path": "data",
-        "present": true,
-        "reason": "Wait for root mainline offline readback; do not execute pending prune plan before explicit release",
-        "pending_plan": "native-data-pending-prune-plan.json",
-        "refresh_required": "Recheck host references and regenerate fingerprints if main readback changes SQLite files"
+        "present": false,
+        "main_readback_passed": true,
+        "evidence": "main-readback.json",
+        "removed_after_readback": true,
+        "final_plan": "native-final-prune-plan.json",
+        "superseded_plan": "native-data-pending-prune-plan.json"
       },
       "protected_active_paths": [
-        "pytest-final",
-        "regression-final-data",
-        "final-full-tests.log"
+        "pytest-postmerge",
+        "postmerge-data"
       ],
       "not_archived": [
-        "data",
-        "regression-data",
-        "pytest-final",
-        "regression-final-data",
-        "final-full-tests.log",
+        "original data/ and regression-data/ trees",
+        "main-import-scratch/",
+        "pytest-final/",
+        "regression-final-data/",
+        "pytest-postmerge/",
+        "postmerge-data/",
         "private RPC/token files"
       ],
       "completed_cleanup": {
@@ -385,7 +388,29 @@
           "superseded browser-finish-failure.png"
         ],
         "journal": "native-finished-prune-journal.jsonl",
-        "host_check": "native-cleanup-process-audit.json"
+        "host_check": "native-cleanup-process-audit.json",
+        "final_native_cleanup": {
+          "files": 77,
+          "logical_bytes": 7876503,
+          "plan_sha256": "169e74648cfd5df60fab4f6b8bb37b5630c3b3a4e84d7d2fe19dfba676592faf",
+          "private_token_values_found_in_archive": 0,
+          "active_references": [],
+          "source_cache_env_weights_excluded": true,
+          "removed_regular_files": 77,
+          "removed_logical_bytes": 7876503,
+          "roots_removed": [
+            "data",
+            "main-import-scratch"
+          ],
+          "journal": "native-final-prune-journal.jsonl",
+          "original_test_database_present": false,
+          "old_test_run_media_paths_present": false,
+          "canonical_results_actions_and_four_png_per_run_retained": true,
+          "canonical_artifacts_readable": true,
+          "external_source_assets_environments_weights_and_download_caches_preserved": true
+        },
+        "combined_native_cleanup_regular_files": 91,
+        "combined_native_cleanup_logical_bytes": 10338004
       },
       "private_rpc_files_archived": false,
       "historical_browser_download_paths": "browser-case-0/1.json now canonicalized in native-runs; historical result records preserved unchanged",
@@ -398,7 +423,102 @@
         "original_database_unchanged": true,
         "frozen_plan_unchanged": true,
         "archive_references_only_in_wrapper": true
-      }
+      },
+      "protected_paths_note": "Left untouched by native evidence cleanup; parent task owns postmerge test cleanup.",
+      "original_test_media_status": "Original data/runs paths and temporary service DB removed after main readback. Canonical result.json, full policy-actions.jsonl and all four recorded PNGs for each run remain complete and independently auditable; old test-service URLs are no longer available.",
+      "full_regression": {
+        "passed": 5845,
+        "skipped": 3,
+        "evidence": "final-full-tests.log",
+        "cleanup": "final-full-cleanup.json",
+        "inventory": "final-full-inventory.jsonl.gz"
+      },
+      "main_readback": "main-readback.json",
+      "main_build_identity": "build-identity.json",
+      "postmerge_regression": {
+        "passed": 96,
+        "skipped": 1,
+        "evidence": "postmerge-tests.log"
+      },
+      "root_empty_schema_cleanup": "root-empty-schema-cleanup.json",
+      "original_execution_document_sha256": "de9bdee2b7c50b0f658f79e6a790fb9e81695a7191d7effdf21d44a773b3f1b7"
+    },
+    "final_full": {
+      "roots": [
+        "/tmp/libero-protocol-evidence-20261102/pytest-final",
+        "/tmp/libero-protocol-evidence-20261102/regression-final-data"
+      ],
+      "files": 48523,
+      "links": 1205,
+      "logical_bytes": 305305622,
+      "special_nodes": 6,
+      "directories": 44594,
+      "inventory": "/tmp/libero-protocol-evidence-20261102/final-full-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "postmerge": {
+      "roots": [
+        "/tmp/libero-protocol-evidence-20261102/pytest-postmerge",
+        "/tmp/libero-protocol-evidence-20261102/postmerge-data"
+      ],
+      "files": 691,
+      "links": 56,
+      "logical_bytes": 47608383,
+      "special_nodes": 0,
+      "directories": 774,
+      "inventory": "/tmp/libero-protocol-evidence-20261102/postmerge-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "runtime": {
+      "removed_owned_bindings": [
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.venv",
+          "target": "/home/byd/Projects/sim-platform/.venv",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.runtimes",
+          "target": "/home/byd/Projects/sim-platform/.runtimes",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.models",
+          "target": "/home/byd/Projects/sim-platform/.models",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.npz",
+          "source": "/home/byd/Projects/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.npz",
+          "kind": "fixture_copy",
+          "sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.json",
+          "source": "/home/byd/Projects/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.json",
+          "kind": "fixture_copy",
+          "sha256": "c001c18e93e6e728aa96287ab758e23ebf69b4279bc126de920d4078b10e5d40"
+        }
+      ],
+      "original_environments_models_and_fixtures_preserved": true
+    },
+    "empty_development_schema": {
+      "database": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.local-data/platform.sqlite3",
+      "removed_empty_unreleased_development_tables": {
+        "protocol_executions": 0,
+        "protocol_execution_keys": 0,
+        "protocol_case_attempts": 0
+      },
+      "removed_triggers": [
+        "protocol_attempt_update",
+        "protocol_attempt_delete"
+      ],
+      "other_schema_and_data_sha256": "eddf15c0bc1aed8831dfb6e32969b12365d90e165409bbff8085dbbfdd4de9fe",
+      "unchanged_other_data": true,
+      "active_fd_references": [],
+      "backup_sha256": "5bd027518615b863f277492dcd5deb74d1fff47ed7fdcd6b80d6b28827ec594a",
+      "backup_bytes": 126976
     }
   },
   "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/protocol-execution-20261102",
@@ -421,5 +541,119 @@
     "local_platform/protocol_execution/native.py": "6dc3c3254cdf5c92b8cd3db9eeff1cac25434e99f03f31244b58585729b6fb6a",
     "local_platform/protocol_execution/service.py": "f00f10a78e652539d553dab509fbcf780f01a598ef0cb2c113bc906cb3e0aa58",
     "local_platform/protocol_execution/worker.py": "471496d0a37dcf83ab5efd65cd6eeb6daefcdb9f8461b54bc46ca77d4a36b1a1"
+  },
+  "postmerge": {
+    "passed": 96,
+    "skipped": 1,
+    "warnings": 1,
+    "seconds": 44.32,
+    "native_readback": {
+      "execution_id": "pe-bdac6b37ff3b4404b57763e671e3e4b2",
+      "case_count": 2,
+      "progress": {
+        "completed_cases": 2,
+        "finished_cases": 2,
+        "successes": 2,
+        "denominator": 2,
+        "coverage": 1.0,
+        "success_rate": 1.0
+      },
+      "canonical_results_unchanged": true,
+      "reference_blocked_cases": 2,
+      "code_root": "/home/byd/Projects/sim-platform"
+    },
+    "frontend_identical_files": 7
+  },
+  "rollout": {
+    "protocol_executions_in_main": 0,
+    "protocols": 6,
+    "test_plans_in_main": 0,
+    "pid": 3474602,
+    "log": "/home/byd/Projects/sim-platform/.local-data/logs/platform-protocol-execution-20261102.log",
+    "records_preserved": {
+      "runs": {
+        "count": 29,
+        "ids": [
+          "37709e17a51e44fa",
+          "4575649e789d487f",
+          "501ec89277104527",
+          "18359fb609884456",
+          "d396fc1ec06844fd",
+          "1e95846c1c0d45d8",
+          "bd0bf4ddf1514106",
+          "966b28ee2a4149fe",
+          "6e5a77fc32a94365",
+          "b5e51880688346fb",
+          "0b83cfee0c804a4b",
+          "1e4392a9d6dd46ff",
+          "cc675aa4709643d4",
+          "ce44f5afc1ce4a57",
+          "1da68fb540b24238",
+          "7379b53576394237",
+          "f715068266c6427a",
+          "b79c578c6944441c",
+          "403b9a4f21374bbb",
+          "8a207dfa23674ebe",
+          "64d830ea156f4589",
+          "30188eed90ab4765",
+          "26681f5c7dc14bf6",
+          "69a2f680968a4142",
+          "e55320e1eb0a466b",
+          "feda9606d7dd4a1b",
+          "fb8b1c35d24f472a",
+          "9fe77ddcf8eb462d",
+          "df6fdecbbd9b4605"
+        ],
+        "active": []
+      },
+      "generations": {
+        "count": 8,
+        "ids": [
+          "gen-15a14015a7d648b8adc2",
+          "gen-ffcee60a5bdf4742b748",
+          "gen-cc8eb9b367134f16acb8",
+          "gen-3174273841b64019bb5d",
+          "gen-0b04b7cebcec4ca3a4d5",
+          "gen-b81a22bfdf364ba08728",
+          "gen-2ffcc632c6234060b2a9",
+          "gen-ff57436c17a04c5db9aa"
+        ],
+        "active": []
+      },
+      "resources": {
+        "count": 0,
+        "ids": [],
+        "active": []
+      },
+      "data-assets": {
+        "count": 8,
+        "ids": [
+          "data-asset-f92533f659e44133911bd7e7001a4890",
+          "data-asset-e77f031004f64282959f9bcdd40fa5ff",
+          "data-asset-39b3d2cc2e8d4e15b75fabea8b29db9b",
+          "data-asset-7f3118b8812d4ca1826ff0d7ac78c73f",
+          "data-asset-66182b0539ba48968356162fe800cf32",
+          "data-asset-29dde2b2b46146ab929d7a2f829ee226",
+          "data-asset-46f765c8c7a2444193f3301f73e79a63",
+          "data-asset-b9b168ed9c164c1fbd92f198f5317bc2"
+        ],
+        "active": []
+      },
+      "protocol-plans": {
+        "count": 0,
+        "ids": [],
+        "active": []
+      }
+    },
+    "resource_evaluation_options": "available; no test instances in main"
+  },
+  "git": {
+    "implementation_commit": "404a8ee",
+    "merged_to_main": true,
+    "method": "ff-only",
+    "pushed": false,
+    "feature_branch_deleted": true,
+    "worktree": "retained detached for the ongoing first-three-feature goal",
+    "documentation_closeout": "Only final validation status and goal ledger maintained on main with exact-path commit after feature branch closure"
   }
 }
