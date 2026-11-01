@@ -4,6 +4,7 @@ import { Box, Copy, Download, FileJson, GitCompareArrows, Info, LoaderCircle, Pl
 import { api } from './api'
 import './registry.css'
 import { NativeResourceWorkbench, NativeResourceHistory } from './NativeResourceWorkbench'
+import ComposedTaskPanel from './ComposedTaskPanel'
 import { ResourceFiles, ResourceFileInputs, readResourceFiles, uploadResourceFiles } from './ResourceFiles'
 import { ResourcePackageExport, ResourcePackageImport } from './ResourcePackages'
 import type { FileDeclaration, PendingFile } from './ResourceFiles'
@@ -311,6 +312,7 @@ export default function ResourceCenter({showNotice, refreshToken = 0}: Props) {
       </div></section>
     </div>
     {selected?.kind === 'scene' && !detailLoading && <Suspense fallback={<p role="status">正在准备场景组合编辑器…</p>}><SceneEditor key={`scene-editor/${selected.resource_id}/${selected.version_id}`} resource={selected} expectedVersionId={versions.reduce((latest, item) => item.revision > latest.revision ? item : latest, selected).version_id} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} showNotice={showNotice}/></Suspense>}
+    <ComposedTaskPanel resource={detailLoading ? null : selected} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} onChanged={reload} showNotice={showNotice} revision={revision + refreshToken}/>
     <NativeResourceHistory busy={busy} onBusy={setBusy} showNotice={showNotice} revision={revision + refreshToken} trialId={trialId} onSelect={setTrialId} onDeleted={reload}/>
     <ResourcePackageImport busy={busy} onBusy={setBusy} showNotice={showNotice} onImported={selectNativeResource}/>
     <section className="registry-panel"><div className="registry-panel-header"><h3>导入元数据依赖包 JSON（不含文件）</h3><Upload size={18}/></div><div className="registry-panel-body"><p className="registry-section-note">选择本平台导出的 JSON 包。服务端检查内容摘要及依赖关系，并复用已存在的版本；包内资源仍为未验证状态，不会下载或加载文件。</p><div className="registry-toolbar"><label>选择元数据包 JSON<input className="registry-file-input" type="file" accept=".json,application/json" disabled={busy} onChange={event => void readImport(event.target.files?.[0])}/></label><button className="button secondary" disabled={busy || !importValue} onClick={() => void act(async () => {const result = await api<{roots: Resource[]; imported_versions: number; existing_versions: number}>('/resources/import', {method:'POST', body: pretty(importValue)}); setImportValue(null); setImportName(''); if (result.roots[0]) selectNativeResource(result.roots[0]); else reload(); showNotice(`已导入 ${result.imported_versions} 个版本，复用 ${result.existing_versions} 个已有版本`)})}><Upload size={14}/>导入元数据包{importName ? ` ${importName}` : ''}</button></div></div></section>

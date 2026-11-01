@@ -981,6 +981,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .asset_inspection.api import mount_asset_inspection_api
     from .scene_composition.service import SceneCompositionService
     from .scene_composition.api import mount_scene_composition_api
+    from .composed_tasks.service import ComposedTaskService
+    from .composed_tasks.api import mount_composed_tasks_api
     from .resource_execution.service import ResourceExecutionService
     from .resource_execution.api import mount_resource_execution_api
     from .data_assets.api import mount_data_assets_api
@@ -1002,6 +1004,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     resource_packages = ResourcePackageService(resource_files)
     asset_inspection = AssetInspectionService(resource_files, manager.directory)
     scene_composition = SceneCompositionService(resource_files, manager.directory)
+    composed_tasks = ComposedTaskService(resource_files, manager.directory)
     data_assets = DataAssetService(manager.directory)
 
     @asynccontextmanager
@@ -1032,6 +1035,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.resource_packages = resource_packages
     app.state.asset_inspection = asset_inspection
     app.state.scene_composition = scene_composition
+    app.state.composed_tasks = composed_tasks
     app.state.data_assets = data_assets
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)
@@ -1039,6 +1043,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_resource_packages_api(app, resource_packages)
     mount_asset_inspection_api(app, asset_inspection)
     mount_scene_composition_api(app, scene_composition)
+    mount_composed_tasks_api(app, composed_tasks)
     mount_data_assets_api(app, data_assets)
     mount_generation_api(app, generation)
     mount_preview_api(app, generation)
