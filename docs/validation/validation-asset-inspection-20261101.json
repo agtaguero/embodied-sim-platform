@@ -1,0 +1,209 @@
+{
+  "schema_version": "asset-inspection-validation.v1",
+  "date": "2026-11-01",
+  "source_commit": "2d511be",
+  "base_commit": "1290497",
+  "scope": "G1 stage: native asset loading, diagnostics and interactive geometry; first-three goal remains active",
+  "validation": {
+    "full_regression": {
+      "passed": 5517,
+      "skipped": 3,
+      "warnings": 3,
+      "seconds": 274.37
+    },
+    "final_api": {
+      "passed": 33,
+      "seconds": 8.93
+    },
+    "postmerge": {
+      "commit": "2d511be",
+      "source_files_verified": 21,
+      "identical_build_files": 5,
+      "tests_passed": 56,
+      "tests_seconds": 5.77
+    },
+    "browser": {
+      "passed": 8,
+      "checks": [
+        "native Panda actual engine/physics/geometry and orbit",
+        "wireframe, geometry filters, fit/reset",
+        "GLB local external texture real WebGL",
+        "external GLB texture rejected before network",
+        "native compile diagnosis visible",
+        "persisted history on return",
+        "mobile layout no page overflow",
+        "no page errors or duplicate React keys"
+      ],
+      "errors": [],
+      "externalRequests": [],
+      "pandaReport": "ain-010520ca876f42f2bc1ffe7607a4b444"
+    },
+    "frontend_build": {
+      "passed": true,
+      "postmerge_identical_files": 5,
+      "warning": "Lazy Three.js preview chunk is 672.40 kB before gzip; Vite chunk-size warning remains."
+    }
+  },
+  "native_panda": {
+    "upstream_commit": "b0655057a9df2abe39ea7fc989914ba6f248301c",
+    "upstream_url": "https://github.com/google-deepmind/mujoco_menagerie/tree/b0655057a9df2abe39ea7fc989914ba6f248301c/franka_emika_panda",
+    "license": "Apache-2.0",
+    "declared_files": 80,
+    "source_bytes": 36560926,
+    "engine": "mujoco",
+    "engine_version": "3.16.0",
+    "runtime_identity": {
+      "schema_version": "asset-native-runtime.v1",
+      "sha256": "854279002befe3f6ad7aed9ed29de5c90d2e3c6f0af11e30847ec7dbcc6482ea",
+      "sources": {
+        "local_platform/asset_inspection/__init__.py": "b3c67204a328f7a1ced7402ec0b1bbedd77b8fbe9c18e141d422b2dec7c52e70",
+        "local_platform/asset_inspection/worker.py": "844ef499522180c330c295bf2bb0f73da059bdf1791e510d7a6ad71a7eac320a"
+      },
+      "versions": {
+        "mujoco": "3.16.0",
+        "numpy": "2.2.6",
+        "python": "3.10.12",
+        "python_implementation": "CPython"
+      }
+    },
+    "model": {
+      "nq": 9,
+      "nv": 9,
+      "nu": 8,
+      "geom_count": 81,
+      "mesh_count": 67,
+      "mesh_vertex_count": 396791,
+      "mesh_face_count": 136590
+    },
+    "engine_load": {
+      "status": "passed"
+    },
+    "physics": {
+      "completed_steps": 10,
+      "contacts_final": {
+        "count": 8,
+        "min_distance": -0.0211083852417016
+      },
+      "contacts_initial": {
+        "count": 10,
+        "min_distance": -0.03024232778962362
+      },
+      "finite": true,
+      "qpos_final": [
+        -2.1036972951103213e-06,
+        -0.0027001708847930383,
+        -2.5343824380219384e-06,
+        -0.017552035145145237,
+        6.702096024280906e-06,
+        0.06698534646032031,
+        -0.026142863298238877,
+        8.814078518742567e-07,
+        -8.814078517821387e-07
+      ],
+      "qpos_initial": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "qvel_final": [
+        -6.999814879652744e-05,
+        -0.07506852480137757,
+        -0.00011233462491428434,
+        -1.1246178744838047,
+        -0.0006510721903690247,
+        5.158572655012153,
+        -2.2558566984292594,
+        -0.00015733933396707458,
+        0.00015733933396961292
+      ],
+      "requested_steps": 10,
+      "simulation_seconds": 0.020000000000000004,
+      "state_samples_truncated": false,
+      "status": "passed",
+      "warnings": []
+    },
+    "geometry": {
+      "byte_count": 8578472,
+      "complete": true,
+      "omitted_geoms": [],
+      "sha256": "0cf5587e39d7a859133aa409f76da9f5aab7ad464ac25c6477a92794fa32c464",
+      "url": "/api/asset-inspections/reports/ain-010520ca876f42f2bc1ffe7607a4b444/geometry"
+    },
+    "task_execution": "not_checked",
+    "source_identity": "unverified_claim; pinned public provenance does not upgrade registry identity"
+  },
+  "local_rollout": {
+    "old_pid": 3303035,
+    "new_pid": 3317317,
+    "main_code_commit": "2d511be",
+    "health": "ok",
+    "feature_route_mounted": "/api/asset-inspections/absent/versions/absent",
+    "runs_preserved": 29,
+    "generations_preserved": 8,
+    "resources_preserved": 0,
+    "data_assets_preserved": 0,
+    "log_path": "/home/byd/Projects/sim-platform/.local-data/logs/platform-asset-inspection-20261101.log",
+    "no_validation_fixtures_in_live_data": true
+  },
+  "cleanup": {
+    "entries_removed": 92226,
+    "regular_files": 47473,
+    "logical_bytes": 248141578,
+    "roots": [
+      "/tmp/asset-inspection-worker-20261101",
+      "/tmp/asset-visual-limits-20261101",
+      "/tmp/asset-inspection-targeted.log",
+      "/tmp/asset-inspection-panda-policy-result.json",
+      "/tmp/asset-inspection-panda-visual-limits-cleanup.json",
+      "/tmp/asset-inspection-worker-binary.log",
+      "/tmp/asset-inspection-policy-20261101",
+      "/tmp/asset-inspection-service-recovery-20261101",
+      "/tmp/asset-visual-limits-regression-20261101",
+      "/tmp/asset-inspection-browser-data-20261101",
+      "/tmp/asset-inspection-browser.log",
+      "/tmp/asset-inspection-policy-adjacent-20261101",
+      "/tmp/asset-inspection-targeted-20261101",
+      "/tmp/asset-inspection-full.log",
+      "/tmp/asset-inspection-browser-server.log",
+      "/tmp/asset-inspection-worker-binary-20261101",
+      "/tmp/asset-inspection-policy-final-20261101",
+      "/tmp/asset-inspection-seed.log",
+      "/tmp/asset-inspection-panda-semantics",
+      "/tmp/asset-inspection-full-20261101",
+      "/tmp/asset-inspection-final-api-20261101",
+      "/tmp/asset-inspection-final-api.log",
+      "/tmp/asset-inspection-postmerge-20261101",
+      "/tmp/asset-inspection-postmerge.log",
+      "/tmp/asset-inspection-main-build.log",
+      "/tmp/asset-inspection-main-install.log",
+      "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/apps/web/dist",
+      "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/apps/web/tsconfig.tsbuildinfo",
+      "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/MUJOCO_LOG.TXT"
+    ],
+    "inventory": "/home/byd/Projects/sim-platform/.local-data/validation/asset-inspection-20261101/cleanup-inventory.jsonl.gz",
+    "isolated_data_retired": true,
+    "geometry_readback": "Temporary database and geometry removed after acceptance; reports and screenshots are historical. Reimport retained source to regenerate geometry.",
+    "retained": [
+      "official Panda source/download cache",
+      "runtime environments, models and assets",
+      "npm dependencies and reusable cache",
+      "live user database and records",
+      "compact reports/screenshots/manifests and per-file cleanup inventory"
+    ]
+  },
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/asset-inspection-20261101",
+  "limitations": [
+    "Native short stepping does not qualify task/controllers; Panda qpos0 has initial penetration contacts, no stability or collision-free claim.",
+    "Native textures, heightfields, skins and flexible geometry are not fully represented; omissions explicit.",
+    "Static GLB profile rejects animation, external decoders/network and GPU instancing.",
+    "Scene visual editing, resource consumption, remaining G1 and G2/G3 remain pending.",
+    "No full Benchmark long-test result, training, teleoperation or K8s deployment claimed.",
+    "Single-node SQLite and file locking; not a distributed executor."
+  ]
+}
