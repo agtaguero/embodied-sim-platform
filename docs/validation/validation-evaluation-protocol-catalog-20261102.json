@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-02",
+  "base_commit": "c718b15",
+  "branch": "codex/official-evaluation-protocols",
+  "scope": "Pure metadata protocol catalog, deterministic case expansion and bounded source evidence checks; no official execution admission.",
+  "tests": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 /home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q tests/test_evaluation_protocol_catalog.py --basetemp=/tmp/protocol-catalog-final-tests -p no:cacheprovider",
+    "passed": 70,
+    "seconds": 0.97
+  },
+  "source_checks": [
+    {
+      "protocol_id": "libero-full130-reference.v1",
+      "protocol_sha256": "a18ab074611681d05862ffa45aaa5091b3478cff43216b84165ee394b16aadbf",
+      "file_count": 263,
+      "matched": 263,
+      "failures": [],
+      "executable": false
+    },
+    {
+      "protocol_id": "libero-full130-platform-adapter.v1",
+      "protocol_sha256": "b73d8dd4a8ca269ceb5763e0980c6db9ffbf18c81eeb864fc7a94d2fc6a145ed",
+      "file_count": 4,
+      "matched": 4,
+      "failures": [],
+      "executable": false
+    },
+    {
+      "protocol_id": "robocasa-target50-pretrain.v1",
+      "protocol_sha256": "718b382646269e4f7bc4ad5d0a6c38b0c113b8129ce642234f0aa1e22f1869c8",
+      "file_count": 5,
+      "matched": 5,
+      "failures": [],
+      "executable": false
+    },
+    {
+      "protocol_id": "robocasa-target50-target.v1",
+      "protocol_sha256": "2b28c7d12cec24f2d2731d8e4884b921236a94e776ca3bbb54af9a3875929ebc",
+      "file_count": 5,
+      "matched": 5,
+      "failures": [],
+      "executable": false
+    },
+    {
+      "protocol_id": "robodojo-simulation42.v1",
+      "protocol_sha256": "6dc16a9eb676bffabcc3029ad3c658e267942f281d62e922c2e1c0282eed3a46",
+      "file_count": 6,
+      "matched": 6,
+      "failures": [],
+      "executable": false
+    },
+    {
+      "protocol_id": "robotwin-easy-hard.v1",
+      "protocol_sha256": "93b39d575ec64f0c5d66d4b2957a3a44e718a2eaf7ec8abb2674f012a6344df9",
+      "file_count": 5,
+      "matched": 5,
+      "failures": [],
+      "executable": false
+    }
+  ],
+  "review_fixes": [
+    "Positive protocol versions with matching ID suffix, independent from schema version",
+    "Resolve/source errors reported per file without aborting evidence checks",
+    "RoboTwin derived candidate seed must fit native NumPy uint32 range; exhaustion leaves remaining slots blocked"
+  ],
+  "not_covered": [
+    "HTTP/UI integration and task-set persistence",
+    "Native engines, model admission, official evaluator and actual scene resolution",
+    "Parallel execution/resume and complete benchmark long runs",
+    "Whole-platform regression: reserved for parent integration; no existing execution code modified"
+  ],
+  "artifacts": {
+    "test_cleanup_manifest": "/tmp/protocol-catalog-final-cleanup-20261102.json",
+    "earlier_test_cleanup_manifest": "/tmp/protocol-catalog-test-agent-summary.json",
+    "removed_entries": 28,
+    "removed_bytes": 155056,
+    "retained_official_sources": "/tmp/official-protocol-evidence-20261102",
+    "retention_reason": "Small pinned original source evidence and filename lists for the next RoboDojo implementation unit; no runtime assets downloaded."
+  },
+  "git": {
+    "merged_to_main": false,
+    "pushed": false,
+    "integration_owner": "parent task"
+  },
+  "validated_file_sha256": {
+    "local_platform/evaluation_protocols/__init__.py": "66fabc2b528692f2980cd66dc7afed98576ce1f8c339b6e0d1ee6db34d2dfd05",
+    "local_platform/evaluation_protocols/catalog.py": "950aafa4e2d701a13abe17ce3b0211d3fa942bc5ddbb2cdf6098dff6bb1d7141",
+    "local_platform/evaluation_protocols/planning.py": "778bd29064f693e583a24b4c46bf12250b5e8133ef64f098fa88765aa89efba7",
+    "config/evaluation-protocols/index.json": "770ddc1a3cab884031875a133df4cfb1482315fd61a6625a3cacf560df6bfab2",
+    "config/evaluation-protocols/libero-full130-platform-adapter.v1.json": "dd98c88d60528f96605c226ebe098a701f40dc18f6db5b2bb3954c0ef14d36cb",
+    "config/evaluation-protocols/libero-full130-reference.v1.json": "497e79403b3eae56ae667998e9840117e595ddf6be492378e2f627990f566e33",
+    "config/evaluation-protocols/robocasa-target50-pretrain.v1.json": "d60bd24a03ed7b831878357d6183cc917138b77179a8a5ee6a1db152f5c5b0e0",
+    "config/evaluation-protocols/robocasa-target50-target.v1.json": "d8d5a56debef7503ffe4dabebaa2aa6d4cfaefa48ba13d0261489a0bdb4e527a",
+    "config/evaluation-protocols/robodojo-simulation42.v1.json": "445fa69c33b5426ea3842790b11d4fefaf263d119c264fc19876c62c6900e140",
+    "config/evaluation-protocols/robotwin-easy-hard.v1.json": "41179e53198e6d2f9cda560e78dd09af7d72fb63d92396aba34e72b47853e422",
+    "tests/test_evaluation_protocol_catalog.py": "9153e19c7615da1f947fd4d98d9cd52c9110c95169cba07d6b2611182b942fe9"
+  }
+}

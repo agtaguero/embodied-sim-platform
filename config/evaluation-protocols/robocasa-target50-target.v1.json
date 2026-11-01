@@ -1,0 +1,549 @@
+{
+  "schema_version": 1,
+  "id": "robocasa-target50-target.v1",
+  "version": 1,
+  "benchmark_id": "robocasa",
+  "name": "Target50 on target scenes",
+  "scope_basis": "official_reference",
+  "executable": false,
+  "sources": [
+    {
+      "id": "robocasa",
+      "repository": "https://github.com/robocasa/robocasa",
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "files": [
+        {
+          "path": "robocasa/utils/dataset_registry.py",
+          "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry.py"
+        },
+        {
+          "path": "robocasa/utils/env_utils.py",
+          "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/env_utils.py"
+        },
+        {
+          "path": "docs/benchmarking/benchmarking_overview.md",
+          "sha256": "476353c8054bfaac67d9a6a522769cad0cca6dadd33925f9884f6f872436f201",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/docs/benchmarking/benchmarking_overview.md"
+        },
+        {
+          "path": "docs/benchmarking/multitask_learning.md",
+          "sha256": "be479b78c7baa0ef9110f8fa306a3fb1aef7e8a8feb05870c63a42472180d732",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/docs/benchmarking/multitask_learning.md"
+        },
+        {
+          "path": "docs/benchmarking/foundation_model_learning.md",
+          "sha256": "15813ebcbe406372f829ebbba390092e733e12ea6cc9d61a73928a6382664b88",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/docs/benchmarking/foundation_model_learning.md"
+        }
+      ]
+    }
+  ],
+  "defaults": {
+    "episodes": 50,
+    "eval_seeds": [
+      null
+    ],
+    "robot_id": "PandaOmron",
+    "controller": "native_composite_controller",
+    "max_steps": null,
+    "max_time_seconds": null,
+    "warmup_steps": null,
+    "warmup_action": null,
+    "control_frequency_hz": null,
+    "groups": {
+      "split": "target"
+    }
+  },
+  "configurations": [
+    {
+      "id": "CloseBlenderLid",
+      "task_id": "CloseBlenderLid",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 900
+    },
+    {
+      "id": "CloseFridge",
+      "task_id": "CloseFridge",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 900
+    },
+    {
+      "id": "CloseToasterOvenDoor",
+      "task_id": "CloseToasterOvenDoor",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "CoffeeSetupMug",
+      "task_id": "CoffeeSetupMug",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 600
+    },
+    {
+      "id": "NavigateKitchen",
+      "task_id": "NavigateKitchen",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "OpenCabinet",
+      "task_id": "OpenCabinet",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 1050
+    },
+    {
+      "id": "OpenDrawer",
+      "task_id": "OpenDrawer",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 750
+    },
+    {
+      "id": "OpenStandMixerHead",
+      "task_id": "OpenStandMixerHead",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "PickPlaceCounterToCabinet",
+      "task_id": "PickPlaceCounterToCabinet",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 750
+    },
+    {
+      "id": "PickPlaceCounterToStove",
+      "task_id": "PickPlaceCounterToStove",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 600
+    },
+    {
+      "id": "PickPlaceDrawerToCounter",
+      "task_id": "PickPlaceDrawerToCounter",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 750
+    },
+    {
+      "id": "PickPlaceSinkToCounter",
+      "task_id": "PickPlaceSinkToCounter",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 900
+    },
+    {
+      "id": "PickPlaceToasterToCounter",
+      "task_id": "PickPlaceToasterToCounter",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 600
+    },
+    {
+      "id": "SlideDishwasherRack",
+      "task_id": "SlideDishwasherRack",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "TurnOffStove",
+      "task_id": "TurnOffStove",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 750
+    },
+    {
+      "id": "TurnOnElectricKettle",
+      "task_id": "TurnOnElectricKettle",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "TurnOnMicrowave",
+      "task_id": "TurnOnMicrowave",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "TurnOnSinkFaucet",
+      "task_id": "TurnOnSinkFaucet",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 600
+    },
+    {
+      "id": "DeliverStraw",
+      "task_id": "DeliverStraw",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2550
+    },
+    {
+      "id": "GetToastedBread",
+      "task_id": "GetToastedBread",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 3000
+    },
+    {
+      "id": "KettleBoiling",
+      "task_id": "KettleBoiling",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1500
+    },
+    {
+      "id": "LoadDishwasher",
+      "task_id": "LoadDishwasher",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1800
+    },
+    {
+      "id": "PackIdenticalLunches",
+      "task_id": "PackIdenticalLunches",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 3900
+    },
+    {
+      "id": "PreSoakPan",
+      "task_id": "PreSoakPan",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2400
+    },
+    {
+      "id": "PrepareCoffee",
+      "task_id": "PrepareCoffee",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1800
+    },
+    {
+      "id": "RinseSinkBasin",
+      "task_id": "RinseSinkBasin",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1350
+    },
+    {
+      "id": "ScrubCuttingBoard",
+      "task_id": "ScrubCuttingBoard",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1200
+    },
+    {
+      "id": "SearingMeat",
+      "task_id": "SearingMeat",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 4350
+    },
+    {
+      "id": "SetUpCuttingStation",
+      "task_id": "SetUpCuttingStation",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2400
+    },
+    {
+      "id": "StackBowlsCabinet",
+      "task_id": "StackBowlsCabinet",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2100
+    },
+    {
+      "id": "SteamInMicrowave",
+      "task_id": "SteamInMicrowave",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2100
+    },
+    {
+      "id": "StirVegetables",
+      "task_id": "StirVegetables",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2400
+    },
+    {
+      "id": "StoreLeftoversInBowl",
+      "task_id": "StoreLeftoversInBowl",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2550
+    },
+    {
+      "id": "WashLettuce",
+      "task_id": "WashLettuce",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1650
+    },
+    {
+      "id": "ArrangeBreadBasket",
+      "task_id": "ArrangeBreadBasket",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 4350
+    },
+    {
+      "id": "ArrangeTea",
+      "task_id": "ArrangeTea",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2250
+    },
+    {
+      "id": "BreadSelection",
+      "task_id": "BreadSelection",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 1950
+    },
+    {
+      "id": "CategorizeCondiments",
+      "task_id": "CategorizeCondiments",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 1650
+    },
+    {
+      "id": "CuttingToolSelection",
+      "task_id": "CuttingToolSelection",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 1200
+    },
+    {
+      "id": "GarnishPancake",
+      "task_id": "GarnishPancake",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2700
+    },
+    {
+      "id": "GatherTableware",
+      "task_id": "GatherTableware",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2250
+    },
+    {
+      "id": "HeatKebabSandwich",
+      "task_id": "HeatKebabSandwich",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2700
+    },
+    {
+      "id": "MakeIceLemonade",
+      "task_id": "MakeIceLemonade",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 3000
+    },
+    {
+      "id": "PanTransfer",
+      "task_id": "PanTransfer",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 1800
+    },
+    {
+      "id": "PortionHotDogs",
+      "task_id": "PortionHotDogs",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2250
+    },
+    {
+      "id": "RecycleBottlesByType",
+      "task_id": "RecycleBottlesByType",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2850
+    },
+    {
+      "id": "SeparateFreezerRack",
+      "task_id": "SeparateFreezerRack",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2400
+    },
+    {
+      "id": "WaffleReheat",
+      "task_id": "WaffleReheat",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 4050
+    },
+    {
+      "id": "WashFruitColander",
+      "task_id": "WashFruitColander",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 3150
+    },
+    {
+      "id": "WeighIngredients",
+      "task_id": "WeighIngredients",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 3000
+    }
+  ],
+  "initialization": {
+    "kind": "scenario_slots",
+    "scenario_resolution": "unresolved_slot",
+    "sampling": "50 randomly sampled scenarios per task; exact evaluator reset/RNG sequence remains unbound",
+    "object_split": "target",
+    "layout_style_rule": "paired (1,1)..(10,10)"
+  },
+  "success": {
+    "signal": "native task success",
+    "termination": "per-task official dataset_registry horizon; precise evaluator termination handling pending",
+    "source": "docs/benchmarking/benchmarking_overview.md"
+  },
+  "statistics": {
+    "metric": "binary_task_success_rate",
+    "denominator": "50 scenario rollouts per task",
+    "aggregation": "average task success and atomic_seen/composite_seen/composite_unseen groups"
+  },
+  "track": {
+    "status": "not_verified",
+    "requirement": "Foundation-model learning evaluates target scenes; preserve target fine-tuning group and data fraction."
+  },
+  "blockers": [
+    {
+      "code": "native_execution_not_integrated",
+      "detail": "This catalog is metadata only; no official runner or model admission is granted."
+    },
+    {
+      "code": "official_evaluator_rng_unbound",
+      "detail": "Pin model evaluator and reset/RNG sequence before resolving concrete scenarios; seed+index is not verified."
+    },
+    {
+      "code": "native_protocol_details_pending",
+      "detail": "Warmup, action/control and initialization rules must be bound to the selected official model evaluator."
+    }
+  ],
+  "expected_base_tasks": 50,
+  "expected_configurations": 50,
+  "expected_cases": 2500,
+  "unsupported_registry_tasks": [
+    "CoolBakedCookies",
+    "BoilPot",
+    "BoilCorn",
+    "BoilEggs",
+    "PlaceLidToBoil",
+    "ToasterOvenBroilFish",
+    "ArrangeCuttingFruits",
+    "CleanBlenderJug",
+    "ClusterItemsForClearing",
+    "DistributeSteakOnPans",
+    "GarnishCake",
+    "OrganizeMeasuringCups",
+    "MakeBananaMilkshake",
+    "BlendSalsaMix",
+    "BlendVegetableSauce",
+    "CheeseMixing",
+    "MakeCheesecakeFilling",
+    "MakeChocolateMilk",
+    "PrepareVeggieDip",
+    "SeparateRawIngredients",
+    "SortBreakfastIngredients",
+    "EmptyDishRack",
+    "ClusterUtensilsInDrawer",
+    "PackSnack",
+    "PrepareSandwichStation",
+    "ToastHeatableIngredients",
+    "ReheatMeatOnStove",
+    "ArrangeSinkSanitization",
+    "CountertopCleanup",
+    "SanitizeSink",
+    "WipeTable",
+    "ServeMealJuice",
+    "AddToSoupPot",
+    "BeginSlowCooking",
+    "StopSlowCooking",
+    "SteamFish",
+    "PrepareVeggiesForSteaming",
+    "RemoveSteamedVegetables",
+    "SteamVeggiesWithWater",
+    "DrawerUtensilSort",
+    "PlaceBreakfastItemsAway",
+    "UtensilShuffle",
+    "PJSandwichPrep",
+    "ToastOneSlotPair",
+    "RinseFragileItem",
+    "GatherProduceWashing",
+    "PrepareVegetableRoasting",
+    "WashInSaucepan"
+  ]
+}
