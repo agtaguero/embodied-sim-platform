@@ -205,16 +205,28 @@
     },
     "isolated_binding_retired": true,
     "retention_record": "retention.json",
-    "notice": "The acceptance binding and managed ZIP were retired after main readback; historical metadata alone cannot reopen them. The original official cache is preserved for a new acquisition and check."
+    "notice": "The acceptance binding and managed ZIP were retired after main readback; historical metadata alone cannot reopen them. The original official cache is preserved for a new acquisition and check.",
+    "final_closeout": {
+      "regular_files": 50972,
+      "symlinks": 1335,
+      "fifo": 6,
+      "logical_bytes": 377894940,
+      "temporary_evidence_removed": true,
+      "archive_files": 70,
+      "archive_bytes": 4434174,
+      "completion": "completion.json"
+    }
   },
   "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/official-data-acquisition-20261102",
-  "integration_status": "FAST_FORWARDED_MAIN_POSTCHECK_PASSED",
+  "integration_status": "INTEGRATED_VERIFIED_AND_CLEANED",
   "original_base_commit": "2b1fe93",
   "git": {
     "feature_commit": "4f2bc4a",
     "merged_main": true,
     "pushed": false,
     "branch": "codex/official-source-acquisition",
-    "branch_deleted": false
+    "branch_deleted": true,
+    "validation_commit": "5970a8b",
+    "root_worktree": "retained at detached main; clean after closeout"
   }
 }
