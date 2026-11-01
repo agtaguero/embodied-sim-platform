@@ -1,0 +1,358 @@
+"""Durable fixed-release acquisition with independent raw-file and check bindings."""
+from __future__ import annotations
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import queue
+import subprocess
+import sys
+import threading
+import time
+from fastapi import HTTPException
+from .acquisition_io import stamp
+from .checker_identity import checker_identity
+from .models import OfficialAcquisition
+from .registry import canonical, digest
+from .service import identifier, now
+from ..generation.dataset import atomic_json, read_json
+
+ROOT = Path(__file__).resolve().parents[2]
+ACTIVE = {'QUEUED','RUNNING','CANCELLING'}
+
+
+class PinnedRead:
+    def __init__(self, stream, assets, owner, version_id, fingerprint, checksum):
+        self.stream, self.assets, self.owner = stream, assets, owner
+        self.version_id, self.fingerprint, self.checksum = version_id, fingerprint, checksum
+        self.hasher, self.count = hashlib.sha256(), 0
+        self.lock = threading.Lock()
+
+    def read(self, size):
+        def unchanged():
+            s = os.fstat(self.stream.fileno())
+            return [s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns] == self.fingerprint
+        if unchanged():
+            value = self.stream.read(size)
+            self.hasher.update(value); self.count += len(value)
+            if (unchanged() and self.count <= self.fingerprint[2] and
+                    (self.count < self.fingerprint[2] and bool(value) or
+                     self.count == self.fingerprint[2] and self.hasher.hexdigest() == self.checksum)):
+                return value
+        with self.assets._transaction() as db:
+            row = db.execute('SELECT fingerprint,current_state FROM official_bindings WHERE version_id=?',
+                             (self.version_id,)).fetchone()
+            if row and json.loads(row['fingerprint']) == self.fingerprint:
+                state = dict(json.loads(row['current_state']),availability='MISSING_OR_CHANGED',
+                    integrity='FAILED',readability='NOT_CHECKED',errors=['官方原文件在流式读回期间变化'])
+                db.execute('UPDATE official_bindings SET current_state=? WHERE version_id=?',
+                           (canonical(state),self.version_id))
+                db.execute('INSERT INTO official_checks(version_id,report) VALUES (?,?)',
+                           (self.version_id,canonical(dict(state,checked_at=now(),check_kind='STREAM_FAILURE',
+                            checker_identity=state.get('checker_identity') or checker_identity()))))
+        raise OSError('Official file changed during streaming; response aborted')
+
+    def close(self):
+        with self.lock:
+            if self.stream.closed:
+                return
+            self.stream.close()
+            with self.assets._transaction() as db:
+                db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',
+                           ('OFFICIAL_FILE_READ', self.owner))
+
+
+class OfficialAcquisitionService:
+    def __init__(self, assets, directory, *, runtime_root=None):
+        self.assets = assets
+        self.root = Path(directory)/'official-acquisitions'
+        self.root.mkdir(parents=True, exist_ok=True)
+        if any(p.is_symlink() for p in (self.root,*self.root.parents)):
+            raise ValueError('Acquisition storage cannot contain symlinks')
+        self.runtime_root = Path(runtime_root or os.environ.get('SIM_PLATFORM_RUNTIME_ROOT',ROOT)).resolve()
+        self.queue, self.stop = queue.Queue(), threading.Event()
+        self.thread = self.lease = self.process = None
+        assets.acquisitions = self
+
+    def _get(self, db, operation_id):
+        row = db.execute('SELECT record FROM acquisition_operations WHERE id=?',(operation_id,)).fetchone()
+        if row is None: raise HTTPException(404,'官方获取操作不存在')
+        return json.loads(row[0])
+
+    def _save(self, db, record, **updates):
+        value = dict(record, **updates, updated_at=now())
+        db.execute('UPDATE acquisition_operations SET record=? WHERE id=?',(canonical(value),value['id']))
+        return value
+
+    def _pin(self, db, record):
+        version = self.assets._version(db,record['version_id'])
+        if version['archived'] or version['descriptor_sha256'] != record['descriptor_sha256']:
+            raise HTTPException(409,'官方版本已归档或冻结描述变化')
+        source_id = version['descriptor']['publication']['official_source_id']
+        source = self.assets.registry.get(source_id)
+        if (source is None or source['evidence'] != version['descriptor']['publication']['evidence'] or
+                digest(self.assets.registry.definition(source_id)) != record['source_record_sha256']):
+            raise HTTPException(409,'固定官方来源目录变化，不能继续旧操作')
+        return version
+
+    def _public(self, value):
+        result = {key:item for key,item in value.items() if key not in ('source','started_at_epoch')}
+        if 'result' in result:
+            result['result'] = {key:item for key,item in result['result'].items() if key!='fingerprint'}
+        directory = self.root/value['id']
+        try:
+            budget = read_json(directory/'budget.json')
+            result.update(network_received_bytes=budget.get('network_received_bytes',0),
+                          network_reserved_bytes=budget.get('network_reserved_bytes',0),
+                          http_requests=budget.get('http_requests',0))
+            progress = read_json(directory/'transport'/(value['source']['id']+'.progress.json'))
+            result.update(received_bytes=progress['bytes'], requests=progress['requests'])
+        except (OSError, ValueError): pass
+        return result
+
+    def operation(self, operation_id):
+        with self.assets.repository.lock:
+            return self._public(self._get(self.assets.repository.db,operation_id))
+
+    def operations(self, version_id):
+        with self.assets.repository.lock:
+            db = self.assets.repository.db
+            self.assets._version(db,version_id)
+            return {'items':[self._public(json.loads(row[0])) for row in db.execute(
+                'SELECT record FROM acquisition_operations WHERE version_id=? ORDER BY rowid DESC LIMIT 20',(version_id,))]}
+
+    def acquire(self, request, key):
+        spec = OfficialAcquisition.model_validate(request).model_dump()
+        if not key or not key.strip() or len(key)>128:
+            raise HTTPException(422,'获取操作需要1–128字符的幂等键')
+        with self.assets._transaction() as db:
+            old = db.execute('SELECT id,request_sha256 FROM acquisition_operations WHERE idempotency_key=?',(key,)).fetchone()
+            if old:
+                if old['request_sha256'] != digest(spec): raise HTTPException(409,'幂等键已绑定其他获取请求')
+                return self._public(self._get(db,old['id']))
+            version = self.assets._version(db,spec['version_id'])
+            if version['descriptor']['publication']['kind'] != 'OFFICIAL_RELEASE':
+                raise HTTPException(409,'只有固定目录登记的官方发布版本可获取')
+            previous = db.execute('SELECT id FROM acquisition_operations WHERE version_id=?',(spec['version_id'],)).fetchone()
+            if previous:
+                raise HTTPException(409,'此版本已有获取操作，请查询或重试原操作：'+previous[0])
+            source = self.assets.registry.definition(version['descriptor']['publication']['official_source_id'])
+            scratch = sum(item['size_bytes'] for item in source.get('files',{}).values()) if source['archive']=='zip' else 0
+            if spec['max_storage_bytes'] < 2*source['size_bytes']+scratch:
+                raise HTTPException(422,'存储预算不足以容纳原文件、传输副本及固定成员')
+            record = {'id':identifier('official-acquire'), 'version_id':spec['version_id'], 'status':'QUEUED',
+                'created_at':now(), 'updated_at':now(), 'limits':{k:v for k,v in spec.items() if k!='version_id'},
+                'descriptor_sha256':version['descriptor_sha256'], 'source':source,
+                'source_record_sha256':digest(source), 'elapsed_seconds':0., 'attempts':0, 'error':None,
+                'network_received_bytes':0,'network_reserved_bytes':0,'size_bytes':source['size_bytes']}
+            self._pin(db,record)
+            db.execute('INSERT INTO acquisition_operations VALUES (?,?,?,?,?)',
+                (record['id'],key,digest(spec),spec['version_id'],canonical(record)))
+            db.execute('INSERT INTO external_references VALUES (?,?,?)',(spec['version_id'],'OFFICIAL_ACQUISITION',record['id']))
+        self.queue.put(record['id'])
+        return self._public(record)
+
+    def cancel(self, operation_id):
+        with self.assets._transaction() as db:
+            record = self._get(db,operation_id)
+            if record['status'] not in ACTIVE: return self._public(record)
+            status = 'CANCELLING' if record['status'] in {'RUNNING','CANCELLING'} else 'CANCELLED'
+            record = self._save(db,record,status=status)
+            if status=='CANCELLED':
+                db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
+            if self.process is not None and self.process[0]==operation_id:
+                try: self.process[1].terminate()
+                except ProcessLookupError: pass
+            return self._public(record)
+
+    def retry(self, operation_id, *, check=False):
+        with self.assets._transaction() as db:
+            record = self._get(db,operation_id)
+            if record['status'] in ACTIVE: return self._public(record)
+            if record['status']=='READY' and not check:
+                return self._public(record)
+            self._pin(db,record)
+            if record['elapsed_seconds'] >= record['limits']['max_seconds']:
+                raise HTTPException(409,'累计时间预算已耗尽；预算及已传输字节不会在重试时重置')
+            record = self._save(db,record,status='QUEUED',error=None)
+            db.execute('INSERT OR IGNORE INTO external_references VALUES (?,?,?)',(record['version_id'],'OFFICIAL_ACQUISITION',operation_id))
+        self.queue.put(operation_id)
+        return self._public(record)
+
+    def check(self, version_id):
+        with self.assets.repository.lock:
+            row = self.assets.repository.db.execute('SELECT id FROM acquisition_operations WHERE version_id=?',(version_id,)).fetchone()
+        if row is None: raise HTTPException(409,'此版本尚未获取原文件')
+        return self.retry(row[0],check=True)
+
+    def _execute(self, operation_id):
+        directory = self.root/operation_id
+        started = time.monotonic()
+        process = None
+        with self.assets._transaction() as db:
+            record = self._get(db,operation_id)
+            if record['status'] != 'QUEUED': return
+            try: self._pin(db,record)
+            except HTTPException as exc:
+                self._save(db,record,status='FAILED',error=exc.detail)
+                db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
+                return
+            remaining = record['limits']['max_seconds']-record['elapsed_seconds']
+            record = self._save(db,record,status='RUNNING',attempts=record['attempts']+1,started_at_epoch=time.time())
+        response_file = directory/'response.json'
+        request = dict(record, operation_root=str(directory),runtime_root=str(self.runtime_root),
+                       registry_root=str(self.assets.registry.root),remaining_seconds=max(.01,remaining))
+        try:
+            if any(p.is_symlink() for p in (directory,*directory.parents)):
+                raise ValueError('获取操作存储路径包含符号链接')
+            directory.mkdir(exist_ok=True)
+            atomic_json(directory/'request.json',request)
+            response_file.unlink(missing_ok=True)
+            if remaining<=0: raise ValueError('累计时间预算已耗尽')
+            environment = dict(os.environ,PYTHONPATH=str(ROOT),CUDA_VISIBLE_DEVICES='',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',HDF5_PLUGIN_PATH='',SIM_PLATFORM_ACQUISITION_PARENT_PID=str(os.getpid()))
+            with self.assets.repository.lock:
+                current = self._get(self.assets.repository.db,operation_id)
+                if current['status']=='CANCELLING': raise ValueError('获取已取消')
+                process = subprocess.Popen([sys.executable,'-m','local_platform.data_assets.acquisition_worker',
+                    str(directory/'request.json'),str(response_file)],cwd=ROOT,env=environment,
+                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+                self.process = (operation_id,process)
+            try: process.wait(timeout=max(.01,remaining))
+            except subprocess.TimeoutExpired:
+                process.terminate()
+                try: process.wait(timeout=3)
+                except subprocess.TimeoutExpired: process.kill(); process.wait()
+                raise ValueError('累计时间预算已耗尽；传输检查点保留')
+            response = read_json(response_file)
+            if process.returncode or not response.get('ok'):
+                raise ValueError(response.get('error') or '获取worker中断；传输检查点保留')
+            result = response['result']
+            with self.assets._transaction() as db:
+                current = self._get(db,operation_id)
+                self._pin(db,current)
+                if current['status']=='CANCELLING': raise ValueError('获取已取消')
+                file_path = directory/result['file_name']
+                if result['file_name'] != 'source.'+record['source']['archive'] or stamp(file_path) != result['fingerprint']:
+                    raise ValueError('获取发布文件身份变化')
+                if result['source_record_sha256'] != record['source_record_sha256'] or result['source_sha256'] != record['source']['sha256']:
+                    raise ValueError('获取发布来源身份变化')
+                report = dict(result,checked_at=now(),operation_id=operation_id)
+                db.execute('INSERT INTO official_checks(version_id,report) VALUES (?,?)',(record['version_id'],canonical(report)))
+                binding = db.execute('SELECT * FROM official_bindings WHERE version_id=?',(record['version_id'],)).fetchone()
+                if binding is None:
+                    db.execute('INSERT INTO official_bindings VALUES (?,?,?,?,?)',
+                        (record['version_id'],operation_id,result['file_name'],canonical(result['fingerprint']),canonical(result)))
+                else:
+                    db.execute('UPDATE official_bindings SET fingerprint=?,current_state=? WHERE version_id=?',
+                        (canonical(result['fingerprint']),canonical(result),record['version_id']))
+                record = self._save(db,current,status='READY',error=None,result=report,
+                    elapsed_seconds=current['elapsed_seconds']+time.monotonic()-started,started_at_epoch=None)
+                db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
+        except Exception as exc:
+            with self.assets._transaction() as db:
+                current = self._get(db,operation_id)
+                status = 'CANCELLED' if current['status']=='CANCELLING' else ('QUEUED' if self.stop.is_set() else 'FAILED')
+                self._save(db,current,status=status,error=str(exc)[:500],
+                    elapsed_seconds=current['elapsed_seconds']+time.monotonic()-started,started_at_epoch=None)
+                if status!='QUEUED':
+                    db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',operation_id))
+        finally:
+            self.process = None
+
+    def refresh(self, db, *, version_id=None, asset_id=None):
+        current_checker = checker_identity()
+        clause,args = (' WHERE b.version_id=?',(version_id,)) if version_id else ((' WHERE v.asset_id=?',(asset_id,)) if asset_id else ('',()))
+        rows = db.execute('SELECT b.* FROM official_bindings b JOIN versions v ON v.id=b.version_id'+clause,args)
+        for row in rows:
+            state = json.loads(row['current_state'])
+            try:
+                if stamp(self.root/row['operation_id']/row['file_name']) != json.loads(row['fingerprint']):
+                    raise ValueError('文件指纹已变化，请重新检查')
+            except (OSError,ValueError):
+                state.update(availability='MISSING_OR_CHANGED',integrity='NOT_CHECKED',readability='NOT_CHECKED',
+                             errors=['官方原文件缺失或变化，历史检查不代表当前可用'])
+                db.execute('UPDATE official_bindings SET current_state=? WHERE version_id=?',(canonical(state),row['version_id']))
+                continue
+            if state.get('checker_identity') != current_checker or state.get('checker_identity_stable') is not True:
+                state.update(readability='NOT_CHECKED', archive_readability='NOT_CHECKED',
+                    format_notice='历史格式报告缺少当前检查器身份或身份已变化；请重新核验原文件。原文件可用性和完整性单独保留。')
+                db.execute('UPDATE official_bindings SET current_state=? WHERE version_id=?',(canonical(state),row['version_id']))
+
+    def require_available(self, db, version_id, visited=None):
+        visited = set() if visited is None else visited
+        if version_id in visited: return
+        visited.add(version_id)
+        self.refresh(db,version_id=version_id)
+        version = self.assets._version(db,version_id)
+        if version.get('official_binding') and version['availability']!='AVAILABLE':
+            raise HTTPException(409,'官方原文件当前不可用，不能新增消费者或派生版本')
+        for parent in version['descriptor']['process']['parent_version_ids']:
+            self.require_available(db,parent,visited)
+
+    def open_file(self, version_id):
+        with self.assets._transaction() as db:
+            self.require_available(db,version_id)
+            version = self.assets._version(db,version_id)
+            if version['archived']: raise HTTPException(409,'已归档版本不可读回')
+            row = db.execute('SELECT * FROM official_bindings WHERE version_id=?',(version_id,)).fetchone()
+            if row is None: raise HTTPException(409,'官方原文件尚未获取')
+            path = self.root/row['operation_id']/row['file_name']
+            try:
+                if stamp(path)!=json.loads(row['fingerprint']): raise ValueError('Changed')
+                fd = os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+                s = os.fstat(fd)
+                if [s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns]!=json.loads(row['fingerprint']):
+                    os.close(fd); raise ValueError('Changed')
+            except (OSError,ValueError) as exc: raise HTTPException(409,'读取期间文件变化') from exc
+            stream = os.fdopen(fd,'rb')
+            owner = identifier('official-read')
+            db.execute('INSERT INTO external_references VALUES (?,?,?)',
+                       (version_id,'OFFICIAL_FILE_READ',owner))
+            checksum = version['descriptor']['files'][0]['sha256']
+            return PinnedRead(stream,self.assets,owner,version_id,json.loads(row['fingerprint']),checksum), row['file_name'],s.st_size,checksum
+
+    def _dispatch(self):
+        while not self.stop.is_set():
+            operation_id = self.queue.get()
+            if operation_id is None: return
+            self._execute(operation_id)
+
+    def start(self):
+        if self.thread is not None: return
+        lease = (self.root/'worker.lock').open('a')
+        try: fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            lease.close(); raise RuntimeError('Another official acquisition worker owns this directory')
+        self.lease = lease
+        self.queue = queue.Queue(); self.stop.clear()
+        with self.assets._transaction() as db:
+            db.execute("DELETE FROM external_references WHERE owner_kind='OFFICIAL_FILE_READ'")
+            for row in db.execute('SELECT record FROM acquisition_operations').fetchall():
+                record = json.loads(row[0])
+                if record['status'] not in ACTIVE: continue
+                charged = record['elapsed_seconds']
+                if record.get('started_at_epoch'):
+                    charged += max(0,time.time()-record['started_at_epoch'])
+                cancelled = record['status']=='CANCELLING'
+                record = self._save(db,record,status='CANCELLED' if cancelled else 'QUEUED',
+                    elapsed_seconds=charged,started_at_epoch=None)
+                if cancelled:
+                    db.execute('DELETE FROM external_references WHERE owner_kind=? AND owner_id=?',('OFFICIAL_ACQUISITION',record['id']))
+                else: self.queue.put(record['id'])
+        self.thread = threading.Thread(target=self._dispatch,daemon=True,name='official-source-io')
+        self.thread.start()
+
+    def close(self):
+        self.stop.set(); self.queue.put(None)
+        if self.process:
+            try: self.process[1].terminate()
+            except ProcessLookupError: pass
+        if self.thread:
+            self.thread.join(timeout=10)
+            if self.thread.is_alive():
+                if self.process:
+                    self.process[1].kill(); self.process[1].wait()
+                self.thread.join(timeout=5)
+            self.thread=None
+        if self.lease: self.lease.close(); self.lease=None

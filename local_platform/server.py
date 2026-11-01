@@ -1005,6 +1005,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .data_assets.service import DataAssetService
     from .dataset_assets import PublishedDatasetAssets
     from .data_assets.composition import DatasetCompositionService
+    from .data_assets.acquisition import OfficialAcquisitionService
     from .resource_generation.bindings import ResourceGenerationBindings
     from .resource_generation.api import mount_resource_generation_api
     from .resource_evaluation.service import ResourceEvaluationService
@@ -1030,6 +1031,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     scene_composition = SceneCompositionService(resource_files, manager.directory)
     composed_tasks = ComposedTaskService(resource_files, manager.directory)
     data_assets = DataAssetService(manager.directory)
+    official_acquisitions = OfficialAcquisitionService(data_assets, manager.directory)
     resource_generation = ResourceGenerationBindings(composed_tasks, manager.directory)
     resource_evaluation = ResourceEvaluationService(manager, composed_tasks)
     manager.resource_evaluation = resource_evaluation
@@ -1045,12 +1047,14 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         manager.start()
         generation.start()
         dataset_compositions.start()
+        official_acquisitions.start()
         capture.start()
         try:
             yield
         finally:
             try:
                 capture.close()
+                official_acquisitions.close()
                 dataset_compositions.close()
                 generation.close()
                 manager.close()
@@ -1072,6 +1076,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.scene_composition = scene_composition
     app.state.composed_tasks = composed_tasks
     app.state.data_assets = data_assets
+    app.state.official_acquisitions = official_acquisitions
     app.state.resource_generation = resource_generation
     app.state.resource_evaluation = resource_evaluation
     app.state.dataset_assets = dataset_assets

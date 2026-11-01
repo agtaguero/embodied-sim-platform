@@ -155,3 +155,13 @@ class CompositionPreview(Input):
 
 class CompositionPublish(CompositionPreview):
     preview_sha256: str = Field(pattern=r'^[a-f0-9]{64}$')
+
+
+class OfficialAcquisition(Input):
+    version_id: str = Field(min_length=1, max_length=100, pattern=r'^[A-Za-z0-9_.-]+$')
+    max_network_bytes: int = Field(default=0, ge=0, le=32*1024**3)
+    max_storage_bytes: int = Field(default=8*1024**3, ge=1024**2, le=64*1024**3)
+    max_expanded_bytes: int = Field(default=4*1024**3, ge=1024, le=32*1024**3)
+    minimum_free_bytes: int = Field(default=1024**3, ge=0, le=1024**4)
+    max_seconds: int = Field(default=600, ge=1, le=14400)
+    max_requests: int = Field(default=512, ge=1, le=4096)

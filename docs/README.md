@@ -7,6 +7,7 @@
 - [场景可视编辑与原生组合](scene-composition.md)：固定资产组合、三维位姿与配置编辑、实际 MuJoCo 编译、短步诊断和版本边界。
 - [组合任务与可恢复实例](composed-tasks.md)：真实模型绑定、初始化、完整状态保存与恢复，以及独立的配置试运行证据。
 - [固定实例数据生成与托管数据资产](resource-dataset-consumption.md)：真实初态恢复、专家轨迹、发布核验、来源划分与独立读回。
+- [固定官方数据原文件获取](official-data-acquisition.md)：固定来源、累计预算、断点获取、独立格式检查与原文件读回；不以格式通过代替原生任务成功。
 - [托管数据集组合与交付](dataset-composition.md)：固定任务/profile 兼容检查、实际数组去重、父来源保护、独立发布与真实数据读回。
 - [固定实例的真实模型评测](resource-model-evaluation.md)：恢复原生初态、双相机观测、模型动作闭环、冻结计划与可恢复批次。
 - [官方协议目录与案例计划](evaluation-protocol-catalog.md)：固定来源、完整与子集案例、协议差异和明确的原生执行缺口。

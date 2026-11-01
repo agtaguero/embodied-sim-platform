@@ -26,11 +26,18 @@ class DataAssetService:
         self.registry = registry if registry is not None else OfficialSourceRegistry()
         self.repository = Repository(directory)
         self.dataset_assets = None
+        self.acquisitions = None
 
     def _guard(self):
         return self.dataset_assets.lock if self.dataset_assets is not None else nullcontext()
 
     def _refresh_managed(self, db, **selection):
+        if self.acquisitions is not None:
+            self.acquisitions.refresh(db, **selection)
+        else:
+            db.execute("UPDATE official_bindings SET current_state=?", (canonical({
+                "availability":"UNKNOWN", "integrity":"NOT_CHECKED", "readability":"NOT_CHECKED",
+                "task_result":"NOT_CHECKED", "errors":["官方原文件存储服务尚未连接"]}),))
         if self.dataset_assets is not None:
             self.dataset_assets.refresh(db, **selection)
         else:
@@ -81,6 +88,17 @@ class DataAssetService:
                                (version_id,)).fetchone()
             result["last_integrity_check"] = json.loads(check[0]) if check else None
             result["notice"] = "托管文件状态来自本次读取；历史检查单独保留。文件可读不代表重新完成原生回放或训练兼容验证。"
+        official = db.execute("SELECT * FROM official_bindings WHERE version_id=?", (version_id,)).fetchone()
+        if official:
+            result.update(json.loads(official["current_state"]))
+            result.pop("fingerprint", None)
+            result["official_binding"] = {"operation_id":official["operation_id"],
+                "file_name":official["file_name"], "storage_kind":"OFFICIAL_ORIGINAL"}
+            report = db.execute("SELECT report FROM official_checks WHERE version_id=? ORDER BY id DESC LIMIT 1", (version_id,)).fetchone()
+            result["last_official_check"] = json.loads(report[0]) if report else None
+            if result["last_official_check"]:
+                result["last_official_check"].pop("fingerprint", None)
+            result["notice"] = "固定官方原文件已独立绑定；来源与格式检查不代表本次原生回放、任务成功或训练兼容。"
         return result
 
     @classmethod
@@ -236,6 +254,9 @@ class DataAssetService:
                 for parent_id in spec["parent_version_ids"]:
                     self.dataset_assets.require_available(db, parent_id)
             parents = [self._version(db, parent_id) for parent_id in spec["parent_version_ids"]]
+            if self.acquisitions is not None:
+                for parent_id in spec["parent_version_ids"]:
+                    self.acquisitions.require_available(db, parent_id)
             if any(parent["archived"] for parent in parents):
                 raise HTTPException(409, "不能从已归档版本登记派生版本")
             descriptors = [parent["descriptor"] for parent in parents]
@@ -282,6 +303,8 @@ class DataAssetService:
     def add_reference(self, version_id, request):
         spec = Reference.model_validate(request).model_dump()
         with self._transaction() as db:
+            if self.acquisitions is not None:
+                self.acquisitions.require_available(db, version_id)
             if self.dataset_assets is not None:
                 self.dataset_assets.require_available(db, version_id)
             if self._version(db, version_id)["archived"]:
@@ -306,6 +329,8 @@ class DataAssetService:
             if spec["archived"] and self._references(db, version_id):
                 raise HTTPException(409, "该版本仍被派生版本或外部操作引用")
             if not spec["archived"]:
+                if self.acquisitions is not None:
+                    self.acquisitions.require_available(db, version_id)
                 parents = version["descriptor"]["process"]["parent_version_ids"]
                 if any(self._version(db, parent)["archived"] for parent in parents):
                     raise HTTPException(409, "请先恢复父版本")

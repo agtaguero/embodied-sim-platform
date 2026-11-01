@@ -1,10 +1,56 @@
 """Registration and server-owned published dataset association APIs."""
 from fastapi import Header, HTTPException, Query, Response
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 
 from .models import ArchiveVersion, DeriveVersion, PublishedDataset, Reference, RegisterAsset
 
 
 def mount_data_assets_api(app, service):
+    def acquisition():
+        if service.acquisitions is None:
+            raise HTTPException(503, "官方获取服务尚未配置")
+        return service.acquisitions
+
+    from .models import OfficialAcquisition
+
+    @app.post("/api/official-acquisitions", status_code=202)
+    def acquire_official(spec: OfficialAcquisition, idempotency_key: str | None = Header(default=None)):
+        return acquisition().acquire(spec.model_dump(), idempotency_key)
+
+    @app.get("/api/official-acquisitions/{operation_id}")
+    def acquisition_operation(operation_id: str):
+        return acquisition().operation(operation_id)
+
+    @app.post("/api/official-acquisitions/{operation_id}/cancel")
+    def cancel_acquisition(operation_id: str):
+        return acquisition().cancel(operation_id)
+
+    @app.post("/api/official-acquisitions/{operation_id}/retry", status_code=202)
+    def retry_acquisition(operation_id: str):
+        return acquisition().retry(operation_id)
+
+    @app.get("/api/data-asset-versions/{version_id}/acquisitions")
+    def version_acquisitions(version_id: str):
+        return acquisition().operations(version_id)
+
+    @app.post("/api/data-asset-versions/{version_id}/check-official", status_code=202)
+    def check_official(version_id: str):
+        return acquisition().check(version_id)
+
+    @app.get("/api/data-asset-versions/{version_id}/official-file")
+    def official_file(version_id: str):
+        stream, name, size, checksum = acquisition().open_file(version_id)
+        def chunks():
+            try:
+                while block := stream.read(1024**2):
+                    yield block
+            finally:
+                stream.close()
+        return StreamingResponse(chunks(), media_type="application/octet-stream", headers={
+            "Content-Length":str(size), "ETag":'"'+checksum+'"',
+            "Content-Disposition":'attachment; filename="'+name+'"'}, background=BackgroundTask(stream.close))
+
     def compositions():
         value = getattr(service, "compositions", None)
         if value is None:

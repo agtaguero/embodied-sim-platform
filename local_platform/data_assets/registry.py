@@ -31,6 +31,7 @@ class OfficialSourceRegistry:
     def __init__(self, root=None):
         self.root = Path(root) if root is not None else ROOT
         self.items = {}
+        self.definitions = {}
         existing = []
         for filename, schema in FILES.items():
             path = self.root / "config" / "generation" / filename
@@ -74,6 +75,7 @@ class OfficialSourceRegistry:
                 if source_id in self.items and self.items[source_id] != normalized:
                     raise ValueError("Conflicting official source identifier")
                 self.items[source_id] = normalized
+                self.definitions[source_id] = deepcopy(source)
         if any(source_id not in self.items for source_id in existing):
             raise ValueError("Official registry references a missing source binding")
 
@@ -83,3 +85,7 @@ class OfficialSourceRegistry:
     def get(self, source_id):
         value = self.items.get(source_id)
         return deepcopy(value) if value is not None else None
+
+    def definition(self, source_id):
+        """Server-owned fixed bytes and member map; never populated from API inputs."""
+        return deepcopy(self.definitions[source_id])

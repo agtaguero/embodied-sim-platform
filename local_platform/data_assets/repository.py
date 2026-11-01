@@ -59,6 +59,29 @@ class Repository:
                 version_id TEXT NOT NULL REFERENCES versions(id),
                 checked_at TEXT NOT NULL, report TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS acquisition_operations (
+                id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+                request_sha256 TEXT NOT NULL, version_id TEXT NOT NULL UNIQUE REFERENCES versions(id),
+                record TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS official_bindings (
+                version_id TEXT PRIMARY KEY REFERENCES versions(id),
+                operation_id TEXT NOT NULL REFERENCES acquisition_operations(id),
+                file_name TEXT NOT NULL, fingerprint TEXT NOT NULL, current_state TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS official_checks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                version_id TEXT NOT NULL REFERENCES versions(id), report TEXT NOT NULL
+            );
+            CREATE TRIGGER IF NOT EXISTS immutable_official_binding
+                BEFORE UPDATE OF version_id,operation_id,file_name ON official_bindings
+                BEGIN SELECT RAISE(ABORT,'Official file bindings are immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS retained_official_binding BEFORE DELETE ON official_bindings
+                BEGIN SELECT RAISE(ABORT,'Official source files and bindings are retained'); END;
+            CREATE TRIGGER IF NOT EXISTS immutable_official_check BEFORE UPDATE ON official_checks
+                BEGIN SELECT RAISE(ABORT,'Official check history is immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS retained_official_check BEFORE DELETE ON official_checks
+                BEGIN SELECT RAISE(ABORT,'Official check history is retained'); END;
             CREATE TRIGGER IF NOT EXISTS immutable_managed_binding
                 BEFORE UPDATE OF version_id,dataset_id,manifest_sha256,created_at ON managed_bindings
                 BEGIN SELECT RAISE(ABORT,'Managed dataset bindings are immutable'); END;
