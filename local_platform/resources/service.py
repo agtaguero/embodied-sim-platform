@@ -211,7 +211,7 @@ class ResourceService:
                 raise HTTPException(413, "资源依赖闭包超过字节限制")
             return result
 
-    def import_bundle(self, bundle):
+    def import_bundle(self, bundle, *, publish=None):
         value = MetadataBundle.model_validate(bundle).model_dump(mode="json")
         if digest({key: item for key, item in value.items() if key != "sha256"}) != value["sha256"]:
             raise HTTPException(409, "元数据包摘要不一致")
@@ -260,6 +260,8 @@ class ResourceService:
                         raise HTTPException(409, "不能通过导入修改官方资源或提升来源身份；请创建自定义派生资源")
                     self.repository.insert(record, references(record))
                     imported += 1
+                if publish is not None:
+                    publish()
         except sqlite3.IntegrityError as exc:
             raise HTTPException(409, "资源版本编号或引用发生冲突；未导入任何版本") from exc
         return {"roots": [public(lookup(ref)) for ref in value["roots"]],
