@@ -1,0 +1,130 @@
+{
+  "schema_version": "validation-branch-cleanup.v1",
+  "completed_at": "2026-11-01T12:01:57.112348+00:00",
+  "status": "completed_with_one_required_development_branch",
+  "base_main": "80cfc1cddf41d211c54686e72b462418c28baa78",
+  "scope": "Remove unnecessary local branch names; preserve frozen worktree paths, commit identities, file contents and unfinished work. No application code or data deletion.",
+  "deleted_branches": [
+    {
+      "branch": "codex/generation-libero-wave9",
+      "original_tip": "835aa5db206c4e6e8576bcf99c35183d0ad9e2a4",
+      "action": "detached_existing_worktree_at_same_commit_then_branch_d",
+      "worktree_preserved": "/home/byd/.codex/worktrees/generation-libero-wave9/sim-platform"
+    },
+    {
+      "branch": "codex/generation-provider-registry",
+      "original_tip": "f0e89c04674bf062df2d970ad878d34f21c65e52",
+      "action": "detached_existing_worktree_at_same_commit_then_branch_d",
+      "worktree_preserved": "/tmp/sim-platform-generation-provider-registry"
+    },
+    {
+      "branch": "codex/generation-robocasa-predicates",
+      "original_tip": "f9c6b8effef8a4ba84ea31db2451620ebfd696a0",
+      "equivalent_main_commit": "2fb926adecaa1b42cd8336745dcbfed15cf79121",
+      "stable_patch_id": "97997f8ffaeff0ec398f171b100a2535728a002d",
+      "checkpoint": "checkpoint/2026-11-01-before-predicate-branch-retirement",
+      "method": "Preserve old commit under annotated checkpoint and original detached worktree. In this task exclusive worktree, rebase private/unshared branch onto main; Git skipped the already-applied patch. Verify resulting tip exactly equals main, then detach and git branch -d.",
+      "normalized_tip_before_delete": "80cfc1cddf41d211c54686e72b462418c28baa78",
+      "ancestor_check_passed": true
+    }
+  ],
+  "remaining_branches": [
+    {
+      "branch": "main",
+      "reason": "Validated primary integration branch."
+    },
+    {
+      "branch": "codex/generation-simpler-expert",
+      "tip": "2c0dabc44f0918d33209f8473f58ec7a8d517ea8",
+      "reason": "Only branch preserving three unmerged, patch-distinct WIP commits; native functionality has not passed admission. No automatic merge or deletion of unvalidated work.",
+      "unique_commits": [
+        "6a637b8e7d35c1252ca9825080d67a524ac84bcc",
+        "757da10ae909091e7a634fe6cb23bd3526f8d922",
+        "2c0dabc44f0918d33209f8473f58ec7a8d517ea8"
+      ],
+      "evidence": "docs/validation/validation-generation-simpler-motion-20261025.json",
+      "acceptance_state": "formal_partial_not_admitted; historical run had 14 accepted of 50 attempts, short of the then-required 20; 36 rejected. Later policy changes do not retrospectively admit the old evidence.",
+      "deletion_condition": "Complete applicable native/identity validation and regression on current main, integrate linearly and verify, preserve needed ignored data, release worktree branch reference, then git branch -d.",
+      "existing_untracked_items": [
+        ".runtimes",
+        ".venv",
+        "apps/web/node_modules"
+      ],
+      "untracked_ownership": "Existing valid links in the unfinished Simpler task, unchanged."
+    }
+  ],
+  "worktrees": {
+    "codex/generation-libero-wave9": {
+      "path": "/home/byd/.codex/worktrees/generation-libero-wave9/sim-platform",
+      "head_unchanged": true,
+      "tracked_ignored_untracked_bytes_and_links_unchanged": true,
+      "total_files_and_links": 788,
+      "content_sha256": "c5c6457629104c42d8f4117ee8492f53d65a57799a681c60721cdbc305ee0788",
+      "current_branch": ""
+    },
+    "codex/generation-provider-registry": {
+      "path": "/tmp/sim-platform-generation-provider-registry",
+      "head_unchanged": true,
+      "tracked_ignored_untracked_bytes_and_links_unchanged": true,
+      "total_files_and_links": 713,
+      "content_sha256": "7ca7fc5e9ef55618e3b50e0a9fff0534db60b65734291bb7970e8419e45de3be",
+      "current_branch": ""
+    },
+    "codex/generation-robocasa-predicates": {
+      "path": "/tmp/sim-platform-generation-robocasa-predicates",
+      "head_unchanged": true,
+      "tracked_ignored_untracked_bytes_and_links_unchanged": true,
+      "total_files_and_links": 721,
+      "content_sha256": "693e1a9d2064277bdb8dde1cd41f079d8badf06cf6271f791d938d3dfbb0bca7",
+      "current_branch": ""
+    },
+    "codex/generation-simpler-expert": {
+      "path": "/tmp/sim-platform-generation-simpler-expert",
+      "head_unchanged": true,
+      "tracked_ignored_untracked_bytes_and_links_unchanged": true,
+      "total_files_and_links": 889,
+      "content_sha256": "bfb168f392e811a135889d51d05661472271875c6c3e6e94fcd1fc2eb11ccf3c",
+      "current_branch": "codex/generation-simpler-expert"
+    }
+  },
+  "preservation_checks": {
+    "tracked_ignored_untracked_regular_files_and_links": 3111,
+    "all_hashes_and_link_targets_match_before": true,
+    "all_four_original_heads_unchanged": true,
+    "main_code_tree_unchanged": true,
+    "main_history_not_rewritten": true,
+    "force_delete_used": false,
+    "remote_configured": false,
+    "pushed": false,
+    "system_process_review": "204 readable user processes inspected for target argv/cwd/open-file references: none. Two unrelated OS session/mount helpers (sd-pam, fusermount3) lacked cwd/fd access; not claimed as full system coverage.",
+    "active_thread_review": "Only this cleanup task active in the app; no active conversation listed at the four target worktree paths.",
+    "branch_name_dependency_review": "L9/provider execution scripts validate fixed path/HEAD/source identities; provider records symbolic branch name only as metadata. No required symbolic HEAD gate found.",
+    "predicate_rebase_eligibility": "No remote/upstream and no other current branch/tag/worktree descendant dependency; historical repair dependencies were already closed by prior main integration. Exact historical commit protected before normalization."
+  },
+  "validation": {
+    "kind": "Git ancestry, stable patch equivalence, exact tree equality, file hashes/link targets, status and documentation checks.",
+    "pytest": "Not rerun this turn: no application/config/protocol/test source changes. Earlier regression remains historical evidence, not presented as a new run.",
+    "main_pre_documentation_status": "clean",
+    "test_artifacts_generated": false
+  },
+  "documentation_commit_policy": "Single new cleanup record committed directly on clean main via the shared-directory small-documentation exception, using an explicit path; no temporary development branch created.",
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/branch-cleanup-20261101/before.json.gz",
+      "sha256": "9bd4e17f4303eeccc6f1a733fa785ed5913fb65649bf9c8c249bc3c9d464ce7a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/branch-cleanup-20261101/merged-branch-results.json",
+      "sha256": "3fc2aea86d66d5a3b4dddcacc3d6b281358a4fff4bd19444da7f7fccd2b68c0a"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/branch-cleanup-20261101/predicate-branch-result.json",
+      "sha256": "e50dbff4fe7bae7a89dbf0a338164fb62ad017ad4aed07d00e84848d55500f00"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/validation/branch-cleanup-20261101/after-check.json",
+      "sha256": "7113630111f58440dd8befb66565a90a6a59eda4ff907551b69ef60cd1134dbe"
+    }
+  ],
+  "finalization_record": "/home/byd/Projects/sim-platform/.local-data/validation/branch-cleanup-20261101/finalization.json"
+}
