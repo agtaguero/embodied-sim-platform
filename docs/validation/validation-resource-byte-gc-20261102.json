@@ -4,7 +4,7 @@
   "unit": "G1 owned resource byte collection",
   "base_commit": "90bafa7",
   "branch": "codex/resource-byte-gc",
-  "status": "unit_verified_in_isolated_worktree; main_integration_pending",
+  "status": "unit_and_integrated_branch_verified; awaiting_parent_main_fast_forward",
   "scope": [
     "owned platform upload blobs and interrupted request staging",
     "digest-bound preview/execute/history",
@@ -73,6 +73,37 @@
     "owner_lifecycle_regression": {
       "passed": 36,
       "skipped": 0
+    },
+    "final_full_regression": {
+      "tests": 5884,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 3,
+      "passed": 5881,
+      "seconds": 418.104,
+      "skip_details": [
+        {
+          "test": "tests.test_generation_ppo_two_robot_pick::test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "test": "tests.test_generation_ppo_two_robot_pick::test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "test": "tests.test_protocol_execution_native::test_real_libero_saved_state_warmup_cameras_and_control",
+          "reason": "explicit native LIBERO environment required"
+        }
+      ],
+      "junit_sha256": "b8171ca606714ef54a9d3ccc0bf07a3dacdea7ce6cdae63370d45e756be985ff",
+      "tested_commit": "2ec2ed4",
+      "environment": "mainline defaults; no CUDA/GL overrides; only isolated data and PYTHONDONTWRITEBYTECODE=1"
+    },
+    "interrupted_regression": {
+      "status": "interrupted_not_acceptance",
+      "passed_before_interrupt": 597,
+      "reason": "Unnecessary CUDA/GL overrides removed before formal run. Old JUnit replaced by final complete result; separate interrupted classification retained.",
+      "metadata": "pytest-interrupted-597.json"
     }
   },
   "identity": {
@@ -93,18 +124,18 @@
     "local_platform/resource_files/service.py": "91b21a2782e2e9d042f83ad365a16e0063ab9ab680397999127b319c3fb3f1e6",
     "local_platform/resources/service.py": "7a5f3e481554debe739998c397ebaa3cb713d4b4f0bd4ec486df03d082e84069",
     "local_platform/resources/repository.py": "2d351ea48f790be18381667f3d4be8401c426281706e6ff0c89ba139ff9d7362",
-    "local_platform/server.py": "687b8d0ef87a6d76417c30128f1a65c1e4e8dd4f01aafe6d17b5473f2415e6bf",
+    "local_platform/server.py": "880b48321a5b25e11cc84bbda4f39643dcd51a75bbdd0246c2e0c2fba2a127d5",
     "apps/web/src/ResourceCenter.tsx": "efe34cb72def0ec5d477220d57655bc45cc7a02aa3168ff942f1a841236986bc",
     "apps/web/src/ResourceByteGC.tsx": "b13de9c6ca9e50903f2ac48eb64b91d62eae4471c4443b5653b23f305750833a"
   },
   "build_sha256": {
+    "assets/AssetPreview-BbaHyCc_.js": "c9261edc23cc6b76a3bd06a384e2ef36780c737c94d8ada2f107f097f3c04962",
     "assets/AssetPreview-Co8q2DUw.css": "30370276a6b45316a882221b03f7899517936f51bf8d3b6faf18cf8816d7ff65",
-    "assets/AssetPreview-DfD0heSz.js": "cad769a08bc6450c1738b26f8003d50a75c56ea9a92560a5f178cfb9b28b1b98",
     "assets/SceneEditor-DMzaGQY9.css": "952e3b086cb6de432b5c09d64876d6f5b2033dd8190d7cf4da77c1a349078f1f",
-    "assets/SceneEditor-XbQ-cLGJ.js": "f718ac6deefc91d4b497a8283968a8f09cb6f152884f810955532ae8cfbf5e2f",
-    "assets/index-COQyeKLU.js": "e446819a6fefd728c3828fe13f9bc13c03c1defce8269b660cb162683c977231",
-    "assets/index-TFeEHOGc.css": "09622a77618871180d03bc74749b432a739ef232c85a07bdf791a62c67a95a5d",
-    "index.html": "e3a77e3fef6f3d462a691f6f381da77d9c5dc31bca021ccfbc9cd183e69d0134"
+    "assets/SceneEditor-DV4VjSrj.js": "dc50ca7253ff21f6e6240ea160ee49998458f8055a5519cbf6fcfdc560457943",
+    "assets/index-BWhAaVMs.css": "8dc25373c3bc3ccc37bbc80279ae27f360e995b713873340452bc1eec082e0d6",
+    "assets/index-BbiFPBXR.js": "5f4ec2355acfaff8ad527655b81f7eda18ff447ca564ff1cb7cc930a2793264e",
+    "index.html": "342641563ad2dc644d0d02321ea0bf5bdf11cfaf25f5c21f89c31c4d45b3d59e"
   },
   "boundaries": [
     "Unknown pre-existing bytes and incomplete ownership records are retained.",
@@ -112,7 +143,7 @@
     "No scanning environment, model weights, official datasets or installation/download caches.",
     "Logical bytes unlinked are not filesystem allocated blocks.",
     "Single-node local filesystem/SQLite; not multi-node validation.",
-    "No GPU, native model evaluation or full-platform pytest in this unit; parent runs full regression before integration."
+    "Full pytest uses mainline default compute environment. No separate formal GPU/model evaluation was launched for GC; three explicit skips are listed in final_full_regression."
   ],
   "cleanup": {
     "status": "completed",
@@ -140,6 +171,26 @@
       "files_removed": 338,
       "logical_bytes_removed": 6575041,
       "inventory_sha256": "675fe3205cbd1bf69c5f10620e53fabd3afee9e1bc62c57cf65ccaf06b5808b0"
+    },
+    "final_regression_cleanup": {
+      "file_count": 50715,
+      "logical_bytes_removed": 324169427,
+      "inventory_sha256": "918c4903e0b3c13dbf9de8dc1cde0529b035ccb7bc1ae9610e428d2ae1d771e8",
+      "runtime_links_removed": 3,
+      "frontend_dependency_links_removed": 1,
+      "fixture_copies_removed": 2,
+      "retained_fixture_sources": [
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.npz",
+          "sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+          "size_bytes": 183813
+        },
+        {
+          "path": "/home/byd/Projects/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.json",
+          "sha256": "c001c18e93e6e728aa96287ab758e23ebf69b4279bc126de920d4078b10e5d40",
+          "size_bytes": 1139
+        }
+      ]
     }
   },
   "review_fixes": {
@@ -147,5 +198,38 @@
     "empty_reservations": "Exclusive lease, ownership check and bounded absent-path pruning, committed independently with a persistent scan cursor.",
     "source_scope": "gc.py only; no provider, model, checker/parser, native worker or UI changes.",
     "owner_lifecycle": "Absent reservations used by preview/executing/unknown nonterminal plans are protected; completed and blocked are terminal. A partial index limits protection scans to unfinished history."
+  },
+  "integration": {
+    "initial_main_base": "404a8ee",
+    "tested_code_commit": "2ec2ed4",
+    "documentation_only_main_base": "2b1fe93",
+    "rebased_code_commit": "24530ab",
+    "identical_code_trees": {
+      "local_platform": "03186273329dc34110c4a35ecf7048af3478c909",
+      "apps": "67bae8dce47ec0fd6e927ee3d3b8f93091beb037",
+      "tests": "fdbb102c42dc048ed0a7b09686606e316fcc0993",
+      "contracts": "89fbd64018153d4113bdf54a9102db7e134b8116",
+      "config": "aff68c500407611b64079d3fc02b3bfb3e0e4beb"
+    },
+    "gc_files_identical_after_initial_rebase": 13,
+    "server_delta": "Exactly one GC import plus one mount; existing dataset-composition and LIBERO protocol-execution wiring preserved.",
+    "full_pytest_environment": {
+      "compute_environment": {
+        "CUDA_VISIBLE_DEVICES": null,
+        "LIBGL_ALWAYS_SOFTWARE": null,
+        "MUJOCO_GL": null,
+        "EGL_PLATFORM": null
+      },
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "SIM_PLATFORM_DATA": "/tmp/resource-byte-gc-evidence-20261102/regression-final-data",
+      "basetemp": "/tmp/resource-byte-gc-evidence-20261102/pytest-final"
+    },
+    "temporary_input_inventory_sha256": "397051d0da5f8945afe44c14ee81cb5d9213fe093f4a2a01111ab9e784cb647a",
+    "frontend_build": "npm --prefix apps/web run build -- --configLoader runner; passed, 1622 modules, 7 files",
+    "source_identity_comparison": {
+      "provider_count": 88,
+      "model_count": 3,
+      "all_unchanged_against_main": true
+    }
   }
 }
