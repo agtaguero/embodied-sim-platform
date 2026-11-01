@@ -24,6 +24,7 @@ class PublishedDatasetAssets:
         self.data_assets, self.generation, self.resources = data_assets, generation, resources
         self.lock = generation.lock
         self.active_checks = {}
+        self.compositions = None
         # First reconcile pre-bridge metadata reservations. Do not maintain a
         # second, independently writable split ledger for managed data.
         with self.lock, data_assets.repository.lock:
@@ -204,30 +205,47 @@ class PublishedDatasetAssets:
                 asset_id = db.execute("SELECT asset_id FROM versions WHERE id=?", (version_id,)).fetchone()[0]
             else:
                 asset_id, version_id = identifier("data-asset"), identifier("data-version")
+                composition = actual.get("composition")
+                if composition:
+                    if self.compositions is None:
+                        raise HTTPException(409, "组合发布服务尚未连接")
+                    self.compositions.validate_publication(db, actual)
+                    if actual.get("generation_id"):
+                        raise HTTPException(409, "数据组合不能冒充原生生成作业")
+                    for index, item in enumerate(metadata):
+                        group = composition["episodes"][index]
+                        _, arrays = read_episode(self.generation.dataset_directory(dataset_id), actual["episodes"][index]["path"])
+                        if (source_fingerprint(item, arrays) != group["fingerprint"]
+                                or item.get("provenance", {}).get("composition", {}).get("sources") != group["sources"]):
+                            raise HTTPException(409, "组合输出与冻结来源映射不一致")
                 generated = bool(actual.get("generation_id"))
+                derived = generated or bool(composition)
+                parents = [item["version_id"] for item in composition["parents"]] if composition else []
                 profiles = [item["profile"] for item in metadata]
                 source_refs = {"dataset_id": dataset_id, "manifest_sha256": manifest_sha256,
                                "generation_id": actual.get("generation_id"), "plan_sha256": actual.get("plan_sha256"),
                                "source_dataset_id": actual.get("source_dataset_id"), "parent_dataset_id": actual.get("parent_dataset_id"),
                                "source_archive_sha256": actual.get("source_archive_sha256")}
+                if composition:
+                    source_refs["composition"] = composition
                 resource_refs = self._resource_refs(actual.get("resource_binding") or actual.get("execution", {}).get("resource_binding"))
                 descriptor = {"schema_version": "data-asset-version.v1",
                     "scope": {"kind": "CUSTOM", "benchmark_id": actual.get("benchmark_id"),
                               "task_ids": [actual["task_id"]],
                               "robot_ids": sorted({p["robot_id"] for p in profiles if isinstance(p.get("robot_id"), str)}),
                               "control_modes": sorted({p["control_mode"] for p in profiles if isinstance(p.get("control_mode"), str)})},
-                    "publication": {"kind": "PLATFORM_DERIVED" if generated else "CUSTOM_SOURCE", "official_source_id": None,
-                                    "publisher": "platform" if generated else "import", "source_url": None,
+                    "publication": {"kind": "PLATFORM_DERIVED" if derived else "CUSTOM_SOURCE", "official_source_id": None,
+                                    "publisher": "platform" if derived else "import", "source_url": None,
                                     "release_revision": None, "claimed_official": False,
                                     "evidence": {"kind": "VERIFIED_PUBLISHED_DATASET", "official_claim_verified": False}},
-                    "process": {"kind": "GENERATION" if generated else "DIRECT_IMPORT", "method_id": actual.get("recipe_id") or "",
+                    "process": {"kind": "COMPOSITION" if composition else "GENERATION" if generated else "DIRECT_IMPORT", "method_id": "managed-byte-dedup.v1" if composition else actual.get("recipe_id") or "",
                                 "provider": actual.get("provider"),
                                 "parameters": {key: actual[key] for key in ("target_episodes", "attempted_candidates", "rejected_candidates") if key in actual},
-                                "parent_version_ids": [], "source_refs": source_refs, "resource_refs": resource_refs},
+                                "parent_version_ids": parents, "source_refs": source_refs, "resource_refs": resource_refs},
                     "usage": {"declared_purposes": [], "platform_purposes": [], "declared_split": actual["split"],
                               "platform_split": actual["split"]},
                     "files": files,
-                    "lineage": {"family_ids": sorted({entry["source_family_id"] for entry in actual["episodes"]}),
+                    "lineage": {"family_ids": sorted({family for group in composition["episodes"] for source in group["sources"] for family in source.get("source_family_ids", [source["source_family_id"]])} if composition else {entry["source_family_id"] for entry in actual["episodes"]}),
                                 "assurance": "VERIFIED_PUBLISHED_FILES", "episode_sha256": [entry["sha256"] for entry in actual["episodes"]]}}
                 db.execute("INSERT INTO assets VALUES (?,?,?,?)", (asset_id, name or dataset_id, "已发布数据集的只读托管关联", now()))
                 self.data_assets._insert_version(db, asset_id, version_id, 1, descriptor)
@@ -282,6 +300,11 @@ class PublishedDatasetAssets:
             row = db.execute("SELECT version_id FROM managed_bindings WHERE dataset_id=?", (dataset_id,)).fetchone()
             refs = [] if row is None else [{"kind": "data_asset_" + item["kind"].lower(), "id": item["id"]}
                                           for item in self.data_assets._references(db, row[0])]
+            if self.compositions is not None:
+                for operation in db.execute("SELECT record FROM composition_operations"):
+                    value = json.loads(operation[0])
+                    if value['dataset_id'] == dataset_id and value['status'] in {'QUEUED', 'RUNNING', 'PUBLISHING'}:
+                        refs.append({'kind': 'active_dataset_composition', 'id': value['id']})
             if self.active_checks.get(dataset_id):
                 refs.append({"kind": "active_data_asset_check", "id": dataset_id})
             return refs

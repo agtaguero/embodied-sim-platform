@@ -998,6 +998,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .data_assets.api import mount_data_assets_api
     from .data_assets.service import DataAssetService
     from .dataset_assets import PublishedDatasetAssets
+    from .data_assets.composition import DatasetCompositionService
     from .resource_generation.bindings import ResourceGenerationBindings
     from .resource_generation.api import mount_resource_generation_api
     from .resource_evaluation.service import ResourceEvaluationService
@@ -1027,17 +1028,20 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     generation.resource_bindings = resource_generation
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
     protocol_plans = ProtocolPlanService(manager.directory)
+    dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
 
     @asynccontextmanager
     async def lifespan(app):
         manager.start()
         generation.start()
+        dataset_compositions.start()
         capture.start()
         try:
             yield
         finally:
             try:
                 capture.close()
+                dataset_compositions.close()
                 generation.close()
                 manager.close()
             finally:
@@ -1063,6 +1067,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
     mount_protocol_plans_api(app, protocol_plans)
+    app.state.dataset_compositions = dataset_compositions
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)

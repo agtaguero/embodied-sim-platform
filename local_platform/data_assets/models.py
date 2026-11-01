@@ -133,3 +133,25 @@ class PublishedDataset(Input):
     dataset_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
     manifest_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     name: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class CompositionSelection(Input):
+    version_id: str = Field(min_length=1, max_length=100, pattern=r'^[A-Za-z0-9_.-]+$')
+    episode_ids: list[str] = Field(default_factory=list, max_length=256)
+
+    @field_validator('episode_ids')
+    @classmethod
+    def episode_names(cls, values):
+        import re
+        if any(not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', item) for item in values):
+            raise ValueError('Invalid episode identifier')
+        return values
+
+
+class CompositionPreview(Input):
+    name: str = Field(min_length=1, max_length=200)
+    selections: list[CompositionSelection] = Field(min_length=1, max_length=32)
+
+
+class CompositionPublish(CompositionPreview):
+    preview_sha256: str = Field(pattern=r'^[a-f0-9]{64}$')

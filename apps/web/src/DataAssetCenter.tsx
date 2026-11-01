@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Database, GitBranch, Info, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react'
+import { CheckCircle2, Database, Download, GitBranch, Info, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react'
 import { api } from './api'
+import { DatasetDetail } from './GenerationCenter'
 import PublishedDatasetLinker, { ManagedDatasetStatus } from './PublishedDatasetLinker'
 import type { ManagedVersion } from './PublishedDatasetLinker'
 import './registry.css'
@@ -11,7 +12,7 @@ type Split = 'TRAIN' | 'DEV' | 'TEST' | ''
 type DataFile = {path: string; sha256: string | null; size_bytes: number | null; format: string}
 type OfficialSource = {id: string; name: string; benchmark_id: string; task_ids: string[]; robot_ids: string[]; control_modes: string[]; release_revision: string | null; publisher: string; source_url: string; files: DataFile[]}
 type Descriptor = {schema_version: string; scope: {kind: string; benchmark_id: string | null; task_ids: string[]; robot_ids: string[]; control_modes: string[]}; publication: {kind: string; publisher: string; source_url: string | null; release_revision: string | null; official_source_id: string | null; claimed_official: boolean; evidence: unknown}; process: {kind: string; method_id: string; parameters: Record<string, unknown>; parent_version_ids: string[]}; usage: {declared_purposes: Purpose[]; platform_purposes: Purpose[]; declared_split: Split | null; platform_split: Split | null}; files: DataFile[]; lineage: {family_ids: string[]; assurance: string}}
-type Version = ManagedVersion & {id: string; asset_id: string; version: number; created_at: string; descriptor_sha256: string; archived: boolean; availability: string; integrity: string; readability: string; task_result: string; descriptor: Descriptor}
+type Version = ManagedVersion & {id: string; asset_id: string; version: number; created_at: string; descriptor_sha256: string; archived: boolean; availability: string; integrity: string; readability: string; task_result: string; descriptor: Descriptor; managed_dataset?: {dataset_id: string; manifest_sha256: string}}
 type DataAsset = {id: string; name: string; description: string; created_at: string; latest_version: Version; versions?: Version[]}
 type Page = {items: DataAsset[]; total: number; page: number; pages: number}
 type Props = {showNotice: (message: string, error?: boolean) => void; refreshToken?: number}
@@ -25,6 +26,168 @@ const pretty = (value: unknown) => JSON.stringify(value, null, 2)
 const values = (value: string) => [...new Set(value.split(/[,，\n]/).map(item => item.trim()).filter(Boolean))]
 const purposesLabel = (items: Purpose[]) => items.map(item => purposeNames[item] || item).join('、') || '未指定'
 const date = (value: string) => new Date(value).toLocaleString('zh-CN', {hour12: false})
+type CompositionSelection = {version_id: string; episode_ids?: string[]}
+type SelectedBatch = {key: number; name: string; version: number; datasetId: string; count: number; selection: CompositionSelection}
+type CompositionEpisode = {id?: string; episode_id?: string; candidate_id?: string; T?: number; steps?: number}
+type CompositionDataset = {id: string; task_id: string; split: string; profile?: unknown; native_success_verified?: boolean; episodes: CompositionEpisode[]}
+type CompositionPreview = {preview_sha256: string; compatible: boolean; selected_episodes: number; unique_episodes: number; duplicate_episodes: number; independent_sources: number; total_uncompressed_bytes: number; compatibility: {task_id: string; profile: unknown; split: string}; parents: {version_id: string; dataset_id: string; descriptor_sha256: string; manifest_sha256: string}[]; episodes: {fingerprint: string; sources: {version_id: string; dataset_id: string; candidate_id: string; episode_sha256: string}[]}[]}
+type CompositionOperation = {id: string; status: 'QUEUED'|'RUNNING'|'PUBLISHING'|'READY'|'FAILED'; dataset_id?: string; asset_id?: string; version_id?: string; error?: string; preview?: CompositionPreview}
+const managedDataset = (version: Version) => version.managed_binding || version.managed_dataset
+const episodeIdentity = (episode: CompositionEpisode) => episode.id || episode.episode_id || episode.candidate_id || ''
+const compositionActive = (operation: CompositionOperation | null) => operation?.status === 'QUEUED' || operation?.status === 'RUNNING' || operation?.status === 'PUBLISHING'
+const compositionNeedsRecovery = (operation: CompositionOperation | null) => operation?.status === 'PUBLISHING' && !!operation.error
+const compositionStatus = {QUEUED: '等待组合发布', RUNNING: '正在复制、核验并发布', PUBLISHING: '正在关联组合资产版本', READY: '组合数据集已发布', FAILED: '组合发布失败'}
+
+function DatasetComposition({busy, revision, showNotice, onPublished}: {busy: boolean; revision: number; showNotice: Props['showNotice']; onPublished: (operation: CompositionOperation) => void}) {
+  const [items, setItems] = useState<DataAsset[]>([])
+  const [loading, setLoading] = useState(true)
+  const [listError, setListError] = useState('')
+  const [listRevision, setListRevision] = useState(0)
+  const [versionId, setVersionId] = useState('')
+  const [dataset, setDataset] = useState<CompositionDataset | null>(null)
+  const [datasetLoading, setDatasetLoading] = useState(false)
+  const [datasetError, setDatasetError] = useState('')
+  const [scope, setScope] = useState<'all'|'episodes'>('all')
+  const [episodeIds, setEpisodeIds] = useState<string[]>([])
+  const [name, setName] = useState('组合数据集')
+  const [selected, setSelected] = useState<SelectedBatch[]>([])
+  const [preview, setPreview] = useState<CompositionPreview | null>(null)
+  const [operation, setOperation] = useState<CompositionOperation | null>(null)
+  const [requesting, setRequesting] = useState(false)
+  const [error, setError] = useState('')
+  const [pollError, setPollError] = useState('')
+  const [showDataset, setShowDataset] = useState(false)
+  const sequence = useRef(0)
+  const keys = useRef(new Map<string, string>())
+  const announced = useRef('')
+  const callbacks = useRef({onPublished, showNotice})
+  callbacks.current = {onPublished, showNotice}
+  const locked = busy || requesting || compositionActive(operation)
+  const asset = items.find(item => item.latest_version.id === versionId)
+  const datasetId = asset ? managedDataset(asset.latest_version)?.dataset_id || '' : ''
+
+  useEffect(() => {
+    const controller = new AbortController(); setLoading(true); setListError('')
+    const read = async () => {
+      const first = await api<Page>('/data-assets?page=1&page_size=100', {signal: controller.signal})
+      const all = [...first.items]
+      for (let page = 2; page <= first.pages; page++) {
+        const next = await api<Page>(`/data-assets?page=${page}&page_size=100`, {signal: controller.signal})
+        all.push(...next.items)
+      }
+      if (controller.signal.aborted) return
+      const managed = all.filter(item => managedDataset(item.latest_version) && !item.latest_version.archived)
+      setItems(managed)
+      setVersionId(current => managed.some(item => item.latest_version.id === current) ? current : managed.find(item => (item.latest_version.current_availability || item.latest_version.availability) === 'AVAILABLE')?.latest_version.id || '')
+    }
+    void read().catch(err => {if (!controller.signal.aborted) setListError(message(err))}).finally(() => {if (!controller.signal.aborted) setLoading(false)})
+    return () => controller.abort()
+  }, [revision, listRevision])
+
+  useEffect(() => {
+    setDataset(null); setDatasetError(''); setEpisodeIds([]); setScope('all')
+    if (!datasetId) {setDatasetLoading(false); return}
+    const controller = new AbortController(); setDatasetLoading(true)
+    void api<CompositionDataset>(`/datasets/${encodeURIComponent(datasetId)}`, {signal: controller.signal}).then(result => {if (!controller.signal.aborted) setDataset(result)}).catch(err => {if (!controller.signal.aborted) setDatasetError(message(err))}).finally(() => {if (!controller.signal.aborted) setDatasetLoading(false)})
+    return () => controller.abort()
+  }, [datasetId, versionId, listRevision])
+
+  const operationId = operation?.id
+  useEffect(() => {
+    if (!operationId || !compositionActive(operation) || compositionNeedsRecovery(operation)) return
+    const controller = new AbortController(); let timer = 0
+    const poll = async () => {
+      let keepPolling = true
+      try {
+        const result = await api<CompositionOperation>(`/data-asset-compositions/${encodeURIComponent(operationId)}`, {signal: controller.signal})
+        if (controller.signal.aborted) return
+        setOperation(result); setPollError(''); keepPolling = compositionActive(result) && !compositionNeedsRecovery(result)
+      } catch (err) {if (!controller.signal.aborted) setPollError(message(err))}
+      if (!controller.signal.aborted && keepPolling) timer = window.setTimeout(() => void poll(), 2000)
+    }
+    void poll()
+    return () => {controller.abort(); window.clearTimeout(timer)}
+  }, [operationId, operation?.status, operation?.error])
+
+  useEffect(() => {
+    if (operation?.status === 'FAILED') keys.current.clear()
+    if (!operation || operation.status !== 'READY' || announced.current === operation.id) return
+    announced.current = operation.id
+    callbacks.current.onPublished(operation)
+    callbacks.current.showNotice('组合数据集已发布，重复轨迹已去重并保留父版本血缘')
+  }, [operation])
+
+  const invalidate = () => {setPreview(null); setError(''); setOperation(null); setPollError(''); setShowDataset(false)}
+  const add = () => {
+    if (!asset || !dataset || dataset.id !== datasetId || (scope === 'episodes' && !episodeIds.length)) return
+    invalidate()
+    setSelected(previous => [...previous, {key: ++sequence.current, name: asset.name, version: asset.latest_version.version, datasetId: dataset.id, count: scope === 'all' ? dataset.episodes.length : episodeIds.length, selection: {version_id: versionId, ...(scope === 'episodes' ? {episode_ids: [...episodeIds]} : {})}}])
+  }
+  const inspect = async (event: FormEvent) => {
+    event.preventDefault(); invalidate(); setRequesting(true)
+    try {setPreview(await api<CompositionPreview>('/data-asset-compositions/preview', {method: 'POST', body: JSON.stringify({name: name.trim(), selections: selected.map(item => item.selection)})}))}
+    catch (err) {setError(message(err))} finally {setRequesting(false)}
+  }
+  const publish = async () => {
+    if (!preview?.compatible) return
+    setRequesting(true); setError(''); setPollError('')
+    const body = JSON.stringify({name: name.trim(), selections: selected.map(item => item.selection), preview_sha256: preview.preview_sha256})
+    let key = keys.current.get(body)
+    if (!key) {key = crypto.randomUUID(); keys.current.set(body, key)}
+    try {setOperation(await api<CompositionOperation>('/data-asset-compositions', {method: 'POST', headers: {'Idempotency-Key': key}, body}))}
+    catch (err) {setError(message(err))} finally {setRequesting(false)}
+  }
+  const recover = async () => {
+    if (!operation || !compositionNeedsRecovery(operation)) return
+    setRequesting(true); setError(''); setPollError('')
+    try {setOperation(await api<CompositionOperation>(`/data-asset-compositions/${encodeURIComponent(operation.id)}/retry`, {method: 'POST', body: '{}'}))}
+    catch (err) {setError(message(err))} finally {setRequesting(false)}
+  }
+
+  return <section className="registry-panel" aria-label="组合托管数据集">
+    <div className="registry-panel-header"><h3>组合托管数据集</h3><span className="registry-chip">选择 → 核验 → 发布</span></div>
+    <div className="registry-panel-body">
+      <p>从已关联的托管批次中选择整批或部分轨迹，发布为可回放、可导出的独立数据集。仅接收已验证原生成功、任务、profile、字段结构及数据划分一致的轨迹。</p>
+      <form className="registry-composition-form" onSubmit={event => void inspect(event)}>
+        <label>组合名称<input required maxLength={200} value={name} disabled={locked} onChange={event => {setName(event.target.value); invalidate()}}/></label>
+        <div className="registry-composition-picker">
+          <div className="registry-actions"><label>托管批次<select aria-label="组合托管批次" value={versionId} disabled={locked || loading} onChange={event => setVersionId(event.target.value)}><option value="">选择一个已关联的托管批次</option>{items.map(item => {const available = item.latest_version.current_availability || item.latest_version.availability; return <option key={item.latest_version.id} value={item.latest_version.id} disabled={available !== 'AVAILABLE'}>{item.name} · v{item.latest_version.version} · {item.latest_version.descriptor.scope.task_ids.join('、') || '任务未声明'}{available !== 'AVAILABLE' ? ` · ${statusNames[available] || available}` : ''}</option>})}</select></label><button type="button" className="button secondary" disabled={locked || loading} onClick={() => setListRevision(value => value + 1)}><RefreshCw size={14}/>刷新批次</button></div>
+          {listError && <p className="registry-error" role="alert">托管批次读取失败：{listError}</p>}
+          {loading ? <p role="status">正在读取托管批次…</p> : !items.length && !listError && <p className="registry-section-note">暂无已关联的托管批次。先在下方关联已发布数据集，再刷新批次列表。</p>}
+          {datasetError && <p className="registry-error" role="alert">批次清单读取失败：{datasetError}</p>}
+          {datasetLoading && <p role="status">正在读取批次轨迹…</p>}
+          {dataset && dataset.id === datasetId && <>
+            <div className="registry-chips"><span className="registry-chip">{dataset.episodes.length} 条轨迹</span><span className="registry-chip">{dataset.task_id}</span><span className="registry-chip">{splitNames[dataset.split] || dataset.split}</span><span className={`registry-chip ${dataset.native_success_verified ? 'verified' : 'pending'}`}>{dataset.native_success_verified ? '清单记录原生成功' : '原生成功需服务端核验'}</span></div>
+            <div className="registry-tabs" aria-label="轨迹选择范围"><button type="button" disabled={locked} aria-pressed={scope === 'all'} onClick={() => setScope('all')}>选择整批</button><button type="button" disabled={locked} aria-pressed={scope === 'episodes'} onClick={() => setScope('episodes')}>指定轨迹</button></div>
+            {scope === 'episodes' && <fieldset className="registry-composition-episodes"><legend>选择轨迹 · 已选 {episodeIds.length} / {dataset.episodes.length}</legend><div className="registry-actions"><button type="button" className="text-button" disabled={locked} onClick={() => setEpisodeIds(dataset.episodes.map(episodeIdentity).filter(Boolean))}>全选轨迹</button><button type="button" className="text-button" disabled={locked} onClick={() => setEpisodeIds([])}>清空轨迹选择</button></div><div className="registry-checks">{dataset.episodes.map((episode, index) => {const id = episodeIdentity(episode); return <label key={id || index}><input type="checkbox" disabled={locked || !id} checked={episodeIds.includes(id)} onChange={event => setEpisodeIds(previous => event.target.checked ? [...previous, id] : previous.filter(value => value !== id))}/><span>轨迹 {index + 1} · <code>{id || '缺少轨迹 ID'}</code>{(episode.T || episode.steps) ? ` · ${episode.T || episode.steps} 步` : ''}</span></label>})}</div></fieldset>}
+            <div className="registry-actions"><button type="button" className="button secondary" disabled={locked || !dataset.episodes.length || (scope === 'episodes' && !episodeIds.length)} onClick={add}><Plus size={14}/>加入组合 · {scope === 'all' ? dataset.episodes.length : episodeIds.length} 条</button><small>允许重复加入；相同内容的轨迹发布时只保留一份。</small></div>
+          </>}
+        </div>
+        {selected.length > 0 && <div className="registry-table-wrap"><table className="registry-table"><caption>待组合选择 · {selected.length} 项</caption><thead><tr><th>托管批次</th><th>选择范围</th><th>操作</th></tr></thead><tbody>{selected.map(item => <tr key={item.key}><td>{item.name} · v{item.version}<br/><small>{item.datasetId}</small></td><td>{item.selection.episode_ids ? <details><summary>指定 {item.count} 条轨迹</summary><pre>{item.selection.episode_ids.join('\n')}</pre></details> : `整批 · ${item.count} 条轨迹`}</td><td><button type="button" className="text-button" disabled={locked} aria-label={`移除 ${item.name} 的第 ${selected.indexOf(item) + 1} 项选择`} onClick={() => {setSelected(previous => previous.filter(value => value.key !== item.key)); invalidate()}}>移除</button></td></tr>)}</tbody></table></div>}
+        <div className="registry-actions"><button type="submit" className="button secondary" disabled={locked || !name.trim() || !selected.length}>{requesting ? <LoaderCircle size={15} className="spin"/> : <CheckCircle2 size={15}/>}检查兼容性与去重</button><span className="registry-section-note">{selected.length ? '修改名称或组合内容后需重新检查。' : '加入至少一个批次或一条轨迹后可预览。'}</span></div>
+      </form>
+      {error && <p className="registry-error" role="alert">{error}</p>}
+      {preview && <div className="registry-composition-preview">
+        <strong><CheckCircle2 size={17}/>{preview.compatible ? '兼容检查通过 · 原生成功已核验' : '兼容检查未通过'}</strong>
+        <dl className="registry-composition-counts"><div><dt>选择轨迹</dt><dd>{preview.selected_episodes}</dd></div><div><dt>去重后轨迹</dt><dd>{preview.unique_episodes}</dd></div><div><dt>重复轨迹</dt><dd>{preview.duplicate_episodes}</dd></div><div><dt>独立来源</dt><dd>{preview.independent_sources}</dd></div></dl>
+        <p className="registry-section-note">重复选择不会增加独立来源。发布将保留每条轨迹的父版本与内容摘要；预计未压缩数据量 {(preview.total_uncompressed_bytes / 1024 ** 2).toFixed(1)} MiB。</p>
+        <dl className="registry-metadata"><dt>任务</dt><dd>{preview.compatibility.task_id}</dd><dt>数据划分</dt><dd>{splitNames[preview.compatibility.split] || preview.compatibility.split}</dd></dl>
+        <details><summary>核对 profile、结构兼容性与冻结父版本</summary><pre>{pretty({compatibility: preview.compatibility, parents: preview.parents, preview_sha256: preview.preview_sha256})}</pre></details>
+        {preview.duplicate_episodes > 0 && <details><summary>重复轨迹的来源</summary><pre>{pretty(preview.episodes.filter(episode => episode.sources.length > 1))}</pre></details>}
+        <div><button className="button primary" disabled={locked || !preview.compatible || !!operation} onClick={() => void publish()}><GitBranch size={15}/>发布组合数据集</button></div>
+      </div>}
+      {operation && <div className={`registry-composition-result ${operation.status === 'FAILED' ? 'failed' : ''}`} role="status">
+        <strong>{compositionActive(operation) && !compositionNeedsRecovery(operation) && <LoaderCircle size={16} className="spin"/>}{compositionNeedsRecovery(operation) ? '组合文件已保存，资产关联需要恢复' : compositionStatus[operation.status]}</strong><small>操作 ID：{operation.id}</small>
+        {compositionActive(operation) && !compositionNeedsRecovery(operation) && <p>发布完成后可查看真实轨迹及导出文件。</p>}
+        {compositionNeedsRecovery(operation) && <><p className="registry-error">{operation.error}</p><div><button className="button secondary" disabled={busy || requesting} onClick={() => void recover()}>{requesting ? <LoaderCircle size={15} className="spin"/> : <RefreshCw size={15}/>}恢复发布</button></div></>}
+        {pollError && <p className="registry-error">状态读取暂时失败：{pollError}。正在自动重试，已提交的组合操作会继续。</p>}
+        {operation.status === 'FAILED' && <p className="registry-error">{operation.error || '发布未完成，请重新检查兼容性后再试。'}</p>}
+        {operation.status === 'READY' && operation.dataset_id && <><p>数据集：<code>{operation.dataset_id}</code></p><div className="registry-actions"><a className="button secondary" href={`/api/datasets/${encodeURIComponent(operation.dataset_id)}/download`}><Download size={14}/>下载组合 ZIP</a><button className="button secondary" onClick={() => setShowDataset(value => !value)}>{showDataset ? '收起回放与导出' : '查看回放与训练格式导出'}</button></div></>}
+      </div>}
+      {operation?.status === 'READY' && operation.dataset_id && showDataset && <DatasetDetail key={operation.dataset_id} id={operation.dataset_id} onClose={() => setShowDataset(false)} onDeleted={() => {invalidate(); setListRevision(value => value + 1)}}/>}
+    </div>
+  </section>
+}
 
 function PurposeFields({label, selected, onChange, disabled}: {label: string; selected: Purpose[]; onChange: (value: Purpose[]) => void; disabled: boolean}) {
   return <fieldset className="registry-wide"><legend>{label}</legend><div className="registry-checks">{(Object.entries(purposeNames) as [Purpose, string][]).map(([value, name]) => <label key={value}><input type="checkbox" checked={selected.includes(value)} disabled={disabled} onChange={event => onChange(event.target.checked ? [...selected, value] : selected.filter(item => item !== value))}/>{name}</label>)}</div></fieldset>
@@ -173,8 +336,9 @@ export default function DataAssetCenter({showNotice, refreshToken = 0}: Props) {
     try {const created = await post<Version>(`/data-assets/${encodeURIComponent(asset.id)}/versions`, body); setVersionId(created.id); setShowDerivation(false); reload(); showNotice('已登记派生版本说明，尚未执行数据处理')} finally {setBusy(false)}
   }
   return <div className="registry-center">
-    <div className="registry-heading"><div><h2>数据资产登记</h2><p>分别记录发布来源、处理历史、用途划分和检查状态。</p></div><div className="registry-actions"><button className="button secondary" disabled={loading || busy} onClick={reload}><RefreshCw size={15}/>刷新</button><button className="button primary" disabled={busy || sourceLoading} onClick={() => setShowForm(true)}><Plus size={16}/>登记数据资产</button></div></div>
-    <div className="registry-notice"><Info size={18}/><p>来源登记保留声明与版本说明；关联已发布数据集后可查看经过核验的文件和读回状态。数据生成、预览和导出仍可在「数据集」页面操作。</p></div>
+    <div className="registry-heading"><div><h2>数据资产</h2><p>登记来源与版本，组合托管轨迹并发布可用数据集。</p></div><div className="registry-actions"><button className="button secondary" disabled={loading || busy} onClick={reload}><RefreshCw size={15}/>刷新</button><button className="button primary" disabled={busy || sourceLoading} onClick={() => setShowForm(true)}><Plus size={16}/>登记数据资产</button></div></div>
+    <div className="registry-notice"><Info size={18}/><p>来源登记保留声明与版本说明；关联已发布数据集后可核验托管文件。组合发布会实际保存去重后的轨迹及血缘，并提供回放和导出。</p></div>
+    <DatasetComposition busy={busy} revision={revision + refreshToken} showNotice={showNotice} onPublished={result => {if (result.asset_id) setSelectedId(result.asset_id); if (result.version_id) setVersionId(result.version_id); setPage(1); reload()}}/>
     <PublishedDatasetLinker busy={busy} onBusy={setBusy} revision={revision + refreshToken} showNotice={showNotice} onLinked={(assetId, linkedVersionId) => {setSelectedId(assetId); setVersionId(linkedVersionId); setPage(1); reload()}}/>
     {sourceError && <p className="registry-error" role="alert">官方来源目录读取失败：{sourceError}。仍可登记自定义来源，点击刷新重试。</p>}
     {showForm && <RegistrationForm sources={sources} busy={busy} onSave={save} onClose={() => setShowForm(false)}/>}

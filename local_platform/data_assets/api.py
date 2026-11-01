@@ -5,6 +5,30 @@ from .models import ArchiveVersion, DeriveVersion, PublishedDataset, Reference, 
 
 
 def mount_data_assets_api(app, service):
+    def compositions():
+        value = getattr(service, "compositions", None)
+        if value is None:
+            raise HTTPException(503, "托管数据组合服务尚未配置")
+        return value
+
+    from .models import CompositionPreview, CompositionPublish
+
+    @app.post("/api/data-asset-compositions/preview")
+    def composition_preview(spec: CompositionPreview):
+        return compositions().preview(spec.model_dump())
+
+    @app.post("/api/data-asset-compositions", status_code=202)
+    def publish_composition(spec: CompositionPublish, idempotency_key: str | None = Header(default=None)):
+        return compositions().publish(spec.model_dump(), idempotency_key)
+
+    @app.get("/api/data-asset-compositions/{operation_id}")
+    def composition_operation(operation_id: str):
+        return compositions().operation(operation_id)
+
+    @app.post("/api/data-asset-compositions/{operation_id}/retry", status_code=202)
+    def retry_composition(operation_id: str):
+        return compositions().retry(operation_id)
+
     def managed():
         if service.dataset_assets is None:
             raise HTTPException(503, "已发布数据集关联服务尚未配置")
