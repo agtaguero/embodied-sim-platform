@@ -50,7 +50,7 @@ def references(record):
 def public(record):
     return {**record, "metadata_only": True, "executable": False,
             "official_identity": "unverified_claim" if record["source"]["origin"] == "official" else "not_official",
-            "validation": {"status": "not_checked", "reason": "仅登记元数据；尚未管理或验证实际资源文件与引擎"}}
+            "validation": {"status": "not_checked", "reason": "此记录保存元数据；文件检查和原生执行证据请查看各自工作台"}}
 
 
 class ResourceService:
