@@ -76,6 +76,8 @@ class DatasetLifecycleMixin:
                 reasons.append("数据集已固定保留")
             if getattr(self, "_export_leases", {}).get(dataset_id):
                 references.append({"kind": "active_export", "id": dataset_id})
+            if getattr(self, "dataset_assets", None) is not None:
+                references.extend(self.dataset_assets.deletion_references(dataset_id))
             for other in self.list_datasets()["items"]:
                 if other["id"] == dataset_id:
                     continue
@@ -129,6 +131,8 @@ class DatasetLifecycleMixin:
             record_path = safe_path(records, dataset_id + ".json")
             atomic_json(record_path, record)
             directory.rename(trash)
+            if getattr(self, "dataset_assets", None) is not None:
+                self.dataset_assets.after_deleted(dataset_id)
             try:
                 shutil.rmtree(trash)
             except OSError as exc:
@@ -139,6 +143,8 @@ class DatasetLifecycleMixin:
                 raise HTTPException(500, "删除未完成；已保留清理记录与剩余文件，请检查 dataset-deletions 记录") from exc
             record["status"] = "deleted"
             atomic_json(record_path, record)
+            if getattr(self, "resource_bindings", None) is not None:
+                self.resource_bindings.release_dataset(dataset_id)
             return {"dataset_id": dataset_id, "status": "deleted", "deleted_bytes": preview["published_bytes"],
                     "preserved": preview["preserved"]}
 

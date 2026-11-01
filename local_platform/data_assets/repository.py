@@ -49,6 +49,23 @@ class Repository:
                 operation TEXT NOT NULL, key TEXT NOT NULL, request_sha256 TEXT NOT NULL,
                 response_json TEXT NOT NULL, PRIMARY KEY(operation,key)
             );
+            CREATE TABLE IF NOT EXISTS managed_bindings (
+                version_id TEXT PRIMARY KEY REFERENCES versions(id),
+                dataset_id TEXT NOT NULL UNIQUE, manifest_sha256 TEXT NOT NULL,
+                created_at TEXT NOT NULL, current_state TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS managed_checks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                version_id TEXT NOT NULL REFERENCES versions(id),
+                checked_at TEXT NOT NULL, report TEXT NOT NULL
+            );
+            CREATE TRIGGER IF NOT EXISTS immutable_managed_binding
+                BEFORE UPDATE OF version_id,dataset_id,manifest_sha256,created_at ON managed_bindings
+                BEGIN SELECT RAISE(ABORT,'Managed dataset bindings are immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS immutable_managed_check BEFORE UPDATE ON managed_checks
+                BEGIN SELECT RAISE(ABORT,'Managed check history is immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS retained_managed_check BEFORE DELETE ON managed_checks
+                BEGIN SELECT RAISE(ABORT,'Managed check history is retained'); END;
             CREATE TRIGGER IF NOT EXISTS immutable_version
                 BEFORE UPDATE OF id,asset_id,version,created_at,descriptor,descriptor_sha256,benchmark_id,publication_kind ON versions
                 BEGIN SELECT RAISE(ABORT,'Version descriptions are immutable'); END;

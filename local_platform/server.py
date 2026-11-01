@@ -987,6 +987,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .resource_execution.api import mount_resource_execution_api
     from .data_assets.api import mount_data_assets_api
     from .data_assets.service import DataAssetService
+    from .dataset_assets import PublishedDatasetAssets
+    from .resource_generation.bindings import ResourceGenerationBindings
+    from .resource_generation.api import mount_resource_generation_api
     from .generation.api import mount_generation_api
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
@@ -1006,6 +1009,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     scene_composition = SceneCompositionService(resource_files, manager.directory)
     composed_tasks = ComposedTaskService(resource_files, manager.directory)
     data_assets = DataAssetService(manager.directory)
+    resource_generation = ResourceGenerationBindings(composed_tasks, manager.directory)
+    generation.resource_bindings = resource_generation
+    dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -1037,6 +1043,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.scene_composition = scene_composition
     app.state.composed_tasks = composed_tasks
     app.state.data_assets = data_assets
+    app.state.resource_generation = resource_generation
+    app.state.dataset_assets = dataset_assets
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)
@@ -1046,6 +1054,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_composed_tasks_api(app, composed_tasks)
     mount_data_assets_api(app, data_assets)
     mount_generation_api(app, generation)
+    mount_resource_generation_api(app, generation, resource_generation)
     mount_preview_api(app, generation)
     mount_capture_api(app, capture)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])

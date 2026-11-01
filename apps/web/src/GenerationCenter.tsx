@@ -202,7 +202,7 @@ function GenerationForm({recipes, datasets, checking, catalogError, historical, 
   </div></section>
 }
 
-function DatasetDetail({id, onClose, onDeleted}: {id: string; onClose: () => void; onDeleted: () => void}) {
+export function DatasetDetail({id, onClose, onDeleted}: {id: string; onClose: () => void; onDeleted: () => void}) {
   const [dataset, setDataset] = useState<Dataset | null>(null)
   const [episodeId, setEpisodeId] = useState('')
   const [detail, setDetail] = useState<EpisodeDetail | null>(null)

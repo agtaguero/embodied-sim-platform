@@ -1,0 +1,123 @@
+{
+  "schema_version": "local-validation.v1",
+  "date": "2026-11-02",
+  "scope": "Fixed qualified instances consumed by native generation and published dataset assets",
+  "base": "c8d1eff",
+  "branch": "codex/resource-dataset-consumption",
+  "status": "verified_before_main_integration",
+  "full_regression": {
+    "passed": 5678,
+    "skipped": 3,
+    "warnings": 3,
+    "seconds": 314.0
+  },
+  "focused": {
+    "native_provider": 8,
+    "bindings_and_generation": 71,
+    "dataset_asset_bridge_and_existing_registry": 64,
+    "server": 17
+  },
+  "frontend": {
+    "build": "passed",
+    "browser_groups": 9,
+    "page_errors": [],
+    "desktop_and_mobile_screenshots_reviewed": true,
+    "warnings": "asset preview and combined application bundles exceed 500kB advisory threshold"
+  },
+  "native": {
+    "job_id": "gen-10d52a538df54901bc4f",
+    "dataset_id": "dataset-gen-10d52a538df54901bc4f",
+    "data_asset": {
+      "asset_id": "data-asset-08f9896215a14d87a79ca460f5f4b733",
+      "dataset_id": "dataset-gen-10d52a538df54901bc4f",
+      "manifest_sha256": "3a457d82b8bfa639153f5cf9b614c872ed5f09034a22f11f9831ad5120d85a4c",
+      "status": "LINKED",
+      "version_id": "data-version-06854538627941f09f1564f39302e604"
+    },
+    "control_steps": 295,
+    "rgb_shape": [
+      296,
+      128,
+      128,
+      3
+    ],
+    "exact_initial_snapshot": true,
+    "seed_text": "9223372036854775807",
+    "hdf5_all_arrays_equal": true,
+    "managed_manifest_bytes_equal": true,
+    "short_trial": {
+      "attempted": 1,
+      "accepted": 0,
+      "rejected": 1
+    },
+    "split_crossing": "409 for same physical initial state TRAIN to DEV"
+  },
+  "identity_preservation": {
+    "existing_provider_count": 87,
+    "all_existing_provider_identities_equal": true,
+    "composed_resource_and_model_sources_unchanged": true,
+    "baseline": "c8d1eff",
+    "new_generation_plan_identity": "changed; recreate frozen generation plans; existing provider qualification identities preserved"
+  },
+  "lifecycle": [
+    "owned staged input gate and crash recovery",
+    "plan/job/dataset reference protection",
+    "idempotent managed association and delayed registration recovery",
+    "shared source family and byte alias split ledger",
+    "current file availability separate from historical integrity checks",
+    "managed consumers prevent deletion; missing data retains metadata history"
+  ],
+  "cleanup": {
+    "root_tests_and_data": {
+      "roots": [
+        "/tmp/resource-dataset-evidence-20261102/data",
+        "/tmp/resource-dataset-evidence-20261102/pytest"
+      ],
+      "files": 47810,
+      "links": 1135,
+      "logical_bytes": 278351410,
+      "special_nodes": 6,
+      "directories": 43669,
+      "inventory": "/tmp/resource-dataset-evidence-20261102/completed-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "earlier_owned_tests": {
+      "roots": [
+        "/tmp/pytest-of-byd/pytest-563",
+        "/tmp/pytest-of-byd/pytest-564",
+        "/tmp/pytest-of-byd/pytest-566",
+        "/tmp/pytest-of-byd/pytest-568",
+        "/tmp/pytest-of-byd/pytest-569",
+        "/tmp/pytest-of-byd/pytest-570"
+      ],
+      "files": 1584,
+      "links": 103,
+      "logical_bytes": 13306156,
+      "special_nodes": 0,
+      "directories": 2081,
+      "inventory": "/tmp/resource-dataset-evidence-20261102/early-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "extra_bytes": 1289964,
+    "agent_provider_bytes": 77524066,
+    "agent_bridge_bytes": 6867672,
+    "preserved": "official source/cache/runtime/models/live records; compact reports and per-file cleanup inventory",
+    "readback": "isolated datasets and source DB removed after independent audit; historical manifests do not retain arrays"
+  },
+  "evidence": "/tmp/resource-dataset-evidence-20261102",
+  "git": {
+    "feature_commit": null,
+    "main_integration": "pending",
+    "pushed": false
+  },
+  "not_covered": [
+    "real model evaluation on fixed composed instances",
+    "official full benchmark protocols and long runs",
+    "other task templates or engines",
+    "parallel multi-worker scheduler",
+    "failure trajectory delivery or training compatibility",
+    "Kubernetes, training bridge, teleoperation"
+  ]
+}

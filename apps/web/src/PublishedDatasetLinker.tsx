@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react'
+import { api } from './api'
+import { DatasetDetail } from './GenerationCenter'
+
+type Dataset = {id: string; sha256: string; status: string; accepted_episodes: number; task_id: string}
+type Props = {busy: boolean; onBusy: (value: boolean) => void; onLinked: (assetId: string, versionId: string) => void; showNotice: (message: string, error?: boolean) => void; revision: number}
+const failure = (error: unknown) => error instanceof Error ? error.message : '请求失败'
+
+export default function PublishedDatasetLinker({busy, onBusy, onLinked, showNotice, revision}: Props) {
+  const [items, setItems] = useState<Dataset[]>([])
+  const [selected, setSelected] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
+    const controller = new AbortController(); setLoading(true); setError('')
+    void api<{items: Dataset[]}>('/datasets', {signal: controller.signal}).then(result => {
+      if (controller.signal.aborted) return
+      const available = result.items.filter(item => ['READY', 'PARTIAL'].includes(item.status) && item.accepted_episodes > 0)
+      setItems(available); setSelected(current => available.some(item => item.id === current) ? current : available[0]?.id || '')
+    }).catch(err => {if (!controller.signal.aborted) setError(failure(err))}).finally(() => {if (!controller.signal.aborted) setLoading(false)})
+    return () => controller.abort()
+  }, [revision])
+  return <section className="registry-panel" aria-label="关联已发布数据集"><div className="registry-panel-header"><h3>关联已发布数据集</h3></div><div className="registry-panel-body">
+    <p>为现有数据集建立独立的数据资产版本。服务端核对清单、文件摘要和轨迹读回；重复关联返回已有资产。</p>
+    {error && <p className="registry-error" role="alert">{error}</p>}
+    {loading ? <p role="status">正在读取已发布数据集…</p> : items.length ? <form className="registry-toolbar" onSubmit={event => {
+      event.preventDefault(); const dataset = items.find(item => item.id === selected); if (!dataset) return
+      onBusy(true); setError('')
+      void api<{id: string; latest_version: {id: string}}>('/data-assets/from-dataset', {method: 'POST', body: JSON.stringify({dataset_id: dataset.id, manifest_sha256: dataset.sha256})})
+        .then(asset => {onLinked(asset.id, asset.latest_version.id); showNotice('数据集已核验并关联数据资产')})
+        .catch(err => {setError(failure(err)); showNotice(failure(err), true)}).finally(() => onBusy(false))
+    }}><label>已发布的数据集<select aria-label="已发布的数据集" value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}>{items.map(item => <option value={item.id} key={item.id}>{item.id} · {item.accepted_episodes} 条 · {item.task_id}</option>)}</select></label><button className="button secondary" disabled={busy || !selected}>核验并关联数据资产</button></form> : <p>暂无含成功示范的已发布数据集。</p>}
+  </div></section>
+}
+
+export type ManagedVersion = {id: string; managed_binding?: {dataset_id: string; manifest_sha256: string}; last_integrity_check?: unknown; current_availability?: string}
+
+export function ManagedDatasetStatus({version, busy, onBusy, onChecked, showNotice}: {version: ManagedVersion; busy: boolean; onBusy: (value: boolean) => void; onChecked: () => void; showNotice: Props['showNotice']}) {
+  const [showDataset, setShowDataset] = useState(false)
+  const [error, setError] = useState('')
+  if (!version.managed_binding) return null
+  return <div className="resource-generation-result" aria-label="托管数据检查"><p>关联数据集：<code>{version.managed_binding.dataset_id}</code></p>
+    <p className="registry-section-note">当前可用状态反映本次文件读取。上次完整检查是历史记录；文件缺失或损坏时仍保留来源与版本信息。</p>
+    {error && <p className="registry-error" role="alert">{error}</p>}
+    <div className="registry-actions"><button className="button secondary" disabled={busy} onClick={() => {
+      onBusy(true); setError('')
+      void api(`/data-asset-versions/${encodeURIComponent(version.id)}/check-managed`, {method: 'POST', body: '{}'}).then(() => {onChecked(); showNotice('已保存独立读回检查结果')}).catch(err => setError(failure(err))).finally(() => onBusy(false))
+    }}>重新核验托管文件</button><button className="button secondary" disabled={busy || version.current_availability !== 'AVAILABLE'} onClick={() => setShowDataset(value => !value)}>{showDataset ? '收起数据集' : '查看托管数据集'}</button></div>
+    <details><summary>上次完整检查</summary><pre>{JSON.stringify(version.last_integrity_check || {}, null, 2)}</pre></details>
+    {showDataset && <DatasetDetail id={version.managed_binding.dataset_id} onClose={() => setShowDataset(false)} onDeleted={() => {setShowDataset(false); onChecked()}}/>}
+  </div>
+}

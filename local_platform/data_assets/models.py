@@ -127,3 +127,9 @@ class Reference(Input):
 
 class ArchiveVersion(Input):
     archived: bool
+
+
+class PublishedDataset(Input):
+    dataset_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    manifest_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    name: str | None = Field(default=None, min_length=1, max_length=200)

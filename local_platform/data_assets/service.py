@@ -1,7 +1,8 @@
-"""Metadata-only registration and lineage; all execution checks remain unrun."""
+"""Metadata registration and lineage, with optional server-owned file bindings."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from contextlib import contextmanager, nullcontext
 import json
 import uuid
 
@@ -24,6 +25,29 @@ class DataAssetService:
     def __init__(self, directory, *, registry=None):
         self.registry = registry if registry is not None else OfficialSourceRegistry()
         self.repository = Repository(directory)
+        self.dataset_assets = None
+
+    def _guard(self):
+        return self.dataset_assets.lock if self.dataset_assets is not None else nullcontext()
+
+    def _refresh_managed(self, db, **selection):
+        if self.dataset_assets is not None:
+            self.dataset_assets.refresh(db, **selection)
+        else:
+            # Reopening metadata without its storage resolver cannot preserve a
+            # previous process's claim that files are still available now.
+            state = {"availability": "UNKNOWN", "current_availability": "UNKNOWN",
+                     "integrity": "NOT_CHECKED", "readability": "NOT_CHECKED", "observed_at": now(),
+                     "file_count": 0, "errors": ["托管存储服务尚未连接"]}
+            db.execute("UPDATE managed_bindings SET current_state=?", (canonical(state),))
+
+    @contextmanager
+    def _transaction(self):
+        # The generation lock serializes dataset deletion with new consumers.
+        # Always take it before the metadata lock, including registration.
+        with self._guard():
+            with self.repository.transaction() as db:
+                yield db
 
     def close(self):
         self.repository.close()
@@ -42,11 +66,22 @@ class DataAssetService:
                 raise ValueError("Version descriptor checksum differs")
         except (ValueError, TypeError, RecursionError) as exc:
             raise HTTPException(409, "数据资产版本描述与冻结摘要不一致，不能读取或派生") from exc
-        return {"id": row["id"], "asset_id": row["asset_id"], "version": row["version"],
+        result = {"id": row["id"], "asset_id": row["asset_id"], "version": row["version"],
             "created_at": row["created_at"], "descriptor_sha256": row["descriptor_sha256"],
             "descriptor": descriptor, "archived": bool(row["archived"]),
             "availability": "REGISTERED", "integrity": "NOT_CHECKED", "readability": "NOT_CHECKED",
             "task_result": "NOT_CHECKED", "notice": "仅登记元数据；尚未获取、核验文件、回放或验证训练兼容性。"}
+        binding = db.execute("SELECT * FROM managed_bindings WHERE version_id=?", (version_id,)).fetchone()
+        if binding:
+            state = json.loads(binding["current_state"])
+            result.update(state)
+            result["managed_binding"] = {"dataset_id": binding["dataset_id"],
+                "manifest_sha256": binding["manifest_sha256"], "storage_kind": "PUBLISHED_DATASET"}
+            check = db.execute("SELECT report FROM managed_checks WHERE version_id=? ORDER BY id DESC LIMIT 1",
+                               (version_id,)).fetchone()
+            result["last_integrity_check"] = json.loads(check[0]) if check else None
+            result["notice"] = "托管文件状态来自本次读取；历史检查单独保留。文件可读不代表重新完成原生回放或训练兼容验证。"
+        return result
 
     @classmethod
     def _asset(cls, db, asset_id, *, detailed=True):
@@ -62,12 +97,14 @@ class DataAssetService:
         return result
 
     def asset(self, asset_id):
-        with self.repository.lock:
-            return self._asset(self.repository.db, asset_id)
+        with self._transaction() as db:
+            self._refresh_managed(db, asset_id=asset_id)
+            return self._asset(db, asset_id)
 
     def version(self, version_id):
-        with self.repository.lock:
-            return self._version(self.repository.db, version_id)
+        with self._transaction() as db:
+            self._refresh_managed(db, version_id=version_id)
+            return self._version(db, version_id)
 
     def list_assets(self, *, query="", benchmark_id="", publication_kind="", page=1, page_size=20):
         if (type(page) is not int or type(page_size) is not int or page < 1 or not 1 <= page_size <= 100
@@ -86,10 +123,12 @@ class DataAssetService:
             values.append(publication_kind)
         source = " FROM assets a JOIN versions v ON v.asset_id=a.id AND v.version=(SELECT MAX(version) FROM versions WHERE asset_id=a.id)"
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        with self.repository.transaction() as db:
+        with self._transaction() as db:
             total = db.execute("SELECT COUNT(*)" + source + where, values).fetchone()[0]
             ids = db.execute("SELECT a.id" + source + where + " ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
                              (*values, page_size, (page - 1) * page_size)).fetchall()
+            for row in ids:
+                self._refresh_managed(db, asset_id=row[0])
             items = [self._asset(db, row[0], detailed=False) for row in ids]
         return {"items": items, "total": total, "page": page, "page_size": page_size,
                 "pages": (total + page_size - 1) // page_size}
@@ -112,8 +151,9 @@ class DataAssetService:
         if key is not None:
             db.execute("INSERT INTO idempotency VALUES (?,?,?,?)", (operation, key, digest(request), canonical(response)))
 
-    @staticmethod
-    def _reserve_split(db, families, split):
+    def _reserve_split(self, db, families, split):
+        if self.dataset_assets is not None:
+            return self.dataset_assets.reserve_asset_split(db, families, split)
         existing = {row[0] for family in families for row in db.execute(
             "SELECT split FROM family_splits WHERE family_id=?", (family,))}
         if len(existing) > 1 or (split is not None and existing - {split}):
@@ -137,7 +177,7 @@ class DataAssetService:
 
     def register(self, request, key=None):
         spec = RegisterAsset.model_validate(request).model_dump()
-        with self.repository.transaction() as db:
+        with self._transaction() as db:
             previous = self._idempotent(db, "register", key, spec)
             if previous is not None:
                 return previous
@@ -187,11 +227,14 @@ class DataAssetService:
     def derive(self, asset_id, request, key=None):
         spec = DeriveVersion.model_validate(request).model_dump()
         operation = "derive:" + asset_id
-        with self.repository.transaction() as db:
+        with self._transaction() as db:
             previous = self._idempotent(db, operation, key, spec)
             if previous is not None:
                 return previous
             self._asset(db, asset_id, detailed=False)
+            if self.dataset_assets is not None:
+                for parent_id in spec["parent_version_ids"]:
+                    self.dataset_assets.require_available(db, parent_id)
             parents = [self._version(db, parent_id) for parent_id in spec["parent_version_ids"]]
             if any(parent["archived"] for parent in parents):
                 raise HTTPException(409, "不能从已归档版本登记派生版本")
@@ -238,7 +281,9 @@ class DataAssetService:
 
     def add_reference(self, version_id, request):
         spec = Reference.model_validate(request).model_dump()
-        with self.repository.transaction() as db:
+        with self._transaction() as db:
+            if self.dataset_assets is not None:
+                self.dataset_assets.require_available(db, version_id)
             if self._version(db, version_id)["archived"]:
                 raise HTTPException(409, "不能引用已归档版本")
             db.execute("INSERT OR IGNORE INTO external_references VALUES (?,?,?)",
@@ -247,7 +292,7 @@ class DataAssetService:
 
     def remove_reference(self, version_id, request):
         spec = Reference.model_validate(request).model_dump()
-        with self.repository.transaction() as db:
+        with self._transaction() as db:
             self._version(db, version_id)
             db.execute("DELETE FROM external_references WHERE version_id=? AND owner_kind=? AND owner_id=?",
                        (version_id, spec["owner_kind"], spec["owner_id"]))
@@ -255,7 +300,8 @@ class DataAssetService:
 
     def archive(self, version_id, request):
         spec = ArchiveVersion.model_validate(request).model_dump()
-        with self.repository.transaction() as db:
+        with self._transaction() as db:
+            self._refresh_managed(db, version_id=version_id)
             version = self._version(db, version_id)
             if spec["archived"] and self._references(db, version_id):
                 raise HTTPException(409, "该版本仍被派生版本或外部操作引用")
@@ -263,5 +309,7 @@ class DataAssetService:
                 parents = version["descriptor"]["process"]["parent_version_ids"]
                 if any(self._version(db, parent)["archived"] for parent in parents):
                     raise HTTPException(409, "请先恢复父版本")
+                if self.dataset_assets is not None:
+                    self.dataset_assets.require_available(db, version_id)
             db.execute("UPDATE versions SET archived=? WHERE id=?", (int(spec["archived"]), version_id))
             return self._version(db, version_id)
