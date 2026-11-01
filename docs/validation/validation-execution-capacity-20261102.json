@@ -3,7 +3,7 @@
   "date": "2026-11-02",
   "base_commit": "4228fb3ab317679149853b1cf4b40d40b8e56b58",
   "branch": "codex/execution-capacity",
-  "status": "validated",
+  "status": "accepted_local_unit",
   "scope": "Local durable CPU slots and exclusive execution; first qualified MuJoCo/Panda generation concurrency",
   "native_parallel": {
     "jobs": [
@@ -242,9 +242,9 @@
     "All providers running concurrently",
     "Full benchmark long runs or official benchmark score"
   ],
-  "evidence_root": "/tmp/execution-capacity-evidence-20261102",
+  "evidence_root": "/home/byd/Projects/sim-platform/.local-data/validation/execution-capacity-20261102",
   "cleanup": {
-    "status": "in_progress",
+    "status": "completed",
     "synthetic_fixture_rejection": {
       "original_action": "Delete initial full-regression v2 file list",
       "reason": "Cache retention boundary",
@@ -259,10 +259,73 @@
       "published_arrays_verified": 366,
       "diagnostic_files_verified": 82,
       "report": "checks/native-duplicate-array-cleanup-20261102.report.json"
+    },
+    "full_regression_v3": {
+      "regular_files_removed": 51012,
+      "symlinks_removed": 1341,
+      "fifos_removed": 6,
+      "regular_bytes": 423651368,
+      "report": "checks/execution-capacity-full-regression-20261102-v3-cleanup.json"
+    },
+    "published_duplicates": {
+      "removed_arrays": 3,
+      "retained_complete": "Two parallel Panda datasets and the model collection publication",
+      "metadata_only": "Two serial datasets and one retry dataset cannot be fully read or exported after cleanup",
+      "report": "checks/native-published-dedup-cleanup-20261102.report.json"
+    },
+    "postmerge_tests": {
+      "status": "completed",
+      "report": "checks/postmerge-pytest-cleanup-20261102.report.json"
+    },
+    "worktree": {
+      "preparation": "Six owned environment/fixture aliases removed without touching targets; ignored startup databases contain no runs, models or resources",
+      "inventory": "worktree-retirement.json",
+      "final_lifecycle_evidence": "closeout.json"
     }
   },
   "main_integration": {
-    "status": "pending"
+    "status": "post_checks_passed",
+    "fast_forward_only": true,
+    "merge_commits": 0,
+    "implementation_commit": "353fd6e78f89df4ad26c1b765576da878b5d25f9",
+    "postmerge_pytest": {
+      "passed": 173,
+      "warnings": 1,
+      "seconds": 57.73
+    },
+    "frontend_build": "passed",
+    "readonly_browser": {
+      "checks": 3,
+      "page_errors": 0,
+      "console_errors": 0,
+      "writes": 0,
+      "evidence": "postmerge-browser/report.json"
+    },
+    "existing_data": {
+      "runs": 29,
+      "generations": 8,
+      "datasets": 8,
+      "models": 14,
+      "data_assets": 8,
+      "content_and_status": "unchanged",
+      "excluded_dynamic_field": "data_assets.items[].latest_version.observed_at changes on each read"
+    },
+    "service": {
+      "host": "127.0.0.1",
+      "port": 8080,
+      "pid": 3612414,
+      "cpu_slots": 1,
+      "status": "ready"
+    },
+    "pushed": false
   },
-  "overall_first_three_goals_complete": false
+  "overall_first_three_goals_complete": false,
+  "implementation_commit": "353fd6e78f89df4ad26c1b765576da878b5d25f9",
+  "evidence_archive": {
+    "mode": "same-filesystem atomic rename after all writers exited",
+    "manifest": "archive-inventory.json",
+    "manifested_files": 713,
+    "manifested_bytes": 221405707,
+    "historical_paths": "Original execution paths retained in historical reports; this directory is an offline evidence archive"
+  }
 }
