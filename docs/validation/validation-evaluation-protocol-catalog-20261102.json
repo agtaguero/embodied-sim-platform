@@ -95,5 +95,18 @@
     "config/evaluation-protocols/robodojo-simulation42.v1.json": "445fa69c33b5426ea3842790b11d4fefaf263d119c264fc19876c62c6900e140",
     "config/evaluation-protocols/robotwin-easy-hard.v1.json": "41179e53198e6d2f9cda560e78dd09af7d72fb63d92396aba34e72b47853e422",
     "tests/test_evaluation_protocol_catalog.py": "9153e19c7615da1f947fd4d98d9cd52c9110c95169cba07d6b2611182b942fe9"
+  },
+  "integration": {
+    "base": "fd1826b",
+    "feature_commit": "62c3fcfe570462c6e0365cc3a6abf318343a42b1",
+    "full_regression": {
+      "passed": 5766,
+      "skipped": 2,
+      "warnings": 3,
+      "seconds": 397.59
+    },
+    "initial_environment_issue": "New worktree lacked ignored .venv: existing model tests failed. Temporary runtime references and verified fixture copies restored; affected 14 tests passed, then full regression passed. No runtime/code changes for diagnosis.",
+    "status": "verified_before_local_merge",
+    "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/protocol-catalog-20261102"
   }
 }
