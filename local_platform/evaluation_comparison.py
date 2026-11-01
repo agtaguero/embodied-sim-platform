@@ -1,0 +1,466 @@
+"""Read-only comparisons of frozen execution bindings and their durable ledger.
+
+No current catalog, model, filesystem asset or runtime admission is consulted.
+Only a single SQLite read transaction supplies the report. Model and weights are
+comparison subjects; missing or different evaluation conditions suppress deltas.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+from itertools import combinations
+import json
+import math
+from pathlib import Path
+import sqlite3
+from urllib.parse import quote
+
+from fastapi import HTTPException
+
+from .evaluation_protocols import digest
+from .evaluation_protocols.planning import MAX_CASES
+from .integration.bindings import digest as integration_digest
+from .protocol_execution.contract import PROFILE, REFERENCE_PROFILE, seed_binding
+
+
+SCHEMA = "protocol-execution-comparison.v1"
+DENOMINATORS = ("protocol_expected_cases", "reference_selected_cases", "requested_cases",
+                "effective_case_denominator", "requested_base_tasks", "selected_configurations")
+CASE_IDENTITY = ("protocol_sha256", "configuration_sha256", "configuration_id", "eval_seed",
+                 "episode_index", "scenario", "policy_seed")
+STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
+EPISODE_FIELDS = ("case_id", "configuration_id", "task_id", "episode_index", "eval_seed", "seed",
+    "policy_seed", "execution_seed_binding", "init_state_index", "initial_state_file_sha256",
+    "task_definition_sha256", "reference_state_sha256", "warmup_control_steps",
+    "warmup_simulation_time_seconds", "success_after_warmup", "success", "native_success",
+    "outcome", "termination", "execution_status", "terminated", "truncated", "control_steps",
+    "steps", "reward", "physics_steps", "simulation_time_seconds", "simulation_duration_seconds",
+    "rpc_elapsed_ns", "prediction_compute_ns", "actual_forward_chunks", "error")
+INTEGRATION_CONDITIONS = ("benchmark_id", "task_id", "robot_id", "control_mode", "controlled_arm",
+    "input_profile", "output_profile", "source_control_frequency_hz", "timing_mode", "chunk_owner",
+    "execution_horizon", "prediction_horizon", "uncommanded_actuators", "camera_fallback", "image_size",
+    "target", "checkpoint_profile", "observation_mapping", "action_mapping", "environment_options")
+POLICY_CONDITIONS = ("id", "kind", "benchmark_id", "task_id", "suite", "backend_id", "episodes",
+    "max_steps", "seed", "io_profile_id", "output_profile_id", "timing_mode", "control_frequency_hz",
+    "warmup_steps", "warmup_action", "init_state_index", "initial_state_indices", "metric",
+    "image_convention", "environment_options", "protocol_execution")
+CONDITION_AXES = ("configuration.robot_id", "configuration.controller", "configuration.control_frequency_hz",
+    "configuration.warmup_steps", "configuration.warmup_action", "configuration.max_steps", "configuration.max_time_seconds",
+    "case.scenario", "seed_binding", "actual.reference_state_sha256", "actual.initial_full_state",
+    "actual.execution_seed_binding", "actual.integration.input_profile", "actual.integration.output_profile",
+    "actual.integration.execution_horizon", "actual.integration.prediction_horizon", "actual.integration.image_size",
+    "actual.integration.observation_mapping", "actual.integration.action_mapping", "actual.reference_adaptations")
+
+
+def _require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def _hash(value):
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
+def _check_digest(value, label):
+    _require(isinstance(value, dict) and _hash(value.get("sha256")), label + " 缺少摘要")
+    _require(value["sha256"] == digest({k: v for k, v in value.items() if k != "sha256"}),
+             label + " 摘要不匹配")
+
+
+def _pick(value, fields):
+    return {key: deepcopy(value[key]) for key in fields if key in value}
+
+
+def _axis_values(conditions, path):
+    unique = {}
+    for case in conditions["cases"]:
+        value = case
+        for key in path.split("."):
+            value = value.get(key) if isinstance(value, dict) else None
+        unique.setdefault(digest(value), value)
+    return list(unique.values())
+
+
+def _error(value):
+    if value is None or isinstance(value, str):
+        return value
+    _require(isinstance(value, dict), "错误记录格式无效")
+    return _pick(value, ("type", "detail"))
+
+
+def _decode_binding(row):
+    value = json.loads(row["document"])
+    _require(isinstance(value, dict) and digest(value) == row["sha256"], "冻结执行绑定摘要不匹配")
+    _require(value["schema_version"] == "protocol-execution-binding.v1"
+             and value["source_kind"] == "protocol_cases", "不支持的冻结执行绑定")
+    for field in ("id", "plan_id", "model_id", "created_at", "capture"):
+        _require(value[field] == row[field], "冻结执行索引不匹配：" + field)
+    _require(digest({k: v for k, v in value.items() if k not in {"id", "created_at"}})
+             == row["identity_sha256"], "冻结执行身份摘要不匹配")
+    _require(row["started"] in (0, 1) and type(value["capture"]) is bool, "冻结执行状态格式无效")
+    plan, snapshot = value["plan"], value["protocol_snapshot"]
+    _check_digest(plan, "冻结计划")
+    _check_digest(snapshot, "冻结协议")
+    _require(plan["schema_version"] == 1 and snapshot["schema_version"] == 1, "不支持的冻结计划版本")
+    for field in ("id", "version", "sha256", "benchmark_id", "scope_basis"):
+        _require(plan["protocol"][field] == snapshot[field], "冻结协议元数据不匹配：" + field)
+    _require(value["request"]["plan_id"] == value["plan_id"]
+             and value["request"]["model_id"] == value["model_id"]
+             and value["request"]["capture"] == value["capture"], "冻结请求与绑定不匹配")
+    _require(_hash(value["implementation_sha256"]) and _hash(value["planner_sha256"]), "缺少实现身份摘要")
+    _require(plan["classification"] in {"complete", "official_subset", "custom"}, "计划分类无效")
+    cases, configurations = plan["cases"], plan["configurations"]
+    _require(isinstance(cases, list) and 0 < len(cases) <= MAX_CASES, "冻结案例集合为空或超过边界")
+    _require(isinstance(configurations, list) and configurations, "冻结配置集合为空")
+    configs = {item["id"]: item for item in configurations}
+    _require(len(configs) == len(configurations), "冻结配置存在重复")
+    for configuration in configurations:
+        _check_digest(configuration, "冻结配置")
+        _require(type(configuration["episodes"]) is int and 0 < configuration["episodes"] <= MAX_CASES
+                 and isinstance(configuration["eval_seeds"], list) and 0 < len(configuration["eval_seeds"]) <= 100,
+                 "冻结配置案例维度无效")
+    _require(sum(c["episodes"] * len(c["eval_seeds"]) for c in configurations) <= MAX_CASES,
+             "冻结配置案例集合超过边界")
+    _require(all(type(plan[field]) is int and plan[field] > 0 for field in DENOMINATORS), "分母格式无效")
+    _require(plan["requested_cases"] == plan["effective_case_denominator"] == len(cases), "冻结案例分母不匹配")
+    _require(plan["selected_configurations"] == len(configs)
+             and plan["requested_base_tasks"] == len({c["task_id"] for c in configurations}), "冻结任务范围不匹配")
+    _require(plan["protocol_expected_cases"] == snapshot["expected_cases"], "冻结协议分母不匹配")
+    _require(set(value["admission"]) == set(configs), "准入记录缺少配置或包含未知配置")
+    case_ids, dimensions = [], set()
+    for case in cases:
+        config = configs[case["configuration_id"]]
+        _require(case["protocol_sha256"] == snapshot["sha256"]
+                 and case["configuration_sha256"] == config["sha256"]
+                 and case["task_id"] == config["task_id"] and case["groups"] == config["groups"], "案例与冻结配置不匹配")
+        _require(case["case_id"] == "case-" + digest({key: case[key] for key in CASE_IDENTITY}), "冻结案例身份不匹配")
+        _require(type(case["episode_index"]) is int, "案例回合序号无效")
+        dimension = (case["configuration_id"], case["eval_seed"], case["episode_index"])
+        _require(dimension not in dimensions, "冻结案例维度重复")
+        dimensions.add(dimension)
+        case_ids.append(case["case_id"])
+        scenario = case["scenario"]
+        if scenario["kind"] == "saved_initial_states":
+            _require(scenario["init_state_index"] == config["initial_state_indices"][case["episode_index"]]
+                     and scenario["initial_state_file_sha256"] == config["initial_states"]["sha256"], "冻结初态与配置不匹配")
+        _require(isinstance(case["blockers"], list), "案例阻塞原因格式无效")
+    expected = {(c["id"], seed, index) for c in configurations for seed in c["eval_seeds"]
+                for index in range(c["episodes"])}
+    _require(dimensions == expected and len(case_ids) == len(set(case_ids)), "冻结案例集合不完整或重复")
+    _require(plan["case_set_sha256"] == digest(case_ids), "冻结案例集合摘要不匹配")
+    _require(set(value.get("case_admission", {})).issubset(case_ids), "准入记录包含未知案例")
+    for item in value["admission"].values():
+        _require(isinstance(item["reasons"], list) and all(isinstance(r, str) for r in item["reasons"]), "准入原因无效")
+    for reasons in value.get("case_admission", {}).values():
+        _require(isinstance(reasons, list) and all(isinstance(r, str) for r in reasons), "案例准入原因无效")
+    runtime = value.get("runtime")
+    if runtime is not None:
+        _require(isinstance(runtime, dict), "冻结原生环境格式无效")
+        identity = runtime.get("runtime_identity")
+        if isinstance(identity, dict) and "sha256" in identity:
+            _check_digest(identity, "冻结原生环境身份")
+    fixed = value.get("fixed_model")
+    if fixed is not None:
+        _require(isinstance(fixed, dict) and fixed["model_id"] == value["model_id"], "冻结模型身份不匹配")
+        _require(_hash(fixed["model_manifest_sha256"]) and _hash(fixed["weights_sha256"]), "冻结模型摘要无效")
+    return value
+
+
+def _planned_conditions(value, case, configuration):
+    profile = value["plan"]["protocol"]["id"]
+    issues = []
+    try:
+        bound_seed = seed_binding(case, profile, value["request"].get("reference_seed"))
+    except (ValueError, KeyError, TypeError):
+        bound_seed = None
+        issues.append("缺少可解释的冻结种子或该协议的条件解析器")
+    if case["scenario"].get("resolution") != "saved_state_reference":
+        issues.append("冻结案例尚未解析实际初态")
+    conditions = {"case": {key: deepcopy(case[key]) for key in (*CASE_IDENTITY, "case_id", "task_id", "groups")},
+        "configuration": deepcopy(configuration), "seed_binding": bound_seed, "actual": None}
+    return conditions, issues
+
+
+def _result(value, case, configuration, raw, status, conditions):
+    if raw is None:
+        _require(status != "succeeded", "完成案例缺少结果")
+        return None, []
+    result = json.loads(raw)
+    _require(isinstance(result, dict), "案例结果格式无效")
+    issues = []
+    _require(result.get("case_id") == case["case_id"], "结果案例身份不匹配")
+    for field, expected in (("plan_sha256", value["plan"]["sha256"]),
+            ("configuration_id", case["configuration_id"]), ("classification", value["plan"]["classification"]),
+            ("frozen_case", case), ("frozen_configuration", configuration), ("frozen_protocol", value["plan"]["protocol"])):
+        if field in result:
+            _require(result[field] == expected, "结果与冻结绑定不匹配：" + field)
+    runtime = (value.get("runtime") or {}).get("runtime_identity")
+    if "runtime_identity" in result:
+        _require(result["runtime_identity"] == runtime, "结果原生环境身份不匹配")
+    if not isinstance(result.get("runtime_identity"), dict) or not _hash(result["runtime_identity"].get("sha256")):
+        issues.append("结果缺少实际原生 runtime 身份证据")
+    fixed = value.get("fixed_model") or {}
+    provenance = result.get("provenance", {})
+    for field, expected in {"model_id": value["model_id"], "model_manifest_sha256": fixed.get("model_manifest_sha256"),
+            "weights_sha256": fixed.get("weights_sha256"), "plan_sha256": value["plan"]["sha256"],
+            "protocol_sha256": case["protocol_sha256"], "configuration_sha256": case["configuration_sha256"],
+            "case_set_sha256": value["plan"]["case_set_sha256"]}.items():
+        if field in provenance:
+            _require(provenance[field] == expected, "结果来源身份不匹配：" + field)
+    episodes = result.get("episodes")
+    _require(isinstance(episodes, list) and len(episodes) == 1 and isinstance(episodes[0], dict), "结果必须含一个完整案例回合")
+    episode = episodes[0]
+    _require(type(episode.get("success")) is bool and type(result.get("success")) is bool
+             and episode["success"] == result["success"], "结果成功标记无效")
+    if "native_success" in episode:
+        _require(type(episode["native_success"]) is bool and (not episode["success"] or episode["native_success"]),
+                 "成功标记与原生成功证据矛盾")
+    completed = status == "succeeded"
+    _require(result.get("execution_status") in {"completed", "failed"}, "结果执行状态无效")
+    _require((result.get("execution_status") == "completed") == completed, "执行状态与账本不匹配")
+    expected_outcome = "SUCCESS" if episode["success"] else "TASK_FAILURE" if completed else "EXECUTION_ERROR"
+    _require(episode.get("outcome") == expected_outcome and (completed or not episode["success"]), "案例结果类型与状态不匹配")
+    expected_fields = {"case_id": case["case_id"], "configuration_id": case["configuration_id"],
+        "task_id": case["task_id"], "episode_index": case["episode_index"], "eval_seed": case["eval_seed"],
+        "init_state_index": case["scenario"].get("init_state_index"),
+        "initial_state_file_sha256": case["scenario"].get("initial_state_file_sha256"),
+        "task_definition_sha256": configuration.get("task_definition", {}).get("sha256"),
+        "warmup_control_steps": configuration.get("warmup_steps")}
+    bound_seed = conditions["seed_binding"]
+    if bound_seed:
+        expected_fields.update(seed=bound_seed["policy_seed"], policy_seed=bound_seed["policy_seed"], execution_seed_binding=bound_seed)
+    for field, expected in expected_fields.items():
+        if field in episode:
+            _require(episode[field] == expected, "实际案例条件与冻结绑定不匹配：" + field)
+    actual = _pick(episode, ("init_state_index", "initial_state_file_sha256", "task_definition_sha256",
+                           "reference_state_sha256", "execution_seed_binding", "warmup_control_steps",
+                           "warmup_simulation_time_seconds"))
+    actual["runtime_identity_sha256"] = (result.get("runtime_identity") or {}).get("sha256")
+    # Preserve the policy/integration settings actually written by the worker.
+    # Their model IDs and algorithm names are subjects, while observation/action
+    # preprocessing and execution horizons are comparison conditions.
+    integration, policy = result.get("integration_plan"), result.get("policy_protocol")
+    if integration is not None:
+        _require(isinstance(integration, dict) and integration.get("sha256") == integration_digest(
+            {key: item for key, item in integration.items() if key != "sha256"}), "结果适配绑定摘要不匹配")
+        for field, expected in (("model_id", value["model_id"]), ("task_id", case["task_id"]),
+                ("robot_id", configuration.get("robot_id")), ("control_mode", configuration.get("controller"))):
+            _require(integration.get(field) == expected, "结果适配条件与冻结案例不匹配：" + field)
+        if "integration_plan_sha256" in provenance:
+            _require(integration["sha256"] == provenance["integration_plan_sha256"], "结果适配来源摘要不匹配")
+        actual["integration"] = _pick(integration, INTEGRATION_CONDITIONS)
+        missing = [field for field in INTEGRATION_CONDITIONS if integration.get(field) is None]
+        if missing:
+            issues.append("结果缺少核心适配条件：" + ", ".join(missing))
+    if policy is not None:
+        _require(isinstance(policy, dict), "结果策略协议格式无效")
+        for field, expected in (("task_id", case["task_id"]), ("max_steps", configuration.get("max_steps")),
+                ("warmup_steps", configuration.get("warmup_steps")), ("warmup_action", configuration.get("warmup_action")),
+                ("control_frequency_hz", configuration.get("control_frequency_hz")),
+                ("init_state_index", case["scenario"].get("init_state_index"))):
+            _require(policy.get(field) == expected, "实际策略协议与冻结条件不匹配：" + field)
+        if bound_seed:
+            _require(policy.get("seed") == bound_seed["policy_seed"]
+                     and policy.get("protocol_execution", {}).get("seed_binding") == bound_seed, "实际策略种子绑定不匹配")
+        if integration is not None:
+            _require(policy.get("integration_plan_sha256") == integration["sha256"], "实际策略与适配身份不匹配")
+        actual["policy"] = _pick(policy, POLICY_CONDITIONS)
+    actual.update(_pick(result, ("reference_adaptations", "reference_pipeline_conformance")))
+    for field in ("restored_full_state", "initial_full_state"):
+        if field in episode:
+            actual[field] = _pick(episode[field], ("sha256", "dtype", "shape"))
+    required = ("init_state_index", "initial_state_file_sha256", "task_definition_sha256", "reference_state_sha256",
+                "execution_seed_binding", "warmup_control_steps", "warmup_simulation_time_seconds", "integration", "policy")
+    if any(field not in actual for field in required) or not _hash(actual.get("reference_state_sha256")):
+        issues.append("结果缺少实际初态、种子、warmup 或策略适配条件证据")
+    if completed:
+        if "warmup_simulation_time_seconds" in actual:
+            duration = actual["warmup_simulation_time_seconds"]
+            expected_duration = configuration["warmup_steps"] / configuration["control_frequency_hz"]
+            _require(type(duration) in (int, float) and math.isfinite(duration)
+                     and math.isclose(duration, expected_duration, abs_tol=1e-6), "实际 warmup 时长不匹配")
+            # The measured duration remains in the result. Compare the exact
+            # frozen duration after validating numerical simulator precision.
+            actual["warmup_simulation_time_seconds"] = expected_duration
+    if value["plan"]["protocol"]["id"] == REFERENCE_PROFILE and any(
+            not _hash(actual.get(field, {}).get("sha256")) for field in ("restored_full_state", "initial_full_state")):
+        issues.append("reference 结果缺少完整初态摘要")
+    compact_episode = _pick(episode, EPISODE_FIELDS)
+    if "error" in compact_episode:
+        compact_episode["error"] = _error(compact_episode["error"])
+    compact = _pick(result, ("schema_version", "execution_status", "success", "case_id", "configuration_id",
+        "plan_sha256", "classification", "elapsed_seconds", "reference_pipeline_conformance", "reference_adaptations"))
+    compact.update(episodes=[compact_episode], actual_conditions=actual,
+        evidence={"trace": _pick(episode.get("trace", {}), ("path", "sha256", "size_bytes", "rows")),
+                  "result_schema": result.get("schema_version")},
+        provenance=_pick(provenance, ("model_id", "model_manifest_sha256", "weights_sha256", "protocol_sha256",
+            "configuration_sha256", "plan_sha256", "case_set_sha256", "integration_plan_sha256")))
+    return compact, issues
+
+
+class EvaluationComparisonService:
+    def __init__(self, store):
+        self.store = store
+
+    def _snapshot(self, identifiers):
+        # A separate read-only connection avoids committing or rolling back any
+        # transaction owned by Store; BEGIN pins both selects to one WAL snapshot.
+        with self.store.lock:
+            path = next(row[2] for row in self.store.db.execute("PRAGMA database_list") if row[1] == "main")
+        _require(bool(path), "比较需要持久化 Store 数据库")
+        db = sqlite3.connect("file:" + quote(str(Path(path).resolve()), safe="/") + "?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        try:
+            db.execute("BEGIN")
+            placeholders = ",".join("?" for _ in identifiers)
+            bindings = db.execute(f"SELECT * FROM protocol_executions WHERE id IN ({placeholders})", identifiers).fetchall()
+            attempts = db.execute(f"""SELECT a.*, r.id IS NOT NULL AS run_exists
+                FROM protocol_case_attempts a LEFT JOIN runs r ON r.id=a.run_id
+                WHERE a.execution_id IN ({placeholders}) ORDER BY a.execution_id,a.case_id,a.ordinal""", identifiers).fetchall()
+            return {row["id"]: dict(row) for row in bindings}, [dict(row) for row in attempts]
+        finally:
+            db.close()
+
+    @staticmethod
+    def _execution(row, ledger):
+        value = _decode_binding(row)
+        plan, issues = value["plan"], []
+        configs = {item["id"]: item for item in plan["configurations"]}
+        histories = {case["case_id"]: [] for case in plan["cases"]}
+        for attempt in ledger:
+            _require(attempt["case_id"] in histories, "账本包含冻结集合之外的案例")
+            history = histories[attempt["case_id"]]
+            _require(type(attempt["ordinal"]) is int and attempt["ordinal"] == len(history) + 1, "重试序号不连续")
+            _require(attempt["status"] in STATUSES and attempt["run_deleted"] in (0, 1), "账本状态无效")
+            _require(not history or history[-1]["status"] in {"failed", "cancelled"}, "已完成或在途案例出现非法重试")
+            _require(bool(attempt["run_deleted"]) == (not bool(attempt["run_exists"])), "账本运行删除标记不一致")
+            history.append(attempt)
+        _require(row["started"] or not ledger, "未开始执行却存在案例账本")
+        runtime = value.get("runtime") or {}
+        identity = runtime.get("runtime_identity")
+        if (not isinstance(identity, dict) or not _hash(identity.get("sha256"))
+                or identity.get("schema_version") != "libero-protocol-execution-runtime.v1"
+                or not identity.get("source_identity", {}).get("assets") or not identity.get("sources")
+                or not _hash(identity.get("python_executable_sha256"))):
+            issues.append("冻结记录缺少完整原生 runtime/资产身份")
+        cases, counts, successes, task_failures = [], dict.fromkeys((*STATUSES, "BLOCKED", "READY"), 0), 0, 0
+        for case in plan["cases"]:
+            config, history = configs[case["configuration_id"]], histories[case["case_id"]]
+            reasons = value["admission"][case["configuration_id"]]["reasons"] + value.get("case_admission", {}).get(case["case_id"], [])
+            _require(not reasons or not history, "阻塞案例不应含执行账本")
+            conditions, case_issues = _planned_conditions(value, case, config)
+            public_history = []
+            for attempt in history:
+                result, result_issues = _result(value, case, config, attempt["result"], attempt["status"], conditions)
+                public_history.append({**_pick(attempt, ("execution_id", "case_id", "ordinal", "run_id", "status",
+                    "created_at", "started_at", "finished_at")), "run_deleted": bool(attempt["run_deleted"]),
+                    "run_record_available": bool(attempt["run_exists"]), "error": _error(attempt["error"]), "result": result})
+                if attempt is history[-1]:
+                    case_issues.extend(result_issues)
+                    conditions["actual"] = result["actual_conditions"] if result else None
+            latest = public_history[-1] if public_history else {}
+            if not latest.get("result"):
+                case_issues.append("尚无实际案例条件证据")
+            status = latest.get("status", "BLOCKED" if reasons else "READY")
+            counts[status] += 1
+            if status == "succeeded":
+                successes += int(latest["result"]["success"])
+                task_failures += int(not latest["result"]["success"])
+            issues.extend(case_issues)
+            cases.append({**deepcopy(case), "metadata_status": case["status"], "status": status,
+                "metadata_blockers": deepcopy(case["blockers"]),
+                "blockers": [{"code": "execution_admission", "detail": reason} for reason in reasons],
+                "conditions": conditions, "condition_issues": case_issues, "attempts": public_history,
+                "result": latest.get("result"), "error": latest.get("error"), "run_id": latest.get("run_id"),
+                "run_deleted": latest.get("run_deleted", False), "run_record_available": latest.get("run_record_available", False)})
+        issues = list(dict.fromkeys(issues))
+        denominator = plan["effective_case_denominator"]
+        complete = counts["succeeded"] == denominator
+        scope = ("reference_saved_protocol_cases" if plan["protocol"]["id"] == REFERENCE_PROFILE else
+                 "custom_saved_protocol_cases" if plan["protocol"]["id"] == PROFILE else "frozen_protocol_cases")
+        conditions = {"protocol": plan["protocol"], "classification": plan["classification"], "comparison_scope": scope,
+            "capture": value["capture"],
+            "denominators": {key: plan[key] for key in DENOMINATORS}, "plan_sha256": plan["sha256"],
+            "case_set_sha256": plan["case_set_sha256"], "planner_sha256": value["planner_sha256"],
+            "runtime_identity_sha256": (identity or {}).get("sha256"),
+            "runtime_binding_sha256": digest(_pick(runtime, ("runtime_identity", "python", "python_version", "versions", "source_path"))) if runtime else None,
+            "implementation_sha256": value["implementation_sha256"], "reference_seed": value["request"].get("reference_seed"),
+            "cases": [case["conditions"] for case in cases]}
+        fixed = value.get("fixed_model") or {}
+        public = {**_pick(value, ("id", "created_at", "plan_id", "plan_name", "model_id", "model_name", "capture", "source_kind")),
+            "binding_sha256": row["sha256"], "started": bool(row["started"]),
+            **_pick(conditions, ("protocol", "classification", "comparison_scope", "denominators", "plan_sha256",
+                "case_set_sha256", "planner_sha256", "implementation_sha256", "reference_seed")),
+            "model_identity": {**_pick(fixed, ("model_id", "model_manifest_sha256", "weights_sha256", "protocol_sha256")),
+                "algorithm": value["model"].get("algorithm"), "runtime_sha256": digest(fixed["runtime"]) if fixed.get("runtime") else None},
+            "runtime_identity": {"sha256": conditions["runtime_identity_sha256"], "binding_sha256": conditions["runtime_binding_sha256"]},
+            "conditions_sha256": digest(conditions), "conditions_complete": not issues, "condition_issues": issues,
+            "results_complete": complete, "counts": counts, "task_failures": task_failures,
+            "progress": {"completed_cases": counts["succeeded"], "finished_cases": sum(counts[k] for k in ("succeeded", "failed", "cancelled")),
+                "successes": successes, "denominator": denominator, "coverage": counts["succeeded"] / denominator,
+                "success_rate": successes / denominator if complete else None},
+            "official_benchmark_score": False, "official_score_available": False, "cases": cases}
+        public["group_summaries"] = {}
+        for name, key in (("suites", lambda case: case["groups"].get("suite", "ungrouped")),
+                          ("tasks", lambda case: case["task_id"])):
+            groups = {}
+            for case in cases:
+                groups.setdefault(key(case), []).append(case)
+            public["group_summaries"][name] = []
+            for group_id, items in groups.items():
+                group_counts = {status: sum(case["status"] == status for case in items) for status in counts}
+                group_successes = sum(case["status"] == "succeeded" and case["result"]["success"] for case in items)
+                public["group_summaries"][name].append({"id": group_id, "counts": group_counts,
+                    "task_failures": group_counts["succeeded"] - group_successes,
+                    "progress": {"denominator": len(items), "completed_cases": group_counts["succeeded"],
+                        "finished_cases": sum(group_counts[k] for k in ("succeeded", "failed", "cancelled")),
+                        "successes": group_successes, "coverage": group_counts["succeeded"] / len(items),
+                        "success_rate": group_successes / len(items) if group_counts["succeeded"] == len(items) else None}})
+        return public, conditions
+
+    def compare(self, execution_ids):
+        if (not isinstance(execution_ids, list) or not 2 <= len(execution_ids) <= 4
+                or any(not isinstance(identifier, str) or not identifier.strip() or len(identifier) > 240 for identifier in execution_ids)
+                or len(set(execution_ids)) != len(execution_ids)):
+            raise HTTPException(422, "请选择 2–4 个不同的冻结协议执行 ID")
+        try:
+            bindings, ledger = self._snapshot(execution_ids)
+            if len(bindings) != len(execution_ids):
+                raise HTTPException(404, "协议执行绑定不存在")
+            executions, conditions = [], []
+            for identifier in execution_ids:
+                execution, condition = self._execution(bindings[identifier], [row for row in ledger if row["execution_id"] == identifier])
+                executions.append(execution)
+                conditions.append(condition)
+            differences = []
+            for field in conditions[0]:
+                if any(item[field] != conditions[0][field] for item in conditions[1:]):
+                    values = {identifier: (digest(item[field]) if field == "cases" else item[field])
+                              for identifier, item in zip(execution_ids, conditions)}
+                    differences.append({"field": field, "values": values})
+            if any(item["field"] == "cases" for item in differences):
+                for axis in CONDITION_AXES:
+                    values = {identifier: _axis_values(item, axis) for identifier, item in zip(execution_ids, conditions)}
+                    if any(value != values[execution_ids[0]] for value in values.values()):
+                        differences.append({"field": "cases." + axis, "values": values})
+            conditions_complete = all(item["conditions_complete"] for item in executions)
+            same = not differences and conditions_complete
+            scores = same and all(item["results_complete"] for item in executions)
+            reasons = []
+            if differences:
+                reasons.append("冻结或实际执行条件不同，仅并列展示，不提供分差或胜负")
+            if not conditions_complete:
+                reasons.append("存在未解析或缺失的条件证据，不能认定为同条件")
+            if not all(item["results_complete"] for item in executions):
+                reasons.append("原始分母尚未全部完成，保留部分结果、阻塞、取消和执行异常")
+            report = {"schema_version": SCHEMA, "execution_ids": list(execution_ids), "same_conditions": same,
+                "conditions_complete": conditions_complete, "score_comparison_available": scores,
+                "condition_issues": {item["id"]: item["condition_issues"] for item in executions},
+                "official_benchmark_score": False, "official_score_available": False,
+                "differences": differences, "reasons": reasons, "executions": executions,
+                "pairwise": [{"left_execution_id": left["id"], "right_execution_id": right["id"],
+                    "success_rate_difference": left["progress"]["success_rate"] - right["progress"]["success_rate"]}
+                    for left, right in combinations(executions, 2)] if scores else []}
+            report["sha256"] = digest(report)
+            return report
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError, sqlite3.DatabaseError) as exc:
+            raise HTTPException(409, "冻结协议比较完整性校验失败：" + str(exc)) from exc

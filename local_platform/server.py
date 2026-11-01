@@ -1097,6 +1097,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
     manager.protocol_execution = protocol_execution
+    from .evaluation_comparison import EvaluationComparisonService
+    from .evaluation_comparison_api import mount_evaluation_comparison_api
+    evaluation_comparison = EvaluationComparisonService(manager.store)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -1153,6 +1156,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
     app.state.protocol_execution = protocol_execution
+    app.state.evaluation_comparison = evaluation_comparison
+    mount_evaluation_comparison_api(app, evaluation_comparison)
     mount_protocol_plans_api(app, protocol_plans)
     app.state.dataset_compositions = dataset_compositions
     mount_protocol_execution_api(app, protocol_execution)

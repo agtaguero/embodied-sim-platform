@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
 import type {Run} from './api'
+import ProtocolComparisonPanel from './ProtocolComparisonPanel'
 import './protocol-execution.css'
 
 type Status = 'READY' | 'BLOCKED' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
@@ -278,5 +279,6 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
         {!!evidence.attempts.length && <details><summary>全部尝试记录（{evidence.attempts.length}）</summary><ol>{evidence.attempts.map(attempt => <li key={attempt.ordinal}>第 {attempt.ordinal} 次 · {names[attempt.status]} · <code>{attempt.run_id}</code>{attempt.run_deleted && ' · 运行已删除'}{attempt.error && <p className="pe-error-text">{attempt.error}</p>}</li>)}</ol></details>}
       </div>}
     </div>}
+    <ProtocolComparisonPanel planId={plan.id}/>
   </section>
 }
