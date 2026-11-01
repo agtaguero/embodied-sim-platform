@@ -5,6 +5,7 @@
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。
 - [多开源 Benchmark 模型评测](benchmark-evaluation-scope.md)：官方协议、完整与子集评测、多本体、并行执行及结果复现；包含 RoboDojo，ManiSkill 与 SimplerEnv 优先级靠后。
 - [数据合成与数据集管理](data-generation-scope.md)：四条数据路线、官方数据集独立标记、官方与自定义范围、并行生产及质量和版本管理；各 Benchmark 仅接入自身明确支持的能力。
+- [训练平台对接与大规模并行仿真交互](online-rl-simulation-scope.md)：面向现有训练平台的在线 RL 动作与观测交互、批量环境、会话资源及运行监控；推理和模型更新由训练侧负责，不含离线训练。
 
 ## 当前工作台
 
