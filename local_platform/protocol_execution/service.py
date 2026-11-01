@@ -18,7 +18,8 @@ from fastapi import HTTPException
 from ..evaluation_protocols import digest, ProtocolError
 from ..model_control import atomic_json, bounded_json, now
 from ..protocol_plans.service import encoded
-from .bindings import ProtocolExecutionBindings, ROOT, SUPPORTED_PROTOCOL, implementation_identity
+from .bindings import ProtocolExecutionBindings, ROOT, SUPPORTED_PROTOCOLS, implementation_identity
+from .contract import execution_conditions, seed_binding, reference_scope, REFERENCE_PROFILE
 from .models import ExecutionCreate
 
 SOURCE = "protocol_cases"
@@ -84,8 +85,9 @@ class ProtocolExecutionService:
             reasons.append("已归档的协议计划不可执行")
         if record["binding"]["catalog_status"] != "current" or record["binding"]["planner_status"] != "current":
             reasons.append("协议目录或计划实现身份已变化")
-        if plan["protocol"]["id"] != SUPPORTED_PROTOCOL or plan["classification"] != "custom":
-            reasons.append("当前仅支持 LIBERO platform-adapter 自定义档案；参考档案和其他基准尚未开放执行")
+        profile_id = plan["protocol"]["id"]
+        if profile_id not in SUPPORTED_PROTOCOLS:
+            reasons.append("当前仅支持固定 LIBERO reference 和 platform-adapter 档案")
         model = self.manager.models.model(request["model_id"])
         fixed_model, runtime = None, None
         if model.get("status") != "READY" or model.get("model_kind") != "vision_language_action":
@@ -102,17 +104,25 @@ class ProtocolExecutionService:
         for identifier, configuration in configurations.items():
             blocked = list(reasons)
             if not blocked:
-                blocked.extend(self.bindings.configuration_reasons(configuration, runtime))
+                blocked.extend(self.bindings.configuration_reasons(configuration, runtime, profile_id))
             admission[identifier] = {"reasons": blocked}
         # Validate the exact saved case conditions while retaining every original case.
-        checked = set()
+        checked, case_admission = set(), {}
         for case in plan["cases"]:
             item = admission[case["configuration_id"]]
-            if item["reasons"] or case["configuration_id"] in checked:
+            if item["reasons"]:
+                continue
+            try:
+                execution_conditions(case, configurations[case["configuration_id"]], profile_id, request["reference_seed"])
+            except (ValueError, KeyError, TypeError) as exc:
+                case_admission[case["case_id"]] = [str(exc)]
+                continue
+            if case["configuration_id"] in checked:
                 continue
             checked.add(case["configuration_id"])
             try:
-                self.bindings.policy(model, fixed_model, configurations[case["configuration_id"]], case)
+                self.bindings.policy(model, fixed_model, configurations[case["configuration_id"]], case,
+                                     profile_id, request["reference_seed"])
             except (ValueError, KeyError, TypeError) as exc:
                 item["reasons"].append(str(exc))
         return {"schema_version": "protocol-execution-binding.v1", "source_kind": SOURCE,
@@ -121,7 +131,7 @@ class ProtocolExecutionService:
                 "capture": request["capture"], "plan": plan,
                 "protocol_snapshot": record["protocol_snapshot"], "planner_sha256": record["provenance"]["planner_sha256"],
                 "model": {key: model.get(key) for key in ("id", "algorithm", "model_kind", "status")},
-                "fixed_model": fixed_model, "runtime": runtime, "admission": admission,
+                "fixed_model": fixed_model, "runtime": runtime, "admission": admission, "case_admission": case_admission,
                 "implementation_sha256": implementation_identity()}
 
     def _verify(self, value):
@@ -131,21 +141,31 @@ class ProtocolExecutionService:
             raise HTTPException(409, "协议、模型、来源文件、原生环境或执行实现身份已变化；禁止复用旧绑定执行或恢复")
 
     @staticmethod
+    def _case_reasons(value, case):
+        return value["admission"][case["configuration_id"]]["reasons"] + value.get("case_admission", {}).get(case["case_id"], [])
+
+    @staticmethod
+    def _comparison_scope(plan):
+        return "reference_saved_protocol_cases" if plan["protocol"]["id"] == REFERENCE_PROFILE else "custom_saved_protocol_cases"
+
+    @staticmethod
     def _brief(value):
         plan = value["plan"]
-        reasons = list(dict.fromkeys(reason for item in value["admission"].values() for reason in item["reasons"]))
-        blocked = sum(bool(value["admission"][case["configuration_id"]]["reasons"]) for case in plan["cases"])
+        reasons = list(dict.fromkeys(reason for case in plan["cases"] for reason in ProtocolExecutionService._case_reasons(value, case)))
+        blocked = sum(bool(ProtocolExecutionService._case_reasons(value, case)) for case in plan["cases"])
         return {key: value[key] for key in ("plan_id", "plan_name", "model_id", "model_name", "capture", "source_kind")} | {
             **{key: value[key] for key in ("id", "created_at") if key in value},
             "protocol": deepcopy(plan["protocol"]), "plan_sha256": plan["sha256"],
             "case_set_sha256": plan["case_set_sha256"], "classification": plan["classification"],
+            "reference_seed": value["request"].get("reference_seed"),
+            **reference_scope(plan["protocol"]["id"]),
             "denominators": {key: plan[key] for key in ("protocol_expected_cases", "reference_selected_cases",
                 "requested_cases", "effective_case_denominator", "requested_base_tasks", "selected_configurations")},
             "requested_cases": plan["requested_cases"], "effective_case_denominator": plan["effective_case_denominator"],
             "runnable_cases": len(plan["cases"]) - blocked, "blocked_cases": blocked,
             "status": "BLOCKED" if blocked else "READY", "reasons": reasons,
             "execution_available": blocked < len(plan["cases"]), "official_benchmark_score": False,
-            "official_score_available": False, "comparison_scope": "custom_saved_protocol_cases",
+            "official_score_available": False, "comparison_scope": ProtocolExecutionService._comparison_scope(plan),
             "execution_mode": "local_serial_queue", "metadata_plan_preserved": True}
 
     def preview(self, request):
@@ -158,13 +178,16 @@ class ProtocolExecutionService:
                             for model in self.manager.models.list()
                             if model.get("status") == "READY" and model.get("model_kind") == "vision_language_action"],
                 "executions": self.list(plan_id=plan_id)["items"] if plan_id else [],
-                "supported_protocol_ids": [SUPPORTED_PROTOCOL], "defaults": {"capture": True},
+                "supported_protocol_ids": list(SUPPORTED_PROTOCOLS), "defaults": {"capture": True},
                 "source_kind": SOURCE, "official_benchmark_score": False, "execution_mode": "local_serial_queue"}
 
     def create(self, request, key=None):
         request = ExecutionCreate.model_validate(request).model_dump()
         self.plans._key(key)
-        request_sha = digest(request)
+        # An omitted optional reference seed must retain the original three-field
+        # idempotency identity, including keys persisted before this option existed.
+        request_sha = digest({key: value for key, value in request.items()
+                              if key != "reference_seed" or value is not None})
         with self.lock:
             with self.store.lock:
                 prior_key = self.store.db.execute("SELECT * FROM protocol_execution_keys WHERE key=?", (key,)).fetchone() if key else None
@@ -263,8 +286,13 @@ class ProtocolExecutionService:
         for case in page:
             history = attempts.get(case["case_id"], [])
             latest = history[-1] if history else {}
-            reasons = value["admission"][case["configuration_id"]]["reasons"]
+            reasons = self._case_reasons(value, case)
+            try:
+                bound_seed = seed_binding(case, value["plan"]["protocol"]["id"], value["request"].get("reference_seed"))
+            except ValueError:
+                bound_seed = None
             items.append(dict(deepcopy(case), metadata_status=case["status"],
+                execution_seed_binding=bound_seed,
                 status=latest.get("status", "BLOCKED" if reasons else "READY"),
                 blockers=[{"code": "execution_admission", "detail": reason} for reason in reasons],
                 attempts=history, run_id=latest.get("run_id"), run_deleted=latest.get("run_deleted", False),
@@ -287,7 +315,8 @@ class ProtocolExecutionService:
 
     def _new_run(self, value, case, *, binding_sha256=None):
         configuration = next(item for item in value["plan"]["configurations"] if item["id"] == case["configuration_id"])
-        policy = self.bindings.policy(value["model"], value["fixed_model"], configuration, case)
+        policy = self.bindings.policy(value["model"], value["fixed_model"], configuration, case,
+                                     value["plan"]["protocol"]["id"], value["request"].get("reference_seed"))
         runtime = value["runtime"]
         binding = {key: deepcopy(runtime[key]) for key in ("python", "python_version", "versions", "source_path", "runtime_identity")}
         binding.update(policy=policy, protocol_plan_sha256=value["plan"]["sha256"],
@@ -296,10 +325,10 @@ class ProtocolExecutionService:
             protocol_plan_id=value["plan_id"], protocol_case_id=case["case_id"],
             benchmark_id="libero", task_id=case["task_id"], backend_id="mujoco", model_id=value["model_id"],
             purpose="model_evaluation", policy_id="registered_model", episodes=1,
-            seed=case["policy_seed"], init_state_index=case["scenario"]["init_state_index"],
+            seed=policy["protocol"]["seed"], init_state_index=case["scenario"]["init_state_index"],
             max_steps=configuration["max_steps"], max_wall_seconds=7200,
             capture_mode="preview" if value["capture"] else "none", official_benchmark_score=False,
-            comparison_scope="custom_saved_protocol_cases", status="queued", created_at=now(),
+            comparison_scope=self._comparison_scope(value["plan"]), status="queued", created_at=now(),
             started_at=None, finished_at=None, result=None, error=None, completed_episodes=0, progress=0,
             execution_binding=binding, _runtime_config=self.manager.config(), _policy_epoch=uuid.uuid4().hex)
 
@@ -314,7 +343,7 @@ class ProtocolExecutionService:
                     (value["id"], run["protocol_case_id"], ordinal, run["id"], "queued", run["created_at"]))
             self.store.db.execute("UPDATE protocol_executions SET started=1 WHERE id=?", (value["id"],))
         for run in runs:
-            self.store.log(run["id"], "保存的 LIBERO 案例已进入现有串行队列；自定义协议，不是官方成绩。")
+            self.store.log(run["id"], "保存的 LIBERO 案例已进入现有串行队列；保留冻结协议条件和分母，不是官方成绩。")
             self.manager.queue.put(run["id"])
         return self.get(value["id"])
 
@@ -324,7 +353,7 @@ class ProtocolExecutionService:
             if started:
                 return self.get(identifier)
             self._verify(value)
-            cases = [case for case in value["plan"]["cases"] if not value["admission"][case["configuration_id"]]["reasons"]]
+            cases = [case for case in value["plan"]["cases"] if not self._case_reasons(value, case)]
             if not cases:
                 raise HTTPException(409, "执行绑定全部案例均被阻塞；原始分母保留")
             return self._enqueue(value, cases, {})
@@ -360,7 +389,7 @@ class ProtocolExecutionService:
         if run["execution_binding"]["protocol_execution_sha256"] != digest(value):
             raise HTTPException(409, "运行与冻结协议执行绑定不一致")
         case = next((case for case in value["plan"]["cases"] if case["case_id"] == run["protocol_case_id"]), None)
-        if case is None or value["admission"][case["configuration_id"]]["reasons"]:
+        if case is None or self._case_reasons(value, case):
             raise HTTPException(409, "运行案例不属于可执行的冻结集合")
         expected = self._new_run(value, case)
         for field in ("execution_binding", "seed", "init_state_index", "max_steps", "capture_mode", "model_id"):
@@ -395,6 +424,7 @@ class ProtocolExecutionService:
         request = {"schema_version": "libero-protocol-execution-request.v1", "frozen_plan_path": str(path.resolve()),
             "frozen_plan_sha256": raw_sha, "case_id": run["protocol_case_id"],
             "source_path": value["runtime"]["source_path"], "runtime_identity": value["runtime"]["runtime_identity"],
+            "reference_seed": value["request"].get("reference_seed"),
             "policy_config": bounded_json(policy_config, 2 * 1024**2),
             "integration_plan": run["execution_binding"]["policy"]["integration_plan"],
             "max_wall_seconds": run["max_wall_seconds"], "capture": value["capture"], "output_dir": str(directory.resolve())}
@@ -452,7 +482,9 @@ class ProtocolExecutionService:
         case = next(item for item in value["plan"]["cases"] if item["case_id"] == run["protocol_case_id"])
         if result.get("configuration_id") != case["configuration_id"]:
             raise RuntimeError("结果配置身份与冻结案例不一致")
-        if (episode.get("case_id") != case["case_id"] or episode.get("seed") != case["policy_seed"]
+        bound_seed = seed_binding(case, value["plan"]["protocol"]["id"], value["request"].get("reference_seed"))
+        if (episode.get("case_id") != case["case_id"] or episode.get("seed") != bound_seed["policy_seed"]
+                or episode.get("policy_seed") != bound_seed["policy_seed"] or episode.get("execution_seed_binding") != bound_seed
                 or episode.get("init_state_index") != case["scenario"]["init_state_index"]):
             raise RuntimeError("结果案例、种子或保存初态与冻结案例不一致")
         if (type(episode.get("steps")) is not int or not 0 <= episode["steps"] <= run["max_steps"]
@@ -473,17 +505,29 @@ class ProtocolExecutionService:
         if any(provenance.get(key) != expected for key, expected in expected_provenance.items()):
             raise RuntimeError("案例结果缺少匹配的模型、协议或策略进程证据")
         if (result.get("official_benchmark_score") is not False or result.get("official_score_available") is not False
-                or result.get("classification") != "custom" or result.get("success") is not episode["success"]
+                or result.get("classification") != value["plan"]["classification"] or result.get("success") is not episode["success"]
                 or result.get("capture") is not value["capture"] or result.get("frozen_case") != case
                 or result.get("frozen_configuration") != configuration or result.get("policy_protocol") != policy["protocol"]
                 or result.get("integration_plan") != policy["integration_plan"]
                 or episode.get("initial_state_file_sha256") != case["scenario"]["initial_state_file_sha256"]
                 or episode.get("task_definition_sha256") != configuration["task_definition"]["sha256"]):
             raise RuntimeError("案例结果条件或来源摘要不一致")
+        if any(result.get(key) != expected for key, expected in reference_scope(value["plan"]["protocol"]["id"]).items()):
+            raise RuntimeError("案例参考管线差异说明不一致")
         if (episode.get("execution_status") != result["execution_status"]
                 or episode["success"] != (episode.get("outcome") == "SUCCESS")
                 or (episode["success"] and episode.get("native_success") is not True)):
             raise RuntimeError("案例原生成功证据或执行状态不一致")
+        if result["execution_status"] == "completed":
+            from .contract import validate_warmup_evidence, validate_reference_states
+            try:
+                validate_warmup_evidence(episode, configuration)
+                if value["plan"]["protocol"]["id"] == REFERENCE_PROFILE:
+                    validate_reference_states(episode)
+                    if episode["steps"] == 0:
+                        raise ValueError("Reference success must be measured after a scored control action")
+            except ValueError as exc:
+                raise RuntimeError("案例预热动作或时长证据不一致") from exc
         if directory is not None:
             from ..evaluation_limits import MAX_ACTION_TRACE_BYTES
             trace = episode.get("trace", {})

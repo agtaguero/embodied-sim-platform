@@ -1,4 +1,4 @@
-"""One frozen custom LIBERO case through the existing isolated policy RPC v2."""
+"""One frozen LIBERO case through the existing isolated policy RPC v2."""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,8 @@ import sys
 import time
 
 from .contract import (REQUEST_SCHEMA, RESULT_SCHEMA, MAX_REQUEST_BYTES, MAX_RESULT_BYTES,
-                       select_case, validate_policy)
+                       select_case, validate_policy, validate_warmup_evidence, validate_reference_states,
+                       reference_scope, REFERENCE_PROFILE)
 from .native import runtime_identity, create_adapter
 
 
@@ -52,9 +53,9 @@ def inputs(request):
         if not isinstance(sha, str) or len(sha) != 64:
             raise ValueError("A frozen plan file byte SHA256 is required")
         frozen = read_json(request["frozen_plan_path"], expected_sha256=sha)
-    case, configuration, descriptor = select_case(frozen, request["case_id"])
+    case, configuration, descriptor = select_case(frozen, request["case_id"], request.get("reference_seed"))
     policy = request["policy_config"]
-    integration, protocol = validate_policy(policy, case, configuration)
+    integration, protocol = validate_policy(policy, case, configuration, descriptor["id"], request.get("reference_seed"))
     if "integration_plan" in request and request["integration_plan"] != integration:
         raise ValueError("Request integration binding differs from its policy session")
     identity = runtime_identity(request.get("source_path"))
@@ -115,6 +116,8 @@ def execute(request, *, client_factory=None):
         raise ValueError("Worker wall budget must be in [1,7200] seconds")
     deadline = started + budget
     frozen, case, configuration, descriptor, policy, integration, protocol, identity = inputs(request)
+    conditions = protocol["protocol_execution"]
+    bound_seed = conditions["seed_binding"]
     output = Path(request["output_dir"])
     if not output.is_absolute() or output.is_symlink():
         raise ValueError("Worker output must be a private absolute directory")
@@ -142,19 +145,21 @@ def execute(request, *, client_factory=None):
         check_budget()
         adapter = create_adapter(case, configuration, integration, protocol, output, identity)
         check_budget()
-        obs = validate_observation(adapter.reset(case["policy_seed"], 0))
+        obs = validate_observation(adapter.reset(bound_seed["policy_seed"], 0))
         metadata = dict(adapter.episode_metadata)
         if (metadata["init_state_index"] != case["scenario"]["init_state_index"]
-                or metadata["reference_state_sha256"] != adapter.frozen_reference_state_sha256
-                or metadata["warmup_control_steps"] != 10):
+                or metadata["reference_state_sha256"] != adapter.frozen_reference_state_sha256):
             raise ValueError("Native restored state or warmup differs from the frozen case")
+        validate_warmup_evidence(metadata, configuration)
+        if descriptor["id"] == REFERENCE_PROFILE:
+            validate_reference_states(metadata)
         initial_observation = final_observation = observation_summary(obs)
         native_details, versions = adapter.details, adapter.versions
         if request.get("capture", True):
             files, encoded = save_images(obs, output, "before")
             images.update(files)
             renders.update(before_png_base64=encoded["overview"], before_wrist_png_base64=encoded["wrist"])
-        success = native_success = bool(metadata["success_after_warmup"])
+        success = native_success = bool(metadata["success_after_warmup"]) and conditions["success_after_warmup_scored"]
         terminated = success
         if success:
             termination = "success_after_warmup"
@@ -162,7 +167,7 @@ def execute(request, *, client_factory=None):
         check_budget()
         client = client_factory(policy["endpoint"], policy["scope"], policy["binding"], policy["token"], integration)
         client.describe(timeout=min(5., max(.01, deadline - time.monotonic())))
-        context = client.open_episode("env-0", episode_id, policy_seed=case["policy_seed"],
+        context = client.open_episode("env-0", episode_id, policy_seed=bound_seed["policy_seed"],
                                       timeout=min(5., max(.01, deadline - time.monotonic())))
         for sequence in range(1, configuration["max_steps"] + 1):
             if terminated or truncated:
@@ -259,7 +264,7 @@ def execute(request, *, client_factory=None):
     outcome = "SUCCESS" if success else "TASK_FAILURE" if execution_status == "completed" else "EXECUTION_ERROR"
     episode = {"case_id": case["case_id"], "configuration_id": case["configuration_id"], "task_id": case["task_id"],
         "rpc_episode_id": episode_id, "episode_index": case["episode_index"], "eval_seed": case["eval_seed"],
-        "seed": case["policy_seed"], "policy_seed": case["policy_seed"],
+        "seed": bound_seed["policy_seed"], "policy_seed": bound_seed["policy_seed"], "execution_seed_binding": bound_seed,
         "init_state_index": case["scenario"]["init_state_index"],
         "initial_state_file_sha256": case["scenario"]["initial_state_file_sha256"],
         "task_definition_sha256": configuration["task_definition"]["sha256"],
@@ -277,7 +282,8 @@ def execute(request, *, client_factory=None):
         plan_sha256=frozen["sha256"], case_set_sha256=frozen["case_set_sha256"],
         environment_pid=os.getpid(), policy_process_separation=True)
     result = {"schema_version": RESULT_SCHEMA, "execution_status": execution_status, "success": success,
-        "classification": "custom", "official_benchmark_score": False, "official_score_available": False,
+        "classification": frozen["classification"], "official_benchmark_score": False, "official_score_available": False,
+        **reference_scope(descriptor["id"]),
         "case_id": case["case_id"], "configuration_id": case["configuration_id"], "plan_sha256": frozen["sha256"],
         "runtime_identity": identity, "provenance": provenance, "episodes": [episode],
         "summary": {"episodes": 1, "successes": int(success), "control_steps": rows, "execution_status": execution_status},
@@ -288,9 +294,10 @@ def execute(request, *, client_factory=None):
         "integration_plan": integration, "policy_binding": policy["binding"], "policy_protocol": protocol,
         "capture": request.get("capture", True),
         "protocol_execution": {"outcome": outcome, "success": success, "termination": termination, "control_steps": rows,
-            "case_id": case["case_id"], "configuration_id": case["configuration_id"], "policy_seed": case["policy_seed"],
+            "case_id": case["case_id"], "configuration_id": case["configuration_id"], "policy_seed": bound_seed["policy_seed"],
+            "execution_seed_binding": bound_seed,
             "init_state_index": case["scenario"]["init_state_index"], "warmup_control_steps": metadata.get("warmup_control_steps", 0),
-            "actual_forward_chunks": forwards, "official_benchmark_score": False, "classification": "custom",
+            "actual_forward_chunks": forwards, "official_benchmark_score": False, "classification": frozen["classification"],
             "trajectory_summary": trajectory, "renders": renders, "error": error}}
     if len(encode(result)) > MAX_RESULT_BYTES:
         raise ValueError("Native case result exceeds its bounded metadata budget")

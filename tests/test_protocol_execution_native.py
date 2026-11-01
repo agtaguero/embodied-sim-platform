@@ -13,33 +13,33 @@ import pytest
 
 from local_platform.benchmarks.base import NativeStep, observation_envelope
 from local_platform.evaluation_protocols import expand_plan
-from local_platform.integration.bindings import resolve_binding, make_evaluation_protocol, digest
+from local_platform.integration.bindings import digest
 from local_platform.protocol_execution import worker
-from local_platform.protocol_execution.contract import select_case
-from local_platform.protocol_execution.native import check_task_files
+from local_platform.protocol_execution.bindings import ProtocolExecutionBindings
+from local_platform.protocol_execution.contract import select_case, PROFILE, REFERENCE_PROFILE
+from local_platform.protocol_execution.native import check_task_files, ReferenceLiberoAdapter, full_state_snapshot
 from local_platform.runners.libero import TASK_ENTRIES
 
 TASK = TASK_ENTRIES[0]
 REFERENCE_POINT = "gripper0_grip_site_position_robot0_right_hand_orientation"
 
 
-def request_for(output, *, index=1, capture=True, overrides=None):
+def request_for(output, *, index=1, capture=True, overrides=None, profile=PROFILE, reference_seed=None):
     changes = {"initial_state_indices": [3, 17], "max_steps": 3, **(overrides or {})}
-    frozen = expand_plan("libero-full130-platform-adapter.v1", task_ids=[TASK["id"]], overrides=changes)
+    frozen = expand_plan(profile, task_ids=[TASK["id"]], overrides=changes)
     case = frozen["cases"][index]
     model = {"id": "model-test", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "READY"}
-    task = {"id": TASK["id"], "benchmark_id": "libero", "suite": TASK["suite"]}
-    integration = resolve_binding(model, task)
-    protocol = make_evaluation_protocol(model, task, {"episodes": 1, "seed": case["policy_seed"],
-        "max_steps": changes["max_steps"], "init_state_index": case["scenario"]["init_state_index"]}, integration)
+    fixed = ProtocolExecutionBindings.policy(model,
+        {"model_id": model["id"], "model_manifest_sha256": "a" * 64, "weights_sha256": "b" * 64},
+        frozen["configurations"][0], case, profile, reference_seed)
+    integration = fixed["integration_plan"]
     policy = {"endpoint": "test-only", "scope": {"policy_epoch": "test-epoch"}, "token": "test-only",
         "binding": {"model_id": model["id"], "model_manifest_sha256": "a" * 64,
             "policy_adapter_release_id": "pi05-libero", "io_profile_id": "robot-observation-v1"},
-        "integration_plan": integration, "model_identity": {"model_id": model["id"], "model_manifest_sha256": "a" * 64,
-            "weights_sha256": "b" * 64, "integration_plan": integration, "protocol": protocol, "protocol_sha256": digest(protocol)}}
+        "integration_plan": integration, "model_identity": fixed}
     return {"schema_version": "libero-protocol-execution-request.v1", "frozen_plan": frozen,
         "case_id": case["case_id"], "runtime_identity": {"sha256": "fake"}, "policy_config": policy,
-        "output_dir": str(output), "max_wall_seconds": 60, "capture": capture}
+        "output_dir": str(output), "max_wall_seconds": 60, "capture": capture, "reference_seed": reference_seed}
 
 
 def action():
@@ -82,23 +82,28 @@ class TestClient:
 
 
 class FakeAdapter:
-    def __init__(self, case, *args):
+    def __init__(self, case, configuration, integration, protocol, *args):
         self.case = case
+        self.configuration, self.protocol = configuration, protocol
         self.steps = 0
         self.closed = False
         self.versions = {"fake": True}
         self.details = {"fake": True}
-        self.frozen_reference_state_sha256 = "e" * 64
+        self.frozen_reference_state_sha256 = full_state_snapshot(self.state())["sha256"]
         self.last_native_transition = {"done": False}
         self.success_at = None
         self.done_at = None
         self.fail_at = None
 
     def reset(self, seed, episode):
-        assert seed == self.case["policy_seed"] and episode == 0
+        assert seed == self.protocol["seed"] and episode == 0
+        warmup = self.configuration["warmup_steps"]
         self.episode_metadata = {"init_state_index": self.case["scenario"]["init_state_index"],
-            "reference_state_sha256": "e" * 64, "warmup_control_steps": 10,
-            "warmup_simulation_time_seconds": .5, "success_after_warmup": False}
+            "reference_state_sha256": self.frozen_reference_state_sha256, "warmup_control_steps": warmup,
+            "warmup_simulation_time_seconds": warmup / 20, "success_after_warmup": False,
+            "restored_full_state": full_state_snapshot(self.state()), "initial_full_state": full_state_snapshot(self.state()),
+            "warmup_transitions": [{"step": i, "action": self.configuration["warmup_action"],
+                "simulation_time_seconds": i / 20, "native_done": False} for i in range(1, warmup + 1)]}
         return self.observation()
 
     def observation(self):
@@ -135,7 +140,7 @@ def fakes(monkeypatch):
         monkeypatch.delitem(sys.modules, name, raising=False)
     adapters = []
     def create(case, *args):
-        adapter = FakeAdapter(case)
+        adapter = FakeAdapter(case, *args)
         adapters.append(adapter)
         return adapter
     monkeypatch.setattr(worker, "runtime_identity", lambda *args: {"sha256": "fake"})
@@ -177,15 +182,116 @@ def test_frozen_nonconsecutive_case_and_seed_survive_worker(tmp_path, fakes):
 
 @pytest.mark.parametrize("field,value", [("warmup_steps", 5), ("controller", "other"), ("robot_id", "other"), ("max_time_seconds", 3)])
 def test_unimplemented_custom_rules_remain_blocked(tmp_path, field, value):
-    request = request_for(tmp_path, overrides={field: value})
+    plan = expand_plan(PROFILE, task_ids=[TASK["id"]], overrides={field: value})
     with pytest.raises(ValueError, match="requires native"):
-        select_case(request["frozen_plan"], request["case_id"])
-
-
-def test_reference_protocol_stays_blocked(tmp_path):
-    plan = expand_plan("libero-full130-reference.v1", task_ids=[TASK["id"]], overrides={"episodes": 1})
-    with pytest.raises(ValueError, match="reference protocols remain BLOCKED"):
         select_case(plan, plan["cases"][0]["case_id"])
+
+
+def test_reference_protocol_requires_explicit_model_seed(tmp_path):
+    plan = expand_plan("libero-full130-reference.v1", task_ids=[TASK["id"]], overrides={"episodes": 1})
+    with pytest.raises(ValueError, match="explicit frozen"):
+        select_case(plan, plan["cases"][0]["case_id"])
+    before = deepcopy(plan)
+    case, config, descriptor = select_case(plan, plan["cases"][0]["case_id"], 81)
+    assert descriptor["id"] == REFERENCE_PROFILE and case["policy_seed"] is None
+    assert config["warmup_steps"] == 5 and config["max_steps"] == 600 and plan == before
+
+
+def test_reference_missing_dependency_remains_blocked_with_bound_seed():
+    plan = expand_plan(REFERENCE_PROFILE, task_ids=[TASK["id"]], dependency_blockers={"*": ["missing native data"]})
+    with pytest.raises(ValueError, match="dependency"):
+        select_case(plan, plan["cases"][0]["case_id"], 81)
+
+
+def test_reference_uses_bound_seed_and_five_unscored_zero_waits(tmp_path, fakes, monkeypatch):
+    original = FakeAdapter.reset
+    def already_successful(self, *args):
+        observation = original(self, *args)
+        self.episode_metadata["success_after_warmup"] = True
+        self.success_at = 1
+        return observation
+    monkeypatch.setattr(FakeAdapter, "reset", already_successful)
+    request = request_for(tmp_path, profile=REFERENCE_PROFILE, reference_seed=81, capture=False)
+    before = deepcopy(request["frozen_plan"])
+    result = worker.execute(request, client_factory=TestClient)
+    episode = result["episodes"][0]
+    assert result["execution_status"] == "completed", episode["error"]
+    assert episode["steps"] == 1 and episode["success"] and episode["termination"] == "success"
+    assert episode["success_after_warmup"] and episode["warmup_control_steps"] == 5
+    assert episode["warmup_simulation_time_seconds"] == .25
+    assert all(row["action"] == [0.] * 7 for row in episode["warmup_transitions"])
+    assert episode["execution_seed_binding"] == {"policy_seed": 81, "reference_seed": 81,
+        "frozen_policy_seed": None, "frozen_eval_seed": None, "rule": "explicit_reference_seed_per_serial_case"}
+    assert TestClient.last.opened[2] == 81 and episode["policy_seed"] == 81
+    assert result["frozen_case"]["policy_seed"] is None and request["frozen_plan"] == before
+    assert result["reference_pipeline_conformance"] == "NOT_VERIFIED"
+    assert set(result["reference_adaptations"]) == {"per_case_policy_and_environment_seed",
+        "post_warmup_observation", "serial_per_case_policy_reset", "native_camera_256_vs_reference_default_128"}
+
+
+@pytest.mark.parametrize("tamper", ["warmup_steps", "warmup_action", "max_steps", "seed_binding", "reference_seed"])
+def test_reference_policy_conditions_cannot_be_rehashed_to_different_rules(tmp_path, fakes, tamper):
+    request = request_for(tmp_path, profile=REFERENCE_PROFILE, reference_seed=81)
+    fixed = request["policy_config"]["model_identity"]
+    if tamper == "reference_seed":
+        request["reference_seed"] = 82
+    elif tamper == "seed_binding":
+        fixed["protocol"]["protocol_execution"]["seed_binding"]["policy_seed"] = 82
+    else:
+        fixed["protocol"][tamper] = {"warmup_steps": 10, "warmup_action": [0.] * 6 + [-1.], "max_steps": 2}[tamper]
+    fixed["protocol_sha256"] = digest(fixed["protocol"])
+    with pytest.raises(ValueError):
+        worker.execute(request, client_factory=TestClient)
+    assert not fakes
+
+
+@pytest.mark.parametrize("field", ["action", "simulation_time_seconds", "warmup_control_steps"])
+def test_worker_rejects_wrong_actual_wait_evidence(tmp_path, fakes, monkeypatch, field):
+    original = FakeAdapter.reset
+    def changed(self, *args):
+        observation = original(self, *args)
+        if field == "warmup_control_steps":
+            self.episode_metadata[field] = 10
+        else:
+            self.episode_metadata["warmup_transitions"][0][field] = [0.] * 6 + [-1.] if field == "action" else 0.
+        return observation
+    monkeypatch.setattr(FakeAdapter, "reset", changed)
+    result = worker.execute(request_for(tmp_path, profile=REFERENCE_PROFILE, reference_seed=81), client_factory=TestClient)
+    assert result["execution_status"] == "failed" and result["episodes"][0]["steps"] == 0
+    assert "warmup" in result["episodes"][0]["error"]["detail"]
+
+
+@pytest.mark.parametrize("reference", [True, False])
+def test_actual_native_reset_preserves_profile_actions_and_arguments(monkeypatch, reference):
+    """Call the real reset implementation against a recording native boundary."""
+    from local_platform.benchmarks.libero import LiberoAdapter
+    adapter = object.__new__(ReferenceLiberoAdapter if reference else LiberoAdapter)
+    count = 5 if reference else 10
+    adapter.protocol = {"initial_state_indices": [17], "warmup_steps": count,
+                        "warmup_action": [0.] * 6 + [0. if reference else -1.]}
+    adapter.initial_states = np.arange(50 * 8).reshape(50, 8)
+    events = []
+    simulation = NS(data=NS(time=0.), get_state=lambda: adapter.initial_states[17])
+    def step(command):
+        events.append(("step", command.copy()))
+        simulation.data.time += .05
+        return {"step": len(events)}, 0., True, {}
+    adapter.env = NS(seed=lambda seed: events.append(("seed", seed)),
+        reset=lambda: events.append(("reset",)), set_init_state=lambda state: events.append(("state", state.copy())),
+        step=step, check_success=lambda: True, sim=simulation,
+        env=NS(robots=[NS(controller=NS(use_delta=True, use_ori=True, control_dim=6))]))
+    adapter.observation = lambda: adapter.obs
+    monkeypatch.setitem(sys.modules, "torch", NS(manual_seed=lambda seed: events.append(("torch_seed", seed))))
+    obs = adapter.reset(81, 0)
+    assert [item for item in events if item[0] in {"seed", "torch_seed"}] == [("torch_seed", 81), ("seed", 81)]
+    restored = next(item[1] for item in events if item[0] == "state")
+    np.testing.assert_array_equal(restored, adapter.initial_states[17])
+    commands = [item[1] for item in events if item[0] == "step"]
+    assert len(commands) == count and all(command.dtype == np.float64 for command in commands)
+    assert all(command.tolist() == adapter.protocol["warmup_action"] for command in commands)
+    assert adapter.time_origin == pytest.approx(count / 20) and adapter.steps == 0
+    assert obs == {"step": len(events)}
+    assert adapter.episode_metadata["reference_state_sha256"] == hashlib.sha256(np.asarray(restored, dtype="<f8").tobytes()).hexdigest()
 
 
 @pytest.mark.parametrize("tamper", ["case", "seed", "index", "runtime", "integration", "request_binding"])

@@ -7,10 +7,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.evaluation_protocols import get_protocol
+from local_platform.evaluation_protocols import get_protocol, digest
 from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.protocol_execution.api import mount_protocol_execution_api
 from local_platform.protocol_execution.bindings import SUPPORTED_PROTOCOL, ProtocolExecutionBindings
+from local_platform.protocol_execution.contract import REFERENCE_PROFILE
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.server import Manager
 
@@ -57,6 +58,16 @@ def complete(manager, case, *, success=False, large=False):
     return result
 
 
+@pytest.mark.parametrize("profile", [REFERENCE_PROFILE, SUPPORTED_PROTOCOL])
+def test_real_source_inspection_uses_only_declared_protocol_roots(tmp_path, profile):
+    """The real catalog inspector rejects a superfluous platform root on reference."""
+    protocol = get_protocol(profile)
+    reasons = ProtocolExecutionBindings.source_reasons({"plan": {"protocol": protocol}}, {"source_path": str(tmp_path)})
+    expected_missing = [item["path"] for source in protocol["sources"] if source["id"] == "libero" for item in source["files"]]
+    assert len(reasons) == len(expected_missing)
+    assert all(any(path in reason and "missing_file" in reason for reason in reasons) for path in expected_missing)
+
+
 def test_freeze_exact_case_set_and_idempotent_queue(setup):
     service, manager, plans, client, request, _, _ = setup
     before = plans.get(request["plan_id"], full=True)
@@ -87,6 +98,32 @@ def test_freeze_exact_case_set_and_idempotent_queue(setup):
         service.prepare_run(run["id"])
     assert plans.get(request["plan_id"], full=True) == before
     assert client.get("/api/protocol-executions/options", params={"plan_id": request["plan_id"]}).json()["executions"][0]["id"] == value["id"]
+
+
+@pytest.mark.parametrize("explicit_none", [False, True])
+def test_pre_seed_idempotency_keys_read_old_bindings_without_reauthorizing_execution(setup, explicit_none):
+    service, manager, plans, _, request, _, _ = setup
+    value = service.create(request, "before-reference-seeds")
+    old, _ = service._load(value["id"])
+    old["request"].pop("reference_seed")
+    old.pop("case_admission")
+    old["implementation_sha256"] = "0" * 64
+    with service.store.lock, service.store.db:
+        service.store.db.execute("UPDATE protocol_executions SET document=?,sha256=?,identity_sha256=? WHERE id=?",
+            (json.dumps(old), digest(old), digest({key: item for key, item in old.items() if key not in {"id", "created_at"}}), old["id"]))
+        service.store.db.execute("UPDATE protocol_execution_keys SET request_sha256=? WHERE key=?",
+            (digest(request), "before-reference-seeds"))
+    replay = {**request, **({"reference_seed": None} if explicit_none else {})}
+    assert service.create(replay, "before-reference-seeds")["id"] == old["id"]
+    assert len(cases(service, old["id"])) == 2
+    with pytest.raises(HTTPException, match="身份"):
+        service.execute(old["id"])
+    for changed in ({"capture": True}, {"reference_seed": 81}):
+        with pytest.raises(HTTPException, match="幂等键"):
+            service.create({**request, **changed}, "before-reference-seeds")
+    plans.archive(request["plan_id"], True)
+    assert service.create(replay, "before-reference-seeds")["id"] == old["id"]
+    assert not manager.store.list()
 
 
 def test_restart_resume_retries_execution_failure_only_and_preserves_attempts(setup):
@@ -178,7 +215,7 @@ def test_blocked_case_stays_in_denominator_and_cannot_be_scheduled(setup, monkey
     assert not manager.store.list() and len(cases(service, value["id"])) == 2
 
 
-def test_reference_protocol_and_unknown_controller_remain_blocked(setup):
+def test_unbound_reference_and_unknown_controller_remain_blocked(setup):
     service, _, plans, _, request, runtime, _ = setup
     protocol = get_protocol("libero-full130-reference.v1")
     record = plans.create({"name": "reference", "selection": {"protocol_id": protocol["id"],
@@ -191,6 +228,73 @@ def test_reference_protocol_and_unknown_controller_remain_blocked(setup):
     for key, changed in (("controller", "UNKNOWN"), ("robot_id", "Unknown"), ("warmup_steps", 5), ("max_time_seconds", 3)):
         bad = dict(config, **{key: changed})
         assert any(key in reason for reason in ProtocolExecutionBindings.configuration_reasons(bad, runtime))
+
+
+@pytest.mark.parametrize("scope,classification,count", [("complete", "complete", 6500), ("subset", "official_subset", 50), ("custom", "custom", 2)])
+def test_reference_seed_binding_preserves_plan_scope_and_denominators(setup, scope, classification, count):
+    service, manager, plans, client, request, _, _ = setup
+    protocol = get_protocol(REFERENCE_PROFILE)
+    selection = {"protocol_id": protocol["id"], "expected_sha256": protocol["sha256"]}
+    if scope != "complete":
+        selection["configuration_ids"] = [protocol["configurations"][0]["id"]]
+    if scope == "custom":
+        selection["overrides"] = {"initial_state_indices": [7, 19], "max_steps": 2}
+    record = plans.create({"name": "reference " + scope, "selection": selection})
+    original = plans.get(record["id"], full=True)
+    bound_request = {**request, "plan_id": record["id"], "reference_seed": 81}
+    value = service.create(bound_request, "reference-binding")
+    assert value["status"] == "READY" and value["runnable_cases"] == count
+    assert value["classification"] == classification and value["reference_seed"] == 81
+    assert value["denominators"]["protocol_expected_cases"] == 6500
+    assert value["effective_case_denominator"] == count and value["official_benchmark_score"] is False
+    assert service.create(bound_request)["id"] == value["id"]
+    assert client.post("/api/protocol-executions", json={**bound_request, "reference_seed": 82},
+                       headers={"Idempotency-Key": "reference-binding"}).status_code == 409
+    frozen, _ = service._load(value["id"])
+    for case in (frozen["plan"]["cases"][0], frozen["plan"]["cases"][-1]):
+        run = service._new_run(frozen, case)
+        assert run["seed"] == 81 and case["policy_seed"] is None
+        policy = run["execution_binding"]["policy"]["protocol"]
+        assert policy["warmup_steps"] == 5 and policy["warmup_action"] == [0.] * 7
+        assert policy["max_steps"] == (2 if scope == "custom" else 600)
+    assert cases(service, value["id"])[0]["execution_seed_binding"]["policy_seed"] == 81
+    assert plans.get(record["id"], full=True) == original and not manager.store.list()
+
+
+def test_reference_explicit_eval_seed_and_conflict_keep_every_case(setup):
+    service, manager, plans, _, request, _, _ = setup
+    protocol = get_protocol(REFERENCE_PROFILE)
+    record = plans.create({"name": "explicit seeds", "selection": {"protocol_id": protocol["id"],
+        "expected_sha256": protocol["sha256"], "configuration_ids": [protocol["configurations"][0]["id"]],
+        "overrides": {"initial_state_indices": [7, 19], "eval_seeds": [81, 82]}}})
+    selected = {**request, "plan_id": record["id"]}
+    value = service.create(selected)
+    assert value["runnable_cases"] == 4 and value["blocked_cases"] == 0
+    assert [case["execution_seed_binding"]["policy_seed"] for case in cases(service, value["id"])] == [81, 81, 82, 82]
+    conflicting = service.create({**selected, "reference_seed": 81})
+    assert conflicting["requested_cases"] == conflicting["effective_case_denominator"] == 4
+    assert conflicting["runnable_cases"] == conflicting["blocked_cases"] == 2
+    assert "conflicts" in " ".join(conflicting["reasons"])
+    service.execute(conflicting["id"])
+    assert len(manager.store.list()) == 2
+    assert [case["status"] for case in cases(service, conflicting["id"])] == ["queued", "queued", "BLOCKED", "BLOCKED"]
+
+
+def test_reference_unbound_and_unsupported_custom_conditions_never_dispatch(setup):
+    service, manager, plans, _, request, _, _ = setup
+    protocol = get_protocol(REFERENCE_PROFILE)
+    for overrides, seed in (({}, None), ({"warmup_steps": 10}, 81), ({"controller": "OTHER"}, 81)):
+        selection = {"protocol_id": protocol["id"], "expected_sha256": protocol["sha256"],
+                     "configuration_ids": [protocol["configurations"][0]["id"]], "overrides": overrides}
+        record = plans.create({"name": "blocked reference", "selection": selection})
+        value = service.create({**request, "plan_id": record["id"], "reference_seed": seed})
+        assert value["blocked_cases"] == value["requested_cases"] == 50
+        with pytest.raises(HTTPException, match="分母"):
+            service.execute(value["id"])
+        assert len(cases(service, value["id"])) == 50
+    value = service.create({**request, "reference_seed": 81})
+    assert value["blocked_cases"] == 2 and "only supported" in " ".join(value["reasons"])
+    assert not manager.store.list()
 
 
 def test_archive_blocks_new_bindings_and_resume_but_preserves_reads(setup):
@@ -235,10 +339,22 @@ def test_create_api_rejects_user_results_paths_and_unbounded_requests(setup):
     assert client.post("/api/protocol-executions", content=b"x" * (256*1024+1)).status_code == 413
 
 
-def test_worker_result_matches_service_binding_and_rejects_tampering(setup, tmp_path, monkeypatch):
+@pytest.mark.parametrize("reference", [False, True])
+def test_worker_result_matches_service_binding_and_rejects_tampering(setup, tmp_path, monkeypatch, reference):
     from test_protocol_execution_native import FakeAdapter, TestClient as FixtureClient
     from local_platform.protocol_execution import worker
-    service, manager, _, _, request, _, _ = setup
+    # Production workers start in fresh interpreters. The full suite imports
+    # model backends during collection; keep this injected worker equally isolated.
+    for name in ("local_platform.policy_adapter", "local_platform.vla.pi05",
+                 "local_platform.vla.groot17", "local_platform.vla.oft"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    service, manager, plans, _, request, _, _ = setup
+    if reference:
+        protocol = get_protocol(REFERENCE_PROFILE)
+        record = plans.create({"name": "reference worker result", "selection": {"protocol_id": protocol["id"],
+            "expected_sha256": protocol["sha256"], "configuration_ids": [protocol["configurations"][0]["id"]],
+            "overrides": {"initial_state_indices": [7, 19], "max_steps": 2}}})
+        request = {**request, "plan_id": record["id"], "reference_seed": 81}
     value = service.create(request)
     service.execute(value["id"])
     case = cases(service, value["id"])[1]
@@ -254,17 +370,33 @@ def test_worker_result_matches_service_binding_and_rejects_tampering(setup, tmp_
     output = tmp_path / "worker-output"
     result = worker.execute({"schema_version": "libero-protocol-execution-request.v1", "frozen_plan": frozen["plan"],
         "case_id": case["case_id"], "runtime_identity": frozen["runtime"]["runtime_identity"],
+        "reference_seed": request.get("reference_seed"),
         "policy_config": client_config, "capture": False, "output_dir": str(output), "max_wall_seconds": 60},
         client_factory=FixtureClient)
+    assert result["execution_status"] == "completed", result["episodes"][0]["error"]
     service.validate_result(result, run, frozen, output)
     for field, changed in (("case_id", "other"), ("runtime_identity", {}), ("official_benchmark_score", True),
-                           ("capture", True), ("provenance", {}), ("frozen_case", {})):
+                           ("capture", True), ("provenance", {}), ("frozen_case", {}),
+                           ("classification", "official_score"), ("reference_pipeline_conformance", "VERIFIED")):
         with pytest.raises(RuntimeError):
             service.validate_result({**result, field: changed}, run, frozen, output)
     changed = deepcopy(result)
     changed["episodes"][0]["initial_state_file_sha256"] = "d"*64
     with pytest.raises(RuntimeError, match="来源摘要"):
         service.validate_result(changed, run, frozen, output)
+    for field, changed_value in (("seed", 123), ("policy_seed", 123), ("execution_seed_binding", {}),
+                                 ("warmup_control_steps", 1), ("warmup_simulation_time_seconds", 1.),
+                                 ("warmup_transitions", [])):
+        changed = deepcopy(result)
+        changed["episodes"][0][field] = changed_value
+        with pytest.raises(RuntimeError):
+            service.validate_result(changed, run, frozen, output)
+    if reference:
+        for field in ("restored_full_state", "initial_full_state"):
+            changed = deepcopy(result)
+            changed["episodes"][0][field]["values"][0] += 1.
+            with pytest.raises(RuntimeError):
+                service.validate_result(changed, run, frozen, output)
     (output / result["episodes"][0]["trace"]["path"]).write_text("altered")
     with pytest.raises(RuntimeError, match="轨迹摘要"):
         service.validate_result(result, run, frozen, output)

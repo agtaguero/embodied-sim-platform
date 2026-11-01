@@ -11,6 +11,7 @@ type Binding = {
   requested_cases: number; effective_case_denominator: number; runnable_cases: number; blocked_cases: number
   protocol: {id: string; sha256: string}; plan_sha256: string; case_set_sha256: string; classification: string
   execution_available: boolean; execution_mode: string; official_benchmark_score: false
+  reference_seed?: number | null
   denominators?: {protocol_expected_cases: number; reference_selected_cases: number}
 }
 type Execution = Binding & {id: string; created_at: string; started: boolean; can_resume: boolean; counts: Partial<Record<Status, number>>; progress: Progress}
@@ -20,6 +21,7 @@ type Attempt = {ordinal: number; run_id: string; status: Status; error?: string 
 type Case = {
   case_id: string; configuration_id: string; task_id: string; episode_index: number
   eval_seed: number | null; policy_seed?: number; scenario: {kind?: string; init_state_index?: number | null}
+  execution_seed_binding?: {policy_seed: number; rule: string} | null
   status: Status; blockers: {code: string; detail: string}[]; run_id: string | null; run_deleted: boolean
   attempts: Attempt[]; result: CaseResult | null; error?: string | null; run_artifacts_available?: boolean
 }
@@ -27,7 +29,7 @@ type Page<T> = {items: T[]; total: number}
 type Options = {models: ModelOption[]; defaults: {capture: boolean}; supported_protocol_ids: string[]}
 type Plan = {id: string; archived: boolean; protocolId: string; classification: string}
 
-const supportedProtocol = 'libero-full130-platform-adapter.v1'
+const referenceProtocol = 'libero-full130-reference.v1'
 const pageSize = 25
 const names: Record<Status, string> = {READY: '可执行', BLOCKED: 'BLOCKED · 条件未满足', queued: '排队中', running: '执行中', succeeded: '执行完成', failed: '执行异常', cancelled: '已取消'}
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
@@ -53,6 +55,7 @@ function Qualification({value}: {value: Binding}) {
       ['可执行案例', value.runnable_cases], ['阻塞案例', value.blocked_cases],
     ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{count(Number(value))}</strong></div>)}</div>
     {value.denominators && <p className="pe-muted">协议完整分母 {count(value.denominators.protocol_expected_cases)} · 所选配置参考分母 {count(value.denominators.reference_selected_cases)}</p>}
+    {value.protocol.id === referenceProtocol && <p className="pe-muted">执行绑定的参考种子：{value.reference_seed == null ? '使用计划中的显式种子' : value.reference_seed} · 原计划分类：{value.classification}</p>}
     {!!value.reasons.length && <ul className="pe-reasons">{value.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
     {value.blocked_cases > 0 && <p className="pe-muted">缺项案例保留在冻结绑定和分母中。{value.execution_available ? '仅具备资格的案例进入队列。' : '当前没有可执行案例，可保存 BLOCKED 绑定供审查。'}</p>}
   </div>
@@ -61,6 +64,7 @@ function Qualification({value}: {value: Binding}) {
 export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan; onSelectRun?: (run: Run) => void}) {
   const [options, setOptions] = useState<Options | null>(null)
   const [modelId, setModelId] = useState(''), [capture, setCapture] = useState(true)
+  const [referenceSeed, setReferenceSeed] = useState('42')
   const [preview, setPreview] = useState<Binding | null>(null)
   const [history, setHistory] = useState<Page<Execution>>({items: [], total: 0}), [historyOffset, setHistoryOffset] = useState(0)
   const [executionId, setExecutionId] = useState(''), [execution, setExecution] = useState<Execution | null>(null)
@@ -71,10 +75,11 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
   const [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState(''), [revision, setRevision] = useState(0)
   const initialized = useRef(false), actionController = useRef<AbortController | null>(null)
   const requestKey = useRef({body: '', key: ''})
-  const supported = plan.protocolId === supportedProtocol && plan.classification === 'custom'
+  const isReference = plan.protocolId === referenceProtocol
+  const supported = !!options?.supported_protocol_ids.includes(plan.protocolId)
 
   useEffect(() => () => actionController.current?.abort(), [])
-  useEffect(() => {setPreview(null)}, [plan.archived, modelId, capture])
+  useEffect(() => {setPreview(null)}, [plan.archived, modelId, capture, referenceSeed])
   useEffect(() => {
     const controller = new AbortController()
     setOptionsLoading(true); setOptionsError('')
@@ -138,7 +143,11 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
     try {await work(controller.signal)} catch (error) {if (!controller.signal.aborted) setError(message(error))}
     finally {if (!controller.signal.aborted) setBusy(''); if (actionController.current === controller) actionController.current = null}
   }
-  const request = () => JSON.stringify({plan_id: plan.id, model_id: modelId, capture})
+  const request = () => {
+    const seed = referenceSeed.trim() === '' ? null : Number(referenceSeed)
+    if (isReference && seed !== null && (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 31)) throw new Error('参考评测种子须为 0 至 2147483647 的整数，或留空使用计划中的显式种子。')
+    return JSON.stringify({plan_id: plan.id, model_id: modelId, capture, ...(isReference ? {reference_seed: seed} : {})})
+  }
   const freeze = () => act('冻结执行绑定', async signal => {
     const body = request()
     if (requestKey.current.body !== body) requestKey.current = {body, key: crypto.randomUUID()}
@@ -191,9 +200,10 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
   })
 
   return <section className="protocol-execution" aria-label="固定协议真实执行">
-    <div className="pe-heading"><div><h3>固定协议真实执行</h3><p>绑定已保存计划、READY 模型和捕获条件，逐案例保存真实结果。</p></div><span className="badge status-queued">custom · 本地串行队列</span></div>
-    <p className="pe-muted">当前仅支持 LIBERO 既有实验适配协议（{supportedProtocol}）。结果是自定义条件下的案例结果，不提供官方基准分数。执行模式：<code>local_serial_queue</code>。</p>
-    {!supported && <p className="pe-warning" role="status">BLOCKED：当前计划不属于已开放的 LIBERO platform-adapter custom 档案，不能启动执行；预览和保存绑定仍保留完整案例分母。</p>}
+    <div className="pe-heading"><div><h3>固定协议真实执行</h3><p>绑定已保存计划、READY 模型和捕获条件，逐案例保存真实结果。</p></div><span className="badge status-queued">{plan.classification} · 本地串行队列</span></div>
+    <p className="pe-muted">LIBERO 参考协议使用 5 步零动作等待，默认评分上限 600 步；既有实验适配协议使用 10 步张开夹爪等待。自定义评分上限按冻结计划执行，等待不计入评分步数。结果保留原计划分类与全部案例，不提供官方基准分数。</p>
+    {isReference && <p className="pe-muted">当前按串行案例、独立策略重置和等待后观测执行。上游向量环境的种子分配与模型管线未逐行复现，原计划分类不代表已取得官方协议一致性认证。</p>}
+    {!optionsLoading && options && !supported && <p className="pe-warning" role="status">BLOCKED：当前计划的协议尚未开放真实执行；预览和保存绑定仍保留完整案例分母。</p>}
     {plan.archived && <p className="pe-warning" role="status">原计划已归档：禁止新建绑定、启动与恢复。可查看历史或取消正在执行的任务；使用上方“解除归档”后可再次校验执行资格。</p>}
     {[optionsError, historyError, detailError, error].filter(Boolean).map((value, index) => <p className="registry-error" role="alert" key={index}>{value}</p>)}
     {notice && <p role="status">{notice}</p>}
@@ -204,6 +214,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
           {!readyModels.length && <option value="">{optionsLoading ? '正在读取模型…' : '暂无 READY 模型'}</option>}
           {readyModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.algorithm} · {model.id}</option>)}
         </select></label>
+        {isReference && <label>参考评测种子<input aria-label="参考评测种子" type="number" min={0} max={2147483647} step={1} value={referenceSeed} onChange={event => setReferenceSeed(event.target.value)}/><small>所有案例共用此种子，不按初态序号递增。留空时使用计划中的显式种子；两处同时填写须一致。种子随执行绑定保存。</small></label>}
         <label className="pe-check"><input type="checkbox" checked={capture} onChange={event => {setCapture(event.target.checked); setPreview(null)}}/><span>保存首尾相机图像<small>关闭时仍保存案例结果、动作轨迹与执行身份。</small></span></label>
       </div>
       {!optionsLoading && !readyModels.length && <p className="pe-muted">需要已通过验证的 READY VLA 模型才能预览并冻结绑定。</p>}
@@ -245,7 +256,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
       <p className="pe-muted">恢复只为取消或执行异常的案例追加尝试，不覆盖正常完成但任务失败的结果。{isActive(execution.status) ? '执行期间每 5 秒刷新状态与当前页案例。' : '当前未轮询；可手动刷新执行记录。'}</p>
       <div className="pe-case-list" aria-label="执行案例结果"><h4>全部冻结案例与持久结果</h4><div className="pe-table-scroll"><table><thead><tr><th>配置／案例</th><th>初态与种子</th><th>执行／任务结果</th><th>尝试与证据</th></tr></thead><tbody>{cases.items.map(item => <tr key={item.case_id}>
         <td>{item.configuration_id}<small>回合 {item.episode_index + 1}</small><code>{item.case_id}</code></td>
-        <td>保存初态：{show(item.scenario.init_state_index)}<small>评测种子：{show(item.eval_seed)}</small><small>策略种子：{show(item.policy_seed)}</small></td>
+        <td>保存初态：{show(item.scenario.init_state_index)}<small>计划评测种子：{show(item.eval_seed)}</small><small>计划策略种子：{show(item.policy_seed)}</small>{item.execution_seed_binding && <small>实际绑定种子：{item.execution_seed_binding.policy_seed}</small>}</td>
         <td><strong>{caseOutcome(item)}</strong>{item.result?.episodes?.[0] && <small>控制步数：{show(item.result.episodes[0].steps)}<br/>终止：{show(item.result.episodes[0].termination)}</small>}{item.error && <p className="pe-error-text">{item.error}</p>}{!!item.blockers.length && <details><summary>阻塞原因（{item.blockers.length}）</summary>{item.blockers.map((blocker, index) => <p key={index}>{blocker.detail}</p>)}</details>}</td>
         <td>{item.attempts.length} 次尝试{item.run_deleted && <small>运行已删除，结果仍保留</small>}<div className="pe-case-actions"><button className="text-button" disabled={!!busy} onClick={() => void readEvidence(item)}>查看案例证据</button>{item.run_id && !item.run_deleted && onSelectRun && <button className="text-button" disabled={!!busy} onClick={() => void openRun(item)}>打开关联运行</button>}</div></td>
       </tr>)}</tbody></table></div>

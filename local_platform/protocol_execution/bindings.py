@@ -8,14 +8,15 @@ import subprocess
 
 from fastapi import HTTPException
 
-from ..evaluation_protocols import digest
+from ..evaluation_protocols import digest, get_protocol
 from ..evaluation_protocols.catalog import inspect_sources, MAX_SOURCE_BYTES
 from ..integration import make_evaluation_protocol, resolve_binding, verify_binding
 from ..model_control import digest as policy_digest
 from .. import runtimes
+from .contract import PROFILE, SUPPORTED_PROTOCOLS, configuration_conditions, execution_conditions
 
 ROOT = Path(__file__).resolve().parents[2]
-SUPPORTED_PROTOCOL = "libero-full130-platform-adapter.v1"
+SUPPORTED_PROTOCOL = PROFILE
 
 
 def implementation_identity():
@@ -55,18 +56,18 @@ class ProtocolExecutionBindings:
 
     @staticmethod
     def source_reasons(record, runtime):
-        report = inspect_sources(record["plan"]["protocol"]["id"],
-            {"libero": runtime["source_path"], "platform": ROOT},
-            expected_sha256=record["plan"]["protocol"]["sha256"])
+        saved = record["plan"]["protocol"]
+        protocol = get_protocol(saved["id"], expected_sha256=saved["sha256"])
+        roots = {"libero": runtime["source_path"], "platform": ROOT}
+        report = inspect_sources(saved["id"], {source["id"]: roots[source["id"]] for source in protocol["sources"]},
+            expected_sha256=saved["sha256"])
         return ["固定来源文件校验失败：" + item["path"] + " (" + item["status"] + ")"
                 for item in report["files"] if item["status"] != "matched"]
 
     @staticmethod
-    def configuration_reasons(configuration, runtime):
+    def configuration_reasons(configuration, runtime, profile_id=PROFILE):
         reasons = []
-        expected = {"robot_id": "Panda", "controller": "OSC_POSE", "warmup_steps": 10,
-                    "warmup_action": [0., 0., 0., 0., 0., 0., -1.], "control_frequency_hz": 20,
-                    "max_time_seconds": None}
+        expected = configuration_conditions(profile_id)
         for key, value in expected.items():
             if configuration.get(key) != value:
                 reasons.append(f"当前执行器不支持保存条件 {key}={configuration.get(key)!r}")
@@ -88,14 +89,20 @@ class ProtocolExecutionBindings:
         return reasons
 
     @staticmethod
-    def policy(model, fixed_model, configuration, case):
+    def policy(model, fixed_model, configuration, case, profile_id=PROFILE, reference_seed=None):
+        conditions = execution_conditions(case, configuration, profile_id, reference_seed)
         task = {"id": configuration["task_id"], "benchmark_id": "libero",
                 "suite": configuration["groups"]["suite"]}
-        options = {"benchmark_id": "libero", "episodes": 1, "seed": case["policy_seed"],
+        options = {"benchmark_id": "libero", "episodes": 1, "seed": conditions["seed_binding"]["policy_seed"],
                    "max_steps": configuration["max_steps"], "init_state_index": case["scenario"]["init_state_index"],
                    "robot_id": configuration["robot_id"], "control_mode": configuration["controller"]}
         integration = resolve_binding(model, task, options)
         verify_binding(integration, require_current=True)
         protocol = make_evaluation_protocol(model, task, options, binding=integration)
+        # Freeze the separately versioned execution rules after the established
+        # single-case model binding is built. Do not change legacy adapter defaults.
+        protocol.update(warmup_steps=configuration["warmup_steps"],
+                        warmup_action=deepcopy(configuration["warmup_action"]),
+                        protocol_execution=conditions)
         return dict(deepcopy(fixed_model), protocol=protocol, protocol_sha256=policy_digest(protocol),
                     integration_plan=integration)
