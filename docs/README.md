@@ -31,7 +31,7 @@
 - [JSON 验收报告](validation/)：集中保存已有验证结果，报告内容保持原样。
 - [运行记录管理验证](validation/validation-run-history.json)：分页、联删、完整回归与本地服务重启检查。
 - [早期本地验证说明](validation-local.md)。
-- [历史工程](../archive/embodied_platform_v0_6_1/)：早期设计、SDK、部署与合同联调。
+- [历史参考工程退役与恢复](project-layout.md#历史参考工程退役)：早期设计、SDK、部署与合同联调保留在 Git 检查点中。
 - [协议文件](../contracts/)：原有 RPC 和历史合同描述。
 
 截图在 `assets/`；本机完整日志、录像和执行产物仍在 `.local-data/` 与 `validation-local/`。

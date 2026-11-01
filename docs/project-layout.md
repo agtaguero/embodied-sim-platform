@@ -1,6 +1,6 @@
 # 工程目录与路径约定
 
-工程按职责保存代码、配置、协议、工具和历史资料。本轮撤销目录整理期间新增的 48 个过渡软链接，代码和当前文档直接引用规范路径。原文件、模型、环境和运行数据继续保留；撤掉的是旧入口，不是其指向的内容。
+工程按职责保存代码、配置、协议、工具和历史资料。2026-10-23 已撤销目录整理期间新增的 48 个过渡软链接，代码和当前文档直接引用规范路径；当时保留了链接指向的原文件、模型、环境和运行数据。2026-11-01 另将不被当前平台依赖的历史参考工程从工作树退役，恢复方式见下文。
 
 ## 当前结构
 
@@ -26,13 +26,30 @@ sim-platform/
 │   ├── version-control.md        # Git 工作约定
 │   ├── validation/               # JSON 验收报告
 │   └── assets/                   # 文档图片
-├── archive/
-│   └── embodied_platform_v0_6_1/ # 历史设计、SDK、集群和合同联调参考
 ├── .sim-platform-root            # 独立工具定位工程根目录的标记
 └── pytest.ini                    # 默认收集 tests 中的当前平台测试
 ```
 
-`local_platform/` 保持为根目录 Python 包，现有环境和模型的物理位置不变。当前平台和历史工具共享根目录 `contracts/` 中的协议文件。
+`local_platform/` 保持为根目录 Python 包，现有环境和模型的物理位置不变。当前平台直接读取根目录 `contracts/` 中的协议文件；历史合同描述也保留在该目录。
+
+## 历史参考工程退役
+
+2026-11-01 删除工作树中的 `archive/`：其中的 0.6.1 设计、Mock、SDK、部署模板、PostgreSQL 参考迁移和历史合同测试均不被当前平台导入或安装。原文件保留在退役前检查点 `checkpoint/2026-11-01-before-residue-cleanup`（提交 `67e63e8`）；该检查点只包含 Git 跟踪文件，不包含环境和运行数据。
+
+从工程根目录只读查阅历史入口：
+
+```bash
+git show checkpoint/2026-11-01-before-residue-cleanup:archive/embodied_platform_v0_6_1/README.md
+```
+
+需要历史源码或合同生成器时，导出到新的临时目录，并一并恢复其依赖的根协议目录：
+
+```bash
+history_dir="$(mktemp -d /tmp/sim-platform-history.XXXXXX)"
+git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar -x -C "$history_dir"
+```
+
+导出不安装历史依赖，也不改变当前工作树。历史说明和验收数字仅适用于当时版本；旧集群门禁、SQL 与 Mock 不作为当前功能就绪证据。当前 RPC 仍可由[协议目录](../contracts/README.md)中的命令生成。
 
 ## 本机环境和数据
 
@@ -147,7 +164,7 @@ Git 不包含大数据，不能用切换提交恢复已删除的数组；恢复�
 | `runtime-specs/` | `config/runtime-specs/` |
 | `requirements-local.txt` | `config/requirements/local.in` |
 | `requirements-local.lock.txt` | `config/requirements/local.lock.txt` |
-| `embodied_platform_v0_6_1/` | `archive/embodied_platform_v0_6_1/` |
+| `embodied_platform_v0_6_1/` | 曾迁入 `archive/embodied_platform_v0_6_1/`，2026-11-01 已退役，见[恢复说明](#历史参考工程退役) |
 | `embodied_platform_v0_6_1/contracts/` | `contracts/` |
 | `scripts/setup_*.sh` | `scripts/setup/setup_*.sh` |
 | `scripts/validate_*.py` | `scripts/validation/validate_*.py` |
@@ -190,6 +207,6 @@ npm run dev
 - 后端业务和适配器放入 `local_platform/` 对应子包，前端功能放入 `apps/web/src/`。
 - 固定版本清单和安装辅助程序放入 `config/runtime-specs/<名称>/`；当前活动基准列表仍由后端目录控制。
 - 安装、验收、开发脚本分别放入 `scripts/setup/`、`scripts/validation/`、`scripts/dev/`。
-- 平台回归测试放入 `tests/`，历史工程测试留在 `archive/`。
+- 平台回归测试放入 `tests/`；已退役的历史合同测试从上述 Git 检查点查阅，不再加入当前测试收集范围。
 - 说明文档放入 `docs/`，精简 JSON 验收结果放入 `docs/validation/`；大体积运行输出仍使用 `.local-data/`。
 - Git 只跟踪代码、配置、依赖锁和精简证据；环境、权重、数据库及缓存不提交，见[版本管理约定](version-control.md)。

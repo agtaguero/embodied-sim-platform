@@ -1,1 +1,0 @@
-{"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"properties":{"lid_angle_rad":{"maximum":1.57,"minimum":0,"type":"number"}},"required":["lid_angle_rad"],"type":"object"}

@@ -1,1 +1,0 @@
-"""Internal plugin authoring skeleton."""

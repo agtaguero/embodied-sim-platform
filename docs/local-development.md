@@ -43,7 +43,7 @@ ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7
 
 使用工作台时先查看目录中的依赖和运行状态，再选择 benchmark、任务、运行时/物理后端和检查参数。提交后查看状态及日志；运行失败应保留原始错误和输出，取消需要停止整个执行进程组。服务重启后未完成的运行须标为中断，不根据旧PID继续显示运行中。
 
-`archive/embodied_platform_v0_6_1/` 的 `make mock` 只用于历史合同联调，与根目录本地平台不同。两者默认都占8080，不同时启动。SQLite实现可验证本地记录持久化，但不覆盖PostgreSQL并发事务或K8s协调器验收。
+0.6.1 合同联调 Mock 已于 2026-11-01 随历史参考工程退役，需要查阅时按[历史工程恢复说明](project-layout.md#历史参考工程退役)从 Git 检查点导出。当前 SQLite 实现可验证本地记录持久化，但不覆盖 PostgreSQL 并发事务或 K8s 协调器验收。
 
 本地 API 版本为 `0.10.0-dev`、前缀 `/api`，包括 health、benchmarks、system、runs、logs、cancel、settings、models、evaluations 和 training/jobs，完整字段见[服务生成的 OpenAPI](http://127.0.0.1:8080/docs)。新增 `GET /api/models/pretrained`、`POST /api/models/pretrained/{key}/validate` 和 `POST /api/models/{id}/cancel-validation`；模型安装完整性不等于已通过前向验证。训练环境实现 `DescribeShard`、`Reset`、`Step`、`GetCommandResult` 四 RPC；固定检查点评测走独立策略服务。本地 HTTP API 不是 0.6.1 `/v1/projects/{project_id}` 的兼容实现，完整集群资源生命周期、机器人可移植任务及合成数据/导入流水线尚未完成。
 
@@ -98,13 +98,13 @@ Isaac Lab 的原生 `Isaac-Cartpole-Direct` 已完成 PhysX / Newton 单独验�
 | L3 多benchmark/后端 | 第二个原生benchmark独立运行；可选后端仅开放已验证组合；Isaac Sim6.2精确版本单独验收 |
 | L4 正式模型链路 | 真实checkpoint＋独立策略进程＋固定案例通过原生参考对照，结果含模型与运行时身份 |
 
-原生引擎未准备好不阻塞L0/L1，但L2–L4不能用Mock替代。完整集群V1继续执行[真实系统发布门](../archive/embodied_platform_v0_6_1/docs/integration_gates.md)及P/SP/PKG门禁。
+原生引擎未准备好不阻塞 L0/L1，但 L2–L4 不能用 Mock 替代。早期集群 V1 的真实系统发布门及 P/SP/PKG 门禁已随历史工程退役；可从检查点 `checkpoint/2026-11-01-before-residue-cleanup` 中的 `archive/embodied_platform_v0_6_1/docs/integration_gates.md` 查阅，恢复方式见[工程目录](project-layout.md#历史参考工程退役)。它们是后续集群设计的历史参考，不是当前本地平台的验收结论。
 
 本地 L4 已有单个连续控制模型的训练、注册、独立策略评测及原生参考对照证据，见 [validation/validation-models.json](validation/validation-models.json) 和 [validation/validation-model-reference.json](validation/validation-model-reference.json)。该范围不能推广为全部机器人任务或完整集群 V1。
 
 ## 修订证据
 
-`archive/embodied_platform_v0_6_1/validation/`与`SHA256SUMS.txt`保留历史内容。此次修改的代码和文档须记录新的测试结果；不回填旧报告，不重新生成旧摘要来掩盖版本变化。PostgreSQL参考迁移按001→002→003→004执行，004补充验证/导入作业生命周期并升级发布不可变性保护；这些SQL尚需真实PostgreSQL验收。
+历史工程的 `validation/`、`SHA256SUMS.txt` 和 PostgreSQL 参考迁移已保存在退役前 Git 检查点中。旧迁移顺序为 001→002→003→004，004 补充验证/导入作业生命周期并升级发布不可变性保护；这些 SQL 未经真实 PostgreSQL 验收，不属于当前 SQLite 初始化流程。当前修改须记录新的测试结果，不回填旧报告或重生成旧摘要来掩盖版本变化。
 
 2026-10-22 在宿主环境执行 `.venv/bin/python -m pytest -q tests`，结果 **137 passed，24.11 秒**。其中 12 项新测试覆盖真实训练注册、发布与取消的提交边界、训练产物/配置/身份不匹配和排队期间代码或包漂移；另有正式评分、模型下载、策略 RPC 和训练四 RPC 等回归；新增 40 项目录测试覆盖源码资产、GPU、精确版本与后端插件的准入。唯一 warning 是 Starlette/httpx 的迁移提示。受限沙箱内 TestClient/gRPC 可能受网络权限影响，不能将其挂起误报为宿主功能失败。该测试记录与早先 HTTP 运行证据分开保留。
 

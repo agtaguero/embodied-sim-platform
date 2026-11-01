@@ -1,8 +1,0 @@
-{
-  "generator_release_id": "generator_semantic_mock_v1_r1",
-  "runtime_release_ids": [
-    "runtime_portable_mock_a_v1",
-    "runtime_portable_mock_b_v1"
-  ],
-  "auto_upgrade": false
-}

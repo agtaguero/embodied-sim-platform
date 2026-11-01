@@ -12,7 +12,6 @@
 | `contracts/`、`tests/` | 接口协议与平台回归测试 |
 | `scripts/setup/`、`scripts/validation/`、`scripts/dev/` | 安装、验收与开发工具 |
 | `docs/`、`docs/validation/` | 说明文档与 JSON 验收报告 |
-| `archive/embodied_platform_v0_6_1/` | 历史设计、SDK 和集群参考 |
 
 工程仅使用上表中的当前路径，目录整理期间的 48 个过渡软链接已撤销。本机环境与固定源码保持稳定路径；独立资产归入 `.runtimes/assets/`，安装包和下载暂存分别归入 `.cache/wheels/`、`.cache/downloads/`。构建缓存、模型权重和历史评测记录保留，已核验的无用下载残留单独清理。涉及模型运行身份的变更必须按正式流程验证。详细约定及本机迁移命令见[工程目录](docs/project-layout.md)，日常协作见[Git 版本管理](docs/version-control.md)，文档入口见[文档导航](docs/README.md)。
 
@@ -80,4 +79,4 @@ npm run build
 
 [通用协议迁移验收](docs/validation/validation-generic-policy-io.json)：644 项测试通过；三模型重新验证且权重未变；三算法 × 五 Benchmark 的 15 项真实两步闭环及动作记录、视频校验全部通过。另有 8 个原生探针覆盖夹爪、相机和规划拒绝。跨机器人映射仍属实验性适配，不代表全任务成功率。
 
-`archive/embodied_platform_v0_6_1/` 是早期设计、合同联调和集群参考；旧基线训练、控制任务及物理测试文档是历史证据，不代表当前活动目录。
+早期设计、合同联调、SDK 与集群参考工程已于 2026-11-01 从工作树退役，保留在 Git 检查点 `checkpoint/2026-11-01-before-residue-cleanup`，查阅和恢复方法见[历史参考工程退役](docs/project-layout.md#历史参考工程退役)。旧基线训练、控制任务及物理测试文档继续作为历史证据，不代表当前活动目录。
