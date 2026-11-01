@@ -19,7 +19,7 @@
       "phase": "before independent-review fixes"
     },
     "final_gc_fault_checks": {
-      "passed": 31,
+      "passed": 36,
       "includes": [
         "crash after unlink before transaction commit",
         "crashed package staging",
@@ -34,7 +34,10 @@
         "same inode upload/package staging plus blob collected together",
         "restart after unlink and after committed first-alias result",
         "external writes with restored mtime, permission and extra-link changes rejected",
-        "failed imports accumulate empty reservations; bounded cursor progresses across restart past live prefix"
+        "failed imports accumulate empty reservations; bounded cursor progresses across restart past live prefix",
+        "single/upload/package unlink crash followed by another live instance preview and successful restart",
+        "preview owner protection ends only after a terminal state",
+        "terminal history excluded from pending-plan protection budget"
       ]
     },
     "frontend_build": "npm --prefix apps/web run build -- --configLoader runner; passed (reused read-only dependency tree)",
@@ -64,7 +67,12 @@
       "passed": 147,
       "skipped": 0,
       "seconds": 43.5,
-      "scope": "GC, file service, interrupted streams, full packages, package API, version registry"
+      "scope": "GC, file service, interrupted streams, full packages, package API, version registry",
+      "phase": "before owner-lifecycle protection fix"
+    },
+    "owner_lifecycle_regression": {
+      "passed": 36,
+      "skipped": 0
     }
   },
   "identity": {
@@ -77,7 +85,7 @@
     "static_checker_changed": "ResourceFileService changed; isolated service restarted and real MJCF assets checked again. Historical checker reports retained."
   },
   "source_sha256": {
-    "local_platform/resource_files/gc.py": "38254759deb65db11b49bb9bd1cd3e657736b843e8046353db28967107dbd1e6",
+    "local_platform/resource_files/gc.py": "74be73d22c97eb10e9faa9b6ffa58225dc1a487958385d833625417fc568a0ea",
     "local_platform/resource_files/gc_api.py": "3e6b1629d44c05b8f363ecfc8a28196b7f84ea29698469ddc9e7ef61aaa7e049",
     "local_platform/resource_files/api.py": "ca4b358fceb56a5273dfc55ca9ac8236a5892bb109f177bdc1a298f4ff15a7cd",
     "local_platform/resource_files/package_api.py": "41c27e76927d8a1090e92e45a427ad75b6c6d5c2ed70bf7cf912452df9530979",
@@ -127,11 +135,17 @@
       "files_removed": 1179,
       "logical_bytes_removed": 28030059,
       "inventory_sha256": "f01197d6e649417cbbc675d716706fceacbeabafaeed025247879a61340bf071"
+    },
+    "owner_lifecycle_cleanup": {
+      "files_removed": 338,
+      "logical_bytes_removed": 6575041,
+      "inventory_sha256": "675fe3205cbd1bf69c5f10620e53fabd3afee9e1bc62c57cf65ccaf06b5808b0"
     }
   },
   "review_fixes": {
     "hardlinks": "Exact post-unlink inode state and bounded same-FD content verification; recovery reconciles only durable missing intents with matching SHA/stable metadata and exact link-count decrease.",
     "empty_reservations": "Exclusive lease, ownership check and bounded absent-path pruning, committed independently with a persistent scan cursor.",
-    "source_scope": "gc.py only; no provider, model, checker/parser, native worker or UI changes."
+    "source_scope": "gc.py only; no provider, model, checker/parser, native worker or UI changes.",
+    "owner_lifecycle": "Absent reservations used by preview/executing/unknown nonterminal plans are protected; completed and blocked are terminal. A partial index limits protection scans to unfinished history."
   }
 }

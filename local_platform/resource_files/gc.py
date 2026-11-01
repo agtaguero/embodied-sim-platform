@@ -15,6 +15,7 @@ from fastapi import HTTPException
 MAX_ENTRIES = 4096
 MAX_BYTES = 2 * 1024**3
 MAX_VERSIONS = 10000
+TERMINAL_GC_STATUSES = frozenset({'completed', 'blocked'})
 
 
 def encoded(value):
@@ -103,6 +104,8 @@ class ResourceByteGC:
                 self.repo.db.executescript('''
                     CREATE TABLE IF NOT EXISTS resource_byte_objects(name TEXT PRIMARY KEY, kind TEXT NOT NULL, document TEXT NOT NULL);
                     CREATE TABLE IF NOT EXISTS resource_byte_gc(id TEXT PRIMARY KEY, created_at TEXT NOT NULL, document TEXT NOT NULL);
+                    CREATE INDEX IF NOT EXISTS resource_byte_gc_pending ON resource_byte_gc(created_at)
+                        WHERE coalesce(json_extract(document,'$.status'),'') NOT IN ('completed','blocked');
                     CREATE TABLE IF NOT EXISTS resource_byte_scan_cursor(id INTEGER PRIMARY KEY CHECK(id=1), last_name TEXT NOT NULL);
                     INSERT OR IGNORE INTO resource_byte_scan_cursor VALUES(1,'');
                 ''')
@@ -238,7 +241,25 @@ class ResourceByteGC:
             with self.repo.transaction():
                 return self._preview()
 
+    def _pending_object_names(self):
+        # Preview can still execute; executing must retain owners needed by recovery.
+        # Completed and blocked are terminal (blocked requires a new preview).
+        # Unknown future states fail closed by retaining their object reservations.
+        names, size = set(), 0
+        rows = self.repo.db.execute("SELECT document FROM resource_byte_gc WHERE coalesce(json_extract(document,'$.status'),'') NOT IN ('completed','blocked') ORDER BY created_at DESC LIMIT ?", (MAX_VERSIONS + 1,))
+        for index, row in enumerate(rows):
+            size += len(row[0].encode('utf-8'))
+            if index >= MAX_VERSIONS or size > 64 * 1024**2:
+                raise HTTPException(413, '回收计划保护扫描超过10000记录或64 MiB预算，保留预约')
+            plan = json.loads(row[0])
+            if plan.get('status') not in TERMINAL_GC_STATUSES:
+                names.update(item['name'] for item in plan['objects'])
+                if len(names) > MAX_ENTRIES:
+                    raise HTTPException(413, '未终结回收计划保护对象超过4096项，保留预约')
+        return names
+
     def _prune_absent_reservations(self):
+        protected = self._pending_object_names()
         cursor = self.repo.db.execute('SELECT last_name FROM resource_byte_scan_cursor WHERE id=1').fetchone()[0]
         query = 'SELECT name,kind,document FROM resource_byte_objects WHERE name>? ORDER BY name LIMIT ?'
         rows = self.repo.db.execute(query, (cursor, MAX_ENTRIES)).fetchall()
@@ -247,7 +268,7 @@ class ResourceByteGC:
         self.repo.db.execute('UPDATE resource_byte_scan_cursor SET last_name=? WHERE id=1', (rows[-1][0] if rows else '',))
         for name, kind, raw in rows:
             owner = json.loads(raw)
-            if (kind in {'blob', 'temporary', 'directory'} and name not in {'.', '..'}
+            if (name not in protected and kind in {'blob', 'temporary', 'directory'} and name not in {'.', '..'}
                     and Path(name).name == name and owner.get('root') == self.root_id
                     and not os.path.lexists(self.root / name)):
                 self.repo.db.execute('DELETE FROM resource_byte_objects WHERE name=?', (name,))

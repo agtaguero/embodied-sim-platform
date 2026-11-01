@@ -416,3 +416,62 @@ def test_content_write_hidden_by_restored_mtime_during_unlink_is_rejected(storag
         execute(gc, plan)
     assert gc.get(plan['id'])['status'] == 'blocked'
     assert blob.read_bytes() == b'x' * len(DATA)
+
+
+@pytest.mark.parametrize('kind', ['single', 'upload', 'package'])
+def test_other_live_instance_preview_preserves_crashed_plan_owners(storage, tmp_path, kind):
+    resources, files, gc = storage
+    if kind == 'single':
+        orphan(resources, files)
+    else:
+        crashed_hardlink_pair(tmp_path, kind)
+    plan = gc.preview()
+    # Construct the second instance before the crash: it must not get constructor recovery.
+    peer_resources = ResourceService(tmp_path)
+    peer = ResourceFileService(peer_resources, tmp_path)
+    try:
+        script = '''import os,sys
+from pathlib import Path
+from local_platform.resources import ResourceService
+from local_platform.resource_files.service import ResourceFileService
+r=ResourceService(Path(sys.argv[1])); f=ResourceFileService(r,Path(sys.argv[1]))
+original=os.unlink
+def crash(*args,**kwargs):
+    original(*args,**kwargs);os._exit(75)
+os.unlink=crash
+f.gc.execute(sys.argv[2],sys.argv[3])
+'''
+        assert subprocess.run([sys.executable, '-c', script, str(tmp_path), plan['id'], plan['sha256']], timeout=10).returncode == 75
+        assert gc.get(plan['id'])['status'] == 'executing'
+        peer.gc.preview()
+        owners = {row[0] for row in resources.repository.db.execute('SELECT name FROM resource_byte_objects')}
+        assert {item['name'] for item in plan['objects']} <= owners
+        restarted = ResourceFileService(resources, tmp_path)
+        result = restarted.gc.get(plan['id'])
+        assert result['status'] == 'completed' and result['removed_bytes'] == plan['byte_count']
+        assert list(files.root.iterdir()) == []
+    finally:
+        peer_resources.close()
+
+
+def test_preview_owner_protection_ends_only_after_terminal_failure(storage):
+    resources, files, gc = storage
+    record = orphan(resources, files)
+    name = record['data']['files'][0]['sha256']
+    plan = gc.preview()
+    (files.root / name).unlink()
+    gc.preview()
+    assert resources.repository.db.execute('SELECT 1 FROM resource_byte_objects WHERE name=?', (name,)).fetchone()
+    with pytest.raises(HTTPException):
+        execute(gc, plan)
+    assert gc.get(plan['id'])['status'] == 'blocked'
+    gc.preview()
+    assert resources.repository.db.execute('SELECT 1 FROM resource_byte_objects WHERE name=?', (name,)).fetchone() is None
+
+
+def test_terminal_history_does_not_consume_pending_plan_scan_budget(storage, monkeypatch):
+    _, _, gc = storage
+    execute(gc, gc.preview())
+    execute(gc, gc.preview())
+    monkeypatch.setattr(gc_module, 'MAX_VERSIONS', 1)
+    assert gc.preview()['status'] == 'preview'
