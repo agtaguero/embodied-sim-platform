@@ -1,0 +1,130 @@
+{
+  "schema_version": "local-validation.v1",
+  "date": "2026-11-02",
+  "scope": "Persistent versioned protocol plans and task sets with bounded browser workflow",
+  "base": "62c3fcf",
+  "dependency": "Pinned protocol catalog; subsequently integrated as main 3c8c3f1 with documentation-only differences",
+  "branch": "codex/protocol-evaluation-workbench",
+  "status": "verified_before_local_merge",
+  "full_regression": {
+    "passed": 5789,
+    "skipped": 2,
+    "warnings": 3,
+    "seconds": 406.3
+  },
+  "targeted": {
+    "backend": 23
+  },
+  "frontend": {
+    "build": "passed",
+    "real_browser": {
+      "passed": 8,
+      "checks": [
+        "complete official coverage keeps all 10000 blocked cases and can be saved without a model",
+        "full frozen cases are readable through bounded pagination",
+        "download contains all blocked cases and unresolved native seeds, no fabricated scores",
+        "task subset retains original full denominator and both Easy/Hard configurations",
+        "custom changes are explicit; copy preserves exact cases; archive keeps denominator",
+        "page reload restores archived plan and original custom inputs",
+        "saved task set restores full fixed-version selection",
+        "mobile workflow has no horizontal page overflow or page errors"
+      ],
+      "page_errors": []
+    },
+    "version_boundary_browser": {
+      "passed": 2,
+      "method": "UI-only route fault injection for changed current protocol digest; persisted backend snapshots and catalog untouched",
+      "checks": [
+        "historical exact digest remains readable and edit/save disabled",
+        "old task-set application rejects automatic protocol upgrade"
+      ]
+    },
+    "desktop_and_mobile_reviewed": true,
+    "bundle_size_advisory": "existing asset preview and combined bundle over 500kB"
+  },
+  "persistence": {
+    "pid": 3427971,
+    "plans_preserved": 3,
+    "task_sets_preserved": 1,
+    "export_sha256_unchanged": "5f35c80e830b9bdf0d8e9fa3f3430ba80cbf01409df818f82ca94b318e175a74",
+    "export_bytes": 11506353
+  },
+  "execution_scope": {
+    "native_execution_available": false,
+    "all_cases": "BLOCKED",
+    "tested_complete_cases": 10000,
+    "subset_cases": 200,
+    "custom_cases": 4,
+    "task_sets_and_plan_copies": "immutable selections with explicit source identity",
+    "no_model_or_engine_loaded_by_protocol_service": true
+  },
+  "identity_preservation": {
+    "generation_provider_count": 88,
+    "all_existing_provider_identities_equal": true,
+    "existing_integration_vla_runners_benchmarks_and_resource_evaluation_sources_unchanged": true
+  },
+  "cleanup": {
+    "completed": {
+      "roots": [
+        "/tmp/protocol-workbench-evidence-20261102/pytest",
+        "/tmp/protocol-workbench-evidence-20261102/data"
+      ],
+      "files": 48066,
+      "links": 1169,
+      "logical_bytes": 298327644,
+      "special_nodes": 6,
+      "directories": 43988,
+      "inventory": "/tmp/protocol-workbench-evidence-20261102/completed-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "runtime_links": {
+      "removed": [
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.venv",
+          "target": "/home/byd/Projects/sim-platform/.venv",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.runtimes",
+          "target": "/home/byd/Projects/sim-platform/.runtimes",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.models",
+          "target": "/home/byd/Projects/sim-platform/.models",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.npz",
+          "source": "/home/byd/Projects/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.npz",
+          "kind": "fixture_copy",
+          "sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.json",
+          "source": "/home/byd/Projects/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.json",
+          "kind": "fixture_copy",
+          "sha256": "c001c18e93e6e728aa96287ab758e23ebf69b4279bc126de920d4078b10e5d40"
+        }
+      ],
+      "originals_preserved": true
+    },
+    "complete_export": {
+      "original_bytes": 11506353,
+      "original_sha256": "5f35c80e830b9bdf0d8e9fa3f3430ba80cbf01409df818f82ca94b318e175a74",
+      "retained": "full-plan-export.json.gz",
+      "compressed_bytes": 533723,
+      "reason": "Complete immutable 10000-case metadata preserved for subsequent native adapter integration; byte-equivalent decompression verified"
+    },
+    "backend_specialized_tests_bytes": 27140096
+  },
+  "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/protocol-workbench-20261102",
+  "not_covered": [
+    "Official native task execution and model admission",
+    "User models and remote inference",
+    "Persistent parallel resource scheduling and attempt execution",
+    "Complete benchmark long runs",
+    "Training bridge, teleoperation and Kubernetes"
+  ]
+}

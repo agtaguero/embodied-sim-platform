@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BrainCircuit, ChevronRight, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square, XCircle } from 'lucide-react'
 import { api } from './api'
 import Pagination from './Pagination'
+import ProtocolPlansPanel from './ProtocolPlansPanel'
 import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, EvaluationBatch, EvaluationPlan, EvaluationReadiness, Model, ModelCompatibility, PretrainedModel, Run } from './api'
 
 const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过'}
@@ -78,6 +79,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     <div className="learning-intro"><span className="learning-icon"><BrainCircuit size={26}/></span><div><div className="learning-eyebrow">REAL CHECKPOINT · REMOTE INFERENCE</div><h2>公开 VLA 模型评测</h2><p>复用已注册模型，在不同 Benchmark 中自动匹配观测与动作，记录真实运行与结果。</p></div><span className="baseline-badge">{benchmarks.length} 套 Benchmark<span>兼容任务自动适配</span></span></div>
     <div className="learning-steps"><div><span>01</span><strong>准备公开模型</strong><small>固定版本 · 本地权重</small></div><ChevronRight size={16}/><div><span>02</span><strong>验证真实前向</strong><small>文件校验 · 独立推理</small></div><ChevronRight size={16}/><div><span>03</span><strong>跨 Benchmark 评测</strong><small>自动适配 · 单任务与套件</small></div></div>
     {error && <div className="alert error" role="alert"><XCircle size={17}/><div><strong>部分模型数据暂时不可用</strong><p>{error}</p></div><button className="text-button" onClick={refresh}>重新读取</button></div>}
+    <ProtocolPlansPanel/>
     <PretrainedCatalog items={pretrained} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
     <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>已注册 VLA <span className="count-badge">{models.length}</span></h2><p>选择模型，查看各 Benchmark 的兼容任务</p></div><button className="icon-button" aria-label="刷新模型评测" onClick={refresh}><RefreshCw size={16}/></button></div>
       {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !models.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>暂无注册成功的 VLA 模型</strong><p>模型完成注册并通过真实前向验证后，将自动显示在这里。</p></div> : <div className="model-list">{models.map(item => <button className={`model-row ${item.id === modelId ? 'selected' : ''}`} key={item.id} onClick={() => selectModel(item.id)} aria-pressed={item.id === modelId}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{item.name}</strong><small>{item.algorithm}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}

@@ -980,6 +980,7 @@ class Manager:
 def create_app(data_dir: Path | None = None) -> FastAPI:
     manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data"))))
 
+    from .protocol_plans import ProtocolPlanService, mount_protocol_plans_api
     from .resources.api import mount_resource_api
     from .resources.service import ResourceService
     from .resource_files.service import ResourceFileService
@@ -1025,6 +1026,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     manager.resource_evaluation = resource_evaluation
     generation.resource_bindings = resource_generation
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
+    protocol_plans = ProtocolPlanService(manager.directory)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -1059,6 +1061,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.resource_generation = resource_generation
     app.state.resource_evaluation = resource_evaluation
     app.state.dataset_assets = dataset_assets
+    app.state.protocol_plans = protocol_plans
+    mount_protocol_plans_api(app, protocol_plans)
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)
