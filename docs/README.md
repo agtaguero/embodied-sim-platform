@@ -4,6 +4,7 @@
 
 - [资源原生试运行](resource-native-trials.md)：首个 MuJoCo + Panda 模板的实际配置范围、完整初态与执行身份、试运行 API 和容器迁移边界。
 - [资产交互预览与原生检查](asset-inspection.md)：MJCF/URDF 实际加载、短步诊断、紧凑网格预览及 GLB 本地材质支持范围。
+- [场景可视编辑与原生组合](scene-composition.md)：固定资产组合、三维位姿与配置编辑、实际 MuJoCo 编译、短步诊断和版本边界。
 - [前三项功能实施目标](platform-first-three-goals.md)：当前本地实施分步 goal、差距与验收条件，以及五项本地完成后容器化部署所需的前期架构边界。
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。
 - [多开源 Benchmark 模型评测](benchmark-evaluation-scope.md)：官方协议、完整与子集评测、多本体、并行执行及结果复现；包含 RoboDojo，ManiSkill 与 SimplerEnv 优先级靠后。

@@ -7,10 +7,10 @@ import { api } from './api'
 import type { Resource } from './ResourceCenter'
 import './AssetPreview.css'
 
-type NativeGeom = {id: number; name: string; type: string; position: number[]; rotation: number[]; size: number[]; rgba: number[]; mesh_id: number | null; group: number; contype: number; conaffinity: number}
+type NativeGeom = {id: number; name: string; type: string; position: number[]; rotation: number[]; size: number[]; rgba: number[]; mesh_id: number | null; group: number; contype: number; conaffinity: number; node_id?: string}
 type NativeMesh = {id: number; encoding?: string; vertex_count?: number; face_count?: number; vertices_base64?: string; faces_base64?: string; vertices?: number[][]; faces?: number[][]}
-type Geometry = {schema_version: string; coordinate_frame: string; geoms: NativeGeom[]; meshes: NativeMesh[]; complete: boolean; omitted_geoms: unknown[]; omitted_geom_count?: number; limitations: string[]}
-type Inspection = {
+export type Geometry = {schema_version: string; coordinate_frame: string; geoms: NativeGeom[]; meshes: NativeMesh[]; complete: boolean; omitted_geoms: unknown[]; omitted_geom_count?: number; limitations: string[]; node_poses?: Record<string, {position: number[]; quaternion: number[]}>}
+export type Inspection = {
   id: string; created_at: string; status: string; engine_load: {status: string; diagnosis?: string};
   physics: {status: string; diagnosis?: string; requested_steps?: number; completed_steps?: number; simulation_seconds?: number | null; finite?: boolean | null; warnings?: unknown[]; contacts_initial?: {count: number; min_distance: number | null} | null; contacts_final?: {count: number; min_distance: number | null} | null};
   model?: {engine?: string; engine_version?: string; nq?: number; nv?: number; nu?: number; body_count?: number; geom_count?: number; bodies?: unknown[]; joints?: unknown[]; actuators?: unknown[]; [key: string]: unknown};
@@ -43,7 +43,7 @@ async function readServer(url: string, signal: AbortSignal): Promise<Response> {
   return response
 }
 
-function disposeObject(root: THREE.Object3D | THREE.Object3D[]) {
+export function disposeObject(root: THREE.Object3D | THREE.Object3D[]) {
   const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>()
   for (const item of Array.isArray(root) ? root : [root]) item.traverse(object => {
     const mesh = object as THREE.Mesh
@@ -103,7 +103,7 @@ function meshBuffers(mesh: NativeMesh): {vertices: Float32Array; indices: Uint32
   return {vertices, indices}
 }
 
-function nativeObjects(data: Geometry): THREE.Group {
+export function nativeObjects(data: Geometry): THREE.Group {
   if (data.schema_version !== 'mujoco-geometry.v1' || data.coordinate_frame !== 'right_handed_z_up') throw new Error('不支持此几何数据版本或坐标系')
   if (data.geoms.length > MAX_NATIVE_DRAWS) throw new Error(`原生几何超过 ${MAX_NATIVE_DRAWS} 次绘制上限；检查证据仍可查看`)
   let drawElements = 0

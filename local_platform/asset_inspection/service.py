@@ -31,15 +31,22 @@ def now():
 
 
 class AssetInspectionService:
+    inspection_type = 'asset'
+    result_schema = 'asset-native-inspection.v1'
+    worker_module = 'local_platform.asset_inspection.worker'
+    directory_name = 'asset-inspections'
+    directory_env = 'SIM_PLATFORM_ASSET_WORK_DIR'
+    python_env = 'SIM_PLATFORM_ASSET_PYTHON'
+
     def __init__(self, files, data_dir, *, runner=None):
         self.files = files
         self.resources = files.resources
         self.repo = files.repository
-        self.directory = Path(os.environ.get('SIM_PLATFORM_ASSET_WORK_DIR', str(Path(data_dir) / 'asset-inspections')))
+        self.directory = Path(os.environ.get(self.directory_env, str(Path(data_dir) / self.directory_name)))
         self.directory.mkdir(parents=True, exist_ok=True)
         self.directory = self.directory.resolve()
         self._gate_fd = None
-        self.python = os.environ.get('SIM_PLATFORM_ASSET_PYTHON', os.environ.get('SIM_PLATFORM_RESOURCE_PYTHON', sys.executable))
+        self.python = os.environ.get(self.python_env, os.environ.get('SIM_PLATFORM_RESOURCE_PYTHON', sys.executable))
         self.runner = runner or self._run_worker
         with self.repo.transaction():
             self.repo.db.execute('''CREATE TABLE IF NOT EXISTS asset_inspections (
@@ -63,8 +70,9 @@ class AssetInspectionService:
     def _recover(self):
         with self.repo.lock:
             rows = self.repo.db.execute("""SELECT document FROM asset_inspections WHERE
-                json_extract(document,'$.status')='running' OR
-                json_extract(document,'$.staging_cleanup.status')='retained'""").fetchall()
+                coalesce(json_extract(document,'$.inspection_type'),'asset')=? AND
+                (json_extract(document,'$.status')='running' OR
+                json_extract(document,'$.staging_cleanup.status')='retained')""", (self.inspection_type,)).fetchall()
         blocked = False
         for row in rows:
             report = json.loads(row[0])
@@ -126,8 +134,8 @@ class AssetInspectionService:
                 total_bytes = 0
                 retained = {}
                 if scratch.exists():
-                    record = self.files.record(report['resource']['resource_id'], report['resource']['version_id'])
-                    retained = {'files/' + item['path']: item for item in record['data']['files']}
+                    record = self._record(report['resource']['resource_id'], report['resource']['version_id'])
+                    retained = {'files/' + item['path']: item for item in self._input_files(record)}
                     for directory, subdirs, names in os.walk(scratch, followlinks=False):
                         if any((Path(directory) / name).is_symlink() for name in subdirs):
                             raise ValueError('Staging contains a directory symlink')
@@ -219,6 +227,28 @@ class AssetInspectionService:
             raise HTTPException(422, 'MuJoCo适配文件入口需为MJCF XML或URDF')
         return 'urdf' if suffix == '.urdf' else 'mjcf'
 
+    def _record(self, resource_id, version_id):
+        return self.files.record(resource_id, version_id)
+
+    def _check_limits(self, record):
+        self.files.check_limits(record)
+
+    def _check(self, record):
+        return self.files.check(record['resource_id'], record['version_id'])
+
+    def _input_files(self, record):
+        return record['data']['files']
+
+    def _report_settings(self, settings):
+        return settings
+
+    def _request(self, record, package, steps, settings):
+        if settings is not None:
+            raise HTTPException(422, '资产检查不接受额外执行配置')
+        request = {'entrypoint': str(package / record['data']['entrypoint']), 'steps': steps}
+        if record['kind'] == 'adaptation': request['expected_engine_version'] = record['data']['engine_version']
+        return request
+
     def _run_worker(self, request, scratch):
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(ROOT),
                    SIM_PLATFORM_ASSET_PARENT_PID=str(os.getpid()), OMP_NUM_THREADS='1',
@@ -227,7 +257,7 @@ class AssetInspectionService:
         input_path.write_bytes(encoded(request))
         try:
             with (scratch / 'stderr.log').open('wb') as stderr:
-                process = subprocess.run([self.python, '-m', 'local_platform.asset_inspection.worker', str(input_path), str(result_path)],
+                process = subprocess.run([self.python, '-m', self.worker_module, str(input_path), str(result_path)],
                                          cwd=scratch, env=env, stdout=subprocess.DEVNULL, stderr=stderr, timeout=65,
                                          pass_fds=(self._gate_fd,))
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -241,31 +271,33 @@ class AssetInspectionService:
         except (ValueError, UnicodeError) as exc:
             raise HTTPException(502, '资产原生worker返回无效结果') from exc
 
-    def inspect(self, resource_id, version_id, steps=10):
+    def inspect(self, resource_id, version_id, steps=10, *, settings=None):
         if type(steps) is not int or not 1 <= steps <= 100:
             raise HTTPException(422, '检查步数必须为1到100的整数')
-        record = self.files.record(resource_id, version_id)
+        record = self._record(resource_id, version_id)
         format = self._format(record)
-        self.files.check_limits(record)
+        self._check_limits(record)
         report = {'id': 'ain-' + uuid.uuid4().hex, 'resource': reference(record), 'created_at': now(),
-                  'status': 'running', 'format': format, 'task_execution': 'not_checked',
+                  'status': 'running', 'format': format, 'inspection_type': self.inspection_type,
+                  'settings': self._report_settings(settings), 'task_execution': 'not_checked',
                   'engine_load': {'status': 'not_checked'}, 'physics': {'status': 'not_checked', 'requested_steps': steps},
                   'limitations': ['原生加载和短步有限数值检查不等于控制器兼容或任务判据验证', '几何预览对应编译后的初始状态，不是物理检查结束状态']}
         with self._gate():
             with self.repo.transaction():
-                self.files.record(resource_id, version_id)
+                self._record(resource_id, version_id)
                 self.repo.db.execute('INSERT INTO asset_inspections VALUES(?,?,?,?)', (report['id'], version_id, report['created_at'], encoded(report).decode()))
                 self.repo.pin('asset_inspection', report['id'], version_id)
             geometry_bytes = None
             try:
-                check = self.files.check(resource_id, version_id)
+                check = self._check(record)
                 report['static_check'] = {'id': check['id'], 'status': check['status'], 'checker_sha256': check['checker_sha256']}
+                if 'components' in check: report['static_check']['components'] = check['components']
                 if check['status'] != 'passed':
                     raise HTTPException(422, '文件完整性或静态依赖检查未通过：' + str(check.get('error', check['status'])))
                 try:
                     scratch = self._create_staging(report)
                     package = scratch / 'files'; package.mkdir()
-                    for file in record['data']['files']:
+                    for file in self._input_files(record):
                         path = package / file['path']
                         try: path.parent.mkdir(parents=True, exist_ok=True)
                         except OSError as exc: raise HTTPException(422, '资源文件路径结构冲突，无法构建独立加载目录') from exc
@@ -278,12 +310,11 @@ class AssetInspectionService:
                         if size != file['size_bytes'] or sha.hexdigest() != file['sha256']:
                             raise HTTPException(409, '复制期间资源文件内容发生变化')
                         path.chmod(0o444)
-                    request = {'entrypoint': str(package / record['data']['entrypoint']), 'steps': steps}
-                    if record['kind'] == 'adaptation': request['expected_engine_version'] = record['data']['engine_version']
+                    request = self._request(record, package, steps, settings)
                     result = self.runner(request, scratch)
                 finally:
                     self._cleanup_staging(report)
-                if not isinstance(result, dict) or result.get('schema_version') != 'asset-native-inspection.v1':
+                if not isinstance(result, dict) or result.get('schema_version') != self.result_schema:
                     raise HTTPException(502, '资产原生worker结果版本不符')
                 if len(encoded(result)) > MAX_RESULT: raise HTTPException(502, '资产原生worker结果超过大小限制')
                 candidate = dict(report)
@@ -306,7 +337,7 @@ class AssetInspectionService:
                 if len(geometry_bytes) > MAX_GEOMETRY: raise HTTPException(413, '原生几何预览超过16 MiB上限')
                 candidate['geometry'] = {'sha256': hashlib.sha256(geometry_bytes).hexdigest(), 'byte_count': len(geometry_bytes),
                     'complete': bool(geometry.get('complete')), 'omitted_geoms': geometry.get('omitted_geoms', []),
-                    'url': '/api/asset-inspections/reports/' + report['id'] + '/geometry'}
+                    'url': '/api/' + self.directory_name + '/reports/' + report['id'] + '/geometry'}
                 candidate['limitations'] = report['limitations'] + list(result.get('limitations', []))
                 if 'error' in result: candidate['error'] = str(result['error'])[:1000]
                 candidate['status'] = 'completed'
@@ -329,7 +360,7 @@ class AssetInspectionService:
             return report
 
     def history(self, resource_id, version_id):
-        self.files.record(resource_id, version_id)
+        self._record(resource_id, version_id)
         with self.repo.lock:
             return {'items': [json.loads(row[0]) for row in self.repo.db.execute('SELECT document FROM asset_inspections WHERE version_id=? ORDER BY created_at DESC,id DESC LIMIT 10', (version_id,))]}
 
@@ -338,6 +369,8 @@ class AssetInspectionService:
             row = self.repo.db.execute('SELECT g.sha256,g.body,a.document FROM asset_inspection_geometry g JOIN asset_inspections a ON a.id=g.report_id WHERE report_id=?', (report_id,)).fetchone()
         if row is None: raise HTTPException(404, '几何预览不存在或所属资源版本已删除')
         data = row[1]; report = json.loads(row[2]); ref = report['resource']
-        if reference(self.files.record(ref['resource_id'], ref['version_id'])) != ref or len(data) > MAX_GEOMETRY or hashlib.sha256(data).hexdigest() != row[0] or row[0] != report['geometry']['sha256']:
+        if report.get('inspection_type', 'asset') != self.inspection_type:
+            raise HTTPException(404, '此入口没有该检查的几何预览')
+        if reference(self._record(ref['resource_id'], ref['version_id'])) != ref or len(data) > MAX_GEOMETRY or hashlib.sha256(data).hexdigest() != row[0] or row[0] != report['geometry']['sha256']:
             raise HTTPException(409, '几何预览或资源身份校验失败')
         return json.loads(data)
