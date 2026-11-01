@@ -49,7 +49,7 @@ history_dir="$(mktemp -d /tmp/sim-platform-history.XXXXXX)"
 git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar -x -C "$history_dir"
 ```
 
-导出不安装历史依赖，也不改变当前工作树。历史说明和验收数字仅适用于当时版本；旧集群门禁、SQL 与 Mock 不作为当前功能就绪证据。当前 RPC 仍可由[协议目录](../contracts/README.md)中的命令生成。
+导出不安装历史依赖，也不改变当前工作树。历史说明和验收数字仅适用于当时版本；旧集群门禁、SQL 与 Mock 不作为当前功能就绪证据。当前 RPC 仍可由[协议目录](../contracts/README.md)中的命令生成。 本轮残留清理范围、保留依赖及验证结果见[清理验收记录](validation/validation-residue-cleanup-20261101.json)。
 
 ## 本机环境和数据
 
