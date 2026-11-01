@@ -152,13 +152,16 @@ class ResourceService:
     def incoming(self, resource_id, version_id=None):
         self._get(resource_id, version_id)
         ids = [version_id] if version_id else [item["version_id"] for item in self.repository.versions(resource_id)]
-        return {"items": [{"source": reference(item), "path": path} for item, path in self.repository.incoming(ids)]}
+        return {"items": [{"source": reference(item), "path": path} for item, path in self.repository.incoming(ids)],
+                "external_items": self.repository.external_incoming(ids)}
 
     def delete(self, resource_id, version_id=None):
         with self.repository.transaction():
             self._get(resource_id, version_id)
             ids = [version_id] if version_id else [item["version_id"] for item in self.repository.versions(resource_id)]
             incoming = [(item, path) for item, path in self.repository.incoming(ids) if item["version_id"] not in ids]
+            if self.repository.external_incoming(ids):
+                raise HTTPException(409, "资源版本仍被原生试运行引用，请先删除对应试运行记录")
             if incoming:
                 raise HTTPException(409, f"资源版本仍被 {len(incoming)} 处引用，不能删除；请先查看引用关系")
             self.repository.delete_versions(ids)
@@ -180,15 +183,20 @@ class ResourceService:
         walk(content(before), content(after))
         return {"left": reference(before), "right": reference(after), "changes": changes}
 
-    def export(self, resource_id, version_id=None):
+    def export(self, resource_id, version_id=None, *, max_bytes=8 * 1024**2):
         with self.repository.lock:
             root = self._get(resource_id, version_id)
             found = {}
+            total_bytes = 0
             def visit(record):
+                nonlocal total_bytes
                 if record["version_id"] in found:
                     return
                 if len(found) >= 500:
                     raise HTTPException(413, "资源依赖闭包超过500版本")
+                total_bytes += len(json.dumps(record, ensure_ascii=False).encode())
+                if total_bytes > max_bytes:
+                    raise HTTPException(413, "资源依赖闭包超过字节限制")
                 found[record["version_id"]] = record
                 for _, ref in references(record):
                     dependency = self._get(ref["resource_id"], ref["version_id"])
@@ -198,7 +206,10 @@ class ResourceService:
             visit(root)
             result = {"schema_version": "resource-metadata-bundle.v1", "includes_files": False,
                       "roots": [reference(root)], "versions": sorted(found.values(), key=lambda item: item["version_id"])}
-            return {**result, "sha256": digest(result)}
+            result = {**result, "sha256": digest(result)}
+            if len(json.dumps(result, ensure_ascii=False).encode()) > max_bytes:
+                raise HTTPException(413, "资源依赖闭包超过字节限制")
+            return result
 
     def import_bundle(self, bundle):
         value = MetadataBundle.model_validate(bundle).model_dump(mode="json")

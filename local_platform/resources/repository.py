@@ -31,6 +31,11 @@ class ResourceRepository:
                 target_id TEXT NOT NULL REFERENCES versions(id) ON DELETE RESTRICT,
                 path TEXT NOT NULL, PRIMARY KEY(source_id, path)
             );
+            CREATE TABLE IF NOT EXISTS resource_external_references (
+                owner_kind TEXT NOT NULL, owner_id TEXT NOT NULL,
+                target_id TEXT NOT NULL REFERENCES versions(id) ON DELETE RESTRICT,
+                PRIMARY KEY(owner_kind,owner_id,target_id)
+            );
             CREATE INDEX IF NOT EXISTS resource_references_target ON resource_references(target_id);
         """)
         self.db.commit()
@@ -119,3 +124,18 @@ class ResourceRepository:
         self.db.execute(f"DELETE FROM resource_references WHERE source_id IN ({placeholders})", version_ids)
         self.db.execute(f"DELETE FROM versions WHERE id IN ({placeholders})", version_ids)
         self.db.execute("DELETE FROM resources WHERE NOT EXISTS(SELECT 1 FROM versions WHERE resource_id=resources.id)")
+
+    def pin(self, owner_kind, owner_id, version_id):
+        self.db.execute("INSERT INTO resource_external_references VALUES(?,?,?)", (owner_kind, owner_id, version_id))
+
+    def unpin(self, owner_kind, owner_id):
+        self.db.execute("DELETE FROM resource_external_references WHERE owner_kind=? AND owner_id=?", (owner_kind, owner_id))
+
+    def external_incoming(self, version_ids):
+        if not version_ids:
+            return []
+        with self.lock:
+            placeholders = ",".join("?" for _ in version_ids)
+            return [dict(row) for row in self.db.execute(
+                f"SELECT owner_kind,owner_id,target_id AS version_id FROM resource_external_references WHERE target_id IN ({placeholders})",
+                version_ids)]

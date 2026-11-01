@@ -973,6 +973,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     from .resources.api import mount_resource_api
     from .resources.service import ResourceService
+    from .resource_execution.service import ResourceExecutionService
+    from .resource_execution.api import mount_resource_execution_api
     from .data_assets.api import mount_data_assets_api
     from .data_assets.service import DataAssetService
     from .generation.api import mount_generation_api
@@ -987,6 +989,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         display_loader=generation_catalog)
     capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog()))
     resources = ResourceService(manager.directory)
+    resource_execution = ResourceExecutionService(resources, manager.directory)
     data_assets = DataAssetService(manager.directory)
 
     @asynccontextmanager
@@ -1012,8 +1015,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.generation = generation
     app.state.capture = capture
     app.state.resources = resources
+    app.state.resource_execution = resource_execution
     app.state.data_assets = data_assets
     mount_resource_api(app, resources)
+    mount_resource_execution_api(app, resource_execution)
     mount_data_assets_api(app, data_assets)
     mount_generation_api(app, generation)
     mount_preview_api(app, generation)
