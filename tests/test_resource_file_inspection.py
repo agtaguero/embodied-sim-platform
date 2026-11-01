@@ -1,7 +1,8 @@
-"""In-memory hostile-input and dependency tests; no native engine is loaded."""
+"""Bounded inspection tests plus optional native MuJoCo path-semantics checks."""
 import io
 import json
 import struct
+import zlib
 
 import pytest
 
@@ -134,7 +135,7 @@ def test_mjcf_does_not_resolve_nested_include_from_including_directory():
     ('<mujoco><include file="a.xml"/></mujoco>', {'a.xml': '<wrapper/>'}),
     ('<mujoco><include/></mujoco>', {}),
     ('<mujoco><include file="a.xml"><body/></include></mujoco>', {'a.xml': '<wrapper><worldbody/></wrapper>'}),
-    ('<mujoco><compiler meshdir="meshes"/></mujoco>', {}),
+    ('<mujoco><compiler meshdir="../meshes"/></mujoco>', {}),
     ('<mujoco><asset><model file="child.xml"/></asset></mujoco>', {}),
     ('<mujoco><worldbody><attach model="child"/></worldbody></mujoco>', {}),
 ])
@@ -146,6 +147,169 @@ def test_mjcf_rejects_bad_includes_or_unsupported_path_semantics(main, extra):
 def test_mjcf_texture_cube_dependencies_are_checked():
     with pytest.raises(ValueError, match='missing.png'):
         inspect('mjcf', 'main.xml', '<mujoco><asset><texture fileleft="missing.png"/></asset></mujoco>')
+
+
+@pytest.mark.parametrize('directory', ['assets', 'assets/', '网格/robot parts/'])
+def test_compiler_meshdir_accepts_safe_package_directories(directory):
+    result = inspect('mjcf', 'models/main.xml',
+        f'<mujoco><compiler meshdir="{directory}"/><asset><mesh file="body.obj"/></asset></mujoco>',
+        {f'models/{directory.rstrip("/")}/body.obj': b'mesh'})
+    assert result['dependencies'][0]['to'] == f'models/{directory.rstrip("/")}/body.obj'
+
+
+@pytest.mark.parametrize('directory', ['', '.', './'])
+def test_empty_compiler_directory_means_entrypoint_directory(directory):
+    result = inspect('mjcf', 'models/main.xml',
+        f'<mujoco><compiler assetdir="{directory}"/><asset><mesh file="body.obj"/></asset></mujoco>',
+        {'models/body.obj': b'mesh'})
+    assert result['dependencies'][0]['to'] == 'models/body.obj'
+
+
+@pytest.mark.parametrize('attribute', ['assetdir', 'meshdir', 'texturedir'])
+@pytest.mark.parametrize('directory', ['../assets', '/assets', 'https://host/assets', 'C:/assets',
+    'assets/../other', 'assets//', ' assets', 'assets%2Fother', 'assets\\other'])
+def test_compiler_rejects_unsafe_directories_even_if_overridden(attribute, directory):
+    with pytest.raises(ValueError):
+        inspect('mjcf', 'main.xml', f'<mujoco><compiler {attribute}="{directory}"/>'
+            '<compiler assetdir="safe" meshdir="safe" texturedir="safe"/></mujoco>')
+
+
+def test_compiler_directories_apply_after_all_includes_in_semantic_order():
+    result = inspect('mjcf', 'models/main.xml', '''<mujoco>
+        <compiler meshdir="early" texturedir="old_textures"/>
+        <include file="parts/options.xml"/><compiler texturedir="textures"/>
+        <asset><texture fileleft="left.png"/></asset></mujoco>''', {
+        'models/parts/options.xml': '''<wrapper><asset><mesh file="body.obj"/></asset>
+            <compiler assetdir="common" meshdir="meshes"/></wrapper>''',
+        'models/meshes/body.obj': b'mesh', 'models/textures/left.png': b'image',
+    })
+    assert [edge['to'] for edge in result['dependencies']] == [
+        'models/parts/options.xml', 'models/meshes/body.obj', 'models/textures/left.png']
+
+
+def test_mjcf_included_assets_requiring_native_directory_fallback_are_explicitly_rejected():
+    # 3.16 can fall back to parts/body.obj. This profile requires main-relative
+    # assets so that compiling the original bytes cannot read a different file.
+    with pytest.raises(ValueError, match='include目录回退'):
+        inspect('mjcf', 'main.xml', '<mujoco><compiler meshdir="meshes"/>'
+            '<include file="parts/assets.xml"/></mujoco>', {
+            'parts/assets.xml': '<wrapper><asset><mesh file="body.obj"/></asset></wrapper>',
+            'parts/body.obj': b'mesh',
+        })
+
+
+@pytest.mark.parametrize('format, content', [
+    ('mjcf', '<mujoco><compiler strippath="true" meshdir="assets"/>'
+        '<asset><mesh file="nested/body.obj"/></asset></mujoco>'),
+    ('urdf', '<robot><mujoco><compiler strippath="true" meshdir="assets"/></mujoco>'
+        '<link name="base"><collision><geometry><mesh filename="nested/body.obj"/>'
+        '</geometry></collision></link></robot>'),
+])
+def test_strippath_uses_basename_inside_compiler_directory(format, content):
+    result = inspect(format, 'models/main.xml', content, {'models/assets/body.obj': b'mesh'})
+    assert result['dependencies'][0]['to'] == 'models/assets/body.obj'
+
+
+@pytest.mark.parametrize('value', ['../body.obj', '/body.obj', 'package://arm/body.obj'])
+def test_strippath_never_excuses_unsafe_authored_paths(value):
+    with pytest.raises(ValueError):
+        inspect('mjcf', 'main.xml', f'<mujoco><compiler strippath="true"/>'
+            f'<asset><mesh file="{value}"/></asset></mujoco>', {'body.obj': b'mesh'})
+
+
+@pytest.mark.parametrize('content', [
+    '<mujoco><compiler strippath="yes"/></mujoco>',
+    '<mujoco><worldbody><compiler meshdir="assets"/></worldbody></mujoco>',
+    '<mujoco><worldbody><flexcomp file="points.msh"/></worldbody></mujoco>',
+])
+def test_unhandled_compiler_or_asset_semantics_fail_explicitly(content):
+    with pytest.raises(ValueError):
+        inspect('mjcf', 'main.xml', content, {'points.msh': b'data'})
+
+
+_TETRAHEDRON_OBJ = b'v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n'
+_MESH_ASSET = '<asset><mesh name="shape" file="body.obj"/></asset>'
+_MESH_WORLD = '<worldbody><geom type="mesh" mesh="shape"/></worldbody>'
+
+
+@pytest.mark.parametrize('compiler, sections, extra, target', [
+    ('<compiler meshdir="assets/"/>', _MESH_ASSET, {}, 'assets/body.obj'),
+    ('<compiler meshdir="meshes" assetdir="common" texturedir="images"/>',
+        _MESH_ASSET, {}, 'meshes/body.obj'),
+    ('<compiler meshdir="old"/>', '<include file="parts/assets.xml"/><compiler assetdir="new"/>',
+        {'parts/assets.xml': '<wrapper>' + _MESH_ASSET + '</wrapper>',
+         'old/body.obj': b'only an existence probe; never valid mesh content'}, 'new/body.obj'),
+    ('', _MESH_ASSET + '<include file="parts/compiler.xml"/>',
+        {'parts/compiler.xml': '<wrapper><compiler meshdir="assets"/></wrapper>'}, 'assets/body.obj'),
+    ('<compiler meshdir="old" strippath="true"/>', '<include file="parts/assets.xml"/>',
+        {'parts/assets.xml': '<wrapper>' + _MESH_ASSET.replace('body.obj', 'nested/body.obj')
+         + '<compiler meshdir="assets"/></wrapper>'}, 'assets/body.obj'),
+])
+def test_static_mjcf_dependency_matches_native_loader(tmp_path, compiler, sections, extra, target):
+    mujoco = pytest.importorskip('mujoco')
+    content = '<mujoco>' + compiler + sections + _MESH_WORLD + '</mujoco>'
+    package = {f'models/{key}': value for key, value in {**extra, target: _TETRAHEDRON_OBJ}.items()}
+    result = inspect('mjcf', 'models/main.xml', content, package)
+    assert [edge['to'] for edge in result['dependencies'] if edge['element'] == 'mesh'] == ['models/' + target]
+    for name, value in {'models/main.xml': content, **package}.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(value.encode() if isinstance(value, str) else value)
+    model = mujoco.MjModel.from_xml_path(str(tmp_path / 'models/main.xml'))
+    assert model.nmesh == model.ngeom == 1
+    assert model.mesh_vertnum[0] == 4
+    # Removing the statically selected asset must prevent original-byte loading.
+    (tmp_path / 'models' / target).unlink()
+    with pytest.raises(ValueError):
+        mujoco.MjModel.from_xml_path(str(tmp_path / 'models/main.xml'))
+
+
+@pytest.mark.parametrize('strippath, filename', [('false', 'nested/body.obj'), ('true', 'ignored/body.obj')])
+def test_static_urdf_dependency_matches_native_loader(tmp_path, strippath, filename):
+    mujoco = pytest.importorskip('mujoco')
+    content = f'<robot name="arm"><mujoco><compiler meshdir="assets" strippath="{strippath}"/></mujoco>' \
+        f'<link name="base"><collision><geometry><mesh filename="{filename}"/></geometry></collision></link></robot>'
+    target = 'assets/body.obj' if strippath == 'true' else 'assets/nested/body.obj'
+    result = inspect('urdf', 'robot.urdf', content, {target: _TETRAHEDRON_OBJ})
+    assert result['dependencies'][0]['to'] == target
+    path = tmp_path / target
+    path.parent.mkdir(parents=True)
+    path.write_bytes(_TETRAHEDRON_OBJ)
+    (tmp_path / 'robot.urdf').write_text(content)
+    model = mujoco.MjModel.from_xml_path(str(tmp_path / 'robot.urdf'))
+    assert model.nmesh == model.ngeom == 1
+
+
+def _test_png():
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>2I5B', 1, 1, 8, 2, 0, 0, 0)) \
+        + chunk(b'IDAT', zlib.compress(b'\0\xff\0\0')) + chunk(b'IEND', b'')
+
+
+@pytest.mark.parametrize('kind, declaration, target, data, extra', [
+    ('texture', '<texture name="image" type="2d" file="picture.png"/>',
+        'images/picture.png', _test_png(), {}),
+    ('texture', '<texture name="image" type="cube" fileleft="picture.png"/>',
+        'images/picture.png', _test_png(), {}),
+    ('hfield', '<hfield name="ground" size="1 1 1 1" file="ground.hfield"/>',
+        'meshes/ground.hfield', struct.pack('<2i4f', 2, 2, 0, 1, 1, 0),
+        {'common/ground.hfield': b'existence probe, not height data'}),
+])
+def test_included_texture_and_heightfield_paths_match_native_loader(tmp_path, kind, declaration, target, data, extra):
+    mujoco = pytest.importorskip('mujoco')
+    content = '<mujoco><compiler assetdir="common" meshdir="meshes" texturedir="images"/>' \
+        '<include file="parts/assets.xml"/></mujoco>'
+    package = {'parts/assets.xml': '<wrapper><asset>' + declaration + '</asset></wrapper>',
+               target: data, **extra}
+    result = inspect('mjcf', 'main.xml', content, package)
+    assert [edge['to'] for edge in result['dependencies'] if edge['element'] == kind] == [target]
+    for name, value in {'main.xml': content, **package}.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(value.encode() if isinstance(value, str) else value)
+    model = mujoco.MjModel.from_xml_path(str(tmp_path / 'main.xml'))
+    assert (model.ntex if kind == 'texture' else model.nhfield) == 1
 
 
 @pytest.mark.parametrize('constant, value, xml, extra', [
@@ -167,6 +331,14 @@ def test_xml_include_depth_limit():
     extra['34.xml'] = '<wrapper><worldbody/></wrapper>'
     with pytest.raises(ValueError, match='深度'):
         inspect('mjcf', 'main.xml', '<mujoco><include file="0.xml"/></mujoco>', extra)
+
+
+def test_xml_depth_budget_applies_to_expanded_include_tree(monkeypatch):
+    monkeypatch.setattr(inspection, 'MAX_DEPTH', 3)
+    with pytest.raises(ValueError, match='深度'):
+        inspect('mjcf', 'main.xml', '<mujoco><worldbody><include file="part.xml"/></worldbody></mujoco>', {
+            'part.xml': '<wrapper><body><body><geom/></body></body></wrapper>',
+        })
 
 
 def test_xml_rejects_actual_bytes_larger_than_recorded(monkeypatch):

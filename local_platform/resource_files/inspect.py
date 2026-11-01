@@ -38,6 +38,15 @@ def local_dependency(base, value):
     return target
 
 
+def _asset_directory(value):
+    """Allow MuJoCo's optional trailing slash without relaxing file path rules."""
+    if value in ('', '.', './'):
+        return ''
+    if len(value) > MAX_PATH:
+        raise ValueError("compiler资产目录长度超过512字符上限")
+    return str(_package_path(value[:-1] if value.endswith('/') else value))
+
+
 def _file_size(name, files):
     if name not in files:
         raise ValueError("缺少依赖：" + name[:MAX_PATH])
@@ -127,10 +136,13 @@ def _urdf_properties(root, name, summary):
 
 def inspect_xml(entrypoint, files, reader, format):
     visited, visiting, dependencies, properties = set(), set(), [], []
+    assets = []
+    compiler = {'meshdir': '', 'texturedir': '', 'strippath': False}
+    read_directories = {'assetdir': '', 'meshdir': '', 'texturedir': ''}
     summary = _Declarations()
     total_bytes = total_elements = 0
 
-    def visit(name, depth=0):
+    def visit(name, depth=0, insertion_depth=0):
         nonlocal total_bytes, total_elements
         if depth > 32 or name in visiting:
             raise ValueError("XML include循环或深度超过32")
@@ -167,7 +179,7 @@ def inspect_xml(entrypoint, files, reader, format):
         if name != entrypoint and not len(root):
             raise ValueError("MJCF include文档必须含至少一个子元素")
         # Inspect included children: MuJoCo removes each included file's wrapper.
-        nodes, pending = [], [(iter((root,)), 0)]
+        nodes, node_depths, pending = [], {}, [(iter((root,)), 0)]
         while pending:
             iterator, node_depth = pending[-1]
             node = next(iterator, None)
@@ -175,12 +187,16 @@ def inspect_xml(entrypoint, files, reader, format):
                 pending.pop()
                 continue
             total_elements += 1
-            if node_depth > MAX_DEPTH or total_elements > MAX_ELEMENTS:
+            if node_depth + insertion_depth > MAX_DEPTH or total_elements > MAX_ELEMENTS:
                 raise ValueError("XML元素数量或嵌套深度超过检查上限")
             nodes.append(node)
+            node_depths[node] = node_depth + insertion_depth
             if len(node):
                 pending.append((iter(node), node_depth + 1))
         effective_nodes = nodes if name == entrypoint else nodes[1:]
+        urdf_compilers = root.findall('./mujoco/compiler') if format == 'urdf' else []
+        if format == 'urdf' and (len(root.findall('mujoco')) > 1 or len(urdf_compilers) > 1):
+            raise ValueError("URDF仅支持一个mujoco/compiler声明")
         for node in effective_nodes:
             if '{' in node.tag or ':' in node.tag:
                 raise ValueError("当前不支持XML命名空间或xacro/include扩展")
@@ -188,8 +204,26 @@ def inspect_xml(entrypoint, files, reader, format):
                 raise ValueError("当前不支持原生插件或扩展声明")
             if format == 'mjcf' and node.tag in {'attach', 'model'}:
                 raise ValueError("当前不解析MJCF外部模型组合或attach")
-            if node.tag == 'compiler' and any(node.get(key) for key in ('meshdir', 'texturedir', 'assetdir', 'strippath')):
-                raise ValueError("当前检查不解析compiler资产目录重映射；请使用入口目录内的完整相对路径")
+            if node.tag == 'compiler':
+                if ((format == 'mjcf' and node_depths[node] != 1)
+                        or (format == 'urdf' and node not in urdf_compilers)):
+                    raise ValueError("compiler必须位于MJCF顶层或URDF的mujoco元素内")
+                # MuJoCo parses compiler sections before assets, in expanded-DOM
+                # order. Within each section meshdir/texturedir override assetdir.
+                # https://mujoco.readthedocs.io/en/stable/XMLreference.html#compiler
+                for key in ('assetdir', 'meshdir', 'texturedir'):
+                    if key not in node.attrib:
+                        continue
+                    value = _asset_directory(node.get(key))
+                    read_directories[key] = value
+                    if key == 'assetdir':
+                        compiler['meshdir'] = compiler['texturedir'] = value
+                    else:
+                        compiler[key] = value
+                if 'strippath' in node.attrib:
+                    if node.get('strippath') not in {'true', 'false'}:
+                        raise ValueError("compiler.strippath必须为true或false")
+                    compiler['strippath'] = node.get('strippath') == 'true'
             if node.tag == 'include':
                 if format != 'mjcf' or not node.get('file') or len(node):
                     raise ValueError("仅支持带file且无子元素的MJCF include")
@@ -198,14 +232,25 @@ def inspect_xml(entrypoint, files, reader, format):
             for attr in attrs:
                 if attr not in node.attrib:
                     continue
-                # Main-file-relative includes AND assets, per MuJoCo XMLreference#include.
-                target = local_dependency(entrypoint, node.get(attr))
-                _file_size(target, files)
+                # Always validate the authored value, even if strippath would
+                # discard it. Absolute paths, parent traversal and URIs stay out.
+                value = str(_package_path(node.get(attr)))
                 if len(dependencies) >= MAX_DEPENDENCIES:
                     raise ValueError("依赖数量超过检查上限")
-                dependencies.append({'from': name, 'to': target, 'element': node.tag[:MAX_DECLARATION_TEXT]})
+                edge = {'from': name, 'to': None, 'element': node.tag[:MAX_DECLARATION_TEXT]}
+                dependencies.append(edge)
                 if node.tag == 'include':
-                    visit(target, depth + 1)
+                    # Require documented main-file-relative resolution. Native
+                    # 3.16 also has an include-directory fallback; deliberately
+                    # reject packages requiring that version-specific behavior.
+                    target = local_dependency(entrypoint, value)
+                    _file_size(target, files)
+                    edge['to'] = target
+                    visit(target, depth + 1, node_depths[node] - 1)
+                else:
+                    if format == 'mjcf' and node.tag not in {'mesh', 'hfield', 'skin', 'texture'}:
+                        raise ValueError("当前不解析此MJCF元素的外部文件：" + node.tag[:120])
+                    assets.append((edge, value, node.tag))
         if format == 'urdf':
             properties.append(_urdf_properties(root, name, summary))
         else:
@@ -220,10 +265,32 @@ def inspect_xml(entrypoint, files, reader, format):
         visited.add(name)
 
     visit(entrypoint)
-    return {'profile': 'utf8-xml-local-dependencies.v1', 'dependencies': dependencies,
+    # Delay assets until all includes/compiler sections have been visited. A
+    # compiler after an asset (including in a later include) still affects it.
+    for edge, value, tag in assets:
+        directory = compiler['texturedir'] if tag == 'texture' else (
+            compiler['meshdir'] if tag in {'mesh', 'hfield', 'skin'} else '')
+        if compiler['strippath'] and tag in {'mesh', 'hfield', 'skin', 'texture'}:
+            value = PurePosixPath(value).name
+        elif format == 'mjcf' and edge['from'] != entrypoint:
+            # 3.16 ReadAttrFile probes reader dirs before compiler dirs. If the
+            # probe misses, included filenames become include-relative absolute
+            # paths, bypassing compiler dirs. Require the main-relative probe
+            # to exist rather than incorrectly claiming a different dependency.
+            # See 3.16.0 src/xml/xml_util.cc ResolveFilePath and xml.cc IncludeXML.
+            key = 'meshdir' if tag == 'mesh' else 'texturedir' if tag == 'texture' else 'assetdir'
+            read_directory = read_directories[key] or read_directories['assetdir']
+            probe = local_dependency(entrypoint, str(PurePosixPath(read_directory) / value))
+            if probe not in files:
+                raise ValueError("不支持include目录回退；缺少入口相对依赖：" + probe[:MAX_PATH])
+        target = local_dependency(entrypoint, str(PurePosixPath(directory) / value))
+        _file_size(target, files)
+        edge['to'] = target
+    return {'profile': 'utf8-xml-local-dependencies.v2', 'dependencies': dependencies,
             'document_properties': properties, 'declarations_truncated': summary.truncated,
             'limitations': ['XML结构、声明与包内依赖检查；不是完整格式合规、引擎加载、物理或控制验证',
-                            '不支持DOCTYPE、插件、命名空间、package URI、父目录引用、compiler目录重映射或外部模型组合',
+                            '支持包内compiler资产目录和strippath；include及未剥离资产必须可按入口目录解析',
+                            '不支持DOCTYPE、插件、命名空间、package URI、绝对/父目录引用、include目录回退或外部模型组合',
                             '声明最多256项、文本最多64 Ki字符；截断时以declarations_truncated标记；资产内容未解析']}
 
 
