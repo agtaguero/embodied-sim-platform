@@ -3,6 +3,7 @@
 ## 功能规划（逐项确认）
 
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。
+- [多开源 Benchmark 模型评测](benchmark-evaluation-scope.md)：官方协议、完整与子集评测、多本体、并行执行及结果复现；包含 RoboDojo，ManiSkill 与 SimplerEnv 优先级靠后。
 
 ## 当前工作台
 
