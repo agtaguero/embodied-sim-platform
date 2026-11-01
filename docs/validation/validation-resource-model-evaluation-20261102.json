@@ -1,0 +1,170 @@
+{
+  "schema_version": "local-validation.v1",
+  "date": "2026-11-02",
+  "scope": "Real model evaluation of qualified composed Panda instances with exact native restore",
+  "base": "c718b15",
+  "branch": "codex/composed-model-evaluation",
+  "status": "verified_before_local_merge",
+  "full_regression": {
+    "passed": 5696,
+    "skipped": 2,
+    "warnings": 3,
+    "seconds": 344.18
+  },
+  "focused": {
+    "service_and_existing_plans": 32,
+    "native_and_renderer_isolation": 39
+  },
+  "frontend": {
+    "build": "passed",
+    "browser_groups": 6,
+    "final_presentation_checks": 3,
+    "page_errors": [],
+    "desktop_and_mobile_screenshots_reviewed": true,
+    "warnings": "Existing asset preview and combined application bundles exceed 500kB advisory threshold"
+  },
+  "native": {
+    "model_id": "0f4c3e12dbd04031",
+    "run_id": "ea9eb0196bb74863",
+    "plan_id": "5cc781f93dd94588",
+    "batch_id": "632c07f50c6349f7",
+    "execution_status": "completed",
+    "task_result": "TASK_FAILURE",
+    "success": false,
+    "termination": "time_limit",
+    "control_steps": 360,
+    "physics_steps": 3600,
+    "actual_forward_chunks": 72,
+    "prediction_horizon": 10,
+    "execution_horizon": 5,
+    "source_control_period_seconds": 0.05,
+    "native_control_period_seconds": 0.02,
+    "model_instruction": "Push the cube to the goal marker.",
+    "physical_seed_text": "9223372036854775807",
+    "policy_seed": 42,
+    "joint_state_change_l2_rad": 1.442117706750467,
+    "raw_action_to_world_delta_verified": true,
+    "only_five_measured_observation_tensors": true,
+    "dual_render_hashes_distinct_every_step": true,
+    "trace_sha256": "ef194d2a775edbfbcd501030061b5c92881c2fcb456ce12d37a4dab910ff3382",
+    "official_benchmark_score": false
+  },
+  "identity_preservation": {
+    "baseline": "c718b15",
+    "existing_provider_count": 88,
+    "all_existing_provider_identities_equal": true,
+    "unchanged_python_sources_count": 226,
+    "fresh_model_validation": "new isolated pi05 model validation; no copied registration"
+  },
+  "regression_issue": {
+    "initial": "3 EGL tests failed; 5693 passed; 2 skipped",
+    "cause": "A prior mock device-selection test wrote directly to os.environ; monkeypatch.delenv on an initially absent key did not register restoration",
+    "fix": "Register the original environment before deletion; only tests changed; native identities unchanged"
+  },
+  "lifecycle": [
+    "Existing Manager queue, compute lock and policy process reused",
+    "Frozen plan and original case denominator",
+    "Failure/cancel resume retains attempts; completed task failure not retried",
+    "Plan archive and run deletion release separate resource pins",
+    "Owned input staging gate, exact source verification and crash recovery",
+    "Hashed trace and actual image readback before accepting results"
+  ],
+  "cleanup": {
+    "diagnosed_tests": {
+      "roots": [
+        "/tmp/resource-model-evidence-20261102/pytest",
+        "/tmp/resource-model-evidence-20261102/pytest-render-isolation"
+      ],
+      "files": 48010,
+      "links": 1155,
+      "logical_bytes": 295880363,
+      "special_nodes": 6,
+      "directories": 43818,
+      "inventory": "/tmp/resource-model-evidence-20261102/diagnosed-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "native": {
+      "roots": [
+        "/tmp/resource-model-evidence-20261102/data"
+      ],
+      "files": 113,
+      "links": 0,
+      "logical_bytes": 39754564,
+      "special_nodes": 0,
+      "directories": 19,
+      "inventory": "/tmp/resource-model-evidence-20261102/native-completed-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "retention": {
+      "retained": [
+        "result.json",
+        "policy-actions.jsonl",
+        "after-overview.png",
+        "after-wrist.png",
+        "before-overview.png",
+        "before-wrist.png"
+      ],
+      "source_run": "ea9eb0196bb74863",
+      "reason": "Bounded canonical action trace, exact integer result and camera evidence retained for review; copied native inputs and private RPC config have no future dependency",
+      "browser_records_note": "JavaScript numeric seed serialization is approximate; exact physical seed is seed_text and native-run/result.json",
+      "native_inputs_after_cleanup": "metadata only; resampling/recreation required, not a replayable retained instance"
+    },
+    "final_tests": {
+      "roots": [
+        "/tmp/resource-model-evidence-20261102/pytest-final"
+      ],
+      "files": 47922,
+      "links": 1149,
+      "logical_bytes": 258781101,
+      "special_nodes": 6,
+      "directories": 43805,
+      "inventory": "/tmp/resource-model-evidence-20261102/final-tests-inventory.jsonl.gz",
+      "active_references": [],
+      "reason": "Owned tests completed/superseded; compact diagnostics retained; source caches and live data excluded"
+    },
+    "temporary_runtime_bindings": {
+      "removed": [
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.venv",
+          "target": "/home/byd/Projects/sim-platform/.venv",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.runtimes",
+          "target": "/home/byd/Projects/sim-platform/.runtimes",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.models",
+          "target": "/home/byd/Projects/sim-platform/.models",
+          "kind": "symlink"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.npz",
+          "source": "/home/byd/Projects/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.npz",
+          "sha256": "542af1fa36eb26418d53960304fb1037ad777db83fa53b0b4b260c4fa214ac75",
+          "kind": "validation_fixture_copy"
+        },
+        {
+          "path": "/home/byd/.codex/worktrees/resource-native-trial/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.json",
+          "source": "/home/byd/Projects/sim-platform/.local-data/vla-fixtures/libero10-task0-init0.json",
+          "sha256": "c001c18e93e6e728aa96287ab758e23ebf69b4279bc126de920d4078b10e5d40",
+          "kind": "validation_fixture_copy"
+        }
+      ],
+      "preserved": "All main source fixtures, models, environments and caches unchanged"
+    }
+  },
+  "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/resource-model-20261102",
+  "not_covered": [
+    "GR00T and OpenVLA-OFT actual runs on this custom task",
+    "Task success for this pi05 checkpoint (physical task failed)",
+    "Official full benchmark protocols and long runs",
+    "Other task templates or engines",
+    "User models, remote inference and parallel resource scheduling",
+    "Unified model-loading and simulation wall-time budget",
+    "Kubernetes, training bridge, teleoperation"
+  ]
+}

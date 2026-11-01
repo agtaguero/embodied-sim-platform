@@ -174,6 +174,9 @@ def test_reader_rejects_duplicate_and_nonfinite_json(tmp_path):
 @pytest.mark.parametrize('software_index', [0, 1, 4])
 def test_render_device_selects_software_by_exact_extension(monkeypatch, software_index):
     monkeypatch.setenv('MUJOCO_GL', 'egl')
+    # Register an undo even when the variable was originally absent: the selector
+    # writes os.environ directly, and mocked device indices must not escape this test.
+    monkeypatch.setenv('MUJOCO_EGL_DEVICE_ID', '')
     monkeypatch.delenv('MUJOCO_EGL_DEVICE_ID', raising=False)
     extensions = ['EGL_MESA_device_software_suffix EGL_EXT_device_drm'] * software_index
     extensions.append('EGL_EXT_device_drm_render_node EGL_MESA_device_software')

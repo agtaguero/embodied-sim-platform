@@ -7,6 +7,7 @@
 - [场景可视编辑与原生组合](scene-composition.md)：固定资产组合、三维位姿与配置编辑、实际 MuJoCo 编译、短步诊断和版本边界。
 - [组合任务与可恢复实例](composed-tasks.md)：真实模型绑定、初始化、完整状态保存与恢复，以及独立的配置试运行证据。
 - [固定实例数据生成与托管数据资产](resource-dataset-consumption.md)：真实初态恢复、专家轨迹、发布核验、来源划分与独立读回。
+- [固定实例的真实模型评测](resource-model-evaluation.md)：恢复原生初态、双相机观测、模型动作闭环、冻结计划与可恢复批次。
 - [前三项功能实施目标](platform-first-three-goals.md)：当前本地实施分步 goal、差距与验收条件，以及五项本地完成后容器化部署所需的前期架构边界。
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。
 - [多开源 Benchmark 模型评测](benchmark-evaluation-scope.md)：官方协议、完整与子集评测、多本体、并行执行及结果复现；包含 RoboDojo，ManiSkill 与 SimplerEnv 优先级靠后。

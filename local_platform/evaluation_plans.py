@@ -287,7 +287,10 @@ def install_routes(app, manager):
 
     @app.get("/api/evaluation-plans/{plan_id}")
     def get_plan(plan_id: str):
-        return _public_plan(load_plan(plan_id))
+        value = load_plan(plan_id)
+        if value.get("source_kind") == "qualified_composed_instances":
+            return manager.resource_evaluation.get_plan(plan_id)
+        return _public_plan(value)
 
     def snapshot(identifier):
         with store.lock:
@@ -295,6 +298,8 @@ def install_routes(app, manager):
             if row is None:
                 raise HTTPException(404, "模型评测批次不存在")
             value = json.loads(row[0])
+            if value.get("source_kind") == "qualified_composed_instances":
+                return manager.resource_evaluation.batch(identifier)
             rows = store.db.execute("""
                 SELECT json_remove(r.payload, '$.result', '$.execution_binding') AS run,
                        CASE WHEN r.status='succeeded' THEN json_extract(r.payload, '$.result.episodes') END AS episodes
@@ -333,6 +338,8 @@ def install_routes(app, manager):
             if previous:
                 return snapshot(previous["id"])
         plan = load_plan(plan_id)
+        if plan.get("source_kind") == "qualified_composed_instances":
+            return manager.resource_evaluation.execute_plan(plan_id, idempotency_key)
         if not plan["_members"]:
             raise HTTPException(409, "计划没有可执行任务；资产就绪后请重新创建计划")
         fresh = manager.models.evaluation_binding(plan["model_id"])

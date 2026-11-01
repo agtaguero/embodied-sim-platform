@@ -6,6 +6,7 @@ import './registry.css'
 import { NativeResourceWorkbench, NativeResourceHistory } from './NativeResourceWorkbench'
 import ComposedTaskPanel from './ComposedTaskPanel'
 import ResourceGenerationPanel from './ResourceGenerationPanel'
+import ResourceEvaluationPanel from './ResourceEvaluationPanel'
 import { ResourceFiles, ResourceFileInputs, readResourceFiles, uploadResourceFiles } from './ResourceFiles'
 import { ResourcePackageExport, ResourcePackageImport } from './ResourcePackages'
 import type { FileDeclaration, PendingFile } from './ResourceFiles'
@@ -314,6 +315,7 @@ export default function ResourceCenter({showNotice, refreshToken = 0}: Props) {
     </div>
     {selected?.kind === 'scene' && !detailLoading && <Suspense fallback={<p role="status">正在准备场景组合编辑器…</p>}><SceneEditor key={`scene-editor/${selected.resource_id}/${selected.version_id}`} resource={selected} expectedVersionId={versions.reduce((latest, item) => item.revision > latest.revision ? item : latest, selected).version_id} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} showNotice={showNotice}/></Suspense>}
     <ComposedTaskPanel resource={detailLoading ? null : selected} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} onChanged={reload} showNotice={showNotice} revision={revision + refreshToken}/>
+    {selected?.kind === 'instance' && !detailLoading && <ResourceEvaluationPanel key={`evaluation-${selected.version_id}`} resource={selected} busy={busy} onBusy={setBusy} showNotice={showNotice}/>}
     {selected?.kind === 'instance' && !detailLoading && <ResourceGenerationPanel key={selected.version_id} resource={selected} busy={busy} onBusy={setBusy} onChanged={reload} showNotice={showNotice}/>}
     <NativeResourceHistory busy={busy} onBusy={setBusy} showNotice={showNotice} revision={revision + refreshToken} trialId={trialId} onSelect={setTrialId} onDeleted={reload}/>
     <ResourcePackageImport busy={busy} onBusy={setBusy} showNotice={showNotice} onImported={selectNativeResource}/>

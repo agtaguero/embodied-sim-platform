@@ -525,6 +525,7 @@ class Manager:
         self.thread: threading.Thread | None = None
         self.compute_lock = threading.Lock()
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
+        self.resource_evaluation = None
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -761,10 +762,12 @@ class Manager:
 
     def delete(self, run_id: str) -> dict:
         with self.proc_lock:
-            self.store.get(run_id)
+            run = self.store.get(run_id)
             if run_id in self.executing or run_id in self.processes or run_id in self.policy_processes:
                 raise HTTPException(409, "运行进程仍在执行或清理中，请稍后重试")
             self.store.delete(run_id)
+            if run.get("source_kind") == "qualified_composed_instances" and self.resource_evaluation:
+                self.resource_evaluation.release_run(run_id)
         return {"id": run_id, "deleted": True}
 
     def dispatch(self):
@@ -849,8 +852,14 @@ class Manager:
         while not self.stop.is_set() and self.store.get(run_id)["status"] == "queued":
             if self.compute_lock.acquire(timeout=.25):
                 try:
+                    resource = self.resource_evaluation if self.store.get(run_id).get("source_kind") == "qualified_composed_instances" else None
+                    if resource:
+                        resource.prepare_run(run_id)
                     with self.policy_session(run_id) as policy_config:
-                        self.execute_environment(run_id, policy_config)
+                        if resource:
+                            resource.execute_environment(run_id, policy_config)
+                        else:
+                            self.execute_environment(run_id, policy_config)
                 finally:
                     self.compute_lock.release()
                 return
@@ -990,6 +999,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .dataset_assets import PublishedDatasetAssets
     from .resource_generation.bindings import ResourceGenerationBindings
     from .resource_generation.api import mount_resource_generation_api
+    from .resource_evaluation.service import ResourceEvaluationService
+    from .resource_evaluation.api import mount_resource_evaluation_api
     from .generation.api import mount_generation_api
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
@@ -1010,6 +1021,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     composed_tasks = ComposedTaskService(resource_files, manager.directory)
     data_assets = DataAssetService(manager.directory)
     resource_generation = ResourceGenerationBindings(composed_tasks, manager.directory)
+    resource_evaluation = ResourceEvaluationService(manager, composed_tasks)
+    manager.resource_evaluation = resource_evaluation
     generation.resource_bindings = resource_generation
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
 
@@ -1044,6 +1057,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.composed_tasks = composed_tasks
     app.state.data_assets = data_assets
     app.state.resource_generation = resource_generation
+    app.state.resource_evaluation = resource_evaluation
     app.state.dataset_assets = dataset_assets
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)
@@ -1055,6 +1069,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_data_assets_api(app, data_assets)
     mount_generation_api(app, generation)
     mount_resource_generation_api(app, generation, resource_generation)
+    mount_resource_evaluation_api(app, resource_evaluation)
     mount_preview_api(app, generation)
     mount_capture_api(app, capture)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
