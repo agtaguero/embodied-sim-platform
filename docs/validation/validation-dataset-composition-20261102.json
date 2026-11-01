@@ -411,7 +411,9 @@
     "post_conflict_validated_commit": "1cba6b54eaa331badfc6334d137fff555dbed6f0",
     "integration_base": "90bafa7",
     "integration_method": "ff-only",
-    "branch_cleanup": "pending documentation closeout and root integration"
+    "branch_cleanup": "completed: clean worktree removed and codex/dataset-composition deleted with git branch -d after ff-only merge and review",
+    "acceptance_documentation_commit": "1b2d0e4",
+    "documentation_closeout": "Small final status-only maintenance on main, exact-path commit; implementation and verification already merged"
   },
   "main_rollout": {
     "pid_at_rollout": 3448979,
