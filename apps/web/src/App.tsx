@@ -7,6 +7,7 @@ import RunMedia from './RunMedia'
 import Pagination from './Pagination'
 import ModelCenter from './ModelCenter'
 import GenerationCenter from './GenerationCenter'
+import type { GenerationDestination, GenerationNavigation } from './generation-navigation'
 import CaptureCenter from './CaptureCenter'
 import ResourceCenter from './ResourceCenter'
 import DataAssetCenter from './DataAssetCenter'
@@ -40,6 +41,8 @@ function Metric({icon: Icon, label, value, suffix, note, color}: {icon: LucideIc
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview')
+  const [generationNavigation, setGenerationNavigation] = useState<GenerationNavigation | null>(null)
+  const navigationSequence = useRef(0)
   const overviewEnabled = !['generations', 'datasets', 'resources', 'data-assets'].includes(tab)
   const {data: overview, setData: setOverview, loading, error: connectionError, refresh} = usePolledResource<Overview>('/overview', {enabled: overviewEnabled, intervalMs: 5000})
   const [notice, setNotice] = useState<{message: string; error?: boolean} | null>(null)
@@ -82,7 +85,13 @@ export default function App() {
     return () => { disposed = true; window.clearInterval(timer) }
   }, [selectedId])
 
-  const navigate = (next: Tab) => { setTab(next); setMobileNav(false); setSearch('') }
+  const navigate = (next: Tab) => { setGenerationNavigation(null); setTab(next); setMobileNav(false); setSearch('') }
+  const openGenerationDestination = (target: GenerationDestination) => {
+    const kind = target.entrypoint.kind
+    const next = kind === 'resource_expert' ? 'resources' : kind === 'official_source' ? 'data-assets' : kind === 'dataset_import' ? 'datasets' : 'generations'
+    if (!['recipe', 'model_collection', 'resource_expert', 'official_source', 'dataset_import'].includes(kind)) {showNotice('此入口类型暂未接入', true); return}
+    setGenerationNavigation({...target, requestId: ++navigationSequence.current}); setTab(next); setMobileNav(false); setSearch('')
+  }
   const selectRun = (run: Run) => { setSelectedRun(run); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80) }
   const manualRefresh = async () => { setRunsRefreshToken(value => value + 1); setModelsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); setRefreshing(true); if (overviewEnabled) await refresh(); setRefreshing(false) }
   const checkEnvironment = async () => {
@@ -127,12 +136,12 @@ export default function App() {
     <div className="main-shell">
       <header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="打开导航" onClick={() => setMobileNav(true)}><Menu size={21}/></button><span>工作空间</span><ChevronRight size={14}/><strong>{tabs.find(t => t.id === tab)?.name}</strong></div><div className="topbar-right"><span className="local-badge"><span/> 本机运行</span><span className="topbar-divider"/><span className="user-avatar">L</span></div></header>
       <main>
-        <div className="page-heading"><div><div className="eyebrow">SIMULATION WORKSPACE</div><h1>{tab === 'overview' ? '仿真实验，从这里开始' : tab === 'resources' ? '资产、场景与任务' : tab === 'data-assets' ? '数据资产' : tab === 'benchmarks' ? 'Benchmark 目录' : tab === 'models' ? '模型评测' : tab === 'generations' ? '数据合成' : tab === 'capture' ? '示范采集' : tab === 'datasets' ? '数据集' : tab === 'runs' ? '运行记录' : '本机运行环境'}</h1><p>{tab === 'overview' ? '选择环境，发起验证，让每一次运行都有迹可循。' : tab === 'resources' ? '保存资源定义、固定版本与依赖，管理场景和任务的来源关系。' : tab === 'data-assets' ? '登记官方发布与自定义数据，分别查看来源、处理方式和检查状态。' : tab === 'benchmarks' ? '发现可运行的任务，了解每个 Benchmark 的引擎与环境要求。' : tab === 'models' ? '复用本地 VLA 权重，选择 Benchmark 与任务，通过自动适配完成真实闭环评测。' : tab === 'generations' ? '通过已验证的专家与扩增配方，在选定引擎中生成完整示范。' : tab === 'capture' ? '操作原生仿真环境，记录真实观测和控制命令，校验后保存示范。' : tab === 'datasets' ? '查看生成数据与源示范的版本、来源、质量和真实观测。' : tab === 'runs' ? '查看环境检查与模型评测的进度、录像和真实结果。' : '检查硬件能力，并配置独立的 Python 环境与 Benchmark 源码。'}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
+        <div className="page-heading"><div><div className="eyebrow">SIMULATION WORKSPACE</div><h1>{tab === 'overview' ? '仿真实验，从这里开始' : tab === 'resources' ? '资产、场景与任务' : tab === 'data-assets' ? '数据资产' : tab === 'benchmarks' ? 'Benchmark 目录' : tab === 'models' ? '模型评测' : tab === 'generations' ? '数据合成' : tab === 'capture' ? '示范采集' : tab === 'datasets' ? '数据集' : tab === 'runs' ? '运行记录' : '本机运行环境'}</h1><p>{tab === 'overview' ? '选择环境，发起验证，让每一次运行都有迹可循。' : tab === 'resources' ? '保存资源定义、固定版本与依赖，管理场景和任务的来源关系。' : tab === 'data-assets' ? '登记官方发布与自定义数据，分别查看来源、处理方式和检查状态。' : tab === 'benchmarks' ? '发现可运行的任务，了解每个 Benchmark 的引擎与环境要求。' : tab === 'models' ? '复用本地 VLA 权重，选择 Benchmark 与任务，通过自动适配完成真实闭环评测。' : tab === 'generations' ? '按任务比较专家、模型、扩增与数据路线，核对来源和限制后进入已有配置。' : tab === 'capture' ? '操作原生仿真环境，记录真实观测和控制命令，校验后保存示范。' : tab === 'datasets' ? '查看生成数据与源示范的版本、来源、质量和真实观测。' : tab === 'runs' ? '查看环境检查与模型评测的进度、录像和真实结果。' : '检查硬件能力，并配置独立的 Python 环境与 Benchmark 源码。'}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
 
         {overviewEnabled && connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
         {overviewEnabled && <div className="notice-banner"><ShieldCheck size={17}/><span><strong>两类运行证据</strong><span className="banner-separator">·</span>环境检查验证引擎链路；模型评测使用固定检查点与案例协议。</span><span className="banner-tag">TRACEABLE RUNS</span></div>}
 
-        {tab === 'resources' ? <ResourceCenter showNotice={showNotice} refreshToken={modelsRefreshToken}/> : tab === 'data-assets' ? <DataAssetCenter showNotice={showNotice} refreshToken={modelsRefreshToken}/> : (tab === 'generations' || tab === 'datasets') ? <GenerationCenter view={tab} refreshToken={modelsRefreshToken} showNotice={showNotice}/> : loading ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取本机环境</strong><span>加载 Benchmark 与运行记录…</span></div> : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实 Benchmark、环境能力与运行记录。"/> : <>
+        {tab === 'resources' ? <ResourceCenter key={generationNavigation?.requestId || 'resources'} navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : tab === 'data-assets' ? <DataAssetCenter key={generationNavigation?.requestId || 'data-assets'} navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : (tab === 'generations' || tab === 'datasets') ? <GenerationCenter view={tab} refreshToken={modelsRefreshToken} showNotice={showNotice} navigation={generationNavigation} onOpenDestination={openGenerationDestination}/> : loading ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取本机环境</strong><span>加载 Benchmark 与运行记录…</span></div> : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实 Benchmark、环境能力与运行记录。"/> : <>
           <RuntimeInspectionNotice status={system.runtime_inspection} busy={checkingEnvironment} onCheck={() => void checkEnvironment()}/>
           {(tab === 'overview' || tab === 'system') && <div className="metrics-grid">
             <Metric icon={Layers3} label="可运行 Benchmark" value={system.runtime_inspection && !system.runtime_inspection.checked_at ? '—' : available} suffix={`/ ${benchmarks.length}`} note="以最近一次运行环境检查为准" color="purple"/>

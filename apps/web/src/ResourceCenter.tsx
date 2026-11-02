@@ -6,6 +6,8 @@ import './registry.css'
 import { NativeResourceWorkbench, NativeResourceHistory } from './NativeResourceWorkbench'
 import ComposedTaskPanel from './ComposedTaskPanel'
 import ResourceGenerationPanel from './ResourceGenerationPanel'
+import { sameReference } from './generation-navigation'
+import type { GenerationNavigation } from './generation-navigation'
 import ResourceEvaluationPanel from './ResourceEvaluationPanel'
 import { ResourceFiles, ResourceFileInputs, readResourceFiles, uploadResourceFiles } from './ResourceFiles'
 import { ResourcePackageExport, ResourcePackageImport } from './ResourcePackages'
@@ -24,7 +26,7 @@ type ResourcePage = {items: Resource[]; total: number; page: number; total_pages
 type Usage = {source: Reference; path: string}
 type ExternalUsage = {owner_kind: string; owner_id: string; version_id: string}
 type Change = {path: string; before: unknown; after: unknown}
-type Props = {showNotice: (message: string, error?: boolean) => void; refreshToken?: number}
+type Props = {navigation?: GenerationNavigation | null; showNotice: (message: string, error?: boolean) => void; refreshToken?: number}
 const kinds: {id: Kind; name: string; description: string}[] = [
   {id: 'asset', name: '资产', description: '机器人、物体与环境的来源和文件清单'},
   {id: 'adaptation', name: '引擎适配', description: '资产对应的引擎版本与转换记录'},
@@ -190,16 +192,18 @@ function ResourceForm({kind, base, onSave, onClose, busy: saving}: {kind: Kind; 
   </section>
 }
 
-export default function ResourceCenter({showNotice, refreshToken = 0}: Props) {
-  const [kind, setKind] = useState<Kind>('asset')
+export default function ResourceCenter({showNotice, refreshToken = 0, navigation}: Props) {
+  const entry = navigation?.entrypoint.kind === 'resource_expert' ? navigation.entrypoint : null
+  const [requestedReference, setRequestedReference] = useState(entry?.instance_ref || null)
+  const [kind, setKind] = useState<Kind>(entry ? 'instance' : 'asset')
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState('')
   const [filters, setFilters] = useState({query: '', tag: ''})
   const [page, setPage] = useState(1)
   const [list, setList] = useState<ResourcePage | null>(null)
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedId] = useState(entry?.instance_ref?.resource_id || '')
   const [versions, setVersions] = useState<Resource[]>([])
-  const [versionId, setVersionId] = useState('')
+  const [versionId, setVersionId] = useState(entry?.instance_ref?.version_id || '')
   const [references, setReferences] = useState<Usage[]>([])
   const [externalReferences, setExternalReferences] = useState<ExternalUsage[]>([])
   const [trialId, setTrialId] = useState('')
@@ -221,7 +225,12 @@ export default function ResourceCenter({showNotice, refreshToken = 0}: Props) {
   const [importValue, setImportValue] = useState<unknown>(null)
   const [importName, setImportName] = useState('')
   const formRef = useRef<HTMLDivElement>(null)
-  const selected = versions.find(item => item.version_id === versionId) || versions[0] || null
+  const selected = versions.find(item => item.version_id === versionId && (!requestedReference || sameReference(item, requestedReference))) || (!requestedReference ? versions[0] : null) || null
+  useEffect(() => {
+    if (!requestedReference || !selected || detailLoading) return
+    const timer = window.setTimeout(() => document.getElementById('resource-generation-entry')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 50)
+    return () => window.clearTimeout(timer)
+  }, [requestedReference, selected, detailLoading])
   const reload = useCallback(() => setRevision(value => value + 1), [])
   useEffect(() => {
     const controller = new AbortController()
@@ -238,12 +247,17 @@ export default function ResourceCenter({showNotice, refreshToken = 0}: Props) {
     const controller = new AbortController()
     setDetailLoading(true); setDetailError(''); setVersions([]); setReferences([]); setExternalReferences([])
     void Promise.all([api<{items: Resource[]}>(`/resources/${encodeURIComponent(selectedId)}/versions`, {signal: controller.signal}), api<{items: Usage[]; external_items: ExternalUsage[]}>(`/resources/${encodeURIComponent(selectedId)}/references`, {signal: controller.signal})]).then(([v, refs]) => {
+      if (controller.signal.aborted) return
       setVersions(v.items); setReferences(refs.items); setExternalReferences(refs.external_items || [])
-      setVersionId(current => v.items.some(item => item.version_id === current) ? current : v.items[0]?.version_id || '')
+      if (requestedReference) {
+        const exact = v.items.find(item => sameReference(item, requestedReference))
+        setVersionId(exact?.version_id || '')
+        if (!exact) setDetailError('指定实例版本不存在或内容摘要已变化；未替换为其他版本。请重新检查任务实例。')
+      } else setVersionId(current => v.items.some(item => item.version_id === current) ? current : v.items[0]?.version_id || '')
     }).catch(err => {if (!controller.signal.aborted) setDetailError(message(err))}).finally(() => {if (!controller.signal.aborted) setDetailLoading(false)})
     return () => controller.abort()
-  }, [selectedId, revision, refreshToken])
-  const choose = (item: Resource) => {setSelectedId(item.resource_id); setVersionId(item.version_id); setComparison(null); setCompareId(''); setDeleteName(''); setCopyName(`${item.name} · 副本`); setForm(null)}
+  }, [selectedId, revision, refreshToken, requestedReference])
+  const choose = (item: Resource) => {setRequestedReference(null); setSelectedId(item.resource_id); setVersionId(item.version_id); setComparison(null); setCompareId(''); setDeleteName(''); setCopyName(`${item.name} · 副本`); setForm(null)}
   const openTrial = (id: string) => {setTrialId(id); window.setTimeout(() => document.getElementById('native-resource-history')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 30)}
   const selectNativeResource = (item: Resource) => {setKind(item.kind); setPage(1); setQuery(''); setTag(''); setFilters({query: '', tag: ''}); choose(item); reload()}
   const openForm = (base: Resource | null) => {setFormBase(base); setExpectedVersionId(base ? versions.reduce((latest, item) => item.revision > latest.revision ? item : latest, base).version_id : ''); setForm(base ? 'version' : 'new'); window.setTimeout(() => formRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 30)}
@@ -283,6 +297,7 @@ export default function ResourceCenter({showNotice, refreshToken = 0}: Props) {
     } catch (err) {setError(`导入文件无效：${message(err)}`)}
   }
   return <div className="registry-center">
+    {entry && navigation && <p className="generation-entry-notice" role="status">来自四路线索引：{navigation.task_name}。{entry.instance_ref ? `仅定位固定实例 ${entry.instance_ref.version_id}；尚未预检或创建作业。` : '此任务尚无可定位的有效固定实例。请先保存并验证实例；未选择其他资源。'}</p>}
     <div className="registry-heading"><div><h2>资产与场景登记</h2><p>用固定版本连接资产、引擎适配、场景、任务和实例。</p></div><div className="registry-actions"><button className="button secondary" disabled={loading || busy} onClick={reload}><RefreshCw size={15}/>刷新</button><button className="button primary" disabled={busy} onClick={() => openForm(null)}><Plus size={16}/>登记{kindName(kind)}</button></div></div>
     <div className="registry-notice"><Info size={18}/><p>支持元数据与依赖版本管理，以及资产、引擎适配文件的上传、完整性核对、静态检查和读回。文件静态检查不会自动获得执行资格。下方原生入口另支持 Panda 模板校验、采样和试运行。</p></div>
     <NativeResourceWorkbench selected={selected} busy={busy} onBusy={setBusy} onCreated={selectNativeResource} onTrial={id => {openTrial(id); reload()}} showNotice={showNotice}/>
@@ -299,7 +314,7 @@ export default function ResourceCenter({showNotice, refreshToken = 0}: Props) {
       <section className="registry-panel" aria-label="资源详情"><div className="registry-panel-header"><h3>{selected?.name || '版本与依赖'}</h3>{selected && <span className="registry-chip">v{selected.revision}</span>}</div><div className="registry-panel-body">
         {detailError && <p className="registry-error" role="alert">{detailError}</p>}
         {detailLoading ? <div className="registry-loading" role="status"><LoaderCircle size={17} className="spin"/>正在读取版本…</div> : selected ? <>
-          <label>查看版本<select aria-label="查看资源版本" value={selected.version_id} disabled={busy} onChange={event => {setVersionId(event.target.value); setComparison(null)}}>{versions.map(item => <option key={item.version_id} value={item.version_id}>v{item.revision} · {date(item.created_at)}</option>)}</select></label>
+          <label>查看版本<select aria-label="查看资源版本" value={selected.version_id} disabled={busy} onChange={event => {setRequestedReference(null); setVersionId(event.target.value); setComparison(null)}}>{versions.map(item => <option key={item.version_id} value={item.version_id}>v{item.revision} · {date(item.created_at)}</option>)}</select></label>
           <dl className="registry-metadata"><dt>类型</dt><dd>{kindName(selected.kind)}</dd><dt>资源 ID</dt><dd><code>{selected.resource_id}</code></dd><dt>版本 ID</dt><dd><code>{selected.version_id}</code></dd><dt>内容摘要</dt><dd><code>{selected.content_sha256}</code></dd><dt>来源</dt><dd>{selected.source.origin === 'official' ? '官方来源声明，尚未核实' : '自定义'}<br/>{selected.source.uri || '未填写 URI'}</dd><dt>上游版本</dt><dd>{selected.source.upstream_version || '未填写'}</dd><dt>许可证</dt><dd>{selected.source.license || '未填写'}</dd><dt>登记检查状态</dt><dd>{selected.validation?.reason || '仅登记元数据；文件与引擎未检查'}</dd>{selected.derived_from && <><dt>派生自</dt><dd>{selected.derived_from.resource_id} / {selected.derived_from.version_id}</dd></>}</dl>
           {selected.description && <p className="registry-section-note">{selected.description}</p>}
           <div className="registry-actions"><button className="button secondary" disabled={busy} onClick={() => openForm(selected)}><Plus size={14}/>基于此版本登记修改</button><button className="button secondary" disabled={busy} onClick={() => void act(exportBundle)}><Download size={14}/>导出元数据包 JSON（不含文件）</button></div>
@@ -317,7 +332,7 @@ export default function ResourceCenter({showNotice, refreshToken = 0}: Props) {
     {selected?.kind === 'scene' && !detailLoading && <Suspense fallback={<p role="status">正在准备场景组合编辑器…</p>}><SceneEditor key={`scene-editor/${selected.resource_id}/${selected.version_id}`} resource={selected} expectedVersionId={versions.reduce((latest, item) => item.revision > latest.revision ? item : latest, selected).version_id} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} showNotice={showNotice}/></Suspense>}
     <ComposedTaskPanel resource={detailLoading ? null : selected} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} onChanged={reload} showNotice={showNotice} revision={revision + refreshToken}/>
     {selected?.kind === 'instance' && !detailLoading && <ResourceEvaluationPanel key={`evaluation-${selected.version_id}`} resource={selected} busy={busy} onBusy={setBusy} showNotice={showNotice}/>}
-    {selected?.kind === 'instance' && !detailLoading && <ResourceGenerationPanel key={selected.version_id} resource={selected} busy={busy} onBusy={setBusy} onChanged={reload} showNotice={showNotice}/>}
+    {selected?.kind === 'instance' && !detailLoading && <div id="resource-generation-entry" className="generation-entry-target"><ResourceGenerationPanel key={selected.version_id} resource={selected} busy={busy} onBusy={setBusy} onChanged={reload} showNotice={showNotice}/></div>}
     <NativeResourceHistory busy={busy} onBusy={setBusy} showNotice={showNotice} revision={revision + refreshToken} trialId={trialId} onSelect={setTrialId} onDeleted={reload}/>
     <ResourceByteGC busy={busy} onBusy={setBusy} revision={revision + refreshToken}/>
     <ResourcePackageImport busy={busy} onBusy={setBusy} showNotice={showNotice} onImported={selectNativeResource}/>

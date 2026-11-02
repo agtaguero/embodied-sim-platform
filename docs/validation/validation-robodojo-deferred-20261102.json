@@ -1,0 +1,116 @@
+{
+  "schema": "sim-platform.robodojo-deferred.v1",
+  "recorded_at": "2026-11-02T02:46:19.490585+00:00",
+  "status": "user_deferred",
+  "decision": "User explicitly declined a driver downgrade and deferred all RoboDojo implementation while other project goals continue.",
+  "ready": false,
+  "supported": false,
+  "completed": false,
+  "native_execution_validated": false,
+  "model_inference_validated": false,
+  "branch": "codex/robodojo-native",
+  "base_commit": "5bb0650",
+  "driver_version": "595.99.02",
+  "engine_probes": [
+    {
+      "name": "initial",
+      "pid": 3740979,
+      "log": "/tmp/robodojo-engine-native-20261102/engine-doctor.log",
+      "log_sha256": "8a99384f9b74fc0dda3ae3cfb951aac9034c45621d66e20d854e6ba03738cc8b",
+      "exit_code": 139,
+      "dimensions": "64x64",
+      "cuda_visible_devices": "0",
+      "constructor_returned": false,
+      "failure": "SIGSEGV in librtx.scenedb during SimulationApp construction / viewport startup",
+      "model_forward_run": false,
+      "native_task_run": false
+    },
+    {
+      "name": "unmasked",
+      "pid": 3742851,
+      "log": "/tmp/robodojo-engine-native-20261102/engine-doctor-unmasked.log",
+      "log_sha256": "7ba8023223de8a8a0708d2fc52040ac1e53d665c4e77677176968b1fe48bd7b3",
+      "exit_code": 139,
+      "dimensions": "64x64",
+      "cuda_visible_devices": null,
+      "constructor_returned": false,
+      "failure": "SIGSEGV in librtx.scenedb during SimulationApp construction / viewport startup",
+      "model_forward_run": false,
+      "native_task_run": false
+    },
+    {
+      "name": "default_dimensions",
+      "pid": 3745994,
+      "log": "/tmp/robodojo-engine-native-20261102/default-size-probe/engine.log",
+      "log_sha256": "8b3ede4e623eef5a007540edf04eae5f02827c3fe7a012a248ab22c18d6a68ea",
+      "exit_code": 139,
+      "dimensions": "1280x720",
+      "cuda_visible_devices": null,
+      "constructor_returned": false,
+      "failure": "SIGSEGV in librtx.scenedb during SimulationApp construction / viewport startup",
+      "model_forward_run": false,
+      "native_task_run": false
+    }
+  ],
+  "finding": "All three runs exited 139 in librtx.scenedb during SimulationApp viewport construction. Neither removing CUDA_VISIBLE_DEVICES nor restoring the bundled 1280x720 viewport resolved it; the low-resolution-only hypothesis is weakened. Root cause remains unproven.",
+  "references": [
+    {
+      "url": "https://github.com/isaac-sim/IsaacSim/issues/912",
+      "role": "Official issue reference retained for future diagnosis; not proof of the local root cause."
+    },
+    {
+      "url": "https://docs.isaacsim.omniverse.nvidia.com/5.1.0/installation/requirements.html",
+      "role": "Isaac Sim 5.1 requirements reference; no driver/system changes are authorized by this record."
+    },
+    {
+      "url": "https://docs.isaacsim.omniverse.nvidia.com/5.1.0/overview/known_issues.html",
+      "role": "Headless GLFW warnings may be ignored; low-resolution DLSS note documents artifacts, not this established crash cause."
+    }
+  ],
+  "completed_evidence": {
+    "engine_cpu_install_stages": "download/base/sources finished; native doctor did not pass",
+    "policy_cpu_imports_and_schema": "passed with TFRT_CPU_0 after installing fixed pytest8.3.5/iniconfig2.1.0/pluggy1.6.0; no weights loaded",
+    "policy_dependency_gate": "Original uv pip check remains exit1: rerun-sdk0.26.2 requires numpy>=2 while fixed numpy1.26.4 is installed. No metadata exception was installed.",
+    "verified_weight_files": 12,
+    "verified_weight_bytes": 5365380649,
+    "weight_inventory_files": 18,
+    "weight_inventory_bytes": 12440992402,
+    "weight_evidence": "/tmp/robodojo-weights-inventory-20261102.json"
+  },
+  "uncompleted": [
+    "Native engine startup",
+    "Complete checkpoint download and installation receipt",
+    "Real CUDA model inference",
+    "Native task/camera/action rollout",
+    "Formal model admission",
+    "API/UI integration and full regression",
+    "Metadata exception checker and its boundary tests"
+  ],
+  "retained": [
+    ".runtimes/robodojo",
+    ".runtimes/robodojo-source",
+    ".runtimes/policy-robodojo-pi05",
+    ".models/robodojo-pi05-seed0/63fcc045f2e974902eb7800d29de48004cf86016",
+    "Verified wheels, uv/build caches, original inventories and resumable partial/control files",
+    "Small setup/CPU validation logs and native crash diagnosis evidence"
+  ],
+  "wip_metadata_gate": {
+    "status": "user_deferred_wip",
+    "path": "/tmp/robodojo_check_dependencies.py",
+    "bytes": 9199,
+    "sha256": "fdc151bb3617bf1f047c4d475f91052c93d4185aa39c781f411e930a61ba5d2c",
+    "installed_in_repository": false,
+    "executed": false,
+    "tested": false,
+    "review_complete": false,
+    "note": "Incomplete metadata gate draft; not copied into the task worktree and strict installation pip check remains unchanged. Preserve in place; do not execute."
+  },
+  "active_task_processes_at_recording": [],
+  "process_check": "Read-only /proc command-line check scoped to RoboDojo task scripts; no matching task process observed.",
+  "source_reports": [
+    "/tmp/robodojo-engine-native-20261102/probe-summary.json",
+    "/tmp/robodojo-engine-native-20261102/diagnosis.json"
+  ],
+  "retention_note": "Preserved current environments, verified weight files, reusable caches and necessary unresolved-crash evidence. No in-progress install or weight restart was launched during deferral closeout.",
+  "resume_policy": "Remain deferred until an explicit future user instruction. Do not downgrade drivers, restart RoboDojo downloads/native probes, or interpret this record as support/completion."
+}

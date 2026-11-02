@@ -1,0 +1,11 @@
+{
+  "schema_version": "generation-workbench-scope.v1",
+  "decisions": [
+    {
+      "benchmark_id": "robodojo",
+      "state": "user_deferred",
+      "decided_on": "2026-11-02",
+      "reason": "用户本轮暂跳过全部 RoboDojo；保留42个任务及原协议分母，不检查环境、不更改驱动或启动相关操作。此为当前范围决定，不是永久不支持。"
+    }
+  ]
+}

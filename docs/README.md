@@ -2,6 +2,8 @@
 
 ## 功能规划（逐项确认）
 
+- [任务级数据生产路线索引](generation-route-index.md)：统一查找专家、模型、扩增及已有数据入口，保留任务级证据、阻塞与用户暂缓状态。
+
 - [资源原生试运行](resource-native-trials.md)：首个 MuJoCo + Panda 模板的实际配置范围、完整初态与执行身份、试运行 API 和容器迁移边界。
 - [资产交互预览与原生检查](asset-inspection.md)：MJCF/URDF 实际加载、短步诊断、紧凑网格预览及 GLB 本地材质支持范围。
 - [场景可视编辑与原生组合](scene-composition.md)：固定资产组合、三维位姿与配置编辑、实际 MuJoCo 编译、短步诊断和版本边界。

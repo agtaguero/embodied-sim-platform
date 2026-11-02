@@ -1067,6 +1067,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .protocol_execution.service import ProtocolExecutionService
     from .protocol_execution.api import mount_protocol_execution_api
     from .generation.api import mount_generation_api
+    from .generation_workbench import GenerationWorkbench, mount_generation_workbench_api
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
     from .generation.preview import mount_preview_api
@@ -1093,6 +1094,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
     model_generation = ModelGenerationService(manager, resource_evaluation, data_assets, dataset_assets)
     manager.model_generation = model_generation
+    generation_workbench = GenerationWorkbench(generation, resources.repository, manager.models, data_assets.registry)
     protocol_plans = ProtocolPlanService(manager.directory)
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
@@ -1178,6 +1180,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_composed_tasks_api(app, composed_tasks)
     mount_data_assets_api(app, data_assets)
     mount_generation_api(app, generation)
+    app.state.generation_workbench = generation_workbench
+    mount_generation_workbench_api(app, generation_workbench)
     mount_resource_generation_api(app, generation, resource_generation)
     mount_resource_evaluation_api(app, resource_evaluation)
     mount_model_generation_api(app, model_generation)

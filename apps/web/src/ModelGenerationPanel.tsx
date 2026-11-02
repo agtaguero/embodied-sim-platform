@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import type { Reference } from './ResourceCenter'
+import { sameReference } from './generation-navigation'
+import type { GenerationNavigation } from './generation-navigation'
 
 type Options = {models: {id: string; name: string}[]; instances: {instance: Reference; name: string; task_name: string; max_steps: number; seed_text: string}[]}
 type Attempt = {id: string; ordinal: number; run_id: string; run_status: string; status: string; policy_seed: number; outcome?: string; steps?: number; error?: string; asset_version_id?: string}
@@ -39,7 +41,7 @@ export function RolloutStatus({version, onChanged}: {version: RolloutVersion; on
   </section>
 }
 
-export default function ModelGenerationPanel({showNotice}: {showNotice: (message: string, error?: boolean) => void}) {
+export default function ModelGenerationPanel({showNotice, navigation = null}: {showNotice: (message: string, error?: boolean) => void; navigation?: GenerationNavigation | null}) {
   const [options, setOptions] = useState<Options | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [modelId, setModelId] = useState(''), [instanceId, setInstanceId] = useState('')
   const [name, setName] = useState('模型采集'), [instruction, setInstruction] = useState('Push the cube to the goal marker.'), [locale, setLocale] = useState('en')
@@ -48,13 +50,25 @@ export default function ModelGenerationPanel({showNotice}: {showNotice: (message
   const [plan, setPlan] = useState<Plan | null>(null), [history, setHistory] = useState<Plan[]>([]), [preview, setPreview] = useState<{status: string; reasons?: string[]; conditions?: string[]} | null>(null)
   const [version, setVersion] = useState<RolloutVersion | null>(null), [revision, setRevision] = useState(0)
   const keys = useRef(new Map<string, string>())
+  const requestedInstance = navigation?.entrypoint.kind === 'model_collection' ? navigation.entrypoint.instance_ref : undefined
+  const [entryNotice, setEntryNotice] = useState(navigation ? '正在核对指定固定实例…' : '')
+  const selectedReference = useRef<Reference | null>(requestedInstance || null)
+  const optionsLoaded = useRef(false)
   useEffect(() => {
     const controller = new AbortController()
     void Promise.all([api<Options>('/model-generation/options', {signal: controller.signal}), api<{items: Plan[]}>('/model-generation/plans', {signal: controller.signal})]).then(([value, plans]) => {
       if (controller.signal.aborted) return
       setOptions(value); setHistory(plans.items); setModelId(current => current || value.models[0]?.id || '')
-      setInstanceId(current => current || value.instances[0]?.instance.version_id || '')
-      if (!instanceId && value.instances[0]) setSteps(Math.min(360, value.instances[0].max_steps))
+      const previous = selectedReference.current
+      const firstRead = !optionsLoaded.current
+      const target = previous ? value.instances.find(item => sameReference(item.instance, previous)) : !navigation && firstRead ? value.instances[0] : undefined
+      optionsLoaded.current = true
+      selectedReference.current = target?.instance || null
+      setInstanceId(target?.instance.version_id || '')
+      if (firstRead && target) setSteps(Math.min(360, target.max_steps))
+      if (!target) setPreview(null)
+      if (firstRead && navigation) setEntryNotice(target ? `已定位 ${navigation.task_name} 的固定实例 ${target.instance.version_id}。请选择模型并核对指令；尚未预检或冻结采集计划。` : `无法定位 ${navigation.task_name} 的有效固定实例${requestedInstance ? `（${requestedInstance.version_id}）` : '：目录未提供已保存实例'}。未自动选择其他任务，请先保存并验证此任务的实例。`)
+      else if (previous && !target) setEntryNotice(`无法定位原选固定实例 ${previous.version_id}：实例已移除或完整引用发生变化。已清空选择，请重新核对实例；未替换为其他任务。`)
     }).catch(e => {if (!controller.signal.aborted) setError(errorMessage(e))})
     return () => controller.abort()
   }, [revision]) // Refresh explicitly after availability changes.
@@ -71,25 +85,32 @@ export default function ModelGenerationPanel({showNotice}: {showNotice: (message
     timer = setTimeout(() => void poll(), 1000)
     return () => {controller.abort(); clearTimeout(timer)}
   }, [plan?.id, plan?.status])
-  const selected = options?.instances.find(item => item.instance.version_id === instanceId)
+  useEffect(() => {
+    if (!navigation) return
+    const timer = window.setTimeout(() => document.getElementById('model-generation-entry')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 50)
+    return () => window.clearTimeout(timer)
+  }, [navigation])
+  const selected = options?.instances.find(item => item.instance.version_id === instanceId && selectedReference.current && sameReference(item.instance, selectedReference.current))
   const request = {name, model_id: modelId, instances: selected ? [selected.instance] : [], instruction_text: instruction, instruction_locale: locale, policy_seed: seed, max_steps: steps, capture: true, max_wall_seconds: attemptSeconds, target_episodes: target, max_candidates: candidates, max_total_seconds: seconds, max_storage_bytes: storage * 1024 ** 2, max_attempt_bytes: attemptStorage * 1024 ** 2, minimum_free_bytes: free * 1024 ** 2, split}
   const act = async (callback: () => Promise<void>) => {setBusy(true); setError(''); try {await callback()} catch (e) {setError(errorMessage(e)); showNotice(errorMessage(e), true)} finally {setBusy(false)}}
   const freeze = async () => {
+    if (!selected || !modelId) return
     const body = JSON.stringify(request)
     let key = keys.current.get(body); if (!key) {key = crypto.randomUUID(); keys.current.set(body, key)}
     setPlan(await api<Plan>('/model-generation/plans', {method: 'POST', headers: {'Idempotency-Key': key}, body})); setRevision(x => x + 1)
   }
   const operate = async (operation: string) => {setPlan(await api<Plan>(`/model-generation/plans/${plan!.id}/${operation}`, {method: 'POST'})); setRevision(x => x + 1)}
   const loadVersion = async (id: string) => {setVersion(await api<RolloutVersion>(`/data-asset-versions/${id}`))}
-  return <section className="section-panel generation-section">
+  return <section id="model-generation-entry" className="section-panel generation-section generation-entry-target">
     <div className="section-heading"><div><h2>真实模型采集</h2><p>从已保存的 Panda 实例启动已验证模型。成功与正常到达时限的失败回合分别发布；异常和取消仅保留诊断。本地串行。</p></div><button className="text-button" onClick={() => setRevision(x => x + 1)}>刷新模型与实例</button></div>
     <div className="generation-body">
+      {entryNotice && <p className="generation-entry-notice" role="status">{entryNotice}</p>}
       {!options && !error && <p role="status">读取可用模型与固定实例…</p>}
       {options && (!options.models.length || !options.instances.length) && <p>需要一个已验证 READY 模型和已验证的固定 Panda 实例。可先在模型管理及任务实例中完成准备。</p>}
       <form className="generation-form-grid model-collection-form" onChange={() => setPreview(null)} onSubmit={event => {event.preventDefault(); void act(freeze)}}>
         <label>计划名称<input aria-label="计划名称" value={name} maxLength={120} required onChange={e => setName(e.target.value)}/></label>
         <label>已验证模型<select aria-label="已验证模型" value={modelId} required onChange={e => {setModelId(e.target.value); setPreview(null)}}><option value="">选择模型</option>{options?.models.map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}</select></label>
-        <label className="generation-wide">固定任务实例<select aria-label="固定任务实例" value={instanceId} required onChange={e => {setInstanceId(e.target.value); const item = options?.instances.find(x => x.instance.version_id === e.target.value); if (item) setSteps(item.max_steps); setPreview(null)}}><option value="">选择已保存实例</option>{options?.instances.map(i => <option key={i.instance.version_id} value={i.instance.version_id}>{i.task_name} · {i.name} · 物理 seed {i.seed_text}</option>)}</select></label>
+        <label className="generation-wide">固定任务实例<select aria-label="固定任务实例" value={instanceId} required onChange={e => {const item = options?.instances.find(x => x.instance.version_id === e.target.value); selectedReference.current = item?.instance || null; setInstanceId(item?.instance.version_id || ''); setEntryNotice(''); if (item) setSteps(item.max_steps); setPreview(null)}}><option value="">选择已保存实例</option>{options?.instances.map(i => <option key={i.instance.version_id} value={i.instance.version_id}>{i.task_name} · {i.name} · 物理 seed {i.seed_text}</option>)}</select></label>
         <label className="generation-wide">指令<textarea aria-label="指令" value={instruction} required maxLength={2000} onChange={e => setInstruction(e.target.value)}/></label>
         <label>指令语言<select aria-label="指令语言" value={locale} onChange={e => setLocale(e.target.value)}><option value="en">英语</option><option value="zh">中文</option><option value="und">未指定</option></select></label>
         <label>数据划分<select aria-label="数据划分" value={split} onChange={e => setSplit(e.target.value)}><option>TRAIN</option><option>DEV</option><option>TEST</option></select></label>

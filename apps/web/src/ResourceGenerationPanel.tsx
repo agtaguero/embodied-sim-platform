@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import type { Reference, Resource } from './ResourceCenter'
 import { DatasetDetail } from './GenerationCenter'
+import { sameReference } from './generation-navigation'
 import './resource-generation.css'
 
 type Option = {instance: Reference; task: Reference; name: string; task_name: string; seed_text: string; snapshot_sha256: string; max_steps: number}
@@ -28,18 +29,21 @@ export default function ResourceGenerationPanel({resource, busy, onBusy, showNot
   const [dataset, setDataset] = useState('')
   const [revision, setRevision] = useState(0)
   const keys = useRef(new Map<string, string>())
-  const current = options?.items.find(item => item.instance.version_id === resource.version_id)
-  const available = current ? options!.items.filter(item => item.task.version_id === current.task.version_id) : []
+  const boundTask = resource.data.task as Reference | undefined
+  const matchesResource = (item: Option) => sameReference(item.instance, resource) && !!boundTask && sameReference(item.task, boundTask)
+  const current = options?.items.find(matchesResource)
+  const available = current ? options!.items.filter(item => sameReference(item.task, current.task)) : []
   useEffect(() => {
     const controller = new AbortController()
+    setOptions(null); setSelected([])
     void api<Options>('/resource-generation/options', {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
       setOptions(value)
-      const initial = value.items.find(item => item.instance.version_id === resource.version_id)
+      const initial = value.items.find(matchesResource)
       if (initial) {setSelected([initial.instance.version_id]); setSteps(initial.max_steps || 360)}
     }).catch(err => {if (!controller.signal.aborted) setError(failure(err))})
     return () => controller.abort()
-  }, [resource.version_id])
+  }, [resource.kind, resource.resource_id, resource.version_id, resource.content_sha256])
   useEffect(() => {
     if (!active(job)) return
     const controller = new AbortController(); let timer: ReturnType<typeof setTimeout>
@@ -71,7 +75,7 @@ export default function ResourceGenerationPanel({resource, busy, onBusy, showNot
     <div className="registry-panel-body">
       <p>恢复选定实例的初态快照，执行真实推物控制。成功轨迹包含逐步状态、动作和相机图像，经过检查后发布为数据集并关联数据资产。</p>
       {error && <p className="registry-error" role="alert">{error}</p>}
-      {!options ? <p role="status">正在读取已采样实例…</p> : !current ? <p>此版本没有本机原生采样凭据。请先在任务面板采样实例，再选择生成的实例版本。</p> : <>
+      {!options ? <p role="status">正在读取已采样实例…</p> : !current ? <p>此版本没有与当前完整引用匹配的本机原生采样凭据。请检查实例版本和内容摘要，或重新采样后选择对应实例。</p> : <>
         <form onSubmit={event => {event.preventDefault(); void act(async () => {
           const result = await post<Plan>('/generation-plans', {recipe_id: options.recipe_id, resource_instances: available.filter(item => selected.includes(item.instance.version_id)).map(item => item.instance), target_episodes: target, max_candidates: selected.length, max_steps: steps, max_wall_seconds: seconds, max_bytes: capacity * 1024 ** 2, seed: 0, split})
           setPlan(result); setJob(null); setDataset('')

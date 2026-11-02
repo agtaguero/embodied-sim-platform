@@ -98,3 +98,26 @@
 
 当前阻塞是环境/资产/检查点未就绪、原生执行桥与布局账本未实现，以及尚未完成
 模型 RNG、辅助机器人和恢复语义验证。此记录不更新现有协议的执行资格。
+
+## 2026-11-02 用户暂缓（user_deferred）
+
+用户明确选择不降低宿主驱动，暂时跳过全部 RoboDojo 实施，继续其他工程目标。
+本单元状态为 **user_deferred**，不等于完成、原生支持或 READY；未验收的原生实现未合入主线。
+前文“待下载完成后继续”的安排由本决定替代，恢复须有后续明确指示。
+
+驱动保持 **595.99.02**。三次真实 doctor 均在 `SimulationApp` 构造/viewport
+启动阶段以 **139 / SIGSEGV** 结束，涉及同一 `librtx.scenedb` 栈：初始 64×64、
+移除 `CUDA_VISIBLE_DEVICES` 的 64×64，以及恢复默认 1280×720 均未通过。
+因此默认分辨率已不能作为现成修复，具体根因仍未证实。保留
+[官方 issue #912](https://github.com/isaac-sim/IsaacSim/issues/912) 与
+[Isaac Sim 5.1 requirements](https://docs.isaacsim.omniverse.nvidia.com/5.1.0/installation/requirements.html)
+作为后续调查参考，不据此继续更改驱动或系统。
+
+引擎 CPU 安装阶段已完成；独立策略环境补齐冻结 pytest 导入依赖后，CPU
+imports/schema 通过，真实推理及原生任务仍未执行。原始 Rerun/NumPy metadata
+冲突与严格 `uv pip check` 失败保留；拟议的精确例外检查器仅为 `/tmp` 中未测试、
+未部署的 WIP 草稿，未改安装门禁。已完整 SHA 校验的 **12 个权重文件，
+5,365,380,649 字节（5.365 GB）**，专用环境、wheel/uv/构建缓存及原始断点均保留。
+
+本次延期记录见[精简收尾证据](validation/validation-robodojo-deferred-20261102.json)。
+不再启动 RoboDojo 下载、原生或驱动测试；半成品和剩余未验收事项保持明确 WIP。

@@ -1,0 +1,367 @@
+{
+  "schema": "generation-route-index-validation.v1",
+  "recorded_at": "2026-11-02T03:11:11.538614+00:00",
+  "status": "VERIFIED_AWAITING_MAIN_INTEGRATION",
+  "branch": "codex/generation-route-workbench",
+  "base_main": "cab5ed4184ac18f2a725e374097fe741733f81b5",
+  "scope": [
+    "Read-only task-level discovery across four data routes",
+    "Exact existing workflow navigation and complete-reference checks on refresh",
+    "Explicit user-deferred RoboDojo scope; no driver change"
+  ],
+  "verification": {
+    "targeted_backend": {
+      "passed": 30,
+      "seconds": 2.6
+    },
+    "full_regression": {
+      "passed": 6184,
+      "skipped": 39,
+      "warnings": 2,
+      "failures": 0,
+      "seconds": 535.76,
+      "junit": {
+        "tests": 6223,
+        "passed": 6184,
+        "skipped": 39,
+        "failed": 0,
+        "errors": 0,
+        "unique_skip_reasons": 12
+      },
+      "skip_reasons": [
+        {
+          "reason": "Optional frozen native OpenPI checkout is not installed",
+          "count": 1
+        },
+        {
+          "reason": "Optional native LIBERO fixture is not installed",
+          "count": 1
+        },
+        {
+          "reason": "Optional official source checkout unavailable",
+          "count": 3
+        },
+        {
+          "reason": "Optional pinned LIBERO source is not installed",
+          "count": 1
+        },
+        {
+          "reason": "Original RoboTwin snapshot not installed",
+          "count": 1
+        },
+        {
+          "reason": "Pinned Isaac USD libraries and original Aloha snapshot are not installed",
+          "count": 1
+        },
+        {
+          "reason": "Pinned Isaac USD libraries and original Panda snapshot are not installed",
+          "count": 1
+        },
+        {
+          "reason": "Pinned ManiSkill runtime is not installed",
+          "count": 1
+        },
+        {
+          "reason": "Pinned ManiSkill source fixture is not installed; no native engine is required",
+          "count": 24
+        },
+        {
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test",
+          "count": 2
+        },
+        {
+          "reason": "Run the offline original-asset preparation for native model checks",
+          "count": 2
+        },
+        {
+          "reason": "explicit native LIBERO environment required",
+          "count": 1
+        }
+      ],
+      "evidence": "/tmp/generation-route-index-20261102/full-tests-summary.json",
+      "note": "Optional native source/assets are absent from this isolated checkout; skipped tests do not count as native acceptance."
+    },
+    "frontend_build": {
+      "status": "passed",
+      "node": "24.13.0",
+      "bundle": "index-BgQWXoAo.js",
+      "dist_sha256": {
+        "apps/web/dist/assets/AssetPreview-BQrlNQQu.js": "f4f2c8ea17e02835f5bd953f93422d55c12373013a4ff0a38b6a14167f434625",
+        "apps/web/dist/assets/AssetPreview-Co8q2DUw.css": "30370276a6b45316a882221b03f7899517936f51bf8d3b6faf18cf8816d7ff65",
+        "apps/web/dist/assets/SceneEditor-B_CPdvU_.js": "8558ac83e42b33b5ac95f2f784844629ff2099edfe7dd8775d63b7514b330fee",
+        "apps/web/dist/assets/SceneEditor-DMzaGQY9.css": "952e3b086cb6de432b5c09d64876d6f5b2033dd8190d7cf4da77c1a349078f1f",
+        "apps/web/dist/assets/index-BgQWXoAo.js": "6696a960dc408d8a3b179d950efc49fe66616b4701454644355e4c9de86da403",
+        "apps/web/dist/assets/index-LCpSMHi3.css": "36f12c41f2b23e9a030a4c5dad00865ce50ba6eafe95826e657a6e23de81d3c7",
+        "apps/web/dist/index.html": "78bed0126c2b6fc3e55cb1259b52d2268618ce7742bb51fda0c3f7dd66598bb8"
+      }
+    },
+    "fixture_browser": {
+      "passed": 33,
+      "synthetic_responses": true,
+      "checks": [
+        {
+          "name": "four_routes_and_semantics",
+          "pass": true
+        },
+        {
+          "name": "pagination_search_and_route_filter",
+          "pass": true
+        },
+        {
+          "name": "robodojo_deferred_42_no_entrypoints",
+          "pass": true
+        },
+        {
+          "name": "recipe_exact_and_replay_and_augmentation",
+          "pass": true
+        },
+        {
+          "name": "recipe_missing_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "recipe_wrong-task_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "model_instance_exact",
+          "pass": true
+        },
+        {
+          "name": "model_missing_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "model_hash_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "model_version_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "model_refresh_changed_hash_clears_selection",
+          "pass": true
+        },
+        {
+          "name": "model_explicit_other_selection_survives_refresh",
+          "pass": true
+        },
+        {
+          "name": "recipe_refresh_changed_task_clears_selection",
+          "pass": true
+        },
+        {
+          "name": "resource_expert_exact",
+          "pass": true
+        },
+        {
+          "name": "resource_missing_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "resource_hash_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "resource_version_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "resource_refresh_changed_hash_clears_selection",
+          "pass": true
+        },
+        {
+          "name": "resource_options_changed_hash_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "official_source_exact",
+          "pass": true
+        },
+        {
+          "name": "official_source_missing_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "official_source_refresh_missing_no_fallback",
+          "pass": true
+        },
+        {
+          "name": "dataset_import_context_only",
+          "pass": true
+        },
+        {
+          "name": "stale_error_preserves_snapshot",
+          "pass": true
+        },
+        {
+          "name": "metadata_failures_explicit",
+          "pass": true
+        },
+        {
+          "name": "schema_incompatible_disables_entrypoints",
+          "pass": true
+        },
+        {
+          "name": "http_error_visible_and_retry",
+          "pass": true
+        },
+        {
+          "name": "empty_state",
+          "pass": true
+        },
+        {
+          "name": "loading_state_recovers_by_poll",
+          "pass": true
+        },
+        {
+          "name": "mobile_dimensions",
+          "pass": true,
+          "details": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390,
+            "index": 360,
+            "indexClient": 360,
+            "overflow": [
+              {
+                "tag": "TABLE",
+                "class": "generation-table",
+                "width": 397,
+                "right": 412
+              },
+              {
+                "tag": "THEAD",
+                "class": "",
+                "width": 397,
+                "right": 412
+              },
+              {
+                "tag": "TR",
+                "class": "",
+                "width": 397,
+                "right": 412
+              },
+              {
+                "tag": "TH",
+                "class": "",
+                "width": 46,
+                "right": 412
+              },
+              {
+                "tag": "TBODY",
+                "class": "",
+                "width": 397,
+                "right": 412
+              }
+            ]
+          }
+        },
+        {
+          "name": "mobile_390_no_horizontal_overflow",
+          "pass": true
+        },
+        {
+          "name": "read_only_network_guards",
+          "pass": true
+        },
+        {
+          "name": "source_and_build_stable",
+          "pass": true
+        }
+      ],
+      "network": {
+        "get_count": 340,
+        "writes": [],
+        "downloads": [],
+        "external": [],
+        "unknown": [],
+        "query_count": 42
+      },
+      "page_errors": [],
+      "evidence": "/tmp/generation-route-index-20261102/browser/result.json"
+    },
+    "real_http": {
+      "passed": 19,
+      "checks": [
+        "all 42 deferred tasks retained",
+        "all four routes deferred without executable entry",
+        "cold query does not launch catalog refresh",
+        "decision explicitly recorded",
+        "accepted native task metadata discovered",
+        "expert and model share exact recorded instance reference",
+        "expert CPU share and model exclusive remain separate",
+        "unknown augmentation remains unknown",
+        "metadata not promoted to execution authority",
+        "official acquisition and standalone import are separate",
+        "acquisition does not imply replay or new demonstrations",
+        "source entry has reviewed provenance",
+        "stable paging preserves 42 unique task identities",
+        "no matches is an empty result",
+        "reject page_size=101",
+        "reject route=not_a_route",
+        "reject benchmark_id=not_a_benchmark",
+        "reject page=0",
+        "all copied/core database contents unchanged"
+      ],
+      "database_before": {
+        "models.sqlite3": "b8f7b7a54bd07f21def6dc02330a838a1ae4f33f80f0f5e9ef1fe578e2b47aaa",
+        "resources/resources.sqlite3": "55615c1c33e2c8f0e1f7f7a003348f5b89cee6fc34243ce3a1d7e658db7d2f60",
+        "platform.sqlite3": "bb33b901e001528b5a9b7bc472f74042e3f3c97e510b0164b15ceaa83e05d118",
+        "data-assets.sqlite3": "23b31a21047ca8489030554de218b85985035f9a6021a118faac00ec8c859554"
+      },
+      "database_after": {
+        "models.sqlite3": "b8f7b7a54bd07f21def6dc02330a838a1ae4f33f80f0f5e9ef1fe578e2b47aaa",
+        "resources/resources.sqlite3": "55615c1c33e2c8f0e1f7f7a003348f5b89cee6fc34243ce3a1d7e658db7d2f60",
+        "platform.sqlite3": "bb33b901e001528b5a9b7bc472f74042e3f3c97e510b0164b15ceaa83e05d118",
+        "data-assets.sqlite3": "23b31a21047ca8489030554de218b85985035f9a6021a118faac00ec8c859554"
+      },
+      "evidence": "/tmp/generation-route-index-20261102/real-api-report.json"
+    },
+    "real_browser": {
+      "passed": 5,
+      "checks": [
+        "real stored Panda task discovered with expert and model routes",
+        "real scope decision visible",
+        "42 real deferred tasks retain denominator without action entry",
+        "390px real API view has no page overflow",
+        "no automatic mutations or page errors"
+      ],
+      "scope": "Built UI with real isolated generation-capabilities API; existing catalog scanner and model-form option calls stubbed to prevent unrelated probes. No new native acceptance.",
+      "evidence": "/tmp/generation-route-index-20261102/browser-real/report.json"
+    },
+    "existing_execution_sources_unchanged": 193,
+    "backend_identity": {
+      "local_platform/generation_workbench.py": "1653e2dcc923393ff388e6ec1b07a332523be0ff1788dd95a675157d3be5708f",
+      "local_platform/server.py": "93c7e6a7461978a93d619b6c89a80f06e4e3bef4ab7f5dfd308ff89d072178e2",
+      "config/generation-workbench/scope.json": "f9062359ba0855404197abeff520df68410418d818f1ed0fc18242f2482b107b"
+    }
+  },
+  "fixed_browser_regressions": [
+    "Model instance selection clears and disables plan creation when a refreshed complete reference changes; explicit manual replacement remains selected if still valid.",
+    "Expert instance options match full instance and bound-task references, not version ID alone."
+  ],
+  "deferred": "RoboDojo native integration and its downloads/probes are user-deferred; retained protocol rows are not support or completion.",
+  "not_covered": [
+    "New native model/task execution",
+    "Full benchmark scores",
+    "Cross-route batch orchestration and additional provider parallelism",
+    "Model plan history pagination"
+  ],
+  "cleanup": {
+    "status": "in_progress",
+    "protected": [
+      "api-data until postmerge checks finish",
+      "browser evidence, setup caches, original native metadata fixture and models"
+    ],
+    "full_tests_scope": [
+      "pytest-full",
+      "import-data"
+    ]
+  },
+  "main_integration": {
+    "merged": false,
+    "pushed": false
+  }
+}

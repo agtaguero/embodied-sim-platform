@@ -9,6 +9,7 @@ import './registry.css'
 import OfficialAcquisitionPanel from './OfficialAcquisitionPanel'
 import { RolloutStatus } from './ModelGenerationPanel'
 import type { RolloutVersion } from './ModelGenerationPanel'
+import type { GenerationNavigation } from './generation-navigation'
 
 type Purpose = 'PRETRAIN' | 'FINETUNE' | 'VALIDATION' | 'EVALUATION' | 'OTHER'
 type Split = 'TRAIN' | 'DEV' | 'TEST' | ''
@@ -18,7 +19,7 @@ type Descriptor = {schema_version: string; scope: {kind: string; benchmark_id: s
 type Version = ManagedVersion & {rollout_binding?: RolloutVersion['rollout_binding']; official_binding?: {file_name: string}; id: string; asset_id: string; version: number; created_at: string; descriptor_sha256: string; archived: boolean; availability: string; integrity: string; readability: string; task_result: string; descriptor: Descriptor; managed_dataset?: {dataset_id: string; manifest_sha256: string}}
 type DataAsset = {id: string; name: string; description: string; created_at: string; latest_version: Version; versions?: Version[]}
 type Page = {items: DataAsset[]; total: number; page: number; pages: number}
-type Props = {showNotice: (message: string, error?: boolean) => void; refreshToken?: number}
+type Props = {navigation?: GenerationNavigation | null; showNotice: (message: string, error?: boolean) => void; refreshToken?: number}
 const purposeNames: Record<Purpose, string> = {PRETRAIN: '预训练', FINETUNE: '微调', VALIDATION: '验证', EVALUATION: '评测', OTHER: '其他'}
 const publicationNames: Record<string, string> = {OFFICIAL_RELEASE: '官方发布来源', CUSTOM_SOURCE: '自定义来源', PLATFORM_DERIVED: '平台派生数据'}
 const processNames: Record<string, string> = {ORIGINAL: '原始来源', REGISTRATION: '来源登记', DIRECT_IMPORT: '直接导入登记', GENERATION: '原生数据生成', CONVERSION: '格式转换', REPLAY: '动作重放', AUGMENTATION: '数据扩增', COMPOSITION: '组合数据'}
@@ -200,10 +201,10 @@ function SplitField({label, value, onChange, disabled}: {label: string; value: S
   return <label>{label}<select value={value} onChange={event => onChange(event.target.value as Split)} disabled={disabled}><option value="">未指定</option>{Object.entries(splitNames).map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>
 }
 
-function RegistrationForm({sources, busy, onSave, onClose}: {sources: OfficialSource[]; busy: boolean; onSave: (payload: unknown) => Promise<void>; onClose: () => void}) {
-  const [mode, setMode] = useState<'official' | 'custom'>(sources.length ? 'official' : 'custom')
-  const [sourceId, setSourceId] = useState(sources[0]?.id || '')
-  const [name, setName] = useState('')
+function RegistrationForm({sources, busy, onSave, onClose, requestedSourceId}: {requestedSourceId?: string; sources: OfficialSource[]; busy: boolean; onSave: (payload: unknown) => Promise<void>; onClose: () => void}) {
+  const [mode, setMode] = useState<'official' | 'custom'>(requestedSourceId || sources.length ? 'official' : 'custom')
+  const [sourceId, setSourceId] = useState(requestedSourceId ? sources.find(item => item.id === requestedSourceId)?.id || '' : sources[0]?.id || '')
+  const [name, setName] = useState(sources.find(item => item.id === requestedSourceId)?.name || '')
   const [description, setDescription] = useState('')
   const [publisher, setPublisher] = useState('')
   const [url, setUrl] = useState('')
@@ -228,7 +229,8 @@ function RegistrationForm({sources, busy, onSave, onClose}: {sources: OfficialSo
       await onSave({name: name.trim(), description: description.trim(), purposes, split: split || null, ...(mode === 'official' ? {official_source_id: sourceId} : {custom_source: {publisher: publisher.trim(), source_url: url.trim() || null, release_revision: release.trim() || null, claimed_official: claimedOfficial, benchmark_id: benchmark.trim() || null, task_ids: values(tasks), robot_ids: values(robots), control_modes: values(controls), declared_purposes: declaredPurposes, declared_split: declaredSplit || null, files}})})
     } catch (err) {setError(message(err))}
   }
-  return <section className="registry-panel registry-form-card"><div className="registry-panel-header"><h3>登记数据资产</h3><button className="text-button" disabled={busy} onClick={onClose} aria-label="关闭数据登记表单"><X size={17}/></button></div><div className="registry-panel-body">
+  return <section id="official-source-entry" className="registry-panel registry-form-card generation-entry-target"><div className="registry-panel-header"><h3>登记数据资产</h3><button className="text-button" disabled={busy} onClick={onClose} aria-label="关闭数据登记表单"><X size={17}/></button></div><div className="registry-panel-body">
+    {requestedSourceId && !sources.some(item => item.id === requestedSourceId) && <p className="registry-error" role="alert">指定官方来源 {requestedSourceId} 已不在目录中；未选择其他来源。请刷新目录或手动选择。</p>}
     <p className="registry-section-note">登记来源、文件描述和用途。保存不会下载文件，也不会产生可读性或任务成功的检查结果。</p>
     {error && <p className="registry-error" role="alert">{error}</p>}
     <form className="registry-form" onSubmit={event => void submit(event)}>
@@ -277,7 +279,8 @@ function DerivationForm({asset, parent, busy, onSave}: {asset: DataAsset; parent
   </form>
 }
 
-export default function DataAssetCenter({showNotice, refreshToken = 0}: Props) {
+export default function DataAssetCenter({showNotice, refreshToken = 0, navigation}: Props) {
+  const requestedSourceId = navigation?.entrypoint.kind === 'official_source' ? navigation.entrypoint.source_id : undefined
   const [sources, setSources] = useState<OfficialSource[]>([])
   const [sourceError, setSourceError] = useState('')
   const [sourceLoading, setSourceLoading] = useState(true)
@@ -296,12 +299,17 @@ export default function DataAssetCenter({showNotice, refreshToken = 0}: Props) {
   const [versionId, setVersionId] = useState('')
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
-  const [showForm, setShowForm] = useState(false)
+  const [showForm, setShowForm] = useState(!!requestedSourceId)
   const [showDerivation, setShowDerivation] = useState(false)
   const keys = useRef(new Map<string, string>())
   const version = asset?.versions?.find(item => item.id === versionId) || asset?.latest_version
   const descriptor = version?.descriptor
   const reload = () => setRevision(value => value + 1)
+  useEffect(() => {
+    if (!requestedSourceId || sourceLoading || !showForm) return
+    const timer = window.setTimeout(() => document.getElementById('official-source-entry')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 50)
+    return () => window.clearTimeout(timer)
+  }, [requestedSourceId, sourceLoading, showForm])
   useEffect(() => {
     const controller = new AbortController(); setSourceLoading(true); setSourceError('')
     void api<{items: OfficialSource[]}>('/data-asset-sources', {signal: controller.signal}).then(value => setSources(value.items)).catch(err => {if (!controller.signal.aborted) setSourceError(message(err))}).finally(() => {if (!controller.signal.aborted) setSourceLoading(false)})
@@ -339,12 +347,13 @@ export default function DataAssetCenter({showNotice, refreshToken = 0}: Props) {
     try {const created = await post<Version>(`/data-assets/${encodeURIComponent(asset.id)}/versions`, body); setVersionId(created.id); setShowDerivation(false); reload(); showNotice('已登记派生版本说明，尚未执行数据处理')} finally {setBusy(false)}
   }
   return <div className="registry-center">
+    {requestedSourceId && navigation && <p className="generation-entry-notice" role="status">来自四路线索引：{navigation.task_name}。已请求定位官方来源 {requestedSourceId} 的登记表单；保存登记后才能在版本中配置获取。当前未登记、下载或重放数据。</p>}
     <div className="registry-heading"><div><h2>数据资产</h2><p>登记来源与版本，获取官方原文件，组合托管轨迹并发布数据集。</p></div><div className="registry-actions"><button className="button secondary" disabled={loading || busy} onClick={reload}><RefreshCw size={15}/>刷新</button><button className="button primary" disabled={busy || sourceLoading} onClick={() => setShowForm(true)}><Plus size={16}/>登记数据资产</button></div></div>
     <div className="registry-notice"><Info size={18}/><p>来源登记保留声明与版本说明；关联已发布数据集后可核验托管文件。组合发布会实际保存去重后的轨迹及血缘，并提供回放和导出。</p></div>
     <DatasetComposition busy={busy} revision={revision + refreshToken} showNotice={showNotice} onPublished={result => {if (result.asset_id) setSelectedId(result.asset_id); if (result.version_id) setVersionId(result.version_id); setPage(1); reload()}}/>
     <PublishedDatasetLinker busy={busy} onBusy={setBusy} revision={revision + refreshToken} showNotice={showNotice} onLinked={(assetId, linkedVersionId) => {setSelectedId(assetId); setVersionId(linkedVersionId); setPage(1); reload()}}/>
     {sourceError && <p className="registry-error" role="alert">官方来源目录读取失败：{sourceError}。仍可登记自定义来源，点击刷新重试。</p>}
-    {showForm && <RegistrationForm sources={sources} busy={busy} onSave={save} onClose={() => setShowForm(false)}/>}
+    {showForm && !sourceLoading && <RegistrationForm requestedSourceId={requestedSourceId} sources={sources} busy={busy} onSave={save} onClose={() => setShowForm(false)}/>}
     <form className="registry-toolbar" onSubmit={event => {event.preventDefault(); setFilters({query, benchmark: benchmark.trim(), publication}); setPage(1)}}><label>搜索名称与说明<input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索数据资产"/></label><label>Benchmark ID<input value={benchmark} onChange={event => setBenchmark(event.target.value)} placeholder="全部，例如 libero"/></label><label>发布来源<select value={publication} onChange={event => setPublication(event.target.value)}><option value="">全部来源</option>{Object.entries(publicationNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><button type="submit" className="button secondary">查询</button></form>
     {error && <p className="registry-error" role="alert">{error}</p>}
     <div className="registry-layout"><section className="registry-panel" aria-label="数据资产列表"><div className="registry-panel-header"><h3>数据资产</h3><span className="registry-count">{list?.total ?? 0} 条登记</span></div>{loading ? <div className="registry-loading" role="status"><LoaderCircle size={17} className="spin"/>正在加载…</div> : list?.items.length ? <div className="registry-list">{list.items.map(item => <button key={item.id} className="registry-item" disabled={busy} aria-pressed={selectedId === item.id} onClick={() => {setSelectedId(item.id); setVersionId(item.latest_version.id); setShowDerivation(false)}}><div className="registry-item-title"><strong>{item.name}</strong><small>v{item.latest_version.version}</small></div><p>{item.description || item.latest_version.descriptor.scope.benchmark_id || '暂无说明'}</p><div className="registry-chips"><span className={`registry-chip ${item.latest_version.descriptor.publication.kind === 'OFFICIAL_RELEASE' ? 'official' : ''}`}>{publicationNames[item.latest_version.descriptor.publication.kind] || item.latest_version.descriptor.publication.kind}</span><span className="registry-chip pending">{statusNames[item.latest_version.availability] || item.latest_version.availability}</span></div></button>)}</div> : <div className="registry-empty"><Database size={27}/><strong>暂无匹配的数据资产</strong><p>选择官方来源或登记自定义数据的来源信息。</p></div>}<div className="registry-pagination"><span>第 {page} / {Math.max(1, list?.pages || 1)} 页</span><div className="registry-actions"><button className="button secondary" disabled={loading || page <= 1} onClick={() => setPage(current => current - 1)}>上一页</button><button className="button secondary" disabled={loading || page >= (list?.pages || 1)} onClick={() => setPage(current => current + 1)}>下一页</button></div></div></section>
