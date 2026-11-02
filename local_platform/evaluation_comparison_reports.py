@@ -457,17 +457,25 @@ class ComparisonReportStore:
                 raise HTTPException(410, "报告已过期，请重新生成")
             index, report = open_file("index.sqlite3"), open_file("report.json")
             signature = tuple(_fingerprint(file) for file in files)
-            if self._verified.get(report_id) != signature:
-                for name, file in (("index.sqlite3", index), ("report.json", report)):
-                    if (os.fstat(file.fileno()).st_size != meta["files"][name]["bytes"]
-                            or _file_hash(file) != meta["files"][name]["sha256"]):
-                        raise ValueError("报告文件摘要不匹配")
+            # Same-tick writes can preserve every stat field, even after file
+            # permissions are restored. Verify bytes on every read; only reuse
+            # the canonical export check for these exact verified contents.
+            content_hashes = []
+            for name, file in (("index.sqlite3", index), ("report.json", report)):
+                if os.fstat(file.fileno()).st_size != meta["files"][name]["bytes"]:
+                    raise ValueError("报告文件摘要不匹配")
+                content_hash = _file_hash(file)
+                if content_hash != meta["files"][name]["sha256"]:
+                    raise ValueError("报告文件摘要不匹配")
+                content_hashes.append(content_hash)
+            verified = (checksum, *content_hashes)
+            if self._verified.get(report_id) != verified:
                 self._verify_export(report, snapshot["sha256"])
-                if tuple(_fingerprint(file) for file in files) != signature:
-                    raise ValueError("报告校验期间发生变化")
-                self._verified[report_id] = signature
-                if len(self._verified) > self.limits.max_reports:
-                    self._verified.popitem(last=False)
+            if tuple(_fingerprint(file) for file in files) != signature:
+                raise ValueError("报告校验期间发生变化")
+            self._verified[report_id] = verified
+            if len(self._verified) > self.limits.max_reports:
+                self._verified.popitem(last=False)
             yield meta, index, report
         except FileNotFoundError as exc:
             raise HTTPException(410, "报告不存在或已被清理，请重新生成") from exc

@@ -1,0 +1,85 @@
+{
+  "schema": "comparison-cache-content-validation.v1",
+  "status": "VERIFIED_AWAITING_MAIN_INTEGRATION",
+  "base_main": "fe03768",
+  "scope": "Verify index/report bytes on every read, reuse canonical export check only for identical verified content",
+  "initial_regression": {
+    "failed": 4,
+    "passed": 6199,
+    "skipped": 39,
+    "evidence": "/tmp/model-generation-history-20261102/full-tests.xml"
+  },
+  "diagnosis": {
+    "ext4_cases": 30,
+    "ext4_false_accepts": 0,
+    "tmpfs_cases": 30,
+    "tmpfs_false_accepts": 12,
+    "evidence": "/tmp/model-generation-history-20261102/cache-diagnostic/report.json"
+  },
+  "targeted_tests": {
+    "passed": 68,
+    "evidence": "/tmp/model-generation-history-20261102/cache-fix/focused-fixed.json"
+  },
+  "full_regression_with_history": {
+    "tests": 6252,
+    "passed": 6213,
+    "skipped": 39,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 210.557,
+    "skip_reasons": {
+      "Optional native LIBERO fixture is not installed": 1,
+      "Run the offline original-asset preparation for native model checks": 2,
+      "Pinned Isaac USD libraries and original Panda snapshot are not installed": 1,
+      "Pinned ManiSkill source fixture is not installed; no native engine is required": 24,
+      "Pinned ManiSkill source not installed; no native engine is required for this test": 2,
+      "Pinned Isaac USD libraries and original Aloha snapshot are not installed": 1,
+      "Original RoboTwin snapshot not installed": 1,
+      "Pinned ManiSkill runtime is not installed": 1,
+      "Optional pinned LIBERO source is not installed": 1,
+      "Optional official source checkout unavailable": 3,
+      "Optional frozen native OpenPI checkout is not installed": 1,
+      "explicit native LIBERO environment required": 1
+    },
+    "warnings": 2
+  },
+  "read_cost": {
+    "synthetic_only": true,
+    "cases": 26000,
+    "executions": 4,
+    "create_seconds": 27.024890727130696,
+    "source_generate_seconds": 6.606317455181852,
+    "report_sha256": "3ddf8394ecb0869484a426329bb03411effc6bdfdd4fe22a0773c9d19fbbc4d1",
+    "report_bytes": 111817756,
+    "index_bytes": 138317824,
+    "bytes_hashed_per_read": 250135580,
+    "filesystem": "tmpfs",
+    "warm_cache_median_seconds": {
+      "get": {
+        "baseline": 0.0023637351114302874,
+        "fixed": 0.12213363707996905
+      },
+      "cases": {
+        "baseline": 0.011530498042702675,
+        "fixed": 0.13170377002097666
+      },
+      "open_export": {
+        "baseline": 0.0023343379143625498,
+        "fixed": 0.12203718302771449
+      }
+    },
+    "peak_rss_mib": 109.265625,
+    "limitations": "In-process warm-cache CPU/filesystem comparison; every fixed read is O(report + index bytes). No cold-disk or network benchmark; no native model/environment run."
+  },
+  "implementation_sha256": "227788cc0c65cbf7ca266ddf110872073ee73413d459ca6d94585773d3eca041",
+  "execution_sources_unchanged": 207,
+  "native_execution": false,
+  "cleanup": {
+    "focused": "/tmp/model-generation-history-20261102/cache-fix/cleanup-result.json",
+    "full": "pending final fixture cleanup"
+  },
+  "main_integration": {
+    "merged": false,
+    "pushed": false
+  }
+}

@@ -72,5 +72,13 @@ ensure_ascii=False, allow_nan=False` 生成的 UTF-8 JSON 摘要。导出采用�
 继续读完，断开或取消时关闭文件。未知文件、子目录或符号链接不会被缓存清理
 认领。报告发布使用暂存、校验、fsync 和原子重命名；失败不发布半份报告。
 
+每次读取摘要、案例页或下载前，重新流式校验报告及索引文件的大小和 SHA256；
+文件时间戳相同不能证明内容未改写。仅复用已核定内容的规范导出身份检查结果。
+这会增加与报告文件大小成比例的读取开销，内存仍按块受限，不因缓存命中跳过
+内容校验。该边界也适用于容器临时存储及后续持久卷，不依赖宿主文件系统的
+时间戳更新精度。
+
 早期交互验收见[首单元记录](validation/validation-protocol-comparison-20261102.json)，
 完整规模、导出无损和缓存竞争验收见[规模记录](validation/validation-protocol-report-scale-20261102.json)。
+
+每读内容校验、同时间戳改写拒绝及大报告读取成本见[缓存修复验收](validation/validation-comparison-cache-content-20261102.json)。

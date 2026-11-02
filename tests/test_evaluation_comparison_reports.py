@@ -5,12 +5,14 @@ from dataclasses import replace
 import hashlib
 import json
 import math
+import os
 import sqlite3
 import threading
 
 from fastapi import HTTPException
 import pytest
 
+from local_platform import evaluation_comparison_reports as report_module
 from local_platform.evaluation_comparison_reports import (
     ComparisonReportLimits, ComparisonReportStore, NODE_CODEC, REPORT_SCHEMA, SCHEMA,
     _NodeReader, _NodeWriter, _json,
@@ -133,17 +135,56 @@ def test_frozen_source_ledger_mutation_and_deletion_do_not_change_snapshot(saved
 
 @pytest.mark.parametrize("operation", ["get", "cases", "open_export"])
 @pytest.mark.parametrize("filename", ["report.json", "index.sqlite3", "metadata.json"])
-def test_changed_cached_files_fail_closed(reports, operation, filename):
+@pytest.mark.parametrize("same_fingerprint", [False, True])
+def test_changed_cached_files_fail_closed(reports, operation, filename, same_fingerprint, monkeypatch):
+    if same_fingerprint:
+        original = report_module._fingerprint
+        fingerprints = {}
+
+        def unchanged(file):
+            value = original(file)
+            return fingerprints.setdefault(value[:2], value)
+
+        # Deterministically reproduce filesystems whose timestamps share a tick.
+        monkeypatch.setattr(report_module, "_fingerprint", unchanged)
     snapshot = reports.create(["left", "right"])
-    reports.get(snapshot["id"])  # Populate the successful fingerprint cache first.
+    reports.get(snapshot["id"])  # Populate the successful content cache first.
     path = reports.directory / snapshot["id"] / filename
+    before = path.stat()
     path.chmod(0o600)
     with path.open("r+b") as file:
         file.seek(10)
         file.write(b"damaged")
+    if same_fingerprint:
+        path.chmod(before.st_mode)
+        os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+        assert path.stat().st_size == before.st_size
+        assert path.stat().st_mode == before.st_mode
     with pytest.raises(HTTPException) as error:
         getattr(reports, operation)(snapshot["id"], *(["left"] if operation == "cases" else []))
     assert error.value.status_code == 409
+
+
+def test_resealed_changed_content_cannot_reuse_canonical_export_cache(reports):
+    snapshot = reports.create(["left", "right"])
+    reports.get(snapshot["id"])
+    directory = reports.directory / snapshot["id"]
+    report = directory / "report.json"
+    raw = report.read_bytes().replace(b'"left"', b'"evil"', 1)
+    report.chmod(0o600)
+    report.write_bytes(raw)
+    report.chmod(0o400)
+    metadata = directory / "metadata.json"
+    meta = json.loads(metadata.read_bytes())
+    meta.pop("sha256")
+    meta["files"]["report.json"]["sha256"] = hashlib.sha256(raw).hexdigest()
+    metadata.chmod(0o600)
+    metadata.write_bytes(_json({**meta, "sha256": hashlib.sha256(_json(meta)).hexdigest()}))
+    metadata.chmod(0o400)
+    # Self-consistent file metadata cannot bypass the frozen canonical report ID.
+    with pytest.raises(HTTPException) as error:
+        reports.get(snapshot["id"])
+    assert error.value.status_code == 409 and "导出身份摘要不匹配" in error.value.detail
 
 
 @pytest.mark.parametrize("filename", ["report.json", "index.sqlite3", "metadata.json"])
@@ -376,12 +417,23 @@ def test_codec_depth_invalid_types_and_node_closure():
     db.close()
 
 
-def test_normal_pages_skip_full_rehash_after_successful_verification(reports, monkeypatch):
+def test_normal_pages_rehash_contents_and_reuse_canonical_export_check(reports, monkeypatch):
     snapshot = reports.create(["left", "right"])
     reports.get(snapshot["id"])
+    original = report_module._file_hash
+    hashes = []
+
+    def checked(file):
+        value = original(file)
+        hashes.append(value)
+        return value
+
     def forbidden(*args):
-        pytest.fail("unchanged report should use its verified fingerprint")
-    monkeypatch.setattr("local_platform.evaluation_comparison_reports._file_hash", forbidden)
+        pytest.fail("unchanged verified content should reuse its canonical export check")
+
+    monkeypatch.setattr(report_module, "_file_hash", checked)
+    monkeypatch.setattr(reports, "_verify_export", forbidden)
     assert reports.get(snapshot["id"]) == snapshot
     assert reports.cases(snapshot["id"], "left", 0, 1)["items"] == reports.core.values["left"][:1]
     assert _export(reports, snapshot["id"])[0]["sha256"] == snapshot["sha256"]
+    assert len(hashes) == 6 and hashes[:2] == hashes[2:4] == hashes[4:]
