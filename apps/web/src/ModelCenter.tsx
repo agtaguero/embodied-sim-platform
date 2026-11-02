@@ -3,11 +3,12 @@ import { ArrowRight, ArrowUpRight, BrainCircuit, ChevronRight, FileCheck2, Loade
 import { api } from './api'
 import Pagination from './Pagination'
 import ExternalModelRegistry from './ExternalModelRegistry'
-import {isSupportedAlgorithm, isRobotwinModel, isSingleArmModel, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
+import {isSupportedAlgorithm, isRobotwinModel, isRobocasaModel, isSingleArmModel, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
 import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
 import RobotwinEvaluationsPanel from './RobotwinEvaluationsPanel'
+import RobocasaEvaluationsPanel from './RobocasaEvaluationsPanel'
 import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, EvaluationBatch, EvaluationPlan, EvaluationReadiness, Model, ModelCompatibility, PretrainedModel, Run } from './api'
 
 const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过', UNVERIFIED: '待 I/O 检查'}
@@ -75,7 +76,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
       const selected = await registryRequest<Model>(`/model-registry/versions/${encodeURIComponent(id)}`, {signal: controller.signal})
       if (controller.signal.aborted) return
       if (!isSupportedAlgorithm(selected.algorithm) || selected.algorithm !== algorithmId) {showNotice('此版本不属于当前所选算法', true); return}
-      if (!isSingleArmModel(selected)) {showNotice('此版本使用 RoboTwin 双臂执行 profile，请在 π0.5 的 RoboTwin 工作台中使用', true); return}
+      if (!isSingleArmModel(selected)) {showNotice(isRobocasaModel(selected) ? '此版本使用 RoboCasa PandaOmron 动作，请在 π0.5 的 RoboCasa 原生工作台中使用' : isRobotwinModel(selected) ? '此版本使用 RoboTwin 双臂动作，请在 π0.5 的 RoboTwin 工作台中使用' : '此版本不适用于 LIBERO 单臂工作台', true); return}
       if (selected.status !== 'READY') {refresh(); showNotice('此版本的当前部署尚未获得 I/O 准入，请刷新并检查', true); return}
       setModels(previous => [selected, ...previous.filter(item => item.id !== id)])
       selectModel(id)
@@ -109,7 +110,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     <section className="section-panel model-algorithm-panel" aria-label="三个待评测算法"><div className="section-heading"><div><h2>待评测算法</h2><p>每个算法统一管理公开预训练版本、外部服务版本和部署。</p></div><span className="count-badge">3 个算法</span></div><div className="model-algorithm-list">{MODEL_ALGORITHMS.map(item => {
       const installed = pretrained.find(value => value.key === item.id)
       const publicStatus: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '前向验证中', READY: '可评测', REJECTED: '前向验证未通过'}
-      return <button key={item.id} className={item.id === algorithmId ? 'selected' : ''} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><small>{installed ? `LIBERO 公开版本 · ${publicStatus[installed.status]}` : loading ? '正在读取状态…' : 'LIBERO 公开版本状态未取得'}</small><span>已准入：{models.filter(value => value.algorithm === item.id && isSingleArmModel(value)).length} 个单臂版本{item.id === 'pi05-libero' && ` · ${models.filter(value => value.algorithm === item.id && isRobotwinModel(value)).length} 个 RoboTwin 版本`}</span></button>
+      return <button key={item.id} className={item.id === algorithmId ? 'selected' : ''} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><small>{installed ? `LIBERO 公开版本 · ${publicStatus[installed.status]}` : loading ? '正在读取状态…' : 'LIBERO 公开版本状态未取得'}</small><span>已准入：{models.filter(value => value.algorithm === item.id && isSingleArmModel(value)).length} 个单臂版本{item.id === 'pi05-libero' && ` · ${models.filter(value => value.algorithm === item.id && isRobotwinModel(value)).length} 个 RoboTwin 版本 · ${models.filter(value => value.algorithm === item.id && isRobocasaModel(value)).length} 个 RoboCasa 版本`}</span></button>
     })}</div></section>
     <PretrainedCatalog items={pretrained.filter(item => item.key === algorithmId)} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
     <ExternalModelRegistry key={algorithmId} algorithm={algorithm} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/>
@@ -127,8 +128,8 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
         <EvaluationWorkbench key={model.id} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
       </div>}
     </section>
-    {algorithmId === 'pi05-libero' && <RobotwinEvaluationsPanel/>}
-    <ProtocolPlansPanel onOpenRobotwin={() => {selectAlgorithm('pi05-libero'); window.setTimeout(() => document.getElementById('robotwin-evaluations')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80)}} onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
+    {algorithmId === 'pi05-libero' && <><RobotwinEvaluationsPanel/><RobocasaEvaluationsPanel/></>}
+    <ProtocolPlansPanel onOpenRobotwin={() => {selectAlgorithm('pi05-libero'); window.setTimeout(() => document.getElementById('robotwin-evaluations')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80)}} onOpenRobocasa={() => {selectAlgorithm('pi05-libero'); window.setTimeout(() => document.getElementById('robocasa-evaluations')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80)}} onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
     <ComposedEvaluationsPanel onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
   </div>
 }

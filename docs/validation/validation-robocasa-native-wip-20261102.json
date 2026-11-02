@@ -85,7 +85,6 @@
   "not_completed": [
     "Official weights installation and real RoboCasa checkpoint forward",
     "Actual checkpoint-driven episodes and recovery through the platform",
-    "Final integrated frontend behavior verification",
     "Composition/comparison support and G4 cross-module final acceptance",
     "Full platform regression, final acceptance, main integration and branch cleanup"
   ],
@@ -199,6 +198,16 @@
       "log": "/tmp/robocasa-routing-regression-20261102.log",
       "junit": "/tmp/robocasa-routing-regression-20261102.xml",
       "scope": "Existing model, fixed-instance, protocol and generation services; both native routing and lease integrations"
+    },
+    "frontend": {
+      "build": "npm --prefix apps/web run build passed",
+      "headless_chrome_checks": 20,
+      "uncaught_js_errors": [],
+      "mobile_document_width": 390,
+      "viewport_width": 390,
+      "report": "/tmp/robocasa-ui-20261102/results.json",
+      "scope": "Real HTTP and isolated create_app with explicit synthetic backend fixtures; no model or native episode acceptance",
+      "known_progress": "Unpublished counts remain unknown; zero and positive published values preserved"
     }
   }
 }

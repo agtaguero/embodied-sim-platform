@@ -1,0 +1,15 @@
+.robocasa-evaluations { min-width: 0; }
+.robocasa-evaluations .section-heading h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.robocasa-evaluations .rw-reasons { list-style-position: inside; }
+.robocasa-evaluations .rw-body button { max-width: 100%; white-space: normal; }
+.robocasa-evaluations .rw-media img { aspect-ratio: 1; }
+.robocasa-evaluations .rw-body input, .robocasa-evaluations .rw-body select { box-sizing: border-box; }
+.rc-boundaries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.rc-boundary { min-width: 0; }
+@media (max-width: 600px) {
+  .robocasa-evaluations .section-heading { flex-wrap: wrap; gap: 12px; }
+  .robocasa-evaluations .section-heading > div { min-width: 0; }
+  .robocasa-evaluations .section-heading h2 { font-size: 16px; }
+  .robocasa-evaluations .rw-table-scroll { max-width: 100%; }
+  .rc-boundaries { grid-template-columns: 1fr; }
+}
