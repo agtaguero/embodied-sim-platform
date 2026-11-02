@@ -27,6 +27,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _REVISION = "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
 _SUITE_REVISION = "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
 _RESET_LIFECYCLE = "robocasa-egl-hard-reset-cleanup.v1"
+_RERENDER_POLICY = "robocasa-existing-context-rgb-readback.v1"
 _ACTIVE = None
 _POISONED = False
 
@@ -156,6 +157,10 @@ def inspect_runtime(source_path, task_id, split):
                 "reset_lifecycle": {"adapter": _RESET_LIFECYCLE,
                     "scope": "EGL offscreen mjviewer hard resets without onscreen or deterministic reset",
                     "cleanup": "Bind and destroy the previous simulator before the original reset constructs another"},
+                "observation_readback": {"adapter": _RERENDER_POLICY,
+                    "scope": "Explicit replay-only RGB redraw; existing context; no cached observation update",
+                    "orientation": "Official camera sensor convention followed by Gym vertical flip",
+                    "guard": "Exact physical/integration state, RNG, control counters, controller goals/interpolators and context identity"},
                 "renderer_environment": renderer_environment(os.environ)}
     return source, kwargs, identity
 
@@ -409,6 +414,86 @@ class NativeRoboCasa:
         if self._last_observation is None:
             raise RuntimeError("Reset a native episode before observing")
         return deepcopy(self._last_observation)
+
+    def _rerender_state(self, mujoco):
+        """Read guards only; never refresh sensors, controllers or simulation."""
+        import numpy as np
+        env, sim = self._native, self._native.sim
+        spec = mujoco.mjtState.mjSTATE_INTEGRATION
+        integration = np.empty(mujoco.mj_stateSize(sim.model._model, spec), dtype=np.float64)
+        mujoco.mj_getState(sim.model._model, sim.data._data, integration, spec)
+        physical = np.asarray(sim.get_state().flatten(), dtype="<f8")
+        if not np.isfinite(integration).all() or not np.isfinite(physical).all():
+            raise ValueError("Non-finite simulator state during RGB readback")
+        controllers = []
+        for robot in env.robots:
+            composite = robot.composite_controller
+            for name, controller in [("composite", composite), *composite.part_controllers.items()]:
+                fields = {}
+                for key, value in vars(controller).items():
+                    if key.startswith("interpolator"):
+                        fields[key] = None if value is None else {"id": id(value), "state": safe_json(vars(value))}
+                    elif key.startswith(("goal", "_goal")) or key in {"_applied_action_dict", "ori_ref", "relative_ori"}:
+                        fields[key] = safe_json(value)
+                controllers.append({"part": name, "id": id(controller), "fields": fields})
+        counters = {"steps": self.steps, "reset_count": self.reset_count, "seed": self.seed,
+                    "ended": self._ended, "native": {key: getattr(env, key) for key in
+                    ("timestep", "cur_time", "done", "model_timestep", "control_timestep")}}
+        return {"integration": integration.tobytes(), "physical": physical.tobytes(),
+                "simulation_time": float(sim.data.time), "rng": _digest(self._rng_snapshot()),
+                "counters": _digest(counters), "controllers": _digest(controllers),
+                "cached_observation": _digest(io.summary(io.observation(self._last_observation)))}
+
+    def rerender_observation(self):
+        """Redraw RGB in place for strict replay comparison, including at horizon.
+
+        The pinned MjSim.render path calls only the existing context's render and
+        read_pixels methods. Its scene/readback calls never run controllers or
+        advance physics; independent before/after guards also check failures.
+        """
+        self._guard()
+        if self._last_observation is None:
+            raise RuntimeError("Reset a native episode before redrawing RGB")
+        try:
+            # These modules must already belong to the constructed native owner.
+            # Readback must not import an engine or create a rendering context.
+            mujoco = sys.modules["mujoco"]
+            macros = sys.modules["robosuite.macros"]
+            mapping = sys.modules["robosuite.utils.mjcf_utils"].IMAGE_CONVENTION_MAPPING
+            convention = mapping[macros.IMAGE_CONVENTION]
+            if type(convention) is not int or convention not in (-1, 1):
+                raise ValueError("Unsupported native image convention")
+            env, sim = self._native, self._native.sim
+            context = sim._render_context_offscreen
+            if context is None:
+                raise RuntimeError("RGB readback requires the existing offscreen context")
+            gl_context, render_context = context.gl_ctx, context.con
+            gl_handle = getattr(gl_context, "_context", None)
+            if not gl_handle or render_context is None or render_context.offWidth < 256 or render_context.offHeight < 256:
+                raise RuntimeError("RGB readback cannot create or resize a rendering context")
+            model, data = sim.model, sim.data
+            before = self._rerender_state(mujoco)
+            raw = deepcopy(self._last_observation)
+            for name in io.CAMERAS:
+                try:
+                    pixels = sim.render(camera_name=name.removeprefix("video."), width=256, height=256, depth=False)
+                finally:
+                    # Inspect even when rendering raises; never restore mutated
+                    # state or mask an unsafe readback as a reusable observation.
+                    after = self._rerender_state(mujoco)
+                    if (self._native is not env or env.sim is not sim or sim.model is not model or sim.data is not data
+                            or sim._render_context_offscreen is not context
+                            or context.gl_ctx is not gl_context or gl_context._context is not gl_handle
+                            or context.con is not render_context):
+                        raise RuntimeError("Native context changed during RGB readback")
+                    if after != before:
+                        raise RuntimeError("Native state changed during RGB readback")
+                # Same order as RobotEnv.camera_rgb and Gym.get_basic_observation.
+                raw[name] = pixels[::convention][::-1, :, :].copy()
+            io.observation(raw)
+            return raw
+        except Exception as exc:
+            raise self._error("rerender", exc) from exc
 
     def snapshot(self):
         self._guard()

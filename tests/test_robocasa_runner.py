@@ -515,3 +515,195 @@ def test_changed_runtime_or_current_code_identity_rejected_before_dispatch(tmp_p
         scenario.worker()
     assert scenario.ledger.attempts(scenario.stream) == []
     assert all(not e.natives and not e.policies for e in scenario.executions)
+
+
+def _prepare_rgb_replay(tmp_path, monkeypatch, *, step=1, recover_after=1,
+                        extra_drift=None, on_step=None, on_render=None):
+    """Introduce only an after-step image glitch, never a reset/policy change."""
+    scenario = Scenario(tmp_path)
+    first, _ = scenario.worker(max_new_cases=1, capture=True)
+    assert first.run()["cursor"] == 1
+    attempts = scenario.ledger.attempts(scenario.stream)
+    original_step = SyntheticNative.step
+
+    def glitch(raw):
+        raw[io.CAMERAS[2]][0, 0, 0] ^= np.uint8(1)
+        return raw
+
+    def native_step(native, action):
+        result = original_step(native, action)
+        if native.steps == step and native.reset_count == 2:
+            glitch(result["observation"])
+            if extra_drift in {"state", "rng"}:
+                result["sim_state_sha256" if extra_drift == "state" else "rng_sha256"] = "f" * 64
+            elif extra_drift == "shape":
+                result["observation"][io.CAMERAS[0]] = np.zeros((255, 256, 3), dtype=np.uint8)
+            elif extra_drift == "dtype":
+                result["observation"][io.CAMERAS[0]] = result["observation"][io.CAMERAS[0]].astype(np.float32)
+            if on_step:
+                on_step(native)
+        return result
+
+    def rerender(native):
+        native.render_calls = getattr(native, "render_calls", 0) + 1
+        native.execution.events.append(("rerender", native.steps, native.render_calls))
+        raw = native.raw()
+        if recover_after is None or native.render_calls < recover_after:
+            glitch(raw)
+        if on_render:
+            on_render(native, raw)
+        return raw
+
+    monkeypatch.setattr(SyntheticNative, "step", native_step)
+    monkeypatch.setattr(SyntheticNative, "rerender_observation", rerender, raising=False)
+    return scenario, attempts
+
+
+@pytest.mark.parametrize("recover_after", [1, 2])
+@pytest.mark.parametrize("step", [1, 6])
+def test_replay_image_reread_is_exact_and_can_verify_last_budgeted_action(
+        tmp_path, monkeypatch, recover_after, step):
+    scenario, attempts = _prepare_rgb_replay(tmp_path, monkeypatch, step=step,
+                                            recover_after=recover_after)
+    resumed, execution = scenario.worker(max_actions=6)
+    result = resumed.run()
+    assert result["status"] == "budget_exhausted"
+    assert result["cursor"] == result["replayed_cases"] == 1
+    assert result["replayed_actions"] == result["attempted_native_actions"] == execution.step_calls == 6
+    assert result["replayed_render_retries"] == recover_after
+    assert not execution.policies and scenario.ledger.attempts(scenario.stream) == attempts
+    native = execution.natives[0]
+    assert native.closed and native.reset_count == 2 and len(native.actions) == 6
+    events = result["replayed_render_retry_diagnostics"]
+    assert [v["retry"] for v in events] == list(range(1, recover_after + 1))
+    assert all(v["step"] == step and v["case_id"] == attempts[0]["case_id"] for v in events)
+    assert [v["transition_equal"] for v in events] == [False] * (recover_after - 1) + [True]
+    assert events[-1]["new_image_sha256"] == events[-1]["expected_image_sha256"]
+    assert events[0]["original_image_sha256"][io.CAMERAS[2]] != events[0]["expected_image_sha256"][io.CAMERAS[2]]
+    assert result["replayed_render_retry_diagnostics_omitted"] == 0
+    assert len(result["replayed_render_retry_diagnostics_sha256"]) == 64
+
+
+def test_two_failed_replay_rereads_preserve_original_first_difference(tmp_path, monkeypatch):
+    scenario, attempts = _prepare_rgb_replay(tmp_path, monkeypatch, recover_after=None)
+    resumed, execution = scenario.worker()
+    result = resumed.run()
+    assert result["status"] == "error" and "ReconstructionError" in result["error"]
+    assert result["cursor"] == 1 and result["new_cases"] == result["replayed_cases"] == 0
+    assert result["replayed_render_retries"] == 2 and execution.step_calls == 1
+    events = result["replayed_render_retry_diagnostics"]
+    assert all(not v["transition_equal"] for v in events)
+    diagnostic = result["reconstruction_error"]
+    assert diagnostic["path"] == "/after/observation/images/video.robot0_eye_in_hand/sha256"
+    assert diagnostic["actual"]["canonical_sha256"] == sha(events[0]["original_image_sha256"][io.CAMERAS[2]])
+    assert not execution.policies and scenario.ledger.attempts(scenario.stream) == attempts
+    assert execution.natives[0].closed
+
+
+@pytest.mark.parametrize("drift", ["state", "rng", "shape", "dtype", "orientation", "unknown_camera"])
+def test_image_glitch_with_other_drift_is_never_rerendered(tmp_path, monkeypatch, drift):
+    scenario, attempts = _prepare_rgb_replay(tmp_path, monkeypatch, extra_drift=drift)
+    if drift in {"orientation", "unknown_camera"}:
+        original = runner._transition
+
+        def transition(*args):
+            value = original(*args)
+            if drift == "orientation":
+                value["observation"]["images"][io.CAMERAS[0]]["orientation"] = "changed"
+            else:
+                value["observation"]["images"]["unknown-camera"] = deepcopy(value["observation"]["images"][io.CAMERAS[0]])
+            return value
+
+        monkeypatch.setattr(runner, "_transition", transition)
+    resumed, execution = scenario.worker()
+    result = resumed.run()
+    assert result["status"] == "error" and result["cursor"] == 1
+    assert result["replayed_render_retries"] == 0
+    assert result["replayed_render_retry_diagnostics"] == []
+    assert not any(e[0] == "rerender" for e in execution.events)
+    assert not execution.policies and execution.step_calls == 1
+    assert scenario.ledger.attempts(scenario.stream) == attempts
+
+
+@pytest.mark.parametrize("interruption", ["cancelled", "wall_budget"])
+@pytest.mark.parametrize("phase", ["before", "after"])
+def test_reread_checks_cancellation_and_wall_budget_on_both_sides(
+        tmp_path, monkeypatch, interruption, phase):
+    active = {}
+
+    def interrupt():
+        if interruption == "cancelled":
+            active["worker"].cancelled = lambda: True
+        else:
+            active["worker"].deadline = 0
+
+    scenario, attempts = _prepare_rgb_replay(
+        tmp_path, monkeypatch, on_step=(lambda native: interrupt()) if phase == "before" else None,
+        on_render=(lambda native, raw: interrupt()) if phase == "after" else None)
+    resumed, execution = scenario.worker()
+    active["worker"] = resumed
+    result = resumed.run()
+    assert result["status"] == ("cancelled" if interruption == "cancelled" else "budget_exhausted")
+    assert result["replayed_render_retries"] == (0 if phase == "before" else 1)
+    assert result["replayed_actions"] == result["attempted_native_actions"] == execution.step_calls == 1
+    assert result["cursor"] == 1 and result["replayed_cases"] == result["new_cases"] == 0
+    assert not execution.policies and scenario.ledger.attempts(scenario.stream) == attempts
+    if phase == "after":
+        event = result["replayed_render_retry_diagnostics"][0]
+        assert event["transition_equal"] is True and event["error_type"] == "StreamInterrupted"
+    assert execution.natives[0].closed
+
+
+@pytest.mark.parametrize("change", ["state", "exception"])
+def test_reread_boundary_errors_or_new_state_drift_stop_without_a_second_call(tmp_path, monkeypatch, change):
+    def invalid(native, raw):
+        if change == "exception":
+            raise RuntimeError("native same-state proof failed")
+        raw[io.STATE_FIELDS[0][0]][0] += 0.25
+
+    scenario, attempts = _prepare_rgb_replay(tmp_path, monkeypatch, on_render=invalid)
+    resumed, execution = scenario.worker()
+    result = resumed.run()
+    assert result["status"] == "error" and result["replayed_render_retries"] == 1
+    event = result["replayed_render_retry_diagnostics"][0]
+    if change == "exception":
+        assert event["error_type"] == "RuntimeError" and "same-state proof failed" in result["error"]
+    else:
+        assert event["remaining_image_only"] is False
+        assert event["remaining_difference"]["path"] == "/after/observation/state/0"
+        assert result["reconstruction_error"]["path"].endswith("eye_in_hand/sha256")
+    assert not execution.policies and scenario.ledger.attempts(scenario.stream) == attempts
+    assert execution.step_calls == 1 and execution.natives[0].closed
+
+
+def test_reread_diagnostics_have_bounded_samples_and_a_chain_for_all_events(tmp_path):
+    scenario = Scenario(tmp_path)
+    worker, _ = scenario.worker()
+    chain = None
+    for index in range(40):
+        event = {"case_id": "case-test", "step": index + 1, "retry": 1,
+                 "new_image_sha256": {camera: "b" * 64 for camera in io.CAMERAS}}
+        worker.replayed_render_retries += 1
+        worker._record_render_retry(event)
+        chain = sha({"previous": chain, "event": event})
+    metrics = worker._render_retry_metrics()
+    assert metrics["replayed_render_retries"] == 40
+    assert len(metrics["replayed_render_retry_diagnostics"]) == 32
+    assert metrics["replayed_render_retry_diagnostics_omitted"] == 8
+    assert metrics["replayed_render_retry_diagnostics_sha256"] == chain
+
+
+def test_normal_rollout_never_uses_replay_image_rereads(tmp_path, monkeypatch):
+    scenario = Scenario(tmp_path, episodes=1)
+
+    def forbidden(native):
+        pytest.fail("Normal rollout must not reread a policy input")
+
+    monkeypatch.setattr(SyntheticNative, "rerender_observation", forbidden, raising=False)
+    worker, _ = scenario.worker()
+    result = worker.run()
+    assert result["status"] == "completed" and result["replayed_render_retries"] == 0
+    already_done, execution = scenario.worker()
+    completed = already_done.run()
+    assert completed["status"] == "completed" and completed["replayed_render_retries"] == 0
+    assert execution.natives == execution.policies == []

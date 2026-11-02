@@ -24,6 +24,7 @@ SOURCE_FILES = ("runner.py", "artifacts.py", "ledger.py", "contract.py", "native
                 "io.py", "process.py", "policy.py", "worker.py", "probe.py",
                 "../robotwin_execution/worker.py", "../robotwin_execution/policy.py")
 INITIAL_RNG = {"implementation": "threefry2x32", "key_data": [0, 0]}
+MAX_REPLAY_RENDER_DIAGNOSTICS = 32
 
 
 class ReconstructionError(ValueError):
@@ -86,6 +87,31 @@ def _reconstruction_diagnostic(case_id, step, expected, actual):
         return value if len(_json(value)) <= 2048 else None
     except (RecursionError, TypeError, ValueError):
         return None
+
+
+def _image_hashes(transition):
+    images = transition["observation"]["images"]
+    if not isinstance(images, dict) or set(images) != set(io.CAMERAS):
+        raise ValueError("Replay requires exactly the three frozen cameras")
+    hashes = {camera: images[camera]["sha256"] for camera in io.CAMERAS}
+    if any(not isinstance(value, str) or len(value) != 64
+           or any(c not in "0123456789abcdef" for c in value) for value in hashes.values()):
+        raise ValueError("Replay camera SHA256 is invalid")
+    return hashes
+
+
+def _only_image_sha_differences(expected, actual):
+    """Permit a reread only when removing known camera SHAs makes all fields equal."""
+    try:
+        _image_hashes(expected)
+        _image_hashes(actual)
+        before, after = deepcopy(expected), deepcopy(actual)
+        for value in (before, after):
+            for camera in io.CAMERAS:
+                del value["observation"]["images"][camera]["sha256"]
+        return expected != actual and before == after
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def _sources():
@@ -208,6 +234,9 @@ class OrderedRunner:
         self.native = self.policy = None
         self.task = None
         self.actions = self.replayed_actions = self.replayed_cases = self.new_cases = 0
+        self.replayed_render_retries = 0
+        self.render_retry_diagnostics = []
+        self.render_retry_diagnostics_sha256 = None
         self.used = False
 
     def _check(self, *, action=False):
@@ -250,6 +279,58 @@ class OrderedRunner:
         self.actions += 1  # Attempted work counts even if native step raises.
         result = self.native.step(action)
         return io.observation(result["observation"]), _transition(result, step, horizon)
+
+    def _record_render_retry(self, event):
+        self.render_retry_diagnostics_sha256 = _hash({
+            "previous": self.render_retry_diagnostics_sha256, "event": event})
+        if len(self.render_retry_diagnostics) < MAX_REPLAY_RENDER_DIAGNOSTICS:
+            self.render_retry_diagnostics.append(event)
+
+    def _render_retry_metrics(self):
+        return {"replayed_render_retries": self.replayed_render_retries,
+                "replayed_render_retry_diagnostics": self.render_retry_diagnostics,
+                "replayed_render_retry_diagnostics_omitted": (
+                    self.replayed_render_retries - len(self.render_retry_diagnostics)),
+                "replayed_render_retry_diagnostics_sha256": self.render_retry_diagnostics_sha256}
+
+    def _replay_observation(self, case, step, obs, expected, actual):
+        """At most two same-state camera rereads; final transition equality stays exact.
+
+        Only replay uses this path. The native boundary must prove rerendering
+        leaves physics, controllers, RNG, counters and context unchanged. Wall
+        budget/cancellation are checked on both sides; rereads consume no action.
+        """
+        diagnostic = _reconstruction_diagnostic(case["case_id"], step, expected, actual)
+        if _only_image_sha_differences(expected, actual):
+            original = _image_hashes(actual)
+            for retry in (1, 2):
+                self._check()
+                self.replayed_render_retries += 1
+                event = {"case_id": case["case_id"], "step": step, "retry": retry,
+                         "expected_image_sha256": _image_hashes(expected),
+                         "original_image_sha256": original,
+                         "before_image_sha256": _image_hashes(actual)}
+                try:
+                    obs = io.observation(self.native.rerender_observation())
+                    actual = {**actual, "observation": io.summary(obs)}
+                    event.update(new_image_sha256=_image_hashes(actual),
+                                 transition_equal=actual == expected,
+                                 remaining_image_only=_only_image_sha_differences(expected, actual))
+                    if actual != expected:
+                        event["remaining_difference"] = _reconstruction_diagnostic(
+                            case["case_id"], step, expected, actual)
+                    self._check()
+                except Exception as exc:
+                    event["error_type"] = type(exc).__name__
+                    raise
+                finally:
+                    self._record_render_retry(event)
+                if actual == expected:
+                    return obs, actual
+                if not event["remaining_image_only"]:
+                    break
+        raise ReconstructionError("Native observation/state/RNG differs after a replayed action",
+                                  diagnostic=diagnostic)
 
     def _replay(self, attempt, previous):
         case = self.cases[self.replayed_cases]
@@ -295,8 +376,7 @@ class OrderedRunner:
             obs, result = self._step(chunk[offset], count + 1, case["max_steps"])
             self.replayed_actions += 1
             if result != row["after"]:
-                raise ReconstructionError("Native observation/state/RNG differs after a replayed action",
-                    diagnostic=_reconstruction_diagnostic(case["case_id"], count + 1, row["after"], result))
+                obs, result = self._replay_observation(case, count + 1, obs, row["after"], result)
             count += 1
             success = result["success"]
             ended = success or count == case["max_steps"]
@@ -423,7 +503,8 @@ class OrderedRunner:
         cleanup = []
         try:
             if self.context["cursor"] == len(self.cases):
-                return {**result, "cursor": len(self.cases), "new_cases": 0, "replayed_cases": 0, "replayed_actions": 0}
+                return {**result, "cursor": len(self.cases), "new_cases": 0, "replayed_cases": 0,
+                        "replayed_actions": 0, **self._render_retry_metrics()}
             previous = None
             while self.replayed_cases < self.context["cursor"]:
                 page = self.ledger.completed(self.stream_id, offset=self.replayed_cases, limit=100)
@@ -459,4 +540,4 @@ class OrderedRunner:
             result.update(status="error", cleanup_errors=cleanup)
         return {**result, "cursor": self.ledger.context(self.stream_id)["cursor"], "new_cases": self.new_cases,
                 "replayed_cases": self.replayed_cases, "replayed_actions": self.replayed_actions,
-                "attempted_native_actions": self.actions}
+                "attempted_native_actions": self.actions, **self._render_retry_metrics()}
