@@ -1,0 +1,143 @@
+{
+  "schema": "robotwin-setup-validation.v1",
+  "recorded_at": "2026-11-02T02:33:36.914867+00:00",
+  "status": "WIP_NATIVE_ACCEPTANCE_PENDING",
+  "branch": "codex/robotwin-native-contract",
+  "base_commit": "1b930942a017afdbde9ae4d35fa40741292fcb88",
+  "merge_to_main": false,
+  "pushed": false,
+  "scope": [
+    "Bounded OpenSSL archive resume preserving aria2 completed pieces",
+    "Offline complete-installation binding preparation with frozen source and runtime identity"
+  ],
+  "checks": {
+    "resume_fixture_tests": {
+      "passed": 52,
+      "seconds": 2.32,
+      "native_model_acceptance": false
+    },
+    "binding_and_existing_transport_tests": {
+      "new_installer_passed": 50,
+      "with_policy_transport_passed": 78,
+      "duration_seconds": 2.42,
+      "model_acceptance": false,
+      "command": "PYTHONDONTWRITEBYTECODE=1 /home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q tests/test_robotwin_installation.py tests/test_robotwin_policy_transport.py -p no:cacheprovider --basetemp=/tmp/robotwin-binding-installation-20261102/pytest-final --tb=short"
+    },
+    "real_binding_probe": {
+      "source_files_verified": 71,
+      "runtime_python": "/home/byd/Projects/sim-platform/.runtimes/policy-pi05/bin/python",
+      "python_version": "3.11.16",
+      "runtime_packages": {
+        "jax": "0.5.3",
+        "jaxlib": "0.5.3",
+        "flax": "0.10.2",
+        "orbax-checkpoint": "0.11.13",
+        "numpy": "1.26.4",
+        "torch": "2.7.1",
+        "transformers": "4.53.2",
+        "ml-dtypes": "0.4.1",
+        "tensorstore": "0.1.74",
+        "sentencepiece": "0.2.0",
+        "pillow": "11.2.1",
+        "einops": "0.8.1"
+      },
+      "result": {
+        "status": "blocked",
+        "reason": "Official archive installation incomplete: installation.json is missing",
+        "outputs_written": false,
+        "asset_id_selected": false
+      }
+    },
+    "archive_dry_run": {
+      "archive": "/home/byd/Projects/sim-platform/.cache/downloads/robotwin-pi05/RoboTwin-lerobot_v30-aloha_agilex-joint-0.tar.gz",
+      "archive_verified": false,
+      "aria2_complete_bytes": 1328545792,
+      "aria2_complete_pieces": 1267,
+      "concurrency": 4,
+      "control_sha256": "dcc907e40437f61ed163dc2b3242099fedbf7996cf69aca0df5ea7168b1617d0",
+      "covered_bytes": 1328545792,
+      "elapsed_seconds": 0.948,
+      "ignored_inflight_pieces": 18,
+      "ledger": "/home/byd/Projects/sim-platform/.cache/downloads/robotwin-pi05/RoboTwin-lerobot_v30-aloha_agilex-joint-0.tar.gz.resume.json",
+      "limits": {
+        "concurrency": 4,
+        "max_attempts": 3,
+        "max_bytes": 17179869184,
+        "max_requests": 4096,
+        "max_seconds": 3600,
+        "request_seconds": 120,
+        "segment_bytes": 8388608
+      },
+      "max_origin_http_requests_upper_bound": 24576,
+      "model_ready": false,
+      "origin_http_requests_upper_bound": 0,
+      "remaining_bytes": 11114555109,
+      "request_count_kind": "range_attempts_including_retries",
+      "requested_bytes": 0,
+      "requests": 0,
+      "source": {
+        "sha256": "957b07d4319746c70ed5173c2b0ae11b96872410d139931de603d9b4c974ee1c",
+        "size": 12443100901,
+        "url": "https://huggingface.co/datasets/TianxingChen/RoboTwin2.0/resolve/a967b852afa21a9cbf19a198f7e653109042e87c/cotrain_ckpt/Pi_05/RoboTwin-lerobot_v30-aloha_agilex-joint-0.tar.gz"
+      },
+      "status": "dry_run",
+      "stop_reason": null
+    },
+    "real_https_range_probes": [
+      {
+        "sample": "first",
+        "status": "HTTP/1.1 206 Partial Content",
+        "content_range": "bytes 0-1048575/12443100901",
+        "size": 1048576,
+        "sha256": "a3f01e8328ec75bc20d47fb89abdbbaf3ff3a110d7c3f835ac4ad2911f6d4b8e",
+        "purpose": "public fixed archive HTTPS Range transport check; not archive/model validation"
+      },
+      {
+        "sample": "distant",
+        "status": "HTTP/1.1 206 Partial Content",
+        "content_range": "bytes 8589934592-8598323199/12443100901",
+        "size": 8388608,
+        "sha256": "a010d1ff49b781f38721bad80605077b7b337fb6b8d971f233172f1ea6a5573f",
+        "purpose": "public fixed archive HTTPS Range transport check; not archive/model validation"
+      }
+    ]
+  },
+  "acquisition_launch": {
+    "unit": "sim-platform-robotwin-pi05-curl-resume-20261102.service",
+    "script_sha256": "57b75d7c9e939544ca1de232ff231b9aa3282548468570e384c164f95f60d10e",
+    "max_seconds": 7200,
+    "range_attempt_budget": 4096,
+    "requested_byte_budget": 17179869184,
+    "concurrency": 4,
+    "command_record": "/home/byd/Projects/sim-platform/.local-data/logs/setup/robotwin-pi05/curl-resume-20261102/command.json",
+    "state_at_launch": "started; not a completion receipt"
+  },
+  "cleanup": {
+    "binding": "/tmp/robotwin-binding-installation-20261102/cleanup-summary.json",
+    "resume_fixtures": "/tmp/robotwin-archive-resume-20261102/smallfixture-final-cleanup.json",
+    "transport_samples": "/tmp/robotwin-archive-resume-20261102/network/probe-sample-cleanup.json",
+    "official_archive_runtime_models_and_install_caches": "preserved"
+  },
+  "not_accepted": [
+    "Complete archive and installed model until final SHA and inventory checks pass",
+    "Actual bilateral model forward and native episode",
+    "Full RoboTwin benchmark and reference pipeline conformance"
+  ],
+  "prior_integration_evidence": "validation-robotwin-service-integration-20261102.json",
+  "prior_integration_note": "6350 passed / 39 skipped and browser/build evidence are for the preceding service integration. Setup-only changes do not substitute for native acceptance; that full suite was not repeated.",
+  "acquisition_resume": {
+    "unit": "sim-platform-robotwin-pi05-curl-resume2-20261102.service",
+    "reason": "Explicit user resume excluding RoboDojo",
+    "verified_local_segments_at_previous_stop": 1697644544,
+    "archive_verified": false,
+    "model_ready": false,
+    "record": "/home/byd/Projects/sim-platform/.local-data/logs/setup/robotwin-pi05/curl-resume-20261102/resume2-command.json"
+  },
+  "source_sha256": {
+    "local_platform/robotwin_execution/installation.py": "e617228258fca2934e69b2dbf62859255cabbbfdb93c74158cd9e35fe93269cf",
+    "scripts/setup/setup_robotwin_pi05_binding.py": "275cf9893264d36c28ee06c2d33e443bb719dddbb301da63a984f58b9a5ac634",
+    "scripts/setup/resume_robotwin_pi05.py": "57b75d7c9e939544ca1de232ff231b9aa3282548468570e384c164f95f60d10e",
+    "tests/test_robotwin_installation.py": "dca1b732d1ab6b0664629884ee9228d691328c84ba68d5ab529d16407266debf",
+    "tests/test_robotwin_archive_resume.py": "f1d68c19cdce3009f1cbf55ce2a1a0e1fef590fae2e2972ebb5e3985a814b247"
+  }
+}

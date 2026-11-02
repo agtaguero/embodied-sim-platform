@@ -61,3 +61,87 @@ raises an error. Physics steps are measured directly, and native success is
 reported separately from the unavailable reward. These runs are ineligible for
 model comparison and do not constitute policy evaluation or full-horizon
 benchmark scores.
+
+## Resume the official bilateral Pi05 archive
+
+`scripts/setup/resume_robotwin_pi05.py` recovers the fixed archive after the
+previous downloader has stopped. It uses the original aria2 completed-piece
+bitmap, preserves the `.aria2` file, and records new segments in
+`<archive>.resume.json`. Sparse file size is never download progress. The default
+only inspects coverage and hashes completed pieces, apart from a coordination
+lock. It does not extract or qualify a model.
+
+```bash
+python3 scripts/setup/resume_robotwin_pi05.py /absolute/path/to/archive.tar.gz
+python3 scripts/setup/resume_robotwin_pi05.py /absolute/path/to/archive.tar.gz \
+  --execute --concurrency 4 --max-seconds 7200 --request-seconds 120 \
+  --max-attempts 3 --max-requests 4096 --max-bytes 17179869184
+```
+
+The transport requires curl with OpenSSL and verified HTTPS. Each bounded Range
+response must have the exact status, range and length; writes are flushed and
+read back before the atomic progress record. `--max-requests` counts Range
+attempts including retries, each with at most five redirects; the report also
+gives an upper bound on HTTP requests. A timeout returns partial progress for a
+later explicit invocation. Only the full fixed archive SHA permits
+`archive_verified`; it still leaves `model_ready: false`. Do not restart the old
+aria2 driver against this archive while the new resume ledger is in use.
+
+## Prepare the official bilateral Pi05 binding
+
+`scripts/setup/setup_robotwin_pi05_binding.py` freezes an already completed
+official checkpoint installation. It does not download, extract, install packages,
+load a model, write READY, or edit the running service's settings. The archive is
+pinned to revision `a967b852afa21a9cbf19a198f7e653109042e87c`, 12443100901 bytes,
+SHA256 `957b07d4319746c70ed5173c2b0ae11b96872410d139931de603d9b4c974ee1c`.
+An unfinished cache is insufficient: the tool requires the completion record
+`installation.json` published after verified archive extraction. That record must
+use schema `robotwin-pi05-installation.v1`, the exact official `source_url`,
+`revision`, `archive_size`, `archive_sha256`, `model_ready: false`,
+`validation: "not_run"`, and every extracted file's `path`, `size`, and `sha256`.
+The file inventory must cover the entire installed tree, including Orbax metadata,
+parameters and the explicitly selected checkpoint normalization asset.
+
+All paths are explicit canonical absolute paths. Preserve the model and native
+venv `bin/python` entries; do not replace them with their resolved base interpreters.
+The model binary is separately hashed. The frozen OpenPI source specification and
+runtime package versions come from `config/runtime-specs/policy-pi05/`; reusing
+those inputs does not reuse the LIBERO weights or its model qualification.
+Runtime probing reads package metadata in isolated CPU-only Python without ML
+imports. The policy binding validator then hashes every recorded checkpoint file.
+The selected normalization must provide exactly 14 finite state/action dimensions;
+the tokenizer must match the frozen official PaliGemma tokenizer.
+
+First inspect the installed norm candidates; this read-only operation does not
+hash model weights or select an asset automatically:
+
+```bash
+.venv/bin/python scripts/setup/setup_robotwin_pi05_binding.py \
+  --model-root /absolute/path/to/pi05-robotwin --list-assets
+```
+
+Then prepare new private files in an existing directory outside the model/source
+trees. Substitute an explicitly reviewed asset ID from that checkpoint:
+
+```bash
+.venv/bin/python scripts/setup/setup_robotwin_pi05_binding.py \
+  --model-root /absolute/path/to/pi05-robotwin \
+  --source-root /absolute/path/to/openpi-source \
+  --model-python /absolute/path/to/policy-pi05/bin/python \
+  --tokenizer-path /absolute/path/to/paligemma_tokenizer.model \
+  --asset-id EXPLICIT_INSTALLED_ASSET_ID \
+  --native-python /absolute/path/to/robotwin/bin/python \
+  --native-source /absolute/path/to/robotwin-source \
+  --binding-path /absolute/path/to/private/robotwin-binding.json \
+  --settings-fragment-path /absolute/path/to/private/robotwin-settings-fragment.json
+```
+
+Both outputs are created exclusively with mode `0600`; existing files are never
+overwritten. The settings fragment contains only the `robotwin_execution` block
+for a separate configuration review. A successful result is `binding_prepared`,
+with real forward and native control still unverified. Missing, incomplete or
+drifting inputs return `blocked` with exit code 2 and do not produce a binding.
+On 2026-11-02 the original download failed before installation. A bounded OpenSSL
+resume was started after transport probes and coverage inspection; the real
+binding and subsequent model qualification still require completed installation.
+Tiny test fixtures exercise these guards and are not model acceptance evidence.
