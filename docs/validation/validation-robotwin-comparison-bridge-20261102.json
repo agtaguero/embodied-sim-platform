@@ -3,7 +3,7 @@
   "date": "2026-11-02",
   "base_commit": "c556901b72ffbee1978cd72bcaedb1b35c4759cf",
   "branch": "codex/robotwin-comparison-bridge",
-  "status": "local_source_validation_complete_pending_root_integration",
+  "status": "full_regression_passed_ready_for_linear_main_integration",
   "scope": [
     "RoboTwin native candidate/slot ledger adapter into existing comparison snapshots, pagination and complete export",
     "native composed members with frozen budgets and per-stream durable dispatch intents",
@@ -171,6 +171,22 @@
           "attempts": 2
         }
       ]
+    },
+    "full_platform_regression": {
+      "passed": 6932,
+      "skipped": 4,
+      "failed": 0,
+      "warnings": 3,
+      "duration_seconds": 783.65,
+      "junit": "/tmp/robotwin-bridge-evidence/full-regression.xml",
+      "isolation": "SIM_PLATFORM_DATA=/tmp/robotwin-bridge-full-data; --basetemp=/tmp/robotwin-bridge-full-pytest; main venv; safe temporary runtime aliases",
+      "skip_recheck": {
+        "passed": 3,
+        "failed": 0,
+        "junit": "/tmp/robotwin-bridge-evidence/skips-recheck.xml",
+        "scope": "Copied frozen fixture plus explicit SIM_PLATFORM_RUNTIME_ROOT resolve worktree/environment skips; source AST/NumPy checks only"
+      },
+      "remaining_skip": "test_real_libero_saved_state_warmup_cameras_and_control requires explicit native LIBERO environment; no execution identity changed"
     }
   },
   "preservation": {
@@ -193,14 +209,35 @@
     ]
   },
   "limits": [
-    "No full platform regression in this delegated slice; root coordinates it before main fast-forward",
-    "No main merge, push, branch deletion or worktree archive in this slice; root owns coordinated integration",
     "No new native/model qualification; original executors and scoring remain unchanged",
     "Native reference pipeline remains NOT_VERIFIED; no official score, mixed benchmark aggregate or full benchmark long-run claim",
     "Native snapshot verifies ledger and frozen small-file references, not every trajectory/image byte; candidate API remains attachment readback path",
-    "Frozen native budgets are per configuration stream and do not reset on resume"
+    "Frozen native budgets are per configuration stream and do not reset on resume",
+    "Local integration only; no push or PR"
   ],
   "integration_files_overlap": [
     "local_platform/server.py: ComposedEvaluationService now receives robotwin_execution; preserve later RoboCasa wiring when integrating"
-  ]
+  ],
+  "implementation_commit": "cd5f23f97168e985b4010f9f660d8c23088bcb4e",
+  "cleanup_full_regression": {
+    "schema": "robotwin-bridge-cleanup.v1",
+    "files_removed": 59324,
+    "logical_bytes_removed": 641710825,
+    "special_files_removed": 6,
+    "audit_sidecars_removed": 16,
+    "inventory": "full-cleanup-inventory.jsonl.gz",
+    "journal": "full-cleanup-journal.jsonl.gz",
+    "verified_all_inventory_files_absent": true,
+    "preserved": [
+      "official data/models/environments/download caches",
+      "current native acceptance evidence",
+      "compact evidence",
+      "apps/web/dist"
+    ]
+  },
+  "review": {
+    "parent_review": "Core native adapter, composition dispatch, model union, comparison and UI reviewed; no blockers",
+    "main_base_unchanged": "c556901b72ffbee1978cd72bcaedb1b35c4759cf",
+    "no_merge_commits": true
+  }
 }
