@@ -7,11 +7,11 @@ type Denominators = {protocol_expected_cases: number; reference_selected_cases: 
 type ExecutionChoice = {
   id: string; plan_id: string; plan_name: string; model_id: string; model_name: string; status: string
   protocol: {id: string; sha256: string}; classification: string; capture: boolean; reference_seed?: number | null
-  created_at: string; denominators: Denominators; progress: Progress; counts: Record<string, number>
+  source_kind?: string; created_at: string; denominators: Denominators; progress: Progress; counts: Record<string, number>
 }
 type Attempt = {ordinal: number; run_id: string; status: string; error?: unknown; run_deleted?: boolean; [key: string]: unknown}
 type CaseResult = {execution_status?: string; success?: boolean | number; episodes?: {steps?: number; termination?: unknown}[]; [key: string]: unknown}
-type GroupSummary = {id: string; progress: Progress; counts: Record<string, number>; task_failures: number}
+type GroupSummary = {id: string; progress: Progress; counts: Record<string, number>; task_failures: number; counted_execution_errors?: number}
 type ComparisonCase = {
   case_id: string; task_id: string; configuration_id: string; scenario: Record<string, unknown>; conditions: Record<string, unknown>
   status: string; blockers: {code: string; detail: string}[]; attempts: Attempt[]; result: CaseResult | null
@@ -21,7 +21,7 @@ type ComparedExecution = {
   id: string; plan_id: string; plan_name: string; model_id: string; model_name: string
   protocol: {id: string; sha256: string}; classification: string; comparison_scope: string; denominators: Denominators
   conditions_sha256: string; model_identity: unknown; runtime_identity: unknown; implementation_sha256: string
-  results_complete: boolean; progress: Progress; counts: Record<string, number>; case_count: number
+  task_failures: number; counted_execution_errors?: number; results_complete: boolean; progress: Progress; counts: Record<string, number>; case_count: number
   conditions_complete: boolean; condition_issues: string[]; group_summaries: {suites: GroupSummary[]; tasks: GroupSummary[]}
   [key: string]: unknown
 }
@@ -39,7 +39,7 @@ type AxisPreview = {preview: unknown[]; total: number; sha256: string; truncated
 const choicePageSize = 10, casePageSize = 20
 const statuses: Record<string, string> = {READY: '尚未发起', BLOCKED: '阻塞', queued: '排队中', running: '执行中', succeeded: '执行完成', failed: '执行异常', cancelled: '已取消'}
 const classifications: Record<string, string> = {complete: '完整目录', official_subset: '协议子集', custom: '自定义条件'}
-const scopes: Record<string, string> = {reference_saved_protocol_cases: '保存的参考协议案例', custom_saved_protocol_cases: '保存的自定义协议案例'}
+const scopes: Record<string, string> = {native_candidate_admitted_slots: 'RoboTwin 原生候选与计分槽位', reference_saved_protocol_cases: '保存的参考协议案例', custom_saved_protocol_cases: '保存的自定义协议案例'}
 const denominatorLabels: [keyof Denominators, string][] = [
   ['protocol_expected_cases', '协议完整分母'], ['reference_selected_cases', '所选配置参考分母'],
   ['requested_cases', '实际请求案例'], ['effective_case_denominator', '固定有效分母'],
@@ -54,7 +54,7 @@ const pretty = (value: unknown) => JSON.stringify(value, (key, item: unknown) =>
 }, 2)
 const show = (value: unknown) => value == null ? '—' : typeof value === 'object' ? pretty(value) : String(value)
 const outcome = (item: ComparisonCase) => item.status === 'succeeded' && item.result?.execution_status === 'completed'
-  ? item.result.success ? '任务成功' : '任务失败（正常结束）'
+  ? item.result.success ? '任务成功' : item.result.native_outcome === 'rollout_error' ? '计分失败（原生动作异常）' : '任务失败（正常结束）'
   : statuses[item.status] || item.status
 
 class SnapshotExpiredError extends Error {
@@ -81,10 +81,10 @@ function DifferenceValue({value}: {value: unknown}) {
   return <pre>{show(value)}</pre>
 }
 
-function GroupTable({groups}: {groups: GroupSummary[]}) {
-  return <div className="pc-table-scroll"><table><thead><tr><th>套件／任务</th><th>固定分母与覆盖</th><th>正常完成结果</th><th>其他案例状态</th></tr></thead><tbody>{groups.map(group => <tr key={group.id}>
-    <td>{group.id}</td><td>固定分母 {count(group.progress.denominator)}<small>正常完成 {count(group.progress.completed_cases)} · 覆盖 {percent(group.progress.coverage)}</small></td>
-    <td>任务成功 {count(group.progress.successes)}<small>正常任务失败 {count(group.task_failures)}</small><small>成功率 {group.progress.success_rate === null ? '结果未齐，暂不计算' : percent(group.progress.success_rate)}</small></td>
+function GroupTable({groups, native = false}: {groups: GroupSummary[]; native?: boolean}) {
+  return <div className="pc-table-scroll"><table><thead><tr><th>套件／任务</th><th>固定分母与覆盖</th><th>{native ? '原生计分结果' : '正常完成结果'}</th><th>其他案例状态</th></tr></thead><tbody>{groups.map(group => <tr key={group.id}>
+    <td>{group.id}</td><td>固定分母 {count(group.progress.denominator)}<small>{native ? '已计分' : '正常完成'} {count(group.progress.completed_cases)} · 覆盖 {percent(group.progress.coverage)}</small></td>
+    <td>任务成功 {count(group.progress.successes)}<small>正常任务失败 {count(group.task_failures)}</small>{native && <small>计分动作异常 {count(group.counted_execution_errors || 0)}</small>}<small>成功率 {group.progress.success_rate === null ? '结果未齐，暂不计算' : percent(group.progress.success_rate)}</small></td>
     <td>异常 {count(group.counts.failed || 0)} · 取消 {count(group.counts.cancelled || 0)}<small>排队 {count(group.counts.queued || 0)} · 执行中 {count(group.counts.running || 0)}</small><small>阻塞 {count(group.counts.BLOCKED || 0)} · 尚未发起 {count(group.counts.READY || 0)}</small></td>
   </tr>)}</tbody></table></div>
 }
@@ -127,7 +127,7 @@ function CaseTable({snapshotId, execution, expired, onExpired}: {snapshotId: str
     {error && <p className="registry-error" role="alert">案例读取失败：{error}{!expired && <button className="text-button" onClick={() => {setError(''); setLoading(true); setRevision(old => old + 1)}}>重试当前页</button>}</p>}
     {!!items.length && <div className="pc-table-scroll"><table className="pc-case-table"><thead><tr><th>任务／配置／案例</th><th>保存初态与执行条件</th><th>执行状态与任务结果</th><th>尝试与持久证据</th></tr></thead><tbody>{items.map(item => <tr key={item.case_id}>
       <td><strong>{item.task_id}</strong><small>{item.configuration_id}</small><code>{item.case_id}</code></td>
-      <td>保存初态：{show(item.scenario.init_state_index)}<details><summary>完整案例条件</summary><pre>{pretty({scenario: item.scenario, conditions: item.conditions})}</pre></details>{!!item.condition_issues.length && <details><summary>条件证据缺项（{item.condition_issues.length}）</summary><ul>{item.condition_issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></details>}</td>
+      <td>保存初态／槽位：{show(item.scenario.init_state_index ?? item.scenario.slot_index)}<details><summary>完整案例条件</summary><pre>{pretty({scenario: item.scenario, conditions: item.conditions})}</pre></details>{!!item.condition_issues.length && <details><summary>条件证据缺项（{item.condition_issues.length}）</summary><ul>{item.condition_issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></details>}</td>
       <td><strong>{outcome(item)}</strong><small>账本状态：{item.status}</small>{item.result?.episodes?.[0] && <small>控制步数：{show(item.result.episodes[0].steps)}<br/>终止：{show(item.result.episodes[0].termination)}</small>}{item.error != null && <p className="pc-error">{show(item.error)}</p>}
         {!!item.blockers.length && <details><summary>阻塞原因（{item.blockers.length}）</summary><ul>{item.blockers.map((blocker, index) => <li key={index}>{blocker.detail}</li>)}</ul></details>}</td>
       <td><strong>{item.attempts.length} 次尝试{item.attempts.length > 1 ? ` · ${item.attempts.length - 1} 次重试` : ''}</strong>
@@ -164,15 +164,15 @@ function Report({report}: {report: ComparisonSnapshot}) {
       <h5>{item.model_name}</h5><p>模型 <code>{item.model_id}</code><br/>计划 {item.plan_name}<br/><code>{item.plan_id}</code><br/>执行 <code>{item.id}</code></p>
       <p>{classifications[item.classification] || item.classification} · {scopes[item.comparison_scope] || item.comparison_scope}<br/><code>{item.protocol.id}</code></p>
       <dl className="pc-stat-list">{denominatorLabels.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{count(item.denominators[key])}</dd></div>)}</dl>
-      <div className="pc-progress"><strong>有效结果覆盖率 {percent(item.progress.coverage)}</strong><span>{count(item.progress.completed_cases)} / {count(item.progress.denominator)} 正常完成</span><strong>案例成功率 {item.results_complete && item.progress.success_rate !== null ? percent(item.progress.success_rate) : '结果未齐，暂不计算'}</strong></div>
+      <div className="pc-progress"><strong>有效结果覆盖率 {percent(item.progress.coverage)}</strong><span>{count(item.progress.completed_cases)} / {count(item.progress.denominator)} {item.source_kind === 'robotwin_native' ? '已计分' : '正常完成'}</span><strong>案例成功率 {item.results_complete && item.progress.success_rate !== null ? percent(item.progress.success_rate) : '结果未齐，暂不计算'}</strong></div>
       <dl className="pc-stat-list">{[
-        ['任务成功', item.progress.successes], ['正常任务失败', Math.max(0, item.progress.completed_cases - item.progress.successes)],
+        ['任务成功', item.progress.successes], ['正常任务失败', item.task_failures], ...(item.source_kind === 'robotwin_native' ? [['计分动作异常', item.counted_execution_errors || 0]] : []),
         ['已结束案例', item.progress.finished_cases], ['未形成有效结果', Math.max(0, item.progress.denominator - item.progress.completed_cases)],
         ['执行异常', item.counts.failed || 0], ['已取消', item.counts.cancelled || 0], ['排队中', item.counts.queued || 0], ['执行中', item.counts.running || 0],
         ['阻塞', item.counts.BLOCKED || 0], ['尚未发起', item.counts.READY || 0],
       ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{count(Number(value))}</dd></div>)}</dl>
-      <details><summary>冻结配置与来源身份</summary><pre>{pretty({protocol: item.protocol, conditions_sha256: item.conditions_sha256, model_identity: item.model_identity, runtime_identity: item.runtime_identity, implementation_sha256: item.implementation_sha256})}</pre></details>
-      {item.group_summaries && <><details><summary>套件分组（{item.group_summaries.suites.length}）</summary><GroupTable groups={item.group_summaries.suites}/></details><details><summary>任务分组（{item.group_summaries.tasks.length}）</summary><GroupTable groups={item.group_summaries.tasks}/></details></>}
+      <details><summary>冻结配置与来源身份</summary><pre>{pretty({source_kind: item.source_kind, reference_pipeline_conformance: item.reference_pipeline_conformance, protocol: item.protocol, conditions_sha256: item.conditions_sha256, model_identity: item.model_identity, runtime_identity: item.runtime_identity, implementation_sha256: item.implementation_sha256})}</pre></details>
+      {item.group_summaries && <><details><summary>套件分组（{item.group_summaries.suites.length}）</summary><GroupTable groups={item.group_summaries.suites} native={item.source_kind === 'robotwin_native'}/></details><details><summary>任务分组（{item.group_summaries.tasks.length}）</summary><GroupTable groups={item.group_summaries.tasks} native={item.source_kind === 'robotwin_native'}/></details></>}
     </article>)}</div>
     {available && !!report.pairwise.length && <div className="pc-pairwise"><h5>同条件案例成功率差值</h5><p className="pc-muted">按选择顺序显示左侧减右侧，单位为百分点；不作排名。</p><ul>{report.pairwise.map(pair => <li key={`${pair.left_execution_id}-${pair.right_execution_id}`}>{executionName(pair.left_execution_id)} − {executionName(pair.right_execution_id)}：<strong>{pair.success_rate_difference > 0 ? '+' : ''}{(pair.success_rate_difference * 100).toLocaleString('zh-CN', {maximumFractionDigits: 2})} 个百分点</strong></li>)}</ul></div>}
     {!available && <p className="pc-muted">本报告不展示分差。所有未完成、阻塞、异常和取消案例继续保留在完整分母与逐案例表中。</p>}
@@ -181,6 +181,7 @@ function Report({report}: {report: ComparisonSnapshot}) {
 }
 
 export default function ProtocolComparisonPanel({planId}: {planId: string}) {
+  const [source, setSource] = useState<'protocol_cases' | 'robotwin_native'>('protocol_cases')
   const [scope, setScope] = useState<'current' | 'all'>('current'), [offset, setOffset] = useState(0)
   const [page, setPage] = useState<Page<ExecutionChoice>>({items: [], total: 0}), [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState<ExecutionChoice[]>([])
@@ -198,12 +199,12 @@ export default function ProtocolComparisonPanel({planId}: {planId: string}) {
     setListLoading(true); setListError(''); setPage({items: [], total: 0})
     const query = new URLSearchParams({offset: String(offset), limit: String(choicePageSize)})
     if (scope === 'current') query.set('plan_id', planId)
-    void api<Page<ExecutionChoice>>(`/protocol-executions?${query}`, {signal: controller.signal}).then(value => {
+    void api<Page<ExecutionChoice>>(`${source === 'robotwin_native' ? '/protocol-comparison-sources/robotwin-native' : '/protocol-executions'}?${query}`, {signal: controller.signal}).then(value => {
       if (!controller.signal.aborted) setPage(value)
     }).catch(error => {if (!controller.signal.aborted) setListError(failure(error))})
       .finally(() => {if (!controller.signal.aborted) setListLoading(false)})
     return () => controller.abort()
-  }, [planId, scope, offset, revision])
+  }, [planId, scope, source, offset, revision])
   const toggle = (item: ExecutionChoice) => {
     invalidateReport()
     setSelected(previous => previous.some(value => value.id === item.id) ? previous.filter(value => value.id !== item.id) : previous.length < 4 ? [...previous, item] : previous)
@@ -223,7 +224,7 @@ export default function ProtocolComparisonPanel({planId}: {planId: string}) {
   return <section className="protocol-comparison" aria-label="协议执行结果比较">
     <div className="pc-heading"><div><h3>协议执行结果比较</h3><p>选择 2–4 份冻结执行，检查条件与完整分母，再并列查看结果。</p></div><span className="badge status-queued">只读历史快照 · 非官方成绩</span></div>
     <p className="pc-muted">历史模型无需处于 READY 状态。这里仅查询已保存的执行和结果，不启动执行或探测运行环境。</p>
-    <div className="pc-picker-controls"><label>比较记录范围<select aria-label="比较记录范围" value={scope} onChange={event => {invalidateReport(); setScope(event.target.value as 'current' | 'all'); setOffset(0)}}><option value="current">当前计划</option><option value="all">全部计划</option></select></label><button className="button secondary" disabled={listLoading} onClick={() => setRevision(old => old + 1)}>刷新可选执行</button></div>
+    <div className="pc-picker-controls"><label>执行来源<select aria-label="比较执行来源" value={source} onChange={event => {invalidateReport(); setSource(event.target.value as typeof source); setOffset(0)}}><option value="protocol_cases">冻结协议案例（LIBERO）</option><option value="robotwin_native">RoboTwin 原生双臂槽位</option></select></label><label>比较记录范围<select aria-label="比较记录范围" value={scope} onChange={event => {invalidateReport(); setScope(event.target.value as 'current' | 'all'); setOffset(0)}}><option value="current">当前计划</option><option value="all">全部计划</option></select></label><button className="button secondary" disabled={listLoading} onClick={() => setRevision(old => old + 1)}>刷新可选执行</button></div>
     {scope === 'all' && <p className="pc-warning">全部计划中的执行可能具有不同协议、案例范围、初态、种子或捕获条件。允许选择后并列展示，只有条件证据齐全且一致、结果完整时才计算差值。</p>}
     {listError && <p className="registry-error" role="alert">执行列表读取失败：{listError}</p>}
     {listLoading && <p role="status">正在读取可选执行…</p>}
@@ -231,7 +232,7 @@ export default function ProtocolComparisonPanel({planId}: {planId: string}) {
     <div className="pc-choices">{page.items.map(item => {
       const checked = selected.some(value => value.id === item.id)
       return <label className={`pc-choice${checked ? ' is-selected' : ''}`} key={item.id}><input type="checkbox" checked={checked} disabled={!checked && selected.length >= 4} aria-label={`比较选择 ${item.model_name} ${item.id}`} onChange={() => toggle(item)}/><span>
-        <strong>{item.model_name}</strong><small>模型 <code>{item.model_id}</code> · {statuses[item.status] || item.status}</small><small>计划 {item.plan_name} · <code>{item.plan_id}</code></small><small>执行 <code>{item.id}</code></small>
+        <strong>{item.model_name}</strong><small>来源：{item.source_kind === 'robotwin_native' ? 'RoboTwin 原生双臂槽位' : '冻结协议案例'}</small><small>模型 <code>{item.model_id}</code> · {statuses[item.status] || item.status}</small><small>计划 {item.plan_name} · <code>{item.plan_id}</code></small><small>执行 <code>{item.id}</code></small>
         <small>{classifications[item.classification] || item.classification} · {item.protocol.id} · 固定分母 {count(item.progress.denominator)} · 结果覆盖 {percent(item.progress.coverage)}</small>
         <small>图像捕获{item.capture ? '开启' : '关闭'} · 参考种子 {item.reference_seed == null ? '沿用计划' : item.reference_seed} · {new Date(item.created_at).toLocaleString('zh-CN')}</small>
       </span></label>

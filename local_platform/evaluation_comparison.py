@@ -1,7 +1,8 @@
 """Read-only comparisons of frozen execution bindings and their durable ledger.
 
-No current catalog, model, filesystem asset or runtime admission is consulted.
-Only a single SQLite read transaction supplies the report. Model and weights are
+No current catalog, model admission or runtime probe is consulted. One SQLite
+read transaction supplies the ledger; native frozen file references are verified.
+Model and weights are
 comparison subjects; missing or different evaluation conditions suppress deltas.
 """
 from __future__ import annotations
@@ -54,7 +55,8 @@ CONDITION_AXES = ("configuration.robot_id", "configuration.controller", "configu
     "actual.execution_seed_binding", "actual.integration.input_profile", "actual.integration.output_profile",
     "actual.integration.execution_horizon", "actual.integration.prediction_horizon", "actual.integration.image_size",
     "actual.integration.observation_mapping", "actual.integration.action_mapping", "actual.reference_adaptations",
-    "actual.integration.schema_version", "actual.integration.physical_target_id")
+    "actual.integration.schema_version", "actual.integration.physical_target_id",
+    "actual.candidate_seed", "actual.candidate_attempt", "configuration.groups.difficulty", "native_runtime")
 
 
 def _require(condition, message):
@@ -400,11 +402,44 @@ class EvaluationComparisonService:
             # decoded. Only IDs are materialized; large result bodies never are.
             found = {row[0] for row in db.execute(
                 f"SELECT id FROM protocol_executions WHERE id IN ({placeholders})", identifiers)}
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='robotwin_executions'").fetchone():
+                found.update(row[0] for row in db.execute(
+                    f"SELECT id FROM robotwin_executions WHERE id IN ({placeholders})", identifiers))
             if len(found) != len(identifiers):
                 raise HTTPException(404, "协议执行绑定不存在")
             yield db
         finally:
             db.close()
+
+    def native_choices(self, *, plan_id=None, offset=0, limit=10):
+        """Native historical choices without consulting current model readiness."""
+        from .robotwin_comparison import frozen
+        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
+            raise HTTPException(422, "分页范围无效")
+        try:
+            with self._snapshot([]) as db:
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='robotwin_executions'").fetchone():
+                    return {"items": [], "total": 0, "offset": offset, "limit": limit}
+                where, args = (" WHERE json_extract(document,'$.plan_id')=?", [plan_id]) if plan_id else ("", [])
+                total = db.execute("SELECT COUNT(*) FROM robotwin_executions" + where, args).fetchone()[0]
+                rows = db.execute("SELECT * FROM robotwin_executions" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset))
+                items = []
+                for row in rows:
+                    value, plan, _, streams = frozen(row)
+                    scored = success = 0
+                    for stream in streams.values():
+                        result = db.execute("SELECT COUNT(*),COALESCE(SUM(success),0) FROM robotwin_admission_slots WHERE stream_id=?", (stream["stream_id"],)).fetchone()
+                        scored += result[0]
+                        success += result[1]
+                    size = plan["effective_case_denominator"]
+                    items.append({**_pick(value, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture", "classification")),
+                        "source_kind": "robotwin_native", "protocol": plan["protocol"], "status": "succeeded" if scored == size else "INCOMPLETE",
+                        "denominators": {key: plan[key] for key in DENOMINATORS}, "counts": {},
+                        "progress": {"completed_cases": scored, "finished_cases": scored, "successes": success,
+                                     "denominator": size, "coverage": scored / size, "success_rate": success / size if scored == size else None}})
+                return {"items": items, "total": total, "offset": offset, "limit": limit}
+        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
+            raise HTTPException(409, "双臂历史来源完整性校验失败：" + str(exc)) from exc
 
     @staticmethod
     def _execution(row, db, case_sink=None):
@@ -542,14 +577,19 @@ class EvaluationComparisonService:
             with self._snapshot(execution_ids) as db:
                 for identifier in execution_ids:
                     row = db.execute("SELECT * FROM protocol_executions WHERE id=?", (identifier,)).fetchone()
-                    execution, condition, axis_values = self._execution(row, db, case_sink)
+                    if row is None:
+                        from .robotwin_comparison import execution as native_execution
+                        row = db.execute("SELECT * FROM robotwin_executions WHERE id=?", (identifier,)).fetchone()
+                        execution, condition, axis_values = native_execution(row, db, case_sink)
+                    else:
+                        execution, condition, axis_values = self._execution(row, db, case_sink)
                     executions.append(execution)
-                    conditions.append(condition)
+                    conditions.append({**condition, "source_kind": execution["source_kind"]})
                     axes.append(axis_values)
             differences = []
-            for field in conditions[0]:
-                if any(item[field] != conditions[0][field] for item in conditions[1:]):
-                    values = {identifier: item[field]
+            for field in sorted(set().union(*(item.keys() for item in conditions))):
+                if any(item.get(field) != conditions[0].get(field) for item in conditions[1:]):
+                    values = {identifier: item.get(field)
                               for identifier, item in zip(execution_ids, conditions)}
                     differences.append({"field": field, "values": values})
             if any(item["field"] == "cases" for item in differences):
@@ -579,5 +619,5 @@ class EvaluationComparisonService:
             return report
         except _CaseSinkError as exc:
             raise exc.__cause__
-        except (ValueError, KeyError, TypeError, IndexError, AttributeError, sqlite3.DatabaseError) as exc:
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, sqlite3.DatabaseError) as exc:
             raise HTTPException(409, "冻结协议比较完整性校验失败：" + str(exc)) from exc

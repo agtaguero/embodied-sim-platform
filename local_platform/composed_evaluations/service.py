@@ -35,8 +35,10 @@ def error_text(exc):
 
 
 class ComposedEvaluationService:
-    def __init__(self, manager, plans, executions):
+    def __init__(self, manager, plans, executions, robotwin=None):
         self.manager, self.plans, self.executions = manager, plans, executions
+        from .robotwin_source import RoboTwinSource
+        self.robotwin = RoboTwinSource(robotwin) if robotwin is not None else None
         self.directory = Path(manager.directory) / "composed-evaluations"
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / "compositions.sqlite3"
@@ -119,6 +121,8 @@ class ComposedEvaluationService:
 
     @staticmethod
     def _model(model):
+        if "robocasa-pandaomron-pi05.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
+            raise HTTPException(409, "RoboCasa 专属执行版本尚未接入组合来源")
         identity = {key: deepcopy(model.get(key)) for key in MODEL_FIELDS}
         verified = all(isinstance(identity[key], str) and len(identity[key]) == 64 and
                        all(character in "0123456789abcdef" for character in identity[key])
@@ -135,11 +139,20 @@ class ComposedEvaluationService:
                 "comparison_scope": "independent_member_protocols", "execution_mode": "local_serial_queue",
                 "denominator_policy": "preserve_each_member_original_denominator"}
 
+    def _backend(self, selection):
+        if selection.get("source_kind") == "robotwin_native":
+            if self.robotwin is None:
+                raise HTTPException(409, "RoboTwin 原生来源未接入")
+            return self.robotwin
+        return self.executions
+
     def options(self, *, offset=0, limit=50):
         return {"models": [self._model(model) for model in self.manager.models.list()
                            if model.get("algorithm") in VLA_MODELS
-                           and "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))],
+                           and "robocasa-pandaomron-pi05.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))
+                           and (self.robotwin is not None or "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id")))],
                 "source_plans": self.plans.list(offset=offset, limit=limit, archived=False),
+                "source_kinds": ["protocol_cases"] + (["robotwin_native"] if self.robotwin else []),
                 "defaults": {"capture": True}, "min_members": 2, "max_members": 32, **self._policy()}
 
     def _build(self, request):
@@ -157,7 +170,7 @@ class ComposedEvaluationService:
                 model = self._model(self.manager.models.model(selection["model_id"]))
                 if not model["version_verified"]:
                     raise HTTPException(409, "模型缺少完整已验证 manifest/weights 版本摘要")
-                qualification = self.executions.preview(selection)
+                qualification = self._backend(selection).preview(selection)
                 reasons = qualification["reasons"]
             except ERRORS as exc:
                 reasons = [error_text(exc)]
@@ -319,7 +332,7 @@ class ComposedEvaluationService:
                     self._save_run(run)
                 member["copied_plan_id"] = run["source_copies"][source_id]
                 self._save_run(run)
-                execution = self.executions.create({**member["selection"], "plan_id": member["copied_plan_id"]},
+                execution = self._backend(member["selection"]).create({**member["selection"], "plan_id": member["copied_plan_id"]},
                     "composed-binding-" + digest([run["id"], member["member_id"]]))
                 member["execution_id"] = execution["id"]
                 self._verify_member(definition, member)
@@ -342,7 +355,7 @@ class ComposedEvaluationService:
             member["execution"] = None
             if member["execution_id"]:
                 try:
-                    execution = self.executions.get(member["execution_id"])
+                    execution = self._backend(member["selection"]).get(member["execution_id"])
                     member["execution"] = execution
                     member.update(status=execution["status"], reasons=execution["reasons"],
                         runnable_cases=execution["runnable_cases"], blocked_cases=execution["blocked_cases"])
@@ -381,6 +394,8 @@ class ComposedEvaluationService:
         return digest({case_id: [(item["ordinal"], item["run_id"]) for item in history] for case_id, history in attempts.items()})
 
     def _verify_child(self, member):
+        if member["selection"].get("source_kind") == "robotwin_native":
+            return self._backend(member["selection"]).verify_child(member)
         value, _ = self.executions._load(member["execution_id"])
         fixed = value.get("fixed_model")
         if (value["plan"]["sha256"] != member["source"]["plan_sha256"] or
@@ -404,8 +419,8 @@ class ComposedEvaluationService:
                 except ERRORS:
                     corrupt.append(member["member_id"])
                     raise
-                self.executions._verify(value)
-                child = self.executions.get(member["execution_id"])
+                self._backend(member["selection"])._verify(value)
+                child = self._backend(member["selection"]).get(member["execution_id"])
                 member["error"] = None
                 if child["blocked_cases"]:
                     problems.append(member["member_id"])
@@ -456,6 +471,16 @@ class ComposedEvaluationService:
                 intent = member["dispatch"]
                 if intent and intent["operation_id"] == op["id"] and intent["complete"]:
                     continue
+                if member["selection"].get("source_kind") == "robotwin_native":
+                    try:
+                        self._backend(member["selection"]).dispatch(member, op, lambda: self._save_run(run))
+                        member["error"] = None
+                    except ERRORS as exc:
+                        member["error"] = error_text(exc)
+                        self._save_run(run)
+                        raise HTTPException(409, "双臂成员分发中断，已保存流进度：" + error_text(exc)) from exc
+                    self._save_run(run)
+                    continue
                 execution_id = member["execution_id"]
                 child = self.executions.get(execution_id)
                 if intent is None:
@@ -497,7 +522,7 @@ class ComposedEvaluationService:
             for member in run["members"]:
                 if member["execution_id"]:
                     try:
-                        self.executions.cancel(member["execution_id"])
+                        self._backend(member["selection"]).cancel(member["execution_id"])
                     except ERRORS as exc:
                         member["error"] = error_text(exc)
                         self._save_run(run)

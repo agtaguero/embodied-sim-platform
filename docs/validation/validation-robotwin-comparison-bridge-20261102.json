@@ -1,0 +1,206 @@
+{
+  "schema": "robotwin-comparison-bridge-validation.v1",
+  "date": "2026-11-02",
+  "base_commit": "c556901b72ffbee1978cd72bcaedb1b35c4759cf",
+  "branch": "codex/robotwin-comparison-bridge",
+  "status": "local_source_validation_complete_pending_root_integration",
+  "scope": [
+    "RoboTwin native candidate/slot ledger adapter into existing comparison snapshots, pagination and complete export",
+    "native composed members with frozen budgets and per-stream durable dispatch intents",
+    "source-aware workbench and native child candidate details",
+    "explicit exclusion of not-yet-connected RoboCasa model profile"
+  ],
+  "validation": {
+    "comparison_composition_regression": {
+      "passed": 162,
+      "failed": 0,
+      "junit": "/tmp/robotwin-bridge-evidence/targeted-final.xml"
+    },
+    "native_service_ledger_wiring_regression": {
+      "passed": 97,
+      "failed": 0
+    },
+    "final_availability_and_composition_regression": {
+      "passed": 34,
+      "failed": 0,
+      "junit": "/tmp/robotwin-bridge-evidence/availability-final.xml"
+    },
+    "counted_rollout_error_regression": {
+      "passed": 1,
+      "failed": 0,
+      "junit": "/tmp/robotwin-bridge-evidence/counted-error.xml"
+    },
+    "frontend_build": {
+      "command": "PATH=/home/byd/.nvm/versions/node/v24.13.0/bin:$PATH npm --prefix apps/web run build",
+      "passed": true,
+      "outputs": {
+        "index.html": "94efb68fe757d4fde8f56c941bf62edba063f69a8b83b008fe66796050e6c2ed",
+        "assets/index-Bj3i4j2j.js": "9fdb59a1a52422b535ce4ea7119735baea5e86c7ad3b33d6b26b1b3f6c987524",
+        "assets/SceneEditor-CC6GLvRJ.js": "2384004387fd3e37cddc7a87899689e434bbb9b119a56837fbad3fb7a6541aa3",
+        "assets/AssetPreview-BVENjOex.js": "dd25cdf1b41bef686da1c45a11fea3eac8f31a10c881054f93df2f6de427d6fc",
+        "assets/AssetThumbnail-Dhseo6RL.css": "e9543e7a09a2e1a3e23bc6b0a39082505d30090eeeb9a7d78c7f941f2b9b18f0",
+        "assets/AssetThumbnail-BIY66UQZ.js": "e59e83cdabbd3733c6d5409d97db64cd317ad2010fa52c65a4434de1ec490990",
+        "assets/AssetPreview-Co8q2DUw.css": "30370276a6b45316a882221b03f7899517936f51bf8d3b6faf18cf8816d7ff65",
+        "assets/index-6KeTiwmE.css": "70c592cbc68b23a7c6cb4906503a1ed39f59538ccbc7b671d7939e71f7abbfb9",
+        "assets/SceneEditor-DMzaGQY9.css": "952e3b086cb6de432b5c09d64876d6f5b2033dd8190d7cf4da77c1a349078f1f"
+      }
+    },
+    "browser": {
+      "passed": true,
+      "checks": [
+        "native model and two native plans selectable; separate per-stream budgets visible",
+        "immutable native composition created; independent stream runs queued through existing executor",
+        "composition cancellation and explicit resume work",
+        "native child detail uses native stream/candidate endpoints and retains two unexecuted slots",
+        "native comparison retains missing slots and NOT_VERIFIED, suppresses deltas",
+        "UI download is complete native snapshot with denominator 2 and partial coverage 1",
+        "switching source retains native selection and compares three mixed-source snapshots",
+        "390px viewport has no horizontal overflow"
+      ],
+      "api_responses": 51,
+      "javascript_errors": [],
+      "isolated_real_api": true,
+      "synthetic_evidence": true,
+      "native_execution": false,
+      "viewport_widths": [
+        1440,
+        390
+      ],
+      "result": "/tmp/robotwin-bridge-evidence/browser-result.json"
+    },
+    "retained_native_readback": {
+      "source": "retained_native_ledger_readonly",
+      "execution_id": "rwe-4415c0b1fe8e4445b71a62cdc4672dbc",
+      "progress": {
+        "completed_cases": 2,
+        "finished_cases": 2,
+        "successes": 2,
+        "denominator": 200,
+        "coverage": 0.01,
+        "success_rate": null
+      },
+      "denominators": {
+        "protocol_expected_cases": 10000,
+        "reference_selected_cases": 200,
+        "requested_cases": 200,
+        "effective_case_denominator": 200,
+        "requested_base_tasks": 1,
+        "selected_configurations": 2
+      },
+      "counts": {
+        "queued": 0,
+        "running": 0,
+        "succeeded": 2,
+        "failed": 0,
+        "cancelled": 0,
+        "BLOCKED": 0,
+        "READY": 198
+      },
+      "reference_pipeline_conformance": "NOT_VERIFIED",
+      "completed": [
+        {
+          "configuration_id": "stack_blocks_two:easy",
+          "result": {
+            "source_kind": "robotwin_native",
+            "execution_status": "completed",
+            "success": true,
+            "native_outcome": "task_result",
+            "counted_by_native_ledger": true,
+            "episodes": [
+              {
+                "success": true,
+                "steps": 281,
+                "termination": "task_result"
+              }
+            ],
+            "actual_conditions": {
+              "candidate_seed": 100000,
+              "candidate_attempt": 1,
+              "runtime_identity_sha256": "bd65968766c1e61901a77a2ec8e4b1ea63b3f6ce4fb71e3510d0271956d4f1d9",
+              "native_initialization": [
+                {
+                  "metadata": {
+                    "native_step_limit": 800
+                  },
+                  "references": [
+                    {
+                      "sha256": "700e59516c4629d7e9de3ad55eb39701f5593e03a72b793fbac829ced3f35997",
+                      "size_bytes": 349
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "attempts": 1
+        },
+        {
+          "configuration_id": "stack_blocks_two:hard",
+          "result": {
+            "source_kind": "robotwin_native",
+            "execution_status": "completed",
+            "success": true,
+            "native_outcome": "task_result",
+            "counted_by_native_ledger": true,
+            "episodes": [
+              {
+                "success": true,
+                "steps": 309,
+                "termination": "task_result"
+              }
+            ],
+            "actual_conditions": {
+              "candidate_seed": 100000,
+              "candidate_attempt": 2,
+              "runtime_identity_sha256": "0a7de8bd77afda2be8ecd59a6f9860610dcd71d77bc4ec9353020b97c57dfa88",
+              "native_initialization": [
+                {
+                  "metadata": {
+                    "native_step_limit": 800
+                  },
+                  "references": [
+                    {
+                      "sha256": "9114d28373e5a81da46041f87287081774c12d342bfc769bdba01ccc5e3a0035",
+                      "size_bytes": 325
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "attempts": 2
+        }
+      ]
+    }
+  },
+  "preservation": {
+    "production_service_and_databases_written": false,
+    "new_gpu_or_native_runs": false,
+    "native_execution_source_changes": [],
+    "native_evidence_location": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-native-acceptance-20261102",
+    "archived_reference_paths": "Temporary /tmp alias restored only while reading immutable original references; removed afterward; no evidence records rewritten"
+  },
+  "cleanup": {
+    "schema": "robotwin-bridge-cleanup.v1",
+    "files_removed": 4691,
+    "logical_bytes_removed": 373557165,
+    "processes_referencing_targets": [],
+    "preserved": [
+      "official data/models/environments/download caches",
+      "current native acceptance evidence (read only)",
+      "compact evidence in /tmp/robotwin-bridge-evidence",
+      "apps/web/dist for root integration verification"
+    ]
+  },
+  "limits": [
+    "No full platform regression in this delegated slice; root coordinates it before main fast-forward",
+    "No main merge, push, branch deletion or worktree archive in this slice; root owns coordinated integration",
+    "No new native/model qualification; original executors and scoring remain unchanged",
+    "Native reference pipeline remains NOT_VERIFIED; no official score, mixed benchmark aggregate or full benchmark long-run claim",
+    "Native snapshot verifies ledger and frozen small-file references, not every trajectory/image byte; candidate API remains attachment readback path",
+    "Frozen native budgets are per configuration stream and do not reset on resume"
+  ],
+  "integration_files_overlap": [
+    "local_platform/server.py: ComposedEvaluationService now receives robotwin_execution; preserve later RoboCasa wiring when integrating"
+  ]
+}
