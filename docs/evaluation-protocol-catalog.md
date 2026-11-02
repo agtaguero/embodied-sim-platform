@@ -16,8 +16,8 @@
 | `libero-full130-reference.v1` | 130任务×50保存初态；600评分步、5次零动作等待 | 6500 | 模型评测seed、原生模型准入；全130×50是用户覆盖要求，上游evaluate.py实际20回合，不能称为一个统一官方排行榜 |
 | `libero-full130-platform-adapter.v2` | 当前物理策略adapter参数；套件时限220/280/300/520/400、10次开夹爪等待、base seed42 | 6500 | 始终分类custom；与600/5档案的ID/摘要/案例身份分别保存，不复用官方复现称号 |
 | `robotwin-easy-hard.v2` | 50任务×Easy/Hard×100有效策略回合槽位 | 10000 | 原生专家预筛选、初始化检查、官方双臂模型控制与完整时序；actual_seed始终空，不用slot编号伪造seed |
-| `robocasa-target50-pretrain.v1` | 18 atomic_seen+16 composite_seen+16 composite_unseen；pretrain场景 | 2500 | 官方模型评测器及reset/RNG序列、控制与warmup细节 |
-| `robocasa-target50-target.v1` | 同50任务；target场景 | 2500 | 同上；不能用当前每回合重建环境seed+index替代未核定官方采样序列 |
+| `robocasa-target50-pretrain.v2` | 18 atomic_seen+16 composite_seen+16 composite_unseen；pretrain场景 | 2500 | 已固定官方reset/RNG顺序、PandaOmron 12维控制与horizon；原生模型准入及执行入口仍在开发 |
+| `robocasa-target50-target.v2` | 同50任务；target场景 | 2500 | 同上；公开pretrain权重的迁移测试不等于target foundation finetuning成绩 |
 | `robodojo-simulation42.v1` | 42基础任务、54配置、seed0/1/2；24×25+30×50每种子 | 6300 | 原生类与环境、layout及HF精确revision、逐配置时限、辅助机器人控制、warmup/终止及模型seed消费 |
 
 RoboTwin Easy/Hard保留clean→clean和clean→random、seen/unseen语言与Aloha-AgileX。

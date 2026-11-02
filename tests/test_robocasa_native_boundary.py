@@ -129,6 +129,9 @@ def test_constructor_reset_is_discarded_and_episode_has_no_extra_warmup(runtime)
     assert adapter.identity["horizon"] == 2
     result = adapter.step(np.arange(12))
     assert result["steps"] == result["native_timestep"] == 1 and result["action_dim"] == 12
+    snapshot = adapter.snapshot()
+    assert result["sim_state_sha256"] == snapshot["sim_state_sha256"]
+    assert result["rng_sha256"] == snapshot["rng_sha256"]
     assert runtime.events[-1][1]["action.base_motion"].tolist() == [7, 8, 9, 10]
     assert not result["truncated"]
     result = adapter.step(np.zeros(12))

@@ -2,8 +2,8 @@
   "schema": "robocasa-native-development-checkpoint.v1",
   "date": "2026-11-02",
   "status": "WIP_NOT_ACCEPTED",
-  "base_commit": "d90149f",
-  "main_followup_dependency": "c556901",
+  "base_commit": "c556901",
+  "main_followup_dependency": "integrated_by_exclusive_rebase_before_this_unit",
   "scope": {
     "protocols": [
       "robocasa-target50-pretrain.v2",
@@ -21,7 +21,11 @@
     "Pinned official checkpoint/source installer with bounded resumable cache",
     "Reference stream contract and lossless native IO boundary",
     "Native PandaOmron construction/reset/step/state and RNG evidence",
-    "Policy-only model binding and bounded supervised JSON transport"
+    "Policy-only model binding and bounded supervised JSON transport",
+    "Durable ordered case ledger with nonce/epoch fencing and exact idempotency",
+    "Immutable relative-path JSON/JSONL evidence with fsync before ledger completion",
+    "Conservative complete-action-prefix reconstruction and continuous policy RNG restoration",
+    "Separate fixed native/policy worker with inherited stream leases and owned process cleanup"
   ],
   "checks": {
     "io_and_native_boundary": {
@@ -40,14 +44,51 @@
       "passed": 6
     },
     "current_native_target": "GPU reset and 12D hold passed after initialize_numpy support; not a policy episode",
-    "earlier_pretrain": "Historical boundary proof before the last native-source identity change, not current formal acceptance"
+    "earlier_pretrain": "Historical boundary proof before the last native-source identity change, not current formal acceptance",
+    "ordered_stream_related_regression": {
+      "passed": 2559,
+      "seconds": 153.57,
+      "command": "PYTHONDONTWRITEBYTECODE=1 /home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q tests/test_robocasa_*.py tests/test_evaluation_protocol_catalog.py --basetemp=/tmp/robocasa-ordered-stream-tests-20261102",
+      "log": "/tmp/robocasa-ordered-stream-tests-20261102.log"
+    },
+    "new_module_targeted": {
+      "ledger": 66,
+      "artifacts": 74,
+      "runner_before_budget_guard_followup": 18,
+      "worker": 34,
+      "native_boundary_and_contract": 41,
+      "note": "Included in consolidated related regression; not additional independent acceptance counts"
+    },
+    "native_action_prefix_reconstruction": {
+      "status": "passed",
+      "task": "CloseToasterOvenDoor",
+      "split": "pretrain",
+      "seed": 7,
+      "first_process": {
+        "completed_cases": 1,
+        "actions": 450,
+        "elapsed_seconds": 30.867446682183072
+      },
+      "fresh_second_process": {
+        "replayed_cases": 1,
+        "replayed_actions": 450,
+        "new_cases": 1,
+        "new_actions": 450,
+        "elapsed_seconds": 41.906824466073886
+      },
+      "result": "Both zero-action episodes reached the official 450-step horizon and remain task_failure. Replayed initial/final states and every observation, physical state and RNG matched exactly for this bounded test.",
+      "policy": "Explicit synthetic zero-action test policy; no real checkpoint inference or model qualification",
+      "evidence": "/tmp/robocasa-ordered-native-checks-20261102"
+    },
+    "native_worker_import": "Actual RoboCasa Conda interpreter imported the fixed worker and ownership reaper without loading simulator/ML modules"
   },
   "not_completed": [
     "Official weights installation and real RoboCasa checkpoint forward",
-    "Ordered native episodes and persistent case/RNG recovery ledger",
     "Qualification/queue/API/workbench integration",
-    "Protocol title/documentation updates",
-    "Composition/comparison support and cross-module final acceptance"
+    "Composition/comparison support and cross-module final acceptance",
+    "Real checkpoint-driven episodes and recovery qualification through the platform",
+    "Frontend v2 protocol labels and model/execution workbench integration",
+    "Full platform regression, final acceptance, main integration and branch cleanup"
   ],
   "boundaries": {
     "ready_model_published": false,
@@ -63,7 +104,15 @@
     "/tmp/robocasa-policy-checks-20261102",
     "/tmp/robocasa-setup-checks-20261102",
     "/tmp/robocasa-contract-tests-20261102.log",
-    "/tmp/robocasa-process-tests-20261102.log"
+    "/tmp/robocasa-process-tests-20261102.log",
+    "/tmp/robocasa-ordered-native-checks-20261102",
+    "/tmp/robocasa-ordered-stream-tests-20261102.log",
+    "/tmp/robocasa-ledger-cleanup-20261102.json",
+    "/tmp/robocasa-ledger-cleanup-final-20261102.json",
+    "/tmp/robocasa-artifacts-cleanup-i2jLI8.json",
+    "/tmp/robocasa-runner-cleanup-20261102.json",
+    "/tmp/robocasa-worker-cleanup-20261102.json",
+    "/tmp/robocasa-ordered-test-cleanup-20261102.json"
   ],
   "download": {
     "cache_preserved": true,
@@ -71,7 +120,19 @@
     "resumed_single_process": true,
     "session_id": 41817,
     "log": "/tmp/robocasa-setup-checks-20261102/official-setup-host-resume.log",
-    "max_seconds": 3600
+    "max_seconds": 3600,
+    "last_verified_host_pid": 3982423,
+    "observed_cache_bytes": 3396847847,
+    "observation_note": "Read-only host inspection confirmed one installer and an actively written partial file; not proof of full installation."
   },
-  "next": "Rebase this exclusive WIP branch on current main after checking active installer ownership, then complete the native episode ledger and real model loop. Do not merge this checkpoint as accepted G2 work."
+  "next": "Complete the existing bounded official checkpoint download, validate a fresh actual policy forward, then integrate qualification/queue/API/UI and real native episodes. RoboTwin comparison/composition is being developed independently from main. Keep this branch WIP until the full applicable acceptance and main integration are finished.",
+  "prior_checkpoint_commit": "7665d8f",
+  "cleanup": {
+    "related_test_entries_removed": 42728,
+    "logical_regular_file_bytes": 144536215,
+    "inventory": "/tmp/robocasa-ordered-test-cleanup-20261102.json",
+    "native_reconstruction_evidence_retained": true,
+    "official_installation_and_cache_preserved": true,
+    "note": "Cleanup stopped safely on inactive socket/FIFO entries and fixture-hardlink ctime changes; Unix socket ownership and remaining hardlink content were rechecked before completion."
+  }
 }

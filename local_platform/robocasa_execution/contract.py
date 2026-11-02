@@ -53,8 +53,10 @@ def execution_contract(plan):
                     raise ValueError("Case has an incompatible scenario binding")
                 if any(blocker["code"] == "missing_dependency" for blocker in item["blockers"]):
                     raise ValueError("Explicit missing dependencies prevent native execution")
-                cases.append({key: deepcopy(item[key]) for key in
-                              ("case_id", "configuration_id", "task_id", "eval_seed", "episode_index", "scenario")})
+                case = {key: deepcopy(item[key]) for key in
+                        ("case_id", "configuration_id", "task_id", "eval_seed", "episode_index", "scenario")}
+                case["max_steps"] = config["max_steps"]
+                cases.append(case)
     if len(cases) != len(plan["cases"]):
         raise ValueError("Native order omitted or duplicated frozen cases")
     result = {"schema": "robocasa-reference-streams.v1", "protocol_id": identifier,

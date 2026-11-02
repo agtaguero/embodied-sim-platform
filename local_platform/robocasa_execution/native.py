@@ -372,11 +372,19 @@ class NativeRoboCasa:
             self._last_observation = deepcopy(raw)
             truncated = bool(truncated or self.steps >= self._identity["horizon"])
             self._ended = bool(terminated or truncated)
+            # Reconstruction compares every returned physical state and RNG,
+            # without serializing the unchanged model XML at every action.
+            import numpy as np
+            state = np.asarray(self._native.sim.get_state().flatten(), dtype="<f8")
+            if state.ndim != 1 or not state.size or not np.isfinite(state).all():
+                raise ValueError("Invalid native state after action")
             return {"observation": deepcopy(raw), "reward": float(reward),
                     "success": bool(info["success"]), "terminated": bool(terminated),
                     "truncated": truncated, "steps": self.steps,
                     "native_timestep": int(self._native.timestep), "action_dim": 12,
-                    "simulation_time": float(self._native.sim.data.time), "info": safe_json(info)}
+                    "simulation_time": float(self._native.sim.data.time), "info": safe_json(info),
+                    "sim_state_sha256": hashlib.sha256(state.tobytes()).hexdigest(),
+                    "rng_sha256": _digest(self._rng_snapshot())}
         except Exception as exc:
             raise self._error("step", exc) from exc
 
