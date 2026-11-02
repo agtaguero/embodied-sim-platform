@@ -486,3 +486,13 @@ RoboCasa 集成续项：完整回归 7374 passed / 3 skipped；两项受测试�
 页面和构建已通过，约 829 MB 回归产物已按逐文件清单清理；官方 checkpoint
 安装与实际策略回合仍待完成，未合入 main，goal 保持 active。见
 [本轮集成检查](validation/validation-robocasa-integrated-regression-20261102.json)。
+
+### RoboCasa 恢复中的渲染生命周期修复（2026-11-02）
+
+隔离平台已用真实 π0.5 完成一个官方 450 步回合，并在下一回合执行 5 个真实动作后
+取消；服务重启后的严格回放在第 306 步拒绝继续，游标保持 1。因果诊断证明固定
+robosuite 的无头 `mjviewer` 硬重置可遗留旧渲染上下文，其延迟析构会破坏新上下文。
+平台适配现已在重置前完成旧资源销毁，并记录首差字段；驱动和固定上游源码未改。
+75 项定向检查、强制 GC 的原生对照和一次 450 动作逐步比较通过。
+新的正式模型资格、取消/重启/恢复闭环与最终完整回归仍需完成；旧 READY 不能复用。
+详见[生命周期验证记录](validation/validation-robocasa-render-lifetime-20261102.json)。

@@ -1,0 +1,158 @@
+{
+  "schema": "robocasa-render-lifetime-validation.v1",
+  "status": "lifecycle_repair_native_comparisons_passed_formal_acceptance_pending",
+  "date": "2026-11-02",
+  "historical_source_head": "99ddcc42b50631eaee2351e14333ffda602431c7",
+  "source_changes": "Root lifecycle fix in native.py and strict replay diagnostic detail in runner.py; upstream source and driver unchanged.",
+  "driver": {
+    "observed": "NVIDIA 595.99.02",
+    "renderer": "NVIDIA GeForce RTX 4090/PCIe/SSE2",
+    "changed": false
+  },
+  "historical_run2": {
+    "root": "/tmp/robocasa-platform-acceptance-20261102/run2",
+    "execution_id": "rce-83febe34a85d462186beb21964f70ca4",
+    "model_id": "ca178eb09f524f9e",
+    "model_sha256": "ee5657e3433b55b82e0acd1229ce71b1db397b7c193829180adab9c396f66810",
+    "runtime_sha256": "eccf2a6373ae3f6343c7fbe8cbdcbe9354a023e56f2066859adaa5d97ec7d290",
+    "first_run": {
+      "id": "98283986d56a4cd3",
+      "case": 0,
+      "actions": 450,
+      "outcome": "task_failure",
+      "cursor_after": 1
+    },
+    "cancel_second_run": {
+      "id": "3ea902801ca6498b",
+      "replayed_prefix_actions": 450,
+      "next_case_actions": 5,
+      "outcome": "cancelled",
+      "cursor_after": 1
+    },
+    "restart_resume_run": {
+      "id": "2c8ee349db794455",
+      "replayed_actions_before_failure": 306,
+      "error": "ReconstructionError: Native observation/state/RNG differs after a replayed action",
+      "cursor_after": 1
+    },
+    "service": "Safely stopped by root before lifecycle changes; leases released."
+  },
+  "diagnostics": [
+    {
+      "kind": "one_native_only_450_prefix",
+      "directory": "/tmp/robocasa-replay-diagnostic-20261102",
+      "result": "All 450 transitions matched. This one passing replay did not repair or resolve the non-deterministic failure."
+    },
+    {
+      "kind": "bounded_native_only_batch",
+      "directory": "/tmp/robocasa-replay-diagnostic-batch-20261102",
+      "maximum_processes": 3,
+      "actual_processes": 1,
+      "first_difference_step": 1,
+      "result": "Stopped at first difference, only three RGB hashes differed; stopped repeated render arrays differed while captured physics/controller fields remained equal. GL strings unavailable. Post-failure arrays may be uninitialized readback, not real images."
+    },
+    {
+      "kind": "gc_causal",
+      "directory": "/tmp/robocasa-gc-causal-diagnostic-20261102-run1",
+      "preconstruction_guard_failure_directory": "/tmp/robocasa-gc-causal-diagnostic-20261102",
+      "actual_native_processes": 1,
+      "actions": 1,
+      "elapsed_seconds": 12.71418575104326,
+      "result": "Initial boundary and first action matched. Explicit GC reclaimed old render context while new context was current. Events 3 to 4 show old con.free invalidating all eight inspected current GL resources, before EGL.free. Event 5 shows EGL.free clearing current context and changing API from OPENGL to OPENGL_ES. Later render had invalid framebuffer operation 1286. Recorded physics/controller/native snapshot unchanged.",
+      "instrumentation": true,
+      "formal_qualification": false
+    }
+  ],
+  "causal_scope": "The instrumented process demonstrates delayed old-context cleanup damaging the new current rendering context. Historical platform step306 was not instrumented; mapping its failure to this mechanism remains an inference until repaired comparison and fresh acceptance.",
+  "safety": {
+    "models_started_by_diagnostics": false,
+    "ledger_unchanged": true,
+    "native_processes_reaped": true,
+    "gpu_idle_after": true,
+    "upstream_source_and_driver_unchanged": true,
+    "original_failure_evidence_preserved": true
+  },
+  "repair": {
+    "source_head": "99ddcc42b50631eaee2351e14333ffda602431c7 + frozen working-tree changes, pending commit",
+    "platform_source_sha256": {
+      "runner.py": "aaa99c79ad169e966d42774f3459a8b9dbb8452477a322c365752f33910e087e",
+      "artifacts.py": "818488ce89566b34db11e8a92619eaea9fbbebebd1789564251abcf952baab1c",
+      "ledger.py": "71cdb1b478a6fd2bbbcc5fc21c3ce1c2192df7925a19f862aab1a30f7fd02b89",
+      "contract.py": "e527ea63a7bf8c69841099c26a2282b11284060d575c2cb04a29637100a54b1a",
+      "native.py": "ff3a5fe7ac9e25acdef482eeb25102e2bf209644d6b4c9b8d2dea979d2ea897e",
+      "io.py": "93735f58146e488dc1cf5442d1143931214fca2961c5511ac3ff491889aee63d",
+      "process.py": "f5a8a22dae36596553b7c37b8b62cf864069397b68e30147c150f79a652c9ea4",
+      "policy.py": "dcd9548defc943ff34372956ded77b7bd17306d6b3379056f73db05f0e514f7e",
+      "worker.py": "7234fa8dbf8c42b25a1a51b0f2b011188583ff7b3b8eb7fdaecd62a900e07c25",
+      "probe.py": "94938d68257379caefddb83d5a749b77d86adcaa5aeeaa167cb9b20259340377",
+      "../robotwin_execution/worker.py": "a546593feafad259437d3f2e954f3210234d8c1acab34dc04b0c5c2fd5466bfb",
+      "../robotwin_execution/policy.py": "06ba90e34803c789db4feb9d5e7488ecad670fb5e04261d33f38b93b38386496"
+    },
+    "native_source_sha256": "ff3a5fe7ac9e25acdef482eeb25102e2bf209644d6b4c9b8d2dea979d2ea897e",
+    "runner_source_sha256": "aaa99c79ad169e966d42774f3459a8b9dbb8452477a322c365752f33910e087e",
+    "source_patch_sha256": "0b3777d2e4400d53d317d135ebac64496ace940aa4935933fe260b5e62790c08",
+    "historical_native_identity_sha256": "1a79d90cfce8936db25f76f1f2f0b7d4da275d729d0cda38ea0feb728d17bf87",
+    "new_native_identity_sha256": "1ba4304320c7bc2eacee4f856ee002fcdf0cadc25a44958145bffcf673c237d9",
+    "runtime_identity": "Fresh platform execution runtime binding and formal model qualification pending; diagnostics freshly inspected native identity only.",
+    "model_qualification": {
+      "status": "not_run_after_fix",
+      "old_READY_reusable": false
+    },
+    "gc_comparison": {
+      "status": "passed",
+      "directory": "/tmp/robocasa-render-lifetime-postfix-20261102/gc",
+      "actions": 1,
+      "elapsed_seconds": 12.737749505089596,
+      "initial_boundary_and_original_action_equal": true,
+      "comparison_identity_exclusion": "Only identity_sha256 excluded from historical boundary comparison; existing runner._boundary handling of constructor_rng_before retained.",
+      "current_egl_context_unchanged": true,
+      "egl_api_before_after": "OPENGL",
+      "all_eight_GL_resources_remain_valid": true,
+      "same_camera_differing_pixels": 0,
+      "physics_controller_and_native_snapshot_unchanged": true,
+      "explicit_gc_collected": 202,
+      "instrumented": true
+    },
+    "strict_450_action_comparison": {
+      "status": "passed",
+      "directory": "/tmp/robocasa-render-lifetime-postfix-20261102/prefix",
+      "actions": 450,
+      "elapsed_seconds": 26.257564994040877,
+      "all_transition_fields_strict_equal": true,
+      "step306_equal": true,
+      "initial_and_final_observation_equal": true,
+      "initial_and_final_boundary_equal_excluding_identity_sha256": true,
+      "saved_policy_evidence_chain_equal": true,
+      "policy_or_model_started": false
+    },
+    "fresh_platform_acceptance": {
+      "status": "not_run_after_fix",
+      "required": "New formal model qualification and real first-case/cancel/restart/explicit-resume flow pending."
+    }
+  },
+  "limits": "The lifecycle fix passed the two bounded native-only comparisons. This is not new model qualification, real platform cancellation/restart/resume acceptance, full regression, an official benchmark score, or proof that every historical RGB divergence had the same cause. Old READY/model/runtime evidence remains historical.",
+  "postfix_safety": {
+    "process_count": 2,
+    "child_wall_limit_seconds": 120,
+    "source_unchanged_during_probes": true,
+    "ledger_unchanged": true,
+    "children_reaped": true,
+    "gpu_compute_apps_after": "",
+    "run2_service_stopped": true,
+    "completion_evidence": "/tmp/robocasa-render-lifetime-postfix-20261102/completion.json",
+    "retention_inventory": "/tmp/robocasa-render-lifetime-postfix-20261102/inventory.json"
+  },
+  "targeted_checks": {
+    "lifecycle_and_native_boundary": {
+      "passed": 53,
+      "seconds": 0.23,
+      "evidence": "/tmp/robocasa-render-lifecycle-unit-20261102"
+    },
+    "runner": {
+      "passed": 22,
+      "seconds": 9.95,
+      "evidence": "/tmp/robocasa-reconstruction-diagnostic-20261102-_bedh9pc/review-summary.json"
+    },
+    "full_regression": "Running separately; not claimed by this record."
+  }
+}

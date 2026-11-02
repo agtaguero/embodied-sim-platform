@@ -71,7 +71,8 @@ class SyntheticNative:
         value.update({name: np.full((256, 256, 3), (int(self.scene[0] * 100) + self.steps + index) % 256,
                                    dtype=np.uint8) for index, name in enumerate(io.CAMERAS)})
         value[io.INSTRUCTION] = f"Synthetic contract test for {self.task_id}"
-        if self.execution.controls.drift == "observation" and self.steps:
+        if (self.execution.controls.drift == "observation"
+                and self.steps >= self.execution.controls.drift_step):
             value[io.STATE_FIELDS[0][0]][0] += 0.25
         return value
 
@@ -119,7 +120,7 @@ class SyntheticNative:
                   "truncated": self.steps >= self.identity["horizon"], "steps": self.steps,
                   "native_timestep": self.steps, "action_dim": 12,
                   "sim_state_sha256": evidence["sim_state_sha256"], "rng_sha256": evidence["rng_sha256"]}
-        if controls.drift in {"state", "rng"}:
+        if controls.drift in {"state", "rng"} and self.steps >= controls.drift_step:
             result["sim_state_sha256" if controls.drift == "state" else "rng_sha256"] = "f" * 64
         return result
 
@@ -191,7 +192,7 @@ class Scenario:
         self.ledger = RoboCasaLedger(self.ledger_path)
         self.stream = self.ledger.bind(execution_id="runner-contract-test", seed=7, contract=self.contract,
                                        model_sha256=MODEL_SHA, runtime_sha256=self.binding["sha256"])
-        self.controls = SimpleNamespace(success_steps=6, drift=None, step_error=False, predict_error=False,
+        self.controls = SimpleNamespace(success_steps=6, drift=None, drift_step=1, step_error=False, predict_error=False,
                                        premature_done=False, native_close_error=False, policy_close_error=False)
         self.executions = []
 
@@ -415,8 +416,62 @@ def test_replayed_observation_rng_or_physical_state_drift_blocks_dispatch(tmp_pa
     result = resumed.run()
     assert result["status"] == "error" and result["cursor"] == 1
     assert "ReconstructionError" in result["error"]
+    diagnostic = result["reconstruction_error"]
+    paths = {"observation": "/after/observation/state/0", "rng": "/after/rng_sha256",
+             "state": "/after/sim_state_sha256"}
+    committed = scenario.documents(attempts[0])["trajectory"][0]["after"]
+    expected = (committed["observation"]["state"][0] if drift == "observation"
+                else committed["rng_sha256" if drift == "rng" else "sim_state_sha256"])
+    assert diagnostic == {"case_id": attempts[0]["case_id"], "step": 1, "path": paths[drift],
+                          "expected": {"type": type(expected).__name__, "canonical_sha256": sha(expected)},
+                          "actual": diagnostic["actual"]}
+    assert diagnostic["actual"]["type"] == type(expected).__name__
+    assert diagnostic["actual"]["canonical_sha256"] != diagnostic["expected"]["canonical_sha256"]
+    assert len(policy._json(diagnostic)) <= 2048
     assert execution.policies == [] and scenario.ledger.attempts(scenario.stream) == attempts
     assert execution.step_calls == 1 and execution.natives[0].closed
+
+
+def test_replay_diagnostic_reports_late_action_without_advancing_or_dispatching(tmp_path):
+    scenario = Scenario(tmp_path)
+    first, _ = scenario.worker(max_new_cases=1)
+    assert first.run()["cursor"] == 1
+    attempts = scenario.ledger.attempts(scenario.stream)
+    scenario.controls.drift, scenario.controls.drift_step = "state", 6
+    resumed, execution = scenario.worker()
+    result = resumed.run()
+    expected = scenario.documents(attempts[0])["trajectory"][5]["after"]["sim_state_sha256"]
+    assert result["reconstruction_error"] == {
+        "case_id": attempts[0]["case_id"], "step": 6, "path": "/after/sim_state_sha256",
+        "expected": {"type": "str", "canonical_sha256": sha(expected)},
+        "actual": {"type": "str", "canonical_sha256": sha("f" * 64)}}
+    assert result["status"] == "error" and result["cursor"] == 1 and result["new_cases"] == 0
+    assert result["replayed_cases"] == 0 and result["replayed_actions"] == result["attempted_native_actions"] == 6
+    assert execution.step_calls == 6 and execution.policies == [] and execution.natives[0].closed
+    assert scenario.ledger.attempts(scenario.stream) == attempts
+
+
+def test_replay_diagnostic_is_deterministic_private_and_bounded():
+    secret = "private observation payload " * 1000
+    expected = {"z": 1, "camera/left~view": [secret]}
+    actual = {"camera/left~view": [secret + "changed"], "z": 2}
+    diagnostic = runner._reconstruction_diagnostic("case-test", 306, expected, actual)
+    assert diagnostic == {
+        "case_id": "case-test", "step": 306, "path": "/after/camera~1left~0view/0",
+        "expected": {"type": "str", "canonical_sha256": sha(secret)},
+        "actual": {"type": "str", "canonical_sha256": sha(secret + "changed")}}
+    assert b"private observation payload" not in policy._json(diagnostic)
+    assert len(policy._json(diagnostic)) <= 2048
+    assert runner._reconstruction_diagnostic("case-test", 1, {"items": [None]}, {"items": []}) == {
+        "case_id": "case-test", "step": 1, "path": "/after/items/0",
+        "expected": {"type": "NoneType", "canonical_sha256": sha(None)},
+        "actual": {"type": "missing", "canonical_sha256": None}}
+    missing = runner._reconstruction_diagnostic("case-test", 1, {}, {"added": False})
+    assert missing["path"] == "/after/added" and missing["expected"]["type"] == "missing"
+    # Preserve Python equality semantics used by the existing strict guard.
+    assert runner._reconstruction_diagnostic("case-test", 1, {"a": 1, "z": 0}, {"a": 1.0, "z": 1})["path"] == "/after/z"
+    assert runner._reconstruction_diagnostic("case-test", 1, expected, expected) is None
+    assert runner._reconstruction_diagnostic("case-test", 1, {"x" * 2048: 1}, {"x" * 2048: 2}) is None
 
 
 def test_active_attempt_needs_explicit_recovery_before_fresh_worker_can_retry(tmp_path):

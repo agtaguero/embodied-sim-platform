@@ -8,6 +8,7 @@ resume. Model ownership and candidate accounting belong to the worker.
 from __future__ import annotations
 
 from copy import deepcopy
+from functools import wraps
 import hashlib
 import importlib
 import importlib.metadata
@@ -25,6 +26,7 @@ from . import io
 _ROOT = Path(__file__).resolve().parents[2]
 _REVISION = "2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
 _SUITE_REVISION = "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
+_RESET_LIFECYCLE = "robocasa-egl-hard-reset-cleanup.v1"
 _ACTIVE = None
 _POISONED = False
 
@@ -137,10 +139,62 @@ def inspect_runtime(source_path, task_id, split):
                 "action_order": list(io.ACTION_ORDER), "action_dim": 12, "state_dim": 16,
                 "control_freq": 20, "extra_warmup_steps": 0,
                 "reset_semantics": "Gym constructor reset discarded; explicit episode reset; native ten-control-cycle settling only",
+                "reset_lifecycle": {"adapter": _RESET_LIFECYCLE,
+                    "scope": "EGL offscreen mjviewer hard resets without onscreen or deterministic reset",
+                    "cleanup": "Bind and destroy the previous simulator before the original reset constructs another"},
                 "renderer_environment": {name: os.environ.get(name) for name in
                                          ("MUJOCO_GL", "PYOPENGL_PLATFORM", "CUDA_VISIBLE_DEVICES", "MUJOCO_EGL_DEVICE_ID",
                                           "__EGL_VENDOR_LIBRARY_FILENAMES", "LIBGL_ALWAYS_SOFTWARE")}}
     return source, kwargs, identity
+
+
+def _destroy_previous_sim(env, egl_context_type):
+    global _POISONED
+    # Match the upstream close order so a viewer cannot retain the old context.
+    env._destroy_viewer()
+    context = env.sim._render_context_offscreen
+    previous_renderer = weakref.ref(context) if context is not None else None
+    if context is not None:
+        gl_context = context.gl_ctx
+        if type(gl_context) is not egl_context_type:
+            raise RuntimeError("Expected the pinned EGL context before hard-reset cleanup")
+        gl_context.make_current()
+        # MjSim.free must drop the last owned renderer reference while its own
+        # context is current. No local renderer may survive into the new reset.
+        del gl_context
+    del context
+    env._destroy_sim()
+    if env.sim is not None:
+        _POISONED = True
+        raise RuntimeError("Old simulator survived hard-reset cleanup")
+    if previous_renderer is not None and previous_renderer() is not None:
+        _POISONED = True
+        raise RuntimeError("Old renderer survived hard-reset cleanup; worker exit required")
+
+
+def _install_reset_guard(mujoco_env_type, egl_context_type):
+    """Adapt only the pinned EGL offscreen path in this single-owner worker."""
+    original = mujoco_env_type.reset
+    marker = getattr(original, "_robocasa_reset_adapter", None)
+    if marker == _RESET_LIFECYCLE:
+        if original._robocasa_egl_context_type is not egl_context_type:
+            raise RuntimeError("Installed reset adapter has a different EGL implementation")
+        return
+    if marker is not None:
+        raise RuntimeError("Unexpected native reset adapter already installed")
+
+    @wraps(original)
+    def reset(env, *args, **kwargs):
+        if (env.renderer == "mjviewer" and not env.has_renderer
+                and env.has_offscreen_renderer and env.hard_reset
+                and not env.deterministic_reset and env.sim is not None):
+            _destroy_previous_sim(env, egl_context_type)
+        # Failures propagate to the native boundary; never retry or fall back.
+        return original(env, *args, **kwargs)
+
+    reset._robocasa_reset_adapter = _RESET_LIFECYCLE
+    reset._robocasa_egl_context_type = egl_context_type
+    mujoco_env_type.reset = reset
 
 
 def _load(source, identity):
@@ -156,6 +210,12 @@ def _load(source, identity):
     registry = importlib.import_module("robocasa.utils.dataset_registry_utils")
     if registry.get_task_horizon(identity["task_id"]) != identity["horizon"]:
         raise ValueError("Official dataset registry horizon differs from frozen catalog")
+    bindings = importlib.import_module("robosuite.utils.binding_utils")
+    if bindings._MUJOCO_GL == "egl":
+        base = importlib.import_module("robosuite.environments.base")
+        egl = importlib.import_module("robosuite.renderers.context.egl_context")
+        # Install before gym.make, including its otherwise hidden constructor reset.
+        _install_reset_guard(base.MujocoEnv, egl.EGLGLContext)
     return gym
 
 

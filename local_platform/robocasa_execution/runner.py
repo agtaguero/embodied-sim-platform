@@ -29,6 +29,10 @@ INITIAL_RNG = {"implementation": "threefry2x32", "key_data": [0, 0]}
 class ReconstructionError(ValueError):
     """Persisted evidence cannot reproduce the frozen completed prefix."""
 
+    def __init__(self, message, *, diagnostic=None):
+        super().__init__(message)
+        self.diagnostic = diagnostic
+
 
 class StreamInterrupted(Exception):
     def __init__(self, outcome, message):
@@ -38,6 +42,50 @@ class StreamInterrupted(Exception):
 
 def _hash(value):
     return _digest(_json(value))
+
+
+_MISSING = object()
+
+
+def _first_difference(expected, actual, path):
+    """Locate one unequal JSON leaf; this never decides replay acceptance."""
+    if expected == actual:
+        return None
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        for key in sorted(expected.keys() | actual.keys()):
+            token = key.replace("~", "~0").replace("/", "~1")
+            found = _first_difference(expected.get(key, _MISSING), actual.get(key, _MISSING),
+                                      path + "/" + token)
+            if found is not None:
+                return found
+    elif isinstance(expected, list) and isinstance(actual, list):
+        for index in range(max(len(expected), len(actual))):
+            found = _first_difference(expected[index] if index < len(expected) else _MISSING,
+                                      actual[index] if index < len(actual) else _MISSING,
+                                      path + "/" + str(index))
+            if found is not None:
+                return found
+    return path, expected, actual
+
+
+def _reconstruction_diagnostic(case_id, step, expected, actual):
+    """Only bounded paths, types and canonical hashes; no observation payloads."""
+    def leaf(value):
+        return {"type": "missing" if value is _MISSING else type(value).__name__,
+                "canonical_sha256": None if value is _MISSING else _hash(value)}
+
+    try:
+        found = _first_difference(expected, actual, "/after")
+        if found is None:
+            return None
+        path, before, after = found
+        value = {"case_id": case_id, "step": step, "path": path,
+                 "expected": leaf(before), "actual": leaf(after)}
+        # Never truncate a field path into a misleading location. If optional
+        # diagnostics cannot fit, retain the original strict replay failure.
+        return value if len(_json(value)) <= 2048 else None
+    except (RecursionError, TypeError, ValueError):
+        return None
 
 
 def _sources():
@@ -247,7 +295,8 @@ class OrderedRunner:
             obs, result = self._step(chunk[offset], count + 1, case["max_steps"])
             self.replayed_actions += 1
             if result != row["after"]:
-                raise ReconstructionError("Native observation/state/RNG differs after a replayed action")
+                raise ReconstructionError("Native observation/state/RNG differs after a replayed action",
+                    diagnostic=_reconstruction_diagnostic(case["case_id"], count + 1, row["after"], result))
             count += 1
             success = result["success"]
             ended = success or count == case["max_steps"]
@@ -397,6 +446,8 @@ class OrderedRunner:
         except Exception as exc:
             result.update(status=exc.outcome if isinstance(exc, StreamInterrupted) else "error",
                           error=f"{type(exc).__name__}: {exc}"[:2048])
+            if isinstance(exc, ReconstructionError) and exc.diagnostic is not None:
+                result["reconstruction_error"] = exc.diagnostic
         finally:
             for name, resource in (("native", self.native), ("policy", self.policy)):
                 if resource is not None:

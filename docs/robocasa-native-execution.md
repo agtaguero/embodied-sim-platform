@@ -66,6 +66,16 @@ horizon。模型初始 JAX key 为 0，跨回合和任务连续推进，episode 
 重放计入本次 worker 时间和动作预算。若重放已耗尽预算，不启动模型或领取下一
 案例。长流重建可能较慢；在获得等价性证据前，不以未经验证的快照捷径替换它。
 
+EGL 无头硬重置使用 `robocasa-egl-hard-reset-cleanup.v1` 生命周期适配：在官方
+重置创建新模拟器前，先关闭旧 viewer、绑定旧渲染上下文并调用已有销毁入口。
+弱引用确认旧 renderer 已释放，否则停止 worker，避免旧上下文延迟析构破坏
+新上下文的渲染资源。此适配只作用于固定版本的 `mjviewer` 无头硬重置路径；
+种子、动作、相机、控制频率与官方 settling 步数不变，适配版本及源码计入身份。
+重放动作后的严格比较失败时，结果额外记录 `reconstruction_error`：案例、步数、
+首个差异的 JSON Pointer、叶子类型及规范 JSON 摘要，最多 2 KiB，不复制观测数组。
+旧失败与因果诊断见[生命周期验证记录](validation/validation-robocasa-render-lifetime-20261102.json)；
+修复前的 READY 和运行结果不能作为修复后身份的验收。
+
 ## 独立 worker 与后续部署
 
 内部入口为 `python -m local_platform.robocasa_execution.worker --request <文件>`。
