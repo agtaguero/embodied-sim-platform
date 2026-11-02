@@ -43,7 +43,7 @@ def create(client, *, selected=None, name="Frozen subset", path="/api/protocol-p
 def test_catalog_resolves_configuration_defaults_without_execution(api):
     client, _ = api
     catalog = client.get("/api/evaluation-protocols").json()["items"]
-    assert len(catalog) == 6 and all(not item["executable"] for item in catalog)
+    assert len(catalog) == 7 and all(not item["executable"] for item in catalog)
     protocol = client.get("/api/evaluation-protocols/" + LIBERO).json()
     config = protocol["configurations"][0]
     assert config["episodes"] == 50 and config["robot_id"] and config["groups"]

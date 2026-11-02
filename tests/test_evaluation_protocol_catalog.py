@@ -17,11 +17,12 @@ from local_platform.evaluation_protocols import catalog, planning
 LIBERO = "libero-full130-reference.v1"
 ADAPTER = "libero-full130-platform-adapter.v2"
 ROBOTWIN = "robotwin-easy-hard.v1"
+ROBOTWIN_SERIAL = "robotwin-easy-hard.v2"
 PRETRAIN = "robocasa-target50-pretrain.v1"
 TARGET = "robocasa-target50-target.v1"
 ROBODOJO = "robodojo-simulation42.v1"
 EXPECTED = {LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
-            ROBOTWIN: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
+            ROBOTWIN: (50, 100, 10000), ROBOTWIN_SERIAL: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
             TARGET: (50, 50, 2500), ROBODOJO: (42, 54, 6300)}
 
 
@@ -63,6 +64,26 @@ def test_catalog_lists_only_pinned_metadata_and_returns_independent_snapshots():
             assert len(source["revision"]) == 40
             assert source["files"]
             assert all(len(record["sha256"]) == 64 for record in source["files"])
+
+
+def test_robotwin_serial_revision_keeps_history_and_exact_exception_denominator():
+    old, new = get_protocol(ROBOTWIN), get_protocol(ROBOTWIN_SERIAL)
+    assert old["initialization"]["policy_failure_rule"] == "admitted policy failure consumes a slot; never retry until success"
+    assert new["supersedes"] == ROBOTWIN and new["sha256"] != old["sha256"]
+    rule = new["initialization"]["zero_returned_action_exception"]
+    assert rule["consecutive_limit"] == 5 and rule["expert_or_setup_skips_reset_counter"] is False
+    assert "returned take_action" in new["initialization"]["policy_failure_rule"]
+    io = new["execution_contract"]
+    assert io["action_dimensions"] == 14 and io["action_type"] == "qpos"
+    assert not io["arm_fallback"] and not io["camera_fallback"]
+    assert io["instruction_generator_test_num"] == 100
+    paths = {item["path"] for item in new["sources"][0]["files"]}
+    assert {"envs/robot/robot.py", "env_cfg/task_config/_camera_config.yml",
+            "description/utils/generate_episode_instructions.py"} <= paths
+    assert all(config["source_path"] in paths for config in new["configurations"])
+    plan = expand_plan(ROBOTWIN_SERIAL, configuration_ids=["stack_blocks_two:hard"])
+    assert plan["requested_cases"] == plan["blocked_cases"] == 100
+    assert all(case["scenario"]["actual_seed"] is None for case in plan["cases"])
 
 
 def test_libero_reference_and_existing_adapter_have_distinct_rollout_rules(full_plans):
