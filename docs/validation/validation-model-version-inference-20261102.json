@@ -39,7 +39,30 @@
     "frontend_build": "passed",
     "browser_initial_assertions": 26,
     "browser_final_download_assertions": 17,
-    "browser_page_errors": 0
+    "browser_page_errors": 0,
+    "main_fresh_formal_models": [
+      {
+        "key": "pi05-libero",
+        "id": "02aa024d8936433c",
+        "status": "READY",
+        "error": null,
+        "stage": "complete"
+      },
+      {
+        "key": "groot17-libero10",
+        "id": "6d05da61a7bd48d8",
+        "status": "READY",
+        "error": null,
+        "stage": "complete"
+      },
+      {
+        "key": "oft-libero10",
+        "id": "59e7d539f965471d",
+        "status": "READY",
+        "error": null,
+        "stage": "complete"
+      }
+    ]
   },
   "native": {
     "scope": "Real pi05 external service and native LIBERO platform loop; deliberately short custom cases, no full Benchmark score",
@@ -130,11 +153,24 @@
     ],
     "provider_weights_attestation": "provider_declared; reference host separately checked real installation bytes"
   },
-  "evidence_directory": "/tmp/model-version-inference-20261102",
+  "evidence_directory": "/home/byd/Projects/sim-platform/.local-data/validation/model-version-inference-20261102",
   "integration": {
-    "status": "pending_ff_merge_and_postchecks",
-    "feature_branch": "codex/model-version-inference",
-    "pushed": false
+    "status": "verified_on_main",
+    "feature_commit": "8df8ff3",
+    "contract_source_commit": "2b2ce56",
+    "method": "ff-only",
+    "feature_branch_deleted": "codex/model-version-inference",
+    "worktree_archived": true,
+    "pushed": false,
+    "postmerge_tests": {
+      "passed": 118,
+      "seconds": 81.05
+    },
+    "postmerge_frontend_build": "passed",
+    "postmerge_browser_assertions": 19,
+    "postmerge_browser_page_errors": 0,
+    "dist_files_byte_identical": 9,
+    "final_documentation_commit": "Small acceptance-only update on main after feature retirement; exact paths only, no overlapping changes"
   },
   "limitations": [
     "No complete Benchmark long test or performance score",
@@ -145,7 +181,94 @@
   ],
   "cleanup": {
     "incorrect_isolated_model_records": "removed",
-    "main_unused_baseline_models": "reviewed preview; offline retirement pending",
-    "full_test_artifacts": "cleanup in progress"
+    "main_unused_baseline_models": {
+      "models_removed": 2,
+      "training_jobs_removed": 2,
+      "artifact_files_removed": 26,
+      "artifact_bytes_removed": 95783,
+      "remaining_algorithms": [
+        [
+          "groot17-libero10",
+          5
+        ],
+        [
+          "oft-libero10",
+          4
+        ],
+        [
+          "pi05-libero",
+          5
+        ]
+      ],
+      "offline_owner_lock_held": true,
+      "references_outside_retired_records": 0,
+      "plan_sha256": "696c9f916c391d2367cde8cc6f38138d2f312dcc2ceb198476a567311a8970d2"
+    },
+    "full_test_artifacts": {
+      "files_removed_total": 52747,
+      "reclaimed_bytes": 505225792,
+      "reclaimed_bytes_basis": "Unique regular-file payload size per device/inode; hardlink names are counted once. Physical allocated-block recovery was not separately measured.",
+      "removed_other_objects": {
+        "symlink": 1538,
+        "fifo": 6
+      },
+      "removed_directories_including_root": 48583,
+      "test_root_removed": true
+    },
+    "postmerge_test_and_expired_credential_files": {
+      "files_removed": 436,
+      "bytes_removed": 52896937,
+      "expired_private_credentials_removed": true
+    },
+    "full_test_safety_stops_resolved": [
+      "Initial cleanup stopped on test-created FIFO/socket objects before pruning; these are inventoried explicitly.",
+      "Original prune safely stopped after a hardlink deletion changed the shared inode ctime; a later candidate became stale."
+    ],
+    "retained_evidence": {
+      "files_verified_on_move": 239,
+      "bytes_on_move": 20343951,
+      "same_filesystem_move": true,
+      "large_metadata_losslessly_compressed": true
+    },
+    "installation_weights_and_download_caches_preserved": true,
+    "isolated_services_stopped": true,
+    "environment_aliases_removed_without_target_changes": true
+  },
+  "main_data_preservation": {
+    "existing_databases_checked": 7,
+    "existing_tables_checked": 54,
+    "schemas_unchanged": true,
+    "unchanged_existing_tables": 52,
+    "models_removed": [
+      "2ba995cef8884a37",
+      "e5b4c27bee2546b7"
+    ],
+    "fresh_formal_models_added": [
+      "02aa024d8936433c",
+      "59e7d539f965471d",
+      "6d05da61a7bd48d8"
+    ],
+    "retained_model_rows_unchanged": 14,
+    "old_terminal_training_jobs_removed": 2,
+    "new_external_registry_databases": [
+      "model-registry.sqlite3",
+      "external-model-validations/jobs.sqlite3"
+    ]
+  },
+  "next_goal": {
+    "scope": "RoboTwin native pi05 checkpoint/embodiment version under existing pi05 algorithm",
+    "archive_verified": true,
+    "archive_sha256": "957b07d4319746c70ed5173c2b0ae11b96872410d139931de603d9b4c974ee1c",
+    "archive_bytes": 12443100901,
+    "model_ready": false,
+    "next_steps": [
+      "Retire WIP fourth algorithm identifier; use one of three algorithm families with explicit bilateral native profile",
+      "Offline verified installation and explicit 14D norm-asset binding",
+      "Real three-camera native qualification, bounded Easy/Hard cases, interruption recovery",
+      "Later full Benchmark long tests"
+    ],
+    "robodojo": "deferred_by_user",
+    "driver_changed": false,
+    "overall_goal_status": "active"
   }
 }
