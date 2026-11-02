@@ -17,7 +17,7 @@ export type Inspection = {
   runtime_identity?: unknown; geometry?: {url?: string; complete?: boolean; omitted_geoms?: unknown[]; sha256?: string; byte_count?: number} | null;
   limitations?: string[]; task_execution: string; error?: unknown;
 }
-type VisualBundle = {format: 'glb'; entrypoint: string; files: {path: string; size_bytes: number; sha256: string; url: string}[]; limitations?: string[]; limits?: unknown}
+export type VisualBundle = {format: 'glb'; resource?: {content_sha256: string}; entrypoint: string; files: {path: string; size_bytes: number; sha256: string; url: string}[]; limitations?: string[]; limits?: unknown}
 type PreviewSource = {kind: 'native'; geometry: Geometry} | {kind: 'glb'; bundle: VisualBundle}
 type Props = {resource: Resource; busy: boolean; onBusy: (busy: boolean) => void; showNotice: (message: string, error?: boolean) => void}
 type ViewOptions = {wireframe: boolean; visual: boolean; collision: boolean; group: string}
@@ -34,7 +34,7 @@ function localURL(raw: string): string {
   if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/') || url.username || url.password || url.hash) throw new Error('预览仅允许读取本平台 API 提供的文件')
   return url.href
 }
-async function readServer(url: string, signal: AbortSignal): Promise<Response> {
+export async function readServer(url: string, signal: AbortSignal): Promise<Response> {
   const response = await fetch(localURL(url), {signal, redirect: 'error'})
   if (!response.ok) {
     const body = await response.json().catch(() => null)
@@ -159,7 +159,7 @@ function validateGLB(buffer: ArrayBuffer) {
   }
 }
 
-async function loadGLB(bundle: VisualBundle, signal: AbortSignal, manager: THREE.LoadingManager, objectURLs: string[]): Promise<{root: THREE.Group; scenes: THREE.Group[]}> {
+export async function loadGLB(bundle: VisualBundle, signal: AbortSignal, manager: THREE.LoadingManager, objectURLs: string[]): Promise<{root: THREE.Group; scenes: THREE.Group[]}> {
   if (bundle.format !== 'glb' || !bundle.files.length || bundle.files.length > 512 || bundle.files.some(file => file.size_bytes < 0 || file.size_bytes > MAX_VISUAL_BYTES) || bundle.files.reduce((sum, file) => sum + file.size_bytes, 0) > MAX_VISUAL_BYTES) throw new Error('可视化文件包超过 64 MiB 或文件数限制')
   const base = new URL('https://asset-preview.invalid/'), blobs = new Map<string, string>()
   let entry: ArrayBuffer | undefined, total = 0
@@ -201,7 +201,7 @@ async function loadGLB(bundle: VisualBundle, signal: AbortSignal, manager: THREE
   return {root: gltf.scene, scenes: gltf.scenes}
 }
 
-function validateBounds(bounds: THREE.Box3) {
+export function validateBounds(bounds: THREE.Box3) {
   if (bounds.isEmpty()) return
   const values = [...bounds.min.toArray(), ...bounds.max.toArray()], size = bounds.getSize(new THREE.Vector3())
   if (values.some(value => !Number.isFinite(value) || Math.abs(value) > 1_000_000) || size.toArray().some(value => !Number.isFinite(value) || value > 100_000)) throw new Error('几何包含无效坐标或超过交互预览范围（坐标绝对值 ≤ 100 万 m，边长 ≤ 10 万 m）；检查证据仍可查看')

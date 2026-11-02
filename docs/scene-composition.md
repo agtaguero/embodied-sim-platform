@@ -1,7 +1,7 @@
 # 场景可视编辑与 MuJoCo 原生组合
 
 本入口把固定版本的真实 MJCF/URDF 资产组成一个 MuJoCo 模型，提供编译几何、短步物理诊断和初态证据。
-它属于[前三模块计划](platform-first-three-goals.md)的场景能力；任务控制器、成功判据和执行资格仍须独立接入。
+它属于[前三模块计划](platform-first-three-goals.md)的场景能力；任务控制器、成功判据和执行资格由[组合任务模块](composed-tasks.md)独立提供，不由组合检查授予。
 
 ## 编辑、版本与真实几何
 
@@ -47,7 +47,7 @@ MuJoCo 支持解析、编辑、附着和编译模型；默认附着会移动/共
 编译后先执行 `mj_forward`，保存初态几何，再以默认零控制推进指定物理步；源 keyframe 不自动激活，也没有任务初始化或 settling 流程。
 报告分开记录引擎加载、有限数值、warning、实际初末接触及时间推进。已有穿透不因“短步通过”而被宣称无碰撞或任务成功，`task_execution` 恒为 `not_checked`。
 `model.composition` 保存实际采样位姿、配置、约束、映射、规范化 XML 摘要及资源/文件身份；暂存绝对路径在 XML 摘要输入中替换为逻辑资源身份。
-`compiled_initial_state` 保存完整 `mjSTATE_INTEGRATION` 值与 SHA，绑定组合模型和代码/运行库身份，最多 4096 个值。它目前是检查证据，不是资源实例，也没有恢复任务或继续执行 API。
+`compiled_initial_state` 保存完整 `mjSTATE_INTEGRATION` 值与 SHA，绑定组合模型和代码/运行库身份，最多 4096 个值。本检查接口将它保存为检查证据，不直接创建资源实例；可恢复任务实例由[组合任务模块](composed-tasks.md)执行任务初始化与采样后另行保存。
 
 ## API 与资源上限
 
@@ -71,5 +71,6 @@ MuJoCo 支持解析、编辑、附着和编译模型；默认附着会移动/共
 `SIM_PLATFORM_SCENE_WORK_DIR` 配置工作目录，默认 `<data_dir>/scene-compositions`；`SIM_PLATFORM_SCENE_PYTHON` 配置解释器，依次回退 `SIM_PLATFORM_RESOURCE_PYTHON`、API 当前解释器。
 worker 使用 Linux CPU 45 秒、地址空间 2 GiB、55 秒 alarm、父进程死亡联动和输出上限；服务端等待上限 65 秒。它是受限本地子进程，不具备容器 namespace、远程调度或网络隔离。
 后续容器应固定代码与 Python/MuJoCo/NumPy，映射持久资源库和私有工作目录，维持路径、锁、身份与清理合同。当前未交付镜像、PVC/K8s、跨机恢复或持久任务领取。
-任务控制器/观测映射/成功与终止规则、场景到实例的消费仍待完成；[平台计划](platform-first-three-goals.md)的 G2 官方评测计划及可恢复执行、G3 数据获取与管理闭环也不由本次场景检查覆盖。
+首批文件 Panda 推物已通过[组合任务与精确恢复验收](validation/validation-composed-tasks-20261102.json)，包含控制器、观测、成功与终止规则、任务初始化和资源实例。
+固定实例随后接入[专家生成](resource-dataset-consumption.md)与[真实模型评测](resource-model-evaluation.md)。这些资格属于各自冻结任务和执行合同，不能从本页的零控制组合检查推导；其他任务／引擎及[平台计划](platform-first-three-goals.md)的 G2/G3 扩展继续独立验收。
 已有[portable Panda 任务试运行](resource-native-trials.md)仍遵守原模板边界；组合检查通过不能赋予任意资产该模板的执行资格。

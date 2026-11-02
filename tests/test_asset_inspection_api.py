@@ -80,7 +80,9 @@ def test_real_subprocess_load_step_geometry_and_restart(api,tmp_path):
     assert report['engine_load']['status']=='passed' and report['physics']['status']=='passed'
     assert report['physics']['completed_steps']==7 and report['physics']['simulation_seconds']==pytest.approx(.014)
     assert report['task_execution']=='not_checked'
-    geometry=client.get(report['geometry']['url']).json()
+    response=client.get(report['geometry']['url'])
+    assert hashlib.sha256(response.content).hexdigest()==report['geometry']['sha256']
+    geometry=response.json()
     assert geometry['geoms'][0]['type']=='sphere' and geometry['geoms'][0]['position'][2]==1
     assert hashlib.sha256(encoded(geometry)).hexdigest()==report['geometry']['sha256']
     assert client.get('/api/resources/'+record['resource_id']).json()==record

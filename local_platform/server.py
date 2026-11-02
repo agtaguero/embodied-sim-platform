@@ -1047,6 +1047,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .resource_files.gc_api import mount_resource_gc_api
     from .asset_inspection.service import AssetInspectionService
     from .asset_inspection.api import mount_asset_inspection_api
+    from .asset_capabilities.service import AssetCapabilityService
+    from .asset_capabilities.api import mount_asset_capabilities_api
     from .scene_composition.service import SceneCompositionService
     from .scene_composition.api import mount_scene_composition_api
     from .composed_tasks.service import ComposedTaskService
@@ -1085,6 +1087,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"))
     resource_packages = ResourcePackageService(resource_files)
     asset_inspection = AssetInspectionService(resource_files, manager.directory)
+    asset_capabilities = AssetCapabilityService(resource_files, asset_inspection)
     scene_composition = SceneCompositionService(resource_files, manager.directory)
     composed_tasks = ComposedTaskService(resource_files, manager.directory)
     data_assets = DataAssetService(manager.directory)
@@ -1157,6 +1160,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.resource_files = resource_files
     app.state.resource_packages = resource_packages
     app.state.asset_inspection = asset_inspection
+    app.state.asset_capabilities = asset_capabilities
     app.state.scene_composition = scene_composition
     app.state.composed_tasks = composed_tasks
     app.state.data_assets = data_assets
@@ -1181,6 +1185,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_resource_packages_api(app, resource_packages)
     mount_resource_gc_api(app, resource_files.gc)
     mount_asset_inspection_api(app, asset_inspection)
+    mount_asset_capabilities_api(app, asset_capabilities)
     mount_scene_composition_api(app, scene_composition)
     mount_composed_tasks_api(app, composed_tasks)
     mount_data_assets_api(app, data_assets)

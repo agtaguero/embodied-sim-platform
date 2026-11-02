@@ -1,5 +1,6 @@
 """HTTP entry points for metadata registration, never native execution."""
 from fastapi import APIRouter, HTTPException, Query, Request
+from typing import Literal
 from pydantic import ValidationError
 
 from .models import CopyRequest, Kind, ResourceContent, VersionRequest
@@ -11,8 +12,9 @@ def mount_resource_api(app, service):
     @router.get("")
     def resources(kind: Kind | None = None, query: str = Query(default="", max_length=300),
                   tag: str = Query(default="", max_length=80), page: int = Query(default=1, ge=1),
-                  page_size: int = Query(default=20, ge=1, le=100)):
-        return service.list(kind=kind, query=query, tag=tag, page=page, page_size=page_size)
+                  page_size: int = Query(default=20, ge=1, le=100),
+                  asset_type: Literal['robot', 'gripper', 'object', 'furniture', 'environment', 'material'] | None = None):
+        return service.list(kind=kind, query=query, tag=tag, page=page, page_size=page_size, asset_type=asset_type)
 
     @router.post("", status_code=201)
     def create(spec: ResourceContent):

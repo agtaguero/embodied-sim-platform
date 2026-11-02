@@ -4,7 +4,7 @@
 
 - [任务级数据生产路线索引](generation-route-index.md)：统一查找专家、模型、扩增及已有数据入口，保留任务级证据、阻塞与用户暂缓状态。
 - [模型采集计划历史](model-generation-history.md)：全部历史的分页与筛选、独立加载及所选详情，沿用现有冻结计划和采集账本。
-- [统一数据生产批次工作台](generation-batch-workbench.md)：组合已有冻结子计划，管理有限累计预算、控制权、取消收尾、持久恢复与分单位产量；已实现，待本轮原生验收。
+- [统一数据生产批次工作台](generation-batch-workbench.md)：组合已有冻结子计划，管理有限累计预算、控制权、取消收尾、持久恢复与分单位产量；真实混合批次、双专家并发及模型取消重启恢复已验收并合入主线，见[验收记录](validation/validation-generation-batch-workbench-20261102.json)。
 
 - [资源原生试运行](resource-native-trials.md)：首个 MuJoCo + Panda 模板的实际配置范围、完整初态与执行身份、试运行 API 和容器迁移边界。
 - [资产交互预览与原生检查](asset-inspection.md)：MJCF/URDF 实际加载、短步诊断、紧凑网格预览及 GLB 本地材质支持范围。
@@ -31,6 +31,7 @@
 
 ## 当前工作台
 
+- [资产能力卡片与固定版本缩略图](asset-capability-cards.md)：资产子类型筛选、固定适配、历史阶段与当前依赖区分、摘要核验后的几何缩略图；本轮页面19项通过，主线集成与最终清理待完成。
 - [资源文件存储与静态检查](resource-files.md)：实际文件上传、固定版本读回、有限静态检查、受引用保护的字节回收与崩溃恢复。
 
 - [工程目录与路径约定](project-layout.md)：文件放置、路径迁移和本机数据边界。

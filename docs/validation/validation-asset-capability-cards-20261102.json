@@ -1,0 +1,265 @@
+{
+  "schema_version": "asset-capability-cards.validation.v1",
+  "recorded_at": "2026-11-02T05:19:38.822591+00:00",
+  "status": "VALIDATION_PASSED_INTEGRATION_PENDING",
+  "scope": "G1 asset subtype filters, fixed-version capability cards, historical native geometry and visual-only GLB thumbnails",
+  "base_commit": "b182b4f",
+  "goal_status": "active",
+  "g1_overall_complete": false,
+  "evidence_root": "/tmp/asset-capability-cards-20261102",
+  "checks": {
+    "focused": {
+      "passed": 38,
+      "asset_capabilities": 20,
+      "resource_registry": 18,
+      "warnings": 1,
+      "seconds": 5.87,
+      "evidence": "backend/summary.json"
+    },
+    "geometry_api": {
+      "passed": 30,
+      "warnings": 1,
+      "seconds": 1.39,
+      "evidence": "geometry-tests.xml"
+    },
+    "full_regression": {
+      "passed": 6276,
+      "skipped": 39,
+      "warnings": 2,
+      "seconds": 212.6,
+      "evidence": "full-tests.xml",
+      "skips_are_not_native_passes": true
+    },
+    "frontend_build": {
+      "status": "passed",
+      "files": 9,
+      "sha256": "d0018911e04c80f56ad27cdebdc188ddba3e86cbd60c82f3f8ef412e4feda0a2",
+      "source_and_dist_stable_during_browser": true
+    },
+    "native": {
+      "passed": 4,
+      "items": [
+        {
+          "name": "任务文件支撑面",
+          "resource": {
+            "kind": "asset",
+            "resource_id": "res_02bfc2fc376845c9937da818e42a25bb",
+            "version_id": "ver_433ebdf24b104dad84aae0a8e49dae09",
+            "content_sha256": "ffca950c81f5d1b0f29089a366d23bca91f4fde3a95eabf6a9f5ada6f17bfda2"
+          },
+          "report_id": "ain-792297c2a6e649bcb1b9db8cdf35469e",
+          "engine_load": "passed",
+          "short_step": "passed",
+          "completed_steps": 10,
+          "task_execution": "not_checked",
+          "geometry_sha256": "86052be107cf7952368f7d5b0d097db278accb93e43b5c38bb822eb82088160a",
+          "initial_contacts": {
+            "count": 0,
+            "min_distance": null
+          }
+        },
+        {
+          "name": "任务文件方块",
+          "resource": {
+            "kind": "asset",
+            "resource_id": "res_305ae0575abf47ea9a48922404a50e50",
+            "version_id": "ver_ae60607bf6804ff9b5a110e25e6bf001",
+            "content_sha256": "3317cee3b42a42d07ea206e010cd3b82144445aec2a31b20733e5a328f983f85"
+          },
+          "report_id": "ain-46945272d1b643da89e0e142a1521473",
+          "engine_load": "passed",
+          "short_step": "passed",
+          "completed_steps": 10,
+          "task_execution": "not_checked",
+          "geometry_sha256": "f60ff3d66bfaf29efe7ca95e43e0a3431f6532ab1c7731df1c1f9f3caa629c2d",
+          "initial_contacts": {
+            "count": 0,
+            "min_distance": null
+          }
+        },
+        {
+          "name": "完整 Panda 任务机器人",
+          "resource": {
+            "kind": "asset",
+            "resource_id": "res_23889b21d27c4436a0a58bc11ed1ec18",
+            "version_id": "ver_2c6a916190c54bba8ec5a77f71c47001",
+            "content_sha256": "899a63572848cf8dfd00db0907b3f5a1025c6961a167766076bf2ee555fbd56f"
+          },
+          "report_id": "ain-d1943b3e62b94d65b7a4099e64a061ee",
+          "engine_load": "passed",
+          "short_step": "passed",
+          "completed_steps": 10,
+          "task_execution": "not_checked",
+          "geometry_sha256": "0cf5587e39d7a859133aa409f76da9f5aab7ad464ac25c6477a92794fa32c464",
+          "initial_contacts": {
+            "count": 10,
+            "min_distance": -0.03024232778962362
+          }
+        },
+        {
+          "name": "Panda · MuJoCo 原生适配",
+          "resource": {
+            "kind": "adaptation",
+            "resource_id": "res_1332abf7694046b28df45e4a8393ffbe",
+            "version_id": "ver_8c5e5c49a4b54b4d9dbf402e16f38fc4",
+            "content_sha256": "507fa9c32fd0edb616029fee6f23c2480735b0b1fb4fc129fcdaa628a39034dd"
+          },
+          "report_id": "ain-3db710cec33447bfbff5f9cdcab35962",
+          "engine_load": "passed",
+          "short_step": "passed",
+          "completed_steps": 10,
+          "task_execution": "not_checked",
+          "geometry_sha256": "0cf5587e39d7a859133aa409f76da9f5aab7ad464ac25c6477a92794fa32c464",
+          "initial_contacts": {
+            "count": 10,
+            "min_distance": -0.03024232778962362
+          }
+        }
+      ],
+      "collision_free_claim": false,
+      "model_policy_run": false
+    }
+  },
+  "browser": {
+    "pass": true,
+    "checks_passed": 19,
+    "checks_total": 19,
+    "real_api": "http://127.0.0.1:8185",
+    "requests": 206,
+    "allowed_readonly_summary_posts": 23,
+    "other_writes": 0,
+    "downloads": 0,
+    "external_requests": 0,
+    "javascript_errors": 0,
+    "expected_injected_503": 2,
+    "webgl_performance_warnings": 1,
+    "thumbnail_queue_peak": 2,
+    "queue_contexts_created_and_released": {
+      "created": 3,
+      "lost": 3
+    },
+    "gpu_cleanup_main": {
+      "created": 9,
+      "lost": 9,
+      "active": 0,
+      "peak": 2,
+      "png": 4,
+      "fetchActive": 0,
+      "fetchPeak": 1,
+      "digests": [
+        {
+          "bytes": 8578472,
+          "sha256": "0cf5587e39d7a859133aa409f76da9f5aab7ad464ac25c6477a92794fa32c464"
+        },
+        {
+          "bytes": 396,
+          "sha256": "86052be107cf7952368f7d5b0d097db278accb93e43b5c38bb822eb82088160a"
+        },
+        {
+          "bytes": 532,
+          "sha256": "bde77a0e83507ea6be38c42f06af21321d9654756c6c99e765fd4806223d8341"
+        },
+        {
+          "bytes": 8578472,
+          "sha256": "0cf5587e39d7a859133aa409f76da9f5aab7ad464ac25c6477a92794fa32c464"
+        },
+        {
+          "bytes": 532,
+          "sha256": "bde77a0e83507ea6be38c42f06af21321d9654756c6c99e765fd4806223d8341"
+        }
+      ]
+    },
+    "mobile": {
+      "html": 390,
+      "body": 390,
+      "viewport": 390,
+      "sidebar": {
+        "x": -224,
+        "y": 0,
+        "width": 224,
+        "height": 844,
+        "top": 0,
+        "right": 0,
+        "bottom": 844,
+        "left": -224
+      }
+    },
+    "source_dist_hashes_stable": true,
+    "browser_closed": true,
+    "service_8185_preserved": true,
+    "scope": "6 real assets and 2 adaptations, native historical geometry and visual-only GLB. Read-only API. Faults/delays/reference mismatch/original-byte mutation and all-visible queue instrumentation are local browser injections explicitly separated. No native check, resource creation or execution triggered.",
+    "harness_corrections": [
+      "Stage-list selector scoped to visible summary rather than hidden expanded duplicate.",
+      "State assertion scoped to stage result rather than explanatory text.",
+      "Mobile screenshot taken after responsive sidebar CSS transition completed."
+    ]
+  },
+  "evidence_identity": {
+    "unchanged_execution_files": 298,
+    "all_equal_to_base": true,
+    "native_worker_or_execution_identity_changed": false,
+    "source_build_evidence": "source-build-evidence.json",
+    "source_build_evidence_sha256": "1f544df5406786c7df9a7d6a7da21b3474e0c71a05ae31da4810a652e5bca435",
+    "browser_summary_sha256": "ab5ca1dcab369da687cd9c4b7619c480c4eaf72a440b2c92a1286adb1b00b87a"
+  },
+  "contract": {
+    "max_fixed_references_per_readonly_post": 20,
+    "max_adaptation_versions_per_asset": 10,
+    "max_file_lstat_observations_per_request": 4096,
+    "summary_creates_checks": false,
+    "summary_launches_native_processes": false,
+    "summary_hashes_asset_bytes": false,
+    "current_runtime_dependency_status": "unknown",
+    "native_stage_results": "historical; stale identity and missing/unsafe files explicit; not current execution readiness",
+    "thumbnail_native_sha": "original canonical HTTP response bytes checked against stored geometry SHA before JSON decoding",
+    "thumbnail_max_concurrent": 2,
+    "thumbnail_max_cached_png": 48
+  },
+  "integration": {
+    "status": "pending_root_closeout",
+    "branch": "codex/asset-capability-cards",
+    "feature_commit": null,
+    "main_merged": false,
+    "postmerge_verified": false,
+    "branch_cleaned": false,
+    "pushed": false
+  },
+  "cleanup": {
+    "status": "partial_complete_final_closeout_pending",
+    "backend_tests": {
+      "inventory": "cleanup-inventory.json.gz",
+      "inventory_uncompressed_sha256": "b7dd7e7290a1b54ef9659bf0c23b4f481529b6b2c10926ed117790dd21422297",
+      "removed_files_and_symlinks": 421,
+      "removed_regular_file_bytes": 10572660,
+      "removed_roots": [
+        "/tmp/asset-capability-backend-tests-20261102",
+        "/tmp/asset-capability-backend-tests-host-20261102",
+        "/tmp/asset-capability-backend-final-20261102",
+        "/tmp/asset-capability-backend-verified-20261102"
+      ],
+      "retained": "summary and compressed per-file inventory now under evidence_root/backend/"
+    },
+    "backend_evidence_current_path": "backend/",
+    "backend_previous_path_relocated": true,
+    "service_stop_evidence": "native/stop-result.json",
+    "service_stop": {
+      "pid": 3827569,
+      "signal": "SIGTERM",
+      "exited": true,
+      "fixture_retained_for": "G4 fixed-version native/GLB readback",
+      "browser_closed": true
+    },
+    "native_fixture": "retained for G4; not scheduled for deletion in this unit",
+    "native_staging": "no residue after checks",
+    "final_inventory_and_postmerge_cleanup": "pending root closeout"
+  },
+  "limitations": [
+    "G1 remains in progress: more geometry constraints/randomization/task-model/engine support need separate implementation and acceptance.",
+    "Four short native inspections do not qualify controllers, collision-free scenes, task success or official benchmark scores.",
+    "Existing historical native identity cannot prove current complete interpreter/runtime/install/asset-byte equivalence.",
+    "No GPU model rerun; 298 existing execution-source files unchanged.",
+    "Browser faults, delays, reference mismatch and original-response mutation are local injections; stored native evidence unchanged.",
+    "Full regression skipped optional native inputs are not counted as native passes.",
+    "Main integration, postmerge verification and final artifact/branch cleanup remain pending."
+  ]
+}

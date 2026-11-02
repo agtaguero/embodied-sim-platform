@@ -1,7 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .visual import visual_bundle
+from .service import encoded
 
 
 class InspectionRequest(BaseModel):
@@ -14,7 +15,9 @@ def mount_asset_inspection_api(app, service):
 
     @router.get('/reports/{report_id}/geometry')
     def geometry(report_id: str):
-        return service.geometry(report_id)
+        # Preserve canonical geometry bytes so list thumbnails can verify the
+        # immutable report digest before parsing and rendering them.
+        return Response(content=encoded(service.geometry(report_id)), media_type="application/json")
 
     @router.get('/{resource_id}/versions/{version_id}/visual-bundle')
     def visual(resource_id: str, version_id: str):

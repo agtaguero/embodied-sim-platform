@@ -48,4 +48,10 @@
 当前未声明分布式调度、K8s 部署或训练/遥操接入已经完成。
 
 控制器仅覆盖已明确支持的几何、关节、执行器和任务条件；不保证任意编辑后
-场景都能成功。固定实例已通过[专家数据生成](resource-dataset-consumption.md)消费同一实例合同，保存真实轨迹及数据资产关联。模型评测消费继续实施；不能用另一次 seed 重建或旧 portable 场景冒充此实例。
+场景都能成功。固定实例已接入[专家数据生成](resource-dataset-consumption.md)、
+[真实模型评测](resource-model-evaluation.md)及[真实模型采集](model-rollout-collection.md)，
+消费同一保存初态和固定依赖；不能用另一次 seed 重建或旧 portable 场景冒充。
+首批专家数据读回与 π0.5 动作闭环分别见[生成验收](validation/validation-resource-datasets-20261102.json)、
+[评测验收](validation/validation-resource-model-evaluation-20261102.json)和
+[采集验收](validation/validation-model-rollout-collection-20261102.json)。π0.5 的正常
+任务失败如实保留，不代表任务成功；其他模型和任务组合仍需各自验收。
