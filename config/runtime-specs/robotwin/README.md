@@ -87,6 +87,28 @@ later explicit invocation. Only the full fixed archive SHA permits
 `archive_verified`; it still leaves `model_ready: false`. Do not restart the old
 aria2 driver against this archive while the new resume ledger is in use.
 
+## Install the verified archive offline
+
+After the resume process exits with `archive_verified`, use the offline installer:
+
+```bash
+python3 scripts/setup/install_robotwin_pi05_archive.py \
+  --archive /absolute/path/to/archive.tar.gz \
+  --destination /absolute/path/to/pi05-robotwin
+# Add --execute after inspecting the preflight result.
+```
+
+The installer independently checks the full pinned size/SHA and tar contents; the
+presence of an unchanged `.aria2` file does not prevent installation. It holds the
+same archive lock as the downloader. It rejects links, special/sparse records,
+unsafe or duplicate paths, more than 10000 member headers, and over 64 GiB of
+uncompressed content. Execution writes an exclusive private staging directory,
+flushes files and directories, then publishes the complete inventory using an
+atomic operation that refuses to replace a destination. Existing destinations or
+staging directories are never overwritten. Failures report the retained staging
+path for inspection; they do not delete cached input. `installed_not_ready` means
+only that extraction completed; binding and real model validation follow below.
+
 ## Prepare the official bilateral Pi05 binding
 
 `scripts/setup/setup_robotwin_pi05_binding.py` freezes an already completed

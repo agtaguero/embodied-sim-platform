@@ -8,7 +8,8 @@
   "pushed": false,
   "scope": [
     "Bounded OpenSSL archive resume preserving aria2 completed pieces",
-    "Offline complete-installation binding preparation with frozen source and runtime identity"
+    "Offline complete-installation binding preparation with frozen source and runtime identity",
+    "Offline pinned archive extraction with bounded inventory and atomic no-replace publication"
   ],
   "checks": {
     "resume_fixture_tests": {
@@ -100,7 +101,44 @@
         "sha256": "a010d1ff49b781f38721bad80605077b7b337fb6b8d971f233172f1ea6a5573f",
         "purpose": "public fixed archive HTTPS Range transport check; not archive/model validation"
       }
-    ]
+    ],
+    "offline_archive_installation": {
+      "schema": "robotwin-offline-archive-install-development.v1",
+      "owned_files": {
+        "scripts/setup/install_robotwin_pi05_archive.py": {
+          "bytes": 15866,
+          "sha256": "e023a3ec02817f836802c08f95bf75b638f3999365e387884cb668019a0ae83c"
+        },
+        "tests/test_robotwin_archive_install.py": {
+          "bytes": 16736,
+          "sha256": "21d92ad7af32a6af3a7d04a5a3a2aa93ec95dada0b5ef979a50fd69cd6b97e41"
+        }
+      },
+      "checks": {
+        "offline_installer": {
+          "passed": 52,
+          "seconds": 0.28
+        },
+        "offline_installer_and_resume": {
+          "passed": 104,
+          "seconds": 2.64
+        },
+        "cli_help": "passed",
+        "compile_and_whitespace": "passed",
+        "git_diff_check": "passed"
+      },
+      "real_archive_read_or_locked": false,
+      "actual_installation_executed": false,
+      "model_loaded": false,
+      "gpu_used": false,
+      "model_ready": false,
+      "fixture_scope": "Tiny synthetic tar.gz archives inject internal ArchiveSpec only; actual CLI cannot override official identity. This is software boundary validation, not model acceptance.",
+      "official_archive": {
+        "revision": "a967b852afa21a9cbf19a198f7e653109042e87c",
+        "bytes": 12443100901,
+        "sha256": "957b07d4319746c70ed5173c2b0ae11b96872410d139931de603d9b4c974ee1c"
+      }
+    }
   },
   "acquisition_launch": {
     "unit": "sim-platform-robotwin-pi05-curl-resume-20261102.service",
@@ -116,7 +154,8 @@
     "binding": "/tmp/robotwin-binding-installation-20261102/cleanup-summary.json",
     "resume_fixtures": "/tmp/robotwin-archive-resume-20261102/smallfixture-final-cleanup.json",
     "transport_samples": "/tmp/robotwin-archive-resume-20261102/network/probe-sample-cleanup.json",
-    "official_archive_runtime_models_and_install_caches": "preserved"
+    "official_archive_runtime_models_and_install_caches": "preserved",
+    "offline_installer": "/tmp/robotwin-archive-install-20261102/cleanup-summary.json"
   },
   "not_accepted": [
     "Complete archive and installed model until final SHA and inventory checks pass",
@@ -138,6 +177,8 @@
     "scripts/setup/setup_robotwin_pi05_binding.py": "275cf9893264d36c28ee06c2d33e443bb719dddbb301da63a984f58b9a5ac634",
     "scripts/setup/resume_robotwin_pi05.py": "57b75d7c9e939544ca1de232ff231b9aa3282548468570e384c164f95f60d10e",
     "tests/test_robotwin_installation.py": "dca1b732d1ab6b0664629884ee9228d691328c84ba68d5ab529d16407266debf",
-    "tests/test_robotwin_archive_resume.py": "f1d68c19cdce3009f1cbf55ce2a1a0e1fef590fae2e2972ebb5e3985a814b247"
+    "tests/test_robotwin_archive_resume.py": "f1d68c19cdce3009f1cbf55ce2a1a0e1fef590fae2e2972ebb5e3985a814b247",
+    "scripts/setup/install_robotwin_pi05_archive.py": "e023a3ec02817f836802c08f95bf75b638f3999365e387884cb668019a0ae83c",
+    "tests/test_robotwin_archive_install.py": "21d92ad7af32a6af3a7d04a5a3a2aa93ec95dada0b5ef979a50fd69cd6b97e41"
   }
 }
