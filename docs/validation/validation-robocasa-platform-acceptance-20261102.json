@@ -1,0 +1,592 @@
+{
+  "schema": "local-validation.v1",
+  "date": "2026-11-02",
+  "status": "passed_for_bounded_local_platform_scope",
+  "scope": "Fresh native qualification, complete plan definitions, bounded real cancellation/restart/recovery, comparison/export/UI, final main activation and preservation. Full benchmark performance remains a separate milestone.",
+  "source": {
+    "git_head": "c09e5a2bdb665504d3e8e3889cfff11b12ca8fd7",
+    "source_sha256": "54ddbff717798234e32042fc711c460913913368f5fd15fef93f4aa4e0a864f6",
+    "repo": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform",
+    "frozen_files_sha256": {
+      "local_platform/robocasa_execution/native.py": "e2b377023ea0591bc5d0ecae2112a91a11695d86427657c5e69138fd13e182c8",
+      "local_platform/robocasa_execution/runner.py": "c11582f545aa531a06bb4d534f426cb33488176dd60ef8d04c2827d1dd25b6d4",
+      "local_platform/robocasa_execution/model_registry.py": "6376fe327b66e5b0b4b5a41e4848bfa5d9c1a469022f5141db0452a200469b3d"
+    },
+    "evidence": {
+      "path": "binding-source.json",
+      "sha256": "8bf4cabb858d39205543b06ab0e2d4c510653ee8e3a8698f9383f68b5b971fce",
+      "size_bytes": 101530
+    },
+    "unchanged_through_service_stop": true
+  },
+  "evidence_root": "/tmp/robocasa-platform-acceptance-20261102/run5",
+  "qualification": {
+    "id": "1847551e8f4f4b45",
+    "status": "READY",
+    "algorithm": "pi05-libero",
+    "benchmark_id": "robocasa",
+    "execution_profile": "robocasa-pandaomron-pi05.v1",
+    "io_profile_id": "robocasa-pandaomron-pi05.v1",
+    "identity_sha256": "ee5657e3433b55b82e0acd1229ce71b1db397b7c193829180adab9c396f66810",
+    "qualification_sha256": "06198334db88f58df9aa9545c6280dfe0498bfce335b8173f109d047e348af27",
+    "manifest_sha256": "826589ecc9b5761702f5d107514e901fba8d2558889f549f886c8675052c662d",
+    "weights_sha256": "1e85d7945babeebf4b49db4a748a8f612e13d7a520d715371710253336124a3b",
+    "model_ready": true,
+    "native_control_verified": false,
+    "case": {
+      "seed": 7,
+      "slot_index": 0,
+      "split": "pretrain",
+      "task_id": "CloseToasterOvenDoor"
+    },
+    "finite": true,
+    "shape": [
+      50,
+      12
+    ],
+    "prediction_horizon": 50,
+    "execution_horizon": 5,
+    "forward": {
+      "actions_sha256": "deeb2ae62e926a7a57eff545d0aa49ed98fa16620b59e795e16bac93ff20656c",
+      "identity_sha256": "ee5657e3433b55b82e0acd1229ce71b1db397b7c193829180adab9c396f66810",
+      "index": 1,
+      "observation_sha256": "c863e9ac4da5c27794d219d11d4a32d3362b8da02d6226256d17033bdbb66e1a",
+      "real_model_forward": true,
+      "rng_after": {
+        "implementation": "threefry2x32",
+        "key_data": [
+          1797259609,
+          2579123966
+        ]
+      },
+      "rng_before": {
+        "implementation": "threefry2x32",
+        "key_data": [
+          0,
+          0
+        ]
+      }
+    },
+    "qualification_evidence": {
+      "path": "data/models/1847551e8f4f4b45/robocasa-qualification.json",
+      "sha256": "06198334db88f58df9aa9545c6280dfe0498bfce335b8173f109d047e348af27",
+      "size_bytes": 812436
+    },
+    "model_status_evidence": {
+      "path": "collections/20261102T145446.393877Z-6bce75f3/model-status.json",
+      "sha256": "02da5d13b156956da0b171ffe115997d887044f9aba0a7c22c4f18a427c7e8d8",
+      "size_bytes": 23022
+    }
+  },
+  "executions": {
+    "full2500": {
+      "id": "rce-0b4ace786d0f49908605dce207a82039",
+      "plan_id": "pp-5ac2697c5048401ab8d3353b1aca57f4",
+      "model_id": "1847551e8f4f4b45",
+      "protocol_id": "robocasa-target50-pretrain.v2",
+      "classification": "complete",
+      "requested_cases": 2500,
+      "official_denominator": 2500,
+      "scored": 0,
+      "success": 0,
+      "failure": 0,
+      "interrupted": 0,
+      "unexecuted": 2500,
+      "status": "INCOMPLETE",
+      "reference_pipeline_conformance": "NOT_VERIFIED",
+      "official_score_available": false
+    },
+    "task50": {
+      "id": "rce-f79941e642c344e3a2d6f092fa36d929",
+      "plan_id": "pp-5f53f2e16b084f1f9e477b16997ece52",
+      "model_id": "1847551e8f4f4b45",
+      "protocol_id": "robocasa-target50-pretrain.v2",
+      "classification": "official_subset",
+      "requested_cases": 50,
+      "official_denominator": 50,
+      "scored": 2,
+      "success": 0,
+      "failure": 2,
+      "interrupted": 1,
+      "unexecuted": 48,
+      "status": "INCOMPLETE",
+      "reference_pipeline_conformance": "NOT_VERIFIED",
+      "official_score_available": false
+    }
+  },
+  "native_sequence": {
+    "first_case": {
+      "status": "case_budget_reached",
+      "cursor": 1,
+      "new_cases": 1,
+      "replayed_cases": 0,
+      "replayed_actions": 0,
+      "attempted_native_actions": 450,
+      "replayed_render_retries": 0,
+      "replayed_render_retry_diagnostics_omitted": 0,
+      "replayed_render_retry_diagnostics_sha256": null,
+      "invocation_id": "02c0b8364fc4416393e7795bcc4adea3",
+      "result_reference": {
+        "path": "data/robocasa-executions/streams/rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/.worker-invocations/02c0b8364fc4416393e7795bcc4adea3/result.json",
+        "sha256": "df2cf7a1598cba96f69fb9215ad1cbdb65182354aab319f80c716077e875c9c1",
+        "size_bytes": 3923
+      },
+      "attempt": {
+        "attempt_id": "6509994fe59e496eab0ae0fa2bac5f2d",
+        "case_id": "case-6298d5ae70fa6665f909ff823fbbcc3af85423e5c12e4842f6d092991c82624f",
+        "case_index": 0,
+        "steps": 450,
+        "success": false,
+        "outcome": "task_failure",
+        "completed": true
+      },
+      "attempt_evidence_references": [
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/6509994fe59e496eab0ae0fa2bac5f2d/initial.json",
+          "sha256": "3a27c3669710f6be8322629fc5e7b5292eeef80401c11f02f95612c471829c39",
+          "size_bytes": 919580
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/6509994fe59e496eab0ae0fa2bac5f2d/initial_observation.json",
+          "sha256": "2f5a50656ac95afe5d469ea88948c76b56f270ec2b40a1f97e68317169ea969a",
+          "size_bytes": 786999
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/6509994fe59e496eab0ae0fa2bac5f2d/trajectory.jsonl",
+          "sha256": "5624d630b58123ece28f84c1fe655aa6bc1739ed54a65380e0139366c07bb7ad",
+          "size_bytes": 2599775
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/6509994fe59e496eab0ae0fa2bac5f2d/final_observation.json",
+          "sha256": "125bbd9424bf24b63a8ba35c158b3facd0c9f58fa82c8d537099bf0652e7ec5d",
+          "size_bytes": 787011
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/6509994fe59e496eab0ae0fa2bac5f2d/final.json",
+          "sha256": "d3f36932712f4449567156740fa3bc50c26f80543db3738fc4521ff81a17ae8d",
+          "size_bytes": 911387
+        }
+      ]
+    },
+    "cancel_second": {
+      "status": "cancelled",
+      "cursor": 1,
+      "new_cases": 0,
+      "replayed_cases": 1,
+      "replayed_actions": 450,
+      "attempted_native_actions": 455,
+      "replayed_render_retries": 1,
+      "replayed_render_retry_diagnostics_omitted": 0,
+      "replayed_render_retry_diagnostics_sha256": "6a4c28602dd84eff1a39bab5e30c4a044c14cde4d854d7bbe349bef6c6a70369",
+      "invocation_id": "e5d1740900fa4595a0dba8055fcc3635",
+      "result_reference": {
+        "path": "data/robocasa-executions/streams/rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/.worker-invocations/e5d1740900fa4595a0dba8055fcc3635/result.json",
+        "sha256": "fa880dbbadb94c1e19c45e60f4dd7f06f6f1a3dd44166e8a9e0150ea3920f896",
+        "size_bytes": 4750
+      },
+      "attempt": {
+        "attempt_id": "7673fb3eeaaf446b80f23d03b7d445cc",
+        "case_id": "case-d027a364165dcfc9f186152f18b44bc7a93d17367dce21bbe2ecd34546ab47c9",
+        "case_index": 1,
+        "steps": 5,
+        "success": false,
+        "outcome": "cancelled",
+        "completed": false
+      },
+      "attempt_evidence_references": [
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/7673fb3eeaaf446b80f23d03b7d445cc/initial.json",
+          "sha256": "65dd51fe44c3b770122605147cf16aa3238dc9651a6382dfd7490c0ef18d6191",
+          "size_bytes": 525203
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/7673fb3eeaaf446b80f23d03b7d445cc/initial_observation.json",
+          "sha256": "74c91ce63d2f29fde8e84911c3db9918f310691a24fe2fb637d8726a544b69c8",
+          "size_bytes": 786999
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/7673fb3eeaaf446b80f23d03b7d445cc/trajectory.jsonl",
+          "sha256": "2072a1f9d7e6b8cd2f035fdec604d3f2e13e34d62a09b2b98c66d12c7c995556",
+          "size_bytes": 28891
+        }
+      ],
+      "render_retry_events": [
+        {
+          "before_image_sha256": {
+            "video.robot0_agentview_left": "144b0b5ad1c4608488b01720427b26004825a64f63d24baeea72f774f6d16a2a",
+            "video.robot0_agentview_right": "fe173e9ef35c54fd5abacfd41f6f4e6e17057d52ebc388e342a60fb9d9e2f5eb",
+            "video.robot0_eye_in_hand": "f625be25134e264079ec4d204e2028e120470cdaf521ea389349a4d5f698097b"
+          },
+          "case_id": "case-6298d5ae70fa6665f909ff823fbbcc3af85423e5c12e4842f6d092991c82624f",
+          "expected_image_sha256": {
+            "video.robot0_agentview_left": "dd4b844eba80b528a80eb7003c07635afe079fc4a782c4f300af21d3d9cc7b31",
+            "video.robot0_agentview_right": "fe173e9ef35c54fd5abacfd41f6f4e6e17057d52ebc388e342a60fb9d9e2f5eb",
+            "video.robot0_eye_in_hand": "f625be25134e264079ec4d204e2028e120470cdaf521ea389349a4d5f698097b"
+          },
+          "new_image_sha256": {
+            "video.robot0_agentview_left": "dd4b844eba80b528a80eb7003c07635afe079fc4a782c4f300af21d3d9cc7b31",
+            "video.robot0_agentview_right": "fe173e9ef35c54fd5abacfd41f6f4e6e17057d52ebc388e342a60fb9d9e2f5eb",
+            "video.robot0_eye_in_hand": "f625be25134e264079ec4d204e2028e120470cdaf521ea389349a4d5f698097b"
+          },
+          "original_image_sha256": {
+            "video.robot0_agentview_left": "144b0b5ad1c4608488b01720427b26004825a64f63d24baeea72f774f6d16a2a",
+            "video.robot0_agentview_right": "fe173e9ef35c54fd5abacfd41f6f4e6e17057d52ebc388e342a60fb9d9e2f5eb",
+            "video.robot0_eye_in_hand": "f625be25134e264079ec4d204e2028e120470cdaf521ea389349a4d5f698097b"
+          },
+          "remaining_image_only": false,
+          "retry": 1,
+          "step": 374,
+          "transition_equal": true
+        }
+      ]
+    },
+    "resumed_case": {
+      "status": "case_budget_reached",
+      "cursor": 2,
+      "new_cases": 1,
+      "replayed_cases": 1,
+      "replayed_actions": 450,
+      "attempted_native_actions": 900,
+      "replayed_render_retries": 0,
+      "replayed_render_retry_diagnostics_omitted": 0,
+      "replayed_render_retry_diagnostics_sha256": null,
+      "invocation_id": "b3a8eb32cabd4a75aa4432a1d919252e",
+      "result_reference": {
+        "path": "data/robocasa-executions/streams/rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/.worker-invocations/b3a8eb32cabd4a75aa4432a1d919252e/result.json",
+        "sha256": "eb24ea9a520728a2ba683d90b3f5d4e48911575feb9dfa7ddd0c9186cfb22f15",
+        "size_bytes": 3925
+      },
+      "attempt": {
+        "attempt_id": "2370f9573a4d491c9548da00d0abcf2f",
+        "case_id": "case-d027a364165dcfc9f186152f18b44bc7a93d17367dce21bbe2ecd34546ab47c9",
+        "case_index": 1,
+        "steps": 450,
+        "success": false,
+        "outcome": "task_failure",
+        "completed": true
+      },
+      "attempt_evidence_references": [
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/2370f9573a4d491c9548da00d0abcf2f/initial.json",
+          "sha256": "fe2ab0f6eec436baeae053aa9558662422ad1682908558cf434f53a84cb1c82b",
+          "size_bytes": 525195
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/2370f9573a4d491c9548da00d0abcf2f/initial_observation.json",
+          "sha256": "74c91ce63d2f29fde8e84911c3db9918f310691a24fe2fb637d8726a544b69c8",
+          "size_bytes": 786999
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/2370f9573a4d491c9548da00d0abcf2f/trajectory.jsonl",
+          "sha256": "d7accfa0f64b951d81368f9669ff7613e343b88d80ec8bd7c4f25414defacf4b",
+          "size_bytes": 2600347
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/2370f9573a4d491c9548da00d0abcf2f/final_observation.json",
+          "sha256": "ba9f31505136ac3330bf334026462f76aceea71f132abc7b9c8ab6c87cf3b724",
+          "size_bytes": 787007
+        },
+        {
+          "path": "rca-3d6144be531c8fde8b5359b5a56f116cd8d45842c83d643ea60a10afc30837f8/2370f9573a4d491c9548da00d0abcf2f/final.json",
+          "sha256": "d08d3c79e67be3e75800db6405c4c18c2e9be258ab6c1a6302bfb69298dcbac4",
+          "size_bytes": 516987
+        }
+      ]
+    }
+  },
+  "readback_exercised": {
+    "invocation": "e5d1740900fa4595a0dba8055fcc3635",
+    "case_index": 0,
+    "step": 374,
+    "retry": 1,
+    "changed_camera": "video.robot0_agentview_left",
+    "transition_equal": true,
+    "pixel_tolerance_used": false,
+    "original_sha256": "144b0b5ad1c4608488b01720427b26004825a64f63d24baeea72f774f6d16a2a",
+    "new_and_expected_sha256": "dd4b844eba80b528a80eb7003c07635afe079fc4a782c4f300af21d3d9cc7b31",
+    "all_three_new_image_sha256_equal_expected": true,
+    "event_hash_chain_verified": true,
+    "event_hash_chain_sha256": "6a4c28602dd84eff1a39bab5e30c4a044c14cde4d854d7bbe349bef6c6a70369",
+    "omitted_events": 0,
+    "interpretation": "This formal cancellation invocation exercised the bounded same-state reread once; subsequent restart replay completed450 actions with0 retries. No additional physical action or policy inference was charged for reread."
+  },
+  "recovery": {
+    "completed_cases": 2,
+    "continuous_policy_rng": true,
+    "cancelled_attempt": "7673fb3eeaaf446b80f23d03b7d445cc",
+    "official_score_available": false,
+    "native_control_verified": false,
+    "protocol_parity": "NOT_VERIFIED"
+  },
+  "bridge": {
+    "passed": true,
+    "report_id": "pcr-1617ad1d644114763e876c6ea12063b226caccb8eb35cf05b36859fd94052e28",
+    "executions": [
+      "rce-0b4ace786d0f49908605dce207a82039",
+      "rce-f79941e642c344e3a2d6f092fa36d929"
+    ],
+    "requested_denominators": [
+      2500,
+      50
+    ],
+    "completed_cases": [
+      0,
+      2
+    ],
+    "cancelled_attempt_retained": "7673fb3eeaaf446b80f23d03b7d445cc",
+    "all_2550_case_pages_match_complete_export": true,
+    "composition_definition_id": "cep-c58498f50bdb4b08a31c68e5fcc45b36",
+    "composition_dispatched": false,
+    "native_execution_metadata_unchanged": true,
+    "official_score_available": false,
+    "reference_pipeline_conformance": "NOT_VERIFIED",
+    "coverage_limit": "Frozen references and attempt metadata only; no trajectory/image byte revalidation or full2500 native run",
+    "evidence": {
+      "path": "evidence/20261102T145615.171643Z-b62b6dda-bridge-readback/result.json",
+      "sha256": "8fdaa41d7def6435527ceec70488e0181bfe5e6ddbc9ebb38c77b7ac267bcbcc",
+      "size_bytes": 802
+    },
+    "native_data_scope": "Checks all2550 case references/attempt histories against complete export; no new execution or model/native dispatch."
+  },
+  "browser": {
+    "passed": true,
+    "origin": "http://127.0.0.1:40087",
+    "expected_head": "c09e5a2bdb665504d3e8e3889cfff11b12ca8fd7",
+    "synthetic_fixture": false,
+    "read_only_get": true,
+    "api_get_count": 19,
+    "http_errors": [],
+    "javascript_errors": [],
+    "blocked_requests": [],
+    "browser_closed": true,
+    "checks": [
+      "Actual page shows exactly the three supported algorithm cards",
+      "Actual new READY model 1847551e8f4f4b45 is selectable with the RoboCasa PandaOmron profile",
+      "Actual full2500 definition shows 50 tasks, original denominator 2500, zero completed and all unexecuted slots",
+      "Actual page retains NOT_VERIFIED and no official/full-benchmark score claim",
+      "Actual recovered task50 keeps 2 completed / 50 requested, 48 unexecuted and the cancelled second-case attempt alongside two completed attempts"
+    ],
+    "evidence": {
+      "path": "evidence/browser-final-2026-11-02T14-56-56.702Z/result.json",
+      "sha256": "a6b3f7053fdb0ab2f089f2a4eba0154b0d6df18023a3faf3c597706977f0487f",
+      "size_bytes": 4659
+    },
+    "visual_review": {
+      "path": "evidence/browser-final-2026-11-02T14-56-56.702Z/visual-review.json",
+      "sha256": "4c92b93b924e168370ff38c67f97f84752325c712004449b952712a7fb69ee79",
+      "size_bytes": 1498
+    },
+    "screenshots": [
+      {
+        "path": "evidence/browser-final-2026-11-02T14-56-56.702Z/robocasa-ready-full2500.png",
+        "sha256": "5fbc63c2f39f5c01effb0f3e103edb0b02d5c65ddf959ce270ed61def8185135",
+        "size_bytes": 216527
+      },
+      {
+        "path": "evidence/browser-final-2026-11-02T14-56-56.702Z/full2500-original-denominators.png",
+        "sha256": "aa61c1b03445eb1ce89c2c638b67ee60770967f0a9c3d0872d469a6e85356dfe",
+        "size_bytes": 16815
+      },
+      {
+        "path": "evidence/browser-final-2026-11-02T14-56-56.702Z/robocasa-task50-recovered.png",
+        "sha256": "a6141e2f867d806876498390de36cf849d5f96a8a6af402850be61dfdc337a82",
+        "size_bytes": 225396
+      },
+      {
+        "path": "evidence/browser-final-2026-11-02T14-56-56.702Z/task50-complete-and-cancelled-attempts.png",
+        "sha256": "c7804eb185caa65034f42538948a0da7a350fc3cb5339be9a9987f8426093a37",
+        "size_bytes": 23765
+      }
+    ]
+  },
+  "process_cleanup": {
+    "owned_service_identity": {
+      "pid": 4109763,
+      "start_ticks": 186454820,
+      "boot_id": "7dd014b5-89cb-4265-a862-e84b0e051f4c"
+    },
+    "same_process_alive": false,
+    "service_port_closed": true,
+    "inherited_control_plane_lease_released": true,
+    "gpu_compute_apps": "",
+    "source_unchanged": true,
+    "browser_closed": true,
+    "official_score_available": false,
+    "evidence": {
+      "path": "evidence/post-http-stop-proof/completion.json",
+      "sha256": "07c1d1f998d49c6d782edd58dbad9d60c31cdf8c0312728682c5a2b448a6c76d",
+      "size_bytes": 370
+    },
+    "stop_result": {
+      "path": "evidence/post-http-stop-proof/stop-result.json",
+      "sha256": "879215a076a7777094418b37aadbe33bdfd37fc84a2a8c49dabee52d5364a3b4",
+      "size_bytes": 327
+    }
+  },
+  "history_preserved": [
+    {
+      "run": "run3",
+      "source_commit": "79cd6b1c7e9df93882683686bddb041a2a9fda6f",
+      "ready_id": "258ef66140e74385",
+      "status": "historical_bounded_pipeline_passed",
+      "completed_cases": 2,
+      "success": 1,
+      "failure": 1,
+      "evidence_root": "/tmp/robocasa-platform-acceptance-20261102/run3",
+      "current_source_acceptance": false,
+      "note": "Do not copy run3 success counts or READY into run5."
+    },
+    {
+      "run": "run4",
+      "source_commit": "4584a103095395d2418b302ee2bb71175db177fa",
+      "status": "strict_prefix_reconstruction_failed",
+      "replayed_actions": 160,
+      "cursor": 1,
+      "new_cases": 0,
+      "first_difference": {
+        "actual": {
+          "canonical_sha256": "3edd7c333a63cb3b6eb124de0c4b6cde9c92e4224ca85270e6bb4992574592a0",
+          "type": "str"
+        },
+        "case_id": "case-6298d5ae70fa6665f909ff823fbbcc3af85423e5c12e4842f6d092991c82624f",
+        "expected": {
+          "canonical_sha256": "793647243bda7da09d0f38183bd54cc2af5688f28f4fe282a14c37bcf1006ed1",
+          "type": "str"
+        },
+        "path": "/after/observation/images/video.robot0_eye_in_hand/sha256",
+        "step": 160
+      },
+      "failure_evidence": {
+        "path": "/tmp/robocasa-platform-acceptance-20261102/run4/data/robocasa-executions/streams/rca-a3165122250ae5ef9bc5f27fdadaf84c02f26fd84c286eb4757c341e6c20eb12/.worker-invocations/50db30bf02ea44e59f7dcf5728a8fb32/result.json",
+        "sha256": "48a9a133cbde792c04dd0b4c52dd603b54993dfaaaec867240e3fee4744faaf0",
+        "size_bytes": 1348
+      },
+      "evidence_root": "/tmp/robocasa-platform-acceptance-20261102/run4",
+      "not_overwritten": true,
+      "diagnostic_evidence": "/tmp/robocasa-run4-paired-diagnostic-20261102/report.json"
+    }
+  ],
+  "retention": {
+    "full_native_and_model_evidence_retained": true,
+    "original_run3_run4_preserved": false,
+    "collection_inventory": {
+      "path": "collections/20261102T145446.393877Z-6bce75f3/inventory.json",
+      "sha256": "67b334cbcc9e00578090326da1c8d54aa1188290af35b9b69c29d96fa5f6497c",
+      "size_bytes": 27936
+    },
+    "collection_snapshot": "Original database snapshots are preserved; bridge-created comparison/composition definitions happened after this collection and remain in the owned isolated database.",
+    "new_http_evidence_inventory": "/tmp/robocasa-platform-acceptance-20261102/run5-http-readback-inventory.json",
+    "history_retention": "Run3 superseded trajectory payloads and proven duplicate backups removed; historical summaries unchanged, no longer fully replayable. Run2/run4 required failure inputs and full run5 evidence retained.",
+    "run3_cleanup": {
+      "path": "/tmp/robocasa-platform-acceptance-20261102/run3/retention-run5-superseded-20261102/summary.json",
+      "sha256": "0c8e78f2c25ada485e0fccaad457e5ac76100d954ace75423e952cf59ab51f28"
+    },
+    "current_run5_formal_evidence_deleted": false
+  },
+  "pending": [],
+  "not_claimed": [
+    "Full2500 native execution or official benchmark score",
+    "Task success: both run5 completed cases are normal450-step task failures",
+    "Reference pipeline conformance (remains NOT_VERIFIED)",
+    "More tasks/seeds/GPU concurrency, training/teleoperation/Kubernetes or user-deferred RoboDojo"
+  ],
+  "git": {
+    "implementation_commit": "c09e5a2bdb665504d3e8e3889cfff11b12ca8fd7",
+    "integrated_into_main": "ff-only",
+    "pushed": false
+  },
+  "main": {
+    "status": "passed",
+    "implementation_commit": "c09e5a2bdb665504d3e8e3889cfff11b12ca8fd7",
+    "service_pid": 4120835,
+    "fresh_READY_id": "f70a706d965e41a8",
+    "qualification_sha256": "c59ab71139ab6067ed5a8268e285faefe2d7383d5e791330564288bb1d5bcdbd",
+    "permanent_binding_path": "/home/byd/Projects/sim-platform/.local-data/model-bindings/robocasa-pi05-ee5657e3433b55b8.json",
+    "binding_sha256": "c638a8d4639eb31300e99f66b1740bf066c45433b6effdcd387a26a16c44e672",
+    "settings_change": "Only robocasa_execution added; other existing settings preserved",
+    "preservation": {
+      "old_business_databases_preserved": 9,
+      "all_old_rows_and_schema_unchanged": true,
+      "old_READY_ids_preserved": [
+        "111a617844eb446e",
+        "a8b06ac947474917",
+        "c17054774feb4290",
+        "d06882e791ea4fb7"
+      ],
+      "only_allowed_new_row": {
+        "database": "models.sqlite3",
+        "table": "models",
+        "id": "f70a706d965e41a8",
+        "row_sha256": "d7a9c9717728b4cec55046f1e576012ec4106cf40e976368cca05187ef756141"
+      },
+      "before_main_g4_identity": "a938ee94d3df257471da795cc76a1b2939d5d8976ef91d2a69b76572c9847e10",
+      "g4_identity": "1cbf227d5c9d989c2eb201641b57372f8be39a8c2fc92cb88975cceadfeef90b",
+      "new_empty_RC_schema_objects": [
+        "platform.sqlite3:index:robocasa_attempt_order",
+        "platform.sqlite3:index:robocasa_completed_case",
+        "platform.sqlite3:index:robocasa_stream_history",
+        "platform.sqlite3:table:robocasa_attempts",
+        "platform.sqlite3:table:robocasa_execution_keys",
+        "platform.sqlite3:table:robocasa_executions",
+        "platform.sqlite3:table:robocasa_keys",
+        "platform.sqlite3:table:robocasa_stream_runs",
+        "platform.sqlite3:table:robocasa_streams",
+        "platform.sqlite3:trigger:robocasa_run_delete",
+        "platform.sqlite3:trigger:robocasa_run_update"
+      ],
+      "new_RC_READY_live_check": true
+    },
+    "browser": {
+      "passed": true,
+      "api_gets": 21,
+      "screenshots_visually_reviewed": true,
+      "browser_closed": true,
+      "evidence": {
+        "path": "/tmp/robocasa-main-activation-20261102/browser-main-2026-11-02T15-08-26.910Z/result.json",
+        "sha256": "3054ccf16b264041b0ee063411082f3ab9bd63b27616d12cfd6f7881ce2527c2"
+      }
+    },
+    "source_and_frontend_proof": {
+      "path": "/tmp/robocasa-main-integration-20261102/final-source-proof-c09e5a2.json",
+      "sha256": "5b72f22ac9dfb5d6e0b8193b3f6145c2e59fe8e5744cdef64ba635723afd7e1e"
+    },
+    "evidence": {
+      "activation-ready": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-main-activation-20261102/activation-ready.json",
+        "sha256": "ee062848e765361e81ecd76ad89c19aa62121e5085389caa88aee3de60699740"
+      },
+      "qualification-terminal": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-main-activation-20261102/qualification-terminal.json",
+        "sha256": "66de0a292f4899ac095453bc439e2eddadd0afb4ee68687af67c334563882352"
+      },
+      "qualification-ready": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-main-activation-20261102/qualification-ready.json",
+        "sha256": "d7392a89e0f52c37bbecf6f65543ca34d4fc796110fd05c156194f32c4b7d592"
+      },
+      "preservation": {
+        "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-main-activation-20261102/preservation.json",
+        "sha256": "7ecdc734853cd6bd54192e469fe69be55f1c2ab459ba2366a43cf8a0e8922947"
+      }
+    }
+  },
+  "full_regression": {
+    "counts": {
+      "tests": 7471,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 3,
+      "passed": 7468
+    },
+    "elapsed_seconds": 836.5056964058895,
+    "source_only_skip_followup": {
+      "summary": "source-followup-summary.json",
+      "passed": 2,
+      "skipped": 0,
+      "invocations": 1
+    },
+    "evidence": {
+      "path": "/tmp/robocasa-final-integration-regression-20261102-7qr_x2ce/summary.json",
+      "sha256": "38361fb25cc9e34fd8398002f56e97c5d85c596ca8d314398bd71f8e29a6de26"
+    }
+  }
+}

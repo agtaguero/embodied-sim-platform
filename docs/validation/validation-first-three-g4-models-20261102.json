@@ -1,8 +1,8 @@
 {
   "schema": "local-validation.v1",
   "date": "2026-11-02",
-  "status": "native_verified_pending_final_main_integration",
-  "scope": "G4 first MuJoCo/Panda fixed instance: genuine GR00T and OpenVLA-OFT evaluation plus one current-identity GR00T collection/publication/ZIP/restart roundtrip; not overall first-three closure",
+  "status": "passed_for_first_batch_local_scope",
+  "scope": "G4 first MuJoCo/Panda fixed instance: genuine GR00T and OpenVLA-OFT evaluation plus current-identity GR00T collection/publication/ZIP/restart roundtrip; final main source/formal-data continuity and agreed first-three local closeout verified; no full benchmark score",
   "source_commit": "ea57a82e1424642025e1d6253cdba9a4e7c8c795",
   "implementation_sha256": "1cbf227d5c9d989c2eb201641b57372f8be39a8c2fc92cb88975cceadfeef90b",
   "model_qualification": "Fresh real single-arm checkpoint validation in one isolated database; manifests and READY state were not rewritten or copied",
@@ -138,7 +138,7 @@
     "deleted_files": 17,
     "deleted_logical_bytes": 761972,
     "deleted_allocated_bytes": 880640,
-    "retained_code_reason": "Explicit parent request: final main post-merge byte/identity comparison still depends on this exact ea57a82 snapshot.",
+    "retained_code_reason": "Historical ea57a82 source snapshot retained as provenance; final c09e5a2 relevant-source comparison and formal-data review have passed. Further cleanup requires the retained per-file inventory.",
     "retained_data_reason": "Fresh formal qualifications, fixed-instance blobs/native snapshot, complete final traces/renders, necessary historical run and interruption evidence.",
     "bootstrap_manifest": "/tmp/g4-panda-models-20261102.1fUbFe/cleanup-summary.json",
     "zip_deleted_bytes": 144945289,
@@ -161,18 +161,17 @@
       "final_evaluator_acceptance": false
     }
   ],
-  "retained": "Complete formal data, both prior main-code run records and ea57a82 source snapshot retained for final main implementation-identity review",
+  "retained": "Complete formal data, prior run records and historical source provenance retained; final main implementation-identity/readback review passed without another model execution or full-array scan.",
   "not_covered": [
     "Task success (both normal task failures)",
     "Official benchmark performance or full benchmark long tests",
     "Other scene templates/engines",
     "Kubernetes deployment, training bridge or teleoperation",
-    "Native HDF5 export for model-rollout.v1 (only complete ZIP and per-file download are supported)",
-    "Final main identity/readback review and overall G4 completion"
+    "Native HDF5 export for model-rollout.v1 (only complete ZIP and per-file download are supported)"
   ],
   "git": {
     "pushed": false,
-    "final_main_review": "pending",
+    "final_main_review": "passed",
     "commit_owner": "root agent; this shared documentation unit makes no Git writes",
     "shared_document_scope_only": true
   },
@@ -281,9 +280,9 @@
     }
   },
   "main_review": {
-    "status": "pending",
+    "status": "passed",
     "verified_source_commit": "ea57a82e1424642025e1d6253cdba9a4e7c8c795",
-    "final_main_commit": null,
+    "final_main_commit": "c09e5a2bdb665504d3e8e3889cfff11b12ca8fd7",
     "required_checks": [
       "Compare final main resource_evaluation implementation identity against 1cbf227d5c9d989c2eb201641b57372f8be39a8c2fc92cb88975cceadfeef90b",
       "Compare final main model_generation recording identity against 79595b8b3c0350899c4d6c5d3128cac05f4937c026e1d73aedc0ab46225b0ae8",
@@ -292,7 +291,71 @@
       "Complete root-owned regression, integration and applicable UI/build review; then decide retention/cleanup from per-file inventories"
     ],
     "on_identity_change": "Do not inherit current acceptance or edit frozen hashes; determine affected fresh validation and execution required by the actual change",
-    "source_snapshot_and_complete_data_retained_until_review": true
+    "source_snapshot_and_complete_data_retained_until_review": true,
+    "current_integration_followup": {
+      "status": "passed_for_first_batch_local_scope",
+      "historical_native_evidence_unchanged": true,
+      "robocasa_run5": "Fresh c09e5a2 run5 qualification and cancellation/restart/resume verified; two450-step task failures, one5-step cancelled attempt, one exact-transition rerender at replay step374. Run3 success and run4 failure preserved.",
+      "main_fresh_READY_id": "f70a706d965e41a8",
+      "main_qualification_sha256": "c59ab71139ab6067ed5a8268e285faefe2d7383d5e791330564288bb1d5bcdbd",
+      "old_business_databases_preserved": 9,
+      "old_READY_preserved": 4,
+      "main_browser_GETs": 21,
+      "main_browser_passed": true,
+      "platform_acceptance_report": "validation-robocasa-platform-acceptance-20261102.json",
+      "overall_closeout_report": "validation-first-three-local-closeout-20261102.json",
+      "boundary": "No repeated G4 model inference or array scan in final c09e5a2 review;17 relevant source files are byte-identical to the completely read-back version. RoboDojo deferred by user; driver595.99.02 unchanged. Broader engines/templates/provider concurrency and long tests remain later; training/PICO next, Kubernetes after five local functions."
+    },
+    "completed_review": {
+      "full_formal_data_readback": {
+        "path": "/tmp/g4-panda-models-20261102.1fUbFe/final-main-readback.json",
+        "sha256": "99afceb13403d8f510ce6b6b6fc88e1fd7f937f19b37a9690115ca9443e3aacd",
+        "size_bytes": 2850
+      },
+      "final_source_proof": {
+        "path": "/tmp/robocasa-main-integration-20261102/final-source-proof-c09e5a2.json",
+        "sha256": "5b72f22ac9dfb5d6e0b8193b3f6145c2e59fe8e5744cdef64ba635723afd7e1e",
+        "size_bytes": 3497
+      },
+      "g4_source_files_equal": 17,
+      "validated_frontend_files_equal": 9,
+      "evaluation_implementation_sha256": "1cbf227d5c9d989c2eb201641b57372f8be39a8c2fc92cb88975cceadfeef90b",
+      "collection_implementation_sha256": "79595b8b3c0350899c4d6c5d3128cac05f4937c026e1d73aedc0ab46225b0ae8",
+      "no_repeated_arrays_or_inference": true,
+      "full_regression": {
+        "passed": 7468,
+        "skipped": 3,
+        "source_followup_passed": 2,
+        "evidence": {
+          "path": "/tmp/robocasa-final-integration-regression-20261102-7qr_x2ce/summary.json",
+          "sha256": "38361fb25cc9e34fd8398002f56e97c5d85c596ca8d314398bd71f8e29a6de26",
+          "size_bytes": 1978
+        }
+      },
+      "main_activation_evidence": {
+        "activation-ready": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-main-activation-20261102/activation-ready.json",
+          "sha256": "ee062848e765361e81ecd76ad89c19aa62121e5085389caa88aee3de60699740",
+          "size_bytes": 73155
+        },
+        "qualification-ready": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-main-activation-20261102/qualification-ready.json",
+          "sha256": "d7392a89e0f52c37bbecf6f65543ca34d4fc796110fd05c156194f32c4b7d592",
+          "size_bytes": 169
+        },
+        "preservation": {
+          "path": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-main-activation-20261102/preservation.json",
+          "sha256": "7ecdc734853cd6bd54192e469fe69be55f1c2ab459ba2366a43cf8a0e8922947",
+          "size_bytes": 1239
+        }
+      },
+      "main_browser": {
+        "path": "/tmp/robocasa-main-activation-20261102/browser-main-2026-11-02T15-08-26.910Z/result.json",
+        "sha256": "3054ccf16b264041b0ee063411082f3ab9bd63b27616d12cfd6f7881ce2527c2",
+        "size_bytes": 4365
+      }
+    },
+    "review_completed": true
   },
   "qualification_execution": {
     "source_commit": "2280171e3ce54ad7110ce3c01020a7862e4c9e04",

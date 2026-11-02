@@ -1,15 +1,16 @@
 # RoboCasa 原生执行与恢复边界
 
-当前实现仍在 `codex/robocasa-native-protocol` 开发，模型资格、排队 API 和页面
-已接线，尚未通过官方 checkpoint 的实际前向及策略回合验收，也未部署到主线。
-协议与执行器的合同测试不能代替官方模型前向、真实策略回合
-或完整 Benchmark 长测；开发证据见
-[检查点](validation/validation-robocasa-native-wip-20261102.json)。
-集成回归 7374 项通过、3 项跳过，其中两项安装源码检查单独复核通过；前端构建与
-页面检查通过。当前完整范围和剩余验收见[集成记录](validation/validation-robocasa-integrated-regression-20261102.json)。
-官方材料现已安装。首次实际准入发现 fork 的 pytest 导入依赖缺失，已建立独立环境、
-固定补充依赖并增加 Python 路径配置失效检查；109 项联合检查通过。此前整轮回归
-早于这项修复，新解释器仍须重新准入，见[运行环境记录](validation/validation-robocasa-policy-runtime-20261102.json)。
+RoboCasa原生平台已完成本轮有界本地验收并在main启用。`c09e5a2` 下run5的新资格、
+真实取消/重启/恢复、完整计划定义、组合比较和页面检查通过；两个完成案例均为
+450步正常失败，5步取消历史独立保留。重放374步实际触发一次同状态图像重读，
+最终仍满足整条transition严格相等。
+
+完整回归7468项通过、3项跳过，2项源码补测通过。main使用长期binding配置，新
+资格 `f70a706d965e41a8` 为READY；9库旧schema/行及4个旧READY保留核对、页面
+21次GET检查通过。READY只代表原生输入与真实前向通过，不代表任务成功或全量成绩。
+run3历史成功、run4严格恢复失败及修复前资格保持原样，不复用旧身份替代当前验收。
+当前证据见[平台验收](validation/validation-robocasa-platform-acceptance-20261102.json)，
+首批范围与后续阶段见[总体收口](validation/validation-first-three-local-closeout-20261102.json)。
 
 ## 固定执行条件
 
@@ -32,7 +33,7 @@ horizon。模型初始 JAX key 为 0，跨回合和任务连续推进，episode 
 示范，也允许在 pretrain 场景评测；不能用 `dataset_splits` 拦截。实际安装上的
 两套 50 任务元数据预检查，以及 `ArrangeBreadBasket/pretrain` 的原生建场景和
 五步边界验证已通过，见[拆分修复验证](validation/validation-robocasa-scene-splits-20261102.json)。
-这不代表完整计划或官方 checkpoint 回合已经执行。
+此拆分探针本身不代表完整计划或官方 checkpoint 回合已经执行；有界真实回合另行记录。
 
 固定公开权重是 pretrain multitask checkpoint；不能将其在 target 场景上的迁移
 测试称为官方 foundation finetuning 成绩。参考管线一致性保持 `NOT_VERIFIED`，
@@ -58,7 +59,8 @@ horizon。模型初始 JAX key 为 0，跨回合和任务连续推进，episode 
 2. 对未结束尝试，只有显式 `resume` 才撤销旧 token。磁盘上的孤儿结果不自动记为
    完成；同一案例会在状态重建后重新执行。
 3. 新原生进程从该种子流起点开始，逐个重放所有已完成回合的实际动作。每次 reset
-   和每步返回的观察、物理状态及 RNG 都与原证据核对。任一差异立即阻止继续。
+   和每步返回的观察、物理状态及 RNG 都与原证据严格核对。仅动作后已知三相机SHA
+   为唯一差异时可按下述规则有限重读；其他差异立即阻止继续。
    不采用只 reset 跳过前缀，也不声称 XML/平坦状态可以恢复中途控制器或接触状态。
 4. 前缀一致后才启动全新策略进程，恢复最后一个已完成回合的模型 RNG，并从未完成
    案例边界继续。已完成回合不重复调用模型推理，也不重复计分。
