@@ -1,6 +1,6 @@
 {
   "date": "2026-11-02",
-  "status": "feature_verified_integration_pending",
+  "status": "main_verified",
   "branch": "codex/robotwin-native-contract",
   "base": "67b73d3",
   "algorithms": [
@@ -91,13 +91,83 @@
     "RoboDojo user deferred; drivers unchanged",
     "RoboTwin composition/comparison adaptation remains next goal"
   ],
-  "evidence_root": "/tmp/robotwin-native-acceptance-20261102",
-  "browser_evidence_root": "/tmp/robotwin-ui-checks-20261102",
+  "evidence_root": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-native-acceptance-20261102",
+  "browser_evidence_root": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-ui-checks-20261102",
   "integration": {
-    "main_merged": false,
-    "pushed": false
+    "main_merged": true,
+    "feature_commit": "ebd4da3",
+    "linear_history": true,
+    "postmerge_pytest_passed": 133,
+    "postmerge_browser_assertions": 16,
+    "dist_files_identical": 9,
+    "main_server_port": 8080,
+    "main_qualification_id": "d06882e791ea4fb7",
+    "main_qualification_status": "READY",
+    "pushed": false,
+    "business_data": {
+      "previous_business_databases": 9,
+      "previous_tables_preserved": 60,
+      "previous_rows_unchanged": true,
+      "appended_rows": [
+        {
+          "db": "models.sqlite3",
+          "table": "models",
+          "old_rows": 17,
+          "new_rows": 18
+        }
+      ],
+      "new_tables": [
+        {
+          "db": "platform.sqlite3",
+          "table": "robotwin_admission_attempts",
+          "rows": 0
+        },
+        {
+          "db": "platform.sqlite3",
+          "table": "robotwin_admission_events",
+          "rows": 0
+        },
+        {
+          "db": "platform.sqlite3",
+          "table": "robotwin_admission_keys",
+          "rows": 0
+        },
+        {
+          "db": "platform.sqlite3",
+          "table": "robotwin_admission_slots",
+          "rows": 0
+        },
+        {
+          "db": "platform.sqlite3",
+          "table": "robotwin_admission_streams",
+          "rows": 0
+        },
+        {
+          "db": "platform.sqlite3",
+          "table": "robotwin_execution_keys",
+          "rows": 0
+        },
+        {
+          "db": "platform.sqlite3",
+          "table": "robotwin_executions",
+          "rows": 0
+        },
+        {
+          "db": "platform.sqlite3",
+          "table": "robotwin_stream_runs",
+          "rows": 0
+        }
+      ]
+    },
+    "branch_retirement_receipt": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-native-acceptance-20261102/worktree-retirement.json"
   },
   "cleanup": {
-    "pending_full_test_cleanup": true
+    "full_regression_files_logical_bytes_removed": 612428958,
+    "postmerge_files_logical_bytes_removed": 52271091,
+    "other_targeted_test_cleanup": "backend/options/UI/publication/integrity summaries retained under evidence roots",
+    "temporary_service_stopped": true,
+    "temporary_environment_aliases_removed": true,
+    "retained": "official archive, all model weights/runtimes, current main qualification and compact historical native evidence",
+    "migration": "Both evidence trees renamed with per-file SHA verification, no compatibility aliases. Frozen historical absolute paths remain as originally recorded; relocated fixture is not a currently executable READY database."
   }
 }
