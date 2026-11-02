@@ -58,6 +58,9 @@ class ModelGenerationService:
                 CREATE TABLE IF NOT EXISTS model_generation_attempts (
                     id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, ordinal INTEGER NOT NULL,
                     run_id TEXT UNIQUE NOT NULL, payload TEXT NOT NULL, UNIQUE(plan_id,ordinal));
+                CREATE TABLE IF NOT EXISTS model_generation_control_commands (
+                    idempotency_key TEXT PRIMARY KEY, plan_id TEXT NOT NULL REFERENCES model_generation_plans(id),
+                    operation TEXT NOT NULL CHECK(operation IN ('execute','resume')), created_at TEXT NOT NULL);
             ''')
 
     def _load(self, identifier):
@@ -211,20 +214,55 @@ class ModelGenerationService:
         state.update(elapsed_before_seconds=self._elapsed(state), active_since=None, status=status, reason=reason)
         self._state(identifier,state)
 
-    def execute_plan(self, identifier):
+    def get_control_receipt(self, key):
+        """Read a durable accepted command without checking or activating its plan."""
+        self.evaluation._key(key)
+        if key is None:
+            return None
+        with self.store.lock:
+            row = self.store.db.execute(
+                'SELECT idempotency_key,plan_id,operation,created_at FROM model_generation_control_commands WHERE idempotency_key=?',
+                (key,)).fetchone()
+        return dict(row) if row else None
+
+    def _control_replayed(self, identifier, operation, key):
+        receipt = self.get_control_receipt(key)
+        if receipt and (receipt['plan_id'] != identifier or receipt['operation'] != operation):
+            raise HTTPException(409, '同一幂等键不能用于不同采集计划或控制操作')
+        return receipt is not None
+
+    def _commit_control(self, identifier, operation, key, state=None):
+        # Do not call _state here: its connection context would commit before
+        # the receipt, allowing a lost response to activate the same command twice.
+        with self.store.lock, self.store.db:
+            if self._control_replayed(identifier,operation,key):
+                return
+            if state is not None:
+                self.store.db.execute('UPDATE model_generation_plans SET state=? WHERE id=?',
+                                      (json.dumps(state),identifier))
+            if key is not None:
+                self.store.db.execute('INSERT INTO model_generation_control_commands VALUES(?,?,?,?)',
+                                      (key,identifier,operation,now()))
+
+    def execute_plan(self, identifier, key=None):
         with self.lock:
+            if self._control_replayed(identifier,'execute',key):
+                return self.get_plan(identifier)
             plan,state = self._load(identifier)
             if state['status'] in ACTIVE or state['status']=='COMPLETE':
+                self._commit_control(identifier,'execute',key)
                 return self.get_plan(identifier)
             if state['status'] != 'READY':
                 raise HTTPException(409, '已有尝试的计划请显式恢复')
             self._verify(plan,state)
             state.update(status='RUNNING', active_since=time.time())
-            self._state(identifier,state)
+            self._commit_control(identifier,'execute',key,state)
             return self.get_plan(identifier)
 
-    def resume(self, identifier):
+    def resume(self, identifier, key=None):
         with self.lock:
+            if self._control_replayed(identifier,'resume',key):
+                return self.get_plan(identifier)
             plan,state = self._load(identifier)
             if state['status'] in ACTIVE:
                 raise HTTPException(409, '计划仍在执行或清理')
@@ -232,7 +270,7 @@ class ModelGenerationService:
             if any(a['run_id'] in self.manager.executing for a in self._attempts(identifier)):
                 raise HTTPException(409, '旧尝试进程尚未清理')
             state.update(status='RUNNING',active_since=time.time(),reason=None)
-            self._state(identifier,state)
+            self._commit_control(identifier,'resume',key,state)
             return self.get_plan(identifier)
 
     def cancel(self, identifier):

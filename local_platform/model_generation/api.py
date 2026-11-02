@@ -39,10 +39,12 @@ def mount_model_generation_api(app,service):
     def get(plan_id:str): return service.get_plan(plan_id)
 
     @app.post('/api/model-generation/plans/{plan_id}/execute',status_code=202)
-    def execute(plan_id:str): return service.execute_plan(plan_id)
+    def execute(plan_id:str,idempotency_key:str|None=Header(default=None)):
+        return service.execute_plan(plan_id,idempotency_key)
 
     @app.post('/api/model-generation/plans/{plan_id}/resume',status_code=202)
-    def resume(plan_id:str): return service.resume(plan_id)
+    def resume(plan_id:str,idempotency_key:str|None=Header(default=None)):
+        return service.resume(plan_id,idempotency_key)
 
     @app.post('/api/model-generation/plans/{plan_id}/cancel')
     def cancel(plan_id:str): return service.cancel(plan_id)
