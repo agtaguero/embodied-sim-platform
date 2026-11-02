@@ -480,3 +480,9 @@ GR00T 未接触方块；OFT 有 182 个接触控制步并推动方块约 0.06049
 源码快照与完整数据为这项明确依赖保留。该单元不关闭 G4 总体或前三项目标，
 不重复 π0.5 原生验证，不推进用户暂缓的 RoboDojo。详见
 [两模型与当前身份采集证据](validation/validation-first-three-g4-models-20261102.json)。
+
+RoboCasa 集成续项：完整回归 7374 passed / 3 skipped；两项受测试环境变量影响的
+已安装源码检查单独复核通过，余一项为显式启用的 LIBERO 原生检查。组合/比较
+页面和构建已通过，约 829 MB 回归产物已按逐文件清单清理；官方 checkpoint
+安装与实际策略回合仍待完成，未合入 main，goal 保持 active。见
+[本轮集成检查](validation/validation-robocasa-integrated-regression-20261102.json)。

@@ -5,6 +5,8 @@
 协议与执行器的合同测试不能代替官方模型前向、真实策略回合
 或完整 Benchmark 长测；开发证据见
 [检查点](validation/validation-robocasa-native-wip-20261102.json)。
+集成回归 7374 项通过、3 项跳过，其中两项安装源码检查单独复核通过；前端构建与
+页面检查通过。当前完整范围和剩余验收见[集成记录](validation/validation-robocasa-integrated-regression-20261102.json)。
 
 ## 固定执行条件
 
