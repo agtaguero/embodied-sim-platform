@@ -1,4 +1,5 @@
 """Fixed-model collection controls and immutable rollout-file reads."""
+from typing import Literal
 from fastapi import Header, Query
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
@@ -22,7 +23,10 @@ def mount_model_generation_api(app,service):
     def options(): return service.options()
 
     @app.get('/api/model-generation/plans')
-    def plans(): return service.list_plans()
+    def plans(page:int=Query(default=1,ge=1), page_size:int=Query(default=50,ge=1,le=100),
+              status:Literal['READY','RUNNING','CANCELLING','CANCELLED','COMPLETE','BUDGET_EXHAUSTED','BLOCKED']|None=None,
+              archived:bool|None=None, q:str=Query(default='',max_length=200)):
+        return service.list_plans(page=page,page_size=page_size,status=status,archived=archived,q=q)
 
     @app.post('/api/model-generation/preview')
     def preview(request:ModelGenerationRequest): return service.preview(request.model_dump(mode='json'))

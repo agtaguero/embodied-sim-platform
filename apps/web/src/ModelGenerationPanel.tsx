@@ -3,10 +3,11 @@ import { api } from './api'
 import type { Reference } from './ResourceCenter'
 import { sameReference } from './generation-navigation'
 import type { GenerationNavigation } from './generation-navigation'
+import './model-generation-history.css'
 
 type Options = {models: {id: string; name: string}[]; instances: {instance: Reference; name: string; task_name: string; max_steps: number; seed_text: string}[]}
 type Attempt = {id: string; ordinal: number; run_id: string; run_status: string; status: string; policy_seed: number; outcome?: string; steps?: number; error?: string; asset_version_id?: string}
-type Plan = {id: string; status: string; archived: boolean; reason?: string; request: Record<string, unknown>; conditions: string[]; attempts: Attempt[]; outcomes: Record<string, number>; published_episodes: number; unique_source_families: number; elapsed_seconds: number; reserved_storage_bytes: number; candidate_policy_seeds: number[]; storage_budget_scope: string; reasons?: string[]}
+type Plan = {id: string; created_at?: string; status: string; archived: boolean; reason?: string; request: Record<string, unknown>; conditions: string[]; attempts: Attempt[]; outcomes: Record<string, number>; published_episodes: number; unique_source_families: number; elapsed_seconds: number; reserved_storage_bytes: number; candidate_policy_seeds: number[]; storage_budget_scope: string; reasons?: string[]}
 export type RolloutVersion = {id: string; archived: boolean; availability: string; integrity: string; readability: string; task_result: string; notice?: string; descriptor: {files: {path: string; size_bytes: number | null}[]}; rollout_binding?: {report: {outcome: string; steps: number; frames: number; model_id: string; policy_seed: number; snapshot_sha256: string; implementation_sha256: string}}}
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : '请求失败'
 const names: Record<string, string> = {READY: '已冻结', RUNNING: '采集中', CANCELLING: '停止清理中', CANCELLED: '已停止', COMPLETE: '目标已完成', BUDGET_EXHAUSTED: '预算耗尽', BLOCKED: '需处理', SUCCESS: '任务成功', TASK_FAILURE: '到达时限，任务未成功', EXECUTION_ERROR: '执行异常', PENDING: '等待处理', PUBLISHED: '已发布', DIAGNOSTIC: '仅诊断', queued: '排队', running: '执行', succeeded: '执行完成', failed: '异常', cancelled: '已取消'}
@@ -41,24 +42,72 @@ export function RolloutStatus({version, onChanged}: {version: RolloutVersion; on
   </section>
 }
 
+type PlanPage = {items: Plan[]; total: number; page: number; pages: number; page_size: number}
+const planStatuses = ['READY', 'RUNNING', 'CANCELLING', 'CANCELLED', 'COMPLETE', 'BUDGET_EXHAUSTED', 'BLOCKED']
+
+function ModelGenerationHistory({revision, selectedId, selectedName, onSelect}: {revision: number; selectedId: string; selectedName?: string; onSelect: (id: string) => void}) {
+  const [data, setData] = useState<PlanPage | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState('')
+  const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20), [refresh, setRefresh] = useState(0)
+  const [query, setQuery] = useState(''), [search, setSearch] = useState(''), [status, setStatus] = useState(''), [archived, setArchived] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    const params = new URLSearchParams({page: String(page), page_size: String(pageSize)})
+    if (search) params.set('q', search)
+    if (status) params.set('status', status)
+    if (archived) params.set('archived', archived)
+    setLoading(true); setError(''); setData(null)
+    void api<PlanPage>(`/model-generation/plans?${params}`, {signal: controller.signal}).then(value => {
+      if (controller.signal.aborted) return
+      setData(value)
+      if (value.page !== page) setPage(value.page)
+    }).catch(reason => {if (!controller.signal.aborted) setError(errorMessage(reason))}).finally(() => {if (!controller.signal.aborted) setLoading(false)})
+    return () => controller.abort()
+  }, [page, pageSize, search, status, archived, revision, refresh])
+  return <section className="model-history" aria-label="模型采集计划历史">
+    <div className="model-history-heading"><div><h3>模型采集计划历史</h3><p>查询全部已保存计划；筛选和翻页不会更改上方采集配置。</p></div><button type="button" className="text-button" disabled={loading} onClick={() => setRefresh(value => value + 1)}>刷新计划历史</button></div>
+    <form className="model-history-filters" onSubmit={event => {event.preventDefault(); setSearch(query.trim()); setPage(1)}}>
+      <label>搜索计划名称、ID 或模型 ID<input aria-label="搜索采集计划" value={query} maxLength={200} onChange={event => setQuery(event.target.value)} placeholder="名称、计划或模型 ID"/></label>
+      <label>计划状态<select aria-label="采集计划状态" value={status} onChange={event => {setStatus(event.target.value); setPage(1)}}><option value="">全部状态</option>{planStatuses.map(value => <option key={value} value={value}>{names[value]}</option>)}</select></label>
+      <label>归档范围<select aria-label="采集计划归档范围" value={archived} onChange={event => {setArchived(event.target.value); setPage(1)}}><option value="">全部计划</option><option value="false">未归档</option><option value="true">已归档</option></select></label>
+      <button type="submit" className="button secondary">查询计划</button>
+    </form>
+    {selectedId && <p className="model-history-selection" role="status">当前查看：{selectedName || selectedId}{selectedName && <small>{selectedId}</small>}{data && !data.items.some(item => item.id === selectedId) && ' · 当前计划不在本页结果中，详情仍保留。'}</p>}
+    {loading && <p role="status">正在读取计划历史…</p>}
+    {error && <p className="generation-error" role="alert">计划历史读取失败：{error}。<button type="button" className="text-button" onClick={() => setRefresh(value => value + 1)}>重试计划历史</button></p>}
+    {data && <>
+      {data.items.length ? <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>计划名称与 ID</th><th>状态</th><th>已发布 / 目标</th><th>创建时间</th></tr></thead><tbody>{data.items.map(item => <tr key={item.id} className={selectedId === item.id ? 'selected' : ''}><td><button type="button" className="generation-task" aria-pressed={selectedId === item.id} onClick={() => onSelect(item.id)}>{String(item.request.name || item.id)}<small>{item.id}</small></button></td><td>{names[item.status] || item.status}<small>{item.archived ? '已归档' : '未归档'}</small></td><td>{item.published_episodes} / {String(item.request.target_episodes)}</td><td>{item.created_at ? new Date(item.created_at).toLocaleString('zh-CN') : '—'}</td></tr>)}</tbody></table></div> : <p className="generation-empty">没有匹配的采集计划。可调整状态、归档范围或搜索条件。</p>}
+      <nav className="model-history-pagination" aria-label="模型采集计划分页"><span aria-live="polite">共 {data.total} 条计划 · 第 {data.page} / {data.pages} 页</span><label>每页计划数<select aria-label="每页计划数" value={pageSize} onChange={event => {setPageSize(Number(event.target.value)); setPage(1)}}>{[20, 50, 100].map(size => <option key={size} value={size}>{size} 条</option>)}</select></label><div className="generation-actions"><button type="button" className="button secondary" disabled={data.page <= 1} onClick={() => setPage(data.page - 1)}>上一页计划</button><button type="button" className="button secondary" disabled={data.page >= data.pages} onClick={() => setPage(data.page + 1)}>下一页计划</button></div></nav>
+    </>}
+  </section>
+}
+
 export default function ModelGenerationPanel({showNotice, navigation = null}: {showNotice: (message: string, error?: boolean) => void; navigation?: GenerationNavigation | null}) {
-  const [options, setOptions] = useState<Options | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [options, setOptions] = useState<Options | null>(null), [optionsError, setOptionsError] = useState(''), [optionsLoading, setOptionsLoading] = useState(true)
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [modelId, setModelId] = useState(''), [instanceId, setInstanceId] = useState('')
   const [name, setName] = useState('模型采集'), [instruction, setInstruction] = useState('Push the cube to the goal marker.'), [locale, setLocale] = useState('en')
   const [seed, setSeed] = useState(42), [steps, setSteps] = useState(360), [target, setTarget] = useState(1), [candidates, setCandidates] = useState(1)
   const [seconds, setSeconds] = useState(1800), [attemptSeconds, setAttemptSeconds] = useState(600), [storage, setStorage] = useState(2048), [attemptStorage, setAttemptStorage] = useState(512), [free, setFree] = useState(1024), [split, setSplit] = useState('TRAIN')
-  const [plan, setPlan] = useState<Plan | null>(null), [history, setHistory] = useState<Plan[]>([]), [preview, setPreview] = useState<{status: string; reasons?: string[]; conditions?: string[]} | null>(null)
-  const [version, setVersion] = useState<RolloutVersion | null>(null), [revision, setRevision] = useState(0)
+  const [plan, setPlan] = useState<Plan | null>(null), [preview, setPreview] = useState<{status: string; reasons?: string[]; conditions?: string[]} | null>(null)
+  const [selectedPlanId, setSelectedPlanId] = useState(''), [detailLoading, setDetailLoading] = useState(false), [detailError, setDetailError] = useState(''), [pollError, setPollError] = useState('')
+  const [version, setVersion] = useState<RolloutVersion | null>(null), [versionLoading, setVersionLoading] = useState(false), [versionError, setVersionError] = useState('')
+  const [optionsRevision, setOptionsRevision] = useState(0), [historyRevision, setHistoryRevision] = useState(0)
   const keys = useRef(new Map<string, string>())
   const requestedInstance = navigation?.entrypoint.kind === 'model_collection' ? navigation.entrypoint.instance_ref : undefined
   const [entryNotice, setEntryNotice] = useState(navigation ? '正在核对指定固定实例…' : '')
   const selectedReference = useRef<Reference | null>(requestedInstance || null)
-  const optionsLoaded = useRef(false)
+  const optionsLoaded = useRef(false), mounted = useRef(true), selectionSequence = useRef(0), versionSequence = useRef(0)
+  const detailRequest = useRef<AbortController | null>(null), pollRequest = useRef<AbortController | null>(null), versionRequest = useRef<AbortController | null>(null)
+  useEffect(() => {
+    mounted.current = true
+    return () => {mounted.current = false; selectionSequence.current++; detailRequest.current?.abort(); pollRequest.current?.abort(); versionRequest.current?.abort()}
+  }, [])
   useEffect(() => {
     const controller = new AbortController()
-    void Promise.all([api<Options>('/model-generation/options', {signal: controller.signal}), api<{items: Plan[]}>('/model-generation/plans', {signal: controller.signal})]).then(([value, plans]) => {
+    setOptionsLoading(true); setOptionsError('')
+    void api<Options>('/model-generation/options', {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
-      setOptions(value); setHistory(plans.items); setModelId(current => current || value.models[0]?.id || '')
+      setOptions(value); setModelId(current => current || value.models[0]?.id || '')
       const previous = selectedReference.current
       const firstRead = !optionsLoaded.current
       const target = previous ? value.instances.find(item => sameReference(item.instance, previous)) : !navigation && firstRead ? value.instances[0] : undefined
@@ -69,22 +118,42 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
       if (!target) setPreview(null)
       if (firstRead && navigation) setEntryNotice(target ? `已定位 ${navigation.task_name} 的固定实例 ${target.instance.version_id}。请选择模型并核对指令；尚未预检或冻结采集计划。` : `无法定位 ${navigation.task_name} 的有效固定实例${requestedInstance ? `（${requestedInstance.version_id}）` : '：目录未提供已保存实例'}。未自动选择其他任务，请先保存并验证此任务的实例。`)
       else if (previous && !target) setEntryNotice(`无法定位原选固定实例 ${previous.version_id}：实例已移除或完整引用发生变化。已清空选择，请重新核对实例；未替换为其他任务。`)
-    }).catch(e => {if (!controller.signal.aborted) setError(errorMessage(e))})
+    }).catch(e => {if (!controller.signal.aborted) setOptionsError(errorMessage(e))}).finally(() => {if (!controller.signal.aborted) setOptionsLoading(false)})
     return () => controller.abort()
-  }, [revision]) // Refresh explicitly after availability changes.
+  }, [optionsRevision]) // History queries never refresh or reselect configuration inputs.
+  const selectPlan = (id: string, known?: Plan) => {
+    const sequence = ++selectionSequence.current
+    versionSequence.current++
+    detailRequest.current?.abort(); pollRequest.current?.abort(); versionRequest.current?.abort()
+    setSelectedPlanId(id); setPlan(known || null); setDetailError(''); setPollError(''); setError(''); setVersion(null); setVersionError(''); setVersionLoading(false)
+    setDetailLoading(!!id && !known)
+    if (!id || known) return
+    const controller = new AbortController(); detailRequest.current = controller
+    void api<Plan>(`/model-generation/plans/${encodeURIComponent(id)}`, {signal: controller.signal}).then(value => {
+      if (!controller.signal.aborted && sequence === selectionSequence.current) setPlan(value)
+    }).catch(e => {if (!controller.signal.aborted && sequence === selectionSequence.current) setDetailError(errorMessage(e))}).finally(() => {
+      if (!controller.signal.aborted && sequence === selectionSequence.current) setDetailLoading(false)
+    })
+  }
   useEffect(() => {
-    if (!running(plan)) return
-    const controller = new AbortController(); let timer: ReturnType<typeof setTimeout>
+    if (!running(plan) || busy) return
+    const controller = new AbortController(); pollRequest.current = controller
+    const sequence = selectionSequence.current, id = plan!.id
+    let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
       try {
-        const next = await api<Plan>(`/model-generation/plans/${plan!.id}`, {signal: controller.signal})
-        if (controller.signal.aborted) return
-        setPlan(next); setError(''); if (running(next)) timer = setTimeout(() => void poll(), 1500)
-      } catch (e) {if (!controller.signal.aborted) {setError(errorMessage(e)); timer = setTimeout(() => void poll(), 4000)}}
+        const next = await api<Plan>(`/model-generation/plans/${encodeURIComponent(id)}`, {signal: controller.signal})
+        if (controller.signal.aborted || sequence !== selectionSequence.current) return
+        setPlan(next); setPollError('')
+        if (running(next)) timer = setTimeout(() => void poll(), 1500)
+        else setHistoryRevision(value => value + 1)
+      } catch (e) {
+        if (!controller.signal.aborted && sequence === selectionSequence.current) {setPollError(errorMessage(e)); timer = setTimeout(() => void poll(), 4000)}
+      }
     }
     timer = setTimeout(() => void poll(), 1000)
     return () => {controller.abort(); clearTimeout(timer)}
-  }, [plan?.id, plan?.status])
+  }, [plan?.id, plan?.status, busy])
   useEffect(() => {
     if (!navigation) return
     const timer = window.setTimeout(() => document.getElementById('model-generation-entry')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 50)
@@ -92,20 +161,47 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
   }, [navigation])
   const selected = options?.instances.find(item => item.instance.version_id === instanceId && selectedReference.current && sameReference(item.instance, selectedReference.current))
   const request = {name, model_id: modelId, instances: selected ? [selected.instance] : [], instruction_text: instruction, instruction_locale: locale, policy_seed: seed, max_steps: steps, capture: true, max_wall_seconds: attemptSeconds, target_episodes: target, max_candidates: candidates, max_total_seconds: seconds, max_storage_bytes: storage * 1024 ** 2, max_attempt_bytes: attemptStorage * 1024 ** 2, minimum_free_bytes: free * 1024 ** 2, split}
-  const act = async (callback: () => Promise<void>) => {setBusy(true); setError(''); try {await callback()} catch (e) {setError(errorMessage(e)); showNotice(errorMessage(e), true)} finally {setBusy(false)}}
-  const freeze = async () => {
-    if (!selected || !modelId) return
-    const body = JSON.stringify(request)
-    let key = keys.current.get(body); if (!key) {key = crypto.randomUUID(); keys.current.set(body, key)}
-    setPlan(await api<Plan>('/model-generation/plans', {method: 'POST', headers: {'Idempotency-Key': key}, body})); setRevision(x => x + 1)
+  const act = async (callback: () => Promise<void>) => {
+    const sequence = selectionSequence.current
+    pollRequest.current?.abort(); setBusy(true); setError('')
+    try {await callback()} catch (e) {if (mounted.current && sequence === selectionSequence.current) {setError(errorMessage(e)); showNotice(errorMessage(e), true)}} finally {if (mounted.current) setBusy(false)}
   }
-  const operate = async (operation: string) => {setPlan(await api<Plan>(`/model-generation/plans/${plan!.id}/${operation}`, {method: 'POST'})); setRevision(x => x + 1)}
-  const loadVersion = async (id: string) => {setVersion(await api<RolloutVersion>(`/data-asset-versions/${id}`))}
+  const freeze = async () => {
+    if (!selected || !modelId || optionsLoading || optionsError) return
+    const sequence = selectionSequence.current, body = JSON.stringify(request)
+    let key = keys.current.get(body); if (!key) {key = crypto.randomUUID(); keys.current.set(body, key)}
+    const created = await api<Plan>('/model-generation/plans', {method: 'POST', headers: {'Idempotency-Key': key}, body})
+    if (!mounted.current) return
+    setHistoryRevision(value => value + 1)
+    if (sequence === selectionSequence.current) selectPlan(created.id, created)
+  }
+  const operate = async (operation: string) => {
+    if (!plan) return
+    const sequence = selectionSequence.current, id = plan.id
+    const result = await api<Plan>(`/model-generation/plans/${encodeURIComponent(id)}/${operation}`, {method: 'POST'})
+    if (!mounted.current) return
+    setHistoryRevision(value => value + 1)
+    if (sequence === selectionSequence.current) {setPlan(result); setPollError('')}
+  }
+  const loadVersion = async (id: string) => {
+    const sequence = selectionSequence.current, controller = new AbortController()
+    versionSequence.current++
+    versionRequest.current?.abort(); versionRequest.current = controller
+    setVersion(null); setVersionLoading(true); setVersionError('')
+    try {
+      const result = await api<RolloutVersion>(`/data-asset-versions/${encodeURIComponent(id)}`, {signal: controller.signal})
+      if (!controller.signal.aborted && sequence === selectionSequence.current) setVersion(result)
+    } catch (e) {if (!controller.signal.aborted && sequence === selectionSequence.current) setVersionError(errorMessage(e))} finally {
+      if (!controller.signal.aborted && sequence === selectionSequence.current) setVersionLoading(false)
+    }
+  }
+  const displayedVersionSequence = versionSequence.current
   return <section id="model-generation-entry" className="section-panel generation-section generation-entry-target">
-    <div className="section-heading"><div><h2>真实模型采集</h2><p>从已保存的 Panda 实例启动已验证模型。成功与正常到达时限的失败回合分别发布；异常和取消仅保留诊断。本地串行。</p></div><button className="text-button" onClick={() => setRevision(x => x + 1)}>刷新模型与实例</button></div>
+    <div className="section-heading"><div><h2>真实模型采集</h2><p>从已保存的 Panda 实例启动已验证模型。成功与正常到达时限的失败回合分别发布；异常和取消仅保留诊断。本地串行。</p></div><button className="text-button" disabled={optionsLoading} onClick={() => setOptionsRevision(x => x + 1)}>刷新模型与实例</button></div>
     <div className="generation-body">
       {entryNotice && <p className="generation-entry-notice" role="status">{entryNotice}</p>}
-      {!options && !error && <p role="status">读取可用模型与固定实例…</p>}
+      {optionsLoading && <p role="status">读取可用模型与固定实例…</p>}
+      {optionsError && <p role="alert" className="generation-error">模型与实例读取失败：{optionsError}。<button type="button" className="text-button" onClick={() => setOptionsRevision(value => value + 1)}>重试模型与实例</button></p>}
       {options && (!options.models.length || !options.instances.length) && <p>需要一个已验证 READY 模型和已验证的固定 Panda 实例。可先在模型管理及任务实例中完成准备。</p>}
       <form className="generation-form-grid model-collection-form" onChange={() => setPreview(null)} onSubmit={event => {event.preventDefault(); void act(freeze)}}>
         <label>计划名称<input aria-label="计划名称" value={name} maxLength={120} required onChange={e => setName(e.target.value)}/></label>
@@ -120,20 +216,26 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
           ['计划累计时间（秒，含模型加载）', seconds, setSeconds, 10, 86400], ['单回合原生时间（秒）', attemptSeconds, setAttemptSeconds, 10, 7200],
           ['累计 rollout 存储（MiB，含独立副本）', storage, setStorage, 2, 65536], ['单候选 rollout（MiB）', attemptStorage, setAttemptStorage, 1, 16384], ['保留空闲存储（MiB）', free, setFree, 0, 1048576],
         ] as const).map(([label, value, setter, min, max]) => <label key={label}>{label}<input aria-label={label} type="number" value={value} min={min} max={max} step={1} required onChange={e => setter(Number(e.target.value))}/></label>)}
-        <div className="generation-wide generation-actions"><button type="button" className="button secondary" disabled={busy || !selected || !modelId} onClick={() => void act(async () => setPreview(await api('/model-generation/preview', {method: 'POST', body: JSON.stringify(request)})))}>预检冻结条件</button><button className="button" disabled={busy || !selected || !modelId}>冻结采集计划</button></div>
+        <div className="generation-wide generation-actions"><button type="button" className="button secondary" disabled={busy || optionsLoading || !!optionsError || !selected || !modelId} onClick={() => void act(async () => setPreview(await api('/model-generation/preview', {method: 'POST', body: JSON.stringify(request)})))}>预检冻结条件</button><button className="button" disabled={busy || optionsLoading || !!optionsError || !selected || !modelId}>冻结采集计划</button></div>
       </form>
       {preview && <div><p>{preview.status === 'READY' ? '预检通过；冻结后才能开始采集' : '预检未通过'}</p><ul>{(preview.reasons?.length ? preview.reasons : preview.conditions || []).map(text => <li key={text}>{text}</li>)}</ul></div>}
       {error && <p role="alert" className="generation-error">{error}</p>}
-      <label className="model-collection-history">计划历史<select aria-label="计划历史" value={plan?.id || ''} onChange={e => {if (e.target.value) void act(async () => setPlan(await api(`/model-generation/plans/${e.target.value}`)))}}><option value="">选择历史计划</option>{history.map(item => <option key={item.id} value={item.id}>{String(item.request.name)} · {names[item.status] || item.status} · {item.id.slice(0, 8)}</option>)}</select></label>
-      {plan && <div><h3>{String(plan.request.name)} · {names[plan.status] || plan.status}</h3><p><code>{plan.id}</code></p>
+      <ModelGenerationHistory revision={historyRevision} selectedId={selectedPlanId} selectedName={plan ? String(plan.request.name || plan.id) : undefined} onSelect={selectPlan}/>
+      {selectedPlanId && <div className="model-history-detail-heading"><div><h3>采集计划详情</h3><p>{selectedPlanId}</p></div><button type="button" className="text-button" disabled={detailLoading || busy} onClick={() => selectPlan(selectedPlanId)}>刷新当前计划</button></div>}
+      {detailLoading && <p role="status">正在读取所选计划详情…</p>}
+      {detailError && <p className="generation-error" role="alert">所选计划详情读取失败：{detailError}。<button type="button" className="text-button" onClick={() => selectPlan(selectedPlanId)}>重试计划详情</button></p>}
+      {pollError && <p className="generation-error" role="alert">当前计划状态更新失败：{pollError}。已保留上次状态，正在自动重试。<button type="button" className="text-button" onClick={() => selectPlan(selectedPlanId)}>重试读取当前计划</button></p>}
+      {plan && <div className="model-history-detail" aria-label="所选采集计划详情"><h3>{String(plan.request.name)} · {names[plan.status] || plan.status}</h3><p><code>{plan.id}</code></p>
         <p>已发布 {plan.published_episodes} / {String(plan.request.target_episodes)} · 尝试 {plan.attempts.length} / {String(plan.request.max_candidates)} · 成功 {plan.outcomes.SUCCESS} · 正常失败 {plan.outcomes.TASK_FAILURE} · 异常 {plan.outcomes.EXECUTION_ERROR}</p>
         <p>{plan.unique_source_families} 个物理来源家族 · 累计 {plan.elapsed_seconds.toFixed(1)} 秒 · 已预留 {mib(plan.reserved_storage_bytes)}</p><p>{plan.storage_budget_scope}</p>
         {plan.reason && <p role="status">{plan.reason}</p>}
         <details><summary>冻结条件与候选策略 seed</summary><pre>{JSON.stringify(plan.request, null, 2)}</pre><p>{plan.candidate_policy_seeds.join('、')}</p><ul>{plan.conditions.map(text => <li key={text}>{text}</li>)}</ul></details>
         <div className="generation-actions">{plan.status === 'READY' && !plan.archived && <button className="button" disabled={busy} onClick={() => void act(() => operate('execute'))}>开始真实模型采集</button>}{running(plan) && <button className="button secondary" disabled={busy} onClick={() => void act(() => operate('cancel'))}>取消并保留诊断</button>}{!running(plan) && !['READY', 'COMPLETE'].includes(plan.status) && !plan.archived && <button className="button secondary" disabled={busy} onClick={() => void act(() => operate('resume'))}>恢复剩余预算</button>}{!running(plan) && !plan.archived && <button className="text-button" disabled={busy} onClick={() => void act(() => operate('archive'))}>归档计划</button>}</div>
-        <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>候选 / 策略 seed</th><th>执行 / 结果</th><th>回合 / 数据资产</th></tr></thead><tbody>{plan.attempts.map(item => <tr key={item.id}><td>#{item.ordinal + 1} / {item.policy_seed}<small>{item.run_id}</small></td><td>{names[item.run_status] || item.run_status} · {names[item.status] || item.status}<br/>{names[item.outcome || ''] || item.outcome}{item.error && <p>{item.error}</p>}</td><td>{item.steps !== undefined && `${item.steps} 步`}{item.asset_version_id && <button className="text-button" onClick={() => void act(() => loadVersion(item.asset_version_id!))}>查看发布文件与读回</button>}</td></tr>)}</tbody></table></div>
+        <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>候选 / 策略 seed</th><th>执行 / 结果</th><th>回合 / 数据资产</th></tr></thead><tbody>{plan.attempts.map(item => <tr key={item.id}><td>#{item.ordinal + 1} / {item.policy_seed}<small>{item.run_id}</small></td><td>{names[item.run_status] || item.run_status} · {names[item.status] || item.status}<br/>{names[item.outcome || ''] || item.outcome}{item.error && <p>{item.error}</p>}</td><td>{item.steps !== undefined && `${item.steps} 步`}{item.asset_version_id && <button className="text-button" onClick={() => void loadVersion(item.asset_version_id!)}>查看发布文件与读回</button>}</td></tr>)}</tbody></table></div>
       </div>}
-      {version && <RolloutStatus version={version} onChanged={() => loadVersion(version.id)}/>}
+      {versionLoading && <p role="status">正在读取所选发布数据…</p>}
+      {versionError && <p className="generation-error" role="alert">发布数据读取失败：{versionError}。请重新选择对应发布文件。</p>}
+      {version && <RolloutStatus version={version} onChanged={() => {if (mounted.current && displayedVersionSequence === versionSequence.current) return loadVersion(version.id)}}/>}
     </div>
   </section>
 }

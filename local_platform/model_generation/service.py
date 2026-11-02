@@ -100,10 +100,31 @@ class ModelGenerationService:
             unique_source_families=len({x['source_family_id'] for x in plan['resource_binding']['instances']}),
             elapsed_seconds=self._elapsed(state))
 
-    def list_plans(self):
+    def list_plans(self, page=1, page_size=50, status=None, archived=None, q=''):
+        clauses, values = [], []
+        if status is not None:
+            clauses.append("json_extract(state,'$.status')=?")
+            values.append(status)
+        if archived is not None:
+            clauses.append("coalesce(json_extract(state,'$.archived'),0)=?")
+            values.append(archived)
+        if q.strip():
+            # instr keeps %, _ and quotes literal; frozen names live in request.
+            clauses.append("instr(lower(id || ' ' || coalesce(json_extract(frozen,'$.request.name'),'') || ' ' || "
+                           "coalesce(json_extract(frozen,'$.model_id'),'')),lower(?))>0")
+            values.append(q.strip())
+        where = ' WHERE ' + ' AND '.join(clauses) if clauses else ''
+        # Store.lock is reentrant: keep count, selection and public details in
+        # one read boundary, without decoding plans outside the requested page.
         with self.store.lock:
-            ids = [row[0] for row in self.store.db.execute('SELECT id FROM model_generation_plans ORDER BY created_at DESC LIMIT 50')]
-        return {'items':[self.get_plan(identifier) for identifier in ids]}
+            total = self.store.db.execute('SELECT COUNT(*) FROM model_generation_plans' + where, values).fetchone()[0]
+            pages = max(1, (total + page_size - 1) // page_size)
+            page = min(page, pages)
+            ids = [row[0] for row in self.store.db.execute(
+                'SELECT id FROM model_generation_plans' + where + ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?',
+                [*values, page_size, (page - 1) * page_size])]
+            items = [self.get_plan(identifier) for identifier in ids]
+        return {'items':items, 'total':total, 'page':page, 'pages':pages, 'page_size':page_size}
 
     def options(self):
         return dict(self.evaluation.options(), source_kind=SOURCE, local_concurrency=1,

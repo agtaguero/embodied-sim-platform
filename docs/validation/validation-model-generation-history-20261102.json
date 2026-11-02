@@ -1,0 +1,89 @@
+{
+  "schema": "model-generation-history-validation.v1",
+  "status": "VERIFIED_AWAITING_MAIN_INTEGRATION",
+  "base_main": "fe03768",
+  "scope": [
+    "Full stored-history filtering and stable pagination with existing Plan response compatibility",
+    "Independent options/history/detail failures and race protection",
+    "No change to execution budgets or frozen model/worker identity"
+  ],
+  "targeted_tests": {
+    "passed": 30,
+    "evidence": "/tmp/model-generation-history-20261102/backend/report.json"
+  },
+  "full_regression": {
+    "tests": 6252,
+    "passed": 6213,
+    "skipped": 39,
+    "failures": 0,
+    "errors": 0,
+    "seconds": 210.557,
+    "skip_reasons": {
+      "Optional native LIBERO fixture is not installed": 1,
+      "Run the offline original-asset preparation for native model checks": 2,
+      "Pinned Isaac USD libraries and original Panda snapshot are not installed": 1,
+      "Pinned ManiSkill source fixture is not installed; no native engine is required": 24,
+      "Pinned ManiSkill source not installed; no native engine is required for this test": 2,
+      "Pinned Isaac USD libraries and original Aloha snapshot are not installed": 1,
+      "Original RoboTwin snapshot not installed": 1,
+      "Pinned ManiSkill runtime is not installed": 1,
+      "Optional pinned LIBERO source is not installed": 1,
+      "Optional official source checkout unavailable": 3,
+      "Optional frozen native OpenPI checkout is not installed": 1,
+      "explicit native LIBERO environment required": 1
+    },
+    "warnings": 2
+  },
+  "fixture_browser": {
+    "passed": 20,
+    "synthetic": true,
+    "get_requests": 162,
+    "explicit_fixture_post_requests": 2,
+    "unauthorized_writes": 0,
+    "page_errors": 0,
+    "evidence": "/tmp/model-generation-history-20261102/browser-fixture/result.json"
+  },
+  "real_browser": {
+    "passed": 7,
+    "synthetic_archived_records": 67,
+    "real_api": true,
+    "checks": [
+      "All 67 records traversed through real API without duplicates, including older than 50",
+      "Selection and detail persist when outside current page",
+      "Page size change resets to first page and returns 67 rows",
+      "Combined status/archive filtering and empty state use full database",
+      "Model ID and Chinese plan-name searches return exact historical records",
+      "390px viewport has no document overflow",
+      "No mutations or page errors"
+    ],
+    "database_unchanged": true,
+    "evidence": "/tmp/model-generation-history-20261102/browser-real/report.json"
+  },
+  "frontend_build": {
+    "execution_sources_unchanged": 207,
+    "dist_sha256": {
+      "apps/web/dist/index.html": "ac63c0a1216781a8370cbaceae211a6abd47665ae2112b3982262785be9fc16b",
+      "apps/web/dist/assets/index-B09lb_6J.js": "c975459e5809f4e355bfa7b1af7cd5d65fced58a1acee867c1700feb1c3ec0c3",
+      "apps/web/dist/assets/AssetPreview-D5KXDNUM.js": "8cb9693aabb274200c0ecddae1134399bf9a0677144e1b5bb0035cea8c615e97",
+      "apps/web/dist/assets/AssetPreview-Co8q2DUw.css": "30370276a6b45316a882221b03f7899517936f51bf8d3b6faf18cf8816d7ff65",
+      "apps/web/dist/assets/SceneEditor-C3nCfTHY.js": "d69e2df626a51e3b16b329999ae0531cd25b0c69cda092722952cc807e4df7b0",
+      "apps/web/dist/assets/SceneEditor-DMzaGQY9.css": "952e3b086cb6de432b5c09d64876d6f5b2033dd8190d7cf4da77c1a349078f1f",
+      "apps/web/dist/assets/index-CXFUq1wM.css": "9de86f9cf3e5747513067d220389e2d9809e4ac11928d7ca471e9ada07f1687c"
+    }
+  },
+  "related_fix": "validation-comparison-cache-content-20261102.json",
+  "not_covered": [
+    "New native model/task execution",
+    "Full benchmark long tests",
+    "Cross-route batch orchestration or additional provider parallelism"
+  ],
+  "cleanup": {
+    "backend": "/tmp/model-generation-history-20261102/backend/report.json",
+    "initial_failed_full": "/tmp/model-generation-history-20261102/initial-cleanup/summary.json",
+    "fixed_full": "pending final fixture cleanup"
+  },
+  "main_integration": {
+    "merged": false,
+    "pushed": false
+  }
+}
