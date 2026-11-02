@@ -1,7 +1,7 @@
 {
   "schema": "three-algorithms-retirement-validation.v1",
   "date": "2026-11-02",
-  "status": "validated_pending_main_integration",
+  "status": "merged_and_postchecked",
   "base": "d90149f",
   "algorithms": [
     "pi05-libero",
@@ -47,59 +47,115 @@
     "native_models": [
       {
         "algorithm": "pi05-libero",
-        "id": "6ad59341a69c4d03",
+        "id": "111a617844eb446e",
         "status": "READY",
-        "manifest_sha256": "68f428b7ffb160891966ea3a3bf73acb6dcae407943b08a37f230a1abeddd3ce",
+        "manifest_sha256": "eed8de829af7de66ea18dad1962974c7879947b463ecb8b5b27941ffc55bfc9c",
         "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79",
-        "runtime_code_sha256": "a2548634fad67c2234fd5869908e7ccf54e90248ba7c0ac6ede4953e718aae32",
+        "runtime_code_sha256": "efcff1b20aff3c9cb236971663cddd4bc351339381586bed42f7104f34be3f81",
         "actual_forward_count": 1,
         "action_shape": [
           10,
           7
         ],
-        "fresh_binding": true,
+        "fresh_main_binding": true,
         "scope": "Real native observation and checkpoint forward pass; not a benchmark score"
       },
       {
         "algorithm": "groot17-libero10",
-        "id": "2d7ef65ea5e247cd",
+        "id": "a8b06ac947474917",
         "status": "READY",
-        "manifest_sha256": "d5a935559a146f5005df0ae6bcf487beba0e2a2cc8e009e67e658ca83399ee22",
+        "manifest_sha256": "abf521f14f2725e4e5b995e5c1e4a02a6503ea69afe064c0c63ee67b3fa4e536",
         "weights_sha256": "926ad768b96be59bd133d6625fb627df8539fee22a26a4e8f2e248a8ea78345e",
-        "runtime_code_sha256": "8414a3d65a494841a139f99ea0285c53d8b1aedcfb6e626ff922e86613c807ef",
+        "runtime_code_sha256": "f379eb241e3b76d6fd009a34199e2c6dd868ea7e4f21ce6b73ed2be44260d531",
         "actual_forward_count": 1,
         "action_shape": [
           16,
           7
         ],
-        "fresh_binding": true,
+        "fresh_main_binding": true,
         "scope": "Real native observation and checkpoint forward pass; not a benchmark score"
       },
       {
         "algorithm": "oft-libero10",
-        "id": "b509ea4631f74ec2",
+        "id": "c17054774feb4290",
         "status": "READY",
-        "manifest_sha256": "8a5832acdb88e5ff20c2383b8cdc88e045d3b0ea87b392bfde838efb0fa240d6",
+        "manifest_sha256": "044b849092aee0bfcbcdb26f4345dd34e6e26457070c3479cad4ccf2f8c9e590",
         "weights_sha256": "013f8c80c7177d882ce1c750ce700ab6753a954fef9a3e2355cdbb9d0cf1b01d",
-        "runtime_code_sha256": "4872ab23f1b89aeb24829c9a908773be81f409241915d53e6e51b575c8fcc59e",
+        "runtime_code_sha256": "fae8321f650421e106edc7dd42883670a9af2fbc0eccae6dd37ea482ade9ca99",
         "actual_forward_count": 1,
         "action_shape": [
           8,
           7
         ],
-        "fresh_binding": true,
+        "fresh_main_binding": true,
         "scope": "Real native observation and checkpoint forward pass; not a benchmark score"
       }
-    ]
+    ],
+    "post_merge": {
+      "passed": 129,
+      "browser_checks": 12,
+      "public_models_ready": 3,
+      "robotwin_native_ready_preserved": true,
+      "build_files_identical": 9
+    },
+    "worktree_record_publication_rejected": {
+      "data_changed": false,
+      "reason": "Worktree bootstrap hashed pre-merge main identity. Main-side verification refused publication before mutation.",
+      "resolution": "All three checkpoints revalidated through final main code and physical installations; original evidence kept unchanged."
+    }
   },
   "integration": {
-    "merged": false,
-    "pushed": false
+    "merged": true,
+    "main_service_refreshed": true,
+    "pushed": false,
+    "branch_retirement_evidence": ".local-data/validation/three-algorithms-only-20261102/worktree-retirement.json"
   },
   "evidence_root": ".local-data/validation/three-algorithms-only-20261102",
-  "model_cleanup_plan": {
-    "zero_reference_old_versions": 3,
-    "native_robotwin_retained": true,
-    "referenced_historical_models_retained": true
+  "implementation_commit": "90ca8cc",
+  "model_cleanup": {
+    "promoted": [
+      {
+        "id": "111a617844eb446e",
+        "algorithm": "pi05-libero",
+        "runtime_matches": true
+      },
+      {
+        "id": "a8b06ac947474917",
+        "algorithm": "groot17-libero10",
+        "runtime_matches": true
+      },
+      {
+        "id": "c17054774feb4290",
+        "algorithm": "oft-libero10",
+        "runtime_matches": true
+      }
+    ],
+    "retired_ids": [
+      "1902350acf3240fa",
+      "1bd6f9a94d524513",
+      "d3b138a8f06d4ea8"
+    ],
+    "retired_files": 12,
+    "retired_bytes": 33085,
+    "empty_training_table_removed": true,
+    "unchanged_business_tables": 70,
+    "changed_tables": [
+      [
+        "models.sqlite3",
+        "models"
+      ],
+      [
+        "models.sqlite3",
+        "training_jobs"
+      ]
+    ],
+    "historical_referenced_models_preserved": true,
+    "native_robotwin_preserved": true
+  },
+  "cleanup": {
+    "ended_tests_bytes": 192099623,
+    "final_tests_bytes": 621006495,
+    "official_weights_runtimes_and_caches_preserved": true,
+    "robocasa_inflight_preserved": true
   }
 }
