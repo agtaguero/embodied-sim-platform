@@ -21,7 +21,7 @@ from .policy import (EXECUTION_HORIZON, _chunk, _digest, _json, _validate_state,
                      encode_observation)
 
 SOURCE_FILES = ("runner.py", "artifacts.py", "ledger.py", "contract.py", "native.py",
-                "io.py", "process.py", "policy.py", "worker.py",
+                "io.py", "process.py", "policy.py", "worker.py", "probe.py",
                 "../robotwin_execution/worker.py", "../robotwin_execution/policy.py")
 INITIAL_RNG = {"implementation": "threefry2x32", "key_data": [0, 0]}
 
@@ -45,17 +45,19 @@ def _sources():
             for name in SOURCE_FILES}
 
 
-def freeze_runtime(identities):
+def freeze_runtime(identities, *, identity_scope="complete"):
     """Freeze already inspected native identities; does not grant admission."""
     if not isinstance(identities, dict) or not identities:
         raise ValueError("Native task identities are required")
+    if identity_scope not in {"complete", "preconstruction"}:
+        raise ValueError("Unknown native identity scope")
     for task, value in identities.items():
         if (not isinstance(value, dict) or value.get("task_id") != task
                 or value.get("profile") != io.PROFILE
                 or type(value.get("horizon")) is not int or value["horizon"] < 1):
             raise ValueError("Invalid native task identity")
     value = {"schema": "robocasa-execution-runtime.v1", "profile": io.PROFILE,
-             "identities": deepcopy(identities), "platform_source_sha256": _sources()}
+             "identity_scope": identity_scope, "identities": deepcopy(identities), "platform_source_sha256": _sources()}
     value["sha256"] = _hash(value)
     return value
 
@@ -63,6 +65,7 @@ def freeze_runtime(identities):
 def _validate_runtime(binding, expected, cases, split):
     if (not isinstance(binding, dict) or binding.get("schema") != "robocasa-execution-runtime.v1"
             or binding.get("profile") != io.PROFILE or binding.get("sha256") != expected
+            or binding.get("identity_scope") not in {"complete", "preconstruction"}
             or _hash({k: v for k, v in binding.items() if k != "sha256"}) != expected
             or binding.get("platform_source_sha256") != _sources()):
         raise ValueError("Frozen RoboCasa execution runtime/code differs")
@@ -128,7 +131,7 @@ class OrderedRunner:
 
     def __init__(self, ledger, stream_id, artifact_root, runtime_binding, *, native_factory,
                  policy_factory, owner_id, cancelled=lambda: False, max_wall_seconds=3600,
-                 max_actions=500_000, max_new_cases=2500, allow_synthetic=False):
+                 max_actions=500_000, max_new_cases=2500, allow_synthetic=False, capture=True):
         if type(max_wall_seconds) not in (int, float) or not 1 <= max_wall_seconds <= 86_400:
             raise ValueError("Stream wall budget must be in [1,86400] seconds")
         if type(max_actions) is not int or not 1 <= max_actions <= 20_000_000:
@@ -137,6 +140,8 @@ class OrderedRunner:
             raise ValueError("Stream case budget must be in [1,2500]")
         if type(allow_synthetic) is not bool:
             raise ValueError("Synthetic mode must be explicit")
+        if type(capture) is not bool:
+            raise ValueError("Capture must be an explicit boolean")
         self.ledger, self.stream_id = ledger, stream_id
         self.store = EpisodeArtifacts(artifact_root)
         self.context = ledger.context(stream_id)
@@ -146,10 +151,12 @@ class OrderedRunner:
         if self.context["active_attempt"]:
             raise ValueError("Active attempt requires verified process exit and explicit ledger recovery")
         self.identities = runtime_binding["identities"]
+        self.identity_scope = runtime_binding["identity_scope"]
         self.native_factory, self.policy_factory = native_factory, policy_factory
         self.owner_id, self.cancelled = owner_id, cancelled
         self.max_wall_seconds, self.max_actions, self.max_new_cases = max_wall_seconds, max_actions, max_new_cases
         self.allow_synthetic = allow_synthetic
+        self.capture = capture
         self.native = self.policy = None
         self.task = None
         self.actions = self.replayed_actions = self.replayed_cases = self.new_cases = 0
@@ -169,10 +176,13 @@ class OrderedRunner:
                 self.native = None
             first = self.task is None
             expected = self.identities[case["task_id"]]
+            options = {"identity_scope": "preconstruction"} if self.identity_scope == "preconstruction" else {}
             self.native = self.native_factory(task_id=case["task_id"], split=self.split,
                                               seed=self.binding["seed"], expected_identity=deepcopy(expected),
-                                              initialize_numpy=first)
-            if self.native.identity != expected or self.native.identity_sha256 != _hash(expected):
+                                              initialize_numpy=first, **options)
+            actual = self.native.identity
+            projected = {k: v for k, v in actual.items() if k != "native_contract"} if options else actual
+            if projected != expected or self.native.identity_sha256 != _hash(actual):
                 raise ValueError("Constructed native runtime differs from the frozen identity")
             self.task = case["task_id"]
         self._check()
@@ -199,7 +209,9 @@ class OrderedRunner:
             raise ReconstructionError("Completed ledger prefix is not contiguous")
         refs = {item["path"]: item for item in attempt["references"]}
         roles = attempt["metadata"].get("roles", {})
-        if set(roles) != {"initial", "trajectory", "final"} or set(roles.values()) != set(refs):
+        required = {"initial", "trajectory", "final"}
+        captured = {"initial_observation", "final_observation"}
+        if set(roles) not in (required, required | captured) or set(roles.values()) != set(refs):
             raise ReconstructionError("Completed episode evidence roles are incomplete")
         initial, final = (self.store.read_json(refs[roles[name]]) for name in ("initial", "final"))
         for value in (initial, final):
@@ -215,6 +227,8 @@ class OrderedRunner:
         obs, actual = self._open(case)
         if _boundary(actual) != _boundary(initial["native"]):
             raise ReconstructionError("Native reset/RNG/scene differs during prefix reconstruction")
+        if "initial_observation" in roles and self.store.read_json(refs[roles["initial_observation"]]) != encode_observation(obs):
+            raise ReconstructionError("Captured initial cameras differ from the replayed observation")
         count, ended, success, chunk = 0, False, False, None
         for row in self.store.iterate_jsonl(refs[roles["trajectory"]]):
             self._check(action=True)
@@ -238,6 +252,8 @@ class OrderedRunner:
             success = result["success"]
             ended = success or count == case["max_steps"]
         outcome = "success" if success else "task_failure"
+        if "final_observation" in roles and self.store.read_json(refs[roles["final_observation"]]) != encode_observation(obs):
+            raise ReconstructionError("Captured final cameras differ from the replayed observation")
         if (not ended or count != attempt["steps"] or success != attempt["success"]
                 or attempt["outcome"] != outcome or final.get("steps") != count
                 or final.get("success") != success or final.get("outcome") != outcome
@@ -283,6 +299,8 @@ class OrderedRunner:
             obs, initial = self._open(case)
             save("initial", {"schema": "robocasa-episode-initial.v1", "case_id": case["case_id"],
                              "attempt_id": attempt_id, "native": initial, "policy_before": before})
+            if self.capture:
+                save("initial_observation", encode_observation(obs))
             phase = "policy_prepare"
             self._check()
             self.policy.prepare_case(task_id=case["task_id"], eval_seed=case["eval_seed"],
@@ -316,6 +334,8 @@ class OrderedRunner:
             ref = writer.finish()
             refs.append(ref)
             roles["trajectory"] = ref["path"]
+            if self.capture:
+                save("final_observation", encode_observation(obs))
             save("final", {"schema": "robocasa-episode-final.v1", "case_id": case["case_id"],
                            "attempt_id": attempt_id, "native": self.native.snapshot(), "policy_after": state,
                            "steps": steps, "success": success, "outcome": outcome})

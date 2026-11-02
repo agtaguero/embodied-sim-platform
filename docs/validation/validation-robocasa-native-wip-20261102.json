@@ -84,10 +84,9 @@
   },
   "not_completed": [
     "Official weights installation and real RoboCasa checkpoint forward",
-    "Qualification/queue/API/workbench integration",
-    "Composition/comparison support and cross-module final acceptance",
-    "Real checkpoint-driven episodes and recovery qualification through the platform",
-    "Frontend v2 protocol labels and model/execution workbench integration",
+    "Actual checkpoint-driven episodes and recovery through the platform",
+    "Final integrated frontend behavior verification",
+    "Composition/comparison support and G4 cross-module final acceptance",
     "Full platform regression, final acceptance, main integration and branch cleanup"
   ],
   "boundaries": {
@@ -123,9 +122,16 @@
     "max_seconds": 3600,
     "last_verified_host_pid": 3982423,
     "observed_cache_bytes": 3396847847,
-    "observation_note": "Read-only host inspection confirmed one installer and an actively written partial file; not proof of full installation."
+    "observation_note": "Read-only host inspection confirmed one installer and an actively written partial file; not proof of full installation.",
+    "prior_process_outcome": "One-hour bounded attempt exited with time-limit error; cache retained.",
+    "continuation": {
+      "session_id": 87686,
+      "max_seconds": 14400,
+      "log": "/tmp/robocasa-setup-checks-20261102/official-setup-host-resume-2.log",
+      "status": "active_at_followup_not_installation_proof"
+    }
   },
-  "next": "Complete the existing bounded official checkpoint download, validate a fresh actual policy forward, then integrate qualification/queue/API/UI and real native episodes. RoboTwin comparison/composition is being developed independently from main. Keep this branch WIP until the full applicable acceptance and main integration are finished.",
+  "next": "Finish the single resumable official checkpoint download. Complete app wiring and browser checks, save the WIP and rebase onto the verified RoboTwin bridge. Then qualify actual checkpoint inference and native model episodes before main acceptance; continue RoboCasa composition/comparison and G4.",
   "prior_checkpoint_commit": "7665d8f",
   "cleanup": {
     "related_test_entries_removed": 42728,
@@ -134,5 +140,65 @@
     "native_reconstruction_evidence_retained": true,
     "official_installation_and_cache_preserved": true,
     "note": "Cleanup stopped safely on inactive socket/FIFO entries and fixture-hardlink ctime changes; Unix socket ownership and remaining hardlink content were rechecked before completion."
+  },
+  "admission_followup": {
+    "prior_commit": "9c7467f",
+    "status": "implemented_pending_integrated_acceptance",
+    "implemented": [
+      "Fresh native observation and real-checkpoint qualification queue with retained immutable evidence",
+      "Dedicated service/HTTP model and ordered-stream APIs, durable queue ownership and hard supervisor deadline",
+      "Metadata-only preconstruction probe with full native contract checks in the worker",
+      "Actual first/last three-camera capture and verified attempt detail endpoints",
+      "Profile-aware generic single-arm exclusion and dedicated pi05 RoboCasa workbench"
+    ],
+    "native_preconstruction_and_capture_reconstruction": {
+      "evidence": "/tmp/robocasa-preflight-native-checks-20261102",
+      "first_result": "case_budget_reached",
+      "fresh_resumed_result": "completed",
+      "first_actions": 450,
+      "replayed_actions": 450,
+      "new_actions": 450,
+      "first_seconds": 31.02270734193735,
+      "resumed_seconds": 44.01341838692315,
+      "scope": "Real native environment with explicit synthetic zero-action policy; no checkpoint or benchmark acceptance"
+    },
+    "cleanup": {
+      "entries_removed": 1304,
+      "logical_regular_file_bytes": 54899824,
+      "manifest": "/tmp/robocasa-admission-test-cleanup-20261102.json"
+    },
+    "remaining": [
+      "Official checkpoint installation and fresh real-model qualification",
+      "Actual model-driven native episodes/cancellation/restart/resume",
+      "Complete service/wiring/frontend acceptance and integration",
+      "RoboCasa composition/comparison and G4 cross-module checks"
+    ],
+    "integrated_targeted": {
+      "passed": 178,
+      "seconds": 37.91,
+      "warnings": 1,
+      "log": "/tmp/robocasa-admission-integrated-tests-20261102.log",
+      "junit": "/tmp/robocasa-admission-integrated-tests-20261102.xml",
+      "scope": "native boundary, runner, worker, metadata probe, registry and service; no real checkpoint",
+      "cleanup": {
+        "entries_removed": 1078,
+        "logical_regular_file_bytes": 49492725,
+        "manifest": "/tmp/robocasa-admission-integrated-cleanup-20261102.json"
+      }
+    },
+    "server_wiring": {
+      "passed": 10,
+      "seconds": 11.21,
+      "scope": "Actual app lifecycle/routing and cleanup lease retention without GPU",
+      "cleanup_manifest": "/tmp/robocasa-wiring-cleanup-0tGN9v.json"
+    },
+    "routing_regression": {
+      "passed": 125,
+      "seconds": 46.14,
+      "warnings": 1,
+      "log": "/tmp/robocasa-routing-regression-20261102.log",
+      "junit": "/tmp/robocasa-routing-regression-20261102.xml",
+      "scope": "Existing model, fixed-instance, protocol and generation services; both native routing and lease integrations"
+    }
   }
 }

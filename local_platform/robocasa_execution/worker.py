@@ -40,7 +40,7 @@ MAX_REQUEST = 64 * 1024**2
 MAX_BINDING = 8 * 1024**2
 FIELDS = {"schema", "execution_id", "plan", "seed", "stream_id", "ledger_path", "artifact_root",
           "runtime_binding", "model_binding_path", "model_sha256", "model_python", "owner_id",
-          "resume", "lease_fds", "max_wall_seconds", "max_actions", "max_new_cases"}
+          "resume", "lease_fds", "max_wall_seconds", "max_actions", "max_new_cases", "capture", "run_output"}
 
 
 def reap_owned_processes(path, **kwargs):
@@ -123,6 +123,8 @@ def validate_request(request):
             raise ValueError("Invalid execution identifier")
     if type(request["resume"]) is not bool:
         raise ValueError("resume must be an explicit boolean")
+    if type(request["capture"]) is not bool:
+        raise ValueError("capture must be an explicit boolean")
     _number(request["seed"], "seed", 0, 2**31 - 1, integer=True)
     _number(request["max_wall_seconds"], "max_wall_seconds", 1, 86400)
     _number(request["max_actions"], "max_actions", 1, 20_000_000, integer=True)
@@ -135,6 +137,9 @@ def validate_request(request):
         os.fstat(fd)
         fcntl.fcntl(fd, fcntl.F_GETFD)
     _path(request["artifact_root"], directory=True)
+    run_output = _path(request["run_output"], directory=True)
+    if run_output.name != request["owner_id"]:
+        raise ValueError("Run output directory must belong to the exact owner/run ID")
     if _path(request["ledger_path"]).stat().st_nlink != 1:
         raise ValueError("Ledger path must not have hardlink aliases that bypass its stable lease")
     model_path = _path(request["model_binding_path"])
@@ -219,12 +224,42 @@ def _bind_root(descriptor, path, request):
         os.close(parent)
 
 
+def _supervisor_registry(root, registry):
+    """Replace only this invocation's small ownership journal, before forking.
+
+    Immutable snapshots remain in the stream artifact store. The fixed pointer
+    lets a restarted supervisor find the latest pending gate without guessing
+    which of the stream's older invocations belongs to its run.
+    """
+    path = root / "processes.json"
+    if path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink != 1)):
+        raise ValueError("Supervisor process journal must be an ordinary owned file")
+    temporary = root / (".processes-" + uuid.uuid4().hex + ".tmp")
+    try:
+        with temporary.open("xb") as stream:
+            stream.write(_encode(registry, 64 * 1024))
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+        descriptor = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def execute(request, *, cancelled=lambda: False):
     ledger, _ = validate_request(request)
     root, stream = Path(request["artifact_root"]), request["stream_id"]
+    run_output = Path(request["run_output"])
     anchor = Path(request["ledger_path"]).with_name(f".{Path(request['ledger_path']).name}.{stream}.worker.lock")
     with _lock(anchor) as anchor_fd, _lock(root / ".worker.lock") as root_fd:
         _bind_root(anchor_fd, anchor, request)
+        if any((run_output / name).exists() or (run_output / name).is_symlink()
+               for name in ("processes.json", "result.json")):
+            raise ValueError("A fresh run output is required; prior invocation files cannot be overwritten")
         # Exclusive inherited locks establish that the previous conforming
         # native/policy owners have released their resources or exited. Never
         # kill or adopt an old process/result merely because resume was asked.
@@ -244,11 +279,12 @@ def execute(request, *, cancelled=lambda: False):
 
         def persist():
             nonlocal latest
-            reference = store.write_json(f"{prefix}/processes-{len(processes) + len(gates):06d}.json",
-                {"schema": "robotwin-owned-processes.v1", "execution_id": request["execution_id"],
-                 "stream_id": stream, "worker_identity": worker_identity,
-                 "processes": processes, "pending_gates": gates})
+            registry = {"schema": "robotwin-owned-processes.v1", "execution_id": request["execution_id"],
+                        "stream_id": stream, "owner_id": request["owner_id"], "worker_identity": worker_identity,
+                        "processes": processes, "pending_gates": gates}
+            reference = store.write_json(f"{prefix}/processes-{len(processes) + len(gates):06d}.json", registry)
             latest = root / reference["path"]
+            _supervisor_registry(run_output, registry)
 
         def starting(gate):
             gates.append(gate)
@@ -281,7 +317,7 @@ def execute(request, *, cancelled=lambda: False):
             runner = OrderedRunner(ledger, stream, root, request["runtime_binding"], native_factory=native_factory,
                                    policy_factory=policy_factory, owner_id=request["owner_id"], cancelled=cancelled,
                                    max_wall_seconds=request["max_wall_seconds"], max_actions=request["max_actions"],
-                                   max_new_cases=request["max_new_cases"])
+                                   max_new_cases=request["max_new_cases"], capture=request["capture"])
             result = runner.run()
         finally:
             # Only this invocation's persisted policy sessions/gates are reaped.
@@ -294,7 +330,9 @@ def execute(request, *, cancelled=lambda: False):
                   "process_registry": str(latest.relative_to(root)), "reference_pipeline_conformance": "NOT_VERIFIED",
                   "official_score_available": False, "budget_enforcement": "cooperative; hard deadline requires outer supervisor"}
         reference = store.write_json(f"{prefix}/result.json", result)
-        return {**result, "result_reference": reference}
+        result = {**result, "result_reference": reference}
+        EpisodeArtifacts(run_output).write_json("result.json", result)
+        return result
 
 
 def main(argv=None):

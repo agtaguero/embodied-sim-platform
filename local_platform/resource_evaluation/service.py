@@ -15,6 +15,7 @@ import uuid
 from fastapi import HTTPException
 
 from ..model_control import atomic_json, bounded_json, digest, now
+from ..model_profiles import native_execution_requirement
 from ..resources.service import reference
 from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ResourceEvaluationBindings, ROOT, implementation_identity
@@ -93,7 +94,7 @@ class ResourceEvaluationService:
                   for model in self.manager.models.list()
                   if model.get("algorithm") in VLA_MODELS
                   and model.get("status") == "READY" and model.get("model_kind") == "vision_language_action"
-                  and "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))]
+                  and native_execution_requirement(model) is None]
         return {"models": models, "instances": self.bindings.eligible_instances()["items"],
             "limits": {"max_instances": 16, "max_steps": 600, "max_wall_seconds": 7200},
             "defaults": {"instruction_text": "Push the cube to the goal marker.", "instruction_locale": "en", "policy_seed": 42},

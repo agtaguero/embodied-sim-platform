@@ -26,6 +26,8 @@ def request_value(tmp_path):
     roots = {name: tmp_path / name for name in ("artifacts", "native", "robosuite", "source", "model")}
     for path in roots.values():
         path.mkdir()
+    run_output = tmp_path / "worker-1"
+    run_output.mkdir()
     tokenizer = tmp_path / "tokenizer.model"
     tokenizer.write_bytes(b"fixture")
     model = {"schema": "robocasa-pi05-binding.v1", "profile": "robocasa-pandaomron-pi05.v1",
@@ -48,7 +50,8 @@ def request_value(tmp_path):
             "stream_id": stream, "ledger_path": str(ledger.path), "artifact_root": str(roots["artifacts"]),
             "runtime_binding": runtime, "model_binding_path": str(binding), "model_sha256": model_sha,
             "model_python": python, "owner_id": "worker-1", "resume": False, "lease_fds": [],
-            "max_wall_seconds": 10, "max_actions": 5, "max_new_cases": 1}
+            "max_wall_seconds": 10, "max_actions": 5, "max_new_cases": 1, "capture": False,
+            "run_output": str(run_output)}
 
 
 def runner_stub(monkeypatch, function=None):
@@ -67,22 +70,38 @@ def runner_stub(monkeypatch, function=None):
     return seen
 
 
+def next_run(request):
+    value = {**request, "owner_id": request["owner_id"] + "-next"}
+    output = Path(request["run_output"]).with_name(value["owner_id"])
+    output.mkdir()
+    value["run_output"] = str(output)
+    return value
+
+
 def test_exact_bound_request_and_durable_nonoverwriting_results(request_value, monkeypatch):
     seen = runner_stub(monkeypatch)
     ledger, context = worker.validate_request(request_value)
     assert context["binding"]["seed"] == 7
     first = worker.execute(request_value)
-    second = worker.execute(request_value)
+    with pytest.raises(ValueError, match="fresh run output"):
+        worker.execute(request_value)
+    next_output = Path(request_value["run_output"]).with_name("worker-2")
+    next_output.mkdir()
+    second = worker.execute({**request_value, "owner_id": "worker-2", "run_output": str(next_output)})
     assert first["result_reference"]["path"] != second["result_reference"]["path"]
     store = EpisodeArtifacts(request_value["artifact_root"])
     saved = store.read_json(first["result_reference"])
     assert saved["schema"] == worker.RESULT_SCHEMA and saved["official_score_available"] is False
     assert saved["budget_enforcement"].startswith("cooperative")
-    assert seen["owner_id"] == "worker-1" and "allow_synthetic" not in seen
+    assert seen["owner_id"] == "worker-2" and "allow_synthetic" not in seen
+    process_registry = json.loads((Path(request_value["run_output"]) / "processes.json").read_text())
+    assert process_registry["owner_id"] == "worker-1"
+    assert json.loads((Path(request_value["run_output"]) / "result.json").read_text()) == first
     assert ledger.context(context["stream_id"])["cursor"] == 0
 
 
 @pytest.mark.parametrize("field,value", [("resume", 1), ("seed", True), ("max_actions", True),
+    ("capture", 1), ("run_output", "relative"),
     ("max_wall_seconds", True), ("max_wall_seconds", float("nan")), ("max_wall_seconds", 0),
     ("max_new_cases", 0), ("max_new_cases", 2501), ("lease_fds", [0]), ("lease_fds", [True]),
     ("lease_fds", [987654]), ("stream_id", "changed"), ("model_sha256", "a" * 64),
@@ -265,7 +284,7 @@ def test_real_child_inherits_locks_and_blocks_resume_until_exit(request_value, m
         child.terminate()
         child.wait(timeout=5)
         runner_stub(monkeypatch)
-        worker.execute(request_value)
+        worker.execute(next_run(request_value))
     finally:
         if child is not None and child.poll() is None:
             child.kill()
@@ -328,7 +347,7 @@ def test_fixed_native_factory_and_failure_reaps_only_registered_policy(request_v
         assert captured["source"] == expected["source"]["path"] and captured["expected_identity"] == expected
         assert spawned[0].wait(timeout=5) < 0
         runner_stub(monkeypatch)
-        worker.execute(request_value)
+        worker.execute(next_run(request_value))
     finally:
         for child in spawned:
             if child.poll() is None:
@@ -363,7 +382,7 @@ def test_constructor_crash_gap_reaps_pending_gate_child_but_not_unrelated_proces
         assert spawned[0].wait(timeout=5) < 0
         assert unrelated.poll() is None
         runner_stub(monkeypatch)
-        worker.execute(request_value)
+        worker.execute(next_run(request_value))
     finally:
         for child in [*spawned, unrelated]:
             if child.poll() is None:

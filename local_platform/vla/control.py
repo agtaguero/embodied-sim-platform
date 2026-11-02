@@ -251,8 +251,9 @@ class PretrainedControl:
 
 
 def evaluation_protocol(model, task_id=None, init_state_index=0, episodes=1):
-    if "robotwin-aloha-agilex-joint.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
-        raise ValueError("RoboTwin 双臂模型必须通过独立的官方 v2 计划入口执行")
+    from ..model_profiles import native_execution_requirement
+    if reason := native_execution_requirement(model):
+        raise ValueError(reason)
     if model.get("model_kind") != "vision_language_action" or model.get("algorithm") not in MODELS:
         raise ValueError("仅支持已注册的三个 VLA 算法")
     from local_platform.runners.libero import TASK_IDS

@@ -455,3 +455,7 @@ RNG 全部一致。两回合均在官方上限记录为失败；这里使用显�
 与比较桥接从当前 main 独立开发。执行和后续容器化边界见
 [RoboCasa 原生执行说明](robocasa-native-execution.md)，精简证据见
 [开发检查点](validation/validation-robocasa-native-wip-20261102.json)。
+
+开发续项：RoboCasa 资格、独立队列/API、元数据预检查和页面已接线，相关 178 项
+检查通过。新预检查身份下的真实零动作前缀重放与首末三相机保存通过；官方模型
+权重续传尚未完成，实际模型回合和最终集成仍待验收，不能据此发布 READY 或成绩。

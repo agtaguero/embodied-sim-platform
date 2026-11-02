@@ -162,6 +162,19 @@ def test_matching_identity_reconstruction_repeats_initial_evidence(runtime):
         assert a[key] == b[key]
 
 
+def test_preconstruction_binding_is_explicit_and_still_qualifies_native_contract(runtime):
+    with pytest.raises(ValueError, match="explicit"):
+        runtime.create(identity_scope="preconstruction")
+    with pytest.raises(ValueError, match="exactly"):
+        runtime.create(identity_scope="preconstruction", expected_identity={**runtime.identity, "extra": True})
+    with runtime.create(identity_scope="preconstruction", expected_identity=runtime.identity) as adapter:
+        assert "native_contract" in adapter.identity
+        adapter.reset()
+    runtime.controls.wrong_split = True
+    with pytest.raises(ValueError, match="instance split"):
+        runtime.create(identity_scope="preconstruction", expected_identity=runtime.identity)
+
+
 def test_one_owner_and_process_guard(runtime, monkeypatch):
     adapter = runtime.create()
     with pytest.raises(RuntimeError, match="one native owner"):

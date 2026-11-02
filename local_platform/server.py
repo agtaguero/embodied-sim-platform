@@ -478,6 +478,7 @@ class Manager:
         self.model_generation = None
         self.protocol_execution = None
         self.robotwin_execution = None
+        self.robocasa_execution = None
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -621,7 +622,7 @@ class Manager:
         if finish_external_cleanup:
             finish_external_cleanup()
         for run_id, outcome in list(self._pending_execution_cleanup.items()):
-            self._release_robotwin_execution(run_id, outcome)
+            self._release_native_execution(run_id, outcome)
         if self._pending_execution_cleanup or self.execution_leases:
             raise RuntimeError("执行资源仍在清理，控制面所有权保持占用")
         if release_owner:
@@ -847,13 +848,18 @@ class Manager:
                 with self.proc_lock:
                     self.policy_processes.pop(run_id, None)
 
-    def _release_robotwin_execution(self, run_id, outcome):
+    def _native_execution_service(self, source):
+        return {"robotwin_native": self.robotwin_execution,
+                "robocasa_native_stream": self.robocasa_execution}.get(source)
+
+    def _release_native_execution(self, run_id, outcome):
         # Failed cleanup retains the lease and the owner FD until an explicit
         # shutdown retry proves that every worker/model process has exited.
         self._pending_execution_cleanup[run_id] = outcome
-        if self.robotwin_execution is None:
-            raise RuntimeError("RoboTwin 执行服务缺失，无法确认进程已退出")
-        self.robotwin_execution.assert_stopped(run_id)
+        service = self._native_execution_service(self.store.get(run_id).get("source_kind"))
+        if service is None:
+            raise RuntimeError("独立原生执行服务缺失，无法确认进程已退出")
+        service.assert_stopped(run_id)
         with self.proc_lock:
             lease = self.execution_leases[run_id]
             lease.release(outcome=outcome)
@@ -882,11 +888,12 @@ class Manager:
                 resource = self.protocol_execution
                 if resource is None:
                     raise RuntimeError("协议案例执行服务未装配")
-            if source == "robotwin_native":
-                if self.robotwin_execution is None:
-                    raise RuntimeError("RoboTwin 双臂执行服务未装配")
-                self.robotwin_execution.prepare_run(run_id)
-                self.robotwin_execution.execute_environment(run_id)
+            if source in {"robotwin_native", "robocasa_native_stream"}:
+                native_service = self._native_execution_service(source)
+                if native_service is None:
+                    raise RuntimeError("独立原生执行服务未装配")
+                native_service.prepare_run(run_id)
+                native_service.execute_environment(run_id)
             else:
                 if resource:
                     resource.prepare_run(run_id)
@@ -905,8 +912,8 @@ class Manager:
                 external_cleanup_pending = True
             raise
         finally:
-            if source == "robotwin_native":
-                self._release_robotwin_execution(run_id, outcome)
+            if source in {"robotwin_native", "robocasa_native_stream"}:
+                self._release_native_execution(run_id, outcome)
             else:
                 if not external_cleanup_pending:
                     lease.release(outcome=outcome)
@@ -1075,6 +1082,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .robotwin_execution.model_registry import RoboTwinModelRegistry
     from .robotwin_execution.service import RoboTwinExecutionService
     from .robotwin_execution.api import mount_robotwin_execution_api
+    from .robocasa_execution.model_registry import RoboCasaModelRegistry
+    from .robocasa_execution.service import RoboCasaExecutionService
+    from .robocasa_execution.api import mount_robocasa_execution_api
     from .generation.api import mount_generation_api
     from .generation_workbench import GenerationWorkbench, mount_generation_workbench_api
     from .generation.catalog import get_catalog as generation_catalog
@@ -1118,6 +1128,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     manager.models.legacy.robotwin_registry = robotwin_models
     robotwin_execution = RoboTwinExecutionService(manager, protocol_plans, robotwin_models)
     manager.robotwin_execution = robotwin_execution
+    robocasa_models = RoboCasaModelRegistry(manager)
+    manager.models.legacy.robocasa_registry = robocasa_models
+    robocasa_execution = RoboCasaExecutionService(manager, protocol_plans, robocasa_models)
+    manager.robocasa_execution = robocasa_execution
     from .composed_evaluations.service import ComposedEvaluationService
     from .composed_evaluations.api import mount_composed_evaluations_api
     composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution)
@@ -1134,7 +1148,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             manager.start()
             resource_evaluation.start()
             dataset_assets.start()
-            for service in (robotwin_models, model_generation, generation, dataset_compositions, official_acquisitions, capture, generation_batches):
+            for service in (robotwin_models, robocasa_models, model_generation, generation, dataset_compositions, official_acquisitions, capture, generation_batches):
                 started.append(service)
                 service.start()
             yield
@@ -1190,6 +1204,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.protocol_execution = protocol_execution
     app.state.robotwin_execution = robotwin_execution
     app.state.robotwin_models = robotwin_models
+    app.state.robocasa_execution = robocasa_execution
+    app.state.robocasa_models = robocasa_models
     app.state.composed_evaluations = composed_evaluations
     app.state.evaluation_comparison = evaluation_comparison
     mount_evaluation_comparison_api(app, evaluation_comparison)
@@ -1197,6 +1213,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.dataset_compositions = dataset_compositions
     mount_protocol_execution_api(app, protocol_execution)
     mount_robotwin_execution_api(app, robotwin_execution)
+    mount_robocasa_execution_api(app, robocasa_execution)
     mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)
@@ -1280,6 +1297,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     def cancel_model_validation(model_id: str):
         if robotwin_models.owns(manager.models.model(model_id)):
             return robotwin_models.cancel(model_id)
+        if robocasa_models.owns(manager.models.model(model_id)):
+            return robocasa_models.cancel(model_id)
         return manager.models.pretrained.cancel(model_id)
 
     @app.get("/api/models/{model_id}")

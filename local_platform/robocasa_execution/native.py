@@ -164,12 +164,17 @@ class NativeBoundaryError(RuntimeError):
 
 
 class NativeRoboCasa:
-    def __init__(self, source_path, task_id, split, seed=7, expected_identity=None, *, initialize_numpy=True):
+    def __init__(self, source_path, task_id, split, seed=7, expected_identity=None, *, initialize_numpy=True,
+                 identity_scope="complete"):
         global _ACTIVE, _POISONED
         self._exclusive()
         self._seed(seed)
         if type(initialize_numpy) is not bool:
             raise ValueError("initialize_numpy must explicitly be a boolean")
+        if identity_scope not in {"complete", "preconstruction"}:
+            raise ValueError("Unknown native identity scope")
+        if identity_scope == "preconstruction" and expected_identity is None:
+            raise ValueError("Preconstruction scope requires an explicit frozen runtime identity")
         if _POISONED or (_ACTIVE is not None and _ACTIVE() is not None):
             raise RuntimeError("Only one native owner is allowed; failed cleanup requires worker exit")
         self._pid, self._closed, self._faulted = os.getpid(), False, False
@@ -187,6 +192,8 @@ class NativeRoboCasa:
             if expected_identity is not None:
                 if not isinstance(expected_identity, dict) or any(expected_identity.get(k) != v for k, v in self._identity.items()):
                     raise ValueError("Frozen native runtime identity differs before construction")
+                if identity_scope == "preconstruction" and expected_identity != self._identity:
+                    raise ValueError("Preconstruction identity must contain exactly the inspected runtime fields")
             gym = _load(source, self._identity)
             import numpy as np
             # Official evaluation seeds the global stream once per seed, then
@@ -200,7 +207,7 @@ class NativeRoboCasa:
             constructing = False
             self.reset_count = 1  # Official Gym __init__ calls env.reset exactly once.
             self._identity["native_contract"] = self._qualify()
-            if expected_identity is not None and self._identity != expected_identity:
+            if expected_identity is not None and identity_scope == "complete" and self._identity != expected_identity:
                 raise ValueError("Frozen native runtime identity differs after construction")
             self.identity_sha256 = _digest(self._identity)
         except BaseException as exc:

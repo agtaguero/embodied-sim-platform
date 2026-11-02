@@ -119,6 +119,7 @@ class ModelControl:
         self.compute_lock = compute_lock if compute_lock is not None else threading.Lock()
         self.pretrained = PretrainedControl(self, self.compute_lock)
         self.robotwin_registry = None
+        self.robocasa_registry = None
 
     def _save(self, table, item):
         assert table == "models"
@@ -142,8 +143,9 @@ class ModelControl:
         return [self._model_view(value) for value in values]
 
     def _model_view(self, model):
-        if self.robotwin_registry is not None and self.robotwin_registry.owns(model):
-            return self.robotwin_registry.model(model["id"])
+        for registry in (self.robotwin_registry, self.robocasa_registry):
+            if registry is not None and registry.owns(model):
+                return registry.model(model["id"])
         return model
 
     def model(self, identifier):
@@ -151,8 +153,9 @@ class ModelControl:
 
     def evaluation_binding(self, identifier, task_id=None, init_state_index=0, episodes=1):
         model = self.model(identifier)
-        if "robotwin-aloha-agilex-joint.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
-            raise HTTPException(409, "RoboTwin 双臂模型必须通过独立的官方 v2 计划入口执行")
+        from .model_profiles import native_execution_requirement
+        if reason := native_execution_requirement(model):
+            raise HTTPException(409, reason)
         from .vla.catalog import MODELS
         if model.get("model_kind") != "vision_language_action" or model.get("algorithm") not in MODELS:
             raise HTTPException(409, "仅支持已注册的三个 VLA 算法")
@@ -185,8 +188,9 @@ class ModelControl:
     def policy_config(self, run):
         fixed = run["execution_binding"]["policy"]
         model = self.model(fixed["model_id"])
-        if "robotwin-aloha-agilex-joint.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
-            raise RuntimeError("RoboTwin 双臂模型必须通过独立的官方 v2 计划入口执行")
+        from .model_profiles import native_execution_requirement
+        if reason := native_execution_requirement(model):
+            raise RuntimeError(reason)
         from .vla.control import runtime_identity
         from .vla.catalog import MODELS
         if model.get("model_kind") != "vision_language_action" or model.get("algorithm") not in MODELS:
@@ -216,8 +220,9 @@ class ModelControl:
 
     def start(self):
         from .robotwin_execution.model_registry import owns_model as robotwin_owned
+        from .robocasa_execution.model_registry import owns_model as robocasa_owned
         for model in self.list():
-            if model["status"] == "VALIDATING" and not robotwin_owned(model):
+            if model["status"] == "VALIDATING" and not robotwin_owned(model) and not robocasa_owned(model):
                 model.update(status="REJECTED", error="服务重启时验证中断，请重新注册")
                 self._save("models", model)
         self.pretrained.start()

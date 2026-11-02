@@ -17,6 +17,7 @@ from fastapi import HTTPException
 
 from ..evaluation_protocols import digest, ProtocolError
 from ..model_control import atomic_json, bounded_json, now
+from ..model_profiles import native_execution_requirement
 from ..protocol_plans.service import encoded
 from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ProtocolExecutionBindings, ROOT, SUPPORTED_PROTOCOLS, implementation_identity
@@ -184,7 +185,7 @@ class ProtocolExecutionService:
                             for model in self.manager.models.list()
                             if model.get("algorithm") in VLA_MODELS
                             and model.get("status") == "READY" and model.get("model_kind") in {"vision_language_action", "external_policy_v2"}
-                            and "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))],
+                            and native_execution_requirement(model) is None],
                 "executions": self.list(plan_id=plan_id)["items"] if plan_id else [],
                 "supported_protocol_ids": list(SUPPORTED_PROTOCOLS), "defaults": {"capture": True},
                 "source_kind": SOURCE, "official_benchmark_score": False, "execution_mode": "local_serial_queue"}

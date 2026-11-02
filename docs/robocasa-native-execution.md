@@ -1,7 +1,8 @@
 # RoboCasa 原生执行与恢复边界
 
-当前实现仍在 `codex/robocasa-native-protocol` 开发，尚未开放模型准入、排队 API
-或页面执行入口。协议与执行器的合同测试不能代替官方模型前向、真实策略回合
+当前实现仍在 `codex/robocasa-native-protocol` 开发，模型资格、排队 API 和页面
+已接线，尚未通过官方 checkpoint 的实际前向及策略回合验收，也未部署到主线。
+协议与执行器的合同测试不能代替官方模型前向、真实策略回合
 或完整 Benchmark 长测；开发证据见
 [检查点](validation/validation-robocasa-native-wip-20261102.json)。
 
@@ -58,17 +59,47 @@ horizon。模型初始 JAX key 为 0，跨回合和任务连续推进，episode 
 
 内部入口为 `python -m local_platform.robocasa_execution.worker --request <文件>`。
 请求使用 `robocasa-stream-request.v1`，只接受已有账本绑定、固定模型/运行时及
-有界预算，不能提交任意命令、模块或工厂。它不授予 READY，也不提供 HTTP 接入。
+有界预算，不能提交任意命令、模块或工厂。worker 本身不授予 READY。
 模型仅通过固定的独立策略模块运行；模型进程启动前持久化 gate，启动后记录
 PID、启动时间、boot ID 和独立 session，清理仅针对明确归属本次执行的进程。
 
-结果和进程登记保存在产物根的 `.worker-invocations/<id>/`，病例证据引用使用相对
-路径。运行时、权重、账本及产物目录由服务端配置，代码目录不承担业务持久化。
+结果和进程登记保存在产物根的 `.worker-invocations/<id>/`，案例证据引用使用相对
+路径。每次队列运行还保存自己的 `processes.json` 监督指针和不可覆盖的结果指针，
+外层进程据此回收原生、模型和待启动 gate，确认退出后才释放计算容量。
+运行时、权重、账本及产物目录由服务端配置，代码目录不承担业务持久化。
 环境解释器允许虚拟环境 `bin/python` 的最终符号链接，保留虚拟环境路径确定
 `sys.prefix`，同时核对真实可执行文件摘要；其他证据路径拒绝符号链接和越界。
 
 本地锁与 SQLite 要求同一可正确执行文件锁的持久化文件系统。它们为单机独立
 worker 和恢复提供边界，不等同于已实现 Kubernetes 多节点协调。后续容器化仍需
 挂载持久卷、部署外层资源协调和进程监督；迁移运行时路径后须重新冻结与验证身份，
-不能改写旧摘要继续使用旧资格。worker 内时间预算是协作式检查，阻塞的引擎调用
-还必须由外层 supervisor 按硬期限终止、回收后再释放容量。
+不能改写旧摘要继续使用旧资格。worker 内时间预算是协作式检查；平台外层监督
+按硬期限终止阻塞的引擎调用，回收后再释放容量。
+
+## 模型资格和平台入口
+
+服务端 `settings.json` 的 `robocasa_execution` 配置明确指定 `binding_path`、
+`native_python`、`model_python`、`native_source`；可设置 30–3600 秒的
+`validation_timeout`。不通过 HTTP 接收解释器、模块或权重路径。
+资格流程在共享计算租约内先读取新鲜原生三相机和 16 维状态，关闭环境，再执行
+官方 checkpoint 的真实 50×12 前向。READY 只代表该前向及输入身份通过，
+不代表已经完成原生控制回合或取得 benchmark 成绩。
+
+API 前缀为 `/api/robocasa-executions`：
+
+- `GET /options` 与 `GET /` 读取模型、协议计划和已有执行，不构造引擎。
+- `POST /models/validate` 提交资格验证；`GET /models/{id}` 读取状态，
+  `POST /models/{id}/cancel` 取消验证。
+- `POST /preview` 检查冻结计划和模型，独立解释器只检查原生安装元数据；
+  `POST /` 固定执行定义，支持 `Idempotency-Key`。
+- `POST /{id}/streams/{stream_id}/execute`、`resume`、`cancel` 排队、显式恢复
+  或取消种子流。请求预算分别为 `case_budget`、`action_budget`、`wall_seconds`，
+  默认 1 个新案例、20000 次原生动作、1800 秒。重放也消耗动作和时间预算。
+- `GET /{id}/streams/{stream_id}/attempts` 分页展示全部尝试；详情展示核验后的
+  初末状态、逐步摘要和可选的六张首末相机图。原始图像从实际观测保存，不生成替代图。
+
+元数据预检查冻结 `preconstruction` 身份；worker 在构造前重新核对，并在构造后
+验证实际机器人、控制器、相机及拆分条件。预检查不会赋予原生资格。
+模型仍属于 `pi05-libero` 算法，使用 `robocasa-pandaomron-pi05.v1` 专属执行身份；
+通用单臂推理、固定实例和数据生产选项排除此身份，防止把 12 维移动机械臂动作
+送进七维单臂适配器。前端仍只有 π0.5、GR00T N1.7 和 OpenVLA-OFT 三个算法入口。

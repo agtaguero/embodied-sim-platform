@@ -199,6 +199,7 @@ class Scenario:
         execution = SyntheticExecution(self.controls)
         self.executions.append(execution)
         kwargs.setdefault("allow_synthetic", True)
+        kwargs.setdefault("capture", False)
         value = runner.OrderedRunner(RoboCasaLedger(self.ledger_path), self.stream, self.root, self.binding,
                                      native_factory=execution.native_factory, policy_factory=execution.policy_factory,
                                      owner_id=f"worker-{len(self.executions)}", **kwargs)
@@ -245,6 +246,34 @@ def test_reconstruction_spending_entire_budget_does_not_load_policy_or_begin_cas
     assert not execution.policies
     assert len(scenario.ledger.attempts(scenario.stream)) == 1
     assert execution.natives[0].closed
+
+
+def test_preflight_identity_records_full_native_contract_and_replays_it(tmp_path):
+    scenario = Scenario(tmp_path)
+    scenario.binding = runner.freeze_runtime(scenario.binding["identities"], identity_scope="preconstruction")
+    scenario.stream = scenario.ledger.bind(execution_id="preconstruction-test", seed=7, contract=scenario.contract,
+                                           model_sha256=MODEL_SHA, runtime_sha256=scenario.binding["sha256"])
+
+    def launch():
+        execution = SyntheticExecution(scenario.controls)
+
+        def factory(**kwargs):
+            assert kwargs.pop("identity_scope") == "preconstruction"
+            native = execution.native_factory(**kwargs)
+            native.identity["native_contract"] = {"controller": "actual-test-controller"}
+            native.identity_sha256 = sha(native.identity)
+            return native
+
+        return runner.OrderedRunner(scenario.ledger, scenario.stream, scenario.root, scenario.binding,
+                                    native_factory=factory, policy_factory=execution.policy_factory,
+                                    owner_id="explicit-preflight-test", max_new_cases=1, allow_synthetic=True)
+
+    assert launch().run()["status"] == "case_budget_reached"
+    first = scenario.documents(scenario.ledger.completed(scenario.stream)[0])
+    assert io.summary(policy.decode_observation(first["initial_observation"])) == first["initial"]["native"]["initial_observation"]
+    assert io.summary(policy.decode_observation(first["final_observation"])) == first["trajectory"][-1]["after"]["observation"]
+    result = launch().run()
+    assert result["status"] == "completed" and result["replayed_actions"] == 6
 
 
 def test_fresh_worker_replays_actions_across_tasks_and_restores_frontier_rng(tmp_path):
