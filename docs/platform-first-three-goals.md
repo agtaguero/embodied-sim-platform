@@ -324,4 +324,6 @@ RoboTwin 的10000个未适配案例保持BLOCKED，组合不产生总分。32成
 6184 passed / 39 skipped完整回归、30项定向、33项合成页面与19项真实只读HTTP
 检查通过，最终构建另有5项真实API页面读回。39项缺少可选原生输入的跳过项
 不计为原生通过；193份既有执行源码字节不变。本单元未重新运行模型或模拟器。
-详见[路线说明](generation-route-index.md)与[验收记录](validation/validation-generation-route-index-20261102.json)，主线集成状态以记录为准。
+`fe03768`已线性合入main，合后30项接口检查、4项主线页面检查及7份构建文件摘要一致性通过；五个用户数据库未变。已按清单清理约441 MB测试文件，保留压缩账本与精简证据。详见[路线说明](generation-route-index.md)与[验收记录](validation/validation-generation-route-index-20261102.json)。
+
+后续模型历史单元在tmpfs完整回归发现4项既有报告缓存失效检查失败（6199通过、39跳过），正在独立修复；该单元尚未验收或合入，不以本节上一轮通过记录代替。

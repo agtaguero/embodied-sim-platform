@@ -1,7 +1,7 @@
 {
   "schema": "generation-route-index-validation.v1",
   "recorded_at": "2026-11-02T03:11:11.538614+00:00",
-  "status": "VERIFIED_AWAITING_MAIN_INTEGRATION",
+  "status": "VERIFIED_MERGED_MAIN",
   "branch": "codex/generation-route-workbench",
   "base_main": "cab5ed4184ac18f2a725e374097fe741733f81b5",
   "scope": [
@@ -350,18 +350,73 @@
     "Model plan history pagination"
   ],
   "cleanup": {
-    "status": "in_progress",
-    "protected": [
-      "api-data until postmerge checks finish",
-      "browser evidence, setup caches, original native metadata fixture and models"
+    "full_regression": {
+      "tests": 6223,
+      "passed": 6184,
+      "skipped": 39,
+      "failed": 0,
+      "errors": 0,
+      "unique_skip_reasons": 12
+    },
+    "regular_files_removed": 51515,
+    "regular_logical_bytes": 441147925,
+    "regular_allocated_unique_inode_bytes": 617648128,
+    "symlinks_unlinked": 1437,
+    "fifos_unlinked": 6,
+    "empty_directories_removed": 47422,
+    "all_five_targets_absent": true,
+    "postmerge_import_was_already_absent": true,
+    "ledger_raw_bytes": 97263562,
+    "ledger_gzip_bytes": 4486948,
+    "ledger_gzip_readback_verified": true,
+    "full_tests_xml_sha256_unchanged": "7704a5a1885a70ec4b284cbbd95b7f05cfa3d8a1e9e003216c22e85e16e5c433",
+    "observed_worktree_process_references": [],
+    "known_fixture_processes_absent": {
+      "3755727": true,
+      "3764868": true,
+      "3776308": true
+    },
+    "archive_note": "All known G3 fixture processes exited; no readable process reference observed. See process audit for /proc permission limits. No remaining fixture dependency in this scope.",
+    "retained": "Original JUnit, per-case skips and compact summaries, browser/log/JSON evidence and verified gzip ledgers; all user/main data, model-rollout evidence, source caches and new /dev/shm/model-generation-history-20261102 scope untouched.",
+    "remaining_data_status": "Removed synthetic test datasets are no longer replayable from these output directories.",
+    "reports": [
+      "full-tests-summary.json",
+      "cleanup-summary.json",
+      "cleanup-additional-summary.json",
+      "cleanup-compression-verification.json",
+      "cleanup-final-process-audit.json"
     ],
-    "full_tests_scope": [
-      "pytest-full",
-      "import-data"
-    ]
+    "status": "complete",
+    "evidence": "/tmp/generation-route-index-20261102/cleanup-final-summary.json"
   },
   "main_integration": {
-    "merged": false,
-    "pushed": false
+    "merged": true,
+    "feature_commit": "fe03768",
+    "mode": "ff-only",
+    "pushed": false,
+    "postmerge_targeted": {
+      "passed": 30,
+      "warnings": 1,
+      "seconds": 4.9
+    },
+    "build_identical_files": 7,
+    "main_browser_checks": 4,
+    "five_user_databases_unchanged": true,
+    "evidence": [
+      "/tmp/generation-route-index-20261102/main-postchecks.json",
+      "/tmp/generation-route-index-20261102/main-after-browser-databases.json",
+      "/tmp/generation-route-index-20261102/browser-main/report.json"
+    ]
+  },
+  "subsequent_regression": {
+    "unit": "model-generation-history; uncommitted separate worktree",
+    "status": "investigating; not accepted or merged",
+    "tests": 6242,
+    "failed": 4,
+    "passed": 6199,
+    "skipped": 39,
+    "scope": "Existing evaluation comparison file fingerprint cache on tmpfs",
+    "evidence": "/tmp/model-generation-history-20261102/full-tests.xml",
+    "note": "This later failure remains open. The prior route-index run had 6223 tests with zero failures; its historical evidence is not a claim that the new regression passed."
   }
 }
