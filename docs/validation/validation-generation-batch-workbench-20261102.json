@@ -207,10 +207,27 @@
     "Initial audit incorrectly required an asset for zero-episode REJECTED cancellation parents; preserved failure report and corrected assertion to existing publication contract"
   ],
   "cleanup": {
-    "pytest_files_removed": 52093,
+    "pytest_regular_files_removed": 52093,
     "pytest_logical_bytes_removed": 455996432,
-    "compressed_ledgers_retained": true,
-    "native_duplicates": "Cleanup in progress after full publication audit; final status recorded at integration closeout"
+    "postmerge_regular_files_removed": 933,
+    "postmerge_logical_bytes_removed": 33042360,
+    "native_duplicate_files_removed": 732,
+    "native_logical_bytes_removed": 316354418,
+    "total_logical_bytes_removed": 805393210,
+    "retained_publication_files_verified": 832,
+    "completed_run_originals": "metadata_only; published copies independently complete",
+    "cancelled_model_diagnostic_preserved": "e4bb8f78835f449b",
+    "removed_owned_aliases": 87,
+    "alias_targets_preserved": true,
+    "retained_evidence": {
+      "root": "/home/byd/Projects/sim-platform/.local-data/validation/generation-batch-workbench-20261102",
+      "files_at_relocation": 1089,
+      "bytes_at_relocation": 367548358,
+      "move": "same-filesystem rename; historical paths/manifests preserved"
+    },
+    "full_and_postmerge_junit_logs_unchanged": true,
+    "audit_and_compressed_prune_ledgers_preserved": true,
+    "auto_review": "Initial combined retirement command rejected; resolved through separate read-only inventory and exact verified symlink-only removal. Managed archive followed after no-user-data audit; no unresolved approval."
   },
   "limits": [
     "No full Benchmark long tests or model success claim",
@@ -218,11 +235,38 @@
     "Native batch acceptance covered fixed Panda expert and model routes; augmentation/replay reuse existing child services with control tests, no new native route campaign here",
     "Only already-admitted local worker modes; no GPU parallelism, multi-node controller, container build or K8s deployment",
     "Output reservation is not total physical disk accounting",
-    "Published data remain independently readable; historical run originals may be pruned only after byte comparison"
+    "Published data remain independently readable; historical run originals may be pruned only after byte comparison",
+    "Retired fixture model/worktree paths are historical; retain published datasets for G4 readback and formally revalidate before new execution."
   ],
-  "evidence_root": "/tmp/generation-batch-workbench-20261102",
+  "evidence_root": "/home/byd/Projects/sim-platform/.local-data/validation/generation-batch-workbench-20261102",
   "integration": {
-    "status": "validated_pending_ff_main",
-    "push": false
-  }
+    "status": "merged_and_verified",
+    "code_commits": [
+      "c241b41",
+      "d8669a4"
+    ],
+    "main_code_commit": "d8669a4",
+    "merge_mode": "ff-only",
+    "postmerge_tests": {
+      "passed": 72,
+      "warnings": 1,
+      "seconds": 10.71
+    },
+    "main_browser_checks": 7,
+    "identical_build_files": 7,
+    "preexisting_database_tables": 48,
+    "preexisting_tables_unchanged": true,
+    "added_schema": {
+      "platform.sqlite3": [
+        "model_generation_control_commands"
+      ]
+    },
+    "new_receipt_table_rows": 0,
+    "main_service_pid": 3817443,
+    "worktree_archived": true,
+    "branch_deleted": true,
+    "push": false,
+    "closeout_documentation_on_main": "Small exact-path documentation-only update after archived feature checkout; records actual postmerge and retirement results, no source edits."
+  },
+  "original_evidence_root": "/tmp/generation-batch-workbench-20261102"
 }
