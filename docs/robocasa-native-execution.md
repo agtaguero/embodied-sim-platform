@@ -23,6 +23,12 @@
 原生 reset 内的十个控制周期属于原生 settling，不额外添加等待动作或占用评测
 horizon。模型初始 JAX key 为 0，跨回合和任务连续推进，episode reset 不重新播种。
 
+评测的场景/物体 split 与训练示范是否发布相互独立。官方未见任务即使只有 target
+示范，也允许在 pretrain 场景评测；不能用 `dataset_splits` 拦截。实际安装上的
+两套 50 任务元数据预检查，以及 `ArrangeBreadBasket/pretrain` 的原生建场景和
+五步边界验证已通过，见[拆分修复验证](validation/validation-robocasa-scene-splits-20261102.json)。
+这不代表完整计划或官方 checkpoint 回合已经执行。
+
 固定公开权重是 pretrain multitask checkpoint；不能将其在 target 场景上的迁移
 测试称为官方 foundation finetuning 成绩。参考管线一致性保持 `NOT_VERIFIED`，
 直至取得适用的完整对照证据。

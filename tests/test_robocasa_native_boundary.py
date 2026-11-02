@@ -356,3 +356,24 @@ def test_numpy_initialization_choice_must_be_explicit_bool(runtime):
     with pytest.raises(ValueError, match="boolean"):
         runtime.create(initialize_numpy=0)
     assert not runtime.events
+
+
+@pytest.mark.parametrize("split", ["pretrain", "target"])
+def test_scene_split_does_not_require_demonstrations_in_that_split(tmp_path, monkeypatch, split):
+    """The official unseen task has target data but evaluates in both scene splits."""
+    from local_platform.runners.robocasa import catalog
+    task = next(item for item in catalog("robocasa")["tasks"] if item["id"] == "ArrangeBreadBasket")
+    assert task["dataset_splits"] == ["target"] and task["protocol_available"]
+    controller = tmp_path / "robosuite/robosuite/controllers/config/robots/default_pandaomron.json"
+    controller.parent.mkdir(parents=True)
+    controller.write_text(json.dumps({"type": "HYBRID_MOBILE_BASE", "body_parts": {"arms": {"right": {"type": "OSC_POSE"}}}}))
+    monkeypatch.setattr(native, "_source_identity", lambda source, package, revision: {"path": str(tmp_path / package), "revision": revision})
+    versions = {"robocasa": "1.0.1", "robosuite": "1.5.2", "numpy": "2.2.5", "mujoco": "3.3.1", "gymnasium": "0.29.1"}
+    monkeypatch.setattr(native.importlib.metadata, "version", versions.__getitem__)
+    monkeypatch.setattr(native.importlib.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(native, "_load", lambda *_: pytest.fail("Metadata inspection must not construct an engine"))
+    _, kwargs, identity = native.inspect_runtime(tmp_path, task["id"], split)
+    assert kwargs["split"] == identity["split"] == split
+    assert kwargs["horizon"] == identity["horizon"] == task["max_episode_steps"] == 4350
+    with pytest.raises(ValueError, match="No official registered task"):
+        native.inspect_runtime(tmp_path, "UnregisteredTask", split)

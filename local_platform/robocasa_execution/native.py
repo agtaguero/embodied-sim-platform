@@ -98,7 +98,10 @@ def inspect_runtime(source_path, task_id, split):
     from ..runners.robocasa import catalog
     tasks = {item["id"]: item for item in catalog("robocasa")["tasks"]}
     task = tasks.get(task_id)
-    if not task or not task["protocol_available"] or split not in task["dataset_splits"]:
+    # Evaluation scene/object splits are independent of demonstration availability.
+    # Official multitask evaluation includes composite_unseen on pretrain scenes,
+    # even when those tasks only have target demonstrations in the registry.
+    if not task or not task["protocol_available"]:
         raise ValueError(f"No official registered task/split: {task_id}/{split}")
     casa = _source_identity(source, "robocasa", _REVISION)
     suite = _source_identity(source.parent / "robocasa-robosuite-source", "robosuite", _SUITE_REVISION)
