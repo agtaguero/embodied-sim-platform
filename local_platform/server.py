@@ -1097,6 +1097,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
     manager.protocol_execution = protocol_execution
+    from .composed_evaluations.service import ComposedEvaluationService
+    from .composed_evaluations.api import mount_composed_evaluations_api
+    composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution)
     from .evaluation_comparison import EvaluationComparisonService
     from .evaluation_comparison_reports import ComparisonReportStore
     from .evaluation_comparison_api import mount_evaluation_comparison_api
@@ -1158,11 +1161,13 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
     app.state.protocol_execution = protocol_execution
+    app.state.composed_evaluations = composed_evaluations
     app.state.evaluation_comparison = evaluation_comparison
     mount_evaluation_comparison_api(app, evaluation_comparison)
     mount_protocol_plans_api(app, protocol_plans)
     app.state.dataset_compositions = dataset_compositions
     mount_protocol_execution_api(app, protocol_execution)
+    mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)
     mount_resource_files_api(app, resource_files)

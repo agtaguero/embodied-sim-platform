@@ -1,0 +1,263 @@
+{
+  "schema_version": "composed-evaluation-validation.v1",
+  "date": "2026-11-02",
+  "base_commit": "3a8b69972de6fd194b2962daf30b5fb7b8da9606",
+  "branch": "codex/evaluation-composed-plans",
+  "status": "verified_pending_main_integration",
+  "scope": "Immutable 2–32 member definitions with versioned models/plans, independent durable runs and explicit partial dispatch; no aggregate benchmark score",
+  "checks": {
+    "backend_related": {
+      "passed": 65,
+      "seconds": 32.52,
+      "note": "Initial implementation before recovery projection and Copy request boundary fixes"
+    },
+    "recovery_projection": {
+      "passed": 17,
+      "note": "Permanent blocked unstarted child cannot create a false recovery action"
+    },
+    "copy_request_boundary": {
+      "passed": 6,
+      "seconds": 5.19,
+      "old_behavior": "HTTP 500 on duplicated explicit copy members",
+      "fixed_behavior": "Request validation HTTP 422; no extra record"
+    },
+    "capture_test_synchronization": {
+      "commit": "fbde828",
+      "file_passed": 26,
+      "file_seconds": 4.36,
+      "delayed_terminal_write_test_passed": true,
+      "production_capture_code_changed": false,
+      "evidence": "capture-diagnostic/summary.json"
+    },
+    "full_pytest": {
+      "passed": 6190,
+      "skipped": 3,
+      "warnings": 3,
+      "seconds": 556.73,
+      "source": "Final source after recovery-state and duplicate-copy-request fixes"
+    },
+    "frontend_build": "npm --prefix apps/web run build passed; existing chunk-size warning",
+    "actual_browser": {
+      "passed": true,
+      "check_groups": 9,
+      "unexpected_errors": 0,
+      "mobile_viewport_width": 390,
+      "native_images": 8,
+      "native_image_dimensions": [
+        256,
+        256
+      ],
+      "live_data": "isolated real API, plus explicitly labelled list/slow-response fixtures",
+      "extra_native_runs_started_by_browser": 0,
+      "evidence": "browser/result.json"
+    }
+  },
+  "native": {
+    "native": true,
+    "mocked": false,
+    "full_benchmark_score": false,
+    "reference_pipeline_conformance": "NOT_VERIFIED",
+    "plan_id": "cep-8aa68a84b57b4cfcbd54631c6677f0cc",
+    "run_id": "cer-18ce8c484ea549258977d87cbbd94ecf",
+    "model_id": "508b92328a9e4da2",
+    "strict_gate_409_before_any_dispatch": true,
+    "explicit_partial": true,
+    "group_status": "BLOCKED",
+    "results_complete": false,
+    "aggregate_score": null,
+    "cases": [
+      {
+        "execution_id": "pe-c9c605c4eb7f4657b92c9a8dfc9630be",
+        "run_id": "0f5135bd8e14424e",
+        "case_id": "case-780bcaf461daaecdc0081ca07b88d377b34645167d19364805bcd01384a8990b",
+        "initial_state_index": 0,
+        "original_saved_state_equal": true,
+        "state_dimensions": 123,
+        "reference_state_sha256": "747b653b2ca1feeae8f3bd994880ce743730993ea5ce4bd003623e877f26b3bd",
+        "steps": 469,
+        "physics_steps": 11725,
+        "actual_forward_chunks": 94,
+        "warmup_steps": 5,
+        "seed": 42,
+        "outcome": "SUCCESS",
+        "trace_sha256": "181cd1f675cb7fe6dbe6fae21140a3a2846804bf010cae9ced229ea024beeef3",
+        "image_checks": [
+          {
+            "name": "after_agentview",
+            "sha256": "1497b63ba273832e82adbd18def309e00487495a7670f330d8ebdf7318980b4e",
+            "bytes": 74157
+          },
+          {
+            "name": "after_robot0_eye_in_hand",
+            "sha256": "280971078a8b16e091549b9573e53151afa04732d294ca0d6a6d42dc5f5075ae",
+            "bytes": 83953
+          },
+          {
+            "name": "before_agentview",
+            "sha256": "13ff21b82560769ad216f64bc03fc3086d1b3bb0c9ab41c35f2a90ab1509ee2a",
+            "bytes": 73083
+          },
+          {
+            "name": "before_robot0_eye_in_hand",
+            "sha256": "ba652f05684a71c22fbfde2f27953114f21423d522cd940c8345fe51aed9124a",
+            "bytes": 71022
+          }
+        ]
+      },
+      {
+        "execution_id": "pe-01f05141e07843f7943adc9cd3216d4c",
+        "run_id": "17790cf78fac424b",
+        "case_id": "case-3ef103af925791ddd712de4f1fab0788280a2a3079521c1a5212f10a7a341157",
+        "initial_state_index": 1,
+        "original_saved_state_equal": true,
+        "state_dimensions": 123,
+        "reference_state_sha256": "cf85ed132ae09bfad8798a3126b14879071228e0e2e7bd17c3e9d20e519cdb5a",
+        "steps": 267,
+        "physics_steps": 6675,
+        "actual_forward_chunks": 54,
+        "warmup_steps": 5,
+        "seed": 42,
+        "outcome": "SUCCESS",
+        "trace_sha256": "256ba9de43116105d248be58f94b1e402d70ecdefe5e4691a3d00823149e19fd",
+        "image_checks": [
+          {
+            "name": "after_agentview",
+            "sha256": "65415dd3fc49d9eb170a56d7c302c1ba032e0102642253ac7b3853187307de15",
+            "bytes": 74841
+          },
+          {
+            "name": "after_robot0_eye_in_hand",
+            "sha256": "b58ddffacf6ecf9e194da7f33af414a7ac470d753f5dee5db2319a704c1c2392",
+            "bytes": 82431
+          },
+          {
+            "name": "before_agentview",
+            "sha256": "4389f5fa686c588119557a000ced3c2532b0e28e61c2b144d50059fc5a5e2eab",
+            "bytes": 74185
+          },
+          {
+            "name": "before_robot0_eye_in_hand",
+            "sha256": "bf7a62d2d0fcd7283b4c3d9d655d93bee6a43d13685b0ba72a2519b87bb7a44f",
+            "bytes": 70573
+          }
+        ]
+      }
+    ],
+    "total_control_steps": 736,
+    "total_physics_steps": 18400,
+    "total_model_forwards": 148,
+    "blocked_member": {
+      "benchmark": "robotwin",
+      "denominator": 10000,
+      "attempted": 0,
+      "success_rate": null,
+      "reasons": [
+        "当前仅支持固定 LIBERO reference 和 platform-adapter 档案"
+      ]
+    }
+  },
+  "restart": {
+    "all_four_databases_logically_equal": true,
+    "native_results_and_traces_equal": true,
+    "all_eight_images_equal": true,
+    "finished_partial_group_can_resume": false,
+    "service_stopped_after_checks": true,
+    "evidence": [
+      "native-before-restart.json",
+      "native-after-restart.json",
+      "native-after-restart-images.json",
+      "native-stop-final.json"
+    ]
+  },
+  "synthetic_scale": {
+    "baseline_virtual_bytes": 1464344576,
+    "address_space_limit_bytes": 3074957312,
+    "synthetic_only": true,
+    "native_execution": false,
+    "members": 32,
+    "unique_source_plans": 2,
+    "unique_cases_exactly_equal": 16500,
+    "member_denominators": [
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000,
+      6500,
+      10000
+    ],
+    "aggregate_score": null,
+    "definition_bytes": 49625,
+    "export_bytes": 19421351,
+    "export_sha256": "4f4913dac3b7b94415d305d9df9720ddc75799d5fd3e92de6bc2e1f50e2a0ee2",
+    "rss_max_mib": 345.8671875,
+    "seconds": 17.949843127978966,
+    "copied_members_unchanged": true,
+    "plan_id": "cep-62dd890a4b114194989b5f75121a9b23"
+  },
+  "execution_identity": {
+    "unchanged_files": 16,
+    "model_runtime_code_sha256": "df52214b4236f51bba0d4bc0cc8537e6f359d2d1680e5375eb1963c22fb2e53f",
+    "model_registration_manifest_unchanged": true,
+    "actual_model_interpreter": "/home/byd/Projects/sim-platform/.runtimes/policy-pi05/bin/python",
+    "evidence": [
+      "execution-source-identity.json",
+      "native-model-binding-before.json"
+    ]
+  },
+  "validation_corrections": [
+    "Initial full suite exposed an existing test race: capacity release preceded terminal-summary fsync; synchronized test now waits under service lock. Production capture code unchanged.",
+    "A second full run was interrupted after review found Copy request validation returning 500; final full regression uses the corrected source.",
+    "Initial scale harness capped total virtual memory below useful baseline headroom: imports already reserved about 1.4 GiB for 32 threads. Final harness preserves the default environment and allows 1.5 GiB above measured import virtual size; observed RSS is reported separately."
+  ],
+  "cleanup": {
+    "status": "in_progress",
+    "native_evidence": "native-data/ contains four losslessly compressed databases, two native runs, model metadata, fixed case files and reusable JIT caches for G4 readback; private invocation files and unused default-control data removed",
+    "scale_fixture": "scale-export.json.gz; 16500 frozen source cases for G4 complete export readback",
+    "evidence": [
+      "native-retention-manifest.json",
+      "scale-export-compression-manifest.json",
+      "backend-cleanup-plan.json",
+      "retired-test-cleanup-summary.json",
+      "browser/cleanup-manifest.json"
+    ]
+  },
+  "main_integration": {
+    "status": "pending"
+  },
+  "remaining": [
+    "Official dual-arm model/action/observation contracts and native RoboTwin execution",
+    "Pinned RoboTwin pre-first-action failed-rollout slot semantics must be versioned or explicitly treated as platform deviation",
+    "RoboDojo native installation/weights still downloading; original active jobs preserved",
+    "Other native benchmarks, user/external models, fixed-instance report sources and evaluation parallelism",
+    "Full benchmark long runs remain separate from local platform/native-case acceptance",
+    "G1/G2/G3 remaining requirements and G4 integrated acceptance",
+    "Training and teleoperation next phase; K8s after five local functions"
+  ],
+  "evidence_archive": ".local-data/validation/composed-evaluations-20261102"
+}
