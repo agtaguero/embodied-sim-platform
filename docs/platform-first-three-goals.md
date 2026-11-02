@@ -293,3 +293,16 @@ reference 档案新增五步零动作等待、显式执行种子、完整状态�
 目录的 `supervised-20261101T230837Z/`。TLS 中断仍存在，状态文件的 running
 不能替代实际进程或最终校验；引擎仅允许 download/base/sources，GPU doctor
 与正式原生接入尚未验收。相关 `codex/robodojo-native` 在途分支继续保留。
+
+
+### G2 组合评估计划（2026-11-02）
+
+`d54fe88` 已快进合入 main。2–32 个成员冻结各自计划和模型版本，独立运行保留
+完整分母，支持取消、重启恢复、复制与直接导出；受阻成员不会被静默排除。
+两个 LIBERO reference 初态分别在469/267步成功，共148次真实前向；第三成员
+RoboTwin 的10000个未适配案例保持BLOCKED，组合不产生总分。32成员、16500个
+唯一源案例完整导出核对通过。完整回归6190 passed / 3 skipped，合后93项复核、
+实际页面及390px窄屏通过；主平台5库46表摘要不变。`dd742b3`同步修正协议说明，
+最终7份前端构建文件逐字节一致。完整Benchmark长测尚未执行，其他原生基准、
+官方双臂模型契约及评测并行继续推进；见[组合评估说明](composed-evaluation-plans.md)
+与[精简验收](validation/validation-composed-evaluations-20261102.json)。

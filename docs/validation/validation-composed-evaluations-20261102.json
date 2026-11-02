@@ -3,7 +3,7 @@
   "date": "2026-11-02",
   "base_commit": "3a8b69972de6fd194b2962daf30b5fb7b8da9606",
   "branch": "codex/evaluation-composed-plans",
-  "status": "verified_pending_main_integration",
+  "status": "verified_and_fast_forward_merged",
   "scope": "Immutable 2–32 member definitions with versioned models/plans, independent durable runs and explicit partial dispatch; no aggregate benchmark score",
   "checks": {
     "backend_related": {
@@ -50,6 +50,29 @@
       "live_data": "isolated real API, plus explicitly labelled list/slow-response fixtures",
       "extra_native_runs_started_by_browser": 0,
       "evidence": "browser/result.json"
+    },
+    "postmerge_pytest": {
+      "passed": 93,
+      "warnings": 1,
+      "seconds": 60.67,
+      "evidence": "postmerge-tests.log"
+    },
+    "postmerge_browser": {
+      "passed": true,
+      "read_only": true,
+      "model_versions": 16,
+      "unexpected_errors": 0,
+      "mobile_viewport_width": 390,
+      "mobile_document_width": 390,
+      "mobile_sidebar_right": 0,
+      "corrected_libero_protocol_text": true,
+      "evidence": "postmerge-browser/result.json"
+    },
+    "postmerge_build": {
+      "passed": true,
+      "byte_identical_files": 7,
+      "evidence": "postmerge-final-build-identity.json",
+      "text_only_commit": "dd742b3"
     }
   },
   "native": {
@@ -236,7 +259,7 @@
     "Initial scale harness capped total virtual memory below useful baseline headroom: imports already reserved about 1.4 GiB for 32 threads. Final harness preserves the default environment and allows 1.5 GiB above measured import virtual size; observed RSS is reported separately."
   ],
   "cleanup": {
-    "status": "in_progress",
+    "status": "completed",
     "native_evidence": "native-data/ contains four losslessly compressed databases, two native runs, model metadata, fixed case files and reusable JIT caches for G4 readback; private invocation files and unused default-control data removed",
     "scale_fixture": "scale-export.json.gz; 16500 frozen source cases for G4 complete export readback",
     "evidence": [
@@ -244,11 +267,45 @@
       "scale-export-compression-manifest.json",
       "backend-cleanup-plan.json",
       "retired-test-cleanup-summary.json",
-      "browser/cleanup-manifest.json"
-    ]
+      "browser/cleanup-manifest.json",
+      "cleanup-summary.json",
+      "owned-worktree-cleanup-manifest.json",
+      "evidence-compression.json"
+    ],
+    "owned_aliases_removed": 38,
+    "canonical_interpreter_wrapper_removed": 1,
+    "alias_targets_preserved": true,
+    "backend_test_artifacts": {
+      "removed_files": 66863,
+      "logical_bytes": 1215896110,
+      "symlinks": 2856,
+      "test_fifos": 12,
+      "empty_directories": 64409,
+      "note": "Actual journal events; logical bytes are not distinct physical blocks for hardlinks"
+    },
+    "native_private_files_removed_bytes": 484284,
+    "native_database_compression_saved_bytes": 111791907
   },
   "main_integration": {
-    "status": "pending"
+    "status": "fast_forward_merged_and_checked",
+    "implementation_commits": [
+      "fbde828",
+      "d54fe88",
+      "dd742b3"
+    ],
+    "pre_merge_base": "3a8b699",
+    "legacy_databases_unchanged": 5,
+    "legacy_table_hashes_unchanged": 46,
+    "new_composition_tables_empty": 4,
+    "service_port": 8080,
+    "service_health": "passed",
+    "pushed": false,
+    "evidence": [
+      "main-before.json",
+      "main-after.json",
+      "main-new-compositions.json"
+    ],
+    "worktree_and_branch_closeout": "See offline closeout.json for final archive and branch deletion receipts"
   },
   "remaining": [
     "Official dual-arm model/action/observation contracts and native RoboTwin execution",
