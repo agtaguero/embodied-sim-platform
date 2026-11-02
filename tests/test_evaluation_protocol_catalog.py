@@ -17,8 +17,8 @@ from local_platform.evaluation_protocols import catalog, planning
 LIBERO = "libero-full130-reference.v1"
 ADAPTER = "libero-full130-platform-adapter.v2"
 ROBOTWIN = "robotwin-easy-hard.v2"
-PRETRAIN = "robocasa-target50-pretrain.v1"
-TARGET = "robocasa-target50-target.v1"
+PRETRAIN = "robocasa-target50-pretrain.v2"
+TARGET = "robocasa-target50-target.v2"
 ROBODOJO = "robodojo-simulation42.v1"
 EXPECTED = {LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
             ROBOTWIN: (50, 100, 10000), PRETRAIN: (50, 50, 2500),

@@ -17,14 +17,14 @@
       "sha256": "6be95a2f041b3b584dd1151bf524c3af60656e3a3f47ac0187c24d5799358798"
     },
     {
-      "id": "robocasa-target50-pretrain.v1",
-      "file": "robocasa-target50-pretrain.v1.json",
-      "sha256": "d60bd24a03ed7b831878357d6183cc917138b77179a8a5ee6a1db152f5c5b0e0"
+      "id": "robocasa-target50-pretrain.v2",
+      "file": "robocasa-target50-pretrain.v2.json",
+      "sha256": "b18ac365e18ea8fd5ca4b99dcc8b61116168447200c11d0f109a9728b80f090c"
     },
     {
-      "id": "robocasa-target50-target.v1",
-      "file": "robocasa-target50-target.v1.json",
-      "sha256": "d8d5a56debef7503ffe4dabebaa2aa6d4cfaefa48ba13d0261489a0bdb4e527a"
+      "id": "robocasa-target50-target.v2",
+      "file": "robocasa-target50-target.v2.json",
+      "sha256": "f8d6d1921a81c063125475d9c0b6373f8d2303dcb5ab612ca49fd730128a34c6"
     },
     {
       "id": "robodojo-simulation42.v1",

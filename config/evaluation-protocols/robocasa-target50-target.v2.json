@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "id": "robocasa-target50-target.v1",
-  "version": 1,
+  "id": "robocasa-target50-target.v2",
+  "version": 2,
   "benchmark_id": "robocasa",
   "name": "Target50 on target scenes",
   "scope_basis": "official_reference",
@@ -36,6 +36,63 @@
           "path": "docs/benchmarking/foundation_model_learning.md",
           "sha256": "15813ebcbe406372f829ebbba390092e733e12ea6cc9d61a73928a6382664b88",
           "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/docs/benchmarking/foundation_model_learning.md"
+        },
+        {
+          "path": "robocasa/utils/dataset_registry_utils.py",
+          "sha256": "9ea74602711ab9c499314bc3d94c4b61db6fe85bebf616cce573b9d39ba02e3b",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry_utils.py"
+        },
+        {
+          "path": "robocasa/wrappers/gym_wrapper.py",
+          "sha256": "356d61ca9e4b777ca0515323d38167cb7560b837cb37ea460f16ba01b4cf2d49",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/wrappers/gym_wrapper.py"
+        },
+        {
+          "path": "robocasa/environments/kitchen/kitchen.py",
+          "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/environments/kitchen/kitchen.py"
+        },
+        {
+          "path": "robocasa/models/scenes/scene_registry.py",
+          "sha256": "284f4b019d50f3960045666c461e54e8663dbcaf2f68ac19ff4cbc60c30e4901",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/scenes/scene_registry.py"
+        },
+        {
+          "path": "robocasa/utils/camera_utils.py",
+          "sha256": "e0f839e85548d962caa6cab70a7eb9a56a8d1eab7f3cc071a20edff51d013669",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/camera_utils.py"
+        },
+        {
+          "path": "robocasa/models/fixtures/counter.py",
+          "sha256": "77f992d01aa1ae5f21ed7f170d0aab9c303c32148f4b427651c04912be8ce68a",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/fixtures/counter.py"
+        }
+      ]
+    },
+    {
+      "id": "robocasa-openpi",
+      "repository": "https://github.com/robocasa-benchmark/openpi",
+      "revision": "5a6beda9ff99da30b4e1b59320f6a32971d7c397",
+      "files": [
+        {
+          "path": "examples/robocasa/main.py",
+          "sha256": "8c4edf073b97db0a7c996a15925802c3ad2a079d71500d74eae4af5620884e4f",
+          "url": "https://github.com/robocasa-benchmark/openpi/blob/5a6beda9ff99da30b4e1b59320f6a32971d7c397/examples/robocasa/main.py"
+        },
+        {
+          "path": "src/openpi/policies/robocasa_policy.py",
+          "sha256": "60af69ba36d36c6743d5a594c83c67efcbc4e2f5d4d698f1d426371c8f746bd0",
+          "url": "https://github.com/robocasa-benchmark/openpi/blob/5a6beda9ff99da30b4e1b59320f6a32971d7c397/src/openpi/policies/robocasa_policy.py"
+        },
+        {
+          "path": "src/openpi/policies/policy_config.py",
+          "sha256": "e159a01492d32dbfd7df83857b2a4d3d85d70d2ca137ad91eb7fef91e9652d8f",
+          "url": "https://github.com/robocasa-benchmark/openpi/blob/5a6beda9ff99da30b4e1b59320f6a32971d7c397/src/openpi/policies/policy_config.py"
+        },
+        {
+          "path": "src/openpi/training/config.py",
+          "sha256": "b82bd22cfc12abb3e71faf486193f619ecad2aeb525d2a7dc619028ca419c1da",
+          "url": "https://github.com/robocasa-benchmark/openpi/blob/5a6beda9ff99da30b4e1b59320f6a32971d7c397/src/openpi/training/config.py"
         }
       ]
     }
@@ -43,15 +100,15 @@
   "defaults": {
     "episodes": 50,
     "eval_seeds": [
-      null
+      7
     ],
     "robot_id": "PandaOmron",
-    "controller": "native_composite_controller",
+    "controller": "HYBRID_MOBILE_BASE/OSC_POSE",
     "max_steps": null,
     "max_time_seconds": null,
-    "warmup_steps": null,
-    "warmup_action": null,
-    "control_frequency_hz": null,
+    "warmup_steps": 0,
+    "warmup_action": "none: native reset internally performs ten zero-action control cycles",
+    "control_frequency_hz": 20,
     "groups": {
       "split": "target"
     }
@@ -460,14 +517,18 @@
   ],
   "initialization": {
     "kind": "scenario_slots",
-    "scenario_resolution": "unresolved_slot",
-    "sampling": "50 randomly sampled scenarios per task; exact evaluator reset/RNG sequence remains unbound",
+    "scenario_resolution": "native_sequential_reset_position",
+    "sampling": "Global NumPy seeded once per evaluation seed; native Gym env seeded per task; preserve selected official task order and actual step/reset RNG consumption.",
     "object_split": "target",
-    "layout_style_rule": "paired (1,1)..(10,10)"
+    "layout_style_rule": "paired (1,1)..(10,10)",
+    "constructor_resets_discarded": 1,
+    "episode_reset_rule": "Each slot performs one further native reset; slot 0 uses reset 2, not seed+slot.",
+    "native_reset_stabilization_cycles": 10,
+    "recovery": "Only episode boundaries; preserve original attempts and model RNG. Reconstruct and verify the exact native episode initial state before retry. No arbitrary mid-episode state restoration claim."
   },
   "success": {
-    "signal": "native task success",
-    "termination": "per-task official dataset_registry horizon; precise evaluator termination handling pending",
+    "signal": "Gym info.success from native _check_success()",
+    "termination": "Stop immediately after the first successful native action or at the unmodified official task horizon; ordinary task failure consumes one slot.",
     "source": "docs/benchmarking/benchmarking_overview.md"
   },
   "statistics": {
@@ -482,15 +543,7 @@
   "blockers": [
     {
       "code": "native_execution_not_integrated",
-      "detail": "This catalog is metadata only; no official runner or model admission is granted."
-    },
-    {
-      "code": "official_evaluator_rng_unbound",
-      "detail": "Pin model evaluator and reset/RNG sequence before resolving concrete scenarios; seed+index is not verified."
-    },
-    {
-      "code": "native_protocol_details_pending",
-      "detail": "Warmup, action/control and initialization rules must be bound to the selected official model evaluator."
+      "detail": "Frozen reference declarations require explicit runtime/model qualification and the dedicated native execution boundary; metadata cannot grant READY."
     }
   ],
   "expected_base_tasks": 50,
@@ -545,5 +598,41 @@
     "GatherProduceWashing",
     "PrepareVegetableRoasting",
     "WashInSaucepan"
-  ]
+  ],
+  "supersedes": "robocasa-target50-target.v1",
+  "revision_reason": "Freeze official OpenPI evaluator, full mobile action IO, seed scope and sequential reset positions; metadata alone does not grant native admission.",
+  "execution_contract": {
+    "profile": "robocasa-pandaomron-pi05.v1",
+    "robot": "PandaOmron",
+    "cameras": [
+      "video.robot0_agentview_left",
+      "video.robot0_eye_in_hand",
+      "video.robot0_agentview_right"
+    ],
+    "camera_shape": [
+      256,
+      256,
+      3
+    ],
+    "camera_orientation": "native Gym vertical flip already applied; no second flip",
+    "state_width": 16,
+    "state_semantics": "native relative EEF position/quaternion_xyzw, world base position/quaternion_xyzw, two gripper joints; do not clip to declared observation Box",
+    "action_width": 12,
+    "action_layout": [
+      "eef_position_delta[3]",
+      "eef_rotation_delta[3]",
+      "gripper_close[1]",
+      "base_local_velocity_xy_yaw[3]",
+      "torso_delta[1]",
+      "control_mode[1]"
+    ],
+    "binary_action_threshold": 0.5,
+    "prediction_horizon": 50,
+    "execution_horizon": 5,
+    "normalization": "checkpoint mean/std on padded 32D state/actions, not quantile",
+    "model_rng": "initial key 0; infer splits once; do not reset at episode boundaries; retain exact per-seed task order and RNG receipts",
+    "official_cli_issue": "Pinned Args.task_set/eval_main.args.task_soup mismatch; invoke the explicit selected task evaluation semantics, not the broken CLI selector.",
+    "reference_pipeline_conformance": "NOT_VERIFIED",
+    "checkpoint_training_track": "Selected public pi05_pretrain_human300/multitask_learning checkpoint is multitask pretrain; target-scene foundation fine-tuning conditions require a separately declared qualified model version."
+  }
 }

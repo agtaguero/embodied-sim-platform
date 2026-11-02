@@ -1,0 +1,762 @@
+{
+  "schema": "robocasa-pi05-source.v1",
+  "repo": "https://github.com/robocasa-benchmark/openpi",
+  "revision": "5a6beda9ff99da30b4e1b59320f6a32971d7c397",
+  "url": "https://codeload.github.com/robocasa-benchmark/openpi/tar.gz/5a6beda9ff99da30b4e1b59320f6a32971d7c397",
+  "archive_size": 442088,
+  "archive_sha256": "3a358abacdba8008eed9882b821f3c430d0a0a65db7b8964acdb7e95372b57e9",
+  "top_level": "openpi-5a6beda9ff99da30b4e1b59320f6a32971d7c397",
+  "content_sha256": "0e9553aeec8c1db5da6fc68f7f5d55286967b10c4d293d4910404252d50e8ec4",
+  "files": [
+    {
+      "path": ".dockerignore",
+      "size": 23,
+      "sha256": "e23eb8cbfb8fb15bf838725cfbad4bf098960edf829b9bce778f8ef835e6fff4"
+    },
+    {
+      "path": ".github/CODEOWNERS",
+      "size": 670,
+      "sha256": "8912aad46b426ca3a51b11ba4d521642d8c723fe9c34275f4fbea271d6fd1c47"
+    },
+    {
+      "path": ".github/workflows/pre-commit.yml",
+      "size": 308,
+      "sha256": "10d44f6bfb4a32403a5cb7a279e7d0ccf39b2e9978214fb04584bded9b8a4945"
+    },
+    {
+      "path": ".github/workflows/test.yml",
+      "size": 669,
+      "sha256": "5ddee83abe84731df1896aad0bb931696b6b0f94ed5fa46251c4a42c6be2bbd5"
+    },
+    {
+      "path": ".gitignore",
+      "size": 3242,
+      "sha256": "d634d3ca8d17d9c689ff010dfa9f8e8805ea97d7e360fcce1fe699f59b0b7df1"
+    },
+    {
+      "path": ".gitmodules",
+      "size": 237,
+      "sha256": "a66abbc75450e842eda0aa31050b3e9c911c2ed9a90713e496d2b69bdb42faf1"
+    },
+    {
+      "path": ".pre-commit-config.yaml",
+      "size": 336,
+      "sha256": "5cb58628e068c3a25facd810095cb0e8f80ae7558d0a67ba197c01d9513baec5"
+    },
+    {
+      "path": ".python-version",
+      "size": 4,
+      "sha256": "bb0635f951bfd55419a47fc08a859192049b4d0949cf2d09a4d4d6b2cafafb94"
+    },
+    {
+      "path": ".vscode/settings.json",
+      "size": 264,
+      "sha256": "3d01cef7831f15a5f652fe6d1df850259b389224654cb35a952748cd41204f97"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "size": 3364,
+      "sha256": "8da333112457fd84815551065bd3a3f80160054bbe89cc5794f57bfba2d50a89"
+    },
+    {
+      "path": "LICENSE",
+      "size": 11356,
+      "sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+    },
+    {
+      "path": "LICENSE_GEMMA.txt",
+      "size": 8431,
+      "sha256": "3e2c24001f9ef57bf7ec959a3658fbb49cdad113cdf394c264da9d16f9bdd132"
+    },
+    {
+      "path": "README.md",
+      "size": 1623,
+      "sha256": "0e0e834de277bf83e902d1f4a0570de6c51ca392e201b035a837e7b632635b30"
+    },
+    {
+      "path": "docs/docker.md",
+      "size": 1989,
+      "sha256": "5f6180bf09f1eed5c3705cf7e08536b7fd5d4f75b3ba0d938b932eff73ce4053"
+    },
+    {
+      "path": "docs/norm_stats.md",
+      "size": 5245,
+      "sha256": "62e4a39ea7fcdae53b4466942db348c3e38fc016b7f7a5273cafed649ebe614b"
+    },
+    {
+      "path": "docs/remote_inference.md",
+      "size": 3601,
+      "sha256": "5b62754525100f958a1bb5bcd0f5ea406c8d120e582c4785742072ccef79e24c"
+    },
+    {
+      "path": "examples/aloha_real/Dockerfile",
+      "size": 2650,
+      "sha256": "f863f70ad7c3359872602c7800abd210033f7ff480aee42279887e1a2ceb1ddf"
+    },
+    {
+      "path": "examples/aloha_real/README.md",
+      "size": 6440,
+      "sha256": "cd56d8224ee9500837fd83a00ffe7cc1c96008558a4a81fabaf96cdccf9a9a24"
+    },
+    {
+      "path": "examples/aloha_real/compose.yml",
+      "size": 1440,
+      "sha256": "94784b2314487217614f852fcc9bd74bbeb82d910e01faf72588415b7a4ff212"
+    },
+    {
+      "path": "examples/aloha_real/constants.py",
+      "size": 3296,
+      "sha256": "18cc0fd1ea80a32d970b637ae23aba255a06391d137afdc81664a78f87cb26e7"
+    },
+    {
+      "path": "examples/aloha_real/convert_aloha_data_to_lerobot.py",
+      "size": 7515,
+      "sha256": "5380876e2bd9e2b4294ebf818f7d18378090291cf4aae3481f08e0ed254a3284"
+    },
+    {
+      "path": "examples/aloha_real/env.py",
+      "size": 1741,
+      "sha256": "044494859ba6492cbe256c3f80bd1334734a98dc0181248a576777082934b107"
+    },
+    {
+      "path": "examples/aloha_real/main.py",
+      "size": 1408,
+      "sha256": "a6195287f804015d928793bcbfab427e21933745ce1d53224671c9e501182d14"
+    },
+    {
+      "path": "examples/aloha_real/real_env.py",
+      "size": 8650,
+      "sha256": "fd88593e5c6d924ed0060d5b03491fbf9db7a093e783eae217ede5c694f35e41"
+    },
+    {
+      "path": "examples/aloha_real/requirements.in",
+      "size": 183,
+      "sha256": "9a67592dc156f9d34b19459e8488c646112c5b2d72e6e095dd62bba3fda7bd29"
+    },
+    {
+      "path": "examples/aloha_real/requirements.txt",
+      "size": 3337,
+      "sha256": "f1f2f8c5ed31398f0fbecf8c707042747d887fe7e8a4999222a8fecb2e8c7550"
+    },
+    {
+      "path": "examples/aloha_real/robot_utils.py",
+      "size": 9867,
+      "sha256": "302608dc0f3c4e1c9338eaf3a5299eb91971a533575a3a9ccdd51f1b70e1c232"
+    },
+    {
+      "path": "examples/aloha_real/video_display.py",
+      "size": 958,
+      "sha256": "d988e685893cbfcacce25aed3cbedf312dd56dce939a720cd436025f6e97b626"
+    },
+    {
+      "path": "examples/aloha_sim/Dockerfile",
+      "size": 1488,
+      "sha256": "f61c9cc48db800726638b8ff3dd66650f09494d375064bf9064142156ecdc089"
+    },
+    {
+      "path": "examples/aloha_sim/README.md",
+      "size": 732,
+      "sha256": "3e25e00b1fb746176cfab0b74e8edad4a2c182f6fe1145f57d68bb67b38e5609"
+    },
+    {
+      "path": "examples/aloha_sim/compose.yml",
+      "size": 963,
+      "sha256": "17d39f772921047c62256b0771b019e69467457bccef557e954b6cd868e11c1b"
+    },
+    {
+      "path": "examples/aloha_sim/env.py",
+      "size": 1942,
+      "sha256": "e851d43c7ade89771ae5c8821a7e2dd7a9f1f14702e96f6f6f52afc95fc887d2"
+    },
+    {
+      "path": "examples/aloha_sim/main.py",
+      "size": 1370,
+      "sha256": "91b27ce04c741bb07355dcf650371caffa95e2d08fae2c089b3cbf899c8385f7"
+    },
+    {
+      "path": "examples/aloha_sim/requirements.in",
+      "size": 91,
+      "sha256": "7c9eb0a84ea9a2f015c2bdd59837bfc38884490a3fb9348cb476922b54ae7f18"
+    },
+    {
+      "path": "examples/aloha_sim/requirements.txt",
+      "size": 2629,
+      "sha256": "c655f18df0319eb5c0d0c4feff6029a103b24594967b556073d12acae0aca68c"
+    },
+    {
+      "path": "examples/aloha_sim/saver.py",
+      "size": 1270,
+      "sha256": "b8cb15e34610aa3f80ec1867826830843a554f8059cf963d1ec9465406b2d0ea"
+    },
+    {
+      "path": "examples/convert_jax_model_to_pytorch.py",
+      "size": 27520,
+      "sha256": "62980fda1a1b1a09167d413232a2a9295db8370e52b58a70cfba52ef5d88c440"
+    },
+    {
+      "path": "examples/droid/README.md",
+      "size": 6870,
+      "sha256": "6f64c246a78a5c203b4b032db9b6b6daea33e98d91ecdac1a3da30a9863290d0"
+    },
+    {
+      "path": "examples/droid/README_train.md",
+      "size": 7329,
+      "sha256": "ee321b14db63d8a361b64d8a08b3a8d43ee1948ac6ee419ff84a460205989db1"
+    },
+    {
+      "path": "examples/droid/compute_droid_nonidle_ranges.py",
+      "size": 4872,
+      "sha256": "9746b4a0033fea8c00139a9887830129486cf69ab99fc8a705656b9603cd34fe"
+    },
+    {
+      "path": "examples/droid/convert_droid_data_to_lerobot.py",
+      "size": 17079,
+      "sha256": "47b4d722e464e1dc165dfe0acb3e6cfeb2281ce50bd55baa21e37c1bb24dc2ff"
+    },
+    {
+      "path": "examples/droid/main.py",
+      "size": 9825,
+      "sha256": "4bdbdbdde068ebb30ba90d62bf8c51df156b4baae5c5ac5870c08f7b03d4afc2"
+    },
+    {
+      "path": "examples/inference.ipynb",
+      "size": 5419,
+      "sha256": "4aeb5ff961dffe51d885b5d37454ec25900c2197df188d48f0ff27e4f1a7d7f2"
+    },
+    {
+      "path": "examples/libero/Dockerfile",
+      "size": 2415,
+      "sha256": "e9b5aadbab4aaa942ec495959a9262b38bfb9890030503c5480632745595e5f8"
+    },
+    {
+      "path": "examples/libero/README.md",
+      "size": 2551,
+      "sha256": "a2caaf5459c4b01837b73aa93a6f69e8cdf10385b39c34eba36afa85f83fafe9"
+    },
+    {
+      "path": "examples/libero/compose.yml",
+      "size": 1249,
+      "sha256": "13c4627dcedc2ba15b67b372b7f67811fee7c84fdcba8daf7cfcdbd3153a480a"
+    },
+    {
+      "path": "examples/libero/convert_libero_data_to_lerobot.py",
+      "size": 3766,
+      "sha256": "199c309a601f23fa120e0c9ca3d8f7f2dba525924a60e79906fca4c6b9f03602"
+    },
+    {
+      "path": "examples/libero/main.py",
+      "size": 9194,
+      "sha256": "d53748c95804ada559e3ca867305b8f755d8651c4c7f4e2723ef80aea55a3943"
+    },
+    {
+      "path": "examples/libero/requirements.in",
+      "size": 177,
+      "sha256": "c663401736ee0fd80aa4e9a36415969c25db6e40283c370fb15544138c49452a"
+    },
+    {
+      "path": "examples/libero/requirements.txt",
+      "size": 2842,
+      "sha256": "821008c9804ec835bccee66ab93c177f47a62a845c010497b5aea06829331727"
+    },
+    {
+      "path": "examples/policy_records.ipynb",
+      "size": 3395,
+      "sha256": "37dab6297294c4779e6afa82af6e9efb8f979da85e588cdbf44b0b1938e83e62"
+    },
+    {
+      "path": "examples/robocasa/convert_robocasa_to_lerobot.py",
+      "size": 10964,
+      "sha256": "5117ce21dade843f9852393f013854405c00eb593761c46862ed551e7be4f0ca"
+    },
+    {
+      "path": "examples/robocasa/get_eval_stats.py",
+      "size": 4285,
+      "sha256": "a04ea2ccc8651afaf0f6f40c8f145e33b40f5481cb3bb963592b17e7602c9a67"
+    },
+    {
+      "path": "examples/robocasa/get_task_soup_stats.py",
+      "size": 5517,
+      "sha256": "0252f65815b80883185263b51bb407adddf7cb0085386e9596b40c8e5202b87e"
+    },
+    {
+      "path": "examples/robocasa/main.py",
+      "size": 7594,
+      "sha256": "8c4edf073b97db0a7c996a15925802c3ad2a079d71500d74eae4af5620884e4f"
+    },
+    {
+      "path": "examples/simple_client/Dockerfile",
+      "size": 1256,
+      "sha256": "fac5ee3a4b2ab753f3b2f0251e3c1a054b6cbf7edb7934b1e9eb3f5943722bcf"
+    },
+    {
+      "path": "examples/simple_client/README.md",
+      "size": 589,
+      "sha256": "226a47bce1b8ad74967552cbe42afb711076b48b18a6cc36555cc5f60627e3a6"
+    },
+    {
+      "path": "examples/simple_client/compose.yml",
+      "size": 968,
+      "sha256": "545424c7c0d6ded3179f16ccb680f88931e82c74c27add2a35aa4b5f83c655fa"
+    },
+    {
+      "path": "examples/simple_client/main.py",
+      "size": 6281,
+      "sha256": "3f4445762376cfa25ce0812ecaacc225f4ddc7d2ab66d219563d6150803c6767"
+    },
+    {
+      "path": "examples/simple_client/requirements.in",
+      "size": 42,
+      "sha256": "1dd6cf5d680303d89414c7d4dd091bb8b0362a497c779982b3f30e745b018e83"
+    },
+    {
+      "path": "examples/simple_client/requirements.txt",
+      "size": 810,
+      "sha256": "87be8497bb0b14a910f8430c9dd18921d0a75c950610fb4b9de0adbb67cf216b"
+    },
+    {
+      "path": "examples/ur5/README.md",
+      "size": 5846,
+      "sha256": "fc5b84486abd83ba0a6116415c19859f73c64d7575936cec3b7188791b17f664"
+    },
+    {
+      "path": "packages/openpi-client/pyproject.toml",
+      "size": 395,
+      "sha256": "9edf14a363afe7f30d3c82aadcb0447fe25d01048f385524f7a3bc2488eb2580"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/__init__.py",
+      "size": 22,
+      "sha256": "91447944015cec709e8aa7655f7e9d64e1e4508e7023a57fe3746911c0fc6fed"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/action_chunk_broker.py",
+      "size": 1404,
+      "sha256": "019b9d69cb26cc681331a2f95dbe60a2cc7b02d6d309c5d15b6457ab39798234"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/base_policy.py",
+      "size": 271,
+      "sha256": "88e98e0f06293f3c4767db675061664c4bba12f87242ba1e64377d1b8de8069e"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/image_tools.py",
+      "size": 2606,
+      "sha256": "fe672a3612c0377329340a5cf7d9690a84e2fe39b56bf44664be6ae2009cd4ef"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/image_tools_test.py",
+      "size": 1411,
+      "sha256": "4df4b0ba0b95ba5e47160039c3e837a64d50c802b419a588211dffbaa732589c"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/msgpack_numpy.py",
+      "size": 1944,
+      "sha256": "c04568948fcee52b691e3be4b6cffb759f7e79ad67530fcd5d23095a0d13c057"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/msgpack_numpy_test.py",
+      "size": 1643,
+      "sha256": "2c6dd236720dae716d7bdf842b7d506a165e9563bf9d4376c95289269adcb973"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/runtime/agent.py",
+      "size": 465,
+      "sha256": "b559885afd9645a91b9b6ee12a28513295474f987d11b16610fc0479dbe6de5b"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/runtime/agents/policy_agent.py",
+      "size": 509,
+      "sha256": "c4d63952d1954bd4b72a3122223df36794812fea74cf1c7023433b5a90473c1c"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/runtime/environment.py",
+      "size": 1044,
+      "sha256": "1c12e5054b3401dec5f1f8b71eef0f625cb60e2b50784dcf19afa32c77107a7e"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/runtime/runtime.py",
+      "size": 3049,
+      "sha256": "3daa242a9ce61ffb210789ef3ba6b1e3cade9de757fcd36af7b174c530345ea8"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/runtime/subscriber.py",
+      "size": 500,
+      "sha256": "d269a2af8ec4056beb310e5c3c97d4468af01549c7ef80dd905652d8ac64f85b"
+    },
+    {
+      "path": "packages/openpi-client/src/openpi_client/websocket_client_policy.py",
+      "size": 2584,
+      "sha256": "954395fcf370faa1ab85d9f9e0398f22bc74d550cebee8c81a6edd82e898f4bc"
+    },
+    {
+      "path": "pyproject.toml",
+      "size": 2926,
+      "sha256": "03607c742e33fe7d3151ee708b44b2cafab2f42ab4cdc0620e4014a3794eb717"
+    },
+    {
+      "path": "scripts/__init__.py",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "scripts/compute_norm_stats.py",
+      "size": 4042,
+      "sha256": "8a64773495b714d6b18eded99d7cf87eb19d1bb3dd4a9fb47172b03de5d56a38"
+    },
+    {
+      "path": "scripts/docker/compose.yml",
+      "size": 814,
+      "sha256": "43034f5049bfc4653cb6fbb99afc50a0478f333d158c37011102a7fbf465c550"
+    },
+    {
+      "path": "scripts/docker/install_docker_ubuntu22.sh",
+      "size": 1529,
+      "sha256": "1e143d1165e3cff184a5161d6c1b0c7634a507068167bde6aa7397c3926f7f38"
+    },
+    {
+      "path": "scripts/docker/install_nvidia_container_toolkit.sh",
+      "size": 985,
+      "sha256": "1443f531ceebc1980b75ec2968a8fcefb7bb4ef8a6a07e7adbd3d2fe5809dbf1"
+    },
+    {
+      "path": "scripts/docker/serve_policy.Dockerfile",
+      "size": 1916,
+      "sha256": "a6dd575b19625e5bec8aca459f3eacd7568e1329fd8928d7c74b2e62b700de0e"
+    },
+    {
+      "path": "scripts/serve_policy.py",
+      "size": 3687,
+      "sha256": "eccc0448b4873fd30a1fff3355c5de7a7c227138e6db04b7dcaa5bb38a6a5809"
+    },
+    {
+      "path": "scripts/train.py",
+      "size": 10488,
+      "sha256": "22f98a06aaa6e68e0f725d727ab95398238d1cae8a46bb94e829f330758a9baf"
+    },
+    {
+      "path": "scripts/train_pytorch.py",
+      "size": 26064,
+      "sha256": "cae698746008bc6a46d74af09d2177f374dcb46948b04f4b7cb356ec66ac3dfd"
+    },
+    {
+      "path": "scripts/train_test.py",
+      "size": 718,
+      "sha256": "48398805809df6a07ce613d9060ab7e4e64fab60d573f79d16a7ba59a48219f6"
+    },
+    {
+      "path": "src/openpi/__init__.py",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "src/openpi/conftest.py",
+      "size": 339,
+      "sha256": "626672e385fb276396c119e2220421065c58f8ec602401e8bf2ae509f9fffaf3"
+    },
+    {
+      "path": "src/openpi/groot_utils/__init__.py",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "src/openpi/groot_utils/groot_openpi_dataset.py",
+      "size": 15535,
+      "sha256": "b9bf4d32f7eca2224f871c3c1c51b1e890f1990850a7775b06df8e667be48872"
+    },
+    {
+      "path": "src/openpi/models/__init__.py",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "src/openpi/models/gemma.py",
+      "size": 17146,
+      "sha256": "7e42ada4ae7e9995f0ef3e33a0c224758323c2015e2d9d72ec15726a8a001d2a"
+    },
+    {
+      "path": "src/openpi/models/gemma_fast.py",
+      "size": 15643,
+      "sha256": "563c6e1ffd8afa31c406bcb8894a605e87df88f6c075d398d97a57af6bc3aefa"
+    },
+    {
+      "path": "src/openpi/models/lora.py",
+      "size": 5342,
+      "sha256": "ced28716950c34d84a1a6d0b03b1d9550000732721df884818080b6e78cb3289"
+    },
+    {
+      "path": "src/openpi/models/lora_test.py",
+      "size": 3138,
+      "sha256": "a0f10525de7773310402b3ffa636e88ffff7035f3179b140aacc6809c122f085"
+    },
+    {
+      "path": "src/openpi/models/model.py",
+      "size": 12270,
+      "sha256": "0d74bc1d8f4623ac3d8e543710b8bf75f9b95e588a3ebf6127c659e001385cff"
+    },
+    {
+      "path": "src/openpi/models/model_test.py",
+      "size": 2966,
+      "sha256": "f8e71f195045d4e3ef1ddfafb2337fa52e5aa2f89bce1fde62f5cbfb67121f21"
+    },
+    {
+      "path": "src/openpi/models/pi0.py",
+      "size": 12887,
+      "sha256": "24b32d7c6ed5e409459afa8ca5af96a4dae09c2dcdf48e828907e411f4f12342"
+    },
+    {
+      "path": "src/openpi/models/pi0_config.py",
+      "size": 4126,
+      "sha256": "e15d71586f1a561b35c5651227607613fb16d2df411f3708b1c9d36b02544285"
+    },
+    {
+      "path": "src/openpi/models/pi0_fast.py",
+      "size": 13209,
+      "sha256": "627332a555046f2744ef144c45f8bd3361a9820cf68854a4528d0fdbba7e9aa3"
+    },
+    {
+      "path": "src/openpi/models/pi0_test.py",
+      "size": 1631,
+      "sha256": "5082873014a7fc45fb8414f517909e1c24cdafea980a1fb612e0aea6058ed0fe"
+    },
+    {
+      "path": "src/openpi/models/siglip.py",
+      "size": 12078,
+      "sha256": "14b4df0be280d5769fb0dc31a40cde27525dbb1980cc998c28475d62fa3cad32"
+    },
+    {
+      "path": "src/openpi/models/tokenizer.py",
+      "size": 17517,
+      "sha256": "965be8b3c393a6811875bbc32da9e01a5d01cc2f87802de801cf7293e049748c"
+    },
+    {
+      "path": "src/openpi/models/tokenizer_test.py",
+      "size": 807,
+      "sha256": "5abd179ce883420e39d4d18b33d0123290af752da243003aa48a3bc06dbb9517"
+    },
+    {
+      "path": "src/openpi/models/utils/fsq_tokenizer.py",
+      "size": 15928,
+      "sha256": "88866638ee4775f46a222561a957bd35e20600fe38c5888b587016ad77b1065f"
+    },
+    {
+      "path": "src/openpi/models/vit.py",
+      "size": 10266,
+      "sha256": "d285d057636c3cba2d1fd3b37693b18075ad4b9c3b47bbde807c34c6c376ac93"
+    },
+    {
+      "path": "src/openpi/models_pytorch/gemma_pytorch.py",
+      "size": 13509,
+      "sha256": "08fd8d750519f0fb44fc5173311e50a30f4c8f32c02e51244b4f8e47b32cd52f"
+    },
+    {
+      "path": "src/openpi/models_pytorch/pi0_pytorch.py",
+      "size": 19014,
+      "sha256": "0c7b9f1de02ed886da49035e3fa1b38efea46eb6209489cb4f594f777f97b70c"
+    },
+    {
+      "path": "src/openpi/models_pytorch/preprocessing_pytorch.py",
+      "size": 7264,
+      "sha256": "6a44e91be2d7a724c6140d2cc98ed0a631b8d38bbb29f63b380a0a19f903bbf6"
+    },
+    {
+      "path": "src/openpi/models_pytorch/transformers_replace/models/gemma/configuration_gemma.py",
+      "size": 8958,
+      "sha256": "26fd0d0f52730ab32b6f337eb73ae9a26cb71ae0915bc49eced1d0e2ed8d0ec6"
+    },
+    {
+      "path": "src/openpi/models_pytorch/transformers_replace/models/gemma/modeling_gemma.py",
+      "size": 36392,
+      "sha256": "17eeb54e277939e58cd6f8a92719a275e36baf0c9f463b2754227d42f87aedde"
+    },
+    {
+      "path": "src/openpi/models_pytorch/transformers_replace/models/paligemma/modeling_paligemma.py",
+      "size": 27688,
+      "sha256": "c945d330b829264f927f3ee5339f977238631772de07a28e855e265bb85fd53c"
+    },
+    {
+      "path": "src/openpi/models_pytorch/transformers_replace/models/siglip/check.py",
+      "size": 133,
+      "sha256": "466e8eb7887ac5ccc98118a3169298d6ab65a284d834bae74751e3854dbc4245"
+    },
+    {
+      "path": "src/openpi/models_pytorch/transformers_replace/models/siglip/modeling_siglip.py",
+      "size": 50231,
+      "sha256": "ef2e99500f263fdd78db9d4d9a255e29d844eb92f53c25ad640f8056700ef84b"
+    },
+    {
+      "path": "src/openpi/policies/aloha_policy.py",
+      "size": 7543,
+      "sha256": "50d7ad972d80142ecb0f03b0780dacfd3af212946f4c9aac31a204b02db4543d"
+    },
+    {
+      "path": "src/openpi/policies/droid_policy.py",
+      "size": 3186,
+      "sha256": "7d0893555964d485e231f70084125084a99495705ddd74b29461229d524fff26"
+    },
+    {
+      "path": "src/openpi/policies/libero_policy.py",
+      "size": 4320,
+      "sha256": "ad01e5be74516d9ec9aeb1f76294d5c9f7f7179a60f1f7fbbb35e7646534f81a"
+    },
+    {
+      "path": "src/openpi/policies/policy.py",
+      "size": 5344,
+      "sha256": "a2ac5236e23b11d0f5a840d4a8fef148d89dba921d5452ec5dfcd5a6ffa46f20"
+    },
+    {
+      "path": "src/openpi/policies/policy_config.py",
+      "size": 4998,
+      "sha256": "e159a01492d32dbfd7df83857b2a4d3d85d70d2ca137ad91eb7fef91e9652d8f"
+    },
+    {
+      "path": "src/openpi/policies/policy_test.py",
+      "size": 1127,
+      "sha256": "9dbb20963600367a7e7abfc97d1e326916777c57a87b39b1bc4070ba64676683"
+    },
+    {
+      "path": "src/openpi/policies/robocasa_policy.py",
+      "size": 5753,
+      "sha256": "60af69ba36d36c6743d5a594c83c67efcbc4e2f5d4d698f1d426371c8f746bd0"
+    },
+    {
+      "path": "src/openpi/py.typed",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "src/openpi/serving/websocket_policy_server.py",
+      "size": 3051,
+      "sha256": "1370d345e6c3c5b8f15573050e485e60a5b423d1df33e24b237805e6b442b026"
+    },
+    {
+      "path": "src/openpi/shared/__init__.py",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "src/openpi/shared/array_typing.py",
+      "size": 3402,
+      "sha256": "6524945566eab3eb97b75a6280ba4724617b4d028c55f05172b283c3de68a026"
+    },
+    {
+      "path": "src/openpi/shared/download.py",
+      "size": 7817,
+      "sha256": "1fee4957a275ab632fd4dd98af240516a2a708da2db38a838132f05c04da425d"
+    },
+    {
+      "path": "src/openpi/shared/download_test.py",
+      "size": 1490,
+      "sha256": "234ee70ab2501a1421f6c44cbd83c1e16747597023319ae1446bed9d44f17072"
+    },
+    {
+      "path": "src/openpi/shared/image_tools.py",
+      "size": 4665,
+      "sha256": "0f8fcb355288119e56acb56d550c1cc1f3a9edddceb0dc5b319f955943ef7767"
+    },
+    {
+      "path": "src/openpi/shared/image_tools_test.py",
+      "size": 1418,
+      "sha256": "842374579dc9f4c2907da5e8bb555efe5a3f4902b659720c8e90115863dd59fe"
+    },
+    {
+      "path": "src/openpi/shared/nnx_utils.py",
+      "size": 2844,
+      "sha256": "4da7111ba3011c4d1c381c9ed17257771df6a50ed89182647c3fb6f79208005e"
+    },
+    {
+      "path": "src/openpi/shared/normalize.py",
+      "size": 5529,
+      "sha256": "6c2cea4946fb07e51801530400d2b2fd94730e195cd290d6b6960114eca9739d"
+    },
+    {
+      "path": "src/openpi/shared/normalize_test.py",
+      "size": 1521,
+      "sha256": "fda27a21cf37f337b12bcab71229407c2a349c5965c33f278bdc468ed03f58af"
+    },
+    {
+      "path": "src/openpi/training/checkpoints.py",
+      "size": 5852,
+      "sha256": "c2c055f546c413aafc7fbcb0b88090cfdc7b48b591b4193749b761735ac0123f"
+    },
+    {
+      "path": "src/openpi/training/config.py",
+      "size": 58258,
+      "sha256": "b82bd22cfc12abb3e71faf486193f619ecad2aeb525d2a7dc619028ca419c1da"
+    },
+    {
+      "path": "src/openpi/training/data_loader.py",
+      "size": 20782,
+      "sha256": "994da0306491148b10696afd87b196acb7f62e8dc4f5f9439080e71de1a9fbd3"
+    },
+    {
+      "path": "src/openpi/training/data_loader_test.py",
+      "size": 2487,
+      "sha256": "a0cf1bc293e8b0eb9bc5516bc05d30d9940da06c94fcfa1addca7267f8358815"
+    },
+    {
+      "path": "src/openpi/training/droid_rlds_dataset.py",
+      "size": 9305,
+      "sha256": "9480e75ab2dbcc16d9219ed0f0982b057e5ba555b1b2b5abc692956568bdc722"
+    },
+    {
+      "path": "src/openpi/training/misc/roboarena_config.py",
+      "size": 4804,
+      "sha256": "914acdd74ccf90e6779c13a5093140595c7e4f687e9e0b167439446a81d74c01"
+    },
+    {
+      "path": "src/openpi/training/old_groot_lerobot_dataset.py",
+      "size": 35297,
+      "sha256": "938f871f92239daf6daf007dc76977281306736e52c60f75fe53847986e24055"
+    },
+    {
+      "path": "src/openpi/training/optimizer.py",
+      "size": 3202,
+      "sha256": "cfb5d6f6aec61fbe961287b4015c652260628a0ed4682a0dbdc271b8e65431fa"
+    },
+    {
+      "path": "src/openpi/training/sharding.py",
+      "size": 4100,
+      "sha256": "2384acbb4c33b1796294efdb088c6cd1a1f6100f505e636434e3c0c894f7def6"
+    },
+    {
+      "path": "src/openpi/training/utils.py",
+      "size": 1217,
+      "sha256": "b684e674343f86ef5e976f279a586d3fe2f885e901f396ac899ed136abc7eca6"
+    },
+    {
+      "path": "src/openpi/training/weight_loaders.py",
+      "size": 3738,
+      "sha256": "a54ac3222f81f8c6233241bc16b6f369c9416cdaa83f7058f96f7ddcfde1a3b4"
+    },
+    {
+      "path": "src/openpi/transforms.py",
+      "size": 15752,
+      "sha256": "a1b94e9e72849a18834778f229c6bb389a495eb7fbe0aa800edea728b9424ff4"
+    },
+    {
+      "path": "src/openpi/transforms_test.py",
+      "size": 4111,
+      "sha256": "d76f3ee8c5d7dc1c6fb6cb3b36b45ef30dd1de1ab5bc054bcb03deb79dcc06a8"
+    },
+    {
+      "path": "tests/test_groot_data_loader.py",
+      "size": 1980,
+      "sha256": "89dba49c82e5e376958ac38ff3fa9d6e192d8e317530966f145474028bca81a6"
+    },
+    {
+      "path": "tests/test_groot_multi_dataset.py",
+      "size": 1750,
+      "sha256": "ba1e15ed91c50bacb88a90183c8ccf746f073f8418b7ff6fa51f595f7fdd7593"
+    },
+    {
+      "path": "tests/test_groot_single_dataset.py",
+      "size": 9995,
+      "sha256": "1fa3f21f60c042b4f3499aa0cc5d4316dd9c96269d6540bb74fa08732fda47ac"
+    },
+    {
+      "path": "uv.lock",
+      "size": 708768,
+      "sha256": "5e3a9a0a12d9a6048afea5591f4520c98585499cbd4a8343dcabfe2aaed94e3d"
+    }
+  ]
+}

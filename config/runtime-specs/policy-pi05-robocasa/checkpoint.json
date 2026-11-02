@@ -1,0 +1,129 @@
+{
+  "repo": "robocasa/robocasa365_checkpoints",
+  "revision": "c484448aba1a9b60a04c9b0ca117241518ea69f3",
+  "prefix": "pi05_pretrain_human300/multitask_learning/75000",
+  "inference_bytes": 12440863932,
+  "schema": "robocasa-pi05-checkpoint.v1",
+  "files": [
+    {
+      "path": "_CHECKPOINT_METADATA",
+      "size": 426,
+      "digest_type": "git-blob-sha1",
+      "digest": "748859f7d84875e44df0c2ccb51278642b5134a2"
+    },
+    {
+      "path": "assets/norm_stats.json",
+      "size": 3208,
+      "digest_type": "git-blob-sha1",
+      "digest": "566af94d5b44a1326d742f7f3add9a5bb7e4e061"
+    },
+    {
+      "path": "params/_METADATA",
+      "size": 23544,
+      "digest_type": "git-blob-sha1",
+      "digest": "e8f3f819198aee6235e31df3b29659ca6d8656c1"
+    },
+    {
+      "path": "params/_sharding",
+      "size": 12797,
+      "digest_type": "git-blob-sha1",
+      "digest": "f8e40cb5bd5940d0e7f2e93832b31e8f8c2f4303"
+    },
+    {
+      "path": "params/array_metadatas/process_0",
+      "size": 9162,
+      "digest_type": "git-blob-sha1",
+      "digest": "da2bdf9ad44951d988d84c75e6dc99b738c4b90a"
+    },
+    {
+      "path": "params/d/35c0b41e13ddb0a578456230f51a3416",
+      "size": 2138,
+      "digest_type": "git-blob-sha1",
+      "digest": "875bf96b4d91936b59910fd47a3aa728b4f3655a"
+    },
+    {
+      "path": "params/manifest.ocdbt",
+      "size": 117,
+      "digest_type": "git-blob-sha1",
+      "digest": "68e23541647e2d64d94c604cea5cd21c90ee105e"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/16a296efc9531f413b90c15199e43385",
+      "size": 538931200,
+      "digest_type": "sha256",
+      "digest": "dc757fa844af3d94c8eaaa07194417a7c482bb52edf6e8d86e577f81816c5bae"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/28b537f74e118c2c1c44f72e8b0e00b7",
+      "size": 2240151552,
+      "digest_type": "sha256",
+      "digest": "f209dd91be421638fea6261cc63a34a2004ee145eb30cb6ba38a99654f9af305"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/471d6e9b709ec1a579f83c8b4914e1ed",
+      "size": 30384128,
+      "digest_type": "sha256",
+      "digest": "3ce8fe59c2e2b636d434e02c985a02916d88d2b129189b529d24c3e6099baed4"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/5cf1127d4e3fcd6e80a66ebba54dc32d",
+      "size": 2799407104,
+      "digest_type": "sha256",
+      "digest": "bacba2b2609a43ca79324669efc844756779f69a4d8c7cd10c7762683fd32deb"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/6292e633c11b8f6931cac6ab824f3279",
+      "size": 35061760,
+      "digest_type": "sha256",
+      "digest": "96aa01bc6b8323995e711fbd80ca0f52f24d472194b4bd61cd0cc9c64cf2b4a2"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/65f82551b4d64f31f6bb1cdcf17945e1",
+      "size": 70041600,
+      "digest_type": "sha256",
+      "digest": "e1f92637f1d9e85c6da42b7cc315fdd98ff1f8786baf31bc93728df8c99c9b4a"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/7f76f4974bbb6946ff46b5dbcd4d44f8",
+      "size": 2529587200,
+      "digest_type": "sha256",
+      "digest": "e4282ee9762ef7bd9a27972e42f0a10e110b27e4a9d4123610cd8a0e47266754"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/b627c21812ded6c524507187a8526a3e",
+      "size": 1956962304,
+      "digest_type": "sha256",
+      "digest": "2a36a95461e1b67ea66240045be0b2011d7ade7ed2237a8bf95a3f117010e734"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/b808ab91bab1b5805b381e09b7fc0a85",
+      "size": 5367,
+      "digest_type": "git-blob-sha1",
+      "digest": "0c3e3ece41326534d2c3fa2b159aa385a4e47ce4"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/d71893b153190783845eb3aabec57214",
+      "size": 1098,
+      "digest_type": "git-blob-sha1",
+      "digest": "ee259afbe5d7bf3f47e4e02a308c3b6a52cdc731"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/d76149c5c280cb9da59fd2f948d9cdda",
+      "size": 213,
+      "digest_type": "git-blob-sha1",
+      "digest": "46cd46020c3fc37eed8126482d2295a61a10ce74"
+    },
+    {
+      "path": "params/ocdbt.process_0/d/fb6f9dae6d90f1b488a3d4ebf79278ed",
+      "size": 2240278528,
+      "digest_type": "sha256",
+      "digest": "c91af421dfea08263fa55d6cd904fb7a909925447c448cebeee8bc140fb5a340"
+    },
+    {
+      "path": "params/ocdbt.process_0/manifest.ocdbt",
+      "size": 486,
+      "digest_type": "git-blob-sha1",
+      "digest": "490eb037b8c3a21e2c95f58d5fcc661acc4437f6"
+    }
+  ]
+}

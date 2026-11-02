@@ -1,0 +1,99 @@
+"""Real child-process fault injection; the fake worker is never model evidence."""
+import json
+import os
+from pathlib import Path
+import sys
+
+import numpy as np
+import pytest
+
+from local_platform.robocasa_execution import io
+from local_platform.robocasa_execution.process import JsonPolicyProcess, PolicyError, PolicyTimeout
+
+
+@pytest.fixture
+def worker(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1]))
+    path = tmp_path / "synthetic_worker.py"
+    path.write_text('''import sys, json, time
+import numpy as np
+from local_platform.robocasa_execution import policy, io
+mode = sys.argv[1]
+class Fake:
+ identity_sha256 = "a"*64
+ metadata = {"profile":io.PROFILE,"prediction_horizon":50,"execution_horizon":5,
+             "action_width":14 if mode=="wrong_profile" else 12,"synthetic_worker":True}
+ def __init__(self): self.count=0;self.key=[0,0]
+ def export_state(self):
+  return {"schema":"robocasa-pi05-rng.v1","identity_sha256":self.identity_sha256,
+          "policy_sha256":policy.POLICY_SHA256,"forward_count":self.count,
+          "rng":{"implementation":"threefry2x32","key_data":self.key}}
+ def restore_state(self,state):
+  self.count=state["forward_count"];self.key=state["rng"]["key_data"];return state
+ def reset(self):return {"reseeded":False,"rng":self.export_state()["rng"]}
+ def prepare_case(self,value):return value
+ def predict(self, packet):
+  if mode=="timeout":time.sleep(30)
+  policy.decode_observation(packet)
+  before=self.export_state()["rng"];self.count+=1;self.key=[self.count,99]
+  a=np.full((50,7 if mode=="wrong_width" else 12),0.125,dtype=np.float32)
+  return {"actions":a.tolist(),"forward":{"index":self.count,
+    "real_model_forward":False,"identity_sha256":self.identity_sha256,
+    "observation_sha256":packet["observation_sha256"],
+    "actions_sha256": "0"*64 if mode=="tamper" else policy._digest(a.astype("<f4").tobytes()),
+    "rng_before":before,"rng_after":self.export_state()["rng"]}}
+policy.serve(Fake)
+''')
+    return lambda mode="normal", **kw: JsonPolicyProcess(
+        [sys.executable, str(path), mode], "a" * 64, startup_timeout=5,
+        stderr_path=tmp_path / (mode + ".log"), **kw)
+
+
+@pytest.fixture
+def observation():
+    return {"profile": io.PROFILE, "state": np.zeros(16, dtype=np.float32),
+            "images": {key: np.zeros((256, 256, 3), dtype=np.uint8) for key in io.CAMERAS},
+            "instruction": "Close the blender lid"}
+
+
+def test_complete_child_roundtrip_and_fresh_process_rng_restore(worker, observation):
+    with worker(allow_synthetic=True) as child:
+        assert child.reset()["rng"]["key_data"] == [0, 0]
+        assert child.predict_chunk(observation).shape == (50, 12)
+        state = child.export_state()
+        assert state["forward_count"] == 1
+        assert child.reset()["rng"] == state["rng"]
+        with pytest.raises(PolicyError):
+            child.restore_state(state)
+    assert child.process.poll() is not None
+    with worker(allow_synthetic=True) as restored:
+        assert restored.restore_state(state) == state
+        restored.predict_chunk(observation)
+        assert restored.export_state()["forward_count"] == 2
+
+
+def test_default_does_not_admit_synthetic_model(worker):
+    with pytest.raises(PolicyError, match="Synthetic"):
+        worker()
+
+
+def test_bilateral_profile_cannot_handshake_as_mobile_model(worker):
+    with pytest.raises(PolicyError, match="dimensions"):
+        worker("wrong_profile", allow_synthetic=True)
+
+
+@pytest.mark.parametrize("mode", ["tamper", "wrong_width"])
+def test_invalid_actions_close_owned_child_without_accepting_a_forward(worker, observation, mode):
+    child = worker(mode, allow_synthetic=True)
+    with pytest.raises(PolicyError):
+        child.predict_chunk(observation)
+    assert child.process.poll() is not None and child.forward_count == 0
+
+
+def test_prediction_timeout_closes_process_and_never_replays(worker, observation):
+    child = worker("timeout", allow_synthetic=True, timeout=.2)
+    with pytest.raises(PolicyTimeout):
+        child.predict_chunk(observation)
+    assert child.process.poll() is not None and child.forward_count == 0
+    with pytest.raises(PolicyError, match="closed"):
+        child.predict_chunk(observation)

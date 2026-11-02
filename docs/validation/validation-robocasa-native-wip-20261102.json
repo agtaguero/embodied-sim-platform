@@ -1,0 +1,77 @@
+{
+  "schema": "robocasa-native-development-checkpoint.v1",
+  "date": "2026-11-02",
+  "status": "WIP_NOT_ACCEPTED",
+  "base_commit": "d90149f",
+  "main_followup_dependency": "c556901",
+  "scope": {
+    "protocols": [
+      "robocasa-target50-pretrain.v2",
+      "robocasa-target50-target.v2"
+    ],
+    "cases_per_full_split": 2500,
+    "algorithm": "pi05-libero",
+    "profile": "robocasa-pandaomron-pi05.v1",
+    "state_dimensions": 16,
+    "action_dimensions": 12,
+    "prediction_horizon": 50,
+    "executed_chunk_prefix": 5
+  },
+  "implemented": [
+    "Pinned official checkpoint/source installer with bounded resumable cache",
+    "Reference stream contract and lossless native IO boundary",
+    "Native PandaOmron construction/reset/step/state and RNG evidence",
+    "Policy-only model binding and bounded supervised JSON transport"
+  ],
+  "checks": {
+    "io_and_native_boundary": {
+      "passed": 49
+    },
+    "policy_binding": {
+      "passed": 30
+    },
+    "setup": {
+      "passed": 26
+    },
+    "execution_contract_and_protocol_catalog": {
+      "passed": 82
+    },
+    "supervised_policy_process": {
+      "passed": 6
+    },
+    "current_native_target": "GPU reset and 12D hold passed after initialize_numpy support; not a policy episode",
+    "earlier_pretrain": "Historical boundary proof before the last native-source identity change, not current formal acceptance"
+  },
+  "not_completed": [
+    "Official weights installation and real RoboCasa checkpoint forward",
+    "Ordered native episodes and persistent case/RNG recovery ledger",
+    "Qualification/queue/API/workbench integration",
+    "Protocol title/documentation updates",
+    "Composition/comparison support and cross-module final acceptance"
+  ],
+  "boundaries": {
+    "ready_model_published": false,
+    "full_benchmark_score": false,
+    "reference_pipeline_conformance": "NOT_VERIFIED",
+    "target_foundation_finetuned_checkpoint": false,
+    "reset_only_prefix_recovery_verified": false,
+    "driver_changed": false,
+    "robodojo": "user_deferred"
+  },
+  "development_evidence": [
+    "/tmp/robocasa-native-checks-20261102",
+    "/tmp/robocasa-policy-checks-20261102",
+    "/tmp/robocasa-setup-checks-20261102",
+    "/tmp/robocasa-contract-tests-20261102.log",
+    "/tmp/robocasa-process-tests-20261102.log"
+  ],
+  "download": {
+    "cache_preserved": true,
+    "original_process_confirmed_stopped_on_host": true,
+    "resumed_single_process": true,
+    "session_id": 41817,
+    "log": "/tmp/robocasa-setup-checks-20261102/official-setup-host-resume.log",
+    "max_seconds": 3600
+  },
+  "next": "Rebase this exclusive WIP branch on current main after checking active installer ownership, then complete the native episode ledger and real model loop. Do not merge this checkpoint as accepted G2 work."
+}
