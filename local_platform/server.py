@@ -1134,7 +1134,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     manager.robocasa_execution = robocasa_execution
     from .composed_evaluations.service import ComposedEvaluationService
     from .composed_evaluations.api import mount_composed_evaluations_api
-    composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution)
+    composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)
     from .evaluation_comparison import EvaluationComparisonService
     from .evaluation_comparison_reports import ComparisonReportStore
     from .evaluation_comparison_api import mount_evaluation_comparison_api

@@ -4,6 +4,7 @@ from pydantic import Field, model_validator
 
 from ..evaluation_protocols import digest
 from ..robotwin_execution.models import RunBudget
+from ..robocasa_execution.models import RunBudget as RoboCasaBudget
 
 from ..protocol_execution.models import ExecutionCreate
 from ..protocol_plans.models import Named, StrictModel
@@ -17,8 +18,16 @@ class NativeSelection(StrictModel):
     native_budget: RunBudget = Field(default_factory=RunBudget)
 
 
+class RoboCasaSelection(StrictModel):
+    source_kind: Literal["robocasa_native_stream"]
+    plan_id: str = Field(min_length=1, max_length=100)
+    model_id: str = Field(min_length=1, max_length=100)
+    capture: bool = True
+    native_budget: RoboCasaBudget = Field(default_factory=RoboCasaBudget)
+
+
 class Create(Named):
-    members: list[ExecutionCreate | NativeSelection] = Field(min_length=2, max_length=32)
+    members: list[ExecutionCreate | NativeSelection | RoboCasaSelection] = Field(min_length=2, max_length=32)
 
     @model_validator(mode="after")
     def unique_members(self):
@@ -29,7 +38,7 @@ class Create(Named):
 
 
 class Copy(Named):
-    members: list[ExecutionCreate | NativeSelection] | None = Field(default=None, min_length=2, max_length=32)
+    members: list[ExecutionCreate | NativeSelection | RoboCasaSelection] | None = Field(default=None, min_length=2, max_length=32)
 
     @model_validator(mode="after")
     def unique_members(self):

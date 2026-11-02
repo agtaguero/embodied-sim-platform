@@ -35,10 +35,12 @@ def error_text(exc):
 
 
 class ComposedEvaluationService:
-    def __init__(self, manager, plans, executions, robotwin=None):
+    def __init__(self, manager, plans, executions, robotwin=None, robocasa=None):
         self.manager, self.plans, self.executions = manager, plans, executions
         from .robotwin_source import RoboTwinSource
         self.robotwin = RoboTwinSource(robotwin) if robotwin is not None else None
+        from .robocasa_source import RoboCasaSource
+        self.robocasa = RoboCasaSource(robocasa) if robocasa is not None else None
         self.directory = Path(manager.directory) / "composed-evaluations"
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / "compositions.sqlite3"
@@ -119,9 +121,8 @@ class ComposedEvaluationService:
             raise HTTPException(409, "组合评测来源身份不一致")
         return value
 
-    @staticmethod
-    def _model(model):
-        if "robocasa-pandaomron-pi05.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
+    def _model(self, model):
+        if self.robocasa is None and "robocasa-pandaomron-pi05.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
             raise HTTPException(409, "RoboCasa 专属执行版本尚未接入组合来源")
         identity = {key: deepcopy(model.get(key)) for key in MODEL_FIELDS}
         verified = all(isinstance(identity[key], str) and len(identity[key]) == 64 and
@@ -144,15 +145,19 @@ class ComposedEvaluationService:
             if self.robotwin is None:
                 raise HTTPException(409, "RoboTwin 原生来源未接入")
             return self.robotwin
+        if selection.get("source_kind") == "robocasa_native_stream":
+            if self.robocasa is None:
+                raise HTTPException(409, "RoboCasa 原生来源未接入")
+            return self.robocasa
         return self.executions
 
     def options(self, *, offset=0, limit=50):
         return {"models": [self._model(model) for model in self.manager.models.list()
                            if model.get("algorithm") in VLA_MODELS
-                           and "robocasa-pandaomron-pi05.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))
+                           and (self.robocasa is not None or "robocasa-pandaomron-pi05.v1" not in (model.get("execution_profile"), model.get("io_profile_id")))
                            and (self.robotwin is not None or "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id")))],
                 "source_plans": self.plans.list(offset=offset, limit=limit, archived=False),
-                "source_kinds": ["protocol_cases"] + (["robotwin_native"] if self.robotwin else []),
+                "source_kinds": ["protocol_cases"] + (["robotwin_native"] if self.robotwin else []) + (["robocasa_native_stream"] if self.robocasa else []),
                 "defaults": {"capture": True}, "min_members": 2, "max_members": 32, **self._policy()}
 
     def _build(self, request):
@@ -170,6 +175,9 @@ class ComposedEvaluationService:
                 model = self._model(self.manager.models.model(selection["model_id"]))
                 if not model["version_verified"]:
                     raise HTTPException(409, "模型缺少完整已验证 manifest/weights 版本摘要")
+                if ("robocasa-pandaomron-pi05.v1" in (model.get("execution_profile"), model.get("io_profile_id"))
+                        and selection.get("source_kind") != "robocasa_native_stream"):
+                    raise HTTPException(409, "RoboCasa 专属版本必须使用原生顺序流来源")
                 qualification = self._backend(selection).preview(selection)
                 reasons = qualification["reasons"]
             except ERRORS as exc:
@@ -394,7 +402,7 @@ class ComposedEvaluationService:
         return digest({case_id: [(item["ordinal"], item["run_id"]) for item in history] for case_id, history in attempts.items()})
 
     def _verify_child(self, member):
-        if member["selection"].get("source_kind") == "robotwin_native":
+        if member["selection"].get("source_kind") in {"robotwin_native", "robocasa_native_stream"}:
             return self._backend(member["selection"]).verify_child(member)
         value, _ = self.executions._load(member["execution_id"])
         fixed = value.get("fixed_model")
@@ -471,14 +479,14 @@ class ComposedEvaluationService:
                 intent = member["dispatch"]
                 if intent and intent["operation_id"] == op["id"] and intent["complete"]:
                     continue
-                if member["selection"].get("source_kind") == "robotwin_native":
+                if member["selection"].get("source_kind") in {"robotwin_native", "robocasa_native_stream"}:
                     try:
                         self._backend(member["selection"]).dispatch(member, op, lambda: self._save_run(run))
                         member["error"] = None
                     except ERRORS as exc:
                         member["error"] = error_text(exc)
                         self._save_run(run)
-                        raise HTTPException(409, "双臂成员分发中断，已保存流进度：" + error_text(exc)) from exc
+                        raise HTTPException(409, "原生成员分发中断，已保存流进度：" + error_text(exc)) from exc
                     self._save_run(run)
                     continue
                 execution_id = member["execution_id"]

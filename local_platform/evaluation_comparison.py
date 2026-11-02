@@ -402,9 +402,10 @@ class EvaluationComparisonService:
             # decoded. Only IDs are materialized; large result bodies never are.
             found = {row[0] for row in db.execute(
                 f"SELECT id FROM protocol_executions WHERE id IN ({placeholders})", identifiers)}
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='robotwin_executions'").fetchone():
-                found.update(row[0] for row in db.execute(
-                    f"SELECT id FROM robotwin_executions WHERE id IN ({placeholders})", identifiers))
+            for table in ("robotwin_executions", "robocasa_executions"):
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                    found.update(row[0] for row in db.execute(
+                        f"SELECT id FROM {table} WHERE id IN ({placeholders})", identifiers))
             if len(found) != len(identifiers):
                 raise HTTPException(404, "协议执行绑定不存在")
             yield db
@@ -440,6 +441,35 @@ class EvaluationComparisonService:
                 return {"items": items, "total": total, "offset": offset, "limit": limit}
         except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
             raise HTTPException(409, "双臂历史来源完整性校验失败：" + str(exc)) from exc
+
+    def robocasa_choices(self, *, plan_id=None, offset=0, limit=10):
+        """Historical ordered-stream choices, independent of live qualification."""
+        from .robocasa_comparison import frozen, ledger_evidence
+        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
+            raise HTTPException(422, "分页范围无效")
+        try:
+            with self._snapshot([]) as db:
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='robocasa_executions'").fetchone():
+                    return {"items": [], "total": 0, "offset": offset, "limit": limit}
+                where, args = (" WHERE json_extract(document,'$.plan_id')=?", [plan_id]) if plan_id else ("", [])
+                total = db.execute("SELECT COUNT(*) FROM robocasa_executions" + where, args).fetchone()[0]
+                rows = db.execute("SELECT * FROM robocasa_executions" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset))
+                items = []
+                for row in rows:
+                    value, plan, contract, _, streams, _ = frozen(row, db)
+                    histories, states, _ = ledger_evidence(value, contract, streams, db)
+                    scored = sum(state["cursor"] for state in states.values())
+                    success = sum(attempt["completed"] and attempt["success"] for history in histories.values()
+                                  for attempts in history.values() for attempt in attempts)
+                    size = plan["effective_case_denominator"]
+                    items.append({**_pick(value, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture", "classification")),
+                        "source_kind": "robocasa_native_stream", "protocol": plan["protocol"], "counts": {},
+                        "denominators": {key: plan[key] for key in DENOMINATORS}, "status": "succeeded" if scored == size else "INCOMPLETE",
+                        "progress": {"completed_cases": scored, "finished_cases": scored, "successes": success,
+                                     "denominator": size, "coverage": scored / size, "success_rate": success / size if scored == size else None}})
+                return {"items": items, "total": total, "offset": offset, "limit": limit}
+        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
+            raise HTTPException(409, "RoboCasa 历史来源完整性校验失败：" + str(exc)) from exc
 
     @staticmethod
     def _execution(row, db, case_sink=None):
@@ -578,8 +608,13 @@ class EvaluationComparisonService:
                 for identifier in execution_ids:
                     row = db.execute("SELECT * FROM protocol_executions WHERE id=?", (identifier,)).fetchone()
                     if row is None:
-                        from .robotwin_comparison import execution as native_execution
-                        row = db.execute("SELECT * FROM robotwin_executions WHERE id=?", (identifier,)).fetchone()
+                        if identifier.startswith("rce-"):
+                            from .robocasa_comparison import execution as native_execution
+                            table = "robocasa_executions"
+                        else:
+                            from .robotwin_comparison import execution as native_execution
+                            table = "robotwin_executions"
+                        row = db.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
                         execution, condition, axis_values = native_execution(row, db, case_sink)
                     else:
                         execution, condition, axis_values = self._execution(row, db, case_sink)

@@ -2,6 +2,7 @@
 from fastapi import HTTPException
 
 from ..robotwin_execution.service import read_file
+from .native_streams import dispatch_streams
 
 
 class RoboTwinSource:
@@ -72,30 +73,7 @@ class RoboTwinSource:
         self.service._verify(value)
 
     def dispatch(self, member, operation, save):
-        """Each stream has its own durable intent before enqueue, including replay."""
-        intent = member["dispatch"]
-        if not intent or intent["operation_id"] != operation["id"]:
-            intent = {"operation_id": operation["id"], "action": operation["kind"], "streams": {}, "complete": False}
-            member["dispatch"] = intent
-            save()
-        for stream in self.service.get(member["execution_id"])["streams"]:
-            sid = stream["stream_id"]
-            unit = intent["streams"].get(sid)
-            if unit and unit["complete"]:
-                continue
-            latest = self.service._latest(sid)
-            current = latest["run_id"] if latest else None
-            if unit is None:
-                action = "execute" if stream["can_execute"] else "resume" if operation["kind"] == "resume" and stream["can_resume"] else None
-                unit = {"before_run_id": current, "action": action, "complete": False}
-                intent["streams"][sid] = unit
-                save()
-            if unit["action"] and current == unit["before_run_id"]:
-                self.service.enqueue(member["execution_id"], sid, member["selection"]["native_budget"], resume=unit["action"] == "resume")
-            unit["complete"] = True
-            save()
-        intent["complete"] = True
-        save()
+        dispatch_streams(self.service, member, operation, save)
 
     def cancel(self, identifier):
         for stream in self.service.get(identifier)["streams"]:

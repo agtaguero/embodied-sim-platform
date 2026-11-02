@@ -1,0 +1,159 @@
+{
+  "schema": "robocasa-comparison-bridge-validation.v1",
+  "date": "2026-11-02",
+  "status": "local_validated_pending_parent_full_regression_and_integration",
+  "branch": "codex/robocasa-comparison-bridge",
+  "base_commit": "ea57a82e1424642025e1d6253cdba9a4e7c8c795",
+  "dependency": "Unaccepted RoboCasa native groundwork/recovery/service/UI on parent branch; main remains de59767 until parent validates final combined tree",
+  "scope": [
+    "Native ordered stream adapter to existing comparison snapshots, pagination and complete node export",
+    "Composed native members with frozen per-invocation budgets and shared durable per-stream enqueue intents",
+    "RoboCasa source and child attempt evidence UI alongside LIBERO/RoboTwin",
+    "Separate generation-workbench supported-algorithm filtering commit 29997ba"
+  ],
+  "validation": {
+    "cross_module": {
+      "tests": "221",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "72.744"
+    },
+    "final_native_adapters_and_comparison_api": {
+      "tests": "65",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "31.607"
+    },
+    "generation_filter": {
+      "tests": "30",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "2.610"
+    },
+    "frontend_build": {
+      "passed": true,
+      "files_sha256": {
+        "index.html": "73ffa55ed8ea7e4fe04fa67a50b46b0d8ca6cbbe080156c67cc646effd0fa73f",
+        "assets/AssetThumbnail-BJvOYvhK.js": "a78bf50a326e4b68e8a36f5aac67786d543834273d4d48c8e72dc2ad862e614d",
+        "assets/AssetThumbnail-Dhseo6RL.css": "e9543e7a09a2e1a3e23bc6b0a39082505d30090eeeb9a7d78c7f941f2b9b18f0",
+        "assets/AssetPreview-Co8q2DUw.css": "30370276a6b45316a882221b03f7899517936f51bf8d3b6faf18cf8816d7ff65",
+        "assets/index-BTFnW7Xw.js": "16e0e8363705d88b0e458f592481645704b732e5c786395142410919209ac688",
+        "assets/AssetPreview-DY-Quwbp.js": "a6dc5b5494063f6f4ebd879a2ec34710cc70aa05dabab0f0aebf5a3b7885080a",
+        "assets/SceneEditor-DMzaGQY9.css": "952e3b086cb6de432b5c09d64876d6f5b2033dd8190d7cf4da77c1a349078f1f",
+        "assets/index-0iBqc4R1.css": "70d613974303da21e0c6a87d484462620f99ea59a55411cda6388479153aa64f",
+        "assets/SceneEditor-LlbZ0k1i.js": "3aa8d47a88fb6e260b3edccb44b41cb17d3a359c4835ef50d123b3663b9c9ab0"
+      },
+      "warning": "Vite existing chunk-size warning only"
+    },
+    "browser": {
+      "passed": true,
+      "checks": [
+        "native RoboCasa model and plans selectable with per-invocation case/action/wall budgets",
+        "immutable composition creates independent native ordered streams on existing queue",
+        "explicit composition cancellation and resume retain original budgets and case sets",
+        "native child uses ordered attempt API and renders six actual synthetic initial/final camera images plus boundary metadata",
+        "2500-case source is paginated with partial results, native seed denominator and NOT_VERIFIED; no score delta",
+        "complete exported node report retains 8 and 2500 original case references and separate protocol/native reference denominators",
+        "all three source kinds coexist and retain four selections across source changes",
+        "390px view has no horizontal overflow"
+      ],
+      "api_responses": 63,
+      "http_error_responses": [],
+      "javascript_errors": [],
+      "screenshots_visually_inspected": [
+        "browser-child.png",
+        "browser-mobile.png"
+      ],
+      "fixture_only": true,
+      "native_execution": false
+    },
+    "initial_findings_resolved": [
+      "First targeted run: 7 failures, 28 passes. Adapter initially conflated protocol reference_selected_cases (100 for two tasks) with custom two-seed native reference total (200); now both are independently validated/preserved. Export test incorrectly expected inline cases instead of existing v2 case_refs; corrected without changing report format.",
+      "Second targeted run: 35 passed. Expanded regression: 221 passed. Final 65 passed after stricter integer/token checks and historical-choice optimization.",
+      "Initial browser reached four successful groups but expected 25-case pages while existing UI uses 20; corrected fixture assertion, final eight groups/63 API responses passed.",
+      "Added accurate outer-run existence/deletion flags so persistent results do not incorrectly claim no linked run. First new deletion fixture used raw SQL and hit expected log foreign-key protection (22 passed, 1 fixture failure); switched to terminal status and Store.delete, final entire RoboCasa bridge file 23 passed. No frontend or native execution change."
+    ],
+    "final_robocasa_ledger_readback": {
+      "tests": "23",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "16.190"
+    }
+  },
+  "behavior": {
+    "requested_denominator_preserved": true,
+    "protocol_full_cases": 2500,
+    "native_cases_per_task_per_seed": 50,
+    "completed_outcomes": [
+      "success in 1..horizon",
+      "task_failure at exact horizon"
+    ],
+    "non_scored_outcomes": [
+      "cancelled",
+      "error",
+      "budget_exhausted",
+      "administrative interrupted"
+    ],
+    "attempts_verified": [
+      "frozen plan/model/runtime file references and hashes",
+      "case_set and original denominator",
+      "binding, case index/order, token, epoch, begin/final sequence, cursor",
+      "all interrupted/retried/completed attempts"
+    ],
+    "reference_pipeline_conformance": "NOT_VERIFIED",
+    "official_score_available": false,
+    "aggregate_score": null,
+    "current_model_or_native_probe_for_history": false,
+    "all_trajectory_or_image_bytes_reverified_by_report": false
+  },
+  "preservation": {
+    "main_service_or_database_mutated": false,
+    "new_gpu_or_model_qualification": false,
+    "native_execution_source_changed": false,
+    "native_policy_worker_registry_installer_changed": false,
+    "existing_evidence_changed": false
+  },
+  "cleanup": {
+    "files_removed": 3195,
+    "logical_bytes_removed": 432693431,
+    "active_references": [],
+    "fixtures": "synthetic fixtures removed; historical attachment URLs no longer live",
+    "preserved": [
+      "production dist in exclusive worktree for root byte parity",
+      "compact logs/JUnit/browser captures/export under /tmp/robocasa-bridge-evidence",
+      "main service/DB/official data/model weights/runtime/download caches untouched"
+    ]
+  },
+  "evidence_root": "/tmp/robocasa-bridge-evidence",
+  "limits": [
+    "Parent performs full platform regression on final integrated RoboCasa tree; this worktree is not merged into main or archived yet.",
+    "No new native/GPU trial or official score claim; simulation, model and execution identity are unchanged by this adapter.",
+    "Only frozen reference bytes and attempt metadata are verified for reports; native attempt endpoints remain attachment readback path.",
+    "Synthetic fixture databases/media were cleaned; retained browser captures and complete exported metadata report are historical acceptance evidence."
+  ],
+  "parent_integration": {
+    "server_constructor": "ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)",
+    "preserved_dist": "/home/byd/.codex/worktrees/robotwin-native-contract/sim-platform/apps/web/dist",
+    "generation_filter_commit": "29997ba",
+    "do_not_push": true
+  },
+  "cleanup_followup": {
+    "files_removed": 474,
+    "logical_bytes_removed": 73734439,
+    "active_references": [],
+    "fixtures": "synthetic fixtures removed; historical attachment URLs no longer live",
+    "preserved": [
+      "production dist in exclusive worktree for root byte parity",
+      "compact logs/JUnit/browser captures/export under /tmp/robocasa-bridge-evidence",
+      "main service/DB/official data/model weights/runtime/download caches untouched"
+    ]
+  },
+  "cleanup_totals": {
+    "files_removed": 3669,
+    "logical_bytes_removed": 506427870
+  }
+}
