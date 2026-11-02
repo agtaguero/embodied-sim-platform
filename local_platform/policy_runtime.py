@@ -65,7 +65,7 @@ def _fingerprint(request):
 
 
 class PolicyCore:
-    def __init__(self, config: dict):
+    def __init__(self, config: dict, adapter=None):
         self.scope, self.binding = p.Scope(**config["scope"]), p.Binding(**config["binding"])
         for message in (self.scope, self.binding):
             if any(not getattr(message, item.name) or len(getattr(message, item.name)) > 128 for item in message.DESCRIPTOR.fields):
@@ -84,13 +84,22 @@ class PolicyCore:
             if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= maximum:
                 raise ValueError(f"Invalid {name}")
             self.budgets[name] = value
-        self.is_vla = bool(config.get("vla_key"))
+        # Only trusted caller code can supply an adapter object. Requests and
+        # stored configuration never select an arbitrary Python import path.
+        injected = adapter is not None
+        self.is_vla = injected or bool(config.get("vla_key"))
         self.integration_plan = config.get("integration_plan")
         self.generic_io = bool(self.integration_plan and self.integration_plan.get("input_profile") == "robot-observation-v1")
         if self.integration_plan is not None:
             from .integration import validate_binding
             validate_binding(self.integration_plan, require_current=True)
-        if self.is_vla:
+        if injected:
+            from .integration.bindings import PHYSICAL_SCHEMA_VERSION
+            if (not self.generic_io or self.integration_plan.get("schema_version") != PHYSICAL_SCHEMA_VERSION
+                    or self.budgets["max_contexts"] != 1):
+                raise ValueError("Injected policy adapters require one context and a physical IO binding")
+            self.adapter = adapter
+        elif self.is_vla:
             from .vla.policy import VLAPolicy
             if self.budgets["max_contexts"] != 1:
                 raise ValueError("This VLA release supports exactly one active context per model process")
@@ -104,6 +113,23 @@ class PolicyCore:
                 or self.binding.model_manifest_sha256 != self.adapter.manifest_sha256
                 or self.binding.io_profile_id != getattr(self.adapter, "io_profile", IO_PROFILE)):
             raise ValueError("Frozen model/manifest/IO binding does not match loaded artifacts")
+        if injected:
+            from .integration.external_bindings import validate_model_binding
+            manifest = self.adapter.manifest
+            plan = self.integration_plan
+            validate_model_binding({"id": manifest["id"], "model_kind": getattr(adapter, "model_kind", None),
+                "algorithm": manifest.get("descriptor", {}).get("algorithm"), "status": "READY",
+                "descriptor": manifest.get("descriptor"), "content_sha256": self.adapter.manifest_sha256}, plan)
+            if (manifest.get("release_id") != plan["release_id"]
+                    or self.binding.policy_adapter_release_id != plan["release_id"]
+                    or getattr(adapter, "weights_sha256", None) != plan["weights_sha256"]
+                    or getattr(adapter, "output_profile", None) != plan["output_profile"]
+                    or self.prediction_horizon != plan["prediction_horizon"]
+                    or self.execution_horizon != plan["execution_horizon"]
+                    or type(self.prediction_horizon) is not int or type(self.execution_horizon) is not int):
+                raise ValueError("Injected policy adapter differs from frozen release/weights/IO/horizons")
+            if any(not callable(getattr(adapter, name, None)) for name in ("reset", "predict_chunk", "validation_report")):
+                raise ValueError("Injected policy adapter must implement reset, predict_chunk and validation_report")
         # Fixed independent warmup only; no evaluation cases or hidden state.
         self.validation = self.adapter.validation_report()
         self.lock = threading.Lock()

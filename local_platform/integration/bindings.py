@@ -13,6 +13,7 @@ INPUT_PROFILE = "robot-observation-v1"
 OUTPUT_PROFILE = "robot-action-v1"
 SCHEMA_VERSION = "algorithm-benchmark-binding.v2"
 LEGACY_SCHEMA_VERSION = "algorithm-benchmark-binding.v1"
+PHYSICAL_SCHEMA_VERSION = "physical-policy-binding.v1"
 LEGACY_INPUT_PROFILE = "libero-model-input-v1"
 LEGACY_OUTPUT_PROFILE = "libero-panda-osc-command-v1"
 CHECKPOINT_PROFILE = "libero-panda-checkpoint.v1"
@@ -56,6 +57,9 @@ def _validate_semantic_mapping(plan):
 
 def validate_binding(plan, *, require_current=False):
     """Validate frozen plans; legacy plans are readable but cannot execute anew."""
+    if isinstance(plan, dict) and plan.get("schema_version") == PHYSICAL_SCHEMA_VERSION:
+        from .external_bindings import validate_physical_binding
+        return validate_physical_binding(plan)
     if not isinstance(plan, dict) or plan.get("schema_version") not in {SCHEMA_VERSION, LEGACY_SCHEMA_VERSION}:
         raise ValueError("Unknown integration binding schema")
     current = plan["schema_version"] == SCHEMA_VERSION
@@ -127,6 +131,9 @@ def _simpler_target(task, options):
 
 
 def resolve_binding(model, benchmark_task, options=None):
+    if model.get("model_kind") == "external_policy_v2":
+        from .external_bindings import resolve_physical_binding
+        return resolve_physical_binding(model, benchmark_task, options)
     options = dict(options or {})
     task = dict(benchmark_task)
     benchmark = options.get("benchmark_id") or task.get("benchmark_id")
@@ -244,6 +251,10 @@ def make_evaluation_protocol(model, benchmark_task, options=None, binding=None):
     plan = validate_binding(binding or resolve_binding(model, benchmark_task, options), require_current=True)
     if plan["model_id"] != model.get("id") or plan["algorithm"] != model.get("algorithm") or plan["task_id"] != benchmark_task.get("id"):
         raise ValueError("Evaluation model/task differs from the integration binding")
+    external = plan["schema_version"] == PHYSICAL_SCHEMA_VERSION
+    if external:
+        from .external_bindings import validate_model_binding
+        validate_model_binding(model, plan)
     benchmark = plan["benchmark_id"]
     episodes = _integer(options.get("episodes", 1), "episodes", 1, 50)
     seed = _integer(options.get("seed", 42), "seed", 0, 2**31 - episodes)
@@ -261,6 +272,12 @@ def make_evaluation_protocol(model, benchmark_task, options=None, binding=None):
                   warmup_steps=10 if benchmark == "libero" else 0,
                   success_definition="Native benchmark task success; no model-quality admission threshold",
                   note="Frozen local-weight integration experiment; not a published leaderboard reproduction.")
+    if external:
+        result.update(model_provenance={"kind": "external_policy_v2", "algorithm": plan["algorithm"],
+                      "release_id": plan["release_id"], "descriptor_sha256": plan["model_descriptor_sha256"],
+                      "weights_sha256": plan["weights_sha256"], "weights_attestation": "provider_declared"},
+                      note="External policy experiment with provider-declared weights provenance; "
+                           "not independently attested local weights or a published leaderboard reproduction.")
     if benchmark == "libero":
         initial = _integer(options.get("init_state_index", 0), "init_state_index", 0, 49)
         if initial + episodes > 50:
