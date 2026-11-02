@@ -333,6 +333,40 @@ def test_inventory_detects_new_package_metadata_without_runtime_probe(service, t
     assert str(Path(registry.__file__)) in paths
 
 
+@pytest.mark.parametrize("change", ["changed_path", "added_path", "venv_config"])
+def test_ready_blocks_python_bootstrap_drift_without_runtime_probe(service, tmp_path, monkeypatch, change):
+    prefix = tmp_path / "overlay"
+    site = prefix / "lib/python3.11/site-packages"
+    site.mkdir(parents=True)
+    (prefix / "bin").mkdir()
+    python = prefix / "bin/python"
+    python.symlink_to(Path(sys.executable).resolve())
+    bootstrap = site / "base.pth"
+    bootstrap.write_text("/frozen/base/site-packages\n")
+    config = prefix / "pyvenv.cfg"
+    config.write_text("include-system-site-packages = false\n")
+    service.test.config["model_python"] = str(python)
+    service.test.config["native_python"] = str(python)
+    service.test.binding["python"] = str(python)
+    Path(service.test.config["binding_path"]).write_text(json.dumps(service.test.binding))
+    metadata = registry._runtime_identity
+    monkeypatch.setattr(registry, "_runtime_identity", lambda executable: {
+        **metadata(executable), "python": str(executable)})
+    monkeypatch.setattr(registry, "_input_paths", REAL_INPUT_PATHS)
+    model = ready(service)
+    assert model["status"] == "READY"
+    if change == "changed_path":
+        bootstrap.write_text("/different/base/site-packages\n")
+    elif change == "added_path":
+        (site / "injected.pth").write_text("/another/site-packages\n")
+    else:
+        config.write_text("include-system-site-packages = true\n")
+    monkeypatch.setattr(registry, "_runtime_identity", lambda *_: pytest.fail("GET probed runtime"))
+    current = service.model(model["id"])
+    assert current["status"] == "BLOCKED" and current["qualified_status"] == "READY"
+    assert service.models._get("models", model["id"])["status"] == "READY"
+
+
 def test_venv_python_symlink_is_preserved_and_resolved_binary_checked(service, tmp_path):
     alias = tmp_path / "python"
     alias.symlink_to(Path(sys.executable).resolve())

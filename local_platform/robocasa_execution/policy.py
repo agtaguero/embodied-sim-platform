@@ -41,7 +41,9 @@ MODEL_CONFIG = {"pi05": True, "action_dim": 32, "action_horizon": 50, "max_token
                 "action_expert_variant": "gemma_300m"}
 REQUIRED_VERSIONS = {"jax": "0.5.3", "jaxlib": "0.5.3", "flax": "0.10.2",
                      "orbax-checkpoint": "0.11.13", "torch": "2.7.1", "transformers": "4.53.2",
-                     "numpy": "1.26.4", "ml-dtypes": "0.4.1", "tensorstore": "0.1.74"}
+                     "numpy": "1.26.4", "ml-dtypes": "0.4.1", "tensorstore": "0.1.74",
+                     # The fixed upstream gemma_pytorch module imports pytest at runtime.
+                     "pytest": "8.3.5", "iniconfig": "2.1.0", "pluggy": "1.6.0", "packaging": "25.0"}
 RUNTIME_PACKAGES = (*REQUIRED_VERSIONS, "sentencepiece", "pillow", "einops", "openpi-client",
                     "jaxtyping", "beartype", "etils", "fsspec", "typing-extensions")
 _json, _digest, _file_sha = _transport._json, _transport._digest, _transport._file_sha

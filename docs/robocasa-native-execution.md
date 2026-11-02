@@ -7,6 +7,9 @@
 [检查点](validation/validation-robocasa-native-wip-20261102.json)。
 集成回归 7374 项通过、3 项跳过，其中两项安装源码检查单独复核通过；前端构建与
 页面检查通过。当前完整范围和剩余验收见[集成记录](validation/validation-robocasa-integrated-regression-20261102.json)。
+官方材料现已安装。首次实际准入发现 fork 的 pytest 导入依赖缺失，已建立独立环境、
+固定补充依赖并增加 Python 路径配置失效检查；109 项联合检查通过。此前整轮回归
+早于这项修复，新解释器仍须重新准入，见[运行环境记录](validation/validation-robocasa-policy-runtime-20261102.json)。
 
 ## 固定执行条件
 

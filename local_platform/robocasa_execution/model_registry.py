@@ -102,14 +102,24 @@ def _input_paths(binding, config, runtimes):
     add(policy.SPECIFICATION.glob("*.json"))
     add([ROOT / "config/runtime-specs/robocasa/requirements.txt",
          ROOT / "config/evaluation-protocols/robocasa-target50-pretrain.v2.json"])
+    sites = set()
+    for key in ("model_python", "native_python"):
+        prefix = Path(config[key]).parent.parent
+        add(path for path in (prefix / "pyvenv.cfg",) if path.is_file())
+        sites.update(prefix.glob("lib/python*/site-packages"))
     for runtime in runtimes.values():
         add(runtime["metadata_files"])
+        sites.update(Path(path).parent.parent for path in runtime["metadata_files"])
         # Detect newly installed distributions using metadata only; never spawn
         # a Python interpreter or import its packages on a qualification read.
         for site in {Path(path).parent.parent for path in runtime["metadata_files"]}:
             for info in site.iterdir():
                 if info.name.endswith((".dist-info", ".egg-info")) and info.is_dir():
                     add(info / name for name in ("METADATA", "RECORD", "direct_url.json") if (info / name).is_file())
+    # A dedicated overlay may reuse a read-only base package directory. Changes
+    # to its Python search path must invalidate READY even at identical versions.
+    for site in sites:
+        add(site.glob("*.pth"))
     return sorted(paths)
 
 

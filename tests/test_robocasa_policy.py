@@ -165,6 +165,54 @@ def test_runtime_version_mismatch_has_no_fallback(monkeypatch):
 
 
 @pytest.fixture
+def binding_runtime(tmp_path, monkeypatch):
+    """Only package metadata and small manifests; never import a model runtime."""
+    versions = {name: policy.REQUIRED_VERSIONS.get(name, "fixture-version") for name in policy.RUNTIME_PACKAGES}
+    versions.update(pytest="8.3.5", iniconfig="2.1.0", pluggy="1.6.0", packaging="25.0")
+    def version(name):
+        if name not in versions:
+            raise policy.importlib.metadata.PackageNotFoundError(name)
+        return versions[name]
+    monkeypatch.setattr(policy.importlib.metadata, "version", version)
+    monkeypatch.setattr(policy, "_load_policy", lambda *_: pytest.fail("Dependency rejection must precede model construction"))
+    model, source = tmp_path / "model", tmp_path / "source"
+    for folder in (model, source):
+        folder.mkdir()
+        (folder / "installation.json").write_text("{}")
+    tokenizer = tmp_path / "tokenizer.model"
+    tokenizer.write_bytes(b"binding metadata fixture; not a usable model")
+    return (model, source, tokenizer), versions
+
+
+def test_freeze_records_upstream_import_dependencies(binding_runtime):
+    paths, _ = binding_runtime
+    binding = policy.create_binding(*paths)
+    expected = {"pytest": "8.3.5", "iniconfig": "2.1.0", "pluggy": "1.6.0", "packaging": "25.0"}
+    assert {name: binding["runtime_packages"][name] for name in expected} == expected
+
+
+def test_missing_pytest_rejects_freeze_and_existing_binding_before_loading(binding_runtime):
+    paths, versions = binding_runtime
+    binding = policy.create_binding(*paths)
+    del versions["pytest"]
+    with pytest.raises(policy.importlib.metadata.PackageNotFoundError, match="pytest"):
+        policy.create_binding(*paths)
+    with pytest.raises(policy.importlib.metadata.PackageNotFoundError, match="pytest"):
+        policy.Pi05Backend(binding)
+
+
+@pytest.mark.parametrize("package", ["pytest", "iniconfig", "pluggy", "packaging"])
+def test_import_dependency_drift_rejects_freeze_and_binding_before_loading(binding_runtime, package):
+    paths, versions = binding_runtime
+    binding = policy.create_binding(*paths)
+    versions[package] = "0.0.0"
+    with pytest.raises(ValueError, match="no dependency fallback"):
+        policy.create_binding(*paths)
+    with pytest.raises(ValueError, match="no dependency fallback"):
+        policy.Pi05Backend(binding)
+
+
+@pytest.fixture
 def backend(monkeypatch):
     class FakePolicy:
         _rng = np.array([0, 0], dtype=np.uint32)
