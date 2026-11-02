@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "id": "libero-full130-platform-adapter.v1",
-  "version": 1,
+  "id": "libero-full130-platform-adapter.v2",
+  "version": 2,
   "benchmark_id": "libero",
-  "name": "Full-state coverage with existing local adapter parameters",
+  "name": "Full-state coverage with versioned physical policy adapter parameters",
   "scope_basis": "platform_custom_reference",
   "executable": false,
   "sources": [
@@ -32,11 +32,11 @@
     {
       "id": "platform",
       "repository": "local:sim-platform",
-      "revision": "c718b150d8b36ff115bbc4a76cb7fc3da118050c",
+      "revision": "2b2ce5633daac0609375460fd1dd76335db1c09a",
       "files": [
         {
           "path": "local_platform/integration/bindings.py",
-          "sha256": "6672eb1b71527a6b0fc4f89f96cec8dfbcdee9f782f9b195b6bc3bcafcb34897",
+          "sha256": "f42d3df8823d207628e73764df8f5da7b6d009962f7dd0365ebc177af19d00bc",
           "url": null
         }
       ]
@@ -2628,5 +2628,6 @@
     "episodes_in_pinned_evaluate_py": 20,
     "requested_states_per_task": 50,
     "note": "The 130 x 50 scope is a user requirement, not the original evaluate.py episode count."
-  }
+  },
+  "version_notes": "Current platform adapter protocol with external physical policy bindings and the established 130-task rollout rules. The platform-adapter.v1 catalog entry and execution support are retired. LIBERO reference.v1 remains a separate unchanged current protocol."
 }

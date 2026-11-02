@@ -41,6 +41,9 @@ INTEGRATION_CONDITIONS = ("benchmark_id", "task_id", "robot_id", "control_mode",
     "input_profile", "output_profile", "source_control_frequency_hz", "timing_mode", "chunk_owner",
     "execution_horizon", "prediction_horizon", "uncommanded_actuators", "camera_fallback", "image_size",
     "target", "checkpoint_profile", "observation_mapping", "action_mapping", "environment_options")
+PHYSICAL_INTEGRATION_CONDITIONS = tuple(field for field in INTEGRATION_CONDITIONS
+    if field not in {"image_size", "checkpoint_profile", "observation_mapping", "action_mapping"}) + (
+        "schema_version", "physical_target_id", "weights_attestation")
 POLICY_CONDITIONS = ("id", "kind", "benchmark_id", "task_id", "suite", "backend_id", "episodes",
     "max_steps", "seed", "io_profile_id", "output_profile_id", "timing_mode", "control_frequency_hz",
     "warmup_steps", "warmup_action", "init_state_index", "initial_state_indices", "metric",
@@ -50,7 +53,8 @@ CONDITION_AXES = ("configuration.robot_id", "configuration.controller", "configu
     "case.scenario", "seed_binding", "actual.reference_state_sha256", "actual.initial_full_state",
     "actual.execution_seed_binding", "actual.integration.input_profile", "actual.integration.output_profile",
     "actual.integration.execution_horizon", "actual.integration.prediction_horizon", "actual.integration.image_size",
-    "actual.integration.observation_mapping", "actual.integration.action_mapping", "actual.reference_adaptations")
+    "actual.integration.observation_mapping", "actual.integration.action_mapping", "actual.reference_adaptations",
+    "actual.integration.schema_version", "actual.integration.physical_target_id")
 
 
 def _require(condition, message):
@@ -324,8 +328,10 @@ def _result(value, case, configuration, raw, status, conditions):
             _require(integration.get(field) == expected, "结果适配条件与冻结案例不匹配：" + field)
         if "integration_plan_sha256" in provenance:
             _require(integration["sha256"] == provenance["integration_plan_sha256"], "结果适配来源摘要不匹配")
-        actual["integration"] = _pick(integration, INTEGRATION_CONDITIONS)
-        missing = [field for field in INTEGRATION_CONDITIONS if integration.get(field) is None]
+        conditions = (PHYSICAL_INTEGRATION_CONDITIONS if integration.get("schema_version") == "physical-policy-binding.v1"
+                      else INTEGRATION_CONDITIONS)
+        actual["integration"] = _pick(integration, (*conditions, "schema_version"))
+        missing = [field for field in conditions if integration.get(field) is None]
         if missing:
             issues.append("结果缺少核心适配条件：" + ", ".join(missing))
     if policy is not None:

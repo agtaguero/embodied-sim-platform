@@ -206,8 +206,8 @@ def install_routes(app, manager):
                     raise HTTPException(409, "同一幂等键不能创建不同评测计划")
                 return _public_plan(load_plan(old["id"]))
         model = manager.models.model(spec.model_id)
-        if model.get("status") != "READY" or model.get("model_kind") != "vision_language_action":
-            raise HTTPException(409, "请选择已注册成功的 VLA 模型")
+        if model.get("status") != "READY" or model.get("model_kind") not in {"vision_language_action", "external_policy_v2"}:
+            raise HTTPException(409, "请选择通过观测动作准入的固定模型版本")
         if spec.seed + spec.episodes - 1 > 2**31 - 1:
             raise HTTPException(422, "回合种子超出范围")
         if spec.benchmark_id == "libero" and spec.init_state_index + spec.episodes > 50:

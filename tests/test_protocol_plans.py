@@ -87,7 +87,7 @@ def test_preview_subset_custom_and_paired_aggregation(api):
     chosen = {**selection(ROBODOJO), "configuration_ids": [paired_config["id"]]}
     paired = client.post("/api/protocol-plans/preview", json=chosen).json()
     assert paired["incomplete_aggregation_groups"]
-    experimental = client.post("/api/protocol-plans/preview", json=selection("libero-full130-platform-adapter.v1")).json()
+    experimental = client.post("/api/protocol-plans/preview", json=selection("libero-full130-platform-adapter.v2")).json()
     assert experimental["classification"] == "custom" and not experimental["official_execution_ready"]
 
 

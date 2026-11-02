@@ -7,9 +7,9 @@
       "sha256": "497e79403b3eae56ae667998e9840117e595ddf6be492378e2f627990f566e33"
     },
     {
-      "id": "libero-full130-platform-adapter.v1",
-      "file": "libero-full130-platform-adapter.v1.json",
-      "sha256": "dd98c88d60528f96605c226ebe098a701f40dc18f6db5b2bb3954c0ef14d36cb"
+      "id": "libero-full130-platform-adapter.v2",
+      "file": "libero-full130-platform-adapter.v2.json",
+      "sha256": "236b0b2b9e1a4cddc92607f98504eb8e8696c4be27deee4ee5a448d3af0ef108"
     },
     {
       "id": "robotwin-easy-hard.v1",

@@ -1,11 +1,13 @@
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
+import {isSupportedAlgorithm, modelOptionLabel} from './external-models'
+import type {ModelOptionIdentity} from './external-models'
 import type {Run} from './api'
 import ProtocolComparisonPanel from './ProtocolComparisonPanel'
 import './protocol-execution.css'
 
 type Status = 'READY' | 'BLOCKED' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
-type ModelOption = {id: string; name: string; algorithm: string; model_kind: string; status: string}
+type ModelOption = ModelOptionIdentity & {id: string; name: string; algorithm: string; model_kind: string; status: string}
 type Progress = {completed_cases: number; finished_cases: number; successes: number; denominator: number; coverage: number; success_rate: number | null}
 type Binding = {
   plan_id: string; model_id: string; model_name: string; capture: boolean; status: Status; reasons: string[]
@@ -86,8 +88,8 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
     setOptionsLoading(true); setOptionsError('')
     void api<Options>(`/protocol-executions/options?plan_id=${encodeURIComponent(plan.id)}`, {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
-      setOptions(value)
-      const ready = value.models.filter(model => model.status === 'READY')
+      setOptions({...value, models: value.models.filter(model => isSupportedAlgorithm(model.algorithm))})
+      const ready = value.models.filter(model => model.status === 'READY' && isSupportedAlgorithm(model.algorithm))
       setModelId(previous => ready.some(model => model.id === previous) ? previous : ready[0]?.id || '')
       if (!initialized.current) {setCapture(value.defaults.capture); initialized.current = true}
     }).catch(error => {if (!controller.signal.aborted) setOptionsError(message(error))})
@@ -213,7 +215,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
       <div className="pe-form">
         <label>执行模型（READY）<select aria-label="协议执行模型" value={modelId} onChange={event => {setModelId(event.target.value); setPreview(null)}}>
           {!readyModels.length && <option value="">{optionsLoading ? '正在读取模型…' : '暂无 READY 模型'}</option>}
-          {readyModels.map(model => <option key={model.id} value={model.id}>{model.name} · {model.algorithm} · {model.id}</option>)}
+          {readyModels.map(model => <option key={model.id} value={model.id}>{modelOptionLabel(model)} · {model.algorithm} · {model.id}</option>)}
         </select></label>
         {isReference && <label>参考评测种子<input aria-label="参考评测种子" type="number" min={0} max={2147483647} step={1} value={referenceSeed} onChange={event => setReferenceSeed(event.target.value)}/><small>所有案例共用此种子，不按初态序号递增。留空时使用计划中的显式种子；两处同时填写须一致。种子随执行绑定保存。</small></label>}
         <label className="pe-check"><input type="checkbox" checked={capture} onChange={event => {setCapture(event.target.checked); setPreview(null)}}/><span>保存首尾相机图像<small>关闭时仍保存案例结果、动作轨迹与执行身份。</small></span></label>

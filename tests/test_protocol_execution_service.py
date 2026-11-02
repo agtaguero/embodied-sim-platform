@@ -11,7 +11,7 @@ from local_platform.evaluation_protocols import get_protocol, digest
 from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.protocol_execution.api import mount_protocol_execution_api
 from local_platform.protocol_execution.bindings import SUPPORTED_PROTOCOL, ProtocolExecutionBindings
-from local_platform.protocol_execution.contract import REFERENCE_PROFILE
+from local_platform.protocol_execution.contract import REFERENCE_PROFILE, SUPPORTED_PROTOCOLS, configuration_conditions
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.server import Manager
 
@@ -70,6 +70,14 @@ def test_real_source_inspection_uses_only_declared_protocol_roots(tmp_path, prof
     assert all(any(path in reason and "missing_file" in reason for reason in reasons) for path in expected_missing)
 
 
+def test_execution_options_offer_only_current_platform_and_reference_protocols(setup):
+    service, _, _, _, _, _, _ = setup
+    assert set(SUPPORTED_PROTOCOLS) == {REFERENCE_PROFILE, "libero-full130-platform-adapter.v2"}
+    assert service.options()["supported_protocol_ids"] == list(SUPPORTED_PROTOCOLS)
+    with pytest.raises(ValueError, match="pinned LIBERO"):
+        configuration_conditions("libero-full130-platform-adapter.v1")
+
+
 def test_freeze_exact_case_set_and_idempotent_queue(setup):
     service, manager, plans, client, request, _, _ = setup
     before = plans.get(request["plan_id"], full=True)
@@ -100,6 +108,49 @@ def test_freeze_exact_case_set_and_idempotent_queue(setup):
         service.prepare_run(run["id"])
     assert plans.get(request["plan_id"], full=True) == before
     assert client.get("/api/protocol-executions/options", params={"plan_id": request["plan_id"]}).json()["executions"][0]["id"] == value["id"]
+
+
+@pytest.mark.parametrize("profile", [SUPPORTED_PROTOCOL, REFERENCE_PROFILE])
+def test_external_descriptor_survives_create_execute_and_case_binding(setup, monkeypatch, profile):
+    from local_platform.integration.external_bindings import descriptor_digest
+    service, manager, plans, client, request, _, _ = setup
+    descriptor = {"schema_version": "external-policy-model.v1", "algorithm": "synthetic-external-protocol-fixture",
+        "release_id": "synthetic-provider-release-2", "weights_sha256": "b" * 64,
+        "input_profile": "robot-observation-v1", "output_profile": "robot-action-v1",
+        "prediction_horizon": 4, "execution_horizon": 2, "targets": ["libero-panda-osc-v1"],
+        "weights_attestation": "provider_declared"}
+    model = {"id": "mv_synthetic_protocol_fixture", "model_kind": "external_policy_v2", "status": "READY",
+             "algorithm": descriptor["algorithm"], "descriptor": descriptor, "content_sha256": descriptor_digest(descriptor)}
+    manager.models._save("models", model)
+    fixed = {"model_id": model["id"], "model_manifest_sha256": model["content_sha256"],
+             "weights_sha256": descriptor["weights_sha256"], "runtime": {"deployment": "synthetic-service"},
+             "protocol": {}, "protocol_sha256": "c" * 64}
+    monkeypatch.setattr(manager.models, "evaluation_binding", lambda *_: deepcopy(fixed))
+    protocol = get_protocol(profile)
+    saved = plans.create({"name": "external protocol fixture", "selection": {"protocol_id": profile,
+        "expected_sha256": protocol["sha256"], "configuration_ids": [protocol["configurations"][0]["id"]],
+        "overrides": {"initial_state_indices": [7, 19], "max_steps": 2, "eval_seeds": [81]}}})
+    response = client.post("/api/protocol-executions", json={**request, "plan_id": saved["id"], "model_id": model["id"]})
+    assert response.status_code == 201, response.text
+    value = response.json()
+    assert value["status"] == "READY" and value["runnable_cases"] == 2
+    frozen, _ = service._load(value["id"])
+    assert frozen["model"]["descriptor"] == descriptor
+    assert frozen["model"]["content_sha256"] == model["content_sha256"]
+    # This reaches the real _new_run -> policy -> physical binding path.
+    service.execute(value["id"])
+    assert manager.queue.qsize() == 2
+    for case in cases(service, value["id"]):
+        run = manager.store.get(case["run_id"], private=True)
+        binding = run["execution_binding"]["policy"]
+        integration = binding["integration_plan"]
+        assert integration["schema_version"] == "physical-policy-binding.v1"
+        assert integration["model_descriptor"] == descriptor
+        assert integration["model_descriptor_sha256"] == model["content_sha256"]
+        assert integration["release_id"] == descriptor["release_id"]
+        assert binding["protocol"]["protocol_execution"]["profile_id"] == profile
+        assert run["model_id"] == model["id"]
+        service.prepare_run(run["id"])
 
 
 @pytest.mark.parametrize("explicit_none", [False, True])

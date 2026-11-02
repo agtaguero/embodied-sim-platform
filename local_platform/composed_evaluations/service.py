@@ -123,6 +123,8 @@ class ComposedEvaluationService:
                        all(character in "0123456789abcdef" for character in identity[key])
                        for key in ("manifest_sha256", "weights_sha256"))
         return dict(identity, name=model.get("name", model["id"]), status=model.get("status"),
+                    family_name=model.get("family_name"), version=model.get("version"),
+                    readiness_scope=model.get("readiness_scope"), weights_attestation=model.get("weights_attestation"),
                     version_verified=verified, identity_sha256=digest(identity))
 
     @staticmethod

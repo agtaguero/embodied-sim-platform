@@ -145,6 +145,9 @@ def run(spec, emit, record, policy_config, media=None, *, output_dir, source_pat
                     if prediction.action_profile != OUTPUT_PROFILE:
                         raise RuntimeError("Policy action differs from the semantic output profile")
                     command = validate_action(prediction.action)
+                    period = 1. / plan["source_control_frequency_hz"]
+                    if not math.isclose(command["sample_period_s"], period, rel_tol=0., abs_tol=1e-9):
+                        raise RuntimeError("Policy action sample period differs from the frozen physical IO contract")
                     result = adapter.step(command)
                     native_action = np.asarray(result.command)
                     if native_action.ndim != 1 or not np.isfinite(native_action).all():

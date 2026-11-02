@@ -2,17 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BrainCircuit, ChevronRight, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square, XCircle } from 'lucide-react'
 import { api } from './api'
 import Pagination from './Pagination'
+import ExternalModelRegistry from './ExternalModelRegistry'
+import {isSupportedAlgorithm, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
+import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
 import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, EvaluationBatch, EvaluationPlan, EvaluationReadiness, Model, ModelCompatibility, PretrainedModel, Run } from './api'
 
-const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过'}
-const modelClasses: Record<Model['status'], string> = {VALIDATING: 'running', READY: 'succeeded', REJECTED: 'failed'}
+const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过', UNVERIFIED: '待 I/O 检查'}
+const modelClasses: Record<Model['status'], string> = {VALIDATING: 'running', READY: 'succeeded', REJECTED: 'failed', UNVERIFIED: 'queued'}
 const format = (value: number, digits = 2) => Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: digits}) : '—'
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
 
 export default function ModelCenter({onCreated, onSelectRun, showNotice, refreshToken, benchmarks}: {onCreated: (run: Run) => Promise<void>; onSelectRun?: (run: Run) => void; showNotice: (text: string, error?: boolean) => void; refreshToken: number; benchmarks: Benchmark[]}) {
   const [models, setModels] = useState<Model[]>([])
+  const [algorithmId, setAlgorithmId] = useState<ModelAlgorithm>('pi05-libero')
   const [pretrained, setPretrained] = useState<PretrainedModel[]>([])
   const [validationBusy, setValidationBusy] = useState('')
   const [modelId, setModelId] = useState('')
@@ -20,6 +24,8 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   const [error, setError] = useState('')
   const [refreshIndex, setRefreshIndex] = useState(0)
   const detailRef = useRef<HTMLDivElement>(null)
+  const externalSelection = useRef<AbortController | null>(null)
+  useEffect(() => () => externalSelection.current?.abort(), [])
   const refresh = () => setRefreshIndex(value => value + 1)
 
   useEffect(() => {
@@ -37,14 +43,16 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
         // The API lists newest registrations first; retain the latest completed
         // registration for each algorithm while a new validation is pending.
         const items = responses[0].value.items.filter(item => {
-          if (item.model_kind !== 'vision_language_action' || item.status !== 'READY' || algorithms.has(item.algorithm)) return false
+          if (item.status !== 'READY' || !isSupportedAlgorithm(item.algorithm)) return false
+          if (item.model_kind === 'external_policy_v2') return true
+          if (item.model_kind !== 'vision_language_action' || algorithms.has(item.algorithm)) return false
           algorithms.add(item.algorithm)
           return true
         })
         setModels(items)
         setModelId(previous => items.some(item => item.id === previous) ? previous : items[0]?.id || '')
       } else errors.push(`模型目录：${message(responses[0].reason)}`)
-      if (responses[1].status === 'fulfilled') setPretrained(responses[1].value.items.filter(item => item.status === 'READY' && !!item.model_id))
+      if (responses[1].status === 'fulfilled') setPretrained(responses[1].value.items.filter(item => isSupportedAlgorithm(item.key)))
       else errors.push(`公开模型：${message(responses[1].reason)}`)
       setError(errors.join('；')); setLoading(false)
       timer = window.setTimeout(() => void poll(), 2500)
@@ -53,8 +61,23 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     return () => { disposed = true; controller.abort(); window.clearTimeout(timer) }
   }, [refreshIndex, refreshToken])
 
-  const model = models.find(item => item.id === modelId)
-  const selectModel = (id: string) => { setModelId(id); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 80) }
+  const algorithm = MODEL_ALGORITHMS.find(item => item.id === algorithmId)!
+  const availableModels = models.filter(item => item.algorithm === algorithmId)
+  const model = availableModels.find(item => item.id === modelId) || availableModels[0]
+  const selectAlgorithm = (id: ModelAlgorithm) => {externalSelection.current?.abort(); setAlgorithmId(id); setModelId('')}
+  const selectModel = (id: string) => { externalSelection.current?.abort(); setModelId(id); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 80) }
+  const selectExternalModel = async (id: string) => {
+    externalSelection.current?.abort()
+    const controller = new AbortController(); externalSelection.current = controller
+    try {
+      const selected = await registryRequest<Model>(`/model-registry/versions/${encodeURIComponent(id)}`, {signal: controller.signal})
+      if (controller.signal.aborted) return
+      if (!isSupportedAlgorithm(selected.algorithm) || selected.algorithm !== algorithmId) {showNotice('此版本不属于当前所选算法', true); return}
+      if (selected.status !== 'READY') {refresh(); showNotice('此版本的当前部署尚未获得 I/O 准入，请刷新并检查', true); return}
+      setModels(previous => [selected, ...previous.filter(item => item.id !== id)])
+      selectModel(id)
+    } catch (error) {if (!controller.signal.aborted) showNotice(message(error), true)}
+  }
   const validatePretrained = async (item: PretrainedModel) => {
     if (validationBusy || !['INSTALLED', 'REJECTED', 'READY'].includes(item.status)) return
     setValidationBusy(item.key)
@@ -77,24 +100,32 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   }
 
   return <div className="model-center">
-    <div className="learning-intro"><span className="learning-icon"><BrainCircuit size={26}/></span><div><div className="learning-eyebrow">REAL CHECKPOINT · REMOTE INFERENCE</div><h2>公开 VLA 模型评测</h2><p>复用已注册模型，在不同 Benchmark 中自动匹配观测与动作，记录真实运行与结果。</p></div><span className="baseline-badge">{benchmarks.length} 套 Benchmark<span>兼容任务自动适配</span></span></div>
-    <div className="learning-steps"><div><span>01</span><strong>准备公开模型</strong><small>固定版本 · 本地权重</small></div><ChevronRight size={16}/><div><span>02</span><strong>验证真实前向</strong><small>文件校验 · 独立推理</small></div><ChevronRight size={16}/><div><span>03</span><strong>跨 Benchmark 评测</strong><small>自动适配 · 单任务与套件</small></div></div>
+    <div className="learning-intro"><span className="learning-icon"><BrainCircuit size={26}/></span><div><div className="learning-eyebrow">REAL CHECKPOINT · REMOTE INFERENCE</div><h2>固定模型版本与原生评测</h2><p>选择 π0.5、GR00T N1.7 或 OpenVLA-OFT，管理对应的固定版本与推理部署，通过检查后发起原生任务评测。</p></div><span className="baseline-badge">{benchmarks.length} 套 Benchmark<span>兼容任务自动适配</span></span></div>
+    <div className="learning-steps"><div><span>01</span><strong>准备固定版本</strong><small>公开权重 · 独立服务</small></div><ChevronRight size={16}/><div><span>02</span><strong>检查真实输入输出</strong><small>当前部署 · 真实推理</small></div><ChevronRight size={16}/><div><span>03</span><strong>跨 Benchmark 评测</strong><small>自动适配 · 单任务与套件</small></div></div>
     {error && <div className="alert error" role="alert"><XCircle size={17}/><div><strong>部分模型数据暂时不可用</strong><p>{error}</p></div><button className="text-button" onClick={refresh}>重新读取</button></div>}
-    <ProtocolPlansPanel onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
-    <ComposedEvaluationsPanel onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
-    <PretrainedCatalog items={pretrained} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
-    <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>已注册 VLA <span className="count-badge">{models.length}</span></h2><p>选择模型，查看各 Benchmark 的兼容任务</p></div><button className="icon-button" aria-label="刷新模型评测" onClick={refresh}><RefreshCw size={16}/></button></div>
-      {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !models.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>暂无注册成功的 VLA 模型</strong><p>模型完成注册并通过真实前向验证后，将自动显示在这里。</p></div> : <div className="model-list">{models.map(item => <button className={`model-row ${item.id === modelId ? 'selected' : ''}`} key={item.id} onClick={() => selectModel(item.id)} aria-pressed={item.id === modelId}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{item.name}</strong><small>{item.algorithm}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}
-      {model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{model.name}</h3><code>{model.id}</code></div><span className="model-kind-label">视觉语言动作模型</span></div>
+    <section className="section-panel model-algorithm-panel" aria-label="三个待评测算法"><div className="section-heading"><div><h2>待评测算法</h2><p>每个算法统一管理公开预训练版本、外部服务版本和部署。</p></div><span className="count-badge">3 个算法</span></div><div className="model-algorithm-list">{MODEL_ALGORITHMS.map(item => {
+      const installed = pretrained.find(value => value.key === item.id)
+      const publicStatus: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '前向验证中', READY: '公开版本可评测', REJECTED: '前向验证未通过'}
+      return <button key={item.id} className={item.id === algorithmId ? 'selected' : ''} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><small>{installed ? publicStatus[installed.status] : loading ? '正在读取状态…' : '公开版本状态未取得'}</small><span>{models.filter(value => value.algorithm === item.id).length} 个已准入版本</span></button>
+    })}</div></section>
+    <PretrainedCatalog items={pretrained.filter(item => item.key === algorithmId)} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
+    <ExternalModelRegistry key={algorithmId} algorithm={algorithm} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/>
+    <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>{algorithm.name} · 已准入版本 <span className="count-badge">{availableModels.length}</span></h2><p>选择模型，查看各 Benchmark 的兼容任务</p></div><button className="icon-button" aria-label="刷新模型评测" onClick={refresh}><RefreshCw size={16}/></button></div>
+      {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !availableModels.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>暂无已准入的模型版本</strong><p>公开模型通过前向验证、外部版本通过当前部署的 I/O 检查后，将显示在这里。</p></div> : <div className="model-list">{availableModels.map(item => <button className={`model-row ${item.id === model?.id ? 'selected' : ''}`} key={item.id} onClick={() => selectModel(item.id)} aria-pressed={item.id === model?.id}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{modelOptionLabel(item)}</strong><small>{item.algorithm}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{item.model_kind === 'external_policy_v2' ? '仅 I/O 准入' : modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}
+      {model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{modelOptionLabel(model)}</h3><code>{model.id}</code></div><span className="model-kind-label">{model.model_kind === 'external_policy_v2' ? '独立推理服务 · LIBERO Panda' : '视觉语言动作模型'}</span></div>
+        {model.model_kind === 'external_policy_v2' ? <><div className="model-facts"><div><span>模型族 / 固定版本</span><strong>{model.family_name} / v{model.version}</strong><small>{model.id}</small></div><div><span>算法 / 发布版本</span><strong>{model.algorithm}</strong><small>{model.descriptor?.release_id}</small></div><div><span>准入范围</span><strong>仅协议 I/O</strong><small>任务成功率由后续原生评测产生</small></div></div><div className="digest-list"><div><span>服务方声明的权重 SHA256</span><code>{model.weights_sha256}</code></div><div><span>固定内容 SHA256</span><code>{model.content_sha256 || model.manifest_sha256}</code></div><div><span>当前部署修订</span><code>{model.deployment?.revision} · {model.deployment?.endpoint_url}</code></div></div></> : <>
         <div className="model-facts"><div><span>算法</span><strong>{model.algorithm}</strong></div><div><span>注册验证使用的输入</span><strong>LIBERO-10</strong><small>双相机 + 状态 + 指令 → 7 维动作</small></div><div><span>检查点格式</span><strong>{model.algorithm.includes('pi05') ? 'JAX Orbax / OCDBT' : 'safetensors'}</strong><small>固定版本 · 全部分片和辅助资源</small></div></div>
         <div className="digest-list"><div><span>权重 SHA256</span><code>{model.weights_sha256 || '验证后生成'}</code></div><div><span>清单 SHA256</span><code>{model.manifest_sha256 || '验证后生成'}</code></div></div>
-        {model.status === 'READY' && <div className="model-downloads">{[['manifest.json', '模型清单'], ['validation.json', '验证报告']].map(([file, label]) => <a className="button secondary" key={file} href={`/api/models/${encodeURIComponent(model.id)}/artifacts/${file}`} download>{label}</a>)}</div>}
+        </>}
+        {model.status === 'READY' && <div className="model-downloads">{[['manifest.json', model.model_kind === 'external_policy_v2' ? '服务声明' : '模型清单'], ['validation.json', model.model_kind === 'external_policy_v2' ? 'I/O 检查报告' : '验证报告']].map(([file, label]) => <a className="button secondary" key={file} href={`/api/models/${encodeURIComponent(model.id)}/artifacts/${file}`} download>{label}</a>)}</div>}
         {(model.error || model.validation?.error) && <div className="model-error" role="alert"><XCircle size={16}/><span>{model.error || model.validation?.error}</span></div>}
         {model.status === 'VALIDATING' && <div className="model-validation-pending"><LoaderCircle size={15} className="spin"/>正在验证文件与真实前向输出…<button className="text-button" disabled={!!validationBusy} onClick={() => void cancelValidation(model.id)}><Square size={12}/>停止验证</button></div>}
         {model.validation && <details className="model-evidence"><summary><FileCheck2 size={14}/>完整验证报告</summary><pre>{JSON.stringify(model.validation, null, 2)}</pre></details>}
         <EvaluationWorkbench key={model.id} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
       </div>}
     </section>
+    <ProtocolPlansPanel onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
+    <ComposedEvaluationsPanel onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
   </div>
 }
 
@@ -102,8 +133,8 @@ function PretrainedCatalog({items, loading, busy, onValidate, onCancel, onSelect
   const labels: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '真实前向验证中', READY: '可评测', REJECTED: '验证未通过'}
   const classes: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: 'cancelled', INSTALLED: 'queued', VALIDATING: 'running', READY: 'succeeded', REJECTED: 'failed'}
   const bytes = (size: number) => `${format(size / 1024 ** 3, 2)} GiB`
-  return <section className="section-panel pretrained-panel"><div className="section-heading"><div><h2><BrainCircuit size={18}/>公开视觉语言动作模型</h2><p>按官方版本安装；真实前向验证通过后开放评测</p></div><span className="count-badge">{items.length} 个模型</span></div>
-    {loading && !items.length ? <div className="learning-empty compact"><LoaderCircle className="spin" size={23}/><strong>正在读取已注册公开模型…</strong></div> : !items.length ? <div className="learning-empty compact"><strong>暂无注册成功的公开模型</strong><p>仅展示已通过真实前向验证、可用于评测的模型。</p></div> : <div className="pretrained-grid">{items.map(item => {
+  return <section className="section-panel pretrained-panel current-algorithm-version"><div className="section-heading"><div><h2><BrainCircuit size={18}/>公开视觉语言动作模型</h2><p>按官方版本安装；真实前向验证通过后开放评测</p></div><span className="count-badge">{items.length} 个模型</span></div>
+    {loading && !items.length ? <div className="learning-empty compact"><LoaderCircle className="spin" size={23}/><strong>正在读取公开预训练版本…</strong></div> : !items.length ? <div className="learning-empty compact"><strong>暂未取得当前算法的公开预训练版本</strong><p>刷新后查看安装与验证状态；通过真实前向验证后可用于评测。</p></div> : <div className="pretrained-grid">{items.map(item => {
       const progress = item.total_bytes && item.total_bytes > 0 ? Math.min(1, Math.max(0, item.installed_bytes / item.total_bytes)) : null
       const repositoryUrl = /^https:\/\/(huggingface\.co|github\.com)\//.test(item.repository) ? item.repository : /^[\w.-]+\/[\w.-]+$/.test(item.repository) ? `https://huggingface.co/${item.repository}` : undefined
       return <article key={item.key} className="pretrained-card"><div className="pretrained-card-top"><span className="model-row-icon"><BrainCircuit size={20}/></span><span className={`badge status-${classes[item.status]}`}><span className="status-dot"/>{labels[item.status]}</span></div><h3>{item.name}</h3>{repositoryUrl ? <a href={repositoryUrl} target="_blank" rel="noreferrer" className="pretrained-repository">{item.repository}<ArrowUpRight size={12}/></a> : <span className="pretrained-repository">{item.repository}</span>}<p className="pretrained-access">{item.access_note}</p><div className="pretrained-bytes"><span>已安装文件</span><strong>{bytes(item.installed_bytes)}{item.total_bytes ? ` / ${bytes(item.total_bytes)}` : ''}</strong></div>{progress !== null && <div className="progress-track" role="progressbar" aria-label={`${item.name} 文件安装进度`} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div style={{width: `${progress * 100}%`}}/></div>}{item.error && <div className="model-error" role="alert"><XCircle size={14}/><span>{item.error}</span></div>}<div className="pretrained-actions">{item.status === 'NOT_INSTALLED' ? <span>等待完整权重与依赖安装</span> : item.status === 'VALIDATING' ? <><span><LoaderCircle size={13} className="spin"/>验证中</span>{item.model_id && <button className="text-button" disabled={!!busy} onClick={() => void onCancel(item.model_id!)}><Square size={12}/>停止验证</button>}</> : item.status === 'READY' && item.model_id ? <><button className="button secondary" onClick={() => onSelect(item.model_id!)}>查看模型与评测<ArrowRight size={13}/></button><button className="button secondary" disabled={!!busy} title="使用现有本地权重重新验证当前运行环境" onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={13} className="spin"/> : <RefreshCw size={13}/>}重新验证</button></> : <button className="button secondary" disabled={!!busy} onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={14} className="spin"/> : <ShieldCheck size={14}/>} {item.status === 'REJECTED' ? '重新验证' : '验证已安装模型'}</button>}</div></article>

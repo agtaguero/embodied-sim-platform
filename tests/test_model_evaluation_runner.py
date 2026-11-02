@@ -31,7 +31,8 @@ def inputs(benchmark="robotwin", episodes=2, task_id="test-task"):
 @pytest.fixture
 def harness(monkeypatch, tmp_path):
     state = SimpleNamespace(resets=[], clients=[], opened=[], closed=[], calls=[], commands=[], emitted=[],
-                            success_step=None, stop_on_success=True, policy_error=None, error_after=0, physical_time=True)
+                            success_step=None, stop_on_success=True, policy_error=None, error_after=0,
+                            physical_time=True, sample_period_s=.05)
     class Adapter(NativeAdapter):
         def reset(self, seed, episode):
             state.resets.append((seed, episode))
@@ -73,7 +74,7 @@ def harness(monkeypatch, tmp_path):
             state.calls.append((episode, sequence, copy.deepcopy(obs)))
             if state.policy_error and sequence > state.error_after:
                 raise state.policy_error
-            action = {"schema_version": "robot-action.v1", "sample_period_s": .05,
+            action = {"schema_version": "robot-action.v1", "sample_period_s": state.sample_period_s,
                 "groups": [{"name": "arm", "kind": "ee_delta_pose", "values": [.05, 0., 0., 0., 0., 0.],
                             "frame": self.plan["target"]["frame"], "reference_point": self.plan["target"]["reference_point"],
                             "reference": "measured", "units": "m,rad"},
@@ -169,6 +170,17 @@ def test_zero_simulation_progress_is_rejected(harness):
     with pytest.raises(RuntimeError, match="advance finite simulation time"):
         harness.run(*inputs(episodes=1))
     assert not harness.trace.exists() and harness.closed
+
+
+def test_wrong_action_sample_period_is_rejected_before_native_step(harness):
+    spec, config = inputs("libero", episodes=1)
+    assert config["integration_plan"]["source_control_frequency_hz"] == 20
+    harness.sample_period_s = .1  # Valid physical action JSON, wrong frozen 20 Hz contract.
+    with pytest.raises(RuntimeError, match="sample period differs from the frozen physical IO contract"):
+        harness.run(spec, config)
+    assert len(harness.calls) == 1 and harness.commands == []
+    assert not harness.trace.exists()
+    assert harness.closed and harness.adapter_closed and harness.client_closed
 
 
 @pytest.mark.parametrize("change", ["spec", "protocol", "plan", "fixed_plan", "protocol_profile"])

@@ -348,6 +348,28 @@ def test_partial_failure_and_cancellation_never_become_success(tmp_path, fakes, 
     assert fakes[0].closed and TestClient.last.closed
 
 
+def test_wrong_action_sample_period_fails_policy_before_native_step(tmp_path, fakes, monkeypatch):
+    request = request_for(tmp_path, capture=False)
+    original = TestClient.act_observation
+    def wrong_period(self, *args, **kwargs):
+        prediction = original(self, *args, **kwargs)
+        prediction.action["sample_period_s"] = .1
+        return prediction
+    steps = []
+    def forbidden_step(self, command):
+        steps.append(command)
+        raise AssertionError("A policy with the wrong sample period must not reach native control")
+    monkeypatch.setattr(TestClient, "act_observation", wrong_period)
+    monkeypatch.setattr(FakeAdapter, "step", forbidden_step)
+    result = worker.execute(request, client_factory=TestClient)
+    episode = result["episodes"][0]
+    assert result["execution_status"] == "failed" and episode["termination"] == "policy_error"
+    assert "sample period differs from the frozen physical IO contract" in episode["error"]["detail"]
+    assert episode["control_steps"] == 0 and steps == [] and fakes[0].steps == 0
+    assert episode["trace"]["rows"] == 0 and (tmp_path / episode["trace"]["path"]).read_bytes() == b""
+    assert fakes[0].closed and TestClient.last.closed and TestClient.last.closed_episode == request["case_id"]
+
+
 @pytest.mark.parametrize("success", [True, False])
 def test_native_done_is_preserved_separately_from_success(tmp_path, fakes, monkeypatch, success):
     original = FakeAdapter.__init__

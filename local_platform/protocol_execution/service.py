@@ -90,7 +90,7 @@ class ProtocolExecutionService:
             reasons.append("当前仅支持固定 LIBERO reference 和 platform-adapter 档案")
         model = self.manager.models.model(request["model_id"])
         fixed_model, runtime = None, None
-        if model.get("status") != "READY" or model.get("model_kind") != "vision_language_action":
+        if model.get("status") != "READY" or model.get("model_kind") not in {"vision_language_action", "external_policy_v2"}:
             reasons.append("协议执行需要已验证的 READY VLA 模型")
         elif not reasons:
             try:
@@ -125,12 +125,17 @@ class ProtocolExecutionService:
                                      profile_id, request["reference_seed"])
             except (ValueError, KeyError, TypeError) as exc:
                 item["reasons"].append(str(exc))
+        model_fields = ("id", "algorithm", "model_kind", "status")
+        if model.get("model_kind") == "external_policy_v2":
+            # Every queued case rebuilds its binding from this frozen snapshot.
+            # External release semantics live in the descriptor, not an alias.
+            model_fields += ("descriptor", "content_sha256")
         return {"schema_version": "protocol-execution-binding.v1", "source_kind": SOURCE,
                 "request": request, "plan_id": record["id"], "plan_name": record["name"],
                 "model_id": request["model_id"], "model_name": model.get("name", request["model_id"]),
                 "capture": request["capture"], "plan": plan,
                 "protocol_snapshot": record["protocol_snapshot"], "planner_sha256": record["provenance"]["planner_sha256"],
-                "model": {key: model.get(key) for key in ("id", "algorithm", "model_kind", "status")},
+                "model": {key: deepcopy(model.get(key)) for key in model_fields},
                 "fixed_model": fixed_model, "runtime": runtime, "admission": admission, "case_admission": case_admission,
                 "implementation_sha256": implementation_identity()}
 
@@ -174,9 +179,9 @@ class ProtocolExecutionService:
     def options(self, plan_id=None):
         if plan_id:
             self.plans.get(plan_id)
-        return {"models": [{key: model.get(key) for key in ("id", "name", "algorithm", "model_kind", "status")}
+        return {"models": [{key: model.get(key) for key in ("id", "name", "algorithm", "model_kind", "status", "family_name", "version", "readiness_scope", "weights_attestation")}
                             for model in self.manager.models.list()
-                            if model.get("status") == "READY" and model.get("model_kind") == "vision_language_action"],
+                            if model.get("status") == "READY" and model.get("model_kind") in {"vision_language_action", "external_policy_v2"}],
                 "executions": self.list(plan_id=plan_id)["items"] if plan_id else [],
                 "supported_protocol_ids": list(SUPPORTED_PROTOCOLS), "defaults": {"capture": True},
                 "source_kind": SOURCE, "official_benchmark_score": False, "execution_mode": "local_serial_queue"}

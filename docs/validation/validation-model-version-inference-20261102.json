@@ -1,0 +1,151 @@
+{
+  "schema_version": "model-version-inference-acceptance.v1",
+  "date": "2026-11-02",
+  "base_commit": "d948df1",
+  "contract_source_commit": "2b2ce5633daac0609375460fd1dd76335db1c09a",
+  "scope": [
+    "three algorithm entries only",
+    "immutable external model version and deployment",
+    "real asynchronous protocol IO admission",
+    "external session lifecycle and capacity recovery",
+    "native LIBERO execution and exports",
+    "retire obsolete platform-adapter v1"
+  ],
+  "algorithms": [
+    "pi05-libero",
+    "groot17-libero10",
+    "oft-libero10"
+  ],
+  "retired_protocol": "libero-full130-platform-adapter.v1",
+  "current_platform_protocol": "libero-full130-platform-adapter.v2",
+  "official_reference_preserved": "libero-full130-reference.v1",
+  "verification": {
+    "full_regression": {
+      "passed": 6471,
+      "skipped": 3,
+      "seconds": 257.5
+    },
+    "subsequent_server_boundary_test": {
+      "passed": 1,
+      "seconds": 2.31,
+      "covers": [
+        "exact external descriptor/report download",
+        "unverified and changed deployment rejection",
+        "no external weight download",
+        "legacy evaluation rejection",
+        "public three algorithm filter"
+      ]
+    },
+    "frontend_build": "passed",
+    "browser_initial_assertions": 26,
+    "browser_final_download_assertions": 17,
+    "browser_page_errors": 0
+  },
+  "native": {
+    "scope": "Real pi05 external service and native LIBERO platform loop; deliberately short custom cases, no full Benchmark score",
+    "ids": {
+      "version_id": "mv_715cb002ba064c01be3e92580caefdbc",
+      "deployment_id": "md_f65f3c8b95124c1fb179e4ccfebaa587",
+      "validation_id": "mval_bcbdf2c3ed3447c5aa25bd883bdfb7f9",
+      "plan_id": "pp-f542de4e724649aa87526f5cc4f7a9cf",
+      "execution_id": "pe-62f2539c12194edf8852debf98f07e8a",
+      "profile": "libero-full130-platform-adapter.v2",
+      "protocol_sha256": "29a9283f6653aa209c79f0d04050d9febe7c98365a9b31f8308d50433754e83a",
+      "max_steps": 20,
+      "initial_states": [
+        0,
+        1
+      ],
+      "full_benchmark_claim": false
+    },
+    "entries": [
+      {
+        "case_id": "case-794af0365d7767dbe6f1ef3096db3752eec9cc8763a8c9b694b8d28599f20938",
+        "run_id": "66678e9d6f63460f",
+        "state_index": 0,
+        "policy_seed": 42,
+        "warmup_steps": 10,
+        "control_steps": 20,
+        "physics_steps": 500,
+        "model_forwards": 4,
+        "native_success": false,
+        "outcome": "TASK_FAILURE",
+        "termination": "step_limit",
+        "trace_sha256": "d33aa3722f627b01a1aca05e5dee9df8c060e9e8e220088620d9d2ee15769fbd",
+        "trace_bytes": 64219
+      },
+      {
+        "case_id": "case-f363db4e1994c07196b09d488ffb69e12a3e9a3246c70913e59e52eaa3f3b250",
+        "run_id": "d6e4e78589a644f7",
+        "state_index": 1,
+        "policy_seed": 43,
+        "warmup_steps": 10,
+        "control_steps": 20,
+        "physics_steps": 500,
+        "model_forwards": 4,
+        "native_success": false,
+        "outcome": "TASK_FAILURE",
+        "termination": "step_limit",
+        "trace_sha256": "a4ae6cb7bf0045b69c1f8895de7c24f62b54af9808859d3639e93a71d4c9f60a",
+        "trace_bytes": 64380
+      }
+    ],
+    "control_steps": 40,
+    "model_forwards": 8,
+    "cancel_then_platform_restart_and_resume": true,
+    "completed_case_denominator": 2,
+    "native_task_successes": 0,
+    "all_owned_sessions": [
+      {
+        "id": "89f477646a444a598bba0ec3c2619964",
+        "state": "CLOSED",
+        "worker_pid": null,
+        "worker_gone": true
+      },
+      {
+        "id": "845b1a7b98234bed8ffea2a792707721",
+        "state": "CLOSED",
+        "worker_pid": null,
+        "worker_gone": true
+      },
+      {
+        "id": "bbb4223e82624c3198d18dd23e92c6a3",
+        "state": "CLOSED",
+        "worker_pid": null,
+        "worker_gone": true
+      },
+      {
+        "id": "6f368e46e6ab4982ab4fe9dece77a8f8",
+        "state": "CLOSED",
+        "worker_pid": null,
+        "worker_gone": true
+      }
+    ],
+    "independent_host_survived_cancel_and_restart": true,
+    "capacity_released": true,
+    "public_models_fresh_formal": [
+      "pi05-libero",
+      "groot17-libero10",
+      "oft-libero10"
+    ],
+    "provider_weights_attestation": "provider_declared; reference host separately checked real installation bytes"
+  },
+  "evidence_directory": "/tmp/model-version-inference-20261102",
+  "integration": {
+    "status": "pending_ff_merge_and_postchecks",
+    "feature_branch": "codex/model-version-inference",
+    "pushed": false
+  },
+  "limitations": [
+    "No complete Benchmark long test or performance score",
+    "Native external-hosted pi05 only; GR00T and OFT fresh local real forward validations",
+    "Only LIBERO Panda physical target admitted for external service",
+    "Loopback local transport; distributed auth/TLS/K8s remains later phase",
+    "RoboDojo deferred by user; no driver change"
+  ],
+  "cleanup": {
+    "incorrect_isolated_model_records": "removed",
+    "main_unused_baseline_models": "reviewed preview; offline retirement pending",
+    "full_test_artifacts": "cleanup in progress"
+  }
+}

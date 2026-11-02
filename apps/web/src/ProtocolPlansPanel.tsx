@@ -12,7 +12,7 @@ type Summary = {blockers: Blocker[]; protocol: {id: string; sha256: string}; cla
 type Saved = {binding?: {catalog_status: string; planner_status: string}; id: string; name: string; created_at: string; archived: boolean; selection: Selection; plan: Summary; source_plan_id?: string}
 type Page<T> = {items: T[]; total: number}
 type Case = {case_id: string; task_id: string; configuration_id: string; episode_index: number; eval_seed: number | null; scenario: Record<string, unknown>; blockers: Blocker[]}
-const titles: Record<string, string> = {'libero-full130-reference.v1': 'LIBERO · 130 任务参考协议', 'libero-full130-platform-adapter.v1': 'LIBERO · 既有实验适配协议', 'robotwin-easy-hard.v1': 'RoboTwin · Easy / Hard', 'robocasa-target50-pretrain.v1': 'RoboCasa · 50 任务 / pretrain', 'robocasa-target50-target.v1': 'RoboCasa · 50 任务 / target', 'robodojo-simulation42.v1': 'RoboDojo · 42 基础任务'}
+const titles: Record<string, string> = {'libero-full130-reference.v1': 'LIBERO · 130 任务参考协议', 'libero-full130-platform-adapter.v2': 'LIBERO · 平台实验适配协议 v2', 'robotwin-easy-hard.v1': 'RoboTwin · Easy / Hard', 'robocasa-target50-pretrain.v1': 'RoboCasa · 50 任务 / pretrain', 'robocasa-target50-target.v1': 'RoboCasa · 50 任务 / target', 'robodojo-simulation42.v1': 'RoboDojo · 42 基础任务'}
 const kinds: Record<string, string> = {complete: '完整目录', official_subset: '协议子集', custom: '自定义条件'}
 const fields = [['episodes', '每配置回合数'], ['max_steps', '评分步数上限'], ['max_time_seconds', '执行时间上限（秒）'], ['warmup_steps', '初始化等待步数'], ['eval_seeds', '评测种子（逗号分隔）'], ['initial_state_indices', '保存初态索引（逗号分隔）'], ['robot_id', '机器人本体'], ['controller', '控制方式']] as const
 const failure = (e: unknown) => e instanceof Error ? e.message : '请求失败'
@@ -46,7 +46,12 @@ export default function ProtocolPlansPanel({onSelectRun}: {onSelectRun?: (run: R
     let active = true
     void act('读取协议', async () => {
       const v = await api<{items: Protocol[]}>('/evaluation-protocols'); if (!active) return
-      setCatalog(v.items); if (v.items.length) await loadProtocol(v.items[0].id); await refreshLists()
+      // Prefer the current platform adapter only when the server advertises it.
+      // Saved plans still load their exact protocol ID and frozen digest.
+      const preferred = 'libero-full130-platform-adapter.v2'
+      const current = v.items.filter(item => item.id !== 'libero-full130-platform-adapter.v1')
+      const items = [...current.filter(item => item.id === preferred), ...current.filter(item => item.id !== preferred)]
+      setCatalog(items); if (items.length) await loadProtocol(items[0].id); await refreshLists()
     })
     return () => {active = false}
   }, [])

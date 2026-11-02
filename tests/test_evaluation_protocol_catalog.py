@@ -15,7 +15,7 @@ from local_platform.evaluation_protocols import catalog, planning
 
 
 LIBERO = "libero-full130-reference.v1"
-ADAPTER = "libero-full130-platform-adapter.v1"
+ADAPTER = "libero-full130-platform-adapter.v2"
 ROBOTWIN = "robotwin-easy-hard.v1"
 PRETRAIN = "robocasa-target50-pretrain.v1"
 TARGET = "robocasa-target50-target.v1"
@@ -83,6 +83,28 @@ def test_libero_reference_and_existing_adapter_have_distinct_rollout_rules(full_
     assert all(case["policy_seed"] is None for case in reference["cases"])
     assert [case["policy_seed"] for case in adapter["cases"][:50]] == list(range(42, 92))
     assert reference["cases"][0]["case_id"] != adapter["cases"][0]["case_id"]
+
+
+def test_current_platform_v2_pins_its_source_and_keeps_reference_evidence_unchanged():
+    current = get_protocol(ADAPTER)
+    directory = catalog.CATALOG_DIRECTORY
+    assert hashlib.sha256((directory / (LIBERO + ".json")).read_bytes()).hexdigest() == "497e79403b3eae56ae667998e9840117e595ddf6be492378e2f627990f566e33"
+    platform = next(source for source in current["sources"] if source["id"] == "platform")
+    assert platform["revision"] == "2b2ce5633daac0609375460fd1dd76335db1c09a"
+    refreshed = platform["files"][0]
+    assert refreshed["path"] == "local_platform/integration/bindings.py"
+    assert refreshed["sha256"] == "f42d3df8823d207628e73764df8f5da7b6d009962f7dd0365ebc177af19d00bc"
+    assert refreshed["sha256"] == hashlib.sha256((directory.parents[1] / refreshed["path"]).read_bytes()).hexdigest()
+
+
+def test_retired_platform_protocol_is_absent_and_cannot_create_plans():
+    retired = "libero-full130-platform-adapter.v1"
+    assert not (catalog.CATALOG_DIRECTORY / (retired + ".json")).exists()
+    assert retired not in {item["id"] for item in list_protocols()}
+    with pytest.raises(ProtocolError, match="Unknown versioned protocol"):
+        get_protocol(retired)
+    with pytest.raises(ProtocolError, match="Unknown versioned protocol"):
+        expand_plan(retired)
 
 
 def test_robotwin_valid_slots_never_claim_unchecked_actual_seeds(full_plans):

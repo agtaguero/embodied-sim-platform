@@ -16,7 +16,8 @@ def _rpc_episode_id(case_id):
 
 def _trace_schema(plan):
     from .integration.bindings import SCHEMA_VERSION
-    return "model-executed-actions.v3" if plan["schema_version"] == SCHEMA_VERSION else "model-executed-actions.v2"
+    from .integration.external_bindings import PHYSICAL_SCHEMA_VERSION
+    return "model-executed-actions.v3" if plan["schema_version"] in {SCHEMA_VERSION, PHYSICAL_SCHEMA_VERSION} else "model-executed-actions.v2"
 
 
 def validate_integrated_score(result, spec, binding):

@@ -670,6 +670,9 @@ class Manager:
         threads = (self.thread, self.models.thread, self.models.pretrained.thread)
         if any(thread is not None and thread.is_alive() for thread in threads):
             raise RuntimeError("执行线程仍在收尾，控制面所有权保持占用")
+        finish_external_cleanup = getattr(self.models, "finish_external_cleanup", None)
+        if finish_external_cleanup:
+            finish_external_cleanup()
         if release_owner:
             self.compute_lock.close()
             self._started = False
@@ -839,6 +842,14 @@ class Manager:
         output = self.directory / "runs" / run_id
         output.mkdir(parents=True, exist_ok=True)
         config = self.models.policy_config(run)
+        if config.get("external_service"):
+            from .external_policy.protocol import write_private
+            cancelled = lambda: self.stop.is_set() or self.store.get(run_id)["status"] not in {"queued", "running"}
+            with self.models.sessions.session(config, cancel=cancelled) as client_config:
+                path = output / "policy-client-private.json"
+                write_private(path, client_config)
+                yield path
+            return
         atomic_json(output / "policy-private.json", config)
         ready = output / "policy-ready-private.json"
         with (output / "policy.log").open("w") as log:
@@ -891,7 +902,7 @@ class Manager:
             return
         with self.proc_lock:
             self.execution_leases[run_id] = lease
-        outcome = "failed"
+        outcome, external_cleanup_pending = "failed", False
         try:
             lease.assert_current()
             if self.stop.is_set() or self.store.get(run_id)["status"] != "queued":
@@ -915,8 +926,15 @@ class Manager:
             lease.assert_current()
             status = self.store.get(run_id)["status"]
             outcome = {"succeeded": "completed", "cancelled": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
+        except Exception as exc:
+            from .external_policy import ExternalCleanupPending
+            if isinstance(exc, ExternalCleanupPending):
+                self.models.cleanup.hold(lease, exc.session_ids)
+                external_cleanup_pending = True
+            raise
         finally:
-            lease.release(outcome=outcome)
+            if not external_cleanup_pending:
+                lease.release(outcome=outcome)
             with self.proc_lock:
                 self.execution_leases.pop(run_id, None)
 
@@ -1037,6 +1055,18 @@ class Manager:
 def create_app(data_dir: Path | None = None) -> FastAPI:
     manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data"))))
 
+    from .model_registry import Registry, mount_model_registry_api
+    from .external_policy import ExternalSessions
+    from .model_entry.control import VersionedModels, consumer_identity
+    from .model_entry.validation import ExternalValidations
+    from .model_entry.cleanup import ExternalCleanup
+    from .model_entry.api import mount_external_models_api
+    model_registry = Registry(manager.directory)
+    external_sessions = ExternalSessions(manager.directory)
+    external_cleanup = ExternalCleanup(external_sessions, manager.compute_lock)
+    external_validations = ExternalValidations(manager.directory, model_registry, external_sessions, manager.compute_lock, external_cleanup)
+    manager.models = VersionedModels(manager.models, model_registry, external_sessions, external_validations, external_cleanup)
+
     from .protocol_plans import ProtocolPlanService, mount_protocol_plans_api
     from .resources.api import mount_resource_api
     from .resources.service import ResourceService
@@ -1151,6 +1181,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)
     app.state.manager = manager
+    app.state.model_registry = model_registry
+    app.state.external_validations = external_validations
+    mount_model_registry_api(app, model_registry, validate=external_validations.submit, current_identity=consumer_identity)
+    mount_external_models_api(app, external_validations)
     from .execution_capacity.api import mount_execution_capacity_api
     mount_execution_capacity_api(app, manager.compute_lock)
     app.state.generation = generation
@@ -1240,7 +1274,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/models")
     def models():
-        return {"items": [model for model in manager.models.list() if model.get("model_kind") == "vision_language_action"], "protocols": []}
+        from .vla.catalog import MODELS
+        return {"items": [model for model in manager.models.list()
+                          if model.get("model_kind") in {"vision_language_action", "external_policy_v2"}
+                          and model.get("algorithm") in MODELS], "protocols": []}
 
     @app.post("/api/models", status_code=201, deprecated=True)
     def register_model(spec: ModelCreate):
@@ -1269,6 +1306,14 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             raise HTTPException(404, "此模型使用多文件检查点，请查看 manifest")
         if registered["status"] != "READY" or name not in {"weights.safetensors", "manifest.json", "validation.json"}:
             raise HTTPException(404, "已验证模型产物不存在")
+        if registered.get("model_kind") == "external_policy_v2":
+            if name == "weights.safetensors":
+                raise HTTPException(404, "外部模型权重由推理服务持有，平台仅保留提供方声明摘要")
+            payload = registered["descriptor"] if name == "manifest.json" else registered.get("validation")
+            if name == "validation.json" and (not isinstance(payload, dict)
+                    or payload.get("report_kind") != "protocol_io" or payload.get("passed") is not True):
+                raise HTTPException(409, "当前外部模型缺少有效的协议 I/O 验证报告")
+            return JSONResponse(payload, headers={"Content-Disposition": f'attachment; filename="{registered["id"]}-{name}"'})
         folder = manager.directory / "models" / model_id
         try:
             if folder.is_symlink() or folder.resolve().parent != (manager.directory / "models").resolve():
@@ -1288,8 +1333,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.post("/api/evaluations", status_code=202)
     def evaluate(spec: EvaluationCreate, idempotency_key: str | None = Header(default=None)):
         from .vla.control import evaluation_protocol
+        registered = manager.models.model(spec.model_id)
+        if registered.get("model_kind") == "external_policy_v2":
+            raise HTTPException(409, "外部模型请通过模型评测计划或固定协议计划发起评测")
         try:
-            protocol = evaluation_protocol(manager.models.model(spec.model_id), spec.task_id, spec.init_state_index, spec.episodes)
+            protocol = evaluation_protocol(registered, spec.task_id, spec.init_state_index, spec.episodes)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         values = {key: protocol[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}

@@ -187,6 +187,9 @@ def execute(request, *, client_factory=None):
             if prediction.action_profile != OUTPUT_PROFILE:
                 raise ValueError("Policy response differs from the frozen semantic action profile")
             command = validate_action(prediction.action)
+            period = 1. / integration["source_control_frequency_hz"]
+            if not math.isclose(command["sample_period_s"], period, rel_tol=0., abs_tol=1e-9):
+                raise ValueError("Policy action sample period differs from the frozen physical IO contract")
             check_budget()
             stage = "environment"
             step = adapter.step(command)

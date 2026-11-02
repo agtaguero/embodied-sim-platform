@@ -9,7 +9,7 @@ from local_platform.evaluation_protocols import get_protocol, verify_plan
 from local_platform.evaluation_protocols.catalog import digest
 from local_platform.integration.bindings import validate_binding, digest as binding_digest
 
-PROFILE = "libero-full130-platform-adapter.v1"
+PROFILE = "libero-full130-platform-adapter.v2"
 REFERENCE_PROFILE = "libero-full130-reference.v1"
 SUPPORTED_PROTOCOLS = (REFERENCE_PROFILE, PROFILE)
 REFERENCE_SOURCE_FILES = {
@@ -152,6 +152,6 @@ def validate_policy(config, case, configuration, profile_id=PROFILE, reference_s
             or binding.get("model_id") != integration["model_id"] or fixed.get("model_id") != integration["model_id"]
             or binding.get("model_manifest_sha256") != fixed.get("model_manifest_sha256")
             or binding.get("io_profile_id") != integration["input_profile"]
-            or binding.get("policy_adapter_release_id") != integration["algorithm"]):
+            or binding.get("policy_adapter_release_id") != (integration["release_id"] if integration.get("schema_version") == "physical-policy-binding.v1" else integration["algorithm"])):
         raise ValueError("Policy model or native embodiment differs from the frozen case binding")
     return integration, protocol
