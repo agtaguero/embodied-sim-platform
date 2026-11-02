@@ -1470,10 +1470,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 setting.source_path = str(source.absolute())
         path = manager.directory / "settings.json"
         temp = path.with_suffix(".tmp")
-        updated = settings.model_dump()
+        existing = manager.config()
+        # Only runtimes are client-writable; retain other server-owned settings.
+        updated = {**existing, **settings.model_dump()}
         # Older clients only edit benchmark runtimes; preserve generation paths
         # they cannot display. Sending an explicit empty setting restores defaults.
-        for name, setting in manager.config().get("runtimes", {}).items():
+        for name, setting in existing.get("runtimes", {}).items():
             if name in generation_runtimes and name not in updated["runtimes"]:
                 updated["runtimes"][name] = setting
         temp.write_text(encode(updated), encoding="utf-8")

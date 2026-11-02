@@ -144,6 +144,40 @@ def test_generation_runtime_settings_survive_benchmark_only_clients(client):
     assert client.put("/api/settings", json={"runtimes": {"generation-arbitrary": {"python": sys.executable}}}).status_code == 422
 
 
+def test_settings_preserve_server_owned_sections_without_accepting_client_extras(client):
+    manager = client.app.state.manager
+    path = manager.directory / "settings.json"
+    existing = {
+        "runtimes": {
+            "robocasa": {"python": sys.executable, "source_path": ""},
+            "generation-mujoco": {"python": sys.executable, "source_path": ""},
+        },
+        "robotwin_execution": {"binding_path": "/server-owned/robotwin.json", "validation_timeout": 120},
+        "robocasa_execution": {"binding_path": "/server-owned/robocasa.json", "validation_timeout": 180},
+        "deployment_metadata": {"owner": "local-service", "labels": ["retained", 2]},
+    }
+    path.write_text(json.dumps(existing), encoding="utf-8")
+    request = {"runtimes": {"maniskill": {"python": sys.executable}}}
+    response = client.put("/api/settings", json=request)
+    assert response.status_code == 200
+    saved = response.json()
+    for name in ("robotwin_execution", "robocasa_execution", "deployment_metadata"):
+        assert saved[name] == existing[name]
+    assert saved["runtimes"] == {
+        "maniskill": {"python": sys.executable, "source_path": ""},
+        "generation-mujoco": existing["runtimes"]["generation-mujoco"],
+    }
+    assert json.loads(path.read_text()) == client.get("/api/settings").json() == saved
+    before_rejected_requests = path.read_bytes()
+    for name in ("robotwin_execution", "robocasa_execution", "deployment_metadata", "new_server_section"):
+        injected = {**request, name: {"binding_path": "/client-injected/binding.json"}}
+        assert client.put("/api/settings", json=injected).status_code == 422
+    assert client.put("/api/settings", json={"runtimes": {
+        "robocasa": {"python": sys.executable, "binding_path": "/client-injected/binding.json"}
+    }}).status_code == 422
+    assert path.read_bytes() == before_rejected_requests
+
+
 def test_restart_marks_interrupted_runs_without_replay(tmp_path):
     store = Store(tmp_path)
     run, _ = store.create(SPEC, {}, None)
