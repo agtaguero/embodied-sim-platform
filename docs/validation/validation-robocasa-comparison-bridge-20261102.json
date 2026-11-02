@@ -133,7 +133,8 @@
     "Parent performs full platform regression on final integrated RoboCasa tree; this worktree is not merged into main or archived yet.",
     "No new native/GPU trial or official score claim; simulation, model and execution identity are unchanged by this adapter.",
     "Only frozen reference bytes and attempt metadata are verified for reports; native attempt endpoints remain attachment readback path.",
-    "Synthetic fixture databases/media were cleaned; retained browser captures and complete exported metadata report are historical acceptance evidence."
+    "Synthetic fixture databases/media were cleaned; retained browser captures and complete exported metadata report are historical acceptance evidence.",
+    "No real 50-task metadata preflight or real full-2500 execution was performed. The 2500-case tests and browser checks use synthetic metadata/runtime fixtures and prove report/composition scale only, not native task availability."
   ],
   "parent_integration": {
     "server_constructor": "ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)",
@@ -155,5 +156,10 @@
   "cleanup_totals": {
     "files_removed": 3669,
     "logical_bytes_removed": 506427870
+  },
+  "parent_reported_dependency_blocker": {
+    "independently_rechecked_by_this_slice": false,
+    "issue": "Parent reported native.inspect_runtime incorrectly treats dataset_splits as environment-split admission and rejects target-only training-data tasks such as ArrangeBreadBasket under pretrain.",
+    "owner": "Parent will repair native.py and boundary tests separately, then revalidate changed native execution identity. This bridge does not modify those files."
   }
 }
