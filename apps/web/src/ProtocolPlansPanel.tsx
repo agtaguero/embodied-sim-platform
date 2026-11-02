@@ -82,7 +82,7 @@ export default function ProtocolPlansPanel({onSelectRun}: {onSelectRun?: (run: R
   return <section className="section-panel protocol-plans" aria-label="版本化评测协议与任务集">
     <div className="section-heading"><div><h2>版本化评测协议与任务集</h2><p>固定协议、覆盖范围与案例分母，保存完整目录、子集或自定义条件。</p></div><span className="badge status-queued">计划工作台</span></div>
     <div className="protocol-body">
-      <p className="protocol-note">先保存固定计划，再在详情下绑定模型与真实执行。当前只开放 LIBERO 既有实验适配协议的 custom 案例，其他协议保留待满足条件。完整目录指当前版本档案的覆盖范围，不代表单一官方排行榜。</p>
+      <p className="protocol-note">先保存固定计划，再在详情下绑定模型与真实执行。当前支持 LIBERO reference 与既有实验适配协议的固定案例，具体执行资格逐项核对，其他协议保留待满足条件。完整目录指当前版本档案的覆盖范围，不代表单一官方排行榜。</p>
       {error && <p className="registry-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
       <fieldset disabled={!!busy}><legend>计划范围</legend><div className="protocol-form">
         <label>版本化协议<select aria-label="版本化协议" value={protocol?.id || ''} onChange={e => void act('读取协议', () => loadProtocol(e.target.value))}><option value="" disabled>请选择协议版本</option>{catalog.map(p => <option key={p.id} value={p.id}>{titles[p.id] || p.name} · {p.expected_cases.toLocaleString()} 案例</option>)}</select></label>
