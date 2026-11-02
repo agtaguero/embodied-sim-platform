@@ -398,14 +398,20 @@ def test_cancel_is_idempotent_and_lease_expiry_releases_compute(setup):
     assert client.post(route + "/cancel", headers=headers).json()["status"] == "cancelled"
     assert not service.manager.compute_lock.locked()
     capture, headers = create(client)
-    record = service.sessions[capture["id"]]
-    record["last_contact"] -= 9
-    deadline = time.monotonic() + 2
-    while time.monotonic() < deadline and service.manager.compute_lock.locked():
+    with service.lock:
+        record = service.sessions[capture["id"]]
+        record["last_contact"] -= 9
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        # Capacity is released before the terminal summary has been persisted.
+        with service.lock:
+            if record["summary"]["status"] == "expired":
+                break
         time.sleep(.05)
-    assert record["summary"]["status"] == "expired"
-    assert record["process"].poll() is not None
-    assert not service.manager.compute_lock.locked()
+    with service.lock:
+        assert record["summary"]["status"] == "expired"
+        assert record["process"].poll() is not None
+        assert not service.manager.compute_lock.locked()
 
 
 def test_recipe_changes_before_publication_fail_closed(setup):
