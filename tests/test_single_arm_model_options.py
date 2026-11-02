@@ -26,7 +26,7 @@ def model_records(request):
               if key not in {"execution_profile", "io_profile_id"}}
     legacy.update(id="legacy-single-arm", name="Legacy single arm fixture")
     external = {**single, "id": "external", "name": "External fixture",
-                "model_kind": "external_policy_v2", "algorithm": "synthetic-external-policy",
+                "model_kind": "external_policy_v2", "algorithm": "pi05-libero",
                 "execution_profile": "external-provider-v2", "io_profile_id": "robot-observation-v1"}
     return [single, bilateral, legacy, external]
 

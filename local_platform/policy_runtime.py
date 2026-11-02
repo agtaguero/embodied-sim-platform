@@ -1,4 +1,4 @@
-"""Dedicated loopback gRPC inference process for a real linear-tanh baseline.
+"""Dedicated loopback gRPC inference process for registered robot policies.
 
 The local process transport does not claim production TLS/workload isolation.
 Each launch owns one immutable model/scope and a private bearer credential.
@@ -21,7 +21,6 @@ import uuid
 import grpc
 import numpy as np
 
-from .policy_adapter import IO_PROFILE, LinearTanhPolicy
 from .rpc import policy_pb2 as p
 from .rpc import policy_pb2_grpc as service
 
@@ -87,7 +86,6 @@ class PolicyCore:
         # Only trusted caller code can supply an adapter object. Requests and
         # stored configuration never select an arbitrary Python import path.
         injected = adapter is not None
-        self.is_vla = injected or bool(config.get("vla_key"))
         self.integration_plan = config.get("integration_plan")
         self.generic_io = bool(self.integration_plan and self.integration_plan.get("input_profile") == "robot-observation-v1")
         if self.integration_plan is not None:
@@ -99,19 +97,19 @@ class PolicyCore:
                     or self.budgets["max_contexts"] != 1):
                 raise ValueError("Injected policy adapters require one context and a physical IO binding")
             self.adapter = adapter
-        elif self.is_vla:
+        elif config.get("vla_key"):
             from .vla.policy import VLAPolicy
             if self.budgets["max_contexts"] != 1:
                 raise ValueError("This VLA release supports exactly one active context per model process")
             self.adapter = VLAPolicy(config)
         else:
-            self.adapter = LinearTanhPolicy(config["weights_path"], config["manifest_path"])
-        self.action_dim = getattr(self.adapter, "action_dim", 1)
+            raise ValueError("A supported VLA model or a validated external adapter is required")
+        self.action_dim = None if self.generic_io else self.adapter.action_dim
         self.prediction_horizon = getattr(self.adapter, "prediction_horizon", 1)
         self.execution_horizon = getattr(self.adapter, "execution_horizon", 1)
         if (self.binding.model_id != self.adapter.manifest["id"]
                 or self.binding.model_manifest_sha256 != self.adapter.manifest_sha256
-                or self.binding.io_profile_id != getattr(self.adapter, "io_profile", IO_PROFILE)):
+                or self.binding.io_profile_id != self.adapter.io_profile):
             raise ValueError("Frozen model/manifest/IO binding does not match loaded artifacts")
         if injected:
             from .integration.external_bindings import validate_model_binding
@@ -217,7 +215,7 @@ class PolicyCore:
                         raise ValueError("Observation embodiment differs from the frozen binding")
                 except (ValueError, TypeError, KeyError) as exc:
                     raise Rejected("INVALID_TENSOR", str(exc)) from exc
-            elif self.is_vla:
+            else:
                 specifications = self.adapter.observation_specs
                 if set(names) != set(specifications):
                     raise Rejected("INVALID_TENSOR", "VLA requires exactly the registered native image and state tensors")
@@ -232,27 +230,18 @@ class PolicyCore:
                     if not np.isfinite(value).all():
                         raise Rejected("INVALID_TENSOR", "Non-finite state observations are forbidden")
                     observation[tensor.name] = value
-            else:
-                if names != ["proprio"]:
-                    raise Rejected("INVALID_TENSOR", "Only registered proprio observations are permitted")
-                tensor = request.observations[0]
-                if tensor.dtype != p.FLOAT32 or list(tensor.shape) != [4] or len(tensor.data) != 16:
-                    raise Rejected("INVALID_TENSOR", "proprio requires FLOAT32 shape [4] and 16 bytes")
-                observation = np.frombuffer(tensor.data, dtype="<f4").copy()
-                if not np.isfinite(observation).all():
-                    raise Rejected("INVALID_TENSOR", "Non-finite observations are forbidden")
             task = request.task_context
             language = (task.instruction_id, task.instruction_text, task.locale, task.context_version)
             if episode.language and language[:3] != episode.language[:3] and language[3] == episode.language[3]:
                 raise Rejected("LANGUAGE_VERSION_CONFLICT", "Changed task text requires a new context version")
             if len(task.instruction_text.encode()) > 65536:
                 raise Rejected("INVALID_CONTEXT", "Task text exceeds registered limit")
-            if self.is_vla and (not task.instruction_text.strip() or not task.instruction_id or not task.context_version):
+            if (not task.instruction_text.strip() or not task.instruction_id or not task.context_version):
                 raise Rejected("INVALID_CONTEXT", "VLA requires a named, versioned task instruction")
             if self.generic_io and (task.instruction_text != observation["instruction"]
                                     or task.instruction_id != self.integration_plan["task_id"]):
                 raise Rejected("INVALID_CONTEXT", "Instruction differs from the observation or frozen task")
-            if self.is_vla and episode.language is not None and language != episode.language:
+            if episode.language is not None and language != episode.language:
                 raise Rejected("LANGUAGE_VERSION_CONFLICT", "This fixed VLA case cannot change language mid-episode")
             episode.language = language
             episode.ledger[seq] = digest
@@ -264,24 +253,20 @@ class PolicyCore:
         # or this cached completion and never execute another forward pass.
         started = time.monotonic_ns()
         try:
-            if self.is_vla:
-                if not episode.adapter_initialized:
-                    self.adapter.reset(episode.seed)
-                    episode.adapter_initialized = True
-                if episode.chunk is None or episode.chunk_offset >= self.execution_horizon:
-                    episode.chunk = self.adapter.predict_chunk(observation, task.instruction_text)
-                    if self.generic_io and (not isinstance(episode.chunk, (list, tuple))
-                                            or len(episode.chunk) != self.prediction_horizon):
-                        raise ValueError("Semantic action chunk differs from its declared horizon")
-                    episode.chunk_offset = 0
-                    episode.chunk_id = f"{episode.context_id}:{seq}"
-                offset = episode.chunk_offset
-                value = episode.chunk[offset].copy()
-                episode.chunk_offset += 1
-                chunk_id = episode.chunk_id
-            else:
-                value = self.adapter.predict(observation)
-                chunk_id, offset = f"{episode.context_id}:{seq}", 0
+            if not episode.adapter_initialized:
+                self.adapter.reset(episode.seed)
+                episode.adapter_initialized = True
+            if episode.chunk is None or episode.chunk_offset >= self.execution_horizon:
+                episode.chunk = self.adapter.predict_chunk(observation, task.instruction_text)
+                if self.generic_io and (not isinstance(episode.chunk, (list, tuple))
+                                        or len(episode.chunk) != self.prediction_horizon):
+                    raise ValueError("Semantic action chunk differs from its declared horizon")
+                episode.chunk_offset = 0
+                episode.chunk_id = f"{episode.context_id}:{seq}"
+            offset = episode.chunk_offset
+            value = episode.chunk[offset].copy()
+            episode.chunk_offset += 1
+            chunk_id = episode.chunk_id
             compute_ns = time.monotonic_ns() - started
             if compute_ns > self.budgets["max_prediction_compute_ms"] * 1_000_000:
                 raise TimeoutError("Completed prediction exceeded its compute budget")
@@ -492,7 +477,7 @@ def main():
         signal.signal(sig, lambda *_: stopped.set())
     server.start()
     ready = {"endpoint": f"127.0.0.1:{port}", "pid": os.getpid(), "manifest_sha256": core.adapter.manifest_sha256,
-        "weights_sha256": core.adapter.weights_sha256, "model_kind": getattr(core.adapter, "model_kind", "continuous_control_baseline"),
+        "weights_sha256": core.adapter.weights_sha256, "model_kind": getattr(core.adapter, "model_kind", "vision_language_action"),
         "protocol_version": "2.0.0" if config.get("integration_plan") is not None else "1.0.0", "budgets": core.budgets, "startup_seconds": time.monotonic() - started,
         "validation": core.validation}
     if config.get("integration_plan") is not None:

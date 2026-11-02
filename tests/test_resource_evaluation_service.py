@@ -309,3 +309,24 @@ def test_cancellation_during_result_validation_cannot_publish_success(setup, tmp
     after = manager.store.get(run["id"])
     assert after["status"] == "cancelled" and after["result"] is None
     assert run["id"] not in manager.processes
+
+
+def test_options_only_offer_ready_supported_public_single_arm_models(setup, monkeypatch):
+    _, manager, client, _, _, _, _ = setup
+    algorithms = ("pi05-libero", "groot17-libero10", "oft-libero10")
+    candidates = [{"id": f"{kind}-{algorithm}", "algorithm": algorithm, "model_kind": kind, "status": "READY"}
+                  for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")]
+    candidates.extend({"id": f"retired-{kind}", "algorithm": "linear-tanh-v1", "model_kind": kind, "status": "READY"}
+                      for kind in ("continuous_control_baseline", "vision_language_action", "external_policy_v2"))
+    candidates.extend({"id": f"unknown-{kind}", "algorithm": "unknown-algorithm", "model_kind": kind, "status": "READY"}
+                      for kind in ("vision_language_action", "external_policy_v2"))
+    candidates.append({"id": "missing-algorithm", "model_kind": "vision_language_action", "status": "READY"})
+    candidates.append({"id": "unverified", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "UNVERIFIED"})
+    candidates.extend({"id": f"bilateral-{profile}", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "READY",
+                       profile: "robotwin-aloha-agilex-joint.v1"} for profile in ("execution_profile", "io_profile_id"))
+    # Bypass registry filtering to verify this API also enforces its own selection boundary.
+    monkeypatch.setattr(manager.models, "list", lambda: deepcopy(candidates))
+    response = client.get("/api/resource-evaluation/options")
+    assert response.status_code == 200, response.text
+    expected = {f"{kind}-{algorithm}" for algorithm in algorithms for kind in ("vision_language_action",)}
+    assert {model["id"] for model in response.json()["models"]} == expected

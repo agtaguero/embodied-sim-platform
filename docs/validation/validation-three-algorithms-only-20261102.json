@@ -1,0 +1,105 @@
+{
+  "schema": "three-algorithms-retirement-validation.v1",
+  "date": "2026-11-02",
+  "status": "validated_pending_main_integration",
+  "base": "d90149f",
+  "algorithms": [
+    "pi05-libero",
+    "groot17-libero10",
+    "oft-libero10"
+  ],
+  "scope": {
+    "removed": [
+      "legacy linear-tanh registration and inference",
+      "inverted-pendulum CEM trainer and dedicated simulation clients",
+      "baseline validation/reference scripts",
+      "baseline scoring fallback and raw observation/action transport",
+      "unused frontend baseline/training declarations"
+    ],
+    "retired_http_status": 410,
+    "full_benchmark_scores": false,
+    "training_and_teleoperation": "next_stage",
+    "robocasa": "independent worktree, still in progress",
+    "robodojo": "user_deferred_driver_unchanged"
+  },
+  "validation": {
+    "targeted": {
+      "passed": 152
+    },
+    "build": "passed",
+    "browser": {
+      "checks": 12,
+      "desktop_and_mobile": true,
+      "get_only": true
+    },
+    "full_regression": {
+      "passed": 6911,
+      "skipped": 3,
+      "failed": 6,
+      "failure_cause": "Old selector fixtures declared an unsupported synthetic fourth algorithm.",
+      "repair": "Fixture now uses supported pi05-libero; production rejection remains strict.",
+      "affected_file_recheck": {
+        "passed": 12,
+        "failed": 0
+      },
+      "remaining_failures": 0
+    },
+    "native_models": [
+      {
+        "algorithm": "pi05-libero",
+        "id": "6ad59341a69c4d03",
+        "status": "READY",
+        "manifest_sha256": "68f428b7ffb160891966ea3a3bf73acb6dcae407943b08a37f230a1abeddd3ce",
+        "weights_sha256": "0b08a9084a08e7ca9f77a4d21e9816cce3c3e015e6788f11dc7a224f12ab7d79",
+        "runtime_code_sha256": "a2548634fad67c2234fd5869908e7ccf54e90248ba7c0ac6ede4953e718aae32",
+        "actual_forward_count": 1,
+        "action_shape": [
+          10,
+          7
+        ],
+        "fresh_binding": true,
+        "scope": "Real native observation and checkpoint forward pass; not a benchmark score"
+      },
+      {
+        "algorithm": "groot17-libero10",
+        "id": "2d7ef65ea5e247cd",
+        "status": "READY",
+        "manifest_sha256": "d5a935559a146f5005df0ae6bcf487beba0e2a2cc8e009e67e658ca83399ee22",
+        "weights_sha256": "926ad768b96be59bd133d6625fb627df8539fee22a26a4e8f2e248a8ea78345e",
+        "runtime_code_sha256": "8414a3d65a494841a139f99ea0285c53d8b1aedcfb6e626ff922e86613c807ef",
+        "actual_forward_count": 1,
+        "action_shape": [
+          16,
+          7
+        ],
+        "fresh_binding": true,
+        "scope": "Real native observation and checkpoint forward pass; not a benchmark score"
+      },
+      {
+        "algorithm": "oft-libero10",
+        "id": "b509ea4631f74ec2",
+        "status": "READY",
+        "manifest_sha256": "8a5832acdb88e5ff20c2383b8cdc88e045d3b0ea87b392bfde838efb0fa240d6",
+        "weights_sha256": "013f8c80c7177d882ce1c750ce700ab6753a954fef9a3e2355cdbb9d0cf1b01d",
+        "runtime_code_sha256": "4872ab23f1b89aeb24829c9a908773be81f409241915d53e6e51b575c8fcc59e",
+        "actual_forward_count": 1,
+        "action_shape": [
+          8,
+          7
+        ],
+        "fresh_binding": true,
+        "scope": "Real native observation and checkpoint forward pass; not a benchmark score"
+      }
+    ]
+  },
+  "integration": {
+    "merged": false,
+    "pushed": false
+  },
+  "evidence_root": ".local-data/validation/three-algorithms-only-20261102",
+  "model_cleanup_plan": {
+    "zero_reference_old_versions": 3,
+    "native_robotwin_retained": true,
+    "referenced_historical_models_retained": true
+  }
+}

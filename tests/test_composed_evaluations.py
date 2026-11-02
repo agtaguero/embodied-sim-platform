@@ -423,3 +423,25 @@ def test_copy_rejects_duplicate_members_at_http_boundary(setup):
             "name": "duplicate selection", "members": [request["members"][0], request["members"][0]]})
     assert response.status_code == 422
     assert service.list()["total"] == 1
+
+
+def test_options_only_offer_supported_algorithms_and_single_arm_versions(setup, monkeypatch):
+    _, manager, _, _, _, client = setup
+    algorithms = ("pi05-libero", "groot17-libero10", "oft-libero10")
+    candidates = [{"id": f"{kind}-{algorithm}", "algorithm": algorithm, "model_kind": kind, "status": "READY"}
+                  for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")]
+    candidates.extend({"id": f"retired-{kind}", "algorithm": "linear-tanh-v1", "model_kind": kind, "status": "READY"}
+                      for kind in ("continuous_control_baseline", "vision_language_action", "external_policy_v2"))
+    candidates.extend({"id": f"unknown-{kind}", "algorithm": "unknown-algorithm", "model_kind": kind, "status": "READY"}
+                      for kind in ("vision_language_action", "external_policy_v2"))
+    candidates.append({"id": "missing-algorithm", "model_kind": "vision_language_action", "status": "READY"})
+    candidates.append({"id": "unverified", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "UNVERIFIED"})
+    candidates.extend({"id": f"bilateral-{profile}", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "READY",
+                       profile: "robotwin-aloha-agilex-joint.v1"} for profile in ("execution_profile", "io_profile_id"))
+    # Bypass registry filtering to verify this API also enforces its own selection boundary.
+    monkeypatch.setattr(manager.models, "list", lambda: deepcopy(candidates))
+    response = client.get("/api/composed-evaluations/options")
+    assert response.status_code == 200, response.text
+    expected = {f"{kind}-{algorithm}" for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")}
+    expected.add("unverified")  # Compositions retain blocked versions for planning.
+    assert {model["id"] for model in response.json()["models"]} == expected

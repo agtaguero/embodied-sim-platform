@@ -19,6 +19,7 @@ from fastapi import HTTPException
 from ..evaluation_protocols import digest
 from ..model_control import now
 from ..protocol_plans.service import encoded
+from ..vla.catalog import MODELS as VLA_MODELS
 from .models import Copy, Create, Dispatch
 
 SCHEMA = "composed-evaluation-plan.v1"
@@ -136,7 +137,8 @@ class ComposedEvaluationService:
 
     def options(self, *, offset=0, limit=50):
         return {"models": [self._model(model) for model in self.manager.models.list()
-                           if "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))],
+                           if model.get("algorithm") in VLA_MODELS
+                           and "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))],
                 "source_plans": self.plans.list(offset=offset, limit=limit, archived=False),
                 "defaults": {"capture": True}, "min_members": 2, "max_members": 32, **self._policy()}
 

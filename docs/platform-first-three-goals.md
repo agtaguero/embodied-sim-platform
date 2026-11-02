@@ -424,3 +424,13 @@ G2整体及G1–G4其他缺项继续推进；RoboDojo暂缓，训练接入、遥
 清理另有逐文件账本。精简证据原子迁入主工程validation，主8080服务已恢复；
 未推送。详见[当前验收](validation/validation-robotwin-native-acceptance-20261102.json)。
 下一步按上方剩余范围推进RoboCasa官方计划及组合/比较适配；总goal继续active。
+
+### 三算法范围与旧实现清理（2026-11-02）
+
+按用户补充要求，当前算法范围固定为 π0.5、GR00T N1.7、OpenVLA-OFT；
+旧倒立摆线性策略与 CEM 训练实现、专属验证脚本及前端类型已移除。评测选项
+接口使用同一算法目录白名单，旧 HTTP 导入/训练入口仅返回 410，不加载旧实现。
+公共推理代码身份变化后，三模型均使用原官方权重和原生观测重新前向验证；
+这仅验证模型与 IO，不代表完整 Benchmark 成绩。当前集成状态以
+[精简验收](validation/validation-three-algorithms-only-20261102.json)为准。
+RoboCasa 开发继续留在独立工作区；本清理不把 G2 或总体 goal 标为完成。

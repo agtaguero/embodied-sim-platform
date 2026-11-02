@@ -27,7 +27,7 @@
 
 完整任务名称、套件、原生 ID、时长及上游身份记录在 `config/runtime-specs/<benchmark>/tasks.json`。ManiSkill 2 软体任务不属于 ManiSkill 3.0.1 的这份发布清单。
 
-Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab、Isaac Cartpole 已从活动目录和新运行入口移除；倒立摆 CEM 训练及线性权重导入入口同步关闭。旧运行、模型产物及验收记录保留，不删除用户数据。
+Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab、Isaac Cartpole 已从活动目录和新运行入口移除；倒立摆 CEM 训练、线性权重导入及执行实现已删除。当前仅保留 π0.5、GR00T N1.7、OpenVLA-OFT 三算法；旧运行及验收记录仅作历史证据。
 
 ## 启动与安装
 

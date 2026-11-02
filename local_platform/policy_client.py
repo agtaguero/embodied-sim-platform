@@ -52,8 +52,7 @@ class PolicyClient:
         if not endpoint.startswith("127.0.0.1:") or not token:
             raise ValueError("Local policy endpoint must use loopback and a token")
         self.scope, self.binding = p.Scope(**scope), p.Binding(**binding)
-        self.is_vla = self.binding.io_profile_id == VLA_IO_PROFILE
-        self.action_dim, self.action_limit = (7, 1.) if self.is_vla else (1, 3.)
+        self.action_dim, self.action_limit = 7, 1.
         self.prediction_horizon = self.execution_horizon = 1
         self._described = False
         self._chunks: dict[str, tuple[int, str, int]] = {}
@@ -78,10 +77,9 @@ class PolicyClient:
         descriptor = self._call("Describe", p.DescribeRequest(header=self._header()), timeout).descriptor
         if descriptor.scope != self.scope or descriptor.binding != self.binding or descriptor.protocol_version != "1.0.0":
             raise RuntimeError("Policy scope, model binding or protocol mismatch")
-        if (self.binding.io_profile_id not in (VLA_IO_PROFILE, "inverted-pendulum-state-v1")
+        if (self.binding.io_profile_id != VLA_IO_PROFILE
                 or descriptor.action_space != "ENVIRONMENT_COMMAND"
-                or not 1 <= descriptor.execution_horizon <= descriptor.prediction_horizon <= 100
-                or (not self.is_vla and (descriptor.prediction_horizon, descriptor.execution_horizon) != (1, 1))):
+                or not 1 <= descriptor.execution_horizon <= descriptor.prediction_horizon <= 100):
             raise RuntimeError("Unsupported policy action contract")
         self.prediction_horizon, self.execution_horizon = descriptor.prediction_horizon, descriptor.execution_horizon
         self._described = True
@@ -130,13 +128,7 @@ class PolicyClient:
 
     def act(self, context_id: str, env_id: str, episode_id: str, inference_seq: int, observation,
             *, task_context: dict | None = None, rpc_timeout: float = 5., recovery_timeout: float = 60.) -> PolicyStep:
-        if self.is_vla:
-            observations = self._observation_tensors(observation)
-        else:
-            value = np.asarray(observation, dtype="<f4")
-            if value.shape != (4,) or not np.isfinite(value).all():
-                raise ValueError("Expected a finite observation of shape (4,)")
-            observations = [p.Tensor(name="proprio", dtype=p.FLOAT32, shape=[4], data=value.tobytes(order="C"))]
+        observations = self._observation_tensors(observation)
         if isinstance(inference_seq, bool) or not isinstance(inference_seq, int) or not 1 <= inference_seq < 2**64:
             raise ValueError("Expected an integer sequence >= 1")
         request = p.ActRequest(
@@ -166,8 +158,6 @@ class PolicyClient:
             observation: dict, *, instruction: str, task_id: str,
             rpc_timeout: float = 5., recovery_timeout: float = 60.) -> PolicyStep:
         """Send native LIBERO tensors unchanged; model-specific transforms stay remote."""
-        if not self.is_vla:
-            raise ValueError("Raw visual observations require the LIBERO VLA IO profile")
         return self.act(context_id, env_id, episode_id, inference_seq, observation,
             task_context={"instruction_id": task_id, "instruction_text": instruction,
                 "locale": "en", "context_version": "libero-bddl.v1"},
@@ -195,10 +185,9 @@ class PolicyClient:
             raise ValueError("Invalid request scope or timeout budget")
         if request.ByteSize() > MAX_MESSAGE_BYTES or request.inference_seq < 1 or request.control_step + 1 != request.inference_seq:
             raise ValueError("Invalid request size, sequence or control step")
-        if self.is_vla:
-            self._validate_vla_request(request)
-            if not self._described:
-                self.describe(timeout=rpc_timeout)
+        self._validate_vla_request(request)
+        if not self._described:
+            self.describe(timeout=rpc_timeout)
         request = p.ActRequest.FromString(request.SerializeToString(deterministic=True))
         deadline, send = time.monotonic() + recovery_timeout, True
         while time.monotonic() < deadline:
@@ -259,7 +248,7 @@ separate v2 service and explicitly identifies the observation/action schemas.
         if binding.get("io_profile_id") != INPUT_PROFILE or binding.get("model_id") != integration_plan["model_id"]:
             raise ValueError("Policy binding differs from the integration plan")
         super().__init__(endpoint, scope, binding, token)
-        self.is_vla, self.action_dim, self.action_limit = True, None, None
+        self.action_dim, self.action_limit = None, None
         self.stub = service_v2.PolicyInferenceV2Stub(self.channel)
 
     def _source_action(self, action):

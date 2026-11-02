@@ -23,7 +23,7 @@ def _close_connections(app):
 
 def _threads(app):
     manager = app.state.manager
-    values = [manager.thread, manager.models.thread, manager.models.pretrained.thread]
+    values = [manager.thread, manager.models.pretrained.thread]
     for name in ("generation", "capture", "model_generation", "dataset_compositions", "official_acquisitions"):
         service = getattr(app.state, name)
         values.extend(getattr(service, "threads", []))

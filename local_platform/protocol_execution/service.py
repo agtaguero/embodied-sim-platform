@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from ..evaluation_protocols import digest, ProtocolError
 from ..model_control import atomic_json, bounded_json, now
 from ..protocol_plans.service import encoded
+from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ProtocolExecutionBindings, ROOT, SUPPORTED_PROTOCOLS, implementation_identity
 from .contract import execution_conditions, seed_binding, reference_scope, REFERENCE_PROFILE
 from .models import ExecutionCreate
@@ -181,7 +182,8 @@ class ProtocolExecutionService:
             self.plans.get(plan_id)
         return {"models": [{key: model.get(key) for key in ("id", "name", "algorithm", "model_kind", "status", "family_name", "version", "readiness_scope", "weights_attestation", "execution_profile", "io_profile_id")}
                             for model in self.manager.models.list()
-                            if model.get("status") == "READY" and model.get("model_kind") in {"vision_language_action", "external_policy_v2"}
+                            if model.get("algorithm") in VLA_MODELS
+                            and model.get("status") == "READY" and model.get("model_kind") in {"vision_language_action", "external_policy_v2"}
                             and "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))],
                 "executions": self.list(plan_id=plan_id)["items"] if plan_id else [],
                 "supported_protocol_ids": list(SUPPORTED_PROTOCOLS), "defaults": {"capture": True},

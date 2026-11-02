@@ -28,7 +28,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import runtimes
 from .benchmark_catalog import ACTIVE_BENCHMARKS, RETIRED_BENCHMARKS, manifest_digest
 from .media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
-from .model_control import ModelControl, PROTOCOL, atomic_json, bounded_json, digest
+from .model_control import ModelControl, atomic_json, bounded_json, digest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER_SCRIPT = ROOT / "local_platform" / "worker.py"
@@ -87,12 +87,6 @@ class BatchCreate(BaseModel):
     simpler_preset: str | None = Field(default=None, min_length=1, max_length=240)
 
 
-class ModelCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1, max_length=100)
-    weights_base64: str = Field(min_length=1, max_length=1400000)
-
-
 class EvaluationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model_id: str = Field(min_length=1, max_length=100)
@@ -100,17 +94,6 @@ class EvaluationCreate(BaseModel):
     task_id: str | None = Field(default=None, max_length=240)
     init_state_index: int = Field(default=0, ge=0, le=49)
     episodes: int = Field(default=1, ge=1, le=10)
-
-
-class TrainingCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: str = Field(default="MuJoCo 连续控制基线", min_length=1, max_length=100)
-    iterations: int = Field(default=10, ge=1, le=20)
-    population: int = Field(default=16, ge=4, le=32)
-    episodes_per_candidate: int = Field(default=2, ge=1, le=4)
-    seed: int = Field(default=42, ge=0, le=99999)
-    max_wall_seconds: int = Field(default=600, ge=30, le=3600)
-    max_env_steps: int = Field(default=100000, ge=1000, le=500000)
 
 
 class RuntimeSetting(BaseModel):
@@ -288,45 +271,7 @@ def validate_evaluation_score(result: dict, spec: dict, binding: dict) -> None:
         validate_cases(result, spec, binding)
         validate_score_summary(result)
         return
-    frozen = binding["policy"]
-    provenance = result["provenance"]
-    if frozen.get("protocol") != PROTOCOL or frozen.get("protocol_sha256") != digest(PROTOCOL):
-        raise RuntimeError("评测协议未固定到当前发布版本")
-    if any(spec.get(key) != PROTOCOL[key] for key in
-           ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")):
-        raise RuntimeError("评测配置与固定协议不一致")
-    if (provenance.get("evaluation_protocol") != PROTOCOL
-            or provenance.get("inference_mode") != "REMOTE_GRPC"
-            or provenance.get("policy_process_separation") is not True
-            or provenance.get("case_coverage") != 1.0):
-        raise RuntimeError("评测协议、进程分离或完整覆盖证据无效")
-    policy_errors = 0
-    for index, episode in enumerate(result["episodes"]):
-        if episode.get("seed") != PROTOCOL["seed"] + index or episode.get("case_id") != f"case-{PROTOCOL['seed'] + index}":
-            raise RuntimeError("评测 case 身份不完整或重复")
-        outcome, steps = episode.get("outcome"), episode["steps"]
-        if outcome == "SUCCESS":
-            valid = (episode["success"] is True and steps == PROTOCOL["max_steps"]
-                     and episode["terminated"] is False and episode["truncated"] is True
-                     and episode.get("policy_error") is None)
-        elif outcome == "TASK_FAILURE":
-            valid = (episode["success"] is False and steps > 0
-                     and episode["terminated"] is True and episode["truncated"] is False
-                     and episode.get("policy_error") is None)
-        elif outcome == "POLICY_ERROR":
-            policy_errors += 1
-            valid = (episode["success"] is False and steps < PROTOCOL["max_steps"]
-                     and episode["terminated"] is False and episode["truncated"] is False
-                     and isinstance(episode.get("policy_error"), str) and bool(episode["policy_error"]))
-        else:
-            valid = False
-        # This native environment awards exactly 1.0 per control step, including
-        # its terminal step. Other tasks must declare their own scoring rules.
-        if not valid or episode["reward"] != float(steps):
-            raise RuntimeError("评测回合的结果标签、成功条件、步数或奖励相互矛盾")
-    if provenance.get("policy_error_cases") != policy_errors:
-        raise RuntimeError("策略错误案例计数不一致")
-    validate_score_summary(result)
+    raise RuntimeError("不支持的旧评测协议；请使用当前三算法的固定评测计划")
 
 
 def validate_score_summary(result):
@@ -669,7 +614,7 @@ class Manager:
         self.queue.put(None)
         if self.thread and self.thread.ident is not None:
             self.thread.join(timeout=10)
-        threads = (self.thread, self.models.thread, self.models.pretrained.thread)
+        threads = (self.thread, self.models.pretrained.thread)
         if any(thread is not None and thread.is_alive() for thread in threads):
             raise RuntimeError("执行线程仍在收尾，控制面所有权保持占用")
         finish_external_cleanup = getattr(self.models, "finish_external_cleanup", None)
@@ -1320,7 +1265,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                           and model.get("algorithm") in MODELS], "protocols": []}
 
     @app.post("/api/models", status_code=201, deprecated=True)
-    def register_model(spec: ModelCreate):
+    def register_model():
         raise HTTPException(410, "倒立摆测试模型导入已移除；请使用已支持的机器人模型适配器")
 
     @app.get("/api/models/pretrained")
@@ -1344,13 +1289,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.get("/api/models/{model_id}/artifacts/{name}")
     def model_artifact(model_id: str, name: str):
         registered = manager.models.model(model_id)
-        if registered.get("model_kind") == "vision_language_action" and name == "weights.safetensors":
-            raise HTTPException(404, "此模型使用多文件检查点，请查看 manifest")
-        if registered["status"] != "READY" or name not in {"weights.safetensors", "manifest.json", "validation.json"}:
+        if registered["status"] != "READY" or name not in {"manifest.json", "validation.json"}:
             raise HTTPException(404, "已验证模型产物不存在")
         if registered.get("model_kind") == "external_policy_v2":
-            if name == "weights.safetensors":
-                raise HTTPException(404, "外部模型权重由推理服务持有，平台仅保留提供方声明摘要")
             payload = registered["descriptor"] if name == "manifest.json" else registered.get("validation")
             if name == "validation.json" and (not isinstance(payload, dict)
                     or payload.get("report_kind") != "protocol_io" or payload.get("passed") is not True):
@@ -1365,11 +1306,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             raise HTTPException(404, str(exc)) from exc
         if not path.is_file() or path.stat().st_size > 1024 * 1024:
             raise HTTPException(409, "模型产物缺失或超出大小限制")
-        if name == "weights.safetensors" and hashlib.sha256(path.read_bytes()).hexdigest() != registered["weights_sha256"]:
-            raise HTTPException(409, "模型权重与注册摘要不一致")
         if name == "manifest.json" and digest(bounded_json(path)) != registered["manifest_sha256"]:
             raise HTTPException(409, "模型清单与注册摘要不一致")
-        return FileResponse(path, media_type="application/octet-stream" if name.endswith(".safetensors") else "application/json",
+        return FileResponse(path, media_type="application/json",
                             filename=f"{model_id}-{name}")
 
     @app.post("/api/evaluations", status_code=202)
@@ -1389,19 +1328,19 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/training/jobs")
     def training_jobs():
-        return {"items": manager.models.list("training_jobs")}
+        raise HTTPException(410, "旧训练入口已移除；训练接入属于下一阶段")
 
     @app.post("/api/training/jobs", status_code=202, deprecated=True)
-    def train(spec: TrainingCreate):
+    def train():
         raise HTTPException(410, "前期倒立摆 CEM 训练入口已移除")
 
     @app.get("/api/training/jobs/{job_id}")
     def training_job(job_id: str):
-        return manager.models.training(job_id)
+        raise HTTPException(410, "旧训练入口已移除；训练接入属于下一阶段")
 
     @app.post("/api/training/jobs/{job_id}/cancel")
     def cancel_training(job_id: str):
-        return manager.models.cancel(job_id)
+        raise HTTPException(410, "旧训练入口已移除；训练接入属于下一阶段")
 
     @app.post("/api/runs", status_code=202)
     def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):

@@ -81,7 +81,7 @@ def observation():
 def injected_client():
     config, adapter = configuration()
     core = PolicyCore(config, adapter=adapter)
-    assert core.adapter is adapter and core.is_vla and core.generic_io
+    assert core.adapter is adapter and core.generic_io
     server = grpc.server(ThreadPoolExecutor(max_workers=4))
     service.add_PolicyInferenceV2Servicer_to_server(PolicyServiceV2(core, config["integration_plan"]), server)
     port = server.add_insecure_port("127.0.0.1:0")
@@ -121,7 +121,6 @@ def test_injected_adapter_is_used_even_with_vla_key_and_never_loads_default_weig
     config["vla_key"] = "not-an-importable-local-model"
     def unexpected(*args, **kwargs):
         raise AssertionError("Default local policy loader must not be called")
-    monkeypatch.setattr("local_platform.policy_runtime.LinearTanhPolicy", unexpected)
     monkeypatch.setattr("local_platform.vla.policy.VLAPolicy", unexpected)
     assert PolicyCore(config, adapter=adapter).adapter is adapter
 

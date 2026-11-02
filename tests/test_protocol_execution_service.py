@@ -114,7 +114,7 @@ def test_freeze_exact_case_set_and_idempotent_queue(setup):
 def test_external_descriptor_survives_create_execute_and_case_binding(setup, monkeypatch, profile):
     from local_platform.integration.external_bindings import descriptor_digest
     service, manager, plans, client, request, _, _ = setup
-    descriptor = {"schema_version": "external-policy-model.v1", "algorithm": "synthetic-external-protocol-fixture",
+    descriptor = {"schema_version": "external-policy-model.v1", "algorithm": "pi05-libero",
         "release_id": "synthetic-provider-release-2", "weights_sha256": "b" * 64,
         "input_profile": "robot-observation-v1", "output_profile": "robot-action-v1",
         "prediction_horizon": 4, "execution_horizon": 2, "targets": ["libero-panda-osc-v1"],
@@ -506,3 +506,24 @@ def test_new_identity_can_bind_same_saved_plan_while_explicit_keys_replay_old_re
     assert len(manager.store.list()) == 2
     assert service.list(plan_id=request["plan_id"])["total"] == 2
     assert all(not item["attempts"] for item in cases(service, original["id"]))
+
+
+def test_options_only_offer_ready_supported_public_and_external_single_arm_models(setup, monkeypatch):
+    _, manager, _, client, _, _, _ = setup
+    algorithms = ("pi05-libero", "groot17-libero10", "oft-libero10")
+    candidates = [{"id": f"{kind}-{algorithm}", "algorithm": algorithm, "model_kind": kind, "status": "READY"}
+                  for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")]
+    candidates.extend({"id": f"retired-{kind}", "algorithm": "linear-tanh-v1", "model_kind": kind, "status": "READY"}
+                      for kind in ("continuous_control_baseline", "vision_language_action", "external_policy_v2"))
+    candidates.extend({"id": f"unknown-{kind}", "algorithm": "unknown-algorithm", "model_kind": kind, "status": "READY"}
+                      for kind in ("vision_language_action", "external_policy_v2"))
+    candidates.append({"id": "missing-algorithm", "model_kind": "vision_language_action", "status": "READY"})
+    candidates.append({"id": "unverified", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "UNVERIFIED"})
+    candidates.extend({"id": f"bilateral-{profile}", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "READY",
+                       profile: "robotwin-aloha-agilex-joint.v1"} for profile in ("execution_profile", "io_profile_id"))
+    # Bypass registry filtering to verify this API also enforces its own selection boundary.
+    monkeypatch.setattr(manager.models, "list", lambda: deepcopy(candidates))
+    response = client.get("/api/protocol-executions/options")
+    assert response.status_code == 200, response.text
+    expected = {f"{kind}-{algorithm}" for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")}
+    assert {model["id"] for model in response.json()["models"]} == expected

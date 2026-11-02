@@ -1,141 +1,111 @@
+"""Supported checkpoints retain frozen identities across registration and execution."""
 import copy
-import hashlib
-import json
-from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 
-from local_platform import model_control as module
-from local_platform.model_control import ModelControl, validate_training_artifacts
-from local_platform.server import Manager
-
-
-CONFIG = dict(name="native training regression", iterations=6, population=12,
-              episodes_per_candidate=1, seed=42, max_wall_seconds=30, max_env_steps=50000)
+from local_platform.model_control import ModelControl, atomic_json, digest
+from local_platform.vla import artifacts, catalog, control as vla
+from local_platform.vla.catalog import MODELS
 
 
-def control_at(path):
-    path.mkdir()
-    return ModelControl(path, Manager.terminate)
-
-
-@pytest.fixture(scope="module")
-def trained_job(tmp_path_factory):
-    """One real environment + optimizer + validator run supplies all integrity cases."""
-    directory = tmp_path_factory.mktemp("registered-native-training")
-    control = ModelControl(directory, Manager.terminate)
-    job = control.submit_training(CONFIG)
+@pytest.fixture(params=tuple(MODELS))
+def registered(tmp_path, monkeypatch, request):
+    """Tiny registry evidence isolates control checks from checkpoint loading."""
+    models = ModelControl(tmp_path, lambda _: pytest.fail("No worker expected"))
+    installation = {"algorithm": request.param, "files": [{"sha256": "a" * 64}]}
+    runtime = {"python": "unit-fixture", "code_sha256": "b" * 64, "versions": {"numpy": "fixture"}}
+    manifest = {"id": "registered", "name": "control fixture", "algorithm": request.param,
+                "model_kind": "vision_language_action", "runtime": runtime,
+                "weights_sha256": "c" * 64, "installation_sha256": digest(installation)}
+    folder = tmp_path / "models" / manifest["id"]
+    folder.mkdir(parents=True)
+    atomic_json(folder / "manifest.json", manifest)
+    model = dict(manifest, manifest_sha256=digest(manifest), status="READY")
+    models._save("models", model)
+    monkeypatch.setattr(vla, "runtime_identity", lambda _: copy.deepcopy(runtime))
+    monkeypatch.setattr(catalog, "paths", lambda _: {"checkpoint_dir": tmp_path / "checkpoint"})
+    monkeypatch.setattr(artifacts, "validate_installation", lambda *_: (copy.deepcopy(installation), "c" * 64))
     try:
-        control.execute(job["id"])
-        completed = control.training(job["id"])
-        assert completed["status"] == "succeeded"
-        yield control, completed, directory / "training" / job["id"]
+        yield models, model, manifest, installation, runtime
     finally:
-        control.close()
+        models.close()
+        models.db.close()
 
 
-def test_native_training_publishes_exact_reported_weights_and_runtime(trained_job):
-    control, job, folder = trained_job
-    model = control.model(job["model_id"])
-    assert model["status"] == "READY"
-    assert model["weights_sha256"] == job["report"]["weights_sha256"]
-    assert model["training"]["report_sha256"] == module.digest(job["report"])
-    assert model["training"]["execution_binding"] == job["execution_binding"]
-    assert job["execution_binding"]["runtime"]["versions"]["mujoco"]
-    assert job["report"]["actual_transitions"] > 0
-    assert job["report"]["parameter_updates"] > 0
-    ready = json.loads((folder / "ready-private.json").read_text())
-    assert ready["pid"] != job["report"]["trainer_pid"]
-    assert job["report"]["shard"]["session_id"] == job["id"]
-    assert not control.processes
+def run_for(models, model):
+    return {"id": "run", "_policy_epoch": "epoch", "execution_binding": {
+        "policy": models.evaluation_binding(model["id"])}}
 
 
-@pytest.mark.parametrize("cancel_boundary", ["validation_complete", "publication_complete"])
-def test_cancellation_and_checkpoint_publication_have_one_commit_boundary(tmp_path, monkeypatch, cancel_boundary):
-    control = control_at(tmp_path / "control")
-    job = control.submit_training(CONFIG)
-    if cancel_boundary == "validation_complete":
-        original = module.bounded_json
+def test_supported_checkpoint_retains_exact_identity_in_policy_config(registered):
+    models, model, manifest, _, runtime = registered
+    run = run_for(models, model)
+    fixed = run["execution_binding"]["policy"]
+    config = models.policy_config(run)
+    assert fixed["model_manifest_sha256"] == digest(manifest)
+    assert fixed["weights_sha256"] == model["weights_sha256"]
+    assert fixed["runtime"] == runtime
+    assert fixed["protocol"]["benchmark_id"] == "libero"
+    assert config["vla_key"] == model["algorithm"]
+    assert config["binding"]["policy_adapter_release_id"] == model["algorithm"]
+    assert config["binding"]["model_manifest_sha256"] == fixed["model_manifest_sha256"]
+    assert config["manifest_path"].endswith("/models/registered/manifest.json")
+    assert config["max_contexts"] == 1
 
-        def cancel_after_validation(path, *args, **kwargs):
-            report = original(path, *args, **kwargs)
-            if Path(path).name == "validation.json":
-                # This is the former gap: a valid checkpoint exists, publication has not committed.
-                assert control.cancel(job["id"])["status"] == "cancelled"
-            return report
 
-        monkeypatch.setattr(module, "bounded_json", cancel_after_validation)
+@pytest.mark.parametrize("change", ["manifest", "code", "package", "installation", "weights"])
+def test_changed_identity_cannot_create_evaluation_binding(registered, monkeypatch, change):
+    models, model, manifest, installation, runtime = registered
+    if change == "manifest":
+        manifest["name"] = "changed"
+        atomic_json(models.directory / "models" / model["id"] / "manifest.json", manifest)
+    elif change == "code":
+        runtime["code_sha256"] = "changed"
+    elif change == "package":
+        runtime["versions"]["numpy"] = "changed"
+    elif change == "installation":
+        installation["files"].append({"sha256": "changed"})
     else:
-        original = control.register
+        monkeypatch.setattr(artifacts, "validate_installation", lambda *_: (installation, "changed"))
+    with pytest.raises(HTTPException) as caught:
+        models.evaluation_binding(model["id"])
+    assert caught.value.status_code == 409
 
-        def cancel_after_register(*args, **kwargs):
-            model = original(*args, **kwargs)
-            # Formerly this returned cancelled while leaving a usable READY model.
-            assert control.cancel(job["id"])["status"] == "succeeded"
-            return model
 
-        monkeypatch.setattr(control, "register", cancel_after_register)
+@pytest.mark.parametrize("change", ["runtime", "status", "manifest"])
+def test_frozen_policy_rejects_changed_registration_or_runtime(registered, change):
+    models, model, _, _, runtime = registered
+    run = run_for(models, model)
+    if change == "runtime":
+        runtime["code_sha256"] = "changed"
+    elif change == "status":
+        model["status"] = "REJECTED"
+        models._save("models", model)
+    else:
+        model["manifest_sha256"] = "changed"
+        models._save("models", model)
+    with pytest.raises(RuntimeError, match="冻结"):
+        models.policy_config(run)
+
+
+@pytest.mark.parametrize("algorithm,kind", [
+    ("linear-tanh-v1", "continuous_control_baseline"),
+    ("removed-vla", "vision_language_action"),
+    ("pi05-libero", "continuous_control_baseline"),
+])
+def test_unsupported_registration_has_no_protocol_or_execution_fallback(tmp_path, algorithm, kind):
+    models = ModelControl(tmp_path, lambda _: pytest.fail("Unsupported model launched a worker"))
+    model = {"id": "unsupported", "algorithm": algorithm, "model_kind": kind, "status": "READY"}
+    models._save("models", model)
     try:
-        if cancel_boundary == "validation_complete":
-            with pytest.raises(RuntimeError, match="训练已停止"):
-                control.execute(job["id"])
-            assert control.training(job["id"])["status"] == "cancelled"
-            assert [model["status"] for model in control.list()] == ["REJECTED"]
-        else:
-            control.execute(job["id"])
-            completed = control.training(job["id"])
-            assert completed["status"] == "succeeded"
-            assert control.model(completed["model_id"])["status"] == "READY"
-        assert not control.processes
+        with pytest.raises(ValueError, match="VLA"):
+            vla.evaluation_protocol(model)
+        with pytest.raises(HTTPException) as caught:
+            models.evaluation_binding(model["id"])
+        assert caught.value.status_code == 409
+        with pytest.raises(RuntimeError, match="VLA"):
+            models.policy_config({"execution_binding": {"policy": {"model_id": model["id"]}}})
     finally:
-        control.close()
-
-
-@pytest.mark.parametrize("corruption", ["weights", "configuration", "task", "job", "seeds", "no_transitions"])
-def test_corrupt_native_training_artifacts_are_rejected(trained_job, corruption):
-    _, job, folder = trained_job
-    report = copy.deepcopy(job["report"])
-    weights = (folder / "weights.safetensors").read_bytes()
-    if corruption == "weights":
-        # Still a valid safetensors checkpoint, but unrelated to this native training run.
-        import numpy as np
-        from safetensors.numpy import save
-        weights = save({"W": np.zeros((1, 4), dtype=np.float32), "b": np.zeros(1, dtype=np.float32)})
-        assert hashlib.sha256(weights).hexdigest() != report["weights_sha256"]
-    elif corruption == "configuration":
-        report["population"] += 1
-    elif corruption == "task":
-        report["task_id"] = "HalfCheetah-v5"
-    elif corruption == "job":
-        report["shard"]["session_id"] = "another-training-job"
-    elif corruption == "seeds":
-        report["training_seeds"][0] = 100000
-    else:
-        report["actual_transitions"] = 0
-    with pytest.raises(RuntimeError):
-        validate_training_artifacts(job, report, weights, folder)
-
-
-@pytest.mark.parametrize("change", ["code", "package", "configuration"])
-def test_queued_training_rejects_changed_binding_before_start(tmp_path, monkeypatch, change):
-    control = control_at(tmp_path / "control")
-    job = control.submit_training(CONFIG)
-    fixed = copy.deepcopy(job["execution_binding"])
-    if change == "configuration":
-        job["seed"] += 1
-        control._save("training_jobs", job)
-    else:
-        identity = copy.deepcopy(fixed["runtime"])
-        if change == "code":
-            identity["code_sha256"] = "changed"
-        else:
-            identity["versions"]["mujoco"] = "changed"
-        monkeypatch.setattr(module, "training_runtime_identity", lambda python: identity)
-    monkeypatch.setattr(module.subprocess, "Popen", lambda *args, **kwargs: pytest.fail("changed binding started a child"))
-    try:
-        with pytest.raises(RuntimeError, match="冻结训练"):
-            control.execute(job["id"])
-        assert control.training(job["id"])["execution_binding"] == fixed
-        assert not control.processes
-    finally:
-        control.close()
+        models.close()
+        models.db.close()

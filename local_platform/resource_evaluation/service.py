@@ -16,6 +16,7 @@ from fastapi import HTTPException
 
 from ..model_control import atomic_json, bounded_json, digest, now
 from ..resources.service import reference
+from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ResourceEvaluationBindings, ROOT, implementation_identity
 from .models import ResourceEvaluationRequest
 
@@ -90,7 +91,8 @@ class ResourceEvaluationService:
     def options(self):
         models = [{key: model.get(key) for key in ("id", "name", "algorithm", "status", "model_kind", "execution_profile", "io_profile_id")}
                   for model in self.manager.models.list()
-                  if model.get("status") == "READY" and model.get("model_kind") == "vision_language_action"
+                  if model.get("algorithm") in VLA_MODELS
+                  and model.get("status") == "READY" and model.get("model_kind") == "vision_language_action"
                   and "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))]
         return {"models": models, "instances": self.bindings.eligible_instances()["items"],
             "limits": {"max_instances": 16, "max_steps": 600, "max_wall_seconds": 7200},
