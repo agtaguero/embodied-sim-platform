@@ -1,12 +1,12 @@
 {
   "schema_version": "asset-capability-cards.validation.v1",
   "recorded_at": "2026-11-02T05:19:38.822591+00:00",
-  "status": "VALIDATION_PASSED_INTEGRATION_PENDING",
+  "status": "PASSED_MERGED_AND_CLEANED",
   "scope": "G1 asset subtype filters, fixed-version capability cards, historical native geometry and visual-only GLB thumbnails",
   "base_commit": "b182b4f",
   "goal_status": "active",
   "g1_overall_complete": false,
-  "evidence_root": "/tmp/asset-capability-cards-20261102",
+  "evidence_root": "/home/byd/Projects/sim-platform/.local-data/validation/asset-capability-cards-20261102",
   "checks": {
     "focused": {
       "passed": 38,
@@ -216,16 +216,57 @@
     "thumbnail_max_cached_png": 48
   },
   "integration": {
-    "status": "pending_root_closeout",
+    "status": "completed",
     "branch": "codex/asset-capability-cards",
-    "feature_commit": null,
-    "main_merged": false,
-    "postmerge_verified": false,
-    "branch_cleaned": false,
-    "pushed": false
+    "feature_commit": "1172c9f",
+    "main_merged": true,
+    "postmerge_verified": true,
+    "branch_cleaned": true,
+    "pushed": false,
+    "merge_method": "ff-only",
+    "worktree_archived": true,
+    "postmerge": {
+      "tests": {
+        "passed": 85,
+        "warnings": 1,
+        "seconds": 10.38,
+        "log": "postmerge-tests.log"
+      },
+      "build": {
+        "passed": true,
+        "files_identical": 9,
+        "evidence": "postmerge-build-equality.json"
+      },
+      "main_browser": {
+        "passed": 4,
+        "requests": 12,
+        "all_GET": true,
+        "existing_assets": 0,
+        "uncovered": "Fixed-version detail on main has no existing asset; real data path covered in separate native fixture, no data created for smoke.",
+        "evidence": "main-browser/summary.json"
+      },
+      "user_databases": {
+        "count": 5,
+        "tables": 49,
+        "schema_objects": 131,
+        "unchanged_after_restart_and_browser": true,
+        "evidence": "main-after-browser.json"
+      },
+      "restart": {
+        "old_pid": 3817443,
+        "new_pid": 3842588,
+        "argv_unchanged": true,
+        "environment_unchanged": true,
+        "cwd": "/home/byd/Projects/sim-platform",
+        "log": "/home/byd/Projects/sim-platform/.local-data/logs/asset-capability-cards-main-20261102.log",
+        "capacity_idle": true,
+        "temporary_environment_removed": true
+      },
+      "restart_note": "Initial helper stopped listening but waited for existing connections; no task was active. SIGINT completed old process exit before starting replacement; full environment restored, private copy deleted. See main-stop.json."
+    }
   },
   "cleanup": {
-    "status": "partial_complete_final_closeout_pending",
+    "status": "completed",
     "backend_tests": {
       "inventory": "cleanup-inventory.json.gz",
       "inventory_uncompressed_sha256": "b7dd7e7290a1b54ef9659bf0c23b4f481529b6b2c10926ed117790dd21422297",
@@ -249,9 +290,55 @@
       "fixture_retained_for": "G4 fixed-version native/GLB readback",
       "browser_closed": true
     },
-    "native_fixture": "retained for G4; not scheduled for deletion in this unit",
+    "native_fixture": "Complete inputs and geometry reports preserved as cold G4 fixture under evidence_root/native/data. Historical paths and storage-owner markers are unchanged; reuse via explicit logical clone with fresh isolated ownership, never by rewriting historical evidence.",
     "native_staging": "no residue after checks",
-    "final_inventory_and_postmerge_cleanup": "pending root closeout"
+    "final_inventory_and_postmerge_cleanup": "postmerge-cleanup/result.json and relocation-inventory.json.gz",
+    "test_fixtures": {
+      "full_regression": {
+        "evidence": "full-cleanup/result.json",
+        "regular_files_removed": 52185,
+        "logical_bytes_removed": 458391910
+      },
+      "geometry": {
+        "evidence": "geometry-cleanup/result.json",
+        "regular_files_removed": 152,
+        "logical_bytes_removed": 3884498
+      },
+      "postmerge": {
+        "evidence": "postmerge-cleanup/result.json",
+        "regular_files_removed": 688,
+        "logical_bytes_removed": 20821003
+      }
+    },
+    "total_test_logical_bytes_removed": 493670071,
+    "retirement": {
+      "feature_commit": "1172c9f",
+      "main_ff_only": true,
+      "worktree_archived": true,
+      "worktree_removed": true,
+      "branch_deleted_with": "git branch -d codex/asset-capability-cards",
+      "environment_aliases_removed": 2,
+      "environment_targets_preserved": true,
+      "pushed": false,
+      "retained_incomplete_branches": [
+        "codex/robotwin-native-contract",
+        "codex/robodojo-native"
+      ]
+    },
+    "relocation": {
+      "from": "/tmp/asset-capability-cards-20261102",
+      "to": "/home/byd/Projects/sim-platform/.local-data/validation/asset-capability-cards-20261102",
+      "same_filesystem_rename": true,
+      "file_count": 199,
+      "symlink_count": 0,
+      "logical_file_bytes": 63299233,
+      "all_inventory_bytes_and_inodes_preserved": true,
+      "inventory": "relocation-inventory.json.gz",
+      "inventory_uncompressed_sha256": "b96f9f26af46d18b6deff5d522199395d86e28e9ef595a6b945c5c26624ee520",
+      "active_process_references": [],
+      "historical_embedded_paths_unchanged": true,
+      "native_fixture": "Cold preserved input/report fixture for G4. Historical ownership markers and source paths remain historical; reuse requires explicit logical clone into a fresh isolated data directory, never editing historical execution evidence."
+    }
   },
   "limitations": [
     "G1 remains in progress: more geometry constraints/randomization/task-model/engine support need separate implementation and acceptance.",
@@ -261,5 +348,6 @@
     "Browser faults, delays, reference mismatch and original-response mutation are local injections; stored native evidence unchanged.",
     "Full regression skipped optional native inputs are not counted as native passes.",
     "Main integration, postmerge verification and final artifact/branch cleanup remain pending."
-  ]
+  ],
+  "historical_evidence_root": "/tmp/asset-capability-cards-20261102"
 }
