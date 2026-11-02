@@ -1,0 +1,536 @@
+"""Finite local batches of immutable child plans and recoverable dispatch intents."""
+from copy import deepcopy
+from datetime import datetime, timezone
+import fcntl
+import json
+from pathlib import Path
+import sqlite3
+import threading
+import time
+import uuid
+
+from fastapi import HTTPException
+
+from ..generation.dataset import digest
+from .adapters import MemberAdapters, OUTCOMES, error_text
+from .models import BatchRequest
+
+
+ACTIVE = {"RUNNING", "CANCELLING"}
+BUDGET_NOTES = [
+    "初始子计划预算合计是计划规模；每次生成提交或重试重新预留其 max_bytes。",
+    "模型沿用同一候选账本，仅首次预留整个 max_storage_bytes；派发次数和输出预留不退款。",
+    "输出额度不等于全部物理磁盘占用，不包含所有中间文件、日志、缓存或模型；原子服务继续执行自身存储门禁。",
+    "累计活动时间包含排队、控制服务停机和恢复核对，人工停止后的暂停不计时；截止后取消并等待实际收尾。",
+    "最大在途成员数仅限制派发；实际 CPU 槽和排他执行沿用本地容量门禁，不承诺 GPU 或多节点并行。",
+    "成功示范、源轨迹回放和完整模型 rollout 分开计量；同源家族不会因重复执行成为新的独立来源。",
+]
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def public_member(member):
+    return {key: deepcopy(value) for key, value in member.items() if not key.startswith("_")}
+
+
+class BatchService:
+    def __init__(self, manager, generation, model_generation, data_assets, dataset_assets, resource_repo, gate):
+        self.manager, self.gate = manager, gate
+        self.adapters = MemberAdapters(generation, model_generation, manager, data_assets, dataset_assets, resource_repo)
+        self.directory = Path(manager.directory) / "generation-batches"
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(self.directory / "batches.sqlite3", check_same_thread=False, timeout=10)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS batches(
+                id TEXT PRIMARY KEY,created_at TEXT NOT NULL,frozen TEXT NOT NULL,state TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS claims(
+                kind TEXT NOT NULL,plan_id TEXT NOT NULL,batch_id TEXT NOT NULL REFERENCES batches(id),
+                PRIMARY KEY(kind,plan_id));
+            CREATE TABLE IF NOT EXISTS commands(
+                key TEXT PRIMARY KEY,batch_id TEXT NOT NULL,operation TEXT NOT NULL,request_sha256 TEXT NOT NULL);
+        """)
+        self.ownership, self.thread = None, None
+        self.stop, self.closed = threading.Event(), False
+        self.clock = time.time
+        gate.attach(self)
+
+    def _assert_owner(self):
+        if self.ownership is None or self.closed or self.stop.is_set():
+            raise HTTPException(503, "批次控制服务当前不可接收操作")
+        self.manager.compute_lock.assert_owner()
+
+    def start(self, *, background=True):
+        with self.gate.lock:
+            if self.ownership is not None:
+                return
+            if self.closed:
+                raise RuntimeError("Closed batch service cannot restart")
+            ownership = (self.directory / "controller.lock").open("a")
+            try:
+                fcntl.flock(ownership, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BaseException:
+                ownership.close()
+                raise RuntimeError("Another batch controller owns this directory")
+            self.ownership = ownership
+            self.stop.clear()
+            # Only archived batches release their independent pins. Missing pins
+            # on a live batch are an integrity error, never silently recreated.
+            for row in self.db.execute("SELECT id,state FROM batches").fetchall():
+                saved = json.loads(row["state"])
+                if saved["archived"]:
+                    self.adapters.unpin(row["id"])
+                    with self.db:
+                        self.db.execute("DELETE FROM claims WHERE batch_id=?", (row["id"],))
+                elif saved.get("initializing"):
+                    frozen, saved = self._load(row["id"])
+                    try:
+                        self._finish_initialization(frozen, saved)
+                    except Exception as exc:
+                        saved["reason"] = "批次冻结恢复失败：" + error_text(exc)
+                        with self.db:
+                            self._save(row["id"], saved)
+            if background:
+                self.thread = threading.Thread(target=self._loop, name="generation-batch-controller", daemon=True)
+                self.thread.start()
+
+    def close(self):
+        self.stop.set()
+        if self.thread:
+            self.thread.join(timeout=15)
+        if self.thread and self.thread.is_alive():
+            raise RuntimeError("Batch controller is still settling; retain ownership")
+        with self.gate.lock:
+            if self.closed:
+                return
+            # Active_since is deliberately preserved: downtime does not refund
+            # the parent deadline or authorize replay of a completed candidate.
+            self.db.close()
+            if self.ownership:
+                self.ownership.close()
+                self.ownership = None
+            self.closed = True
+
+    def claimed_by(self, kind, plan_id):
+        with self.gate.lock:
+            if self.closed:
+                raise HTTPException(503, "批次控制账本已停止")
+            row = self.db.execute("SELECT batch_id FROM claims WHERE kind=? AND plan_id=?", (kind, plan_id)).fetchone()
+            return row[0] if row else None
+
+    @staticmethod
+    def _key(key):
+        if key is not None and (not isinstance(key, str) or not 1 <= len(key) <= 128):
+            raise HTTPException(422, "幂等键长度应为 1–128")
+
+    def _command(self, key, identifier, operation, request):
+        self._key(key)
+        if key is None:
+            return False
+        row = self.db.execute("SELECT * FROM commands WHERE key=?", (key,)).fetchone()
+        if row:
+            if (identifier is not None and row["batch_id"] != identifier) or row["operation"] != operation or row["request_sha256"] != digest(request):
+                raise HTTPException(409, "同一幂等键不能用于不同批次或操作")
+            return row["batch_id"]
+        return False
+
+    def _record_command(self, key, identifier, operation, request):
+        if key:
+            self.db.execute("INSERT INTO commands VALUES(?,?,?,?)", (key, identifier, operation, digest(request)))
+
+    def _load(self, identifier):
+        row = self.db.execute("SELECT frozen,state FROM batches WHERE id=?", (identifier,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "批次不存在")
+        frozen, state = json.loads(row[0]), json.loads(row[1])
+        if frozen["plan_sha256"] != digest({key: value for key, value in frozen.items() if key != "plan_sha256"}):
+            raise HTTPException(409, "冻结批次摘要改变")
+        return frozen, state
+
+    def _save(self, identifier, state):
+        state["revision"] += 1
+        self.db.execute("UPDATE batches SET state=? WHERE id=?", (json.dumps(state, allow_nan=False), identifier))
+
+    def _elapsed(self, state):
+        return state["elapsed_before_seconds"] + (max(0., self.clock() - state["active_since"]) if state["active_since"] is not None else 0.)
+
+    def _halt(self, state, status, reason=None):
+        state.update(status=status, reason=reason, elapsed_before_seconds=self._elapsed(state), active_since=None)
+
+    @staticmethod
+    def _page(items, page, page_size):
+        if type(page) is not int or page < 1 or type(page_size) is not int or not 1 <= page_size <= 100:
+            raise HTTPException(422, "分页参数无效")
+        total = len(items)
+        pages = max(1, (total + page_size - 1) // page_size)
+        page = min(page, pages)
+        return {"items": items[(page - 1) * page_size:page * page_size], "total": total,
+                "page": page, "pages": pages, "page_size": page_size}
+
+    def options(self, *, page=1, page_size=50, kind=None, q=""):
+        if kind not in {None, "generation", "model"} or not isinstance(q, str) or len(q) > 200:
+            raise HTTPException(422, "计划筛选参数无效")
+        with self.gate.lock:
+            items = []
+            for member_kind, identifier in self.adapters.options(kind):
+                try:
+                    member = self.adapters.inspect(member_kind, identifier)
+                    owner = self.claimed_by(member_kind, identifier)
+                    member["claimed_by"] = owner
+                    if owner:
+                        member["reasons"].append("已由批次 " + owner + " 管理")
+                    member["available"] = not member["reasons"]
+                    value = public_member(member)
+                except (HTTPException, ValueError, KeyError, OSError) as exc:
+                    value = {"kind": member_kind, "plan_id": identifier, "name": identifier,
+                             "available": False, "reasons": [error_text(exc)], "claimed_by": self.claimed_by(member_kind, identifier)}
+                if q.casefold() in " ".join(str(value.get(key) or "") for key in ("name", "plan_id", "task_id", "route")).casefold():
+                    items.append(value)
+            return self._page(items, page, page_size)
+
+    def _preview(self, request):
+        request = BatchRequest.model_validate(request).model_dump(mode="json")
+        members, reasons, families = [], [], {}
+        for ref in request["members"]:
+            try:
+                item = self.adapters.inspect(ref["kind"], ref["plan_id"], ref["expected_sha256"])
+                item["claimed_by"] = self.claimed_by(ref["kind"], ref["plan_id"])
+                if item["claimed_by"]:
+                    item["reasons"].append("子计划已由批次 " + item["claimed_by"] + " 管理")
+                split = item["_plan"]["request"]["split"]
+                source_families = item["_source_families"] + [episode["source_family_id"] for episode in item["_plan"].get("source", {}).get("manifest", {}).get("episodes", [])]
+                for family in source_families:
+                    if families.get(family, split) != split:
+                        item["reasons"].append("同一源家族不能跨批次成员的数据划分")
+                    families[family] = split
+                item["available"] = not item["reasons"]
+                reasons.extend(ref["plan_id"] + ": " + reason for reason in item["reasons"])
+                members.append(item)
+            except (HTTPException, ValueError, KeyError, OSError) as exc:
+                reason = error_text(exc)
+                reasons.append(ref["plan_id"] + ": " + reason)
+                members.append({**ref, "available": False, "reasons": [reason]})
+        initial = sum(item.get("initial_output_bytes", 0) for item in members)
+        budgets = {"max_inflight": request["max_inflight"], "max_elapsed_seconds": request["max_elapsed_seconds"],
+            "max_dispatches": request["max_dispatches"] or len(members),
+            "max_reserved_output_bytes": request["max_reserved_output_bytes"] or initial,
+            "initial_output_bytes": initial}
+        if budgets["max_dispatches"] < len(members):
+            reasons.append("派发额度不足以启动全部初始成员")
+        if budgets["max_reserved_output_bytes"] < initial:
+            reasons.append("输出额度不足以预留全部初始成员预算")
+        return request, {"status": "BLOCKED" if reasons else "READY", "reasons": reasons,
+            "members": members, "budgets": budgets, "budget_notes": BUDGET_NOTES}
+
+    def preview(self, request):
+        with self.gate.lock:
+            _, result = self._preview(request)
+            return {**result, "members": [public_member(member) for member in result["members"]]}
+
+    def create(self, request, key=None):
+        request = BatchRequest.model_validate(request).model_dump(mode="json")
+        with self.gate.lock:
+            self._assert_owner()
+            previous = self._command(key, None, "create", request)
+            if previous:
+                frozen, saved = self._load(previous)
+                if saved.get("initializing"):
+                    self._finish_initialization(frozen, saved)
+                return self.get(previous)
+            _, preview = self._preview(request)
+            if preview["status"] != "READY":
+                raise HTTPException(409, {"message": "批次预检未通过", "reasons": preview["reasons"]})
+            identifier = "gbatch-" + uuid.uuid4().hex
+            frozen = {"schema_version": "generation-batch.v1", "id": identifier, "created_at": now(),
+                      "name": request["name"], "members": preview["members"], "budgets": preview["budgets"]}
+            frozen["plan_sha256"] = digest(frozen)
+            state = {"status": "BLOCKED", "archived": False, "initializing": True, "reason": "建立批次输入保护引用中", "revision": 0,
+                "epoch": 0, "elapsed_before_seconds": 0., "active_since": None,
+                "usage": {"dispatches": 0, "reserved_output_bytes": 0},
+                "members": [{"intent": None, "current_job_id": None, "job_ids": [], "eligible_epoch": 0,
+                    "observation": {"status": "PENDING", "settled": True}} for _ in frozen["members"]]}
+            with self.db:
+                self.db.execute("INSERT INTO batches VALUES(?,?,?,?)", (identifier, frozen["created_at"], json.dumps(frozen), json.dumps(state)))
+                for member in frozen["members"]:
+                    self.db.execute("INSERT INTO claims VALUES(?,?,?)", (member["kind"], member["plan_id"], identifier))
+                self._record_command(key, identifier, "create", request)
+            try:
+                self._finish_initialization(frozen, state)
+            except BaseException:
+                self.adapters.unpin(identifier)
+                with self.db:
+                    self.db.execute("DELETE FROM commands WHERE batch_id=?", (identifier,))
+                    self.db.execute("DELETE FROM claims WHERE batch_id=?", (identifier,))
+                    self.db.execute("DELETE FROM batches WHERE id=?", (identifier,))
+                raise
+            return self.get(identifier)
+
+    def _finish_initialization(self, frozen, state):
+        identifier = frozen["id"]
+        for member in frozen["members"]:
+            current = self.adapters.inspect(member["kind"], member["plan_id"], member["expected_sha256"])
+            if current["reasons"] or current["_resource_refs"] != member["_resource_refs"] or current["_source_version"] != member["_source_version"]:
+                raise HTTPException(409, "冻结期间子计划或输入版本发生变化")
+            self.adapters.pin(identifier, member)
+        state.update(status="READY", initializing=False, reason=None)
+        with self.db:
+            self._save(identifier, state)
+
+    def _actions(self, frozen, state):
+        if state["archived"]:
+            return []
+        if state["status"] == "READY":
+            return ["start", "cancel", "archive"]
+        if state["status"] in ACTIVE:
+            return ["cancel"] if state["status"] == "RUNNING" else []
+        actions = ["archive"]
+        if state["status"] != "COMPLETE" and self._elapsed(state) < frozen["budgets"]["max_elapsed_seconds"] and state["usage"]["dispatches"] < frozen["budgets"]["max_dispatches"]:
+            actions.insert(0, "resume")
+        return actions
+
+    def get(self, identifier):
+        with self.gate.lock:
+            frozen, state = self._load(identifier)
+            members, units, families = [], {}, set()
+            outcomes = dict.fromkeys(OUTCOMES, 0)
+            for member, entry in zip(frozen["members"], state["members"]):
+                observed = entry["observation"]
+                produced = observed.get("published_episodes", 0) if member["kind"] == "model" else observed.get("accepted_episodes", 0)
+                summary = units.setdefault(member["target_unit"], {"unit": member["target_unit"], "target": 0, "produced": 0, "shortfall": 0})
+                summary["target"] += member["target_episodes"]
+                summary["produced"] += produced
+                summary["shortfall"] += max(0, member["target_episodes"] - produced)
+                families.update(observed.get("source_family_ids", []))
+                for outcome in OUTCOMES:
+                    outcomes[outcome] += observed.get("outcomes", {}).get(outcome, 0)
+                members.append({**public_member(member), **deepcopy(observed),
+                    "current_job_id": entry["current_job_id"], "shortfall": max(0, member["target_episodes"] - produced),
+                    "attempted_candidates": observed.get("attempted_candidates", 0),
+                    "accepted_episodes": observed.get("accepted_episodes", 0), "published_episodes": observed.get("published_episodes", 0),
+                    "outcomes": observed.get("outcomes", dict.fromkeys(OUTCOMES, 0)), "outputs": observed.get("outputs", []),
+                    "child_jobs": observed.get("child_jobs", []), "attempts": observed.get("attempts", [])})
+            return {key: deepcopy(frozen[key]) for key in ("id", "name", "created_at", "plan_sha256", "budgets")} | {
+                "status": state["status"], "archived": state["archived"], "revision": state["revision"], "epoch": state["epoch"],
+                "reason": state["reason"], "elapsed_seconds": self._elapsed(state), "usage": deepcopy(state["usage"]),
+                "members": members, "totals": {"by_unit": list(units.values()), "unique_source_families": len(families),
+                    "attempted_candidates": sum(item["attempted_candidates"] for item in members), "outcomes": outcomes},
+                "available_actions": self._actions(frozen, state), "budget_notes": BUDGET_NOTES,
+                "capacity": self.manager.compute_lock.snapshot()}
+
+    def list(self, *, page=1, page_size=20, status=None, archived=None, q=""):
+        with self.gate.lock:
+            items = []
+            for row in self.db.execute("SELECT id,frozen,state FROM batches ORDER BY created_at DESC,id DESC"):
+                frozen, state = json.loads(row["frozen"]), json.loads(row["state"])
+                if status is not None and state["status"] != status or archived is not None and state["archived"] != archived:
+                    continue
+                if q.casefold() not in (frozen["name"] + " " + frozen["id"]).casefold():
+                    continue
+                items.append(row["id"])
+            result = self._page(items, page, page_size)
+            result["items"] = [self.get(identifier) for identifier in result["items"]]
+            return result
+
+    def _validate_members(self, identifier, frozen):
+        for member in frozen["members"]:
+            current = self.adapters.inspect(member["kind"], member["plan_id"], member["expected_sha256"], fresh=False)
+            if current["reasons"]:
+                raise HTTPException(409, "; ".join(current["reasons"]))
+            if current["_resource_refs"] != member["_resource_refs"] or current["_source_version"] != member["_source_version"]:
+                raise HTTPException(409, "批次输入保护引用身份改变")
+            if self.claimed_by(member["kind"], member["plan_id"]) != identifier:
+                raise HTTPException(409, "批次成员所有权缺失")
+            self.adapters.check_pins(identifier, member)
+
+    def action(self, identifier, operation, key=None):
+        if operation not in {"start", "resume", "cancel", "archive"}:
+            raise HTTPException(422, "未知批次操作")
+        with self.gate.as_owner(identifier):
+            self._assert_owner()
+            request = {"id": identifier, "operation": operation}
+            if self._command(key, identifier, operation, request):
+                if operation == "archive":
+                    self.adapters.unpin(identifier)
+                    with self.db:
+                        self.db.execute("DELETE FROM claims WHERE batch_id=?", (identifier,))
+                return self.get(identifier)
+            frozen, state = self._load(identifier)
+            if state["archived"]:
+                if operation != "archive":
+                    raise HTTPException(409, "批次已归档")
+            elif operation in {"start", "resume"}:
+                if operation == "start" and state["status"] in ACTIVE | {"COMPLETE"}:
+                    pass
+                else:
+                    allowed = state["status"] == "READY" if operation == "start" else state["status"] not in ACTIVE | {"READY", "COMPLETE"}
+                    if not allowed:
+                        raise HTTPException(409, "当前批次状态不允许该操作")
+                    self._validate_members(identifier, frozen)
+                    if self._elapsed(state) >= frozen["budgets"]["max_elapsed_seconds"]:
+                        raise HTTPException(409, "冻结批次累计时间预算已耗尽")
+                    if state["usage"]["dispatches"] >= frozen["budgets"]["max_dispatches"]:
+                        raise HTTPException(409, "冻结批次派发次数预算已耗尽")
+                    eligible = []
+                    for member, entry in zip(frozen["members"], state["members"]):
+                        if entry.get("intent") and entry["intent"]["status"] == "pending":
+                            raise HTTPException(409, "尚有未核定派发意图，请等待控制器核对")
+                        if not entry["observation"].get("settled", True):
+                            raise HTTPException(409, "子任务仍在收尾，不能恢复")
+                        eligible.append(self.adapters.can_resume(member, entry))
+                    if not any(eligible):
+                        raise HTTPException(409, "没有可恢复成员；子计划目标已满足或其冻结预算已耗尽")
+                    state.update(status="RUNNING", active_since=self.clock(), epoch=state["epoch"] + 1, reason=None)
+                    for entry, selected in zip(state["members"], eligible):
+                        entry["eligible_epoch"] = state["epoch"] if selected else 0
+            elif operation == "cancel":
+                if state["status"] in ACTIVE:
+                    state.update(status="CANCELLING", reason="user_cancelled")
+                elif state["status"] == "READY":
+                    self._halt(state, "CANCELLED", "user_cancelled")
+                    for entry in state["members"]:
+                        entry["observation"].update(status="CANCELLED", settled=True)
+            elif operation == "archive":
+                if state["status"] in ACTIVE or any(not entry["observation"].get("settled", True) for entry in state["members"]):
+                    raise HTTPException(409, "批次子任务仍在执行或收尾，不能归档")
+                state["archived"] = True
+            with self.db:
+                self._save(identifier, state)
+                self._record_command(key, identifier, operation, request)
+            if operation == "archive":
+                self.adapters.unpin(identifier)
+                with self.db:
+                    self.db.execute("DELETE FROM claims WHERE batch_id=?", (identifier,))
+            return self.get(identifier)
+
+    def _acknowledge(self, entry, child_id):
+        entry["intent"]["status"] = "acknowledged"
+        if child_id not in entry["job_ids"]:
+            entry["job_ids"].append(child_id)
+        entry["current_job_id"] = child_id
+
+    def _new_intent(self, identifier, frozen, state, index):
+        member, entry = frozen["members"][index], state["members"][index]
+        reserve = member["initial_output_bytes"] if member["kind"] == "generation" or not entry.get("intent") else 0
+        if state["usage"]["dispatches"] >= frozen["budgets"]["max_dispatches"]:
+            return "max_dispatches"
+        if state["usage"]["reserved_output_bytes"] + reserve > frozen["budgets"]["max_reserved_output_bytes"]:
+            return "max_reserved_output_bytes"
+        retry_of = entry["current_job_id"] if member["kind"] == "generation" else None
+        operation = "execute" if member["kind"] == "model" and not entry.get("intent") else "resume" if member["kind"] == "model" else "retry" if retry_of else "submit"
+        intent = {"key": "batch-" + digest([identifier, index, state["epoch"], state["usage"]["dispatches"]]),
+                  "operation": operation, "retry_of": retry_of, "status": "pending", "created_at": now()}
+        entry.update(intent=intent, eligible_epoch=0)
+        entry["observation"] = {**entry["observation"], "status": "DISPATCHING", "settled": False, "reason": None}
+        state["usage"]["dispatches"] += 1
+        state["usage"]["reserved_output_bytes"] += reserve
+        with self.db:
+            self._save(identifier, state)
+        return None
+
+    def _refresh(self, member, entry, *, cancelling=False):
+        intent = entry.get("intent")
+        if intent and intent["status"] == "pending":
+            existing = self.adapters.reconcile(member, intent)
+            if existing:
+                self._acknowledge(entry, existing)
+            elif cancelling:
+                # Local synchronous calls have no outstanding network request:
+                # absence from the durable child ledger proves no child exists.
+                intent["status"] = "abandoned"
+                entry["observation"].update(status="CANCELLED", settled=True, reason="cancelled_before_dispatch")
+                return
+        if intent and intent["status"] == "acknowledged":
+            if cancelling:
+                self.adapters.cancel(member, entry)
+            entry["observation"] = self.adapters.observe(member, entry)
+        elif cancelling and intent is None:
+            entry["observation"].update(status="CANCELLED", settled=True)
+
+    def tick(self, identifier):
+        with self.gate.as_owner(identifier):
+            self._assert_owner()
+            frozen, state = self._load(identifier)
+            if state["status"] not in ACTIVE or state["archived"]:
+                return self.get(identifier)
+            if state["status"] == "RUNNING" and self._elapsed(state) >= frozen["budgets"]["max_elapsed_seconds"]:
+                state.update(status="CANCELLING", reason="max_elapsed_seconds")
+            cancelling = state["status"] == "CANCELLING"
+            # Persist cancellation before any child mutation or crash boundary.
+            with self.db:
+                self._save(identifier, state)
+            for member, entry in zip(frozen["members"], state["members"]):
+                try:
+                    self._refresh(member, entry, cancelling=cancelling)
+                except Exception as exc:
+                    entry["observation"].update(reason=error_text(exc), status="ATTENTION", settled=False)
+            if not cancelling:
+                for index, (member, entry) in enumerate(zip(frozen["members"], state["members"])):
+                    if self._elapsed(state) >= frozen["budgets"]["max_elapsed_seconds"]:
+                        state.update(status="CANCELLING", reason="max_elapsed_seconds")
+                        break
+                    intent = entry.get("intent")
+                    if intent is None or intent["status"] != "pending":
+                        if entry["eligible_epoch"] != state["epoch"]:
+                            continue
+                        inflight = sum(not item["observation"].get("settled", True) for item in state["members"])
+                        if inflight >= frozen["budgets"]["max_inflight"]:
+                            continue
+                        reason = self._new_intent(identifier, frozen, state, index)
+                        if reason:
+                            state.update(status="CANCELLING", reason=reason)
+                            break
+                    try:
+                        self.adapters.check_pins(identifier, member)
+                        current = self.adapters.inspect(member["kind"], member["plan_id"], member["expected_sha256"], fresh=False)
+                        if current["reasons"]:
+                            raise HTTPException(409, "; ".join(current["reasons"]))
+                        child_id = self.adapters.dispatch(member, entry["intent"])
+                        self._acknowledge(entry, child_id)
+                        entry["observation"] = self.adapters.observe(member, entry)
+                    except HTTPException as exc:
+                        existing = self.adapters.reconcile(member, entry["intent"])
+                        if existing:
+                            self._acknowledge(entry, existing)
+                            entry["observation"].update(status="ATTENTION", settled=False, reason=error_text(exc))
+                        else:
+                            entry["intent"]["status"] = "failed"
+                            entry["observation"].update(status="BLOCKED", settled=True, reason=error_text(exc))
+                    except Exception as exc:
+                        # Keep the same intent and reserved budget until the
+                        # authoritative ledger establishes whether it happened.
+                        entry["observation"].update(status="ATTENTION", settled=False, reason=error_text(exc))
+                    with self.db:
+                        self._save(identifier, state)
+            settled = all(entry["observation"].get("settled", True) for entry in state["members"])
+            pending = any(entry["eligible_epoch"] == state["epoch"] for entry in state["members"])
+            if state["status"] == "CANCELLING" and settled:
+                self._halt(state, "CANCELLED" if state["reason"] == "user_cancelled" else "BUDGET_EXHAUSTED", state["reason"])
+            elif state["status"] == "RUNNING" and settled and not pending:
+                complete = all((entry["observation"].get("published_episodes", 0) if member["kind"] == "model" else entry["observation"].get("accepted_episodes", 0)) >= member["target_episodes"] and entry["observation"]["status"] in {"succeeded", "COMPLETE"} for member, entry in zip(frozen["members"], state["members"]))
+                blocked = any(entry["observation"]["status"] == "BLOCKED" for entry in state["members"])
+                self._halt(state, "COMPLETE" if complete else "BLOCKED" if blocked else "PARTIAL", None if complete else "成员未达到全部目标；保留实际产量和停止原因，需显式恢复")
+            with self.db:
+                self._save(identifier, state)
+            return self.get(identifier)
+
+    def _loop(self):
+        while not self.stop.wait(.25):
+            with self.gate.lock:
+                ids = [row[0] for row in self.db.execute("SELECT id FROM batches WHERE json_extract(state,'$.status') IN ('RUNNING','CANCELLING')")]
+            for identifier in ids:
+                if self.stop.is_set():
+                    break
+                try:
+                    self.tick(identifier)
+                except Exception as exc:
+                    with self.gate.lock:
+                        _, state = self._load(identifier)
+                        # Unknown child ownership is never converted to a
+                        # completed/blocked batch that could release its pins.
+                        state["reason"] = error_text(exc)
+                        with self.db:
+                            self._save(identifier, state)

@@ -6,6 +6,7 @@ import { DatasetOperations, DatasetRetention } from './DatasetOperations'
 import './generation.css'
 import ModelGenerationPanel from './ModelGenerationPanel'
 import GenerationCapabilitiesPanel from './GenerationCapabilitiesPanel'
+import GenerationBatchWorkbench from './GenerationBatchWorkbench'
 import type { GenerationDestination, GenerationNavigation } from './generation-navigation'
 
 type Recipe = {id: string; name: string; benchmark_id: string; task_id: string; backend_id: string; method: string; robot_id: string | string[]; control_mode: string; description: string; available: boolean; reason: string; validation_status: string; sampling_preset: string; source_episode_count?: number; source_kind?: 'dataset'|'official'; validation_accepted_episodes?: number; validation_target_episodes?: number; validation_quantity_shortfall?: boolean; validation_note?: string}
@@ -97,6 +98,7 @@ export default function GenerationCenter({view, refreshToken, showNotice, naviga
     {view === 'generations' && datasetResource.loading && <p role="status">正在读取源示范数据集…</p>}
     {view === 'generations' && <>
       <GenerationCapabilitiesPanel refreshToken={refreshToken} onOpen={onOpenDestination}/>
+      <GenerationBatchWorkbench showNotice={showNotice} onOpenDataset={setDatasetId}/>
       <ModelGenerationPanel key={navigation?.entrypoint.kind === 'model_collection' ? navigation.requestId : 'model'} navigation={navigation?.entrypoint.kind === 'model_collection' ? navigation : null} showNotice={showNotice}/>
       <GenerationForm key={navigation?.entrypoint.kind === 'recipe' ? navigation.requestId : 'recipe'} navigation={navigation?.entrypoint.kind === 'recipe' ? navigation : null} recipes={recipes} datasets={datasets} checking={checkingCatalog} catalogError={catalogError} historical={!!(catalog.data?.catalog_status.cached || catalog.data?.catalog_status.stale)} checkedAt={catalog.data?.catalog_status.checked_at || null} refreshing={catalog.refreshing || checkingCatalog} onRefresh={() => void catalog.refresh('/generation-recipes?background=true&refresh=true')} onCreated={job => {setSelected(job); refresh()}} showNotice={showNotice}/>
       <section className="section-panel generation-section">

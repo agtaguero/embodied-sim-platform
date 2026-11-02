@@ -1062,7 +1062,6 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .resource_generation.api import mount_resource_generation_api
     from .resource_evaluation.service import ResourceEvaluationService
     from .resource_evaluation.api import mount_resource_evaluation_api
-    from .model_generation.service import ModelGenerationService
     from .model_generation.api import mount_model_generation_api
     from .protocol_execution.service import ProtocolExecutionService
     from .protocol_execution.api import mount_protocol_execution_api
@@ -1071,12 +1070,15 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .generation.catalog import get_catalog as generation_catalog
     from .generation.catalog import resolve_recipe as resolve_generation_recipe
     from .generation.preview import mount_preview_api
-    from .generation_display import DisplayGenerationService
+    from .generation_batches.controls import BatchMutationGate, ControlledGenerationService, ControlledModelGenerationService
+    from .generation_batches.service import BatchService
+    from .generation_batches.api import mount_generation_batches_api
     from .generation.capture import mount_capture_api
     from .generation.capture_admission import AdmissionCaptureService, get_catalog as capture_admission_catalog
-    generation = DisplayGenerationService(manager, lambda: generation_catalog(manager.config()),
+    batch_gate = BatchMutationGate()
+    generation = ControlledGenerationService(manager, lambda: generation_catalog(manager.config()),
         recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id),
-        display_loader=generation_catalog)
+        display_loader=generation_catalog, batch_gate=batch_gate)
     capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog()))
     resources = ResourceService(manager.directory)
     resource_execution = ResourceExecutionService(resources, manager.directory)
@@ -1092,9 +1094,11 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     manager.resource_evaluation = resource_evaluation
     generation.resource_bindings = resource_generation
     dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
-    model_generation = ModelGenerationService(manager, resource_evaluation, data_assets, dataset_assets)
+    model_generation = ControlledModelGenerationService(manager, resource_evaluation, data_assets, dataset_assets, batch_gate=batch_gate)
     manager.model_generation = model_generation
     generation_workbench = GenerationWorkbench(generation, resources.repository, manager.models, data_assets.registry)
+    generation_batches = BatchService(manager, generation, model_generation, data_assets, dataset_assets, resources.repository, batch_gate)
+    batch_gate.attach(generation_batches)
     protocol_plans = ProtocolPlanService(manager.directory)
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
@@ -1115,7 +1119,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             manager.start()
             resource_evaluation.start()
             dataset_assets.start()
-            for service in (model_generation, generation, dataset_compositions, official_acquisitions, capture):
+            for service in (model_generation, generation, dataset_compositions, official_acquisitions, capture, generation_batches):
                 started.append(service)
                 service.start()
             yield
@@ -1160,6 +1164,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.resource_generation = resource_generation
     app.state.resource_evaluation = resource_evaluation
     app.state.model_generation = model_generation
+    app.state.generation_batches = generation_batches
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
     app.state.protocol_execution = protocol_execution
@@ -1185,6 +1190,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_resource_generation_api(app, generation, resource_generation)
     mount_resource_evaluation_api(app, resource_evaluation)
     mount_model_generation_api(app, model_generation)
+    mount_generation_batches_api(app, generation_batches)
     mount_preview_api(app, generation)
     mount_capture_api(app, capture)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
