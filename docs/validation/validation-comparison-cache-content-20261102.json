@@ -1,6 +1,6 @@
 {
   "schema": "comparison-cache-content-validation.v1",
-  "status": "VERIFIED_AWAITING_MAIN_INTEGRATION",
+  "status": "VERIFIED_MERGED_MAIN",
   "base_main": "fe03768",
   "scope": "Verify index/report bytes on every read, reuse canonical export check only for identical verified content",
   "initial_regression": {
@@ -75,11 +75,30 @@
   "execution_sources_unchanged": 207,
   "native_execution": false,
   "cleanup": {
+    "status": "complete",
+    "initial_failed_full": "/tmp/model-generation-history-20261102/initial-cleanup/summary.json",
+    "fixed_full": "/tmp/model-generation-history-20261102/fixed-cleanup/combined-summary.json",
+    "postmerge": "/tmp/model-generation-history-20261102/postmerge-cleanup/summary.json",
     "focused": "/tmp/model-generation-history-20261102/cache-fix/cleanup-result.json",
-    "full": "pending final fixture cleanup"
+    "retained": "Original failed and passing JUnit/log, compact reports, verified compressed ledgers, browser screenshots and cache reproducer; user data, models and download/runtime caches preserved.",
+    "fixed_full_regular_files": 51554,
+    "postmerge_regular_files": 411
   },
   "main_integration": {
-    "merged": false,
-    "pushed": false
+    "merged": true,
+    "mode": "ff-only",
+    "main_head": "0e324a7",
+    "cache_fix_commit": "9ce0d8c",
+    "history_commit": "0e324a7",
+    "rebased_onto": "32eee90",
+    "six_verified_code_subtrees_unchanged_after_rebase": true,
+    "postmerge_tests": 98,
+    "main_browser_checks": 4,
+    "identical_build_files": 7,
+    "five_user_databases_unchanged": true,
+    "worktree_archived": true,
+    "branch_deleted": true,
+    "pushed": false,
+    "evidence": "/tmp/model-generation-history-20261102/main-postchecks.json"
   }
 }

@@ -409,14 +409,17 @@
     ]
   },
   "subsequent_regression": {
-    "unit": "model-generation-history; uncommitted separate worktree",
-    "status": "investigating; not accepted or merged",
+    "unit": "model-generation-history",
+    "status": "resolved in main by 9ce0d8c; original failure evidence retained",
     "tests": 6242,
     "failed": 4,
     "passed": 6199,
     "skipped": 39,
     "scope": "Existing evaluation comparison file fingerprint cache on tmpfs",
     "evidence": "/tmp/model-generation-history-20261102/full-tests.xml",
-    "note": "This later failure remains open. The prior route-index run had 6223 tests with zero failures; its historical evidence is not a claim that the new regression passed."
+    "note": "The initial tmpfs failure is retained as historical evidence and has now been resolved. The prior route-index run had 6223 tests with zero failures; the fixed later run is independently recorded.",
+    "fixed_passed": 6213,
+    "fixed_skipped": 39,
+    "resolution": "validation-comparison-cache-content-20261102.json"
   }
 }
