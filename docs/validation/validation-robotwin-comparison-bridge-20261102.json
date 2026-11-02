@@ -3,7 +3,7 @@
   "date": "2026-11-02",
   "base_commit": "c556901b72ffbee1978cd72bcaedb1b35c4759cf",
   "branch": "codex/robotwin-comparison-bridge",
-  "status": "full_regression_passed_ready_for_linear_main_integration",
+  "status": "merged_and_postchecked",
   "scope": [
     "RoboTwin native candidate/slot ledger adapter into existing comparison snapshots, pagination and complete export",
     "native composed members with frozen budgets and per-stream durable dispatch intents",
@@ -14,7 +14,7 @@
     "comparison_composition_regression": {
       "passed": 162,
       "failed": 0,
-      "junit": "/tmp/robotwin-bridge-evidence/targeted-final.xml"
+      "junit": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/targeted-final.xml"
     },
     "native_service_ledger_wiring_regression": {
       "passed": 97,
@@ -23,12 +23,12 @@
     "final_availability_and_composition_regression": {
       "passed": 34,
       "failed": 0,
-      "junit": "/tmp/robotwin-bridge-evidence/availability-final.xml"
+      "junit": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/availability-final.xml"
     },
     "counted_rollout_error_regression": {
       "passed": 1,
       "failed": 0,
-      "junit": "/tmp/robotwin-bridge-evidence/counted-error.xml"
+      "junit": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/counted-error.xml"
     },
     "frontend_build": {
       "command": "PATH=/home/byd/.nvm/versions/node/v24.13.0/bin:$PATH npm --prefix apps/web run build",
@@ -66,7 +66,7 @@
         1440,
         390
       ],
-      "result": "/tmp/robotwin-bridge-evidence/browser-result.json"
+      "result": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/browser-result.json"
     },
     "retained_native_readback": {
       "source": "retained_native_ledger_readonly",
@@ -178,23 +178,59 @@
       "failed": 0,
       "warnings": 3,
       "duration_seconds": 783.65,
-      "junit": "/tmp/robotwin-bridge-evidence/full-regression.xml",
+      "junit": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/full-regression.xml",
       "isolation": "SIM_PLATFORM_DATA=/tmp/robotwin-bridge-full-data; --basetemp=/tmp/robotwin-bridge-full-pytest; main venv; safe temporary runtime aliases",
       "skip_recheck": {
         "passed": 3,
         "failed": 0,
-        "junit": "/tmp/robotwin-bridge-evidence/skips-recheck.xml",
+        "junit": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/skips-recheck.xml",
         "scope": "Copied frozen fixture plus explicit SIM_PLATFORM_RUNTIME_ROOT resolve worktree/environment skips; source AST/NumPy checks only"
       },
       "remaining_skip": "test_real_libero_saved_state_warmup_cameras_and_control requires explicit native LIBERO environment; no execution identity changed"
+    },
+    "postmerge": {
+      "main_integration_commit": "2280171e3ce54ad7110ce3c01020a7862e4c9e04",
+      "passed": 51,
+      "failed": 0,
+      "duration_seconds": 18.08,
+      "junit": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/postmerge.xml",
+      "scope": [
+        "native bridge",
+        "comparison API",
+        "integration wiring"
+      ],
+      "frontend_build_files_byte_identical": 9,
+      "browser": {
+        "passed": true,
+        "check_groups": 6,
+        "javascript_errors": [],
+        "mutations_attempted": [],
+        "result": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/main-browser-result.json"
+      }
     }
   },
   "preservation": {
-    "production_service_and_databases_written": false,
     "new_gpu_or_native_runs": false,
     "native_execution_source_changes": [],
     "native_evidence_location": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-native-acceptance-20261102",
-    "archived_reference_paths": "Temporary /tmp alias restored only while reading immutable original references; removed afterward; no evidence records rewritten"
+    "archived_reference_paths": "Temporary /tmp alias restored only while reading immutable original references; removed afterward; no evidence records rewritten",
+    "business_rows_changed": false,
+    "main_business_databases_unchanged": 9,
+    "main_business_tables_unchanged": 67,
+    "key_READY_model_ids": [
+      "111a617844eb446e",
+      "a8b06ac947474917",
+      "c17054774feb4290",
+      "d06882e791ea4fb7"
+    ],
+    "service_restart": {
+      "old_pid": 3989203,
+      "new_pid": 4027010,
+      "same_argv_cwd_and_environment": true,
+      "idle_checked_before_restart": true,
+      "log": "/home/byd/Projects/sim-platform/.local-data/logs/control/robotwin-bridge-20261102.log",
+      "evidence": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/main-restart.json"
+    }
   },
   "cleanup": {
     "schema": "robotwin-bridge-cleanup.v1",
@@ -204,7 +240,7 @@
     "preserved": [
       "official data/models/environments/download caches",
       "current native acceptance evidence (read only)",
-      "compact evidence in /tmp/robotwin-bridge-evidence",
+      "compact evidence in /home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102",
       "apps/web/dist for root integration verification"
     ]
   },
@@ -213,7 +249,8 @@
     "Native reference pipeline remains NOT_VERIFIED; no official score, mixed benchmark aggregate or full benchmark long-run claim",
     "Native snapshot verifies ledger and frozen small-file references, not every trajectory/image byte; candidate API remains attachment readback path",
     "Frozen native budgets are per configuration stream and do not reset on resume",
-    "Local integration only; no push or PR"
+    "Local integration only; no push or PR",
+    "Only explicit native LIBERO opt-in test remains unexecuted; no new GPU/model qualification was required for unchanged executor identity"
   ],
   "integration_files_overlap": [
     "local_platform/server.py: ComposedEvaluationService now receives robotwin_execution; preserve later RoboCasa wiring when integrating"
@@ -239,5 +276,31 @@
     "parent_review": "Core native adapter, composition dispatch, model union, comparison and UI reviewed; no blockers",
     "main_base_unchanged": "c556901b72ffbee1978cd72bcaedb1b35c4759cf",
     "no_merge_commits": true
-  }
+  },
+  "evidence_current_root": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102",
+  "cleanup_postmerge": {
+    "schema": "robotwin-bridge-cleanup.v1",
+    "files_removed": 455,
+    "logical_bytes_removed": 47535168,
+    "processes_referencing_targets": [],
+    "preserved": [
+      "official data/models/environments/download caches",
+      "current native acceptance evidence (read only)",
+      "compact evidence in /home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102",
+      "apps/web/dist for root integration verification"
+    ]
+  },
+  "cleanup_totals": {
+    "files_removed": 64470,
+    "logical_bytes_removed": 1062803158,
+    "remaining_test_databases": [],
+    "worktree_dependency_aliases_removed": true,
+    "main_build_preserved": true,
+    "evidence_migration": "59 files (6724644 bytes) moved by rename and SHA-256 verified; location manifest retained",
+    "worktree_retirement_record": "/home/byd/Projects/sim-platform/.local-data/validation/robotwin-comparison-bridge-20261102/worktree-retirement.json"
+  },
+  "approval_review_notes": [
+    "Initial whole-worktree private .local-data deletion rejected until all tables audited; resolved with exact file inventory, empty business-table proof and explicit bootstrap metadata exception",
+    "Post-test cleanup including duplicate worktree dist was rejected as possibly touching main build; narrowed to owned /tmp and worktree caches. Both builds preserved through parity verification; no pending approval block"
+  ]
 }
