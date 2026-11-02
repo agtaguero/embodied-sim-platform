@@ -3,7 +3,7 @@
   "date": "2026-11-02",
   "base_commit": "4424b57a77f0fac39ba1699da7e06cd01327e1a8",
   "branch": "codex/protocol-report-scale",
-  "status": "verified_pending_main_integration",
+  "status": "accepted_local_unit",
   "scope": "Read-only immutable comparison snapshots, bounded pages and lossless deduplicated full export; no native identity changes",
   "checks": {
     "focused_pytest": {
@@ -116,15 +116,48 @@
     "old_v1_downloads": "Remain valid under their original schema"
   },
   "cleanup": {
-    "status": "in_progress",
+    "status": "completed",
     "retained_full_report": "retained-reports/synthetic-26000-cases-report-v2.json.gz",
     "retention_reason": "Self-contained synthetic format fixture for composed-plan and G4 checks; all 26000 cases independently verified; source databases/cache duplicate not needed",
     "compressed_bytes": 27239167,
     "decompressed_sha256": "7d10dc97744f74ec67ac83d8f87bbebfa0f0dd7bdc6b53d4e7fdf4cb9110fbee",
-    "evidence": "retained-reports.json; cleanup/"
+    "evidence": "retained-reports.json; cleanup/",
+    "test_scratch_files": 52109,
+    "test_scratch_bytes": 2539379006,
+    "earlier_core_bytes": 53370880,
+    "earlier_store_bytes": 13555326,
+    "worktree_owned_bytes": 680084,
+    "owned_aliases_removed": 6,
+    "targets_preserved": true,
+    "protected": "Real environments, model weights, native assets, official data and install/download/build caches retained; no existing native archive changed"
   },
   "main_integration": {
-    "status": "pending"
+    "status": "fast_forward_merged_and_verified",
+    "implementation_commit": "d848b632a15572bae9ba9e4f06a08c27bc83ed00",
+    "postmerge_pytest": {
+      "passed": 168,
+      "warnings": 1,
+      "seconds": 31.18
+    },
+    "frontend_build": "passed; all 7 files byte-identical to verified build",
+    "readonly_browser": {
+      "checks": 5,
+      "page_errors": 0,
+      "console_errors": 0,
+      "http_errors": 0,
+      "business_writes": 0,
+      "not_applicable": "Main has no saved protocol plans; mounted comparison interactions verified in isolated 26000-case browser fixture",
+      "evidence": "postmerge-browser/result.json"
+    },
+    "existing_data": "All 46 table counts and content hashes in 5 user databases unchanged",
+    "service": {
+      "pid": 3650361,
+      "port": 8080,
+      "code_commit": "d848b632a15572bae9ba9e4f06a08c27bc83ed00",
+      "log": ".local-data/logs/platform-protocol-report-scale-20261102.log"
+    },
+    "pushed": false,
+    "branch_cleanup": "After this closeout commit, archive the completed worktree and delete the merged branch; final result recorded in offline closeout.json"
   },
   "remaining": [
     "Combined multi-model/version/benchmark plans and other execution sources",
@@ -134,5 +167,9 @@
     "G1/G2/G3 remaining goals and G4 integrated acceptance",
     "Training and teleoperation next phase; K8s after five local functions"
   ],
-  "evidence_archive": ".local-data/validation/protocol-report-scale-20261102"
+  "evidence_archive": ".local-data/validation/protocol-report-scale-20261102",
+  "verification_notes": [
+    "Initial postmerge command referenced a nonexistent plans API test file; no tests ran. Corrected to test_protocol_plans.py; final 168 passed.",
+    "Supplemental browser response fixtures validate difference/partial rendering only; never count as native performance results."
+  ]
 }
