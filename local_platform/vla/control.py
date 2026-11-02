@@ -18,6 +18,14 @@ from .catalog import MODELS, ROOT, paths
 from .profile import IO_PROFILE, protocol
 
 
+def owns_model(model):
+    """Keep the original single-arm checkpoints separate from other profiles."""
+    return (model.get("algorithm") in MODELS and model.get("model_kind") == "vision_language_action"
+            and model.get("execution_profile") in (None, IO_PROFILE)
+            and model.get("io_profile_id") in (None, IO_PROFILE)
+            and model.get("benchmark_id") in (None, "libero"))
+
+
 def runtime_identity(key):
     locations = paths(key)
     result = subprocess.run([str(locations["python"]), "-I", "-c",
@@ -50,6 +58,12 @@ class PretrainedControl:
         self.processes = {}
         self._pending_execution_cleanup = {}
 
+    def _owned(self, identifier):
+        model = self.models.model(identifier)
+        if not owns_model(model):
+            raise HTTPException(409, "此模型不属于公开单臂检查点验证；请使用对应执行 profile 的验证入口")
+        return model
+
     def catalog(self):
         registered = self.models.list()
         items = []
@@ -73,7 +87,7 @@ class PretrainedControl:
                     row.update(status="NOT_INSTALLED", error=str(exc))
                 except (OSError, ValueError, KeyError, TypeError) as exc:
                     row.update(status="REJECTED", error=str(exc))
-            model = next((m for m in registered if m.get("algorithm") == key), None)
+            model = next((m for m in registered if m.get("algorithm") == key and owns_model(m)), None)
             if model and row["status"] != "REJECTED" and row["status"] != "NOT_INSTALLED":
                 row.update(status=model["status"], model_id=model["id"], error=model.get("error"))
             elif model:
@@ -88,9 +102,11 @@ class PretrainedControl:
     def submit(self, key):
         if key not in MODELS:
             raise HTTPException(404, "未知公开模型")
+        if self.stop.is_set():
+            raise HTTPException(409, "模型验证服务正在停止")
         with self.models.lock:
             for model in self.models.list():
-                if model.get("algorithm") == key and model["status"] == "VALIDATING":
+                if model.get("algorithm") == key and owns_model(model) and model["status"] == "VALIDATING":
                     return model
             try:
                 locations = paths(key)
@@ -106,7 +122,7 @@ class PretrainedControl:
             folder = self.models.directory / "models" / identifier
             folder.mkdir(parents=True)
             manifest = {"id": identifier, "name": MODELS[key]["name"], "created_at": now(), "algorithm": key,
-                "model_kind": "vision_language_action", "io_profile_id": IO_PROFILE,
+                "model_kind": "vision_language_action", "io_profile_id": IO_PROFILE, "execution_profile": IO_PROFILE,
                 "task_id": "LIBERO-10", "benchmark_id": "libero",
                 "weights_sha256": weights, "installation_sha256": digest(installation), "runtime": runtime,
                 "observation_fixture_sha256": file_sha256(fixture),
@@ -129,16 +145,13 @@ class PretrainedControl:
         with self.models.lock:
             if execution_lease is not None:
                 execution_lease.assert_current()
-            model = self.models.model(identifier)
+            model = self._owned(identifier)
             if model["status"] == "VALIDATING":
                 model.update(changes)
                 self.models._save("models", model)
             return model
 
     def cancel(self, identifier):
-        model = self.models.model(identifier)
-        if model.get("model_kind") != "vision_language_action":
-            raise HTTPException(409, "此模型没有异步 VLA 验证")
         model = self._update(identifier, status="REJECTED", error="用户已取消模型验证", validation_stage="cancelled")
         with self.models.lock:
             process = self.processes.get(identifier)
@@ -150,7 +163,7 @@ class PretrainedControl:
         self.stop.set()
         with self.models.lock:
             identifiers = [m["id"] for m in self.models.list()
-                           if m.get("model_kind") == "vision_language_action" and m["status"] == "VALIDATING"]
+                           if owns_model(m) and m["status"] == "VALIDATING"]
         errors = []
         for identifier in identifiers:
             try:
@@ -165,7 +178,7 @@ class PretrainedControl:
         for identifier, (process, lease, outcome) in pending:
             _reap_execution(self.models, self.processes, self._pending_execution_cleanup,
                             identifier, process, lease, outcome)
-        if self.processes or (self.thread and self.thread.is_alive()):
+        if self.processes or self._pending_execution_cleanup or (self.thread and self.thread.is_alive()):
             raise errors[-1] if errors else RuntimeError("模型验证子进程尚未完成回收")
 
     def dispatch(self):
@@ -181,10 +194,10 @@ class PretrainedControl:
                 logging.getLogger(__name__).exception("Model validation failed: %s", identifier)
 
     def execute(self, identifier):
-        model = self.models.model(identifier)
+        model = self._owned(identifier)
         if model["status"] != "VALIDATING":
             return
-        cancelled = lambda: self.stop.is_set() or self.models.model(identifier)["status"] != "VALIDATING"
+        cancelled = lambda: self.stop.is_set() or self._owned(identifier)["status"] != "VALIDATING"
         lease = _claim_execution_lease(self.compute_lock, "model_validation", identifier, cancelled)
         if lease is None:
             return
@@ -238,6 +251,8 @@ class PretrainedControl:
 
 
 def evaluation_protocol(model, task_id=None, init_state_index=0, episodes=1):
+    if "robotwin-aloha-agilex-joint.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
+        raise ValueError("RoboTwin 双臂模型必须通过独立的官方 v2 计划入口执行")
     if model.get("model_kind") != "vision_language_action":
         from local_platform.model_control import PROTOCOL
         return PROTOCOL

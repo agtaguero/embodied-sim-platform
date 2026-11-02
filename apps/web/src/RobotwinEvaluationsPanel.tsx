@@ -1,10 +1,11 @@
 import {useEffect, useRef, useState} from 'react'
 import {Bot, Camera, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square} from 'lucide-react'
+import {isRobotwinModel} from './external-models'
 import './RobotwinEvaluationsPanel.css'
 
 type Page<T> = {items: T[]; total: number; offset?: number; limit?: number}
 type Plan = {id: string; name: string; protocol_id: string; plan_sha256: string; archived: boolean; executable: boolean}
-type BilateralModel = {id?: string; name: string; status: string; reasons: string[]; error?: string; execution_profile: string; can_validate?: boolean}
+type BilateralModel = {id?: string; algorithm: string; io_profile_id?: string; manifest_sha256?: string; identity_sha256?: string; name: string; status: string; reasons: string[]; error?: string; execution_profile: string; can_validate?: boolean}
 type Options = {
   protocol_id: string
   plans: Page<Plan>
@@ -99,7 +100,7 @@ export default function RobotwinEvaluationsPanel() {
   const candidateRevision = selectedCandidate ? `${selectedCandidate.stage}:${selectedCandidate.status}:${selectedCandidate.outcome}:${selectedCandidate.returned_actions}` : ''
   const refresh = () => setRevision(value => value + 1)
   useEffect(() => () => actionController.current?.abort(), [])
-  useEffect(() => {setPreview(null)}, [planId, modelId, name])
+  useEffect(() => {setPreview(null)}, [planId, modelId, name, selectedPlan?.plan_sha256, selectedModel?.status, selectedModel?.manifest_sha256, selectedModel?.identity_sha256])
 
   useEffect(() => {
     const controller = new AbortController(); let timer = 0
@@ -108,9 +109,10 @@ export default function RobotwinEvaluationsPanel() {
       try {
         const value = await api<Options>(`${base}/options?offset=${optionsOffset}&limit=${size}`, {signal: controller.signal})
         if (controller.signal.aborted) return
-        setOptions(value); setOptionsError('')
+        const items = value.models.items.filter(item => item.algorithm === 'pi05-libero' && isRobotwinModel(item))
+        setOptions({...value, models: {...value.models, items}}); setOptionsError('')
         setPlanId(old => value.plans.items.some(item => item.id === old) ? old : value.plans.items.find(item => item.executable && !item.archived && item.protocol_id === protocolV2)?.id || '')
-        setModelId(old => value.models.items.some(item => item.id === old) ? old : value.models.items.find(item => item.id && item.status === 'READY')?.id || '')
+        setModelId(old => items.some(item => item.id === old) ? old : items.find(item => item.id && item.status === 'READY')?.id || '')
       } catch (error) {if (!controller.signal.aborted) setOptionsError(failure(error))}
       finally {
         if (!controller.signal.aborted) {setOptionsLoading(false); timer = window.setTimeout(() => void poll(), 5000)}
@@ -176,7 +178,7 @@ export default function RobotwinEvaluationsPanel() {
   const chooseStream = (id: string) => {setStreamId(id); setCandidateOffset(0); setCandidateKey(''); setCandidateDetail(null)}
   const body = () => {
     if (!selectedPlan || selectedPlan.protocol_id !== protocolV2 || !selectedPlan.executable || selectedPlan.archived) throw new Error('请选择可用的 v2 固定计划；v1 历史不会自动转换。')
-    if (!modelId) throw new Error('请先选择双臂模型版本。')
+    if (!selectedModel || selectedModel.algorithm !== 'pi05-libero' || !isRobotwinModel(selectedModel)) throw new Error('请选择 π0.5 的 RoboTwin 原生双臂模型版本。')
     return {plan_id: planId, model_id: modelId, name: name.trim(), capture: true}
   }
   const previewExecution = () => act('核对计划与执行身份', async signal => {
@@ -208,13 +210,15 @@ export default function RobotwinEvaluationsPanel() {
     await api(`${base}/${encode(executionId)}/streams/${encode(stream.stream_id)}/${action}`, {method: 'POST', ...(action === 'cancel' ? {} : {body: JSON.stringify(payload)}), signal})
     if (!signal.aborted) {refresh(); setNotice(action === 'cancel' ? '已请求取消当前配置。等待旧进程退出并完成清理后才能恢复。' : action === 'resume' ? '已提交恢复。保留已计分结果、实际种子与 RNG 链；恢复不会刷新累计预算。' : '已提交当前配置。实际执行状态与候选账本会自动更新。')}
   })
-  const canPreview = !!selectedPlan?.executable && !selectedPlan.archived && selectedPlan.protocol_id === protocolV2 && !!modelId && !optionsError
+  const canPreview = !!selectedPlan?.executable && !selectedPlan.archived && selectedPlan.protocol_id === protocolV2 && !!selectedModel && !optionsError
+  const canCreate = canPreview && selectedModel?.status === 'READY' && preview?.ready && preview.plan_id === planId && preview.model_id === modelId
   const canValidate = options?.models.configured && options.models.items.some(item => item.can_validate) && !optionsError
   const capacity = options?.capacity
 
-  return <section className="section-panel robotwin-evaluations" aria-label="RoboTwin 原生双臂工作台">
-    <div className="section-heading"><div><h2><Bot size={18}/>RoboTwin 原生双臂工作台</h2><p>三路真实相机 · 左右双臂 14 维原生关节动作 · Easy / Hard v2</p></div><button className="icon-button" aria-label="刷新 RoboTwin 工作台" disabled={!!busy} onClick={refresh}><RefreshCw size={16}/></button></div>
+  return <section id="robotwin-evaluations" className="section-panel robotwin-evaluations" aria-label="RoboTwin 原生双臂工作台">
+    <div className="section-heading"><div><h2><Bot size={18}/>π0.5 · RoboTwin 原生双臂工作台</h2><p>π0.5 的独立 checkpoint 与执行 profile · 三路相机 · 双臂 14 维关节动作</p></div><button className="icon-button" aria-label="刷新 RoboTwin 工作台" disabled={!!busy} onClick={refresh}><RefreshCw size={16}/></button></div>
     <div className="rw-body">
+      <p className="rw-profile-note">此版本仅用于 RoboTwin Aloha-AgileX 双臂执行，单独完成真实前向验证；LIBERO 单臂版本的验证状态不适用于此版本。</p>
       <p className="rw-note">完整协议为 50 任务 × Easy / Hard × 每配置 100 个有效位置，共 10,000 个位置。专家先筛选候选，再用同种子重建评测场景；候选种子与位置序号分别记录。</p>
       {error && <p className="rw-error" role="alert">{error}</p>}{notice && <p className="rw-notice" role="status">{notice}</p>}
       {busy && <p className="rw-loading" role="status"><LoaderCircle size={15} className="spin"/>{busy}…</p>}
@@ -230,15 +234,15 @@ export default function RobotwinEvaluationsPanel() {
             <div className="rw-capture-note"><Camera size={17}/><span>候选首尾图像已开启<small>保留 head、left wrist、right wrist 三路相机。</small></span></div>
           </div>
           <Pager offset={optionsOffset} total={options?.plans.total || 0} loading={optionsLoading} label="计划" onChange={setOptionsOffset}/>
-          {!options?.plans.items.length && <p className="rw-empty">暂无可选计划。请先在上方“版本化评测协议与任务集”选择 robotwin-easy-hard.v2，预览并保存计划，再刷新此工作台。</p>}
-          <p className="rw-muted">v1 保留历史语义，不自动转换为 v2。环境 smoke 或目录声明均不授予模型执行资格。</p>
+          {!options?.plans.items.length && <p className="rw-empty">暂无可选计划。请在<a href="#protocol-plans">“版本化评测协议与任务集”</a>选择 RoboTwin Easy / Hard v2，预览并保存计划，再刷新此工作台。</p>}
+          <p className="rw-muted">当前目录仅提供 v2；旧 v1 记录保留原始身份，不能转换或重新执行。执行前需完成本版本的真实前向与原生场景检查。</p>
           {selectedPlan && <details><summary>固定计划身份</summary><p>协议：<code>{selectedPlan.protocol_id}</code><br/>计划 ID：<code>{selectedPlan.id}</code><br/>计划 SHA256：<code>{selectedPlan.plan_sha256}</code></p></details>}
           <Reasons items={options?.models.reasons} title="双臂模型配置状态"/>
           {!options?.models.items.length && <p className="rw-empty">没有已登记的双臂模型；当前不具备可执行模型资格。</p>}
-          {!!options?.models.items.length && <div className="rw-models">{options.models.items.map((item, index) => <article className="rw-model" key={item.id || `installation-${index}`}><div className="rw-heading"><strong>{item.name}</strong><Status value={item.status}/></div><p className="rw-muted">{item.id || '尚未登记'}<br/>{item.execution_profile}</p><Reasons items={[...(item.reasons || []), ...(item.error ? [item.error] : [])]}/>{item.status === 'VALIDATING' && item.id && <button className="button secondary" onClick={() => void cancelValidation(item.id!)}><Square size={13}/>取消此模型验证</button>}</article>)}</div>}
-          <div className="rw-actions"><button className="button secondary" disabled={!canValidate} onClick={() => void validateModel()}><ShieldCheck size={15}/>显式验证双臂模型</button><span className="rw-muted">点击后才会排队加载真实模型；GET 不加载模型。</span></div>
+          {!!options?.models.items.length && <div className="rw-models">{options.models.items.map((item, index) => <article className="rw-model" key={item.id || `installation-${index}`}><div className="rw-heading"><strong>{item.name}</strong><Status value={item.status}/></div><p className="rw-muted">算法：π0.5 · 本体：Aloha-AgileX 双臂<br/>{item.id || '尚未登记'}<br/>{item.execution_profile}</p><Reasons items={[...(item.reasons || []), ...(item.error ? [item.error] : [])]}/>{item.status === 'VALIDATING' && item.id && <button className="button secondary" onClick={() => void cancelValidation(item.id!)}><Square size={13}/>取消此模型验证</button>}</article>)}</div>}
+          <div className="rw-actions"><button className="button secondary" disabled={!canValidate} onClick={() => void validateModel()}><ShieldCheck size={15}/>显式验证双臂模型</button><span className="rw-muted">点击后排队加载此双臂 checkpoint；浏览与刷新不会加载模型。</span></div>
           {selectedModel?.status !== 'READY' && modelId && <p className="rw-warning">所选模型尚未通过真实前向验证。执行资格以预览返回的阻塞原因为准。</p>}
-          <div className="rw-actions"><button className="button primary" disabled={!canPreview || !name.trim()} onClick={() => void previewExecution()}><FileCheck2 size={15}/>预览双臂执行资格</button><button className="button secondary" disabled={!canPreview || !preview?.ready || !name.trim()} onClick={() => void createExecution()}>创建固定执行记录</button></div>
+          <div className="rw-actions"><button className="button primary" disabled={!canPreview || !name.trim()} onClick={() => void previewExecution()}><FileCheck2 size={15}/>预览双臂执行资格</button><button className="button secondary" disabled={!canCreate || !name.trim()} onClick={() => void createExecution()}>创建固定执行记录</button></div>
         </>}
       </fieldset>
 

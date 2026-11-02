@@ -223,9 +223,11 @@ class GenerationWorkbench:
             row = rows.setdefault(key, task_row(key[0], key[1], scope="custom" if key[0] in {"portable", "custom"} else "benchmark"))
             append(row, *projected)
         try:
-            models = [item for item in self.models.list() if item.get("status") == "READY" and item.get("model_kind") == "vision_language_action"]
+            models = [item for item in self.models.list() if item.get("status") == "READY" and item.get("model_kind") == "vision_language_action"
+                      and "robotwin-aloha-agilex-joint.v1" not in (item.get("execution_profile"), item.get("io_profile_id"))]
             # Do not expose weights, paths, arbitrary metadata or executable commands.
-            models = [{"id": item["id"], "name": item.get("name") or item["id"]} for item in models]
+            models = [{"id": item["id"], "name": item.get("name") or item["id"],
+                       **{key: item.get(key) for key in ("algorithm", "execution_profile", "io_profile_id")}} for item in models]
         except (ValueError, OSError, sqlite3.Error) as exc:
             models = []
             errors.append({"source": "models", "error": str(exc)[:500]})

@@ -9,7 +9,7 @@ from local_platform.evaluation_protocols import ProtocolError, digest, get_proto
 from local_platform.protocol_plans import ProtocolPlanService, mount_protocol_plans_api
 from local_platform.protocol_plans.service import encoded
 
-ROBOTWIN = "robotwin-easy-hard.v1"
+ROBOTWIN = "robotwin-easy-hard.v2"
 LIBERO = "libero-full130-reference.v1"
 ROBODOJO = "robodojo-simulation42.v1"
 
@@ -43,7 +43,9 @@ def create(client, *, selected=None, name="Frozen subset", path="/api/protocol-p
 def test_catalog_resolves_configuration_defaults_without_execution(api):
     client, _ = api
     catalog = client.get("/api/evaluation-protocols").json()["items"]
-    assert len(catalog) == 7 and all(not item["executable"] for item in catalog)
+    assert len(catalog) == 6 and all(not item["executable"] for item in catalog)
+    assert [item["id"] for item in catalog if item["benchmark_id"] == "robotwin"] == [ROBOTWIN]
+    assert client.get("/api/evaluation-protocols/robotwin-easy-hard.v1").status_code == 404
     protocol = client.get("/api/evaluation-protocols/" + LIBERO).json()
     config = protocol["configurations"][0]
     assert config["episodes"] == 50 and config["robot_id"] and config["groups"]

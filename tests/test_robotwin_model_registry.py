@@ -149,7 +149,7 @@ def test_missing_binding_is_not_installed(service):
 def test_only_fixed_bilateral_family_is_registered_and_leased(service):
     model = ready(service)
     assert model["status"] == "READY"
-    assert model["algorithm"] == "pi05-robotwin"
+    assert model["algorithm"] == "pi05-libero"
     assert model["model_kind"] == "vision_language_action"
     assert model["execution_profile"] == io.PROFILE
     assert service.test.capacity.claims == [("robotwin_model_validation", model["id"], "exclusive")]
@@ -400,3 +400,54 @@ def test_cancel_ready_model_preserves_qualification(service):
     cancelled = service.cancel(accepted["id"])
     assert cancelled == accepted
     assert service.model(accepted["id"])["status"] == "READY"
+
+
+@pytest.mark.parametrize("other", [
+    {"algorithm": "pi05-libero", "execution_profile": "libero-raw-two-camera-v1"},
+    {"algorithm": "groot17-libero10", "execution_profile": io.PROFILE},
+])
+def test_registry_filters_algorithm_and_profile_for_catalog_submit_recovery_and_close(service, other):
+    model = service.submit()
+    foreign = dict(other, id="e" * 16, status="VALIDATING", model_kind="vision_language_action")
+    service.models._save("models", foreign)  # Newest row shares only half the identity.
+    assert service.catalog()["id"] == model["id"]
+    assert service.submit()["id"] == model["id"]
+    with pytest.raises(HTTPException) as failure:
+        service.cancel(foreign["id"])
+    assert failure.value.status_code == 409
+    service.start()
+    service.close()
+    assert service.model(model["id"])["validation_stage"] == "interrupted"
+    assert service.models.model(foreign["id"]) == foreign
+    assert not service.test.calls
+
+
+def test_failed_descendant_cleanup_keeps_qualification_lease_until_close_retry(service, monkeypatch):
+    model = service.submit()
+    process = SimpleNamespace(stdout=None)
+    cleanup_complete = False
+
+    def fail_stage(identifier, command, *args):
+        service.processes[identifier] = process
+        raise RuntimeError("synthetic forward failure")
+
+    def terminate(child):
+        assert child is process
+        assert service.test.capacity.lease.released == []
+        if not cleanup_complete:
+            raise RuntimeError("synthetic descendant remains active")
+
+    monkeypatch.setattr(service, "_run", fail_stage)
+    monkeypatch.setattr(service.models, "terminate", terminate)
+    with pytest.raises(RuntimeError, match="descendant remains active"):
+        service.execute(model["id"])
+    assert service.model(model["id"])["status"] == "BLOCKED"
+    assert service.processes[model["id"]] is process
+    assert model["id"] in service._pending_execution_cleanup
+    with pytest.raises(RuntimeError, match="descendant remains active"):
+        service.close()
+    assert service.test.capacity.lease.released == []
+    cleanup_complete = True
+    service.close()
+    assert service.test.capacity.lease.released == ["failed"]
+    assert not service.processes and not service._pending_execution_cleanup

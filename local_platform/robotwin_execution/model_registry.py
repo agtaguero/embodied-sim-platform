@@ -26,10 +26,15 @@ from datetime import datetime, timezone
 from . import io, policy
 
 ROOT = Path(__file__).resolve().parents[2]
-ALGORITHM = "pi05-robotwin"
+ALGORITHM = "pi05-libero"
 PROFILE = io.PROFILE
 PATH_FIELDS = ("binding_path", "model_python", "native_python", "native_source")
 MAX_FILES = 20000
+
+
+def owns_model(model):
+    """Algorithm families may have multiple incompatible checkpoint profiles."""
+    return model.get("algorithm") == ALGORITHM and model.get("execution_profile") == PROFILE
 
 
 def now():
@@ -150,13 +155,18 @@ class RoboTwinModelRegistry:
 
     def __init__(self, manager, *, binding_path=None, native_python=None, model_python=None,
                  native_source=None, validation_timeout=None):
-        self.manager, self.models = manager, manager.models
+        self.manager = manager
+        # VersionedModels delegates local records but also exposes external IDs.
+        # Qualification owns only the local store, whose public reads may call us.
+        self.models = getattr(manager.models, "legacy", manager.models)
         self.compute_lock = manager.compute_lock
         self.overrides = {key: value for key, value in locals().items()
                           if key in (*PATH_FIELDS, "validation_timeout") and value is not None}
         self.queue, self.stop = queue.Queue(), threading.Event()
         self.processes, self._pending_execution_cleanup = {}, {}
         self.thread = None
+
+    owns = staticmethod(owns_model)
 
     def _config(self):
         config = dict(self.manager.config().get("robotwin_execution", {}))
@@ -184,13 +194,13 @@ class RoboTwinModelRegistry:
 
     def _owned(self, identifier):
         self._folder(identifier)
-        model = self.models.model(identifier)
-        if model.get("algorithm") != ALGORITHM or model.get("execution_profile") != PROFILE:
+        model = self.models._get("models", identifier)
+        if not self.owns(model):
             raise _http(409, "此模型不属于 RoboTwin 双臂资格登记")
         return model
 
     def catalog(self):
-        registered = [m for m in self.models.list() if m.get("algorithm") == ALGORITHM]
+        registered = [m for m in self.models.list() if self.owns(m)]
         if registered:
             return self.model(registered[0]["id"])
         row = {"id": None, "name": "Official RoboTwin Pi0.5 Aloha AgileX", "algorithm": ALGORITHM,
@@ -213,7 +223,7 @@ class RoboTwinModelRegistry:
             raise _http(409, "资格服务正在停止")
         with self.models.lock:
             for model in self.models.list():
-                if model.get("algorithm") == ALGORITHM and model["status"] == "VALIDATING":
+                if self.owns(model) and model["status"] == "VALIDATING":
                     return model
             identifier = uuid.uuid4().hex[:16]
             folder = self._folder(identifier)
@@ -305,7 +315,7 @@ class RoboTwinModelRegistry:
         if self.thread and self.thread.is_alive():
             return
         for model in self.models.list():
-            if model.get("algorithm") == ALGORITHM and model["status"] == "VALIDATING":
+            if self.owns(model) and model["status"] == "VALIDATING":
                 self._update(model["id"], status="BLOCKED", validation_stage="interrupted",
                              error="服务重启中断资格验证；需要显式重新验证", finished_at=now())
         self.thread = threading.Thread(target=self.dispatch, daemon=True, name="robotwin-qualification")
@@ -455,7 +465,7 @@ class RoboTwinModelRegistry:
         self.stop.set()
         errors = []
         for model in self.models.list():
-            if model.get("algorithm") == ALGORITHM and model["status"] == "VALIDATING":
+            if self.owns(model) and model["status"] == "VALIDATING":
                 try:
                     self.cancel(model["id"])
                 except Exception as exc:
@@ -463,7 +473,9 @@ class RoboTwinModelRegistry:
         self.queue.put(None)
         if self.thread:
             self.thread.join(timeout=10)
-        for identifier, (process, lease, outcome) in list(self._pending_execution_cleanup.items()):
+        with self.models.lock:
+            pending = list(self._pending_execution_cleanup.items())
+        for identifier, (process, lease, outcome) in pending:
             _reap_execution(self.models, self.processes, self._pending_execution_cleanup,
                             identifier, process, lease, outcome)
         if self.processes or self._pending_execution_cleanup or (self.thread and self.thread.is_alive()):

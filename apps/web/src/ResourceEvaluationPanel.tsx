@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import {isSingleArmModel} from './external-models'
+import type {ModelOptionIdentity} from './external-models'
 import type { Reference, Resource } from './ResourceCenter'
 
 type InstanceOption = {instance: Reference; task: Reference; name: string; task_name: string; seed_text: string; max_steps: number}
-type Options = {models: {id: string; name?: string}[]; instances: InstanceOption[]; limits: {max_instances: number; max_steps: number}; defaults: {instruction_text: string; policy_seed: number; max_steps: number}}
+type Options = {models: ModelOptionIdentity[]; instances: InstanceOption[]; limits: {max_instances: number; max_steps: number}; defaults: {instruction_text: string; policy_seed: number; max_steps: number}}
 type PlanRequest = {model_id: string; instances: Reference[]; instruction_text: string; instruction_locale: string; policy_seed: number; max_steps: number; max_wall_seconds: number; capture: boolean}
 type Plan = {request: PlanRequest; archived?: boolean; batch_id?: string | null; latest_batch_id?: string | null; transfer_profile?: unknown; id: string; status: string; reasons?: string[]; conditions?: string[]; planned_episodes: number; comparison_scope: string; official_benchmark_score: boolean}
 type Case = {case_id: string; instance: Reference; run_id?: string; status: string; outcome?: string; success?: boolean; error?: string; attempts?: string[]}
@@ -42,7 +44,8 @@ export default function ResourceEvaluationPanel({resource, busy, onBusy, showNot
     const controller = new AbortController()
     void api<Options>('/resource-evaluation/options', {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
-      setOptions(value); setModelId(value.models[0]?.id || ''); setInstruction(value.defaults.instruction_text); setSeed(value.defaults.policy_seed)
+      const models = value.models.filter(isSingleArmModel)
+      setOptions({...value, models}); setModelId(models[0]?.id || ''); setInstruction(value.defaults.instruction_text); setSeed(value.defaults.policy_seed)
       const item = value.instances.find(item => item.instance.version_id === resource.version_id)
       if (item) {setSelected([item.instance.version_id]); setSteps(item.max_steps)}
     }).catch(err => {if (!controller.signal.aborted) setError(failure(err))})

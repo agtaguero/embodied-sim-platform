@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-02",
+  "scope": "RoboTwin native checkpoint under existing pi05-libero algorithm; v1 protocol retirement; independent frontend profile routing",
+  "base_commit": "3d3ac2b",
+  "branch": "codex/robotwin-native-contract",
+  "source_sha256": {
+    "apps/web/src/ModelCenter.tsx": "c9efaf8755bd2a60e2a94b0da6191a18081abfdd63f67f405b992e226e023ea0",
+    "apps/web/src/RobotwinEvaluationsPanel.tsx": "ad8c5da6c30824f51c605876057cca2014e5c8dbfb2223902967a8962237395b",
+    "apps/web/src/RobotwinEvaluationsPanel.css": "bb469c8f6f352f0454ee8b16e28255223ce7d1abb88ee36907ee8a7d944bf7cb",
+    "apps/web/src/api.ts": "36e4e24ba49a23ce1a80d9d3d0f5fac7f516f7bb5a946292df4d1c5c8588ba7a",
+    "apps/web/src/external-models.ts": "0a21dcd46ef38c7048638dd61fcecdd3d2b444537d46b8d9a8597557d184c8a6",
+    "apps/web/src/ProtocolPlansPanel.tsx": "25e8582d716269da391365a6bc675687d86a8c33b0fd42c1b89c9012e3c06ea3",
+    "apps/web/src/ProtocolExecutionPanel.tsx": "befba440a9167a057716f2c3e20adfb46527440762b462f99e30aa7b9338c141",
+    "apps/web/src/ComposedEvaluationsPanel.tsx": "008646a904ac80017a228bf8efa73d38972b81d3e8d21dd4154fe2375e77856f",
+    "apps/web/src/ModelGenerationPanel.tsx": "0bd280bea7f5a4603a125e7be2650e30bfd33e24fdbb8b7c1d832d9a771de564",
+    "apps/web/src/ResourceEvaluationPanel.tsx": "10471ab9c57d8dc08c286911f0a5cea7dbac9b3fe8e1737eb106e196d2b51491",
+    "config/evaluation-protocols/index.json": "c6f58663ec435e04d1ad4d47a13dcb9b3c9f96183782079e28c368124d4627d3",
+    "config/evaluation-protocols/robotwin-easy-hard.v2.json": "6be95a2f041b3b584dd1151bf524c3af60656e3a3f47ac0187c24d5799358798",
+    "tests/test_evaluation_protocol_catalog.py": "8e43a611c540519fcf76b8099a05ec7d0f48436d0449bc91d84c6a5cc8aedbd9",
+    "tests/test_protocol_plans.py": "63d94b3b94cefcb2e461e8c007943916928aaedd07d17f6003ca9b6aeba296fe",
+    "tests/test_composed_evaluations.py": "b161e743bce0ead44fc87c6a8c3d3f169a8fd439ee6e4da7111f8af1ae348751"
+  },
+  "retired_file": "config/evaluation-protocols/robotwin-easy-hard.v1.json",
+  "coverage": {
+    "current_protocol": "robotwin-easy-hard.v2",
+    "tasks": 50,
+    "configurations": 100,
+    "complete_cases": 10000,
+    "descriptor_changed": false
+  },
+  "checks": {
+    "pytest": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 SIM_PLATFORM_DATA=<isolated /tmp root> <main .venv>/bin/python -m pytest -q tests/test_evaluation_protocol_catalog.py tests/test_protocol_plans.py tests/test_composed_evaluations.py --basetemp=<isolated root> -o cache_dir=<isolated root>",
+      "passed": 114,
+      "warnings": 1,
+      "seconds": 24.21,
+      "environment": "host execution after sandbox TestClient hang; interrupted sandbox run is not a pass",
+      "log": "/tmp/robotwin-ui-checks-20261102/pytest-host.log"
+    },
+    "frontend_build": {
+      "command": "PATH=/home/byd/.nvm/versions/node/v24.13.0/bin:$PATH npm --prefix apps/web run build",
+      "passed": true,
+      "warnings": [
+        "Vite chunk-size advisory; no compiler errors"
+      ],
+      "log": "/tmp/robotwin-ui-checks-20261102/build.log"
+    },
+    "real_browser": {
+      "origin": "http://127.0.0.1:8192",
+      "read_only": true,
+      "response_mocks": false,
+      "passed_assertions": 30,
+      "page_errors": 0,
+      "blocked_write_requests": 0,
+      "reports": [
+        "/tmp/robotwin-ui-checks-20261102/browser/readonly-summary.json",
+        "/tmp/robotwin-ui-checks-20261102/browser/readonly-result-summary.json"
+      ],
+      "checks": [
+        "exact_three_algorithms",
+        "robotwin_nested_under_pi05",
+        "independent_native_ready_visible",
+        "real_model_ready_pi05_and_native_profile",
+        "only_three_public_models_and_no_native_status_reuse",
+        "libero_public_profile_label",
+        "no_bilateral_single_arm_row",
+        "no_robotwin_panel_for_GR00T N1.7",
+        "no_robotwin_panel_for_OpenVLA-OFT",
+        "only_robotwin_v2_10000_in_catalog",
+        "retired_v1_api_404",
+        "real_v2_full_coverage_unchanged",
+        "native_saved_plan_no_single_arm_binding_form",
+        "stage_plan_preserves_complete_denominator",
+        "saved_plan_routes_to_pi05",
+        "existing_stage_plan_available_to_native_workbench",
+        "no_native_model_in_/protocol-executions/options",
+        "no_native_model_in_/composed-evaluations/options",
+        "no_native_model_in_/resource-evaluation/options",
+        "no_native_model_in_/model-generation/options",
+        "mobile_no_document_horizontal_overflow",
+        "no_write_or_external_requests",
+        "no_page_errors",
+        "easy_real_api_success_one_remaining_99",
+        "ui_keeps_100_denominator_success1_unexecuted99",
+        "candidate_row_real_success_281_actions",
+        "six_real_before_after_camera_images_loaded",
+        "all_three_cameras_have_before_after",
+        "no_write_requests_or_external_requests",
+        "no_page_errors"
+      ],
+      "native_model_id": "5aebdc0f49644a49",
+      "native_execution_id": "rwe-4415c0b1fe8e4445b71a62cdc4672dbc",
+      "easy_observed": {
+        "seed": 100000,
+        "attempt": 1,
+        "full_denominator": 100,
+        "scored": 1,
+        "success": 1,
+        "unexecuted": 99,
+        "returned_actions": 281,
+        "image_count": 6,
+        "image_shape": [
+          240,
+          320,
+          3
+        ]
+      },
+      "screenshots": [
+        {
+          "name": "three-algorithms",
+          "path": "/tmp/robotwin-ui-checks-20261102/browser/three-algorithms.png",
+          "sha256": "9f29ede48cb4e21bf71ecf7a47aad27f1bbef37b0e6f389fe90ad51ac404684e"
+        },
+        {
+          "name": "robotwin-ready",
+          "path": "/tmp/robotwin-ui-checks-20261102/browser/robotwin-ready.png",
+          "sha256": "9750dee3a3a8cb58cc6e45bbf6ef4fd40609ba4253fd65ce0b617030d6b95890"
+        },
+        {
+          "name": "native-plan-route",
+          "path": "/tmp/robotwin-ui-checks-20261102/browser/native-plan-route.png",
+          "sha256": "d4f43364cbad68f0e2cdf19c9e8e958e1831fed7cf9779f468aae5bfba22a104"
+        },
+        {
+          "name": "mobile-native-ready",
+          "path": "/tmp/robotwin-ui-checks-20261102/browser/mobile-native-ready.png",
+          "sha256": "5e61941f23c4a7f5523430b71ca1c2f71f6192abfee817debf9eae697865d966"
+        },
+        {
+          "path": "/tmp/robotwin-ui-checks-20261102/browser/native-easy-metrics.png",
+          "sha256": "0b2ae8b487fb0001a3615c7449286d873bdcef90fed8a4028e49c5966eb31365"
+        },
+        {
+          "path": "/tmp/robotwin-ui-checks-20261102/browser/native-easy-candidate-row.png",
+          "sha256": "7a147b75aea01b355a2e8fe6cc2ad8913ef2dc64a5ec37eb809d046eb28bdd19"
+        },
+        {
+          "path": "/tmp/robotwin-ui-checks-20261102/browser/native-easy-six-camera-evidence.png",
+          "sha256": "858179b10e110695b15f1d43ff8eede89d2dec6b0d0c6559cf69b4ee236c1b2f"
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "No browser mutation, qualification, execute, resume, or cancel command was performed by this UI verification. Native execution was performed separately by the parent task.",
+    "Automatic approval rejected the originally proposed browser POST plan preview/save because persistent plan mutation was not authorized in its read-only UI scope; subsequent browser work used GET only. Existing real saved plan and isolated protocol persistence tests cover routing/storage separately.",
+    "Only one real Easy result is shown in these UI records; this is not the 10000-case full Benchmark result.",
+    "Initial read-only result script expected head camera label instead of the observed cam_high role; assertion corrected to exact actual roles and rerun successfully. Initial summary/log retained."
+  ],
+  "cleanup": {
+    "deleted_files": 230,
+    "deleted_file_bytes": 35854473,
+    "deleted_test_symlinks": 49,
+    "deleted_dependency_aliases": 49,
+    "retained": [
+      "build.log",
+      "pytest.log",
+      "pytest-host.log",
+      "browser/",
+      "cleanup records",
+      "apps/web/dist for parent integration"
+    ],
+    "deleted_superseded_browser_diagnostic_files": 2,
+    "deleted_superseded_browser_diagnostic_bytes": 1042344
+  },
+  "git": "No Git writes by delegated UI agent; parent owns final integration and submission."
+}

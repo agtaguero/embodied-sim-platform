@@ -12,13 +12,13 @@ type Summary = {blockers: Blocker[]; protocol: {id: string; sha256: string}; cla
 type Saved = {binding?: {catalog_status: string; planner_status: string}; id: string; name: string; created_at: string; archived: boolean; selection: Selection; plan: Summary; source_plan_id?: string}
 type Page<T> = {items: T[]; total: number}
 type Case = {case_id: string; task_id: string; configuration_id: string; episode_index: number; eval_seed: number | null; scenario: Record<string, unknown>; blockers: Blocker[]}
-const titles: Record<string, string> = {'libero-full130-reference.v1': 'LIBERO · 130 任务参考协议', 'libero-full130-platform-adapter.v2': 'LIBERO · 平台实验适配协议 v2', 'robotwin-easy-hard.v1': 'RoboTwin · Easy / Hard', 'robocasa-target50-pretrain.v1': 'RoboCasa · 50 任务 / pretrain', 'robocasa-target50-target.v1': 'RoboCasa · 50 任务 / target', 'robodojo-simulation42.v1': 'RoboDojo · 42 基础任务'}
+const titles: Record<string, string> = {'libero-full130-reference.v1': 'LIBERO · 130 任务参考协议', 'libero-full130-platform-adapter.v2': 'LIBERO · 平台实验适配协议 v2', 'robotwin-easy-hard.v2': 'RoboTwin · Easy / Hard v2 · 原生双臂', 'robocasa-target50-pretrain.v1': 'RoboCasa · 50 任务 / pretrain', 'robocasa-target50-target.v1': 'RoboCasa · 50 任务 / target', 'robodojo-simulation42.v1': 'RoboDojo · 42 基础任务'}
 const kinds: Record<string, string> = {complete: '完整目录', official_subset: '协议子集', custom: '自定义条件'}
 const fields = [['episodes', '每配置回合数'], ['max_steps', '评分步数上限'], ['max_time_seconds', '执行时间上限（秒）'], ['warmup_steps', '初始化等待步数'], ['eval_seeds', '评测种子（逗号分隔）'], ['initial_state_indices', '保存初态索引（逗号分隔）'], ['robot_id', '机器人本体'], ['controller', '控制方式']] as const
 const failure = (e: unknown) => e instanceof Error ? e.message : '请求失败'
 const display = (v: unknown) => v == null ? '待核定' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 
-export default function ProtocolPlansPanel({onSelectRun}: {onSelectRun?: (run: Run) => void}) {
+export default function ProtocolPlansPanel({onSelectRun, onOpenRobotwin}: {onSelectRun?: (run: Run) => void; onOpenRobotwin?: () => void}) {
   const [catalog, setCatalog] = useState<Protocol[]>([]), [protocol, setProtocol] = useState<Protocol | null>(null)
   const [mode, setMode] = useState('complete'), [selected, setSelected] = useState<string[]>([]), [query, setQuery] = useState('')
   const [values, setValues] = useState<Record<string, string>>({}), [name, setName] = useState('我的评测任务集')
@@ -84,10 +84,10 @@ export default function ProtocolPlansPanel({onSelectRun}: {onSelectRun?: (run: R
     setNotice(kind === 'plan' ? '已保存固定协议与全部案例；可在下方预览真实执行资格。' : '任务集已保存，可在后续计划中复用。'); await refreshLists()
   }
   const visible = protocol?.configurations.filter(c => `${c.id} ${Object.values(c.groups).join(' ')}`.toLowerCase().includes(query.toLowerCase())) || []
-  return <section className="section-panel protocol-plans" aria-label="版本化评测协议与任务集">
+  return <section id="protocol-plans" className="section-panel protocol-plans" aria-label="版本化评测协议与任务集">
     <div className="section-heading"><div><h2>版本化评测协议与任务集</h2><p>固定协议、覆盖范围与案例分母，保存完整目录、子集或自定义条件。</p></div><span className="badge status-queued">计划工作台</span></div>
     <div className="protocol-body">
-      <p className="protocol-note">先保存固定计划，再在详情下绑定模型与真实执行。当前支持 LIBERO reference 与既有实验适配协议的固定案例，具体执行资格逐项核对，其他协议保留待满足条件。完整目录指当前版本档案的覆盖范围，不代表单一官方排行榜。</p>
+      <p className="protocol-note">先保存固定计划，再绑定模型与真实执行。LIBERO reference 与平台实验适配协议在计划详情执行；RoboTwin v2 在 π0.5 的原生双臂工作台执行，具体资格逐项核对。其他协议保留待满足条件。完整目录指当前版本档案的覆盖范围，不代表单一官方排行榜。</p>
       {error && <p className="registry-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
       <fieldset disabled={!!busy}><legend>计划范围</legend><div className="protocol-form">
         <label>版本化协议<select aria-label="版本化协议" value={protocol?.id || ''} onChange={e => void act('读取协议', () => loadProtocol(e.target.value))}><option value="" disabled>请选择协议版本</option>{catalog.map(p => <option key={p.id} value={p.id}>{titles[p.id] || p.name} · {p.expected_cases.toLocaleString()} 案例</option>)}</select></label>
@@ -107,7 +107,7 @@ export default function ProtocolPlansPanel({onSelectRun}: {onSelectRun?: (run: R
           <details><summary>查看已保存案例（{preview.requested_cases.toLocaleString()}）</summary><div className="protocol-scroll"><table><thead><tr><th>配置</th><th>回合</th><th>种子／初态</th><th>状态</th></tr></thead><tbody>{cases.items.map(c => <tr key={c.case_id}><td>{c.configuration_id}</td><td>{c.episode_index + 1}</td><td>{c.scenario.kind === 'valid_seed_slots' ? '有效种子待原生筛选' : c.scenario.init_state_index != null ? `保存初态 ${c.scenario.init_state_index}` : '实际布局待核定'}<small>评测种子：{display(c.eval_seed)}</small></td><td>等待适配<details><summary>原因</summary>{c.blockers.map((b, i) => <p key={i}>{b.detail}</p>)}</details></td></tr>)}</tbody></table></div><div className="protocol-actions"><button className="button secondary" disabled={offset === 0} onClick={() => setOffset(old => Math.max(0, old - 25))}>上一页案例</button><span>{cases.total ? offset + 1 : 0}–{Math.min(offset + 25, cases.total)} / {cases.total}</span><button className="button secondary" disabled={offset + 25 >= cases.total} onClick={() => setOffset(old => old + 25)}>下一页案例</button></div></details>
         </>}
       </div>}
-      {saved && <ProtocolExecutionPanel key={saved.id} plan={{id: saved.id, archived: saved.archived, protocolId: saved.plan.protocol.id, classification: saved.plan.classification}} onSelectRun={onSelectRun}/>}
+      {saved && (saved.plan.protocol.id === 'robotwin-easy-hard.v2' ? <div className="protocol-note" aria-label="RoboTwin 专用执行入口"><p>此计划使用 Aloha-AgileX 双臂 14 维动作。在 π0.5 的 RoboTwin 原生双臂工作台刷新后选择此计划，再绑定经过独立验证的双臂 checkpoint。</p>{onOpenRobotwin && <button className="button secondary" onClick={onOpenRobotwin}>打开 π0.5 双臂工作台</button>}</div> : <ProtocolExecutionPanel key={saved.id} plan={{id: saved.id, archived: saved.archived, protocolId: saved.plan.protocol.id, classification: saved.plan.classification}} onSelectRun={onSelectRun}/>)}
       <details className="protocol-history"><summary>读取已保存的评测计划</summary><div className="protocol-form"><label>计划历史<select aria-label="计划历史" value={historyId} onChange={e => setHistoryId(e.target.value)}><option value="">选择计划</option>{history.items.map(s => <option key={s.id} value={s.id}>{s.name} · {s.archived ? '已归档' : '已保存'} · {s.id}</option>)}</select></label></div><div className="protocol-actions"><button className="button secondary" disabled={!!busy || !historyId} onClick={() => void act('读取计划', () => openSaved(historyId))}>读取计划</button><button className="text-button" disabled={historyOffset === 0 || !!busy} onClick={() => setHistoryOffset(old => Math.max(0, old - 20))}>上一页历史</button><span>{history.total} 份计划</span><button className="text-button" disabled={historyOffset + 20 >= history.total || !!busy} onClick={() => setHistoryOffset(old => old + 20)}>下一页历史</button></div></details>
     </div>
   </section>

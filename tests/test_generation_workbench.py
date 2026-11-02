@@ -115,7 +115,8 @@ def test_fixed_instance_routes_use_saved_metadata_without_model_loading(setup, m
     assert expert["status"] == model["status"] == "available"
     assert expert["local_execution"] == "shared_cpu_qualified" and model["local_execution"] == "exclusive"
     assert model["entrypoint"]["instance_ref"] == reference(instance)
-    assert model["recorded_ready_models"] == [{"id": "vla", "name": "Fixture VLA"}]
+    assert model["recorded_ready_models"] == [{"id": "vla", "name": "Fixture VLA",
+        "algorithm": None, "execution_profile": None, "io_profile_id": None}]
     assert "未重新加载" in model["reason"] and "/secret" not in json.dumps(result)
 
 

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import {isSingleArmModel} from './external-models'
+import type {ModelOptionIdentity} from './external-models'
 import type { Reference } from './ResourceCenter'
 import { sameReference } from './generation-navigation'
 import type { GenerationNavigation } from './generation-navigation'
 import './model-generation-history.css'
 
-type Options = {models: {id: string; name: string}[]; instances: {instance: Reference; name: string; task_name: string; max_steps: number; seed_text: string}[]}
+type Options = {models: ModelOptionIdentity[]; instances: {instance: Reference; name: string; task_name: string; max_steps: number; seed_text: string}[]}
 type Attempt = {id: string; ordinal: number; run_id: string; run_status: string; status: string; policy_seed: number; outcome?: string; steps?: number; error?: string; asset_version_id?: string}
 type Plan = {id: string; created_at?: string; status: string; archived: boolean; reason?: string; request: Record<string, unknown>; conditions: string[]; attempts: Attempt[]; outcomes: Record<string, number>; published_episodes: number; unique_source_families: number; elapsed_seconds: number; reserved_storage_bytes: number; candidate_policy_seeds: number[]; storage_budget_scope: string; reasons?: string[]}
 export type RolloutVersion = {id: string; archived: boolean; availability: string; integrity: string; readability: string; task_result: string; notice?: string; descriptor: {files: {path: string; size_bytes: number | null}[]}; rollout_binding?: {report: {outcome: string; steps: number; frames: number; model_id: string; policy_seed: number; snapshot_sha256: string; implementation_sha256: string}}}
@@ -107,7 +109,9 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
     setOptionsLoading(true); setOptionsError('')
     void api<Options>('/model-generation/options', {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
-      setOptions(value); setModelId(current => current || value.models[0]?.id || '')
+      const models = value.models.filter(isSingleArmModel)
+      setOptions({...value, models}); setPreview(null)
+      setModelId(current => models.some(model => model.id === current) ? current : !optionsLoaded.current ? models[0]?.id || '' : '')
       const previous = selectedReference.current
       const firstRead = !optionsLoaded.current
       const target = previous ? value.instances.find(item => sameReference(item.instance, previous)) : !navigation && firstRead ? value.instances[0] : undefined
@@ -167,7 +171,7 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
     try {await callback()} catch (e) {if (mounted.current && sequence === selectionSequence.current) {setError(errorMessage(e)); showNotice(errorMessage(e), true)}} finally {if (mounted.current) setBusy(false)}
   }
   const freeze = async () => {
-    if (!selected || !modelId || optionsLoading || optionsError) return
+    if (!selected || !options?.models.some(model => model.id === modelId) || optionsLoading || optionsError) return
     const sequence = selectionSequence.current, body = JSON.stringify(request)
     let key = keys.current.get(body); if (!key) {key = crypto.randomUUID(); keys.current.set(body, key)}
     const created = await api<Plan>('/model-generation/plans', {method: 'POST', headers: {'Idempotency-Key': key}, body})
@@ -216,7 +220,7 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
           ['计划累计时间（秒，含模型加载）', seconds, setSeconds, 10, 86400], ['单回合原生时间（秒）', attemptSeconds, setAttemptSeconds, 10, 7200],
           ['累计 rollout 存储（MiB，含独立副本）', storage, setStorage, 2, 65536], ['单候选 rollout（MiB）', attemptStorage, setAttemptStorage, 1, 16384], ['保留空闲存储（MiB）', free, setFree, 0, 1048576],
         ] as const).map(([label, value, setter, min, max]) => <label key={label}>{label}<input aria-label={label} type="number" value={value} min={min} max={max} step={1} required onChange={e => setter(Number(e.target.value))}/></label>)}
-        <div className="generation-wide generation-actions"><button type="button" className="button secondary" disabled={busy || optionsLoading || !!optionsError || !selected || !modelId} onClick={() => void act(async () => setPreview(await api('/model-generation/preview', {method: 'POST', body: JSON.stringify(request)})))}>预检冻结条件</button><button className="button" disabled={busy || optionsLoading || !!optionsError || !selected || !modelId}>冻结采集计划</button></div>
+        <div className="generation-wide generation-actions"><button type="button" className="button secondary" disabled={busy || optionsLoading || !!optionsError || !selected || !options?.models.some(model => model.id === modelId)} onClick={() => void act(async () => setPreview(await api('/model-generation/preview', {method: 'POST', body: JSON.stringify(request)})))}>预检冻结条件</button><button className="button" disabled={busy || optionsLoading || !!optionsError || !selected || !options?.models.some(model => model.id === modelId)}>冻结采集计划</button></div>
       </form>
       {preview && <div><p>{preview.status === 'READY' ? '预检通过；冻结后才能开始采集' : '预检未通过'}</p><ul>{(preview.reasons?.length ? preview.reasons : preview.conditions || []).map(text => <li key={text}>{text}</li>)}</ul></div>}
       {error && <p role="alert" className="generation-error">{error}</p>}

@@ -1170,6 +1170,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
     manager.protocol_execution = protocol_execution
     robotwin_models = RoboTwinModelRegistry(manager)
+    manager.models.legacy.robotwin_registry = robotwin_models
     robotwin_execution = RoboTwinExecutionService(manager, protocol_plans, robotwin_models)
     manager.robotwin_execution = robotwin_execution
     from .composed_evaluations.service import ComposedEvaluationService
@@ -1332,6 +1333,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.post("/api/models/{model_id}/cancel-validation")
     def cancel_model_validation(model_id: str):
+        if robotwin_models.owns(manager.models.model(model_id)):
+            return robotwin_models.cancel(model_id)
         return manager.models.pretrained.cancel(model_id)
 
     @app.get("/api/models/{model_id}")

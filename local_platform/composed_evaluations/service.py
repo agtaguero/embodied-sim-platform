@@ -124,6 +124,7 @@ class ComposedEvaluationService:
                        for key in ("manifest_sha256", "weights_sha256"))
         return dict(identity, name=model.get("name", model["id"]), status=model.get("status"),
                     family_name=model.get("family_name"), version=model.get("version"),
+                    execution_profile=model.get("execution_profile"), io_profile_id=model.get("io_profile_id"),
                     readiness_scope=model.get("readiness_scope"), weights_attestation=model.get("weights_attestation"),
                     version_verified=verified, identity_sha256=digest(identity))
 
@@ -134,7 +135,8 @@ class ComposedEvaluationService:
                 "denominator_policy": "preserve_each_member_original_denominator"}
 
     def options(self, *, offset=0, limit=50):
-        return {"models": [self._model(model) for model in self.manager.models.list()],
+        return {"models": [self._model(model) for model in self.manager.models.list()
+                           if "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))],
                 "source_plans": self.plans.list(offset=offset, limit=limit, archived=False),
                 "defaults": {"capture": True}, "min_members": 2, "max_members": 32, **self._policy()}
 

@@ -126,3 +126,43 @@ def test_shared_protocol_rejects_cases_outside_native_reference_states():
         protocol(TASK_IDS[0], 49, 2)
     with pytest.raises(ValueError):
         protocol("unregistered-task")
+
+
+def test_same_algorithm_bilateral_checkpoint_cannot_enter_single_arm_lifecycle(installation, tmp_path, monkeypatch):
+    directory, _ = installation
+    fixture_dir = tmp_path / ".local-data/vla-fixtures"
+    fixture_dir.mkdir(parents=True)
+    (fixture_dir / "libero10-task0-init0.npz").write_bytes(b"unit-only fixture")
+    (fixture_dir / "libero10-task0-init0.json").write_text("{}")
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    monkeypatch.setattr(module, "paths", lambda key: {"checkpoint_dir": directory, "source_path": tmp_path / "source"})
+    monkeypatch.setattr(module, "verify_source", lambda *_: None)
+    monkeypatch.setattr(module, "runtime_identity", lambda _: {"python": "test-no-launch", "versions": {}})
+    models = ModelControl(tmp_path, lambda _: pytest.fail("No subprocess is owned by this fixture"))
+    bilateral = {"id": "a" * 16, "algorithm": "pi05-libero", "status": "VALIDATING",
+                 "model_kind": "vision_language_action", "execution_profile": "robotwin-aloha-agilex-joint.v1",
+                 "io_profile_id": "robotwin-aloha-agilex-joint.v1", "benchmark_id": "robotwin"}
+    models._save("models", bilateral)
+    try:
+        registered = models.pretrained.submit("pi05-libero")
+        assert registered["id"] != bilateral["id"]
+        assert registered["execution_profile"] == "libero-raw-two-camera-v1"
+        assert models.pretrained.submit("pi05-libero")["id"] == registered["id"]
+        models._save("models", bilateral)  # Latest π0.5 row belongs to another profile.
+        catalog = models.pretrained.catalog()
+        assert len(catalog) == 3
+        assert next(item for item in catalog if item["key"] == "pi05-libero")["model_id"] == registered["id"]
+        for operation in (models.pretrained.cancel, models.pretrained.execute):
+            with pytest.raises(HTTPException) as failure:
+                operation(bilateral["id"])
+            assert failure.value.status_code == 409
+        with pytest.raises(HTTPException):
+            models.pretrained._update(bilateral["id"], status="READY")
+        with pytest.raises(ValueError, match="双臂"):
+            module.evaluation_protocol(bilateral)
+        models.pretrained.close()
+        assert models.model(registered["id"])["status"] == "REJECTED"
+        assert models.model(bilateral["id"]) == bilateral
+    finally:
+        models.close()
+        models.db.close()

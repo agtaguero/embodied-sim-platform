@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
-import {isSupportedAlgorithm, modelOptionLabel} from './external-models'
+import {isSingleArmModel, modelOptionLabel} from './external-models'
 import type {ModelOptionIdentity} from './external-models'
 import type {Run} from './api'
 import ProtocolComparisonPanel from './ProtocolComparisonPanel'
@@ -88,8 +88,8 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
     setOptionsLoading(true); setOptionsError('')
     void api<Options>(`/protocol-executions/options?plan_id=${encodeURIComponent(plan.id)}`, {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
-      setOptions({...value, models: value.models.filter(model => isSupportedAlgorithm(model.algorithm))})
-      const ready = value.models.filter(model => model.status === 'READY' && isSupportedAlgorithm(model.algorithm))
+      setOptions({...value, models: value.models.filter(model => isSingleArmModel(model))})
+      const ready = value.models.filter(model => model.status === 'READY' && isSingleArmModel(model))
       setModelId(previous => ready.some(model => model.id === previous) ? previous : ready[0]?.id || '')
       if (!initialized.current) {setCapture(value.defaults.capture); initialized.current = true}
     }).catch(error => {if (!controller.signal.aborted) setOptionsError(message(error))})

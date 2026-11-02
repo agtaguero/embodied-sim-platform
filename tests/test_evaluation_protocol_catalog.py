@@ -16,13 +16,12 @@ from local_platform.evaluation_protocols import catalog, planning
 
 LIBERO = "libero-full130-reference.v1"
 ADAPTER = "libero-full130-platform-adapter.v2"
-ROBOTWIN = "robotwin-easy-hard.v1"
-ROBOTWIN_SERIAL = "robotwin-easy-hard.v2"
+ROBOTWIN = "robotwin-easy-hard.v2"
 PRETRAIN = "robocasa-target50-pretrain.v1"
 TARGET = "robocasa-target50-target.v1"
 ROBODOJO = "robodojo-simulation42.v1"
 EXPECTED = {LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
-            ROBOTWIN: (50, 100, 10000), ROBOTWIN_SERIAL: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
+            ROBOTWIN: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
             TARGET: (50, 50, 2500), ROBODOJO: (42, 54, 6300)}
 
 
@@ -66,10 +65,12 @@ def test_catalog_lists_only_pinned_metadata_and_returns_independent_snapshots():
             assert all(len(record["sha256"]) == 64 for record in source["files"])
 
 
-def test_robotwin_serial_revision_keeps_history_and_exact_exception_denominator():
-    old, new = get_protocol(ROBOTWIN), get_protocol(ROBOTWIN_SERIAL)
-    assert old["initialization"]["policy_failure_rule"] == "admitted policy failure consumes a slot; never retry until success"
-    assert new["supersedes"] == ROBOTWIN and new["sha256"] != old["sha256"]
+def test_robotwin_current_revision_retires_v1_and_preserves_exact_exception_denominator():
+    new = get_protocol(ROBOTWIN)
+    assert new["supersedes"] == "robotwin-easy-hard.v1"
+    assert not (catalog.CATALOG_DIRECTORY / "robotwin-easy-hard.v1.json").exists()
+    with pytest.raises(ProtocolError, match="Unknown versioned"):
+        get_protocol("robotwin-easy-hard.v1")
     rule = new["initialization"]["zero_returned_action_exception"]
     assert rule["consecutive_limit"] == 5 and rule["expert_or_setup_skips_reset_counter"] is False
     assert "returned take_action" in new["initialization"]["policy_failure_rule"]
@@ -81,7 +82,7 @@ def test_robotwin_serial_revision_keeps_history_and_exact_exception_denominator(
     assert {"envs/robot/robot.py", "env_cfg/task_config/_camera_config.yml",
             "description/utils/generate_episode_instructions.py"} <= paths
     assert all(config["source_path"] in paths for config in new["configurations"])
-    plan = expand_plan(ROBOTWIN_SERIAL, configuration_ids=["stack_blocks_two:hard"])
+    plan = expand_plan(ROBOTWIN, configuration_ids=["stack_blocks_two:hard"])
     assert plan["requested_cases"] == plan["blocked_cases"] == 100
     assert all(case["scenario"]["actual_seed"] is None for case in plan["cases"])
 
@@ -365,21 +366,21 @@ def test_descriptor_byte_changes_require_a_new_frozen_binding(tmp_path, monkeypa
 def test_new_protocol_version_uses_same_schema_and_cannot_rebind_old_digest(tmp_path, monkeypatch):
     reference = get_protocol(ROBOTWIN)
     updated = copy.deepcopy(reference)
-    updated.update(id="robotwin-easy-hard.v2", version=2)
+    updated.update(id="robotwin-easy-hard.v3", version=3)
     directory = tmp_path / "catalog"
     _write_catalog(directory, updated)
     monkeypatch.setattr(catalog, "CATALOG_DIRECTORY", directory)
-    loaded = get_protocol("robotwin-easy-hard.v2")
-    assert loaded["schema_version"] == 1 and loaded["version"] == 2
+    loaded = get_protocol("robotwin-easy-hard.v3")
+    assert loaded["schema_version"] == 1 and loaded["version"] == 3
     assert loaded["sha256"] != reference["sha256"]
     plan = expand_plan(loaded["id"], expected_sha256=loaded["sha256"],
                        configuration_ids=["adjust_bottle:easy"])
-    assert plan["protocol"]["version"] == 2
+    assert plan["protocol"]["version"] == 3
     verify_plan(plan)
     with pytest.raises(ProtocolError, match="frozen binding"):
-        get_protocol("robotwin-easy-hard.v2", expected_sha256=reference["sha256"])
+        get_protocol("robotwin-easy-hard.v3", expected_sha256=reference["sha256"])
     with pytest.raises(ProtocolError, match="frozen binding"):
-        expand_plan("robotwin-easy-hard.v2", expected_sha256=reference["sha256"],
+        expand_plan("robotwin-easy-hard.v3", expected_sha256=reference["sha256"],
                     configuration_ids=["adjust_bottle:easy"])
 
 

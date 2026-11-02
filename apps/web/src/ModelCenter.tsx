@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, BrainCircuit, ChevronRight, FileCheck2, Loade
 import { api } from './api'
 import Pagination from './Pagination'
 import ExternalModelRegistry from './ExternalModelRegistry'
-import {isSupportedAlgorithm, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
+import {isSupportedAlgorithm, isRobotwinModel, isSingleArmModel, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
 import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
@@ -42,13 +42,13 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
       if (responses[0].status === 'fulfilled') {
         const algorithms = new Set<string>()
         // The API lists newest registrations first; retain the latest completed
-        // registration for each algorithm while a new validation is pending.
+        // registration for each algorithm and profile while a new validation is pending.
         const items = responses[0].value.items.filter(item => {
-          if ((item as Model & {execution_profile?: string}).execution_profile === 'robotwin-aloha-agilex-joint.v1') return false
           if (item.status !== 'READY' || !isSupportedAlgorithm(item.algorithm)) return false
           if (item.model_kind === 'external_policy_v2') return true
-          if (item.model_kind !== 'vision_language_action' || algorithms.has(item.algorithm)) return false
-          algorithms.add(item.algorithm)
+          const identity = `${item.algorithm}:${item.execution_profile || item.io_profile_id || 'single-arm'}`
+          if (item.model_kind !== 'vision_language_action' || algorithms.has(identity)) return false
+          algorithms.add(identity)
           return true
         })
         setModels(items)
@@ -64,7 +64,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   }, [refreshIndex, refreshToken])
 
   const algorithm = MODEL_ALGORITHMS.find(item => item.id === algorithmId)!
-  const availableModels = models.filter(item => item.algorithm === algorithmId)
+  const availableModels = models.filter(item => item.algorithm === algorithmId && isSingleArmModel(item))
   const model = availableModels.find(item => item.id === modelId) || availableModels[0]
   const selectAlgorithm = (id: ModelAlgorithm) => {externalSelection.current?.abort(); setAlgorithmId(id); setModelId('')}
   const selectModel = (id: string) => { externalSelection.current?.abort(); setModelId(id); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 80) }
@@ -75,6 +75,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
       const selected = await registryRequest<Model>(`/model-registry/versions/${encodeURIComponent(id)}`, {signal: controller.signal})
       if (controller.signal.aborted) return
       if (!isSupportedAlgorithm(selected.algorithm) || selected.algorithm !== algorithmId) {showNotice('此版本不属于当前所选算法', true); return}
+      if (!isSingleArmModel(selected)) {showNotice('此版本使用 RoboTwin 双臂执行 profile，请在 π0.5 的 RoboTwin 工作台中使用', true); return}
       if (selected.status !== 'READY') {refresh(); showNotice('此版本的当前部署尚未获得 I/O 准入，请刷新并检查', true); return}
       setModels(previous => [selected, ...previous.filter(item => item.id !== id)])
       selectModel(id)
@@ -107,13 +108,12 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     {error && <div className="alert error" role="alert"><XCircle size={17}/><div><strong>部分模型数据暂时不可用</strong><p>{error}</p></div><button className="text-button" onClick={refresh}>重新读取</button></div>}
     <section className="section-panel model-algorithm-panel" aria-label="三个待评测算法"><div className="section-heading"><div><h2>待评测算法</h2><p>每个算法统一管理公开预训练版本、外部服务版本和部署。</p></div><span className="count-badge">3 个算法</span></div><div className="model-algorithm-list">{MODEL_ALGORITHMS.map(item => {
       const installed = pretrained.find(value => value.key === item.id)
-      const publicStatus: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '前向验证中', READY: '公开版本可评测', REJECTED: '前向验证未通过'}
-      return <button key={item.id} className={item.id === algorithmId ? 'selected' : ''} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><small>{installed ? publicStatus[installed.status] : loading ? '正在读取状态…' : '公开版本状态未取得'}</small><span>{models.filter(value => value.algorithm === item.id).length} 个已准入版本</span></button>
+      const publicStatus: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '前向验证中', READY: '可评测', REJECTED: '前向验证未通过'}
+      return <button key={item.id} className={item.id === algorithmId ? 'selected' : ''} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><small>{installed ? `LIBERO 公开版本 · ${publicStatus[installed.status]}` : loading ? '正在读取状态…' : 'LIBERO 公开版本状态未取得'}</small><span>已准入：{models.filter(value => value.algorithm === item.id && isSingleArmModel(value)).length} 个单臂版本{item.id === 'pi05-libero' && ` · ${models.filter(value => value.algorithm === item.id && isRobotwinModel(value)).length} 个 RoboTwin 版本`}</span></button>
     })}</div></section>
     <PretrainedCatalog items={pretrained.filter(item => item.key === algorithmId)} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
     <ExternalModelRegistry key={algorithmId} algorithm={algorithm} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/>
-    {algorithmId === 'pi05-libero' && <RobotwinEvaluationsPanel/>}
-    <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>{algorithm.name} · 已准入版本 <span className="count-badge">{availableModels.length}</span></h2><p>选择模型，查看各 Benchmark 的兼容任务</p></div><button className="icon-button" aria-label="刷新模型评测" onClick={refresh}><RefreshCw size={16}/></button></div>
+    <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>{algorithm.name} · 单臂已准入版本 <span className="count-badge">{availableModels.length}</span></h2><p>LIBERO 单臂输入输出；选择版本后查看各 Benchmark 的兼容任务</p></div><button className="icon-button" aria-label="刷新模型评测" onClick={refresh}><RefreshCw size={16}/></button></div>
       {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !availableModels.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>暂无已准入的模型版本</strong><p>公开模型通过前向验证、外部版本通过当前部署的 I/O 检查后，将显示在这里。</p></div> : <div className="model-list">{availableModels.map(item => <button className={`model-row ${item.id === model?.id ? 'selected' : ''}`} key={item.id} onClick={() => selectModel(item.id)} aria-pressed={item.id === model?.id}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{modelOptionLabel(item)}</strong><small>{item.algorithm}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{item.model_kind === 'external_policy_v2' ? '仅 I/O 准入' : modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}
       {model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{modelOptionLabel(model)}</h3><code>{model.id}</code></div><span className="model-kind-label">{model.model_kind === 'external_policy_v2' ? '独立推理服务 · LIBERO Panda' : '视觉语言动作模型'}</span></div>
         {model.model_kind === 'external_policy_v2' ? <><div className="model-facts"><div><span>模型族 / 固定版本</span><strong>{model.family_name} / v{model.version}</strong><small>{model.id}</small></div><div><span>算法 / 发布版本</span><strong>{model.algorithm}</strong><small>{model.descriptor?.release_id}</small></div><div><span>准入范围</span><strong>仅协议 I/O</strong><small>任务成功率由后续原生评测产生</small></div></div><div className="digest-list"><div><span>服务方声明的权重 SHA256</span><code>{model.weights_sha256}</code></div><div><span>固定内容 SHA256</span><code>{model.content_sha256 || model.manifest_sha256}</code></div><div><span>当前部署修订</span><code>{model.deployment?.revision} · {model.deployment?.endpoint_url}</code></div></div></> : <>
@@ -127,7 +127,8 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
         <EvaluationWorkbench key={model.id} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
       </div>}
     </section>
-    <ProtocolPlansPanel onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
+    {algorithmId === 'pi05-libero' && <RobotwinEvaluationsPanel/>}
+    <ProtocolPlansPanel onOpenRobotwin={() => {selectAlgorithm('pi05-libero'); window.setTimeout(() => document.getElementById('robotwin-evaluations')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80)}} onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
     <ComposedEvaluationsPanel onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
   </div>
 }
@@ -136,7 +137,7 @@ function PretrainedCatalog({items, loading, busy, onValidate, onCancel, onSelect
   const labels: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '真实前向验证中', READY: '可评测', REJECTED: '验证未通过'}
   const classes: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: 'cancelled', INSTALLED: 'queued', VALIDATING: 'running', READY: 'succeeded', REJECTED: 'failed'}
   const bytes = (size: number) => `${format(size / 1024 ** 3, 2)} GiB`
-  return <section className="section-panel pretrained-panel current-algorithm-version"><div className="section-heading"><div><h2><BrainCircuit size={18}/>公开视觉语言动作模型</h2><p>按官方版本安装；真实前向验证通过后开放评测</p></div><span className="count-badge">{items.length} 个模型</span></div>
+  return <section className="section-panel pretrained-panel current-algorithm-version"><div className="section-heading"><div><h2><BrainCircuit size={18}/>公开预训练版本 · LIBERO 单臂</h2><p>按官方版本安装；真实前向验证通过后开放单臂策略评测</p></div><span className="count-badge">{items.length} 个模型</span></div>
     {loading && !items.length ? <div className="learning-empty compact"><LoaderCircle className="spin" size={23}/><strong>正在读取公开预训练版本…</strong></div> : !items.length ? <div className="learning-empty compact"><strong>暂未取得当前算法的公开预训练版本</strong><p>刷新后查看安装与验证状态；通过真实前向验证后可用于评测。</p></div> : <div className="pretrained-grid">{items.map(item => {
       const progress = item.total_bytes && item.total_bytes > 0 ? Math.min(1, Math.max(0, item.installed_bytes / item.total_bytes)) : null
       const repositoryUrl = /^https:\/\/(huggingface\.co|github\.com)\//.test(item.repository) ? item.repository : /^[\w.-]+\/[\w.-]+$/.test(item.repository) ? `https://huggingface.co/${item.repository}` : undefined

@@ -8,12 +8,14 @@
 六个档案位于 `config/evaluation-protocols/`，由 `index.json` 固定文件字节摘要。
 协议内容规范化摘要进一步绑定案例身份。已发布版本应新增版本文件而非覆盖；
 旧计划验证时重新核对ID与内容摘要，不能静默接续到新协议。
+当前 RoboTwin 只提供 v2；v1 已从目录与新建入口退役，旧记录保持原始身份，
+不转换、不重新执行。v1 源文件可从 Git 历史查阅。
 
 | 档案 ID | 范围 | 预期案例 | 尚未核定的执行条件 |
 | --- | --- | ---: | --- |
 | `libero-full130-reference.v1` | 130任务×50保存初态；600评分步、5次零动作等待 | 6500 | 模型评测seed、原生模型准入；全130×50是用户覆盖要求，上游evaluate.py实际20回合，不能称为一个统一官方排行榜 |
 | `libero-full130-platform-adapter.v2` | 当前物理策略adapter参数；套件时限220/280/300/520/400、10次开夹爪等待、base seed42 | 6500 | 始终分类custom；与600/5档案的ID/摘要/案例身份分别保存，不复用官方复现称号 |
-| `robotwin-easy-hard.v1` | 50任务×Easy/Hard×100有效策略回合槽位 | 10000 | 原生专家预筛选、初始化检查、官方双臂模型控制与完整时序；actual_seed始终空，不用slot编号伪造seed |
+| `robotwin-easy-hard.v2` | 50任务×Easy/Hard×100有效策略回合槽位 | 10000 | 原生专家预筛选、初始化检查、官方双臂模型控制与完整时序；actual_seed始终空，不用slot编号伪造seed |
 | `robocasa-target50-pretrain.v1` | 18 atomic_seen+16 composite_seen+16 composite_unseen；pretrain场景 | 2500 | 官方模型评测器及reset/RNG序列、控制与warmup细节 |
 | `robocasa-target50-target.v1` | 同50任务；target场景 | 2500 | 同上；不能用当前每回合重建环境seed+index替代未核定官方采样序列 |
 | `robodojo-simulation42.v1` | 42基础任务、54配置、seed0/1/2；24×25+30×50每种子 | 6300 | 原生类与环境、layout及HF精确revision、逐配置时限、辅助机器人控制、warmup/终止及模型seed消费 |
@@ -47,7 +49,7 @@ from local_platform.evaluation_protocols import (
     get_protocol, list_protocols, expand_plan, verify_plan, inspect_sources,
 )
 
-protocol = get_protocol("robotwin-easy-hard.v1")
+protocol = get_protocol("robotwin-easy-hard.v2")
 plan = expand_plan(protocol["id"], expected_sha256=protocol["sha256"],
                    groups={"difficulty": ["easy"]})
 verify_plan(plan)

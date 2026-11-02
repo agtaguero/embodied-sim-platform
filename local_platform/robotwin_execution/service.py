@@ -477,7 +477,7 @@ class RoboTwinExecutionService:
                 self.assert_stopped(run_id)
         if self.store.get(run_id)["status"] == "cancelled":
             return
-        if process is None or process.returncode:
+        if process is None or process.returncode not in {0, 1}:
             raise RuntimeError("RoboTwin worker exited without a successful result publication")
         result = read_file(folder / "result.json", maximum=4 * 1024**2)
         for key, expected in {"schema": "robotwin-configuration-result.v1", "run_id": run_id,
@@ -498,6 +498,11 @@ class RoboTwinExecutionService:
             raise RuntimeError("Worker summary differs from durable scored slots")
         if result.get("execution_status") not in {"completed", "halted", "cancelled", "budget_exhausted"}:
             raise RuntimeError("Worker returned an unregistered execution status")
+        # The worker publishes registered partial outcomes before exiting 1.
+        # Their evidence must pass the same frozen-identity and ledger checks.
+        expected_exit = 0 if result["execution_status"] == "completed" else 1
+        if process.returncode != expected_exit:
+            raise RuntimeError("Worker exit code differs from published execution status")
         completed = (result["execution_status"] == "completed" and state["next_slot"] >= stream["requested_slots"]
                      and state["status"] in {"ready", "complete"} and not state.get("halt_reason"))
         if result["execution_status"] == "completed" and not completed:

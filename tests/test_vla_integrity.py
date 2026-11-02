@@ -78,7 +78,10 @@ def test_historical_ready_cannot_hide_broken_current_installation(tmp_path, monk
     monkeypatch.setattr(artifacts, "expected_installation", lambda key: {
         "repository": None, "revision": "test-fixed-objects", "source_revision": "a" * 40,
         "files": {"part.bin"}})
-    historical = {"id": "historical-validation", "algorithm": "pi05-libero", "status": "READY", "error": None}
+    # Historical registrations already include model_kind; execution_profile
+    # remains omitted here to cover records created before explicit profiles.
+    historical = {"id": "historical-validation", "algorithm": "pi05-libero", "status": "READY", "error": None,
+                  "model_kind": "vision_language_action"}
     models = SimpleNamespace(list=lambda: [historical])
     registry = control.PretrainedControl(models, threading.Lock())
     monkeypatch.setattr(control, "MODELS", {"pi05-libero": {"name": "unit fixture", "repository": "test-only", "access_note": "not a model"}})

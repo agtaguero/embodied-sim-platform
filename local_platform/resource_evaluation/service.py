@@ -88,9 +88,10 @@ class ResourceEvaluationService:
         return public
 
     def options(self):
-        models = [{key: model.get(key) for key in ("id", "name", "algorithm", "status", "model_kind")}
+        models = [{key: model.get(key) for key in ("id", "name", "algorithm", "status", "model_kind", "execution_profile", "io_profile_id")}
                   for model in self.manager.models.list()
-                  if model.get("status") == "READY" and model.get("model_kind") == "vision_language_action"]
+                  if model.get("status") == "READY" and model.get("model_kind") == "vision_language_action"
+                  and "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))]
         return {"models": models, "instances": self.bindings.eligible_instances()["items"],
             "limits": {"max_instances": 16, "max_steps": 600, "max_wall_seconds": 7200},
             "defaults": {"instruction_text": "Push the cube to the goal marker.", "instruction_locale": "en", "policy_seed": 42},

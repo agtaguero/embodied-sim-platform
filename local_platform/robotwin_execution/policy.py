@@ -534,7 +534,8 @@ class Pi05Backend:
         self.jax, self.device = jax, jax.devices("gpu")[0]
         base = config.get_config(binding["config"]["base"])
         data = dataclasses.replace(base.data, adapt_to_pi=False, use_delta_joint_actions=True,
-                                   assets=config.AssetsConfig(asset_id=binding["config"]["asset_id"]))
+                                   assets=config.AssetsConfig(assets_dir=str(verified["checkpoint"] / "assets"),
+                                                              asset_id=binding["config"]["asset_id"]))
         selected = dataclasses.replace(base, data=data)
         if not selected.model.pi05 or selected.model.action_horizon != HORIZON or selected.model.action_dim != 32:
             raise ValueError("Frozen Pi05 architecture is incompatible")

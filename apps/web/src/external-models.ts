@@ -8,6 +8,10 @@ export const MODEL_ALGORITHMS = [
 ] as const
 export type ModelAlgorithm = typeof MODEL_ALGORITHMS[number]['id']
 export const isSupportedAlgorithm = (value: string | undefined): value is ModelAlgorithm => MODEL_ALGORITHMS.some(item => item.id === value)
+export const ROBOTWIN_EXECUTION_PROFILE = 'robotwin-aloha-agilex-joint.v1'
+export type ModelExecutionProfile = {algorithm?: string; execution_profile?: string; io_profile_id?: string}
+export const isRobotwinModel = (model: ModelExecutionProfile) => model.execution_profile === ROBOTWIN_EXECUTION_PROFILE || model.io_profile_id === ROBOTWIN_EXECUTION_PROFILE
+export const isSingleArmModel = (model: ModelExecutionProfile) => isSupportedAlgorithm(model.algorithm) && !isRobotwinModel(model)
 
 export type RegistryPage<T> = {items: T[]; total: number; page: number; page_size: number; pages: number}
 export type ModelFamily = {id: string; name: string; description: string; revision: number; archived: boolean; version_count: number}
@@ -28,7 +32,7 @@ export type ModelCheck = {
   report?: Record<string, unknown> | null; validation?: Record<string, unknown> | null; cleanup_pending?: boolean;
 }
 export type ModelDiscovery = {descriptor: ModelDescriptor; content_sha256: string; readiness: 'DECLARED'}
-export type ModelOptionIdentity = {id: string; name?: string; model_kind?: string; family_name?: string; version?: number; readiness_scope?: string; status?: string}
+export type ModelOptionIdentity = ModelExecutionProfile & {id: string; name?: string; model_kind?: string; family_name?: string; version?: number; readiness_scope?: string; status?: string}
 export const modelOptionLabel = (model: ModelOptionIdentity) => model.model_kind === 'external_policy_v2'
   ? `${model.family_name || model.name || model.id} / v${model.version ?? '?'} · ${model.name || model.id} · ${model.status === 'READY' ? '仅 I/O 准入' : 'I/O 未准入'}`
   : model.name || model.id

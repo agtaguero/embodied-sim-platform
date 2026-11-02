@@ -12,11 +12,6 @@
       "sha256": "236b0b2b9e1a4cddc92607f98504eb8e8696c4be27deee4ee5a448d3af0ef108"
     },
     {
-      "id": "robotwin-easy-hard.v1",
-      "file": "robotwin-easy-hard.v1.json",
-      "sha256": "41179e53198e6d2f9cda560e78dd09af7d72fb63d92396aba34e72b47853e422"
-    },
-    {
       "id": "robotwin-easy-hard.v2",
       "file": "robotwin-easy-hard.v2.json",
       "sha256": "6be95a2f041b3b584dd1151bf524c3af60656e3a3f47ac0187c24d5799358798"

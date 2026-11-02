@@ -95,7 +95,7 @@ def test_plan_freezes_models_and_sources_run_reuse_is_independent(setup):
 
 def test_blocked_protocol_retained_partial_execution_requires_explicit_opt_in(setup):
     service, manager, plans, executions, request, _ = setup
-    protocol = get_protocol("robotwin-easy-hard.v1")
+    protocol = get_protocol("robotwin-easy-hard.v2")
     source = plans.create({"name": "blocked benchmark", "selection": {"protocol_id": protocol["id"],
         "expected_sha256": protocol["sha256"], "configuration_ids": [protocol["configurations"][0]["id"]]}})
     request["members"].append({**request["members"][1], "plan_id": source["id"]})

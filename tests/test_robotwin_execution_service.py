@@ -228,8 +228,9 @@ def test_media_symlink_to_same_bytes_is_rejected(service):
     assert error.value.status_code == 409
 
 
-@pytest.mark.parametrize("mutation", [None, "score", "summary", "exit", "state"])
-def test_worker_publication_recomputes_slots_and_fences_after_cleanup(service, monkeypatch, mutation):
+@pytest.mark.parametrize("execution_status", ["completed", "budget_exhausted", "halted", "cancelled"])
+@pytest.mark.parametrize("mutation", [None, "score", "summary", "exit", "crash", "state", "model", "status"])
+def test_worker_publication_recomputes_slots_and_fences_after_cleanup(service, monkeypatch, mutation, execution_status):
     first, stream = created(service)
     queued = service.enqueue(first["id"], stream, service.test.budget)
     run = queued["streams"][0]["run_id"]
@@ -238,15 +239,17 @@ def test_worker_publication_recomputes_slots_and_fences_after_cleanup(service, m
     service.manager.terminate = lambda process: calls.append("terminate")
     monkeypatch.setattr(worker, "reap_owned_processes", lambda path: calls.append("reap"))
     class Process:
-        returncode = 1 if mutation == "exit" else 0
+        returncode = (2 if mutation == "crash" else int(execution_status == "completed")
+                      if mutation == "exit" else int(execution_status != "completed"))
         def poll(self): return self.returncode
     def popen(command, **kwargs):
         assert kwargs["start_new_session"] and kwargs["pass_fds"] == ()
         assert command[3] == "local_platform.robotwin_execution.worker"
         request = json.loads(Path(command[command.index("--request") + 1]).read_text())
         assert request["output_root"] != request["run_output"]
-        finish_candidate(service, first, stream)
         finish_candidate(service, first, stream, success=True)
+        if execution_status == "completed":
+            finish_candidate(service, first, stream)
         frozen = service._load(first["id"])
         slots = service.ledger.slots(stream)
         result = {"schema": "robotwin-configuration-result.v1", "run_id": run, "stream_id": stream,
@@ -254,11 +257,14 @@ def test_worker_publication_recomputes_slots_and_fences_after_cleanup(service, m
                   "model_sha256": "c" * 64, "requested_slots": 2, "official_denominator": 100,
                   "configuration_id": "stack_blocks_two:easy", "eval_seed": 0, "official_score_available": False,
                   "reference_pipeline_conformance": "NOT_VERIFIED", "state": service.ledger.state(stream),
-                  "slots": slots, "summary": {"completed_slots": 2, "successes": 1, "missing_official_slots": 98},
-                  "execution_status": "completed"}
+                  "slots": slots, "summary": {"completed_slots": len(slots), "successes": 1,
+                                              "missing_official_slots": 100 - len(slots)},
+                  "execution_status": execution_status}
         if mutation == "score": result["official_score_available"] = True
         if mutation == "summary": result["summary"]["successes"] = 2
         if mutation == "state": result["state"]["next_slot"] = 100
+        if mutation == "model": result["model_sha256"] = "e" * 64
+        if mutation == "status": result["execution_status"] = "unregistered"
         (Path(request["run_output"]) / "result.json").write_text(json.dumps(result))
         return Process()
     from local_platform.robotwin_execution import service as module
@@ -269,9 +275,14 @@ def test_worker_publication_recomputes_slots_and_fences_after_cleanup(service, m
         assert service.store.get(run)["status"] != "succeeded"
     else:
         service.execute_environment(run)
-        assert service.store.get(run)["status"] == "succeeded"
+        outer = service.store.get(run)
+        assert outer["status"] == ("succeeded" if execution_status == "completed" else "failed")
+        assert outer["result"]["execution_status"] == execution_status
+        assert outer["result"]["summary"]["successes"] == 1
         assert calls[-3:] == ["terminate", "reap", "fence"]
-        assert service.get(first["id"])["status"] == "COMPLETE"
+        assert service.get(first["id"])["status"] == ("COMPLETE" if execution_status == "completed" else "INCOMPLETE")
+        if execution_status != "completed":
+            assert outer["error"] == "双臂配置尚未完成：" + execution_status
     assert not service.manager.processes
 
 

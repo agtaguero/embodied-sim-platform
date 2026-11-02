@@ -234,6 +234,7 @@ class ModelControl:
         from .vla.control import PretrainedControl
         self.compute_lock = compute_lock if compute_lock is not None else threading.Lock()
         self.pretrained = PretrainedControl(self, self.compute_lock)
+        self.robotwin_registry = None
 
     def _save(self, table, item):
         assert table in {"models", "training_jobs"}
@@ -253,10 +254,16 @@ class ModelControl:
         assert table in {"models", "training_jobs"}
         with self.lock:
             rows = self.db.execute(f"SELECT payload FROM {table} ORDER BY rowid DESC LIMIT 200").fetchall()
-        return [json.loads(row[0]) for row in rows]
+        values = [json.loads(row[0]) for row in rows]
+        return [self._model_view(value) for value in values] if table == "models" else values
+
+    def _model_view(self, model):
+        if self.robotwin_registry is not None and self.robotwin_registry.owns(model):
+            return self.robotwin_registry.model(model["id"])
+        return model
 
     def model(self, identifier):
-        return self._get("models", identifier)
+        return self._model_view(self._get("models", identifier))
 
     def training(self, identifier):
         return self._get("training_jobs", identifier)
@@ -327,7 +334,7 @@ class ModelControl:
 
     def evaluation_binding(self, identifier, task_id=None, init_state_index=0, episodes=1):
         model = self.model(identifier)
-        if model.get("execution_profile") == "robotwin-aloha-agilex-joint.v1":
+        if "robotwin-aloha-agilex-joint.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
             raise HTTPException(409, "RoboTwin 双臂模型必须通过独立的官方 v2 计划入口执行")
         if model["status"] != "READY":
             raise HTTPException(409, "仅 READY 模型可创建评测")
@@ -359,6 +366,8 @@ class ModelControl:
     def policy_config(self, run):
         fixed = run["execution_binding"]["policy"]
         model = self.model(fixed["model_id"])
+        if "robotwin-aloha-agilex-joint.v1" in (model.get("execution_profile"), model.get("io_profile_id")):
+            raise RuntimeError("RoboTwin 双臂模型必须通过独立的官方 v2 计划入口执行")
         from .vla.control import runtime_identity
         vla = model.get("model_kind") == "vision_language_action"
         runtime = runtime_identity(model["algorithm"]) if vla else policy_runtime_identity()
@@ -388,12 +397,13 @@ class ModelControl:
         return config
 
     def start(self):
+        from .robotwin_execution.model_registry import owns_model as robotwin_owned
         for job in self.list("training_jobs"):
             if job["status"] in {"queued", "running"}:
                 job.update(status="failed", error="服务已重启，训练中断；不会自动重复更新参数。", finished_at=now())
                 self._save("training_jobs", job)
         for model in self.list():
-            if model["status"] == "VALIDATING" and model.get("execution_profile") != "robotwin-aloha-agilex-joint.v1":
+            if model["status"] == "VALIDATING" and not robotwin_owned(model):
                 model.update(status="REJECTED", error="服务重启时验证中断，请重新注册")
                 self._save("models", model)
         self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-training")

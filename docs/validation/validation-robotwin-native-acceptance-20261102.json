@@ -1,0 +1,103 @@
+{
+  "date": "2026-11-02",
+  "status": "feature_verified_integration_pending",
+  "branch": "codex/robotwin-native-contract",
+  "base": "67b73d3",
+  "algorithms": [
+    "pi05-libero",
+    "groot17-libero10",
+    "oft-libero10"
+  ],
+  "profile": "robotwin-aloha-agilex-joint.v1",
+  "retired_protocol": "robotwin-easy-hard.v1",
+  "full_protocol_cases": 10000,
+  "native": {
+    "execution_id": "rwe-4415c0b1fe8e4445b71a62cdc4672dbc",
+    "official_denominator": 200,
+    "official_score_available": false,
+    "reference_pipeline_conformance": "NOT_VERIFIED",
+    "streams": [
+      {
+        "difficulty": "easy",
+        "candidate_seed": 100000,
+        "scored": 1,
+        "success": 1,
+        "unexecuted": 99,
+        "max_steps": 800,
+        "attempts": 1,
+        "returned_actions": 281,
+        "forward_chunks": 6,
+        "images": 6,
+        "actions_sha256": "9c33f491c7553b4d9642c3789e894fc7eb05a2a20a20c008119e999f2fa54b79"
+      },
+      {
+        "difficulty": "hard",
+        "candidate_seed": 100000,
+        "scored": 1,
+        "success": 1,
+        "unexecuted": 99,
+        "max_steps": 800,
+        "attempts": 2,
+        "returned_actions": 309,
+        "forward_chunks": 7,
+        "images": 6,
+        "actions_sha256": "213b7aba16f08d99785f7cb07f2db74813bfa9b4732a00ed65b95341641412df",
+        "cancelled_attempt_actions": 13,
+        "same_initial_rng_and_counter": true,
+        "initial_observation_and_first_rng_transition_equal": true,
+        "first_13_actions_bitwise_equal": false,
+        "first_13_actions_max_abs_delta": 0.0018642200157046318,
+        "bitwise_replay_not_claimed": true,
+        "numerical_difference_cause_not_isolated": true,
+        "partial_result_published": true
+      }
+    ]
+  },
+  "model": {
+    "ready_id": "5aebdc0f49644a49",
+    "failed_id": "73b500584b544168",
+    "shape": [
+      50,
+      14
+    ],
+    "real_model_forward": true,
+    "binding_identity": "1aaf2e5a1c38390723150f83a3095bafc8d3bb927d0f16442e0c6cba6d2e332c"
+  },
+  "tests": {
+    "initial_full": {
+      "passed": 6823,
+      "skipped": 4,
+      "failed": 10,
+      "errors": 7,
+      "seconds": 776.99
+    },
+    "resolved_initial_issues": [
+      "14 failures/errors caused by absent worktree .venv alias; related four files rerun: 88 passed",
+      "3 VLA historical fixture failures: add existing required model_kind; profile remains absent; file rerun: 10 passed"
+    ],
+    "final_pending_failures": 0,
+    "backend_ownership_cases": 89,
+    "single_arm_options_cases": 100,
+    "protocol_cases": 114,
+    "partial_publication_cases": 47,
+    "frontend_build": true,
+    "real_browser_assertions": 30,
+    "browser_write_not_executed": "Automatic review rejected plan-creation browser script; safe GET-only validation completed; real API plan creation separately verified"
+  },
+  "limitations": [
+    "Not full Benchmark results",
+    "Reference pipeline conformance NOT_VERIFIED",
+    "Cross-process first 13 actions differ by max_abs 0.0018642200157046318 despite identical initial observation and RNG; cause not isolated",
+    "RoboDojo user deferred; drivers unchanged",
+    "RoboTwin composition/comparison adaptation remains next goal"
+  ],
+  "evidence_root": "/tmp/robotwin-native-acceptance-20261102",
+  "browser_evidence_root": "/tmp/robotwin-ui-checks-20261102",
+  "integration": {
+    "main_merged": false,
+    "pushed": false
+  },
+  "cleanup": {
+    "pending_full_test_cleanup": true
+  }
+}

@@ -1,12 +1,14 @@
 """Queue/capacity fault injection; no native simulator or model is loaded."""
 import threading
 import time
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 from fastapi import HTTPException
 import pytest
 
 from local_platform.execution_capacity import CapacityOwnershipError, ExecutionCapacity
+from local_platform.external_policy import ExternalCleanupPending
 from local_platform.server import Manager
 
 
@@ -186,3 +188,49 @@ def test_active_cancel_is_persisted_before_stop_and_cannot_publish_success(manag
     finally:
         stopped.set()
         thread.join(timeout=3)
+
+
+def test_external_cleanup_retains_its_lease_without_entering_robotwin_cleanup(manager, monkeypatch):
+    """The combined manager keeps each backend's shutdown ownership separate."""
+    held = []
+    confirmed = False
+
+    def hold(lease, session_ids):
+        held.append((lease, session_ids))
+
+    def finish():
+        if not confirmed:
+            raise RuntimeError("synthetic external close is unconfirmed")
+        for lease, _ in held:
+            lease.release("failed")
+        held.clear()
+
+    @contextmanager
+    def external_session(run_id):
+        yield {"external_fixture": True}
+        raise ExternalCleanupPending(["synthetic-external-session"])
+
+    manager.models.cleanup = SimpleNamespace(hold=hold)
+    manager.models.finish_external_cleanup = finish
+    monkeypatch.setattr(manager, "policy_session", external_session)
+    monkeypatch.setattr(manager, "execute_environment", lambda identifier, config:
+                        manager.store.update(identifier, status="succeeded"))
+    run, _ = manager.store.create({"source_kind": "official_tasks", "purpose": "model_evaluation",
+                                  "benchmark_id": "libero", "task_id": "synthetic-task"}, {}, None)
+    try:
+        with pytest.raises(ExternalCleanupPending):
+            manager.execute(run["id"])
+        assert len(held) == 1 and held[0][1] == ("synthetic-external-session",)
+        held[0][0].assert_current()
+        assert not manager.execution_leases and not manager._pending_execution_cleanup
+        assert manager.robotwin_execution.calls == []
+        assert manager.compute_lock.claim("run", "blocked-until-external-close", timeout=0) is None
+        with pytest.raises(RuntimeError, match="external close is unconfirmed"):
+            manager.close()
+        assert manager._started and manager.compute_lock.snapshot()["status"] == "draining"
+        assert manager.compute_lock.snapshot()["active_count"] == 1
+    finally:
+        confirmed = True
+        manager.close()
+    assert not held and not manager._started
+    assert manager.robotwin_execution.calls == []

@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {Archive, ArrowRight, Copy, Download, Layers3, LoaderCircle, Plus, RefreshCw, X} from 'lucide-react'
 import {api} from './api'
-import {isSupportedAlgorithm, modelOptionLabel} from './external-models'
+import {isSingleArmModel, isRobotwinModel, modelOptionLabel} from './external-models'
 import type {ModelOptionIdentity} from './external-models'
 import type {Run} from './api'
 import './composed-evaluations.css'
@@ -86,7 +86,7 @@ export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (
   useEffect(() => {setPreview(null)}, [draft, name])
   useEffect(() => {
     const controller = new AbortController(); setOptionsLoading(true); setOptionsError('')
-    void api<Options>(`/composed-evaluations/options?offset=${optionsOffset}&limit=${pageSize}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setOptions({...value, models: value.models.filter(model => isSupportedAlgorithm(model.algorithm))})}).catch(error => {if (!controller.signal.aborted) setOptionsError(message(error))}).finally(() => {if (!controller.signal.aborted) setOptionsLoading(false)})
+    void api<Options>(`/composed-evaluations/options?offset=${optionsOffset}&limit=${pageSize}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setOptions({...value, models: value.models.filter(model => isSingleArmModel(model))})}).catch(error => {if (!controller.signal.aborted) setOptionsError(message(error))}).finally(() => {if (!controller.signal.aborted) setOptionsLoading(false)})
     return () => controller.abort()
   }, [optionsOffset, revision])
   useEffect(() => {
@@ -131,6 +131,7 @@ export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (
   const payload = () => {
     if (draft.length < 2 || draft.length > 32) throw new Error('每个组合需要 2 至 32 个成员。')
     return {name: name.trim(), members: draft.map(item => {
+      if (isRobotwinModel(item.model)) throw new Error('组合中的模型不属于当前单臂执行范围；RoboTwin 双臂版本请使用 π0.5 的专用工作台。')
       const seed = item.seedText.trim() === '' ? null : Number(item.seedText)
       if (seed !== null && (!Number.isInteger(seed) || seed < 0 || seed > 2147483647)) throw new Error('参考种子须为 0 至 2147483647 的整数，或留空沿用计划。')
       return {plan_id: item.plan_id, model_id: item.model_id, capture: item.capture, reference_seed: seed}
@@ -202,7 +203,7 @@ export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (
       <fieldset ref={builderRef} disabled={!!busy}><legend>1 · 选择计划与模型版本</legend>
         {optionsError && <p className="ce-error" role="alert">选项读取失败：{optionsError}<button className="text-button" onClick={() => setRevision(old => old + 1)}>重试读取选项</button></p>}
         <div className="ce-selector-grid"><div><h3>已保存的协议计划 <span>{selectedPlans.length} 个已选</span></h3>{optionsLoading && <p role="status">正在读取计划…</p>}<div className="ce-options" aria-label="组合来源计划">{options?.source_plans.items.map(plan => <label key={plan.id} className="ce-option"><input type="checkbox" checked={selectedPlans.some(item => item.id === plan.id)} disabled={optionsLoading} onChange={event => setSelectedPlans(old => event.target.checked ? [...old, plan] : old.filter(item => item.id !== plan.id))}/><span><strong>{plan.name}</strong><small>{plan.plan.protocol.benchmark_id || plan.plan.protocol.id.split('-')[0]} · {plan.plan.protocol.id}</small><small>{count(plan.plan.requested_cases)} 案例 · {plan.archived ? '已归档' : '已保存'} · {plan.id}</small></span></label>)}{!optionsLoading && !options?.source_plans.items.length && <p className="ce-empty">暂无已保存计划。先在上方协议工作台保存评测计划，再刷新这里。</p>}</div><Pager offset={optionsOffset} total={options?.source_plans.total || 0} loading={optionsLoading || !!busy} label="来源计划" onChange={setOptionsOffset}/>{selectedPlans.length > 0 && <button className="text-button" onClick={() => setSelectedPlans([])}>清空计划选择（含其他页）</button>}</div>
-          <div><h3>模型版本 <span>{selectedModels.length} 个已选</span></h3><div className="ce-options" aria-label="组合模型版本">{[...(options?.models || []), ...selectedModels.filter(selected => !options?.models.some(model => model.id === selected.id)).map(model => ({...model, status: 'BLOCKED'}))].map(model => <label key={model.id} className="ce-option"><input type="checkbox" checked={selectedModels.some(item => item.id === model.id)} disabled={optionsLoading} onChange={event => setSelectedModels(old => event.target.checked ? [...old, model] : old.filter(item => item.id !== model.id))}/><span><strong>{modelOptionLabel(model)}</strong><small>{model.algorithm} · {labels[model.status] || model.status}</small><small>版本 {model.id}</small><small>清单 {short(model.manifest_sha256)}</small></span></label>)}{!optionsLoading && !options?.models.length && <p className="ce-empty">暂无已注册模型。完成注册后刷新此处；未通过验证的版本也会保留并注明原因。</p>}</div><p className="ce-muted">保留所有注册版本；未就绪版本可加入定义，执行资格由预览说明。</p></div></div>
+          <div><h3>模型版本 <span>{selectedModels.length} 个已选</span></h3><div className="ce-options" aria-label="组合模型版本">{[...(options?.models || []), ...selectedModels.filter(selected => !options?.models.some(model => model.id === selected.id)).map(model => ({...model, status: 'BLOCKED'}))].map(model => <label key={model.id} className="ce-option"><input type="checkbox" checked={selectedModels.some(item => item.id === model.id)} disabled={optionsLoading} onChange={event => setSelectedModels(old => event.target.checked ? [...old, model] : old.filter(item => item.id !== model.id))}/><span><strong>{modelOptionLabel(model)}</strong><small>{model.algorithm} · {labels[model.status] || model.status}</small><small>版本 {model.id}</small><small>清单 {short(model.manifest_sha256)}</small></span></label>)}{!optionsLoading && !options?.models.length && <p className="ce-empty">暂无适用于单臂协议的模型版本。完成注册后刷新此处；未通过验证的版本也会保留并注明原因。</p>}</div><p className="ce-muted">保留当前单臂执行范围内的注册版本；RoboTwin 双臂版本在 π0.5 专用工作台执行。未就绪版本可加入定义，执行资格由预览说明。</p></div></div>
         <div className="ce-actions"><button className="button secondary" disabled={optionsLoading || !!optionsError || !selectedPlans.length || !selectedModels.length} onClick={addMembers}><Plus size={14}/>加入所选组合（{selectedPlans.length * selectedModels.length} 对）</button><span className="ce-muted">重复的计划与模型组合会自动跳过。</span></div>
         <div className="ce-heading"><h3>2 · 核对成员与执行条件</h3><span>{draft.length} / 32 个成员</span></div>
         <label className="ce-name">组合名称<input value={name} maxLength={100} onChange={event => setName(event.target.value)}/></label>

@@ -44,7 +44,7 @@ def test_restart_recovery_is_owned_by_bilateral_registry(app):
     manager = app.state.manager
     identifier = "1234567890abcdef"
     manager.models._save("models", {"id": identifier, "name": "Interrupted qualification fixture",
-        "algorithm": "pi05-robotwin", "status": "VALIDATING", "model_kind": "vision_language_action",
+        "algorithm": "pi05-libero", "status": "VALIDATING", "model_kind": "vision_language_action",
         "execution_profile": "robotwin-aloha-agilex-joint.v1"})
     with TestClient(app) as client:
         model = manager.models.model(identifier)
@@ -57,13 +57,69 @@ def test_legacy_evaluation_rejects_bilateral_before_reading_single_arm_manifest(
     manager = app.state.manager
     identifier = "fedcba0987654321"
     manager.models._save("models", {"id": identifier, "name": "READY registry fixture",
-        "algorithm": "pi05-robotwin", "status": "READY", "model_kind": "vision_language_action",
+        "algorithm": "pi05-libero", "status": "READY", "model_kind": "vision_language_action",
         "execution_profile": "robotwin-aloha-agilex-joint.v1"})
     with pytest.raises(HTTPException) as error:
         manager.models.evaluation_binding(identifier)
     assert error.value.status_code == 409
     assert "双臂" in error.value.detail
     assert not (manager.directory / "models" / identifier / "manifest.json").exists()
+
+
+def test_versioned_wrapper_exposes_bilateral_versions_and_preserves_current_readiness(app):
+    manager, registry = app.state.manager, app.state.robotwin_models
+    assert registry.models is manager.models.legacy
+    assert manager.models.legacy.robotwin_registry is registry
+    identifier = "b" * 16
+    original = {"id": identifier, "name": "historical qualification fixture", "algorithm": "pi05-libero",
+                "status": "READY", "model_kind": "vision_language_action",
+                "execution_profile": "robotwin-aloha-agilex-joint.v1"}
+    manager.models._save("models", original)
+    # The missing immutable proof blocks this historical row on public reads.
+    # The wrapper must delegate the local callback, never the external registry.
+    with TestClient(app) as client:
+        public = client.get("/api/models").json()["items"]
+        row = next(model for model in public if model["id"] == identifier)
+        assert row["algorithm"] == "pi05-libero"
+        assert row["execution_profile"] == "robotwin-aloha-agilex-joint.v1"
+        assert row["status"] == "BLOCKED" and row["qualified_status"] == "READY"
+        assert client.get(f"/api/models/{identifier}").json() == row
+        assert client.get(f"/api/robotwin-executions/models/{identifier}").json() == row
+        assert manager.models.legacy._get("models", identifier) == original
+
+
+def test_public_cancel_dispatches_by_profile_without_rejecting_other_pi05_version(app):
+    manager = app.state.manager
+    with TestClient(app) as client:
+        records = [
+            {"id": "c" * 16, "algorithm": "pi05-libero", "status": "VALIDATING",
+             "model_kind": "vision_language_action", "execution_profile": "robotwin-aloha-agilex-joint.v1"},
+            {"id": "d" * 16, "algorithm": "pi05-libero", "status": "VALIDATING",
+             "model_kind": "vision_language_action", "io_profile_id": "libero-raw-two-camera-v1"},
+        ]
+        for record in records:
+            manager.models._save("models", record)
+        result = client.post(f"/api/models/{records[0]['id']}/cancel-validation")
+        assert result.status_code == 200
+        assert result.json()["status"] == "BLOCKED"
+        assert result.json()["validation_stage"] == "cancelled"
+        assert manager.models.model(records[1]["id"]) == records[1]
+        result = client.post(f"/api/robotwin-executions/models/{records[1]['id']}/cancel")
+        assert result.status_code == 409
+        result = client.post(f"/api/models/{records[1]['id']}/cancel-validation")
+        assert result.status_code == 200 and result.json()["status"] == "REJECTED"
+
+
+def test_legacy_evaluation_endpoint_refuses_bilateral_before_queue_or_native_probe(app, monkeypatch):
+    manager = app.state.manager
+    identifier = "f" * 16
+    manager.models._save("models", {"id": identifier, "algorithm": "pi05-libero", "status": "BLOCKED",
+        "model_kind": "vision_language_action", "execution_profile": "robotwin-aloha-agilex-joint.v1"})
+    monkeypatch.setattr(manager, "submit", lambda *a, **k: pytest.fail("Bilateral model reached single-arm queue"))
+    with TestClient(app) as client:
+        result = client.post("/api/evaluations", json={"model_id": identifier})
+        assert result.status_code in {409, 422}
+        assert "双臂" in result.json()["detail"]
 
 
 def test_http_validation_rejects_commands_paths_and_invalid_budgets(app):
