@@ -160,7 +160,7 @@ class JsonPolicyProcess:
     """Single request at a time; timeout/protocol error closes the whole child group."""
 
     def __init__(self, command, identity_sha256, *, timeout=120, startup_timeout=300, stderr_path=None,
-                 allow_synthetic=False):
+                 allow_synthetic=False, pass_fds=(), process_started=None, process_starting=None, bind_parent=False):
         if (not isinstance(command, (list, tuple)) or not command or
                 any(not isinstance(x, str) or not x for x in command) or not _sha(identity_sha256)):
             raise ValueError("Explicit command argv and model identity SHA256 are required")
@@ -174,11 +174,34 @@ class JsonPolicyProcess:
         self.last_error = None
         self._last_rng = None
         self.forward_count = 0
+        if (not isinstance(pass_fds, (list, tuple)) or
+                any(type(fd) is not int or fd < 3 for fd in pass_fds)):
+            raise ValueError("Inherited execution leases must be explicit file descriptors")
+        gate_read = gate_write = None
         try:
-            self.process = subprocess.Popen(list(command), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            argv = list(command)
+            inherited = tuple(dict.fromkeys(pass_fds))
+            if bind_parent:
+                gate_read, gate_write = os.pipe()
+                argv += ["--parent-pid", str(os.getpid()), "--startup-gate-fd", str(gate_read)]
+                inherited += (gate_read,)
+                if process_starting:
+                    gate_stat = os.fstat(gate_read)
+                    process_starting({"device": gate_stat.st_dev, "inode": gate_stat.st_ino})
+            self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             stderr=self._stderr, start_new_session=True, bufsize=0,
+                                            close_fds=True, pass_fds=inherited,
                                             cwd=Path(__file__).resolve().parents[2],
                                             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            self.process_identity = process_identity(self.process.pid)
+            if process_started:
+                process_started(self.process_identity)
+            if gate_read is not None:
+                os.close(gate_read)
+                gate_read = None
+                os.write(gate_write, b"1")
+                os.close(gate_write)
+                gate_write = None
             os.set_blocking(self.process.stdin.fileno(), False)
             os.set_blocking(self.process.stdout.fileno(), False)
             self.metadata = self._request("hello", {}, timeout=startup_timeout)
@@ -190,6 +213,10 @@ class JsonPolicyProcess:
         except BaseException:
             self.close()
             raise
+        finally:
+            for fd in (gate_read, gate_write):
+                if fd is not None:
+                    os.close(fd)
 
     def _exchange(self, packet, timeout):
         deadline, sent = time.monotonic() + timeout, 0
@@ -368,6 +395,37 @@ def _validate_state(value, identity):
     _validate_rng(value["rng"])
 
 
+def process_identity(pid):
+    """Linux identity stable across PID reuse; no command-line trust required."""
+    raw = Path(f"/proc/{pid}/stat").read_text()
+    fields = raw[raw.rfind(")") + 2:].split()
+    return {"pid": pid, "pgrp": int(fields[2]), "session": int(fields[3]),
+            "start_ticks": int(fields[19]),
+            "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip()}
+
+
+def bind_parent_lifetime(expected_parent):
+    """Called before a child may import GPU libraries or open a model."""
+    if sys.platform != "linux" or type(expected_parent) is not int or expected_parent <= 1:
+        raise RuntimeError("A live Linux supervisor is required")
+    import ctypes
+    if (os.getppid() != expected_parent or
+            ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL, 0, 0, 0) != 0 or
+            os.getppid() != expected_parent):
+        raise RuntimeError("Model supervisor exited before lifetime binding")
+
+
+def await_startup_gate(fd, expected_parent):
+    bind_parent_lifetime(expected_parent)
+    try:
+        if not select.select([fd], [], [], 30)[0] or os.read(fd, 1) != b"1":
+            raise RuntimeError("Model startup was not acknowledged by its supervisor")
+        if os.getppid() != expected_parent:
+            raise RuntimeError("Model supervisor exited before startup acknowledgement")
+    finally:
+        os.close(fd)
+
+
 def _safe_file(root, relative):
     path = root / relative
     if Path(relative).is_absolute() or ".." in Path(relative).parts or not path.resolve().is_relative_to(root):
@@ -381,6 +439,11 @@ def validate_pi05_binding(binding):
     """Validate exact files before importing a model; no norm/config guessing."""
     if binding.get("schema") != "robotwin-pi05-binding.v1":
         raise ValueError("An explicit frozen RoboTwin Pi05 binding is required")
+    executable = Path(sys.executable)
+    executable = executable.parent.resolve() / executable.name
+    if (binding.get("python") != str(executable) or
+            binding.get("python_executable_sha256") != _file_sha(executable.resolve())):
+        raise ValueError("Actual model Python executable differs from frozen binding")
     source = Path(binding["source_root"])
     if not source.is_absolute() or source.resolve() != source:
         raise ValueError("Explicit canonical source root required")
@@ -622,7 +685,18 @@ def main():
     parser.add_argument("--binding", type=Path, required=True)
     parser.add_argument("--observation", type=Path, help="Lossless encoded observation JSON for real forward")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--parent-pid", type=int)
+    parser.add_argument("--startup-gate-fd", type=int)
     args = parser.parse_args()
+    if args.parent_pid is not None or args.startup_gate_fd is not None:
+        if args.mode == "worker":
+            if args.parent_pid is None or args.startup_gate_fd is None:
+                parser.error("worker lifetime binding requires both parent and gate")
+            await_startup_gate(args.startup_gate_fd, args.parent_pid)
+        elif args.parent_pid is not None and args.startup_gate_fd is None:
+            bind_parent_lifetime(args.parent_pid)
+        else:
+            parser.error("only the model worker accepts a startup gate")
     binding = json.loads(args.binding.read_text())
     if args.mode == "worker":
         serve(lambda: Pi05Backend(binding))

@@ -7,6 +7,7 @@ import {isSupportedAlgorithm, MODEL_ALGORITHMS, modelOptionLabel, registryReques
 import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
+import RobotwinEvaluationsPanel from './RobotwinEvaluationsPanel'
 import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, EvaluationBatch, EvaluationPlan, EvaluationReadiness, Model, ModelCompatibility, PretrainedModel, Run } from './api'
 
 const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过', UNVERIFIED: '待 I/O 检查'}
@@ -43,6 +44,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
         // The API lists newest registrations first; retain the latest completed
         // registration for each algorithm while a new validation is pending.
         const items = responses[0].value.items.filter(item => {
+          if ((item as Model & {execution_profile?: string}).execution_profile === 'robotwin-aloha-agilex-joint.v1') return false
           if (item.status !== 'READY' || !isSupportedAlgorithm(item.algorithm)) return false
           if (item.model_kind === 'external_policy_v2') return true
           if (item.model_kind !== 'vision_language_action' || algorithms.has(item.algorithm)) return false
@@ -110,6 +112,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     })}</div></section>
     <PretrainedCatalog items={pretrained.filter(item => item.key === algorithmId)} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
     <ExternalModelRegistry key={algorithmId} algorithm={algorithm} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/>
+    {algorithmId === 'pi05-libero' && <RobotwinEvaluationsPanel/>}
     <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>{algorithm.name} · 已准入版本 <span className="count-badge">{availableModels.length}</span></h2><p>选择模型，查看各 Benchmark 的兼容任务</p></div><button className="icon-button" aria-label="刷新模型评测" onClick={refresh}><RefreshCw size={16}/></button></div>
       {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !availableModels.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>暂无已准入的模型版本</strong><p>公开模型通过前向验证、外部版本通过当前部署的 I/O 检查后，将显示在这里。</p></div> : <div className="model-list">{availableModels.map(item => <button className={`model-row ${item.id === model?.id ? 'selected' : ''}`} key={item.id} onClick={() => selectModel(item.id)} aria-pressed={item.id === model?.id}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{modelOptionLabel(item)}</strong><small>{item.algorithm}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{item.model_kind === 'external_policy_v2' ? '仅 I/O 准入' : modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}
       {model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{modelOptionLabel(model)}</h3><code>{model.id}</code></div><span className="model-kind-label">{model.model_kind === 'external_policy_v2' ? '独立推理服务 · LIBERO Panda' : '视觉语言动作模型'}</span></div>

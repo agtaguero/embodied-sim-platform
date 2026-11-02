@@ -1,0 +1,188 @@
+"""Queue/capacity fault injection; no native simulator or model is loaded."""
+import threading
+import time
+from types import SimpleNamespace
+
+from fastapi import HTTPException
+import pytest
+
+from local_platform.execution_capacity import CapacityOwnershipError, ExecutionCapacity
+from local_platform.server import Manager
+
+
+def wait_for(predicate):
+    deadline = time.monotonic() + 3
+    while not predicate():
+        if time.monotonic() > deadline:
+            raise AssertionError("Queue fixture did not reach the expected lifecycle boundary")
+        time.sleep(.01)
+
+
+class SyntheticService:
+    def __init__(self, manager):
+        self.manager, self.calls, self.blocked = manager, [], False
+        self.prepare_error = None
+
+    def prepare_run(self, run_id):
+        self.calls.append(("prepare", run_id))
+        assert len(self.manager.execution_fds(run_id)) == 2
+        if self.prepare_error:
+            raise self.prepare_error
+
+    def execute_environment(self, run_id):
+        self.calls.append(("execute", run_id))
+        self.manager.store.update(run_id, status="running")
+        self.manager.store.update(run_id, status="succeeded")
+
+    def assert_stopped(self, run_id):
+        self.calls.append(("cleanup", run_id))
+        assert self.manager.compute_lock.claim("evaluation", "must-wait", timeout=0) is None
+        if self.blocked:
+            raise RuntimeError("Synthetic model group cleanup remains incomplete")
+        self.manager.processes.pop(run_id, None)
+
+
+@pytest.fixture
+def manager(tmp_path, monkeypatch):
+    value = Manager(tmp_path)
+    value.compute_lock.start()
+    value._started = True
+    value.robotwin_execution = SyntheticService(value)
+    # Neither a generic policy RPC nor a legacy environment may serve RoboTwin.
+    monkeypatch.setattr(value, "policy_session", lambda *_: pytest.fail("Legacy policy_session was entered"))
+    monkeypatch.setattr(value, "execute_environment", lambda *_: pytest.fail("Legacy environment was entered"))
+    monkeypatch.setattr(value, "terminate", lambda process: setattr(process, "terminated", True))
+    try:
+        yield value
+    finally:
+        value.robotwin_execution.blocked = False
+        value.close()
+        value.store.db.close()
+        value.models.db.close()
+
+
+def queued(manager):
+    run, _ = manager.store.create({"source_kind": "robotwin_native", "purpose": "model_evaluation",
+                                  "benchmark_id": "robotwin", "task_id": "synthetic-task"}, {}, None)
+    return run["id"]
+
+
+def test_bilateral_queue_routes_directly_and_holds_exclusive_lease_through_cleanup(manager):
+    run_id = queued(manager)
+    manager.execute(run_id)
+    assert manager.robotwin_execution.calls == [("prepare", run_id), ("execute", run_id), ("cleanup", run_id)]
+    assert manager.store.get(run_id)["status"] == "succeeded"
+    assert not manager.execution_leases and not manager._pending_execution_cleanup
+    assert manager.compute_lock.snapshot()["active"] == []
+
+
+def test_prepare_failure_before_spawn_releases_lease_after_empty_cleanup(manager):
+    run_id = queued(manager)
+    manager.robotwin_execution.prepare_error = ValueError("Synthetic changed frozen binding")
+    with pytest.raises(ValueError, match="changed frozen"):
+        manager.execute(run_id)
+    assert manager.robotwin_execution.calls == [("prepare", run_id), ("cleanup", run_id)]
+    assert not manager.execution_leases and not manager._pending_execution_cleanup
+    assert not manager.processes and not manager.compute_lock.snapshot()["active"]
+
+
+def test_reap_failure_retains_lease_owner_and_delete_barrier_until_close_retry(manager):
+    run_id = queued(manager)
+    service = manager.robotwin_execution
+    service.blocked = True
+    with pytest.raises(RuntimeError, match="cleanup"):
+        manager.execute(run_id)
+    lease = manager.execution_leases[run_id]
+    assert run_id in manager._pending_execution_cleanup
+    lease.assert_current()
+    with pytest.raises(HTTPException) as blocked_delete:
+        manager.delete(run_id)
+    assert blocked_delete.value.status_code == 409
+    assert manager.compute_lock.claim("run", "next-execution", timeout=0) is None
+    with pytest.raises(RuntimeError):
+        manager.close()
+    assert manager._started and manager.compute_lock.snapshot()["status"] == "draining"
+    assert run_id in manager.execution_leases and run_id in manager._pending_execution_cleanup
+    replacement = ExecutionCapacity(manager.directory)
+    try:
+        with pytest.raises(CapacityOwnershipError):
+            replacement.start()
+    finally:
+        replacement.close()
+    service.blocked = False
+    manager.close()
+    assert not manager._started
+    assert not manager.execution_leases and not manager._pending_execution_cleanup
+
+
+def test_cleanup_failure_blocks_next_queued_run_but_waiting_cancel_stays_terminal(manager):
+    first = queued(manager)
+    service = manager.robotwin_execution
+    service.blocked = True
+    with pytest.raises(RuntimeError, match="cleanup"):
+        manager.execute(first)
+    second = queued(manager)
+    errors = []
+
+    def execute():
+        try:
+            manager.execute(second)
+        except Exception as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=execute)
+    thread.start()
+    try:
+        wait_for(lambda: bool(manager.compute_lock.snapshot()["waiting"]))
+        manager.cancel(second)
+        thread.join(timeout=3)
+        assert not thread.is_alive() and not errors
+        assert manager.store.get(second)["status"] == "cancelled"
+        assert not any(identifier == second for _, identifier in service.calls)
+        assert first in manager.execution_leases and second not in manager.execution_leases
+    finally:
+        manager.cancel(second)
+        thread.join(timeout=3)
+        service.blocked = False
+
+
+def test_active_cancel_is_persisted_before_stop_and_cannot_publish_success(manager, monkeypatch):
+    run_id = queued(manager)
+    entered, stopped = threading.Event(), threading.Event()
+    errors = []
+
+    def execute_native(identifier):
+        manager.store.update(identifier, status="running")
+        manager.processes[identifier] = SimpleNamespace(terminated=False)
+        entered.set()
+        assert stopped.wait(timeout=3)
+        # A returned result racing cancellation must retain the terminal barrier.
+        manager.store.update(identifier, status="succeeded")
+
+    def terminate(process):
+        assert manager.store.get(run_id)["status"] == "cancelled"
+        process.terminated = True
+        stopped.set()
+
+    monkeypatch.setattr(manager.robotwin_execution, "execute_environment", execute_native)
+    monkeypatch.setattr(manager, "terminate", terminate)
+
+    def execute():
+        try:
+            manager.execute(run_id)
+        except Exception as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=execute)
+    thread.start()
+    try:
+        assert entered.wait(timeout=3)
+        result = manager.cancel(run_id)
+        thread.join(timeout=3)
+        assert result["status"] == manager.store.get(run_id)["status"] == "cancelled"
+        assert not thread.is_alive() and not errors
+        assert not manager.execution_leases and not manager._pending_execution_cleanup
+        assert not manager.processes and not manager.compute_lock.snapshot()["active"]
+    finally:
+        stopped.set()
+        thread.join(timeout=3)

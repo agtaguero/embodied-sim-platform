@@ -327,6 +327,8 @@ class ModelControl:
 
     def evaluation_binding(self, identifier, task_id=None, init_state_index=0, episodes=1):
         model = self.model(identifier)
+        if model.get("execution_profile") == "robotwin-aloha-agilex-joint.v1":
+            raise HTTPException(409, "RoboTwin 双臂模型必须通过独立的官方 v2 计划入口执行")
         if model["status"] != "READY":
             raise HTTPException(409, "仅 READY 模型可创建评测")
         folder = self.directory / "models" / identifier
@@ -391,7 +393,7 @@ class ModelControl:
                 job.update(status="failed", error="服务已重启，训练中断；不会自动重复更新参数。", finished_at=now())
                 self._save("training_jobs", job)
         for model in self.list():
-            if model["status"] == "VALIDATING":
+            if model["status"] == "VALIDATING" and model.get("execution_profile") != "robotwin-aloha-agilex-joint.v1":
                 model.update(status="REJECTED", error="服务重启时验证中断，请重新注册")
                 self._save("models", model)
         self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-training")

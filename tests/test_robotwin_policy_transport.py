@@ -199,7 +199,7 @@ def test_restore_rejects_other_model_or_unaudited_rng_implementation(tmp_path):
 def test_unfrozen_binding_does_not_import_or_load_model():
     with pytest.raises(ValueError, match="explicit frozen"):
         policy.validate_pi05_binding({"checkpoint_root": "libero"})
-    with pytest.raises(ValueError, match="source root"):
+    with pytest.raises(ValueError, match="Python executable|source root"):
         policy.validate_pi05_binding({"schema": "robotwin-pi05-binding.v1", "source_root": "relative"})
 
 
@@ -248,6 +248,8 @@ def synthetic_binding(tmp_path, monkeypatch):
     tokenizer = tmp_path / "synthetic-tokenizer"
     tokenizer.write_text("fixture only")
     binding = {"schema": "robotwin-pi05-binding.v1", "bridge_sha256": digest(Path(policy.__file__)),
+               "python": str(Path(sys.executable).parent.resolve() / Path(sys.executable).name),
+               "python_executable_sha256": digest(Path(sys.executable).resolve()),
                "io_sha256": digest(Path(io.__file__)), "source_root": str(source),
                "source_revision": policy.SOURCE_REVISION,
                "source_files_sha256": {"src/openpi/policies/policy.py": digest(source_file)},

@@ -527,10 +527,12 @@ class Manager:
         from .execution_capacity import ExecutionCapacity
         self.compute_lock = ExecutionCapacity(directory)
         self.execution_leases = {}
+        self._pending_execution_cleanup = {}
         self.models = ModelControl(directory, self.terminate, self.compute_lock)
         self.resource_evaluation = None
         self.model_generation = None
         self.protocol_execution = None
+        self.robotwin_execution = None
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -673,6 +675,10 @@ class Manager:
         finish_external_cleanup = getattr(self.models, "finish_external_cleanup", None)
         if finish_external_cleanup:
             finish_external_cleanup()
+        for run_id, outcome in list(self._pending_execution_cleanup.items()):
+            self._release_robotwin_execution(run_id, outcome)
+        if self._pending_execution_cleanup or self.execution_leases:
+            raise RuntimeError("执行资源仍在清理，控制面所有权保持占用")
         if release_owner:
             self.compute_lock.close()
             self._started = False
@@ -800,7 +806,8 @@ class Manager:
     def delete(self, run_id: str) -> dict:
         with self.proc_lock:
             run = self.store.get(run_id)
-            if run_id in self.executing or run_id in self.processes or run_id in self.policy_processes:
+            if (run_id in self.executing or run_id in self.processes or run_id in self.policy_processes
+                    or run_id in self.execution_leases or run_id in self._pending_execution_cleanup):
                 raise HTTPException(409, "运行进程仍在执行或清理中，请稍后重试")
             if run.get("source_kind") == "model_generation":
                 raise HTTPException(409, "模型采集尝试属于持久账本，不能删除诊断或发布来源")
@@ -895,6 +902,19 @@ class Manager:
                 with self.proc_lock:
                     self.policy_processes.pop(run_id, None)
 
+    def _release_robotwin_execution(self, run_id, outcome):
+        # Failed cleanup retains the lease and the owner FD until an explicit
+        # shutdown retry proves that every worker/model process has exited.
+        self._pending_execution_cleanup[run_id] = outcome
+        if self.robotwin_execution is None:
+            raise RuntimeError("RoboTwin 执行服务缺失，无法确认进程已退出")
+        self.robotwin_execution.assert_stopped(run_id)
+        with self.proc_lock:
+            lease = self.execution_leases[run_id]
+            lease.release(outcome=outcome)
+            self.execution_leases.pop(run_id)
+            self._pending_execution_cleanup.pop(run_id)
+
     def execute(self, run_id: str):
         lease = self.compute_lock.claim("run", run_id, mode="exclusive",
             cancel=lambda: self.stop.is_set() or self.store.get(run_id)["status"] != "queued")
@@ -903,26 +923,33 @@ class Manager:
         with self.proc_lock:
             self.execution_leases[run_id] = lease
         outcome, external_cleanup_pending = "failed", False
+        source = self.store.get(run_id).get("source_kind")
         try:
             lease.assert_current()
             if self.stop.is_set() or self.store.get(run_id)["status"] != "queued":
                 return
-            resource = self.resource_evaluation if self.store.get(run_id).get("source_kind") == "qualified_composed_instances" else None
-            if self.store.get(run_id).get("source_kind") == "model_generation":
+            resource = self.resource_evaluation if source == "qualified_composed_instances" else None
+            if source == "model_generation":
                 resource = self.model_generation
                 if resource is None:
                     raise RuntimeError("模型采集执行服务未装配")
-            if self.store.get(run_id).get("source_kind") == "protocol_cases":
+            if source == "protocol_cases":
                 resource = self.protocol_execution
                 if resource is None:
                     raise RuntimeError("协议案例执行服务未装配")
-            if resource:
-                resource.prepare_run(run_id)
-            with self.policy_session(run_id) as policy_config:
+            if source == "robotwin_native":
+                if self.robotwin_execution is None:
+                    raise RuntimeError("RoboTwin 双臂执行服务未装配")
+                self.robotwin_execution.prepare_run(run_id)
+                self.robotwin_execution.execute_environment(run_id)
+            else:
                 if resource:
-                    resource.execute_environment(run_id, policy_config)
-                else:
-                    self.execute_environment(run_id, policy_config)
+                    resource.prepare_run(run_id)
+                with self.policy_session(run_id) as policy_config:
+                    if resource:
+                        resource.execute_environment(run_id, policy_config)
+                    else:
+                        self.execute_environment(run_id, policy_config)
             lease.assert_current()
             status = self.store.get(run_id)["status"]
             outcome = {"succeeded": "completed", "cancelled": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
@@ -933,10 +960,13 @@ class Manager:
                 external_cleanup_pending = True
             raise
         finally:
-            if not external_cleanup_pending:
-                lease.release(outcome=outcome)
-            with self.proc_lock:
-                self.execution_leases.pop(run_id, None)
+            if source == "robotwin_native":
+                self._release_robotwin_execution(run_id, outcome)
+            else:
+                if not external_cleanup_pending:
+                    lease.release(outcome=outcome)
+                with self.proc_lock:
+                    self.execution_leases.pop(run_id, None)
 
     def execute_environment(self, run_id: str, policy_config=None):
         run = self.store.get(run_id, private=True)
@@ -1097,6 +1127,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .model_generation.api import mount_model_generation_api
     from .protocol_execution.service import ProtocolExecutionService
     from .protocol_execution.api import mount_protocol_execution_api
+    from .robotwin_execution.model_registry import RoboTwinModelRegistry
+    from .robotwin_execution.service import RoboTwinExecutionService
+    from .robotwin_execution.api import mount_robotwin_execution_api
     from .generation.api import mount_generation_api
     from .generation_workbench import GenerationWorkbench, mount_generation_workbench_api
     from .generation.catalog import get_catalog as generation_catalog
@@ -1136,6 +1169,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
     protocol_execution = ProtocolExecutionService(manager, protocol_plans)
     manager.protocol_execution = protocol_execution
+    robotwin_models = RoboTwinModelRegistry(manager)
+    robotwin_execution = RoboTwinExecutionService(manager, protocol_plans, robotwin_models)
+    manager.robotwin_execution = robotwin_execution
     from .composed_evaluations.service import ComposedEvaluationService
     from .composed_evaluations.api import mount_composed_evaluations_api
     composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution)
@@ -1152,7 +1188,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             manager.start()
             resource_evaluation.start()
             dataset_assets.start()
-            for service in (model_generation, generation, dataset_compositions, official_acquisitions, capture, generation_batches):
+            for service in (robotwin_models, model_generation, generation, dataset_compositions, official_acquisitions, capture, generation_batches):
                 started.append(service)
                 service.start()
             yield
@@ -1206,12 +1242,15 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
     app.state.protocol_execution = protocol_execution
+    app.state.robotwin_execution = robotwin_execution
+    app.state.robotwin_models = robotwin_models
     app.state.composed_evaluations = composed_evaluations
     app.state.evaluation_comparison = evaluation_comparison
     mount_evaluation_comparison_api(app, evaluation_comparison)
     mount_protocol_plans_api(app, protocol_plans)
     app.state.dataset_compositions = dataset_compositions
     mount_protocol_execution_api(app, protocol_execution)
+    mount_robotwin_execution_api(app, robotwin_execution)
     mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)

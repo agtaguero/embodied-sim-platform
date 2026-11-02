@@ -72,8 +72,14 @@ def _asset_evidence(source, task, difficulty):
             "scope": "Fresh hashes of selected embodiment including configs/templates/meshes; archive receipt and revision markers for other assets, not a fresh whole-object/background rehash."}
 
 
-def _load(source_path, task_id, difficulty):
-    # Deliberately deferred until a dedicated worker constructs the boundary.
+def inspect_runtime(source_path, task_id, difficulty):
+    """Read pinned files and installed metadata without importing a simulator.
+
+    Both the bounded subprocess probe and the native worker use this exact
+    identity. A probe does not demonstrate GPU execution or model admission.
+    """
+    if difficulty not in {"easy", "hard"}:
+        raise ValueError("RoboTwin difficulty must be easy or hard")
     from ..runners import robotwin
     from ..runners.robocasa import catalog
 
@@ -108,7 +114,8 @@ def _load(source_path, task_id, difficulty):
     expected_limit = configuration["max_steps"]
     if expected_limit != task["max_episode_steps"]:
         raise ValueError("Native task catalog and frozen protocol horizons differ")
-    implementation = [Path(__file__).with_name(name) for name in ("native.py", "io.py", "runner.py", "ledger.py")]
+    implementation = [Path(__file__).with_name(name) for name in
+                      ("native.py", "io.py", "runner.py", "ledger.py", "worker.py", "probe.py", "policy.py")]
     implementation += [_ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
     implementation += sorted((_ROOT / "config/runtime-specs/robotwin").glob("*.json"))
     identity.update(protocol_id=descriptor["id"], protocol_sha256=descriptor["sha256"],
@@ -126,6 +133,13 @@ def _load(source_path, task_id, difficulty):
                     instruction_split=split, instruction_generator_test_num=100, step_lim=expected_limit,
                     profile=io.PROFILE, state_semantics="native_joint_drive_targets_and_native_gripper_values",
                     physics_counter_origin="After unchanged native setup_demo settling; no added warmup.")
+    return source, args, identity, task
+
+
+def _load(source_path, task_id, difficulty):
+    # Only this worker-only half activates GPU/native libraries.
+    from ..runners import robotwin
+    source, args, identity, task = inspect_runtime(source_path, task_id, difficulty)
     robotwin._activate(source)
     native_class = robotwin._native_class(source, task["native_id"])
     unstable = importlib.import_module("envs.utils.create_actor").UnStableError

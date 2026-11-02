@@ -23,7 +23,7 @@
 - [组合评测计划](composed-evaluation-plans.md)：多个模型版本与协议的独立成员、冻结定义、可恢复组合运行、部分执行和完整导出。
 - [本地执行容量与所有权](local-execution-capacity.md)：持久预算、排他与共享租约、控制面接管、取消收尾和首个 Panda 双任务并发范围。
 - [RoboDojo 原生接入前提](robodojo-native-readiness.md)：固定源码与资产候选版本、本机缺项、控制和布局规则及下一接入单元；尚未安装或原生验收。
-- [RoboTwin 双臂接入进度](robotwin-bilateral-execution.md)：新版串行规则、原生边界、候选账本与模型进程；真实模型和工作台接入尚未完成。
+- [RoboTwin 双臂接入进度](robotwin-bilateral-execution.md)：新版串行规则、候选账本、资格队列与独立工作台；真实模型回合和最终集成验收尚未完成。
 - [前三项功能实施目标](platform-first-three-goals.md)：当前本地实施分步 goal、差距与验收条件，以及五项本地完成后容器化部署所需的前期架构边界。
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。
 - [多开源 Benchmark 模型评测](benchmark-evaluation-scope.md)：官方协议、完整与子集评测、多本体、并行执行及结果复现；包含 RoboDojo，ManiSkill 与 SimplerEnv 优先级靠后。
