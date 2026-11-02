@@ -92,6 +92,20 @@ def _source_identity(source, package, revision):
             "hash_scope": "All Python/JSON/YAML package files including local macros, excluding assets/cache."}
 
 
+def renderer_environment(environment):
+    """Effective default renderer identity without changing the launch environment."""
+    values = {name: environment.get(name) for name in
+              ("MUJOCO_GL", "PYOPENGL_PLATFORM", "CUDA_VISIBLE_DEVICES", "MUJOCO_EGL_DEVICE_ID",
+               "__EGL_VENDOR_LIBRARY_FILENAMES", "LIBGL_ALWAYS_SOFTWARE")}
+    if values["MUJOCO_GL"] is None:
+        values["MUJOCO_GL"] = "egl"
+    # The pinned EGL import fills an absent or empty value before the next
+    # task's inspection. Nonempty explicit values remain evidence, including conflicts.
+    if values["MUJOCO_GL"] == "egl" and values["PYOPENGL_PLATFORM"] in (None, ""):
+        values["PYOPENGL_PLATFORM"] = "egl"
+    return values
+
+
 def inspect_runtime(source_path, task_id, split):
     """Inspect fixed sources and installed metadata without importing simulators."""
     if split not in {"pretrain", "target"}:
@@ -142,9 +156,7 @@ def inspect_runtime(source_path, task_id, split):
                 "reset_lifecycle": {"adapter": _RESET_LIFECYCLE,
                     "scope": "EGL offscreen mjviewer hard resets without onscreen or deterministic reset",
                     "cleanup": "Bind and destroy the previous simulator before the original reset constructs another"},
-                "renderer_environment": {name: os.environ.get(name) for name in
-                                         ("MUJOCO_GL", "PYOPENGL_PLATFORM", "CUDA_VISIBLE_DEVICES", "MUJOCO_EGL_DEVICE_ID",
-                                          "__EGL_VENDOR_LIBRARY_FILENAMES", "LIBGL_ALWAYS_SOFTWARE")}}
+                "renderer_environment": renderer_environment(os.environ)}
     return source, kwargs, identity
 
 

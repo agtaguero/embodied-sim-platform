@@ -76,6 +76,11 @@ EGL 无头硬重置使用 `robocasa-egl-hard-reset-cleanup.v1` 生命周期适�
 旧失败与因果诊断见[生命周期验证记录](validation/validation-robocasa-render-lifetime-20261102.json)；
 修复前的 READY 和运行结果不能作为修复后身份的验收。
 
+渲染身份保存有效默认值：缺省 `MUJOCO_GL` 为 `egl`；EGL 模式中缺省或空串
+`PYOPENGL_PLATFORM` 按固定上游行为记为 `egl`。请求仍保留原始环境值，非空的
+显式选择不被覆盖。这样首次 EGL 导入补全环境变量后，同一 worker 切换任务仍能
+匹配预先冻结的身份。两任务同进程原生检查见[身份验证](validation/validation-robocasa-renderer-identity-20261102.json)。
+
 ## 独立 worker 与后续部署
 
 内部入口为 `python -m local_platform.robocasa_execution.worker --request <文件>`。

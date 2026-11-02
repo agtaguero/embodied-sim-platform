@@ -96,7 +96,7 @@ def stage(service, identifier, command, *, mutate_native=None, mutate_forward=No
                     "python": binding["python"], "python_version": "test-python",
                     "python_executable_sha256": binding["python_executable_sha256"],
                     "installed_distributions": binding["runtime_packages"],
-                    "renderer_environment": {key: registry._environment()[key] for key in registry.RENDERER_ENVIRONMENT}}
+                    "renderer_environment": registry.renderer_environment(registry._environment())}
         native = {"schema": "robocasa-native-qualification-input.v1", "task_id": registry.TASK,
                   "split": registry.SPLIT, "seed": 7, "slot_index": 0,
                   "real_native_observation": True, "cleanup_complete": True, "identity": identity,
@@ -148,6 +148,46 @@ def test_fixed_fresh_native_and_forward_stages_own_exclusive_lease(service):
     assert service.binding(model["id"])["binding"] == service.test.binding
     with pytest.raises(ValueError, match="overwriting"):
         registry.atomic_json(Path(model["qualification_path"]), proof)
+
+
+@pytest.mark.parametrize("raw_platform", [None, ""])
+def test_default_egl_identity_qualifies_without_rewriting_request_environment(service, monkeypatch, raw_platform):
+    monkeypatch.delenv("MUJOCO_GL", raising=False)
+    if raw_platform is None:
+        monkeypatch.delenv("PYOPENGL_PLATFORM", raising=False)
+    else:
+        monkeypatch.setenv("PYOPENGL_PLATFORM", raw_platform)
+    before = dict(os.environ)
+    model = ready(service)
+    assert model["status"] == "READY"
+    folder = service._folder(model["id"])
+    request = registry.bounded_json(folder / "robocasa-request.json")
+    evidence = registry.bounded_json(folder / "robocasa-native.json")
+    assert request["environment"]["MUJOCO_GL"] == "egl"
+    assert request["environment"]["PYOPENGL_PLATFORM"] == raw_platform
+    assert evidence["identity"]["renderer_environment"]["MUJOCO_GL"] == "egl"
+    assert evidence["identity"]["renderer_environment"]["PYOPENGL_PLATFORM"] == "egl"
+    assert dict(os.environ) == before
+
+
+@pytest.mark.parametrize("explicit_platform", ["osmesa", "glx", "unknown"])
+def test_explicit_renderer_conflict_cannot_be_hidden_by_default_egl_evidence(service, monkeypatch, explicit_platform):
+    monkeypatch.setenv("MUJOCO_GL", "egl")
+    monkeypatch.setenv("PYOPENGL_PLATFORM", explicit_platform)
+
+    def forged_default(report):
+        report["identity"]["renderer_environment"]["PYOPENGL_PLATFORM"] = "egl"
+        report["initial"]["identity_sha256"] = registry.digest(report["identity"])
+
+    monkeypatch.setattr(service, "_run", lambda identifier, command, *rest:
+                        stage(service, identifier, command, mutate_native=forged_default))
+    model = service.submit()
+    with pytest.raises(ValueError, match="provenance mismatch"):
+        service.execute(model["id"])
+    assert service.model(model["id"])["status"] == "BLOCKED"
+    assert len(service.test.calls) == 2  # Native evidence rejected before forward.
+    request = registry.bounded_json(service._folder(model["id"]) / "robocasa-request.json")
+    assert request["environment"]["PYOPENGL_PLATFORM"] == explicit_platform
 
 
 def test_missing_installation_and_duplicate_queue_are_safe(service):

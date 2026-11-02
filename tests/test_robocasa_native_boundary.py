@@ -358,6 +358,66 @@ def test_numpy_initialization_choice_must_be_explicit_bool(runtime):
     assert not runtime.events
 
 
+@pytest.fixture
+def metadata_runtime(tmp_path, monkeypatch):
+    controller = tmp_path / "robosuite/robosuite/controllers/config/robots/default_pandaomron.json"
+    controller.parent.mkdir(parents=True)
+    controller.write_text(json.dumps({"type": "HYBRID_MOBILE_BASE", "body_parts": {"arms": {"right": {"type": "OSC_POSE"}}}}))
+    monkeypatch.setattr(native, "_source_identity", lambda source, package, revision: {"path": str(tmp_path / package), "revision": revision})
+    versions = {"robocasa": "1.0.1", "robosuite": "1.5.2", "numpy": "2.2.5", "mujoco": "3.3.1", "gymnasium": "0.29.1"}
+    monkeypatch.setattr(native.importlib.metadata, "version", versions.__getitem__)
+    monkeypatch.setattr(native.importlib.metadata, "distributions", lambda: [])
+    monkeypatch.setattr(native, "_load", lambda *_: pytest.fail("Metadata inspection must not construct an engine"))
+    return tmp_path
+
+
+@pytest.mark.parametrize("raw_platform", [None, ""])
+def test_default_renderer_identity_survives_engine_import_between_tasks(metadata_runtime, monkeypatch, raw_platform):
+    monkeypatch.delenv("MUJOCO_GL", raising=False)
+    if raw_platform is None:
+        monkeypatch.delenv("PYOPENGL_PLATFORM", raising=False)
+    else:
+        monkeypatch.setenv("PYOPENGL_PLATFORM", raw_platform)
+    before = dict(os.environ)
+    modules = set(sys.modules)
+    tasks = ("CloseToasterOvenDoor", "CloseBlenderLid")
+    frozen = {task: native.inspect_runtime(metadata_runtime, task, "pretrain") for task in tasks}
+    assert dict(os.environ) == before
+    assert not any(name.split(".")[0] in {"robocasa", "robosuite", "mujoco", "gymnasium"}
+                   for name in set(sys.modules) - modules)
+    assert frozen[tasks[0]][2]["renderer_environment"]["MUJOCO_GL"] == "egl"
+    assert frozen[tasks[0]][2]["renderer_environment"]["PYOPENGL_PLATFORM"] == "egl"
+    # Simulate only the pinned engine's documented environment side effect.
+    monkeypatch.setenv("MUJOCO_GL", "egl")
+    assert native.inspect_runtime(metadata_runtime, tasks[0], "pretrain") == frozen[tasks[0]]
+    monkeypatch.setenv("PYOPENGL_PLATFORM", "egl")
+    for task in tasks:
+        assert native.inspect_runtime(metadata_runtime, task, "pretrain") == frozen[task]
+
+
+@pytest.mark.parametrize("backend, platform", [
+    ("unknown", None), ("osmesa", None), ("glx", None), ("", None),
+    ("egl", "osmesa"), ("unknown", ""), ("egl", "EGL"), ("egl", "egl"),
+])
+def test_renderer_identity_preserves_explicit_selection_and_conflicts(metadata_runtime, monkeypatch, backend, platform):
+    monkeypatch.setenv("MUJOCO_GL", backend)
+    if platform is None:
+        monkeypatch.delenv("PYOPENGL_PLATFORM", raising=False)
+    else:
+        monkeypatch.setenv("PYOPENGL_PLATFORM", platform)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "2")
+    monkeypatch.setenv("MUJOCO_EGL_DEVICE_ID", "2")
+    monkeypatch.setenv("__EGL_VENDOR_LIBRARY_FILENAMES", "/fixture/vendor.json")
+    monkeypatch.setenv("LIBGL_ALWAYS_SOFTWARE", "1")
+    before = dict(os.environ)
+    _, _, identity = native.inspect_runtime(metadata_runtime, "CloseToasterOvenDoor", "pretrain")
+    assert identity["renderer_environment"] == {
+        "MUJOCO_GL": backend, "PYOPENGL_PLATFORM": platform, "CUDA_VISIBLE_DEVICES": "2",
+        "MUJOCO_EGL_DEVICE_ID": "2", "__EGL_VENDOR_LIBRARY_FILENAMES": "/fixture/vendor.json",
+        "LIBGL_ALWAYS_SOFTWARE": "1"}
+    assert dict(os.environ) == before
+
+
 @pytest.mark.parametrize("split", ["pretrain", "target"])
 def test_scene_split_does_not_require_demonstrations_in_that_split(tmp_path, monkeypatch, split):
     """The official unseen task has target data but evaluates in both scene splits."""

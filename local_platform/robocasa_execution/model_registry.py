@@ -17,6 +17,7 @@ import uuid
 
 from . import io, policy
 from .artifacts import EpisodeArtifacts
+from .native import renderer_environment
 from .worker import _path, _python, _read
 from ..evaluation_protocols import get_protocol
 from ..robotwin_execution.model_registry import (
@@ -191,7 +192,7 @@ def _verify_native(native, observation, config, runtime, observation_path):
             or identity.get("python_version") != runtime["python_version"]
             or identity.get("python_executable_sha256") != runtime["executable_sha256"]
             or packages != runtime["versions"]
-            or identity.get("renderer_environment") != {key: _environment()[key] for key in RENDERER_ENVIRONMENT}
+            or identity.get("renderer_environment") != renderer_environment(_environment())
             or identity.get("platform_source_sha256") != {name: _sha(Path(__file__).with_name(name))
                                                            for name in ("native.py", "io.py")}
             or initial.get("schema") != "robocasa-episode-boundary.v1"

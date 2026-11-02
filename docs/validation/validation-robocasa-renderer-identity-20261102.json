@@ -1,0 +1,61 @@
+{
+  "schema": "robocasa-renderer-identity-validation.v1",
+  "date": "2026-11-02",
+  "status": "targeted_and_cross_task_passed_fresh_formal_acceptance_pending",
+  "base_commit": "79cd6b1c7e9df93882683686bddb041a2a9fda6f",
+  "source_sha256": {
+    "local_platform/robocasa_execution/native.py": "26be3f0cb45f6d4b652c197f6860b0bdef0e896d25209bcfc2ae200cea073bd1",
+    "local_platform/robocasa_execution/model_registry.py": "6376fe327b66e5b0b4b5a41e4848bfa5d9c1a469022f5141db0452a200469b3d",
+    "tests/test_robocasa_native_boundary.py": "e5f76601b66c67ea2b7b867c2038a8bfa8880888b2669b3243d4f4b2a3c20148",
+    "tests/test_robocasa_model_registry.py": "6558c080a6c9f805e99f43963e13441472f5f3c3f0f1eaf150ddb975cfc24da3"
+  },
+  "problem": "Pinned EGL import fills PYOPENGL_PLATFORM after the first task. Raw None/empty versus egl identity made the next task reject its preconstruction binding.",
+  "change": "Compare effective six-field renderer identity. Missing MUJOCO_GL defaults to egl; only EGL mode maps missing/empty PYOPENGL_PLATFORM to egl. Raw launch/request environment is preserved; nonempty explicit choices are not overwritten.",
+  "targeted_tests": {
+    "passed": 107,
+    "seconds": 9.35,
+    "evidence": "/tmp/robocasa-renderer-identity-20261102-rm1tsk49/summary.json"
+  },
+  "native_check": {
+    "evidence_root": "/tmp/robocasa-cross-task-env-20261102",
+    "completion_sha256": "fcb637460e86a4f68c85c7890b641b05603edc7827a54abf1371206a28341916",
+    "runtime_sha256": "1330a2d640d5905f4ea0d359b1f75029ddc15797c1ae5949f3894ef9919c646f",
+    "actions": 2,
+    "seconds": 18.56276072608307,
+    "tasks": [
+      {
+        "task": "CloseToasterOvenDoor",
+        "initialize_numpy": true,
+        "identity_sha256": "de1e658f126bf9e73288ad7f0705f385564db7e911b0b89a4253a517912a323f",
+        "matches_frozen_preconstruction": true,
+        "numpy_rng_continuous": null,
+        "control_step_delta": 1,
+        "simulation_time_delta": 0.050000000000000044,
+        "renderer_released": true
+      },
+      {
+        "task": "CloseBlenderLid",
+        "initialize_numpy": false,
+        "identity_sha256": "ddbfa6d989ec27f73a3962ea3fe4b47c6403cd5260e5a374e7611693e8a580c2",
+        "matches_frozen_preconstruction": true,
+        "numpy_rng_continuous": true,
+        "control_step_delta": 1,
+        "simulation_time_delta": 0.050000000000000044,
+        "renderer_released": true
+      }
+    ],
+    "raw_initial_pyopengl_platform": null,
+    "raw_after_engine_import": "egl",
+    "policy_or_model_started": false,
+    "process_reaped": true,
+    "ledger_unchanged": true,
+    "source_unchanged": true,
+    "gpu_idle_after": true
+  },
+  "limitations": [
+    "Two tasks with one zero action each validate identity/lifecycle continuity; not a model score or full benchmark.",
+    "New formal qualification and cancellation/restart/recovery are pending under the changed identity; previous 79cd6b1 records remain historical.",
+    "Final complete regression is running separately."
+  ],
+  "driver_changed": false
+}
