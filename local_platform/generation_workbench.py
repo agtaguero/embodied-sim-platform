@@ -15,6 +15,7 @@ from fastapi import HTTPException, Query
 
 from .benchmark_catalog import ACTIVE_BENCHMARKS, manifest
 from .model_profiles import native_execution_requirement
+from .vla.catalog import MODELS
 from .composed_tasks.contract import TEMPLATE_ID
 from .resources.models import Reference
 from .resources.service import content, digest, reference
@@ -225,7 +226,7 @@ class GenerationWorkbench:
             append(row, *projected)
         try:
             models = [item for item in self.models.list() if item.get("status") == "READY" and item.get("model_kind") == "vision_language_action"
-                      and native_execution_requirement(item) is None]
+                      and item.get("algorithm") in MODELS and native_execution_requirement(item) is None]
             # Do not expose weights, paths, arbitrary metadata or executable commands.
             models = [{"id": item["id"], "name": item.get("name") or item["id"],
                        **{key: item.get(key) for key in ("algorithm", "execution_profile", "io_profile_id")}} for item in models]

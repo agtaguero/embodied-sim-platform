@@ -103,8 +103,12 @@ def test_ppo_is_expert_not_real_vla_and_replay_is_not_new_data(setup):
 def test_fixed_instance_routes_use_saved_metadata_without_model_loading(setup, monkeypatch):
     service, client, resources, _, models, _ = setup
     task, instance = save_task(resources)
-    models.items = [{"id": "vla", "name": "Fixture VLA", "status": "READY", "model_kind": "vision_language_action", "weights_path": "/secret/weights"},
+    models.items = [{"id": "vla", "name": "Fixture VLA", "algorithm": "pi05-libero", "status": "READY", "model_kind": "vision_language_action", "weights_path": "/secret/weights"},
                     {"id": "not-ready", "status": "REGISTERED", "model_kind": "vision_language_action"}]
+    models.items += [{"id": identifier, "status": "READY", "model_kind": "vision_language_action", **metadata}
+                     for identifier, metadata in (("unknown", {"algorithm": "unknown-model"}),
+                         ("retired", {"algorithm": "pi0-libero"}), ("null-algorithm", {"algorithm": None}),
+                         ("missing-algorithm", {}))]
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("No runtime or model process may launch"))
     before = resources.repository.db.total_changes
     result = client.get('/api/generation-capabilities', params={"benchmark_id": "custom"}).json()
@@ -116,7 +120,9 @@ def test_fixed_instance_routes_use_saved_metadata_without_model_loading(setup, m
     assert expert["local_execution"] == "shared_cpu_qualified" and model["local_execution"] == "exclusive"
     assert model["entrypoint"]["instance_ref"] == reference(instance)
     assert model["recorded_ready_models"] == [{"id": "vla", "name": "Fixture VLA",
-        "algorithm": None, "execution_profile": None, "io_profile_id": None}]
+        "algorithm": "pi05-libero", "execution_profile": None, "io_profile_id": None}]
+    assert {item["id"] for item in model["recorded_ready_models"]}.isdisjoint(
+        {"unknown", "retired", "null-algorithm", "missing-algorithm"})
     assert "未重新加载" in model["reason"] and "/secret" not in json.dumps(result)
 
 
