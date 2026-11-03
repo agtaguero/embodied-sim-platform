@@ -74,10 +74,23 @@
   "cleanup": {
     "regression": "completed; regression/cleanup.json, 1025316455 logical bytes removed",
     "browser": "completed; browser-cleanup.json, 61 files / 5469785 logical bytes removed",
-    "frontend": "pending main build equality check"
+    "frontend": "completed; frontend-cleanup.json, 9 identical build files / 1802004 bytes and owned node_modules link removed; main dependencies/build retained"
   },
   "integration": {
-    "status": "validated on feature branch; main integration pending",
+    "status": "fast-forward merged; main build and GET-only smoke passed",
+    "implementation_commit": "70a6f5f",
+    "source_files_identical": 97,
+    "build_files_identical": 9,
+    "browser_checks": 8,
+    "mutating_browser_requests": 0,
+    "restart": {
+      "old_pid": 54638,
+      "new_pid": 277973,
+      "active_runs_before_and_after": 0,
+      "completed_runs_preserved": 2,
+      "available_benchmarks_after_refresh": 5,
+      "note": "Cold display cache refreshed using existing environment readiness checks; no evaluation started"
+    },
     "push": false
   }
 }
