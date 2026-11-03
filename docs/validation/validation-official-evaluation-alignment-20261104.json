@@ -55,11 +55,69 @@
       "expected_protective_differences": 1,
       "source_report": ".local-data/validation/official-evaluation-audit-20261103/cpu-reference.json"
     },
-    "source_validation_status": "passed; operational new-identity proof will be recorded after main cutover"
+    "source_validation_status": "passed",
+    "main_build": "passed",
+    "main_browser": {
+      "passed": true,
+      "checks": 4,
+      "page_errors": 0,
+      "write_requests": 0,
+      "scope": "Actual current server records: three new contexts plus immutable historical record"
+    }
   },
   "operational_revalidation": {
-    "status": "pending_new_main_identity_qualification",
-    "bindings": "New formal bindings prepared through existing binding tools; old files preserved; no downloads or driver changes"
+    "status": "passed",
+    "method": "Formal offline binding factories wrote new files; only server binding paths changed; each registry submitted once and captured a fresh native observation plus one real checkpoint forward.",
+    "models": {
+      "robotwin": {
+        "id": "53aee9a742114c02",
+        "status": "READY",
+        "model_ready": true,
+        "native_control_verified": false,
+        "identity_sha256": "7d9856b03707ba7e031259f9690310949d2a90897f8297e9777898984a60a4ec",
+        "qualification_sha256": "d39185447d7168da54f92c81fba08c4541ac7c91eea3d36ec3dc4d9bdca176c5"
+      },
+      "robocasa": {
+        "id": "d6e0a7949e3c4e1a",
+        "status": "READY",
+        "model_ready": true,
+        "native_control_verified": false,
+        "identity_sha256": "4e06a38c0f1b3ef2b7ad4c4400674c9718164f2602c2d2d43b1e3be092daab49",
+        "qualification_sha256": "cfd286ebb0848f053a73de37a24397464a8fac944e291774d2b25f9324d32641"
+      }
+    },
+    "all_task_readiness": {
+      "robotwin-easy-hard.v2": {
+        "plan_id": "pp-8e3a026dd00846abb92ea9577626bc0e",
+        "execution_id": "rwe-61261cf8587c4c09863d37ef6c8f70f5",
+        "requested_cases": 10000,
+        "streams": 100,
+        "ready": true,
+        "scored": 0
+      },
+      "robocasa-target50-pretrain.v2": {
+        "plan_id": "pp-11b369ad7579488aacec42a075174174",
+        "execution_id": "rce-d73021d1460b4018bf075ab9cd20d4ba",
+        "requested_cases": 2500,
+        "streams": 1,
+        "ready": true,
+        "scored": 0
+      },
+      "robocasa-target50-target.v2": {
+        "plan_id": "pp-6c187aaccd444552a360d7f2a516bb21",
+        "execution_id": "rce-7b2af88e542f408c8b790eb37f0dddc2",
+        "requested_cases": 2500,
+        "streams": 1,
+        "ready": true,
+        "scored": 0
+      }
+    },
+    "configurations_checked": 200,
+    "new_native_evaluation_runs": 0,
+    "existing_plan_ids_reused": true,
+    "old_binding_and_proof_files": "preserved unchanged",
+    "settings_backup": "settings.before.json",
+    "settings_after": "settings.after.json"
   },
   "remaining_boundaries": [
     "reference_pipeline_conformance remains NOT_VERIFIED; official_score_available remains false.",
@@ -68,5 +126,22 @@
     "RoboTwin object reuse/cache lifecycle differs from upstream; RoboCasa retains EGL cleanup and strict prefix recovery protections.",
     "No full Benchmark long run, training reproduction, or official leaderboard certification is claimed."
   ],
-  "artifacts": ".local-data/validation/official-evaluation-fix-20261104"
+  "artifacts": ".local-data/validation/official-evaluation-fix-20261104",
+  "implementation_commit": "5668a22",
+  "status": "implemented_validated_and_locally_integrated",
+  "cleanup": {
+    "files": 65159,
+    "bytes_removed": 1057932109,
+    "temporary_links_removed": [
+      ".venv",
+      ".runtimes",
+      "apps/web/node_modules"
+    ],
+    "kept": "Main deployment build, all model weights/runtime assets/download caches, fresh and historical formal evidence; compact validation logs/reports."
+  },
+  "git": {
+    "integration": "local ff-only main",
+    "remote_push": false,
+    "feature_branch_cleanup": "after final documentation integration; see local final-git.json"
+  }
 }
