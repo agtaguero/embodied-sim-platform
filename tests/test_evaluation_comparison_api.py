@@ -15,6 +15,16 @@ def api():
         calls = []
         downloads = []
 
+        @property
+        def core(self):
+            return self
+
+        def execution_choice(self, execution_id):
+            self.calls.append(execution_id)
+            if execution_id in {"missing", "corrupt"}:
+                raise HTTPException(404 if execution_id == "missing" else 409, execution_id)
+            return {"id": execution_id, "source_kind": "protocol_cases"}
+
         def create(self, ids):
             self.calls.append(ids)
             if ids[0] in {"missing", "corrupt"}:
@@ -50,6 +60,29 @@ def test_report_request_preserves_selection_order_and_is_not_cached(api):
     assert response.headers["cache-control"] == "no-store"
     assert response.json()["execution_ids"] == ["pe-second", "pe-first"]
     assert service.calls == [["pe-second", "pe-first"]]
+
+
+def test_exact_historical_source_is_not_cached(api):
+    client, service = api
+    response = client.get("/api/protocol-comparison-sources/executions/pe-old-record")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"id": "pe-old-record", "source_kind": "protocol_cases"}
+    assert service.calls == ["pe-old-record"]
+
+
+@pytest.mark.parametrize("identifier", ["a" * 129, "1record", "bad%20record", "record%27"])
+def test_invalid_exact_source_id_never_reaches_service(api, identifier):
+    client, service = api
+    assert client.get("/api/protocol-comparison-sources/executions/" + identifier).status_code == 422
+    assert not service.calls
+
+
+@pytest.mark.parametrize("record,status", [("missing", 404), ("corrupt", 409)])
+def test_exact_source_preserves_history_errors(api, record, status):
+    client, service = api
+    assert client.get("/api/protocol-comparison-sources/executions/" + record).status_code == status
+    assert service.calls == [record]
 
 
 @pytest.mark.parametrize("body", [
@@ -92,6 +125,7 @@ def test_platform_mount_reads_history_without_runtime_inspection(tmp_path, monke
         before = store.db.total_changes
         response = client.post("/api/protocol-comparisons", json={"execution_ids": ["missing-a", "missing-b"]})
         assert response.status_code == 404
+        assert client.get("/api/protocol-comparison-sources/executions/missing-a").status_code == 404
         assert store.db.total_changes == before
 
 

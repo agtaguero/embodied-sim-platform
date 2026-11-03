@@ -31,6 +31,37 @@ def pair(service):
     return first, second
 
 
+def test_exact_native_choice_matches_later_page_without_live_services(service, bridge, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
+    _, core = bridge
+    first, _ = pair(service)
+    finish_candidate(service, first, first["streams"][0]["stream_id"], success=True)
+    expected = core.native_choices(offset=1, limit=1)["items"][0]
+    before, changes = list(service.store.db.iterdump()), service.store.db.total_changes
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Exact native history must not use current models, runtime or list scans")
+
+    monkeypatch.setattr(service.registry, "model", forbidden)
+    monkeypatch.setattr(service, "_probe", forbidden)
+    monkeypatch.setattr(service, "enqueue", forbidden)
+    monkeypatch.setattr(core, "native_choices", forbidden)
+    app = FastAPI()
+    mount_evaluation_comparison_api(app, SimpleNamespace(core=core))
+    with TestClient(app) as client:
+        response = client.get("/api/protocol-comparison-sources/executions/" + expected["id"])
+    assert response.status_code == 200 and response.json() == expected
+    assert response.headers["cache-control"] == "no-store"
+    assert before == list(service.store.db.iterdump()) and changes == service.store.db.total_changes
+    with service.store.db:
+        service.store.db.execute("UPDATE robotwin_executions SET document='{}' WHERE id=?", (expected["id"],))
+    with pytest.raises(HTTPException) as error:
+        core.execution_choice(expected["id"])
+    assert error.value.status_code == 409
+
+
 def test_native_comparison_keeps_rejections_retries_and_unexecuted_slots(service, bridge):
     _, core = bridge
     first, second = pair(service)

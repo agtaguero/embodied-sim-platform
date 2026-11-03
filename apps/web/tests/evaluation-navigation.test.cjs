@@ -7,7 +7,7 @@ const path = require('node:path')
 const vm = require('node:vm')
 const source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8')
 const moduleHarness = {exports: {}}
-const harnessSource = source.slice(0, source.indexOf("test('")).replace("if (dependency === './api')", "if (dependency === './external-models') return load('external-models.ts'); if (dependency === './protocol-plan-status') return load('protocol-plan-status.ts'); if (dependency === './api')").replace('scrollTo() {},', 'scrollTo() {}, confirm() { return false },')
+const harnessSource = source.slice(0, source.indexOf("test('")).replace("if (dependency === './api')", "if (dependency === './external-models') return load('external-models.ts'); if (dependency === './protocol-comparison-state') return load('protocol-comparison-state.ts'); if (dependency === './protocol-plan-status') return load('protocol-plan-status.ts'); if (dependency === './api')").replace('scrollTo() {},', 'scrollTo() {}, confirm() { return false },')
 const fetchHarness = harnessSource.replace("const context = {", "const context = {fetch: (url, init) => api(url.replace(/^\\/api/, ''), init).then(value => ({ok: true, status: 200, json: async () => value})),")
 vm.runInNewContext(fetchHarness + '\nmodule.exports = {harness,nodes,text,find};', {require, module: moduleHarness, __dirname, setImmediate, AbortController, URLSearchParams, Event, console})
 const {harness, nodes, text, find} = moduleHarness.exports
@@ -16,7 +16,7 @@ const control = (h, type, label) => nodes(h.tree).find(node => node?.type === ty
 test('evaluation navigation retains task workflows without the redundant benchmark directory', () => {
   const h = harness('App.tsx', {routeHash: '#/evaluation/composed'})
   assert.doesNotMatch(text(h.tree), /Benchmark 目录/)
-  assert.match(text(h.tree), /组合任务执行/)
+  assert.match(text(h.tree), /批量评测/)
   assert.match(text(h.tree), /结果对比/)
   assert.equal(h.hash, '#/evaluation/composed')
   h.unmount()

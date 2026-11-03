@@ -45,6 +45,34 @@ def attempt(service, sid, outcome, *, owner="synthetic-worker"):
                                  success=outcome == "success", key=token["attempt_id"] + ":finish", metadata={"synthetic_test": True})
 
 
+def test_exact_robocasa_choice_matches_later_page_without_live_services(service, bridge, monkeypatch):
+    _, core = bridge
+    first, _ = pair(service)
+    attempt(service, first["streams"][0]["stream_id"], "success")
+    expected = core.robocasa_choices(offset=1, limit=1)["items"][0]
+    before, changes = list(service.store.db.iterdump()), service.store.db.total_changes
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Exact native history must not use current models, runtime or list scans")
+
+    monkeypatch.setattr(service.registry, "model", forbidden)
+    for name in ("_probe", "_bundle", "enqueue"):
+        monkeypatch.setattr(service, name, forbidden)
+    monkeypatch.setattr(core, "robocasa_choices", forbidden)
+    app = FastAPI()
+    mount_evaluation_comparison_api(app, SimpleNamespace(core=core))
+    with TestClient(app) as client:
+        response = client.get("/api/protocol-comparison-sources/executions/" + expected["id"])
+    assert response.status_code == 200 and response.json() == expected
+    assert response.headers["cache-control"] == "no-store"
+    assert before == list(service.store.db.iterdump()) and changes == service.store.db.total_changes
+    with service.store.db:
+        service.store.db.execute("UPDATE robocasa_executions SET document='{}' WHERE id=?", (expected["id"],))
+    with pytest.raises(HTTPException) as error:
+        core.execution_choice(expected["id"])
+    assert error.value.status_code == 409
+
+
 def test_ordered_prefix_interruption_retry_and_task_horizon_keep_denominators(service, bridge):
     _, core = bridge
     first, second = pair(service)

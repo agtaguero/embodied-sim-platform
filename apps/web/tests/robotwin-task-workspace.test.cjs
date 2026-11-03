@@ -60,3 +60,10 @@ test('an unsubmitted selection guards leaving the editor and a stopped execution
  const h=start({page:'new',plan:'p1',model:'m1'});await readyNew(h);control(h,'双臂模型版本').props.onChange({target:{value:'m1'}});await h.flush();button(h,'返回任务列表').props.onClick();assert.match(h.hash,/page=new/);h.unmount()
  const detail=start({execution:'e1'});await readyDetail(detail);await detail.advance(30000);assert.equal(detail.requests.length,1);detail.unmount()
 })
+
+test('Robotwin comparison entry carries the exact historical execution and plan',async()=>{
+ const h=start({execution:'e1',plan:'p1'});await readyDetail(h)
+ const link=nodes(h.tree).find(n=>n?.type==='a'&&text(n)==='加入对比');assert.ok(link)
+ const params=new URLSearchParams(link.props.href.split('?')[1]);assert.equal(params.get('executions'),'e1');assert.equal(params.get('plan'),'p1');assert.equal(params.get('source'),'robotwin_native')
+ assert.equal(h.requests.some(r=>r.init.method==='POST'),false);h.unmount()
+})

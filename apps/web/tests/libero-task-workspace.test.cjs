@@ -122,3 +122,11 @@ test('legacy model-target quick run stays in quick mode when changing the algori
  find(h,'/models')[0].resolve({items:[model]});find(h,'/models/pretrained')[0].resolve({items:[]});await h.flush()
  control(h,'select','执行算法').props.onChange({target:{value:'groot17-libero10'}});await h.flush();assert.match(h.hash,/page=quick/);h.unmount()
 })
+
+test('Libero comparison entry carries the selected execution instead of only the plan',async()=>{
+ const h=harness('ProtocolExecutionPanel.tsx',{active:true,plan:leafPlan,navigation:nav({execution:'execution'})})
+ find(h,'/protocol-executions/options?plan_id=plan')[0].resolve(opts);find(h,'/protocol-executions/execution')[0].resolve(execution);await h.flush()
+ const link=nodes(h.tree).find(n=>n?.type==='a'&&text(n)==='加入对比');assert.ok(link)
+ const params=new URLSearchParams(link.props.href.split('?')[1]);assert.equal(params.get('executions'),'execution');assert.equal(params.get('plan'),'plan');assert.equal(params.get('source'),'protocol_cases')
+ assert.equal(h.requests.some(r=>r.init.method==='POST'),false);h.unmount()
+})

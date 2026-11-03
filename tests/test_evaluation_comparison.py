@@ -120,6 +120,72 @@ def _rewrite_result(saved, run_id, result):
         saved.store.db.execute("UPDATE protocol_case_attempts SET result=? WHERE run_id=?", (json.dumps(result), run_id))
 
 
+@pytest.mark.parametrize("status", ["unstarted", "blocked", "queued", "running", "failed", "cancelled", "succeeded"])
+def test_exact_protocol_choice_matches_existing_list_summary(saved, status):
+    value = saved.create("historical", blocked=status == "blocked", profile=REFERENCE_PROFILE, reference_seed=71)
+    if status not in {"unstarted", "blocked"}:
+        saved.attempt(value, 0, status="failed", deleted=True)
+        saved.attempt(value, 0, ordinal=2, success=False)
+        saved.attempt(value, 1, status=status, deleted=True)
+    executions = ProtocolExecutionService(SimpleNamespace(store=saved.store, directory=saved.store.directory),
+                                         SimpleNamespace(_page=lambda *_: None))
+    listed = executions.list()["items"][0]
+    choice = saved.service.execution_choice(value["id"])
+    assert choice == {key: listed[key] for key in choice}
+    assert choice["reference_seed"] == 71
+    assert choice["counts"]["failed"] == (1 if status == "failed" else 0)
+    assert choice["progress"]["successes"] == (1 if status == "succeeded" else 0)
+    assert not {"cases", "result", "model", "runtime", "plan"}.intersection(choice)
+
+
+def test_exact_source_finds_later_page_without_runtime_or_writes(saved, monkeypatch):
+    value = saved.create("a-old-history")
+    _complete(saved, value)
+    for index in range(12):
+        saved.create(f"z-recent-{index:02}")
+    executions = ProtocolExecutionService(SimpleNamespace(store=saved.store, directory=saved.store.directory),
+                                         SimpleNamespace(_page=lambda *_: None))
+    assert value["id"] not in {item["id"] for item in executions.list(limit=10)["items"]}
+    expected = executions.list(offset=12, limit=1)["items"][0]
+    before, changes = list(saved.store.db.iterdump()), saved.store.db.total_changes
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Exact history lookup consulted live services or scanned a list")
+
+    for name in ("__init__", "list", "_verify", "_build", "execute"):
+        monkeypatch.setattr(ProtocolExecutionService, name, forbidden)
+    monkeypatch.setattr(ProtocolExecutionBindings, "runtime", forbidden)
+    monkeypatch.setattr("local_platform.evaluation_protocols.get_protocol", forbidden)
+    monkeypatch.setattr("subprocess.run", forbidden)
+    monkeypatch.setattr(saved.service, "native_choices", forbidden)
+    monkeypatch.setattr(saved.service, "robocasa_choices", forbidden)
+    # No result document, including private camera data, is decoded in Python.
+    original_loads = json.loads
+    def compact_only(raw, *args, **kwargs):
+        assert "forbidden-base64" not in raw
+        return original_loads(raw, *args, **kwargs)
+    monkeypatch.setattr(json, "loads", compact_only)
+    choice = saved.service.execution_choice(value["id"])
+    assert choice == {key: expected[key] for key in choice}
+    assert before == list(saved.store.db.iterdump()) and changes == saved.store.db.total_changes
+
+
+@pytest.mark.parametrize("mutation", ["missing", "binding", "ledger", "result"])
+def test_exact_source_rejects_missing_or_corrupt_history(saved, mutation):
+    value = saved.create("historical")
+    run_id, _ = saved.attempt(value)
+    with saved.store.db:
+        if mutation == "binding":
+            saved.store.db.execute("UPDATE protocol_executions SET document='{}' WHERE id=?", (value["id"],))
+        elif mutation == "ledger":
+            saved.store.db.execute("UPDATE protocol_case_attempts SET case_id='unknown' WHERE run_id=?", (run_id,))
+        elif mutation == "result":
+            saved.store.db.execute("UPDATE protocol_case_attempts SET result='{}' WHERE run_id=?", (run_id,))
+    with pytest.raises(HTTPException) as error:
+        saved.service.execution_choice("missing" if mutation == "missing" else value["id"])
+    assert error.value.status_code == (404 if mutation == "missing" else 409)
+
+
 @pytest.mark.parametrize("profile,seed", [(PROFILE, None), (REFERENCE_PROFILE, 71)])
 def test_complete_comparison_preserves_denominator_task_failure_and_models(saved, profile, seed):
     left, right = [saved.create(name, profile=profile, reference_seed=seed) for name in ("left", "right")]

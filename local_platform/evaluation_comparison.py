@@ -414,7 +414,6 @@ class EvaluationComparisonService:
 
     def native_choices(self, *, plan_id=None, offset=0, limit=10):
         """Native historical choices without consulting current model readiness."""
-        from .robotwin_comparison import frozen
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
             raise HTTPException(422, "分页范围无效")
         try:
@@ -426,25 +425,13 @@ class EvaluationComparisonService:
                 rows = db.execute("SELECT * FROM robotwin_executions" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset))
                 items = []
                 for row in rows:
-                    value, plan, _, streams = frozen(row)
-                    scored = success = 0
-                    for stream in streams.values():
-                        result = db.execute("SELECT COUNT(*),COALESCE(SUM(success),0) FROM robotwin_admission_slots WHERE stream_id=?", (stream["stream_id"],)).fetchone()
-                        scored += result[0]
-                        success += result[1]
-                    size = plan["effective_case_denominator"]
-                    items.append({**_pick(value, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture", "classification")),
-                        "source_kind": "robotwin_native", "protocol": plan["protocol"], "status": "succeeded" if scored == size else "INCOMPLETE",
-                        "denominators": {key: plan[key] for key in DENOMINATORS}, "counts": {},
-                        "progress": {"completed_cases": scored, "finished_cases": scored, "successes": success,
-                                     "denominator": size, "coverage": scored / size, "success_rate": success / size if scored == size else None}})
+                    items.append(self._native_choice(row, db))
                 return {"items": items, "total": total, "offset": offset, "limit": limit}
         except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
             raise HTTPException(409, "双臂历史来源完整性校验失败：" + str(exc)) from exc
 
     def robocasa_choices(self, *, plan_id=None, offset=0, limit=10):
         """Historical ordered-stream choices, independent of live qualification."""
-        from .robocasa_comparison import frozen, ledger_evidence
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
             raise HTTPException(422, "分页范围无效")
         try:
@@ -456,20 +443,96 @@ class EvaluationComparisonService:
                 rows = db.execute("SELECT * FROM robocasa_executions" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset))
                 items = []
                 for row in rows:
-                    value, plan, contract, _, streams, _ = frozen(row, db)
-                    histories, states, _ = ledger_evidence(value, contract, streams, db)
-                    scored = sum(state["cursor"] for state in states.values())
-                    success = sum(attempt["completed"] and attempt["success"] for history in histories.values()
-                                  for attempts in history.values() for attempt in attempts)
-                    size = plan["effective_case_denominator"]
-                    items.append({**_pick(value, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture", "classification")),
-                        "source_kind": "robocasa_native_stream", "protocol": plan["protocol"], "counts": {},
-                        "denominators": {key: plan[key] for key in DENOMINATORS}, "status": "succeeded" if scored == size else "INCOMPLETE",
-                        "progress": {"completed_cases": scored, "finished_cases": scored, "successes": success,
-                                     "denominator": size, "coverage": scored / size, "success_rate": success / size if scored == size else None}})
+                    items.append(self._robocasa_choice(row, db))
                 return {"items": items, "total": total, "offset": offset, "limit": limit}
         except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as exc:
             raise HTTPException(409, "RoboCasa 历史来源完整性校验失败：" + str(exc)) from exc
+
+    @staticmethod
+    def _native_choice(row, db):
+        from .robotwin_comparison import frozen
+        value, plan, _, streams = frozen(row)
+        scored = success = 0
+        for stream in streams.values():
+            result = db.execute("SELECT COUNT(*),COALESCE(SUM(success),0) FROM robotwin_admission_slots WHERE stream_id=?", (stream["stream_id"],)).fetchone()
+            scored += result[0]
+            success += result[1]
+        size = plan["effective_case_denominator"]
+        return {**_pick(value, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture", "classification")),
+            "source_kind": "robotwin_native", "protocol": plan["protocol"], "status": "succeeded" if scored == size else "INCOMPLETE",
+            "denominators": {key: plan[key] for key in DENOMINATORS}, "counts": {}, "reference_seed": None,
+            "progress": {"completed_cases": scored, "finished_cases": scored, "successes": success,
+                         "denominator": size, "coverage": scored / size, "success_rate": success / size if scored == size else None}}
+
+    @staticmethod
+    def _robocasa_choice(row, db):
+        from .robocasa_comparison import frozen, ledger_evidence
+        value, plan, contract, _, streams, _ = frozen(row, db)
+        histories, states, _ = ledger_evidence(value, contract, streams, db)
+        scored = sum(state["cursor"] for state in states.values())
+        success = sum(attempt["completed"] and attempt["success"] for history in histories.values()
+                      for attempts in history.values() for attempt in attempts)
+        size = plan["effective_case_denominator"]
+        return {**_pick(value, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture", "classification")),
+            "source_kind": "robocasa_native_stream", "protocol": plan["protocol"], "counts": {}, "reference_seed": None,
+            "denominators": {key: plan[key] for key in DENOMINATORS}, "status": "succeeded" if scored == size else "INCOMPLETE",
+            "progress": {"completed_cases": scored, "finished_cases": scored, "successes": success,
+                         "denominator": size, "coverage": scored / size, "success_rate": success / size if scored == size else None}}
+
+    @staticmethod
+    def _protocol_choice(row, db):
+        from .protocol_execution.service import ProtocolExecutionService
+        value = _decode_binding(row)
+        # _brief is a pure projection. Do not initialize the execution service:
+        # its constructor creates directories, tables and triggers.
+        brief = ProtocolExecutionService._brief(value)
+        counts = dict.fromkeys(STATUSES, 0)
+        successes = 0
+        case_ids = {case["case_id"] for case in value["plan"]["cases"]}
+        # Read compact fields only. Result/media bodies remain in SQLite, and
+        # retries contribute only their latest durable attempt, as in get().
+        for attempt in db.execute("""SELECT a.case_id,a.status,a.ordinal,
+                json_extract(a.result,'$.episodes[0].success') AS success,
+                json_type(a.result,'$.episodes[0].success') AS success_type
+            FROM protocol_case_attempts a WHERE a.execution_id=? AND a.ordinal=(
+                SELECT MAX(b.ordinal) FROM protocol_case_attempts b
+                WHERE b.execution_id=a.execution_id AND b.case_id=a.case_id)""", (value["id"],)):
+            _require(row["started"] and attempt["case_id"] in case_ids
+                     and attempt["status"] in counts and attempt["ordinal"] > 0,
+                     "冻结执行案例账本状态无效")
+            if attempt["status"] == "succeeded":
+                _require(attempt["success_type"] in {"true", "false"}, "完成案例缺少成功标记")
+                successes += int(attempt["success"] == 1)
+            counts[attempt["status"]] += 1
+        status = brief["status"]
+        if row["started"]:
+            status = ("running" if counts["running"] else "queued" if counts["queued"] else
+                "cancelled" if counts["cancelled"] else "failed" if counts["failed"] else
+                "BLOCKED" if brief["blocked_cases"] else "succeeded")
+        size = brief["effective_case_denominator"]
+        completed = counts["succeeded"]
+        return {**_pick(brief, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture",
+                    "classification", "protocol", "source_kind", "reference_seed", "denominators")),
+            "status": status, "counts": counts,
+            "progress": {"completed_cases": completed,
+                "finished_cases": sum(counts[key] for key in ("succeeded", "failed", "cancelled")),
+                "successes": successes, "denominator": size, "coverage": completed / size,
+                "success_rate": successes / size if completed == size else None}}
+
+    def execution_choice(self, identifier):
+        """Resolve one frozen historical choice independently of list pagination."""
+        try:
+            with self._snapshot([identifier]) as db:
+                for table, project in (("protocol_executions", self._protocol_choice),
+                                       ("robotwin_executions", self._native_choice),
+                                       ("robocasa_executions", self._robocasa_choice)):
+                    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                        continue
+                    row = db.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
+                    if row is not None:
+                        return project(row, db)
+        except (OSError, ValueError, KeyError, TypeError, IndexError, sqlite3.Error) as exc:
+            raise HTTPException(409, "历史执行来源完整性校验失败：" + str(exc)) from exc
 
     @staticmethod
     def _execution(row, db, case_sink=None):

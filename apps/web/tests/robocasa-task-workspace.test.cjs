@@ -99,3 +99,10 @@ test('stream changes reset per-invocation budgets and stale details cannot repla
 test('a mismatched plan link does not expose the foreign task or its controls',async()=>{
  const h=start({plan:'wrong-plan',execution:'e'});find(h,'/robocasa-executions/e')[0].resolve(execution());await h.flush();assert.match(text(h.tree),/指定执行不属于链接中的固定计划/);assert.equal(control(h,'RoboCasa 评测种子流'),undefined);h.unmount()
 })
+
+test('Robocasa comparison entry carries the exact historical execution and plan',async()=>{
+ const h=await loadedDetail({plan:'p'})
+ const link=nodes(h.tree).find(n=>n?.type==='a'&&text(n)==='加入对比');assert.ok(link)
+ const params=new URLSearchParams(link.props.href.split('?')[1]);assert.equal(params.get('executions'),'e');assert.equal(params.get('plan'),'p');assert.equal(params.get('source'),'robocasa_native_stream')
+ assert.equal(h.requests.some(r=>r.init.method==='POST'),false);h.unmount()
+})

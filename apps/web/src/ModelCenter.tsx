@@ -31,11 +31,11 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   if (view) locations.current.set(view, new URLSearchParams(route.params))
   const navigation = (page: string) => locations.current.get(page) || new URLSearchParams()
   const routeRef = useRef(route); routeRef.current = route
-  const updateLocation = (page: string, patch: Record<string, string | undefined>) => {
+  const updateLocation = (page: string, patch: Record<string, string | undefined>, replace = true) => {
     const params = new URLSearchParams(locations.current.get(page))
     for (const [key, value] of Object.entries(patch)) {if (value) params.set(key, value); else params.delete(key)}
     locations.current.set(page, params)
-    if (routeRef.current.section === 'evaluation' && routeRef.current.view === page) navigateWorkspace('evaluation', page, Object.fromEntries(params), true)
+    if (routeRef.current.section === 'evaluation' && routeRef.current.view === page) navigateWorkspace('evaluation', page, Object.fromEntries(params), replace)
   }
   const quickActive = view === 'libero' && liberoTaskPage(navigation('libero')) === 'quick'
   const modelPageActive = view === 'models' || quickActive
@@ -150,7 +150,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><RobotwinEvaluationsPanel active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
     {visited.current.has('robocasa') && <div hidden={view !== 'robocasa'}><RobocasaEvaluationsPanel active={view === 'robocasa'} navigation={navigation('robocasa')} onNavigate={patch => updateLocation('robocasa', patch)}/></div>}
     {visited.current.has('composed') && <div hidden={view !== 'composed'}><ComposedEvaluationsPanel active={view === 'composed'} navigation={navigation('composed')} onNavigate={patch => updateLocation('composed', patch)} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/></div>}
-    {visited.current.has('comparisons') && <div hidden={view !== 'comparisons'}><ProtocolComparisonPanel active={view === 'comparisons'} planId={navigation('comparisons').get('plan') || ''} navigation={navigation('comparisons')} onNavigate={patch => updateLocation('comparisons', patch)}/></div>}
+    {visited.current.has('comparisons') && <div hidden={view !== 'comparisons'}><ProtocolComparisonPanel active={view === 'comparisons'} planId={navigation('comparisons').get('plan') || ''} navigation={navigation('comparisons')} onNavigate={(patch, replace = false) => updateLocation('comparisons', patch, replace)}/></div>}
   </div>
 }
 

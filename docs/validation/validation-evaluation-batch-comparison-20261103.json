@@ -1,0 +1,83 @@
+{
+  "task": "按评审重组批量评测与结果对比",
+  "base_commit": "78309c0",
+  "branch": "codex/evaluation-batch-comparison",
+  "checkpoint": "checkpoint/2026-11-03-before-batch-comparison",
+  "implemented": [
+    "批量评测列表与分步新建；按方案profile筛选当前模型；定义与运行分离，成员每页3项，草稿保护和精确子任务链接",
+    "比较选择与快照URL恢复、三个任务统一对比入口、RoboTwin候选/重试区分、按需案例和收起选择区",
+    "只读单条历史执行摘要接口；不依赖当前模型就绪或列表页",
+    "删除两个未使用的原生组合内嵌组件，Benchmark目录保持退役"
+  ],
+  "verification": {
+    "frontend": {
+      "passed": 240,
+      "failed": 0,
+      "command": "node --test apps/web/tests/*.test.cjs"
+    },
+    "build": {
+      "result": "passed",
+      "existing_warning": "bundle chunk > 500 kB"
+    },
+    "browser": {
+      "passed": true,
+      "checks": 19,
+      "mode": "real API service implementations with isolated synthetic fixture stores",
+      "worker_start_requests": 0,
+      "main_data_writes": 0,
+      "evidence": "browser-results.json"
+    },
+    "platform_regression": {
+      "tests": 7590,
+      "passed": 7587,
+      "failed": 0,
+      "errors": 0,
+      "skipped": [
+        {
+          "name": "test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_real_libero_saved_state_warmup_cameras_and_control",
+          "reason": "explicit native LIBERO environment required"
+        }
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 838.1493755830015,
+      "source_verified": true,
+      "completion_evidence": "independent-session wrapper waited for pytest and wrote real return code",
+      "wrapper_exit_code": 0,
+      "junit_totals": {
+        "tests": 7590,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 3
+      },
+      "skipped_count": 3,
+      "source_files": 1063,
+      "source_inventory_sha256": "013b807c4a3c212eb3a75d7aa2da2de663cc9a722a1f3504647ead46ab542579"
+    },
+    "source_files_frozen": 97,
+    "build_files_frozen": 9
+  },
+  "limits": [
+    "E-INIT LIBERO预存初态完整链路与E-VIDEO运行录像继续延期",
+    "浏览器夹具报告不是原生模型或正式Benchmark验收；未启动GPU、模型或完整Benchmark长测",
+    "未改变模型、协议、执行身份和NOT_VERIFIED分差准入",
+    "未覆盖移动端完整交互验收"
+  ],
+  "evidence": ".local-data/validation/evaluation-batch-comparison-20261103/",
+  "cleanup": {
+    "regression": "completed; regression/cleanup.json, 1025316455 logical bytes removed",
+    "browser": "completed; browser-cleanup.json, 61 files / 5469785 logical bytes removed",
+    "frontend": "pending main build equality check"
+  },
+  "integration": {
+    "status": "validated on feature branch; main integration pending",
+    "push": false
+  }
+}

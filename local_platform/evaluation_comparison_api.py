@@ -62,6 +62,10 @@ def mount_evaluation_comparison_api(app, service):
         return JSONResponse(service.core.robocasa_choices(plan_id=plan_id, offset=offset, limit=limit),
                             headers={"Cache-Control": "no-store"})
 
+    @router.get("/api/protocol-comparison-sources/executions/{execution_id}")
+    def execution_source(execution_id: ExecutionId):
+        return JSONResponse(service.core.execution_choice(execution_id), headers={"Cache-Control": "no-store"})
+
     @router.get("/api/protocol-comparisons/{report_id}")
     def report(report_id: ReportId):
         return JSONResponse(service.get(report_id), headers={"Cache-Control": "no-store"})

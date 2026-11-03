@@ -1,5 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
+import {attemptReasons, candidateHistories, comparisonLocation, comparisonOutcomes, comparisonStatuses, comparisonTaskHref} from './protocol-comparison-state'
+import './task-workspace.css'
 import './protocol-comparison.css'
 
 type Progress = {completed_cases: number; finished_cases: number; successes: number; denominator: number; coverage: number; success_rate: number | null}
@@ -37,7 +39,7 @@ type Page<T> = {items: T[]; total: number}
 type CasePage = Page<ComparisonCase> & {offset: number; limit: number}
 type AxisPreview = {preview: unknown[]; total: number; sha256: string; truncated: boolean}
 const choicePageSize = 10, casePageSize = 20
-const statuses: Record<string, string> = {READY: '尚未发起', BLOCKED: '阻塞', queued: '排队中', running: '执行中', succeeded: '执行完成', failed: '执行异常', cancelled: '已取消'}
+const statuses = comparisonStatuses
 const classifications: Record<string, string> = {complete: '完整目录', official_subset: '协议子集', custom: '自定义条件'}
 const scopes: Record<string, string> = {native_ordered_seed_streams: 'RoboCasa 原生顺序种子流', native_candidate_admitted_slots: 'RoboTwin 原生候选与计分槽位', reference_saved_protocol_cases: '保存的参考协议案例', custom_saved_protocol_cases: '保存的自定义协议案例'}
 const denominatorLabels: [keyof Denominators, string][] = [
@@ -58,7 +60,7 @@ const outcome = (item: ComparisonCase) => item.status === 'succeeded' && item.re
   : statuses[item.status] || item.status
 
 class SnapshotExpiredError extends Error {
-  constructor() {super('比较快照已失效，请点击“更新比较快照”重新生成。')}
+  constructor() {super('比较快照已过期或被清理；不会自动替换报告。请主动生成新的比较快照。')}
 }
 
 async function readComparisonResponse<T>(response: Response): Promise<T> {
@@ -87,6 +89,21 @@ function GroupTable({groups, native = false}: {groups: GroupSummary[]; native?: 
     <td>任务成功 {count(group.progress.successes)}<small>正常任务失败 {count(group.task_failures)}</small>{native && <small>计分动作异常 {count(group.counted_execution_errors || 0)}</small>}<small>成功率 {group.progress.success_rate === null ? '结果未齐，暂不计算' : percent(group.progress.success_rate)}</small></td>
     <td>异常 {count(group.counts.failed || 0)} · 取消 {count(group.counts.cancelled || 0)}<small>排队 {count(group.counts.queued || 0)} · 执行中 {count(group.counts.running || 0)}</small><small>阻塞 {count(group.counts.BLOCKED || 0)} · 尚未发起 {count(group.counts.READY || 0)}</small></td>
   </tr>)}</tbody></table></div>
+}
+
+function AttemptHistory({attempts, native}: {attempts: Attempt[]; native: boolean}) {
+  const groups = native ? candidateHistories(attempts) : [{key: 'case', seed: null, attempts}]
+  const retries = groups.reduce((total, group) => total + Math.max(0, group.attempts.length - 1), 0)
+  return <><strong>{native ? `${groups.length} 个候选 · ` : ''}{attempts.length} 次尝试 · {retries} 次重试</strong>
+    {!!attempts.length && <details><summary>{native ? '候选种子与尝试历史' : '全部尝试记录'}</summary>{groups.map(group => <div key={group.key}>
+      {native && <strong>候选种子 {show(group.seed)}</strong>}<ol>{group.attempts.map((attempt, index) => <li key={attempt.ordinal}>
+        第 {show(attempt.attempt ?? index + 1)} 次 · {statuses[String(attempt.status)] || show(attempt.status)}
+        {attempt.outcome != null && <small>结果：{comparisonOutcomes[String(attempt.outcome)] || show(attempt.outcome)}（{show(attempt.outcome)}）</small>}
+        {attemptReasons(attempt).map(reason => <small className="pc-error" key={reason}>原因：{reason}</small>)}
+        <small>运行：<code>{show(attempt.run_id)}</code></small>{attempt.run_deleted === true && <small className="pc-error">此尝试运行已删除，媒体不可用</small>}
+        {attempt.error != null && <p className="pc-error">{show(attempt.error)}</p>}
+      </li>)}</ol></div>)}</details>}
+  </>
 }
 
 function CaseTable({snapshotId, execution, expired, onExpired}: {snapshotId: string; execution: ComparedExecution; expired: boolean; onExpired: (value: boolean) => void}) {
@@ -128,12 +145,11 @@ function CaseTable({snapshotId, execution, expired, onExpired}: {snapshotId: str
     {!!items.length && <div className="pc-table-scroll"><table className="pc-case-table"><thead><tr><th>任务／配置／案例</th><th>保存初态与执行条件</th><th>执行状态与任务结果</th><th>尝试与持久证据</th></tr></thead><tbody>{items.map(item => <tr key={item.case_id}>
       <td><strong>{item.task_id}</strong><small>{item.configuration_id}</small><code>{item.case_id}</code></td>
       <td>保存初态／槽位：{show(item.scenario.init_state_index ?? item.scenario.slot_index)}<details><summary>完整案例条件</summary><pre>{pretty({scenario: item.scenario, conditions: item.conditions})}</pre></details>{!!item.condition_issues.length && <details><summary>条件证据缺项（{item.condition_issues.length}）</summary><ul>{item.condition_issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></details>}</td>
-      <td><strong>{outcome(item)}</strong><small>账本状态：{item.status}</small>{item.result?.episodes?.[0] && <small>控制步数：{show(item.result.episodes[0].steps)}<br/>终止：{show(item.result.episodes[0].termination)}</small>}{item.error != null && <p className="pc-error">{show(item.error)}</p>}
+      <td><strong>{outcome(item)}</strong><small>账本状态：{statuses[item.status] || item.status}</small>{item.result?.episodes?.[0] && <small>控制步数：{show(item.result.episodes[0].steps)}<br/>终止：{show(item.result.episodes[0].termination)}</small>}{item.error != null && <p className="pc-error">{show(item.error)}</p>}
         {!!item.blockers.length && <details><summary>阻塞原因（{item.blockers.length}）</summary><ul>{item.blockers.map((blocker, index) => <li key={index}>{blocker.detail}</li>)}</ul></details>}</td>
-      <td><strong>{item.attempts.length} 次尝试{item.attempts.length > 1 ? ` · ${item.attempts.length - 1} 次重试` : ''}</strong>
+      <td><AttemptHistory attempts={item.attempts} native={execution.source_kind === 'robotwin_native'}/>
         {item.run_deleted ? <small className="pc-error">关联运行已删除，媒体不可用；持久结果仍保留。</small> : !item.run_record_available ? <small>没有关联运行记录；以持久账本为准。</small> : <small>关联运行记录仍在；附件可用性未检查。</small>}
         <details><summary>结果、来源与证据索引</summary>{item.result ? <pre>{pretty(item.result)}</pre> : <p>尚无持久结果；此案例仍计入固定分母。</p>}<p>关联运行：<code>{item.run_id || '尚无运行'}</code></p></details>
-        {!!item.attempts.length && <details><summary>全部尝试记录</summary><ol>{item.attempts.map(attempt => <li key={attempt.ordinal}>第 {attempt.ordinal} 次 · {statuses[attempt.status] || attempt.status}<br/><code>{attempt.run_id}</code>{attempt.run_deleted && <small className="pc-error">此尝试运行已删除，媒体不可用</small>}{attempt.error != null && <p className="pc-error">{show(attempt.error)}</p>}</li>)}</ol></details>}
       </td>
     </tr>)}</tbody></table></div>}
     {!loading && !error && !expired && !items.length && <p className="pc-muted">此执行没有可展示的案例。</p>}
@@ -141,114 +157,199 @@ function CaseTable({snapshotId, execution, expired, onExpired}: {snapshotId: str
   </section>
 }
 
-function Report({report}: {report: ComparisonSnapshot}) {
-  const [expired, setExpired] = useState(false)
-  const available = report.score_comparison_available && report.same_conditions && report.conditions_complete && report.executions.every(item => item.results_complete && item.progress.success_rate !== null)
+function Report({report, area, evidenceId, onNavigate}: {report: ComparisonSnapshot; area: 'summary' | 'cases'; evidenceId: string; onNavigate: (patch: Record<string, string | undefined>) => void}) {
+  const [expired, setExpired] = useState(Date.now() >= Date.parse(report.expires_at))
+  const available = report.score_comparison_available && report.same_conditions && report.conditions_complete && report.executions.every(item => item.results_complete && item.progress.success_rate !== null && item.reference_pipeline_conformance !== 'NOT_VERIFIED')
   const executionName = (id: string) => {
     const value = report.executions.find(item => item.id === id)
     return value ? `${value.model_name}（${id}）` : id
   }
-  return <div className="pc-report" aria-label="协议执行比较报告">
-    <div className="pc-heading"><h4>执行结果比较快照</h4>{expired ? <button className="button secondary" disabled>快照已失效，请更新后下载</button> : <a className="button secondary" href={report.download_url} download={`protocol-comparison-${report.sha256.slice(0, 12)}.json`} onClick={event => {if (Date.now() >= Date.parse(report.expires_at)) {event.preventDefault(); setExpired(true)}}}>下载当前比较 JSON</a>}</div>
-    {expired && <p className="pc-warning" role="alert">比较快照已失效，请点击“更新比较快照”重新生成。已下载的完整报告可继续留存。</p>}
-    <p className={available ? 'pc-notice' : 'pc-warning'} role="status"><strong>{!report.conditions_complete ? '条件证据不完整，仅并列展示' : report.same_conditions ? available ? '同条件，结果完整，可查看成功率差值' : '同条件，结果未齐，仅并列展示' : '执行条件不同，仅并列展示'}</strong><br/>仅比较已保存的执行结果，不提供官方基准分数或胜负排名。</p>
+  const evidence = report.executions.find(item => item.id === evidenceId)
+  return <div className="pc-report tw-card" aria-label="协议执行比较报告">
+    <div className="pc-heading"><div><h3>2 · 比较汇总</h3><p>冻结快照 · {new Date(report.created_at).toLocaleString('zh-CN')}</p></div>{expired ? <button className="button secondary" disabled>快照已失效，请更新后下载</button> : <a className="button secondary" href={report.download_url} download={`protocol-comparison-${report.sha256.slice(0, 12)}.json`} onClick={event => {if (Date.now() >= Date.parse(report.expires_at)) {event.preventDefault(); setExpired(true)}}}>下载当前比较 JSON</a>}</div>
+    {expired && <p className="pc-warning" role="alert">比较快照已过期或被清理；不会自动替换报告。请主动更新快照。已下载的完整报告可继续留存。</p>}
+    <p className={available ? 'pc-notice' : 'pc-warning'} role="status"><strong>{!report.conditions_complete ? '条件证据不完整，仅并列展示' : report.same_conditions ? available ? '同条件，结果完整，可查看成功率差值' : '同条件，暂不满足分差条件，仅并列展示' : '执行条件不同，仅并列展示'}</strong><br/>仅比较已保存的执行结果，不提供官方基准分数或胜负排名。</p>
     {!!report.reasons.length && <ul className="pc-reasons">{report.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
-    <p className="pc-muted">这是手动生成的固定快照。执行进度或关联运行记录变化后，点击“更新比较快照”；分页与下载始终使用同一份报告。页面快照临时保存，最晚保留至 {new Date(report.expires_at).toLocaleString('zh-CN')}，也可能提前清理，请及时下载完整报告留存。</p>
-    <details><summary>报告身份、条件证据与差异</summary><p>完整报告版本：<code>{report.report_schema_version}</code><br/>快照版本：<code>{report.schema_version}</code><br/>快照 ID：<code>{report.id}</code><br/>生成时间：{new Date(report.created_at).toLocaleString('zh-CN')}<br/>完整报告大小：{count(report.bytes)} 字节<br/>报告 SHA256：<code>{report.sha256}</code></p>
+    <div className="pc-summary-grid">{report.executions.map(item => <article className="pc-summary" key={item.id}>
+      <div className="pc-heading"><h4>{item.model_name}</h4><a className="text-button" href={comparisonTaskHref(item)}>返回具体任务</a></div><p className="pc-muted">{item.plan_name}</p>
+      <dl className="tw-metrics pc-metrics"><div><dt>任务成功 / 固定分母</dt><dd>{count(item.progress.successes)} / {count(item.progress.denominator)}</dd></div><div><dt>完成覆盖</dt><dd>{percent(item.progress.coverage)}</dd><small>{count(item.progress.completed_cases)} 个有效结果</small></div><div><dt>执行异常</dt><dd>{count((item.counts.failed || 0) + (item.counted_execution_errors || 0))}</dd><small>含计分动作异常 {count(item.counted_execution_errors || 0)}</small></div><div><dt>案例成功率</dt><dd>{item.results_complete && item.progress.success_rate !== null ? percent(item.progress.success_rate) : '结果未齐'}</dd></div></dl>
+      <p className="pc-muted">正常任务失败 {count(item.task_failures)} · 未形成有效结果 {count(Math.max(0, item.progress.denominator - item.progress.completed_cases))} · 取消 {count(item.counts.cancelled || 0)} · 阻塞 {count(item.counts.BLOCKED || 0)}</p>
+      <button className="text-button" onClick={() => onNavigate({area: 'cases', evidence: item.id})}>查看案例证据</button>
+      <details><summary>分母、状态与冻结身份详情</summary>
+        <p>模型 <code>{item.model_id}</code><br/>计划 <code>{item.plan_id}</code><br/>执行 <code>{item.id}</code></p>
+        <p>{classifications[item.classification] || item.classification} · {scopes[item.comparison_scope] || item.comparison_scope}<br/><code>{item.protocol.id}</code></p>
+        {item.source_kind === 'robocasa_native_stream' && <p>每任务每种子参考分母 50 · 所选种子流参考总量 {count(item.native_reference_denominator)}；自定义种子不改变原协议分母。</p>}
+        <dl className="pc-stat-list">{denominatorLabels.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{count(item.denominators[key])}</dd></div>)}</dl>
+        <p>已结束 {count(item.progress.finished_cases)} · 排队 {count(item.counts.queued || 0)} · 执行中 {count(item.counts.running || 0)} · 尚未发起 {count(item.counts.READY || 0)}</p>
+        <pre>{pretty({source_kind: item.source_kind, reference_pipeline_conformance: item.reference_pipeline_conformance, protocol: item.protocol, conditions_sha256: item.conditions_sha256, model_identity: item.model_identity, runtime_identity: item.runtime_identity, implementation_sha256: item.implementation_sha256})}</pre>
+      </details>
+      {item.group_summaries && <><details><summary>套件分组（{item.group_summaries.suites.length}）</summary><GroupTable groups={item.group_summaries.suites} native={item.source_kind === 'robotwin_native'}/></details><details><summary>任务分组（{item.group_summaries.tasks.length}）</summary><GroupTable groups={item.group_summaries.tasks} native={item.source_kind === 'robotwin_native'}/></details></>}
+    </article>)}</div>
+    {available && !!report.pairwise.length && <div className="pc-pairwise"><h4>同条件案例成功率差值</h4><p className="pc-muted">按选择顺序显示左侧减右侧，单位为百分点；不作排名。</p><ul>{report.pairwise.map(pair => <li key={`${pair.left_execution_id}-${pair.right_execution_id}`}>{executionName(pair.left_execution_id)} − {executionName(pair.right_execution_id)}：<strong>{pair.success_rate_difference > 0 ? '+' : ''}{(pair.success_rate_difference * 100).toLocaleString('zh-CN', {maximumFractionDigits: 2})} 个百分点</strong></li>)}</ul></div>}
+    {!available && <p className="pc-muted">本报告不展示分差。所有未完成、阻塞、异常和取消案例继续保留在完整分母与逐案例表中。</p>}
+    <details><summary>报告身份、条件核对与差异</summary><p>完整报告版本：<code>{report.report_schema_version}</code><br/>快照版本：<code>{report.schema_version}</code><br/>快照 ID：<code>{report.id}</code><br/>完整报告大小：{count(report.bytes)} 字节<br/>报告 SHA256：<code>{report.sha256}</code></p>
       <p>条件证据：{report.conditions_complete ? '完整' : '不完整'} · 条件一致：{report.same_conditions ? '是' : '否'}</p>
       {!report.conditions_complete && <pre>{pretty(report.condition_issues)}</pre>}
       {!!report.differences.length && <div className="pc-table-scroll"><table><thead><tr><th>不同条件</th>{report.executions.map(item => <th key={item.id}>{item.model_name}<small>{item.id}</small></th>)}</tr></thead><tbody>{report.differences.map((difference, index) => <tr key={`${difference.field}-${index}`}><td><code>{difference.field}</code></td>{report.executions.map(item => <td key={item.id}><DifferenceValue value={difference.values[item.id]}/></td>)}</tr>)}</tbody></table></div>}
       {!report.differences.length && <p>没有记录到条件差异；是否可计算差值仍取决于条件证据与结果完整性。</p>}
     </details>
-    <div className="pc-summary-grid">{report.executions.map(item => <article className="pc-summary" key={item.id}>
-      <h5>{item.model_name}</h5><p>模型 <code>{item.model_id}</code><br/>计划 {item.plan_name}<br/><code>{item.plan_id}</code><br/>执行 <code>{item.id}</code></p>
-      <p>{classifications[item.classification] || item.classification} · {scopes[item.comparison_scope] || item.comparison_scope}<br/><code>{item.protocol.id}</code></p>
-      {item.source_kind === 'robocasa_native_stream' && <p>每任务每种子参考分母 50 · 所选种子流参考总量 {count(item.native_reference_denominator)}；自定义种子不改变原协议分母。</p>}
-      <dl className="pc-stat-list">{denominatorLabels.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{count(item.denominators[key])}</dd></div>)}</dl>
-      <div className="pc-progress"><strong>有效结果覆盖率 {percent(item.progress.coverage)}</strong><span>{count(item.progress.completed_cases)} / {count(item.progress.denominator)} {item.source_kind === 'robotwin_native' ? '已计分' : '正常完成'}</span><strong>案例成功率 {item.results_complete && item.progress.success_rate !== null ? percent(item.progress.success_rate) : '结果未齐，暂不计算'}</strong></div>
-      <dl className="pc-stat-list">{[
-        ['任务成功', item.progress.successes], ['正常任务失败', item.task_failures], ...(item.source_kind === 'robotwin_native' ? [['计分动作异常', item.counted_execution_errors || 0]] : []),
-        ['已结束案例', item.progress.finished_cases], ['未形成有效结果', Math.max(0, item.progress.denominator - item.progress.completed_cases)],
-        ['执行异常', item.counts.failed || 0], ['已取消', item.counts.cancelled || 0], ['排队中', item.counts.queued || 0], ['执行中', item.counts.running || 0],
-        ['阻塞', item.counts.BLOCKED || 0], ['尚未发起', item.counts.READY || 0],
-      ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{count(Number(value))}</dd></div>)}</dl>
-      <details><summary>冻结配置与来源身份</summary><pre>{pretty({source_kind: item.source_kind, reference_pipeline_conformance: item.reference_pipeline_conformance, protocol: item.protocol, conditions_sha256: item.conditions_sha256, model_identity: item.model_identity, runtime_identity: item.runtime_identity, implementation_sha256: item.implementation_sha256})}</pre></details>
-      {item.group_summaries && <><details><summary>套件分组（{item.group_summaries.suites.length}）</summary><GroupTable groups={item.group_summaries.suites} native={item.source_kind === 'robotwin_native'}/></details><details><summary>任务分组（{item.group_summaries.tasks.length}）</summary><GroupTable groups={item.group_summaries.tasks} native={item.source_kind === 'robotwin_native'}/></details></>}
-    </article>)}</div>
-    {available && !!report.pairwise.length && <div className="pc-pairwise"><h5>同条件案例成功率差值</h5><p className="pc-muted">按选择顺序显示左侧减右侧，单位为百分点；不作排名。</p><ul>{report.pairwise.map(pair => <li key={`${pair.left_execution_id}-${pair.right_execution_id}`}>{executionName(pair.left_execution_id)} − {executionName(pair.right_execution_id)}：<strong>{pair.success_rate_difference > 0 ? '+' : ''}{(pair.success_rate_difference * 100).toLocaleString('zh-CN', {maximumFractionDigits: 2})} 个百分点</strong></li>)}</ul></div>}
-    {!available && <p className="pc-muted">本报告不展示分差。所有未完成、阻塞、异常和取消案例继续保留在完整分母与逐案例表中。</p>}
-    {report.executions.map(item => <CaseTable key={`${report.id}:${item.id}`} snapshotId={report.id} execution={item} expired={expired} onExpired={setExpired}/>)}
+    <p className="pc-muted">刷新或返回此链接会读取同一快照，不自动重算。快照最晚保留至 {new Date(report.expires_at).toLocaleString('zh-CN')}，也可能提前清理，请下载完整报告留存。</p>
+    <div className="pc-evidence"><div className="pc-heading"><h3>3 · 按需查看案例证据</h3>{area === 'cases' && <button className="text-button" onClick={() => onNavigate({area: undefined, evidence: undefined})}>收起案例证据</button>}</div>
+      {area !== 'cases' ? <p className="pc-muted">在上方选一份执行的“查看案例证据”，再读取该快照的案例分页。</p> : !evidence ? <p className="pc-warning" role="alert">未指定本报告中的执行，请从上方选择案例证据。不会替换成其他执行。</p> : <CaseTable key={`${report.id}:${evidence.id}`} snapshotId={report.id} execution={evidence} expired={expired} onExpired={setExpired}/>}
+    </div>
   </div>
 }
 
-export default function ProtocolComparisonPanel({planId = '', active = true, navigation, onNavigate}: {planId?: string; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
-  const [source, setSource] = useState<'protocol_cases' | 'robotwin_native' | 'robocasa_native_stream'>('protocol_cases')
-  const [scope, setScope] = useState<'current' | 'all'>(planId ? 'current' : 'all'), [offset, setOffset] = useState(0)
-  const [page, setPage] = useState<Page<ExecutionChoice>>({items: [], total: 0}), [revision, setRevision] = useState(0)
-  const [selected, setSelected] = useState<ExecutionChoice[]>([])
+export default function ProtocolComparisonPanel({planId = '', active = true, navigation, onNavigate}: {planId?: string; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>, replace?: boolean) => void}) {
+  const [localNavigation, setLocalNavigation] = useState(new URLSearchParams())
+  const [pendingNavigation, setPendingNavigation] = useState<{base: string; planId: string; params: URLSearchParams} | null>(null)
+  const navigationKey = navigation?.toString() || ''
+  // Hash navigation notifies React on the next event. Keep controlled inputs
+  // synchronous until that URL arrives; a different URL always wins.
+  const params = active && pendingNavigation?.base === navigationKey && pendingNavigation.planId === planId ? pendingNavigation.params : navigation || localNavigation
+  useEffect(() => {
+    if (!pendingNavigation) return
+    if (!active || pendingNavigation.base !== navigationKey || pendingNavigation.planId !== planId) {setPendingNavigation(null); return}
+    // Rejected navigation or a missing URL callback must not leave a local
+    // selection behind. Normal hash delivery clears this one-shot fallback.
+    const timer = window.setTimeout(() => setPendingNavigation(value => value === pendingNavigation ? null : value), 250)
+    return () => window.clearTimeout(timer)
+  }, [active, navigationKey, pendingNavigation, planId])
+  const route = comparisonLocation(params, planId)
+  const rawIds = params.get('executions') || '', rawReport = params.get('report') || ''
+  const context = `${planId}:${route.source}`
+  const previous = useRef({context, rawIds, rawReport})
+  const contextChanged = previous.current.context !== context
+  const staleSelection = contextChanged && rawIds === previous.current.rawIds && rawReport === previous.current.rawReport
+  const idsKey = staleSelection ? '' : route.executionIds.join(',')
+  const reportId = staleSelection ? '' : route.reportId
+  const requestKey = `${context}:${idsKey}:${reportId}`
+  const current = useRef({active, requestKey})
+  current.current = {active, requestKey}
+  const [page, setPage] = useState<{key: string; data: Page<ExecutionChoice>} | null>(null)
+  const [revision, setRevision] = useState(0)
+  const [resolved, setResolved] = useState<{key: string; items: ExecutionChoice[]; errors: Record<string, string>}>({key: '', items: [], errors: {}})
+  const [selectionLoading, setSelectionLoading] = useState(false)
   const [listLoading, setListLoading] = useState(true), [listError, setListError] = useState('')
-  const [snapshot, setSnapshot] = useState<ComparisonSnapshot | null>(null), [reportLoading, setReportLoading] = useState(false), [reportError, setReportError] = useState('')
-  const locationKey = navigation?.toString()
-  useEffect(() => {if (!active) return; const source = navigation?.get('source'); if (source === 'protocol_cases' || source === 'robotwin_native' || source === 'robocasa_native_stream') setSource(source)}, [active, locationKey])
-  useEffect(() => {setScope(planId ? 'current' : 'all')}, [planId])
+  const [snapshot, setSnapshot] = useState<{key: string; data: ComparisonSnapshot} | null>(null), [reportLoading, setReportLoading] = useState(false), [reportError, setReportError] = useState('')
   const reportController = useRef<AbortController | null>(null)
-  const invalidateReport = () => {
-    reportController.current?.abort(); reportController.current = null
-    setSnapshot(null); setReportError(''); setReportLoading(false)
+  const [pickerExpanded, setPickerExpanded] = useState(false)
+  const showPicker = !reportId || pickerExpanded || !!reportError || !!route.error
+  useEffect(() => {setPickerExpanded(false)}, [reportId])
+  const navigate = (patch: Record<string, string | undefined>, replace = false) => {
+    if (!current.current.active) return
+    const next = new URLSearchParams(params)
+    Object.entries(patch).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key))
+    if (onNavigate) {setPendingNavigation({base: navigationKey, planId, params: next}); onNavigate(patch, replace)}
+    else setLocalNavigation(next)
   }
-  useEffect(() => () => reportController.current?.abort(), [])
-  useEffect(() => {invalidateReport(); setOffset(0)}, [planId])
   useEffect(() => {
     if (!active) return
+    previous.current = {context, rawIds, rawReport}
+    if (staleSelection) navigate({executions: undefined, report: undefined, area: undefined, evidence: undefined, offset: undefined}, true)
+  }, [active, context, rawIds, rawReport, staleSelection])
+  const selectionKey = `${context}:${idsKey}`
+  useEffect(() => {
+    if (!active || route.error) return
     const controller = new AbortController()
-    setListLoading(true); setListError(''); setPage({items: [], total: 0})
-    const query = new URLSearchParams({offset: String(offset), limit: String(choicePageSize)})
-    if (scope === 'current' && planId) query.set('plan_id', planId)
-    void api<Page<ExecutionChoice>>(`${source === 'robocasa_native_stream' ? '/protocol-comparison-sources/robocasa-native' : source === 'robotwin_native' ? '/protocol-comparison-sources/robotwin-native' : '/protocol-executions'}?${query}`, {signal: controller.signal}).then(value => {
-      if (!controller.signal.aborted) setPage(value)
+    const ids = idsKey ? idsKey.split(',') : []
+    setSelectionLoading(!!ids.length)
+    setResolved({key: selectionKey, items: [], errors: {}})
+    void Promise.all(ids.map(async id => {
+      try {
+        const value = await api<ExecutionChoice>(`/protocol-comparison-sources/executions/${encodeURIComponent(id)}`, {signal: controller.signal})
+        if (value.id !== id || (value.source_kind || 'protocol_cases') !== route.source) throw new Error('执行身份或来源与链接不符。')
+        return {id, value}
+      } catch (error) {return {id, error: failure(error)}}
+    })).then(results => {
+      if (controller.signal.aborted) return
+      setResolved({key: selectionKey, items: results.flatMap(item => item.value ? [item.value] : []), errors: Object.fromEntries(results.filter(item => item.error).map(item => [item.id, item.error!]))})
+      setSelectionLoading(false)
+    })
+    return () => controller.abort()
+  }, [active, selectionKey, route.error, revision])
+  const listKey = `${context}:${route.scope}:${route.offset}:${revision}`
+  useEffect(() => {
+    if (!active || !showPicker || route.error) return
+    const controller = new AbortController()
+    setListLoading(true); setListError(''); setPage(null)
+    const query = new URLSearchParams({offset: String(route.offset), limit: String(choicePageSize)})
+    if (route.scope === 'current' && planId) query.set('plan_id', planId)
+    void api<Page<ExecutionChoice>>(`${route.source === 'robocasa_native_stream' ? '/protocol-comparison-sources/robocasa-native' : route.source === 'robotwin_native' ? '/protocol-comparison-sources/robotwin-native' : '/protocol-executions'}?${query}`, {signal: controller.signal}).then(value => {
+      if (!controller.signal.aborted) setPage({key: listKey, data: value})
     }).catch(error => {if (!controller.signal.aborted) setListError(failure(error))})
       .finally(() => {if (!controller.signal.aborted) setListLoading(false)})
     return () => controller.abort()
-  }, [active, planId, scope, source, offset, revision])
-  const toggle = (item: ExecutionChoice) => {
-    invalidateReport()
-    setSelected(previous => previous.some(value => value.id === item.id) ? previous.filter(value => value.id !== item.id) : previous.length < 4 ? [...previous, item] : previous)
-  }
-  const compare = async () => {
-    if (selected.length < 2 || selected.length > 4 || reportLoading) return
-    invalidateReport()
+  }, [active, showPicker, listKey, route.error])
+  useEffect(() => {
+    reportController.current?.abort(); reportController.current = null
+    setReportLoading(false); setReportError('')
+    if (!active || !reportId || route.error) {setSnapshot(null); return}
     const controller = new AbortController()
     reportController.current = controller; setReportLoading(true)
+    void fetch(`/api/protocol-comparisons/${encodeURIComponent(reportId)}`, {signal: controller.signal})
+      .then(response => readComparisonResponse<ComparisonSnapshot>(response)).then(value => {
+        if (value.id !== reportId || (idsKey && value.execution_ids.join(',') !== idsKey)) throw new Error('快照与链接中的执行选择不一致；不会替换报告。')
+        if (!controller.signal.aborted && current.current.active && current.current.requestKey === requestKey) {
+          setSnapshot({key: requestKey, data: value})
+          if (!idsKey) navigate({executions: value.execution_ids.join(','), ...(!params.has('source') ? {source: String(value.executions[0]?.source_kind || 'protocol_cases')} : {})}, true)
+        }
+      }).catch(error => {if (!controller.signal.aborted) {setSnapshot(null); setReportError(failure(error))}})
+      .finally(() => {if (!controller.signal.aborted) setReportLoading(false)})
+    return () => {controller.abort(); if (reportController.current === controller) reportController.current = null}
+  }, [active, requestKey, route.error])
+  useEffect(() => () => reportController.current?.abort(), [])
+  const selectedIds = idsKey ? idsKey.split(',') : []
+  const selected = resolved.key === selectionKey ? resolved.items : []
+  const selectionErrors = resolved.key === selectionKey ? resolved.errors : {}
+  const listed = page?.key === listKey ? page.data : {items: [], total: 0}
+  const visibleSnapshot = snapshot?.key === requestKey && snapshot.data.id === reportId ? snapshot.data : null
+  const toggleId = (id: string) => {
+    reportController.current?.abort()
+    const next = selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : selectedIds.length < 4 ? [...selectedIds, id] : selectedIds
+    navigate({executions: next.join(',') || undefined, report: undefined, area: undefined, evidence: undefined})
+  }
+  const compare = async () => {
+    if (!active || route.error || selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading) return
+    reportController.current?.abort()
+    const controller = new AbortController()
+    reportController.current = controller; setReportLoading(true); setReportError('')
     try {
-      const response = await fetch('/api/protocol-comparisons', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({execution_ids: selected.map(item => item.id)}), signal: controller.signal})
+      const response = await fetch('/api/protocol-comparisons', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({execution_ids: selectedIds}), signal: controller.signal})
       const value = await readComparisonResponse<ComparisonSnapshot>(response)
-      if (!controller.signal.aborted && reportController.current === controller) setSnapshot(value)
-    } catch (error) {if (!controller.signal.aborted) setReportError(failure(error))}
+      if (!controller.signal.aborted && current.current.active && current.current.requestKey === requestKey) {
+        setSnapshot({key: requestKey, data: value}); navigate({report: value.id, executions: selectedIds.join(','), area: undefined, evidence: undefined})
+      }
+    } catch (error) {if (!controller.signal.aborted && current.current.requestKey === requestKey) setReportError(failure(error))}
     finally {if (reportController.current === controller) {setReportLoading(false); reportController.current = null}}
   }
-  return <section className="protocol-comparison" aria-label="协议执行结果比较">
-    <div className="pc-heading"><div><h3>协议执行结果比较</h3><p>选择 2–4 份冻结执行，检查条件与完整分母，再并列查看结果。</p></div><span className="badge status-queued">只读历史快照 · 非官方成绩</span></div>
-    <p className="pc-muted">历史模型无需处于 READY 状态。这里仅查询已保存的执行和结果，不启动执行或探测运行环境。</p>
-    <div className="pc-picker-controls"><label>执行来源<select aria-label="比较执行来源" value={source} onChange={event => {invalidateReport(); setSource(event.target.value as typeof source); onNavigate?.({source: event.target.value}); setOffset(0)}}><option value="protocol_cases">冻结协议案例（LIBERO）</option><option value="robotwin_native">RoboTwin 原生双臂槽位</option><option value="robocasa_native_stream">RoboCasa 原生厨房顺序流</option></select></label><label>比较记录范围<select aria-label="比较记录范围" value={scope} onChange={event => {invalidateReport(); setScope(event.target.value as 'current' | 'all'); setOffset(0)}}><option value="current" disabled={!planId}>当前计划</option><option value="all">全部计划</option></select></label><button className="button secondary" disabled={listLoading} onClick={() => setRevision(old => old + 1)}>刷新可选执行</button></div>
-    {scope === 'all' && <p className="pc-warning">全部计划中的执行可能具有不同协议、案例范围、初态、种子或捕获条件。允许选择后并列展示，只有条件证据齐全且一致、结果完整时才计算差值。</p>}
-    {listError && <p className="registry-error" role="alert">执行列表读取失败：{listError}</p>}
-    {listLoading && <p role="status">正在读取可选执行…</p>}
-    {!listLoading && !listError && !page.items.length && <p className="pc-empty">{scope === 'current' ? '当前计划尚无冻结执行。可切换到全部计划选择历史记录。' : '暂无可比较的冻结执行记录。'}</p>}
-    <div className="pc-choices">{page.items.map(item => {
-      const checked = selected.some(value => value.id === item.id)
-      return <label className={`pc-choice${checked ? ' is-selected' : ''}`} key={item.id}><input type="checkbox" checked={checked} disabled={!checked && selected.length >= 4} aria-label={`比较选择 ${item.model_name} ${item.id}`} onChange={() => toggle(item)}/><span>
-        <strong>{item.model_name}</strong><small>来源：{item.source_kind === 'robocasa_native_stream' ? 'RoboCasa 原生厨房顺序流' : item.source_kind === 'robotwin_native' ? 'RoboTwin 原生双臂槽位' : '冻结协议案例'}</small><small>模型 <code>{item.model_id}</code> · {statuses[item.status] || item.status}</small><small>计划 {item.plan_name} · <code>{item.plan_id}</code></small><small>执行 <code>{item.id}</code></small>
-        <small>{classifications[item.classification] || item.classification} · {item.protocol.id} · 固定分母 {count(item.progress.denominator)} · 结果覆盖 {percent(item.progress.coverage)}</small>
-        <small>图像捕获{item.capture ? '开启' : '关闭'} · 参考种子 {item.reference_seed == null ? '沿用计划' : item.reference_seed} · {new Date(item.created_at).toLocaleString('zh-CN')}</small>
-      </span></label>
-    })}</div>
-    <div className="protocol-actions"><button className="text-button" disabled={!offset || listLoading} onClick={() => setOffset(old => Math.max(0, old - choicePageSize))}>上一页可选执行</button><span>{listLoading ? '读取中' : `${page.total ? offset + 1 : 0}–${Math.min(offset + choicePageSize, page.total)} / ${count(page.total)} 份执行`}</span><button className="text-button" disabled={offset + choicePageSize >= page.total || listLoading} onClick={() => setOffset(old => old + choicePageSize)}>下一页可选执行</button></div>
-    <div className="pc-selected" aria-label="已选比较执行"><div className="pc-heading"><strong>已选择 {selected.length} / 4 份执行</strong>{!!selected.length && <button className="text-button" onClick={() => {invalidateReport(); setSelected([])}}>清空比较选择</button>}</div>
-      {!!selected.length ? <ol>{selected.map(item => <li key={item.id}><span>{item.model_name} · {item.plan_name}<small><code>{item.id}</code>{scope === 'current' && item.plan_id !== planId && ' · 来自其他计划，仍保留在选择中'}</small></span><button className="text-button" aria-label={`移除比较 ${item.id}`} onClick={() => toggle(item)}>移除</button></li>)}</ol> : <p className="pc-muted">请从上方勾选至少两份执行。</p>}
-      <p className="pc-muted">翻页和切换记录范围会保留选择。选择变更后需重新生成报告；切换上方保存的计划将重置比较视图。</p>
+  if (!active) return null
+  return <section className="protocol-comparison task-workspace" aria-label="协议执行结果比较">
+    <div className="tw-toolbar"><div><h2>结果对比</h2><p>选择执行记录 → 比较汇总 → 按需查看案例证据</p></div><span className="badge status-queued">历史快照 · 非官方成绩</span></div>
+    <div className="tw-card"><div className="pc-heading"><h3>1 · 选择执行记录</h3>{reportId && <button className="text-button" onClick={() => setPickerExpanded(value => !value)}>{showPicker ? '收起选择' : '调整选择'}</button>}</div>
+      {!showPicker && <div className="pc-heading"><p className="pc-muted">报告固定包含 {selectedIds.length || visibleSnapshot?.execution_ids.length || '指定'} 份执行。调整选择后需主动生成新报告；当前快照保持不变。</p><button className="button secondary" disabled={selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading} onClick={() => void compare()}>更新比较快照</button></div>}
+      {!showPicker && reportLoading && <p role="status">正在恢复指定比较快照…</p>}
+      <div aria-label="比较记录选择区" hidden={!showPicker}><p className="pc-muted">选择 2–4 份冻结执行。历史模型无需处于 READY 状态，不启动执行或探测运行环境。</p>
+      <div className="pc-picker-controls"><label>执行来源<select aria-label="比较执行来源" value={route.source} onChange={event => navigate({source: event.target.value, executions: undefined, report: undefined, offset: undefined, area: undefined, evidence: undefined})}><option value="protocol_cases">冻结协议案例（LIBERO）</option><option value="robotwin_native">RoboTwin 原生双臂槽位</option><option value="robocasa_native_stream">RoboCasa 原生厨房顺序流</option></select></label><label>记录范围<select aria-label="比较记录范围" value={route.scope} onChange={event => navigate({scope: event.target.value, offset: undefined})}><option value="current" disabled={!planId}>当前方案</option><option value="all">全部方案</option></select></label><button className="button secondary" disabled={listLoading} onClick={() => setRevision(old => old + 1)}>刷新可选执行</button></div>
+      {route.source !== 'protocol_cases' && <p className="pc-warning">{route.source === 'robotwin_native' ? 'RoboTwin' : 'RoboCasa'} 参考管线条件证据尚未核验（NOT_VERIFIED）。选择后只能并列展示，不能生成成功率分差。</p>}
+      {route.scope === 'all' && <p className="pc-muted">跨方案记录可能采用不同协议、案例范围、初态、种子或捕获条件。只有条件证据齐全且一致、结果完整时才计算差值。</p>}
+      {route.error && <p className="tw-error" role="alert">{route.error}不会自动替换执行或报告。</p>}
+      {listError && <p className="tw-error" role="alert">执行列表读取失败：{listError}</p>}
+      {listLoading && !route.error && <p role="status">正在读取可选执行…</p>}
+      {!listLoading && !listError && !route.error && !listed.items.length && <p className="pc-empty">{route.scope === 'current' ? '当前方案尚无冻结执行。可切换到全部方案选择历史记录。' : '暂无可比较的冻结执行记录。'}</p>}
+      {!!listed.items.length && <div className="tw-table-scroll"><table className="tw-record-table"><thead><tr><th>选择 / 模型</th><th>方案与结果</th><th>记录</th></tr></thead><tbody>{listed.items.map(item => {
+        const checked = selectedIds.includes(item.id)
+        return <tr key={item.id}><td><label className="tw-check"><input type="checkbox" checked={checked} disabled={!checked && selectedIds.length >= 4} aria-label={`比较选择 ${item.model_name} ${item.id}`} onChange={() => toggleId(item.id)}/><strong>{item.model_name}</strong></label><small>{statuses[item.status] || item.status}</small></td><td>{item.plan_name}<small>成功 {count(item.progress.successes)} / 固定分母 {count(item.progress.denominator)} · 覆盖 {percent(item.progress.coverage)}</small></td><td><a className="text-button" href={comparisonTaskHref(item)}>查看任务</a><small>{new Date(item.created_at).toLocaleString('zh-CN')}</small><details><summary>记录身份与条件</summary><p>模型 <code>{item.model_id}</code><br/>方案 <code>{item.plan_id}</code><br/>执行 <code>{item.id}</code></p><p>{classifications[item.classification] || item.classification} · {item.protocol.id}<br/>图像捕获{item.capture ? '开启' : '关闭'} · 参考种子 {item.reference_seed == null ? '沿用方案' : item.reference_seed}</p></details></td></tr>
+      })}</tbody></table></div>}
+      <div className="tw-pagination"><button className="text-button" disabled={!route.offset || listLoading} onClick={() => navigate({offset: String(Math.max(0, route.offset - choicePageSize))})}>上一页可选执行</button><span>{listLoading ? '读取中' : `${listed.total ? route.offset + 1 : 0}–${Math.min(route.offset + choicePageSize, listed.total)} / ${count(listed.total)} 份执行`}</span><button className="text-button" disabled={route.offset + choicePageSize >= listed.total || listLoading} onClick={() => navigate({offset: String(route.offset + choicePageSize)})}>下一页可选执行</button></div>
+      <div className="pc-selected" aria-label="已选比较执行"><div className="pc-heading"><strong>已选择 {selectedIds.length} / 4 份执行</strong>{!!selectedIds.length && <button className="text-button" onClick={() => navigate({executions: undefined, report: undefined, area: undefined, evidence: undefined})}>清空比较选择</button>}</div>
+        {!!selectedIds.length ? <ol>{selectedIds.map(id => {const item = selected.find(value => value.id === id); return <li key={id}><span>{item ? `${item.model_name} · ${item.plan_name}` : selectionLoading ? '正在恢复指定执行…' : '指定执行无法恢复'}<small><code>{id}</code></small>{selectionErrors[id] && <small className="pc-error" role="alert">{selectionErrors[id]} 不会替换为其他记录，请移除或刷新后重试。</small>}{item && <a className="text-button" href={comparisonTaskHref(item)}>返回具体任务</a>}</span><button className="text-button" aria-label={`移除比较 ${id}`} onClick={() => toggleId(id)}>移除</button></li>})}</ol> : <p className="pc-muted">请勾选至少两份执行。</p>}
+        <p className="pc-muted">翻页和切换记录范围保留选择；切换方案或来源清空选择与报告。选择与快照保存在链接中，可刷新或后退恢复。</p>
+      </div>
+      <div className="tw-actions"><button className="button primary" disabled={!!route.error || selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading} onClick={() => void compare()}>{reportId ? '更新比较快照' : '生成比较报告'}</button><span>{reportLoading ? '正在读取并核对执行结果…' : selectedIds.length < 2 ? `还需选择 ${2 - selectedIds.length} 份执行` : '仅在主动生成时创建新快照'}</span></div>
+      {reportError && <p className="tw-error" role="alert">比较报告读取或生成失败：{reportError}。当前链接保留，不自动生成替代报告。</p>}
+      </div>
     </div>
-    <div className="protocol-actions"><button className="button primary" disabled={selected.length < 2 || selected.length > 4 || reportLoading} onClick={() => void compare()}>{snapshot ? '更新比较快照' : '生成比较报告'}</button><span>{reportLoading ? '正在读取并核对执行结果…' : selected.length < 2 ? `还需选择 ${2 - selected.length} 份执行` : '不会自动轮询或重新计算报告'}</span></div>
-    {reportError && <p className="registry-error" role="alert">比较报告生成失败：{reportError}。请检查选择后重试。</p>}
-    {snapshot && <Report key={snapshot.id} report={snapshot}/>}
+    {visibleSnapshot && <Report key={visibleSnapshot.id} report={visibleSnapshot} area={route.area} evidenceId={route.evidenceId} onNavigate={navigate}/>}
   </section>
 }

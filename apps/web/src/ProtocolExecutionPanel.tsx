@@ -187,7 +187,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
         {progress && <><div className="tw-metrics">{[['固定有效分母',progress.denominator],['已正常完成',progress.completed_cases],['任务成功',progress.successes],['正常任务失败',Math.max(0,progress.completed_cases-progress.successes)]].map(([label,value]) => <div key={label}><span>{label}</span><strong>{count(Number(value))}</strong></div>)}</div><p>执行异常 {selected.counts.failed || 0} · 已取消 {selected.counts.cancelled || 0} · 尚未发起（含阻塞） {Math.max(0,selected.requested_cases-attempted)} · 排队 {selected.counts.queued || 0} · 运行 {selected.counts.running || 0}</p><p>有效结果覆盖率 {percent(progress.coverage)} · 自定义案例成功率 {progress.success_rate == null ? '结果未齐，暂不计算' : percent(progress.success_rate)}</p></>}
         {!!selected.reasons.length && <details><summary>固定资格与限制说明</summary><Qualification value={selected}/></details>}
         <p className="tw-note">恢复仅追加取消或执行异常案例的尝试，正常结束的任务失败仍保留在分母中。启动和恢复会重新核对方案、模型、环境与实现身份。</p>
-        <a className="text-button" href={workspaceHref('evaluation','comparisons',{plan:plan.id,source:'protocol_cases'})}>查看结果对比</a>
+        <a className="text-button" href={workspaceHref('evaluation','comparisons',{plan:plan.id,source:'protocol_cases',executions:selected.id})}>加入对比</a>
       </>}
       {area === 'cases' && <>
         {casesError && <p className="tw-error" role="alert">案例读取失败：{casesError}<button className="text-button" onClick={() => setRevision(value => value + 1)}>重新读取</button></p>}
