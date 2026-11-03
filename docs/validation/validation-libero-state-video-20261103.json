@@ -1,0 +1,409 @@
+{
+  "task": "E-INIT / E-VIDEO",
+  "base_commit": "468a498",
+  "implementation_commit": "d50e9eb",
+  "branch": "codex/libero-state-video",
+  "checkpoint": "checkpoint/2026-11-03-before-libero-state-video",
+  "status": "implementation_and_main_acceptance_passed",
+  "changes": [
+    "Expose saved initial-state source, index and exact readback evidence; retain separate policy/environment randomness.",
+    "Freeze capture_mode, record native observation frames into MP4 and reuse case/run playback and download.",
+    "Preserve legacy boolean requests, old idempotency keys and truthful historical PNG-only display; fail closed on media errors."
+  ],
+  "identity_boundary": {
+    "changed": [
+      "LIBERO protocol implementation and native execution runtime"
+    ],
+    "unchanged": [
+      "official source and saved states",
+      "evaluation protocol/planner",
+      "single-arm model identity sources",
+      "RoboCasa and RoboTwin qualification sources"
+    ],
+    "old_execution_resume": "Old implementation bindings must create a new execution; stored results remain readable."
+  },
+  "checks": {
+    "backend_targeted": {
+      "passed": 83,
+      "skipped": 1,
+      "note": "Real-native opt-in pytest skipped; explicit native acceptance below covers reference restoration and recording."
+    },
+    "frontend": {
+      "passed": 254,
+      "final_targeted_passed": 25,
+      "build": true,
+      "browser": {
+        "passed": true,
+        "mode": "isolated static build; all API calls intercepted fixtures; no native/model runs; MP4 missing-file fixture intentionally tests playback error",
+        "checks": [
+          "fixed saved-state indices, source path and SHA are visible; randomness starts collapsed",
+          "default video and advanced seed submitted without changing fixed initial states",
+          "three-step creation sends only fixture POSTs and creates no real run",
+          "video element, download link and explicit playback failure are exposed for the exact run",
+          "legacy preview-only record has no fake interrupted recorder or video",
+          "deleted record preserves state evidence and does not request unavailable media",
+          "late prior-case media cannot replace the newly selected case"
+        ],
+        "writes": [
+          {
+            "method": "POST",
+            "path": "/protocol-executions/preview",
+            "body": {
+              "plan_id": "fixture-plan",
+              "model_id": "fixture-model",
+              "capture_mode": "video",
+              "reference_seed": 81
+            },
+            "fixture": true
+          },
+          {
+            "method": "POST",
+            "path": "/protocol-executions",
+            "body": {
+              "plan_id": "fixture-plan",
+              "model_id": "fixture-model",
+              "capture_mode": "video",
+              "reference_seed": 81
+            },
+            "fixture": true
+          }
+        ],
+        "errors": []
+      },
+      "real_native_video_browser": {
+        "passed": true,
+        "mode": "isolated static build and API fixtures; MP4 bytes from real native-state-final repeat-1 rollout; no model execution and no real API writes",
+        "playbackEvidence": {
+          "source": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state-final/repeat-1/episode-0001.mp4",
+          "sha256": "8de166764a09e793f57f3c9ceb8835923e5ce3f575581a316c849a7c838ceb2b",
+          "size_bytes": 13298,
+          "metadata": {
+            "duration": 1.05,
+            "width": 256,
+            "height": 256,
+            "readyState": 4
+          },
+          "current_time_after_playback": 0.2065,
+          "downloaded_sha256": "8de166764a09e793f57f3c9ceb8835923e5ce3f575581a316c849a7c838ceb2b",
+          "native_frames": 21
+        },
+        "checks": [
+          "Chrome loads metadata and decodes a frame from the real native MP4",
+          "real native video playback advances currentTime",
+          "downloaded native video bytes match the retained source SHA-256"
+        ],
+        "writes": [],
+        "errors": [],
+        "media_transport": "Isolated HTTP serves original MP4 with Range support; browser routing alone was unsuitable for browser-managed downloads.",
+        "superseded_harness_attempt": {
+          "failure": "download.saveAs canceled when media only fulfilled through Playwright route; switched fixture media to isolated HTTP server",
+          "sha256": "227a6c53f43d1484ca20fb04111d9c1c3d506d9af6da82d1726ce79a8da2aae3",
+          "size_bytes": 589,
+          "artifact_removed": true
+        }
+      }
+    },
+    "real_native": {
+      "kind": "real_native_libero_reference_deterministic_client_not_model_score",
+      "runtime_sha256": "04949b51bc76e7556bdc86398b2ac3ea8a4f400f212149174eae654a64aa9adc",
+      "same_saved_state_across_seeds": true,
+      "warmup_max_absolute_difference": 7.91033905045424e-16,
+      "warmup_tolerance": 1e-12,
+      "missing_source_blocked": "[Errno 2] No such file or directory: '/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state-final/missing-source/libero/libero/init_files/libero_10/LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket.pruned_init'",
+      "repeats": [
+        {
+          "seed": 43,
+          "init_state_index": 17,
+          "initial_state_file_sha256": "1899fe54c51e24a41d5f9e32254730d6777f4894ab68e0e873f1fa7ae2062030",
+          "reference_state_sha256": "9db3fd136836ad8fb6293e03825c32b527869a18e69791190fc5efc7268dfc7e",
+          "restored_state_sha256": "9db3fd136836ad8fb6293e03825c32b527869a18e69791190fc5efc7268dfc7e",
+          "after_warmup_state_sha256": "5e60507071f072c026270d7ac57cecdf3b63536d87ca5b02010b6a0562fa41cd",
+          "warmup_control_steps": 5,
+          "steps": 20,
+          "clip": {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 21,
+            "fps": 20,
+            "duration_seconds": 1.05,
+            "simulation_duration_seconds": 1.0000000000000007,
+            "width": 256,
+            "height": 256
+          },
+          "video_sha256": "8de166764a09e793f57f3c9ceb8835923e5ce3f575581a316c849a7c838ceb2b",
+          "decode_all_frames": true
+        },
+        {
+          "seed": 91,
+          "init_state_index": 17,
+          "initial_state_file_sha256": "1899fe54c51e24a41d5f9e32254730d6777f4894ab68e0e873f1fa7ae2062030",
+          "reference_state_sha256": "9db3fd136836ad8fb6293e03825c32b527869a18e69791190fc5efc7268dfc7e",
+          "restored_state_sha256": "9db3fd136836ad8fb6293e03825c32b527869a18e69791190fc5efc7268dfc7e",
+          "after_warmup_state_sha256": "46d52d7ad4c505ccee4fa8801aa150f7ad9d4e175ceb62c55e313e0dffea8ac8",
+          "warmup_control_steps": 5,
+          "steps": 20,
+          "clip": {
+            "episode": 1,
+            "file": "episode-0001.mp4",
+            "frames": 21,
+            "fps": 20,
+            "duration_seconds": 1.05,
+            "simulation_duration_seconds": 1.0000000000000007,
+            "width": 256,
+            "height": 256
+          },
+          "video_sha256": "8de166764a09e793f57f3c9ceb8835923e5ce3f575581a316c849a7c838ceb2b",
+          "decode_all_frames": true
+        }
+      ]
+    },
+    "full_regression": {
+      "tests": 7621,
+      "passed": 7618,
+      "failed": 0,
+      "errors": 0,
+      "skipped": [
+        {
+          "name": "test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_real_libero_saved_state_warmup_cameras_and_control",
+          "reason": "explicit native LIBERO environment required"
+        }
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 847.503655766006,
+      "source_verified": true,
+      "completion_evidence": "independent-session wrapper waited for pytest and wrote real return code",
+      "outer_exec_exit_code": 143,
+      "wrapper_reported_exit_code": 0,
+      "wrapper_os_exit_code": null,
+      "wrapper_exit_note": "Outer exec ended while independent wrapper and pytest remained active; end.json gives the real pytest wait return code, but the wrapper OS exit status was not captured by that exec session.",
+      "junit_totals": {
+        "tests": 7621,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 3
+      },
+      "skipped_count": 3,
+      "source_files": 1065,
+      "source_inventory_set_verified": true,
+      "all_source_bytes_identical": true,
+      "source_inventory_sha256": "4523211ebbca801d4d779681422d169a76ba286e39e50807eb1911dff4d9d7d4"
+    },
+    "real_model_and_main_browser": {
+      "run": {
+        "kind": "real_pi05_native_libero_bounded_acceptance_not_full_benchmark",
+        "plan_id": "pp-67006679b84242d48760954306b59f43",
+        "execution_id": "pe-e42b454868844a74ae3764b9f3015fec",
+        "case_id": "case-f343b5ddfe09705c670885037ce05f2655309c107c21219581475a488cfa9f7d",
+        "run_id": "9ca24873d7e543f8",
+        "model_id": "ac8a537d26d14e34",
+        "status": "succeeded",
+        "task_success": false,
+        "steps": 40,
+        "actual_forward_chunks": 8,
+        "init_state_index": 17,
+        "initial_state_file_sha256": "1899fe54c51e24a41d5f9e32254730d6777f4894ab68e0e873f1fa7ae2062030",
+        "reference_state_sha256": "9db3fd136836ad8fb6293e03825c32b527869a18e69791190fc5efc7268dfc7e",
+        "restored_state_sha256": "9db3fd136836ad8fb6293e03825c32b527869a18e69791190fc5efc7268dfc7e",
+        "warmup_steps": 5,
+        "runtime_sha256": "04949b51bc76e7556bdc86398b2ac3ea8a4f400f212149174eae654a64aa9adc",
+        "media": {
+          "mode": "video",
+          "status": "complete",
+          "frame_count": 41,
+          "latest_frame": {
+            "file": "preview.jpg",
+            "episode": 1,
+            "step": 40,
+            "sequence": 41,
+            "simulation_time": 1.9999999999999736
+          },
+          "clips": [
+            {
+              "episode": 1,
+              "file": "episode-0001.mp4",
+              "frames": 41,
+              "fps": 20.0,
+              "duration_seconds": 2.05,
+              "width": 256,
+              "height": 256,
+              "simulation_duration_seconds": 1.9999999999999736
+            }
+          ],
+          "fps": 20,
+          "width": 256,
+          "height": 256,
+          "time_basis": "simulation",
+          "max_frames": 42,
+          "max_total_bytes": 268435456
+        },
+        "official_benchmark_score": false,
+        "video_verification": {
+          "decode_all_frames": true,
+          "frames": 41,
+          "sha256": "376e85b8108248d9ea4e867744dc586e3f1cdf31447cfdd13f2706c85b0b7517",
+          "bytes": 24290
+        }
+      },
+      "browser": {
+        "passed": true,
+        "checks": [
+          "fixed saved initial state visible, randomness collapsed, video default",
+          "native saved-state readback evidence and actual MP4 browser playback",
+          "playback speed control",
+          "downloaded video bytes equal retained native artifact",
+          "narrow viewport without page overflow",
+          "read-only browser with no page errors"
+        ],
+        "metadata": {
+          "duration": 2.05,
+          "width": 256,
+          "height": 256,
+          "currentTime": 0.1637,
+          "error": null
+        },
+        "download": {
+          "bytes": 24290,
+          "sha256": "376e85b8108248d9ea4e867744dc586e3f1cdf31447cfdd13f2706c85b0b7517",
+          "temporaryRemoved": true
+        },
+        "writes": [],
+        "errors": []
+      },
+      "bounded_case_note": "40 steps reached the explicit custom step limit without task success; native execution, real model forwards and recording completed. This is not a full Benchmark score."
+    }
+  },
+  "acceptance_harness_notes": [
+    "Prepared requests/control fixtures outside the native runtime because its environment intentionally lacks FastAPI.",
+    "Repeated native cases use fresh processes to respect LIBERO source/config binding, matching production.",
+    "Restored full-state bytes match exactly across seeds; post-warmup floating-point values differ by 7.91e-16 and satisfy explicit 1e-12 tolerance."
+  ],
+  "integration": {
+    "code_commit": "d50e9eb929e9be3d5a9449b5c5540444c7167072",
+    "ff_only": true,
+    "main_build": true,
+    "tested_source_files": 1065,
+    "frontend_source_files": 87,
+    "identical_build_artifacts": 9,
+    "source_and_build_verified": true,
+    "service_pid": 406400,
+    "restart_preserved_all_model_and_run_records": true,
+    "final_state": {
+      "summary": {
+        "total_runs": 3,
+        "completed_runs": 3,
+        "active_runs": 0,
+        "available_benchmarks": 5
+      },
+      "model_records_preserved": 26,
+      "historical_runs_preserved": 2,
+      "new_acceptance_run": "9ca24873d7e543f8",
+      "models_unchanged": true,
+      "native_runtime_sha_matches_premerge": true
+    },
+    "pushed": false,
+    "final_documentation_and_branch_cleanup_record": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/git-closeout.json"
+  },
+  "scope_limits": [
+    "Bounded native/model closure only, no complete Benchmark score.",
+    "No training, teleoperation, RoboDojo or driver change."
+  ],
+  "artifacts": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103",
+  "cleanup": {
+    "regression_and_shared_inputs": {
+      "complete": true,
+      "private_data_cleanup_complete": true,
+      "shared_inputs_cleanup_complete": true,
+      "private_cleanup_record": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/regression/cleanup.json",
+      "shared_cleanup_record": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/shared-inputs-cleanup.json"
+    },
+    "frontend_duplicate_build": {
+      "files": 9,
+      "bytes": 1815637,
+      "duplicate_sha_verified": true,
+      "retained": "/home/byd/Projects/sim-platform/apps/web/dist",
+      "active_references": [],
+      "owned_node_modules_symlink_removed": true
+    },
+    "obsolete_native_harness": {
+      "status": "completed",
+      "removed_files": 27,
+      "removed_bytes": 1611411,
+      "removed_empty_directories": [
+        "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state/repeat-2/unused-datasets",
+        "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state/repeat-2/libero-config",
+        "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state/repeat-1/unused-datasets",
+        "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state/repeat-1/libero-config",
+        "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state/repeat-2",
+        "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state/repeat-1",
+        "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/native-state",
+        "/tmp/libero-state-video-native-numba/utils_f8d10c8c2fc8127ce3f9d240cf5a60421d9f41d2",
+        "/tmp/libero-state-video-native-numba",
+        "/tmp/libero-state-video-native-mpl"
+      ],
+      "scopes": [
+        {
+          "name": "superseded-native-state",
+          "plan": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/backend/native-cleanup/superseded-native-state-plan.json",
+          "sha256": "16349e80d3b6b83620a3af589cbf6e9ffb09d5f8fd509e9ad24c78f034f61a05",
+          "files": 16,
+          "bytes": 852095
+        },
+        {
+          "name": "temporary-numba",
+          "plan": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/backend/native-cleanup/temporary-numba-plan.json",
+          "sha256": "33daee955cb591e72668a11d0a1d323af328f431819fdca0198306e9316b8b17",
+          "files": 11,
+          "bytes": 759316
+        },
+        {
+          "name": "temporary-mpl",
+          "plan": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/libero-state-video-20261103/backend/native-cleanup/temporary-mpl-plan.json",
+          "sha256": "edb8e167f9bd2e1c2ed903d0ca6d08165ed429f83151e862dfc05c5848a147d9",
+          "files": 0,
+          "bytes": 0
+        }
+      ],
+      "retained": [
+        "native-state-final/**",
+        "native*.log",
+        "native scripts and request files outside the superseded native-state directory",
+        "all other artifact folders and all source/runtime/formal data"
+      ],
+      "exploratory_harness_notes": [
+        "The native interpreter does not include FastAPI; early control-side imports belonged to the harness, not the isolated native worker.",
+        "The earlier in-process repeat reused LIBERO configuration cache; final validation ran each case in a fresh process.",
+        "Bitwise equality after warmup was too strict for native floating-point transitions; exact saved-state restoration remains required before warmup."
+      ],
+      "final_evidence": {
+        "directory": "native-state-final",
+        "fresh_process_cases": 2,
+        "all_frames_decoded": true,
+        "restored_saved_state_sha256_equal": true,
+        "restored_vector_values": 123,
+        "warmup_max_absolute_difference": 7.91033905045424e-16,
+        "warmup_tolerance": 1e-12,
+        "classification": "real_native_libero_reference_deterministic_client_not_model_score"
+      },
+      "process_check": "process-check.json",
+      "journal_policy": "Each plan was previewed and executed with its exact SHA256; per-file fingerprints and durable deletion journals are retained."
+    },
+    "preserved": [
+      "All current native-state-final restoration/recording evidence and concise reports.",
+      "New main protocol plan, frozen execution and run 9ca24873d7e543f8 for playback and identity verification.",
+      "All model/runtime installations, original official data and historical main records."
+    ]
+  },
+  "step_outcomes": {
+    "initial_state_visibility_and_real_restore": "passed",
+    "native_recording_and_case_playback": "passed",
+    "main_integration_and_bounded_real_model_acceptance": "passed"
+  }
+}
