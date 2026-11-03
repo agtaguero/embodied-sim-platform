@@ -26,11 +26,11 @@ function EndpointFields({endpoint, auth, onEndpoint, onAuth}: {endpoint: string;
   return <div className="external-form-grid"><label>本机推理服务地址<input aria-label="本机推理服务地址" type="url" required maxLength={2048} placeholder="http://127.0.0.1:9001" value={endpoint} onChange={event => onEndpoint(event.target.value)}/><small>使用 loopback HTTP，并明确端口。</small></label><label>鉴权环境变量名<input aria-label="鉴权环境变量名" required maxLength={128} pattern="[A-Z_][A-Z0-9_]*" placeholder="如 MY_POLICY_TOKEN" autoComplete="off" value={auth} onChange={event => onAuth(event.target.value)}/><small>填写平台进程已配置的变量名，不填写密钥值。</small></label></div>
 }
 
-export default function ExternalModelRegistry({algorithm, refreshToken, onChanged, onSelect}: {algorithm: {id: ModelAlgorithm; name: string}; refreshToken: number; onChanged: () => void; onSelect: (id: string) => void}) {
+export default function ExternalModelRegistry({algorithm, refreshToken, onChanged, onSelect, active = true}: {active?: boolean; algorithm: {id: ModelAlgorithm; name: string}; refreshToken: number; onChanged: () => void; onSelect: (id: string) => void}) {
   const [revision, setRevision] = useState(0), [page, setPage] = useState(1), [query, setQuery] = useState(''), [archived, setArchived] = useState(false)
   const [familyId, setFamilyId] = useState(''), [creating, setCreating] = useState(false), [name, setName] = useState(''), [description, setDescription] = useState('')
   const {busy, error, act} = useRegistryAction()
-  const resource = useRegistryResource<RegistryPage<ModelFamily>>(`/model-registry/families?page=${page}&page_size=${size}&archived=${archived}&algorithm=${algorithm.id}&q=${encodeURIComponent(query)}`, revision + refreshToken)
+  const resource = useRegistryResource<RegistryPage<ModelFamily>>(`/model-registry/families?page=${page}&page_size=${size}&archived=${archived}&algorithm=${algorithm.id}&q=${encodeURIComponent(query)}`, revision + refreshToken, 0, active)
   const changed = () => {setRevision(value => value + 1); onChanged()}
   useEffect(() => {if (resource.data && page > Math.max(1, resource.data.pages)) setPage(Math.max(1, resource.data.pages))}, [resource.data, page])
   return <section className="section-panel external-model-registry" aria-label={`${algorithm.name} 外部版本与部署`}>
@@ -49,15 +49,15 @@ export default function ExternalModelRegistry({algorithm, refreshToken, onChange
         {!resource.data.items.length ? <p className="external-empty">{query ? '没有匹配的模型族。' : archived ? '暂无已归档模型族。' : '暂无模型族。新建后可从正在运行的服务读取版本声明。'}</p> : <div className="external-family-list">{resource.data.items.map(family => <button className={family.id === familyId ? 'selected' : ''} aria-pressed={family.id === familyId} key={family.id} onClick={() => setFamilyId(family.id)}><span><strong>{family.name}</strong><small>{family.archived ? '已归档' : '查看此算法的固定版本'}</small></span><ChevronRight size={16}/></button>)}</div>}
         <Pagination page={page} total={resource.data.total} pageSize={size} onPageChange={setPage}/>
       </>}
-      {familyId && <FamilyDetail key={familyId} id={familyId} algorithm={algorithm.id} revision={revision + refreshToken} onChanged={changed} onSelect={onSelect}/>}
+      {familyId && <FamilyDetail active={active} key={familyId} id={familyId} algorithm={algorithm.id} revision={revision + refreshToken} onChanged={changed} onSelect={onSelect}/>}
     </div>
   </section>
 }
 
-function FamilyDetail({id, algorithm, revision, onChanged, onSelect}: {id: string; algorithm: ModelAlgorithm; revision: number; onChanged: () => void; onSelect: (id: string) => void}) {
+function FamilyDetail({id, algorithm, revision, onChanged, onSelect, active = true}: {active?: boolean; id: string; algorithm: ModelAlgorithm; revision: number; onChanged: () => void; onSelect: (id: string) => void}) {
   const [versionId, setVersionId] = useState(''), [page, setPage] = useState(1), [creating, setCreating] = useState(false), [editing, setEditing] = useState(false), [name, setName] = useState(''), [description, setDescription] = useState('')
-  const family = useRegistryResource<ModelFamily>(`/model-registry/families/${id}`, revision)
-  const versions = useRegistryResource<RegistryPage<ModelVersion>>(`/model-registry/versions?family_id=${id}&algorithm=${algorithm}&page=${page}&page_size=${size}`, revision, 5000)
+  const family = useRegistryResource<ModelFamily>(`/model-registry/families/${id}`, revision, 0, active)
+  const versions = useRegistryResource<RegistryPage<ModelVersion>>(`/model-registry/versions?family_id=${id}&algorithm=${algorithm}&page=${page}&page_size=${size}`, revision, 5000, active)
   const {busy, error, act} = useRegistryAction()
   useEffect(() => {if (!versionId && versions.data?.items.length) setVersionId(versions.data.items[0].id)}, [versions.data, versionId])
   const value = family.data
@@ -80,7 +80,7 @@ function FamilyDetail({id, algorithm, revision, onChanged, onSelect}: {id: strin
         {!versions.data.items.length ? <p className="external-empty">尚无固定版本。从推理服务读取声明后，可保存首个版本。</p> : <div className="external-version-list">{versions.data.items.map(version => <button className={version.id === versionId ? 'selected' : ''} key={version.id} aria-pressed={version.id === versionId} onClick={() => setVersionId(version.id)}><span><strong>v{version.version} · {version.name}</strong><small>{version.descriptor.algorithm} · {version.descriptor.release_id}</small></span><span className={`badge status-${version.status === 'READY' ? 'succeeded' : 'queued'}`}>{version.status === 'READY' ? '仅 I/O 准入' : '未准入'}</span></button>)}</div>}
         <Pagination page={page} pageSize={size} total={versions.data.total} onPageChange={setPage}/>
       </>}
-      {versionId && <VersionDetail key={versionId} id={versionId} revision={revision} onChanged={onChanged} onSelect={onSelect}/>}
+      {versionId && <VersionDetail active={active} key={versionId} id={versionId} revision={revision} onChanged={onChanged} onSelect={onSelect}/>}
     </>}
   </div>
 }
@@ -107,13 +107,13 @@ function CreateVersion({family, algorithm, onCreated, onRefresh}: {family: Model
   </div>
 }
 
-function VersionDetail({id, revision, onChanged, onSelect}: {id: string; revision: number; onChanged: () => void; onSelect: (id: string) => void}) {
+function VersionDetail({id, revision, onChanged, onSelect, active = true}: {active?: boolean; id: string; revision: number; onChanged: () => void; onSelect: (id: string) => void}) {
   const [localRevision, setLocalRevision] = useState(0), [endpoint, setEndpoint] = useState(''), [auth, setAuth] = useState(''), [addingDeployment, setAddingDeployment] = useState(false)
   const [deploymentPage, setDeploymentPage] = useState(1), [checkPage, setCheckPage] = useState(1), [deploymentId, setDeploymentId] = useState(''), [jobId, setJobId] = useState('')
   const token = revision + localRevision
-  const version = useRegistryResource<ModelVersion>(`/model-registry/versions/${id}`, token, 3000)
-  const deployments = useRegistryResource<RegistryPage<ModelDeployment>>(`/model-registry/versions/${id}/deployments?page=${deploymentPage}&page_size=${size}`, token)
-  const checks = useRegistryResource<RegistryPage<ModelCheck>>(`/external-model-validations?version_id=${id}&page=${checkPage}&page_size=${size}`, token, 3000)
+  const version = useRegistryResource<ModelVersion>(`/model-registry/versions/${id}`, token, 3000, active)
+  const deployments = useRegistryResource<RegistryPage<ModelDeployment>>(`/model-registry/versions/${id}/deployments?page=${deploymentPage}&page_size=${size}`, token, 0, active)
+  const checks = useRegistryResource<RegistryPage<ModelCheck>>(`/external-model-validations?version_id=${id}&page=${checkPage}&page_size=${size}`, token, 3000, active)
   const {busy, error, act} = useRegistryAction()
   const checkKey = useRef<{deployment: string; key: string} | null>(null)
   const value = version.data
@@ -151,13 +151,13 @@ function VersionDetail({id, revision, onChanged, onSelect}: {id: string; revisio
         {!checks.data.items.length ? <p className="external-empty">尚未发起检查。登记服务声明不会自动开放评测。</p> : <div className="external-check-list">{checks.data.items.map(check => <button key={check.id} aria-pressed={check.id === jobId} className={check.id === jobId ? 'selected' : ''} onClick={() => setJobId(check.id)}><span><strong>{time(check.created_at)}</strong><small>部署 {check.deployment_id}</small><small>{check.id}</small></span><span className={`badge status-${checkClasses[check.status]}`}>{checkNames[check.status]}{check.cleanup_pending ? ' · 等待资源释放' : ''}</span></button>)}</div>}
         <Pagination page={checkPage} pageSize={size} total={checks.data.total} onPageChange={setCheckPage}/>
       </>}
-      {jobId && <CheckDetail key={jobId} id={jobId} versionId={id} revision={token} onChanged={refresh}/>}
+      {jobId && <CheckDetail active={active} key={jobId} id={jobId} versionId={id} revision={token} onChanged={refresh}/>}
     </>}
   </div>
 }
 
-function CheckDetail({id, versionId, revision, onChanged}: {id: string; versionId: string; revision: number; onChanged: () => void}) {
-  const check = useRegistryResource<ModelCheck>(`/external-model-validations/${id}`, revision, 2500)
+function CheckDetail({id, versionId, revision, onChanged, active = true}: {active?: boolean; id: string; versionId: string; revision: number; onChanged: () => void}) {
+  const check = useRegistryResource<ModelCheck>(`/external-model-validations/${id}`, revision, 2500, active)
   const {busy, error, act} = useRegistryAction()
   const value = check.data?.version_id === versionId ? check.data : null
   return <div className="external-card" aria-label="I/O 检查详情"><ErrorMessage text={check.error}/><ErrorMessage text={error}/>{!value ? check.loading && <Loading/> : <>

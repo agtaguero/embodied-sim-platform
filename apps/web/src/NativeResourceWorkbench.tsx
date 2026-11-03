@@ -28,7 +28,7 @@ const integer = (raw: string, label: string, min: number, max: number) => {
   return value
 }
 
-export function NativeResourceWorkbench({selected, busy, onBusy, onCreated, onTrial, showNotice}: CommonProps & {selected: Resource | null; onCreated: (resource: Resource) => void; onTrial: (id: string) => void}) {
+export function NativeResourceWorkbench({selected, busy, onBusy, onCreated, onTrial, showNotice, mode = 'all'}: CommonProps & {mode?: 'all' | 'template' | 'actions'; selected: Resource | null; onCreated: (resource: Resource) => void; onTrial: (id: string) => void}) {
   const [templates, setTemplates] = useState<Templates | null>(null)
   const [templateError, setTemplateError] = useState('')
   const [templateName, setTemplateName] = useState('Panda 推方块实验')
@@ -70,8 +70,8 @@ export function NativeResourceWorkbench({selected, busy, onBusy, onCreated, onTr
     <div className="registry-panel-body">
       <p className="registry-section-note">创建内置模板 → 选择任务的固定版本并校验、采样 → 选择实例试运行。当前只支持 Panda 推方块配置；不产生官方 Benchmark 成绩，也不调用用户模型或发布训练数据。</p>
       <div className="native-workbench-grid">
-        <div className="native-workbench-step">
-          <h4>1 · 创建模板</h4>
+        {mode !== 'actions' && <div className="native-workbench-step">
+          <h4>创建模板</h4>
           {templateError && <p className="registry-error" role="alert">{templateError}</p>}
           <form noValidate onSubmit={event => {event.preventDefault(); void run('正在创建模板', async () => {
             if (!templateName.trim() || templateName.trim().length > 140) throw new Error('模板名称需为 1–140 个字符')
@@ -81,9 +81,9 @@ export function NativeResourceWorkbench({selected, busy, onBusy, onCreated, onTr
             <label>模板名称<input maxLength={140} value={templateName} onChange={event => setTemplateName(event.target.value)} disabled={busy}/></label>
             <button className="button secondary" disabled={busy || !templates?.items.length}><Plus size={15}/>创建 Panda 模板</button>
           </form>
-          <details><summary>支持范围与执行限制</summary><ul>{templates?.items[0]?.limitations.map(item => <li key={item}>{item}</li>)}</ul><p>通过下方已有配置表单编辑场景，再创建引用该场景版本的任务版本。支持方块 XY、同 Y 的目标 X、质量与摩擦；其他尚未实现的配置会被校验拒绝。</p><p>本地单 worker；请求上限 {templates?.execution.timeout_seconds ?? 90} 秒，不自动重试。配置表单不提供通用三维编辑。</p></details>
-        </div>
-        <div className="native-workbench-step">
+          <details><summary>支持范围与执行限制</summary><ul>{templates?.items[0]?.limitations.map(item => <li key={item}>{item}</li>)}</ul><p>在场景配置页编辑场景，再创建引用该场景版本的任务版本。支持方块 XY、同 Y 的目标 X、质量与摩擦；其他尚未实现的配置会被校验拒绝。</p><p>本地单 worker；请求上限 {templates?.execution.timeout_seconds ?? 90} 秒，不自动重试。配置表单不提供通用三维编辑。</p></details>
+        </div>}
+        {mode !== 'template' && <div className="native-workbench-step">
           <h4>{selected?.kind === 'instance' ? '3 · 从保存初态试运行' : '2 · 校验与原生采样'}</h4>
           {selected && ['task', 'instance'].includes(selected.kind) ? <>
             <p className="native-selection">当前{selected.kind === 'task' ? '任务' : '实例'}：<strong>{selected.name}</strong> · v{selected.revision}<code>{selected.version_id}</code></p>
@@ -112,8 +112,8 @@ export function NativeResourceWorkbench({selected, busy, onBusy, onCreated, onTr
               <button className="button primary" disabled={busy || stepLimit === null}><Play size={15}/>开始原生试运行</button>
             </form>}
             {sampled && sampled.version_id === selected.version_id && <details><summary>本次原生采样证据</summary><pre>{pretty(sampled.evidence)}</pre></details>}
-          </> : <p className="registry-section-note">创建模板会自动选中任务。已有资源请在下方选择“任务”或“实例”及其版本，再执行此步骤。</p>}
-        </div>
+          </> : <p className="registry-section-note">创建模板会自动选中任务。已有资源可从任务库或固定实例页打开对应版本，再执行此步骤。</p>}
+        </div>}
       </div>
       {operation && <p className="native-pending" role="status"><LoaderCircle size={16} className="spin"/>{operation}… 请等待本次响应，避免重复提交。试运行结束不等于任务成功。</p>}
     </div>

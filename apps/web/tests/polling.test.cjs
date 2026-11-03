@@ -36,6 +36,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
       if (!slots[index] || !same(slots[index].deps, deps)) slots[index] = {value: fn(), deps}
       return slots[index].value
     },
+    useSyncExternalStore(subscribe, snapshot) { React.useEffect(() => subscribe(() => {dirty = true}), [subscribe]); return snapshot() },
     useCallback(fn, deps) { return React.useMemo(() => fn, deps) },
     useEffect(fn, deps) {
       const index = cursor++
@@ -47,7 +48,15 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     },
   }
   const api = (url, init = {}) => new Promise((resolve, reject) => requests.push({url, init, resolve, reject}))
+  const listeners = new Map()
+  let hash = initialProps.routeHash || (entry === 'GenerationCenter.tsx' ? `#/data/${initialProps.view === 'datasets' ? 'datasets' : 'recipes'}` : '#/overview/home')
   const window = {
+    scrollTo() {},
+    location: {get hash() { return hash }, set hash(value) { hash = value; window.dispatchEvent({type: 'hashchange'}) }},
+    history: {replaceState(_state, _unused, value) { hash = value }},
+    addEventListener(name, fn) {if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn)},
+    removeEventListener(name, fn) {listeners.get(name)?.delete(fn)},
+    dispatchEvent(event) {listeners.get(event.type)?.forEach(fn => fn())},
     setTimeout(fn, ms) { const id = ++timerId; timers.set(id, {fn, at: now + ms}); return id },
     clearTimeout(id) { timers.delete(id) },
     setInterval() { throw new Error('Unexpected interval in tested lifecycle') },
@@ -59,11 +68,14 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
     const module = {exports: {}}
     modules.set(name, module.exports)
     const context = {
-      module, exports: module.exports, AbortController, URLSearchParams, console, window,
+      module, exports: module.exports, AbortController, URLSearchParams, console, window, Event: class {constructor(type) {this.type = type}},
+      document: {getElementById() {return null}},
       require(dependency) {
         if (dependency === 'react') return React
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
         if (dependency === './api') return {api}
+        if (dependency === './workspace-navigation') return load('workspace-navigation.ts')
+        if (dependency === './data-workspace-state') return load('data-workspace-state.tsx')
         if (dependency === './usePolledResource') return load('usePolledResource.ts')
         if (dependency === 'lucide-react') return new Proxy({}, {get: (_, key) => stub(String(key)).default})
         return stub(dependency.replace('./', ''))
@@ -90,6 +102,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
   const flush = async () => { await tick(); return render() }
   render()
   return {
+    route(value) {window.location.hash = value; return render()}, get hash() {return hash},
     requests, timers, get tree() { return render() }, flush,
     update(next) { props = {...props, ...next}; dirty = true; return render() },
     async advance(ms) {
@@ -118,17 +131,14 @@ const ready = (items = []) => ({items, coverage: [], catalog_status: {state: 're
 const loading = () => ({...ready(), catalog_status: {state: 'loading', checked_at: null, error: null, refreshing: true}})
 const generation = () => harness('GenerationCenter.tsx', {view: 'generations', refreshToken: 0, showNotice() {}})
 
-test('slow catalog does not hold jobs/datasets or pretend that pending lists are empty', async () => {
+test('recipe page reads only its catalog and source datasets while jobs remain unmounted', async () => {
   const h = generation()
-  assert.match(text(h.tree), /正在读取生成作业/)
-  assert.doesNotMatch(text(h.tree), /还没有生成作业/)
-  find(h, '/generations')[0].resolve({items: [{id: 'job-now', recipe_id: 'recipe', status: 'running', created_at: '2026-10-26', requested_episodes: 20}]})
+  assert.deepEqual(h.requests.map(r => r.url), [catalogUrl, '/datasets'])
   find(h, '/datasets')[0].resolve({items: [{id: 'source-now'}]})
   await h.flush()
-  assert.match(text(h.tree), /job-now/)
   assert.equal(form(h).props.datasets[0].id, 'source-now')
   assert.equal(form(h).props.checking, true)
-  assert.equal(find(h, catalogUrl).length, 1)
+  assert.doesNotMatch(text(h.tree), /生成作业|还没有生成作业/)
   h.unmount()
 })
 
@@ -143,10 +153,9 @@ test('datasets view requests and polls only datasets', async () => {
   h.unmount()
 })
 
-test('catalog loading polls until ready, then stops while jobs continue', async () => {
+test('catalog loading polls until ready then stops without requesting jobs', async () => {
   const h = generation()
   find(h, catalogUrl)[0].resolve(loading())
-  find(h, '/generations')[0].resolve({items: []})
   find(h, '/datasets')[0].resolve({items: []})
   await h.flush(); await h.advance(2000)
   assert.equal(find(h, catalogUrl).length, 2)
@@ -155,7 +164,7 @@ test('catalog loading polls until ready, then stops while jobs continue', async 
   assert.equal(form(h).props.checkedAt, '2026-10-26T00:00:00Z')
   await h.advance(20000)
   assert.equal(find(h, catalogUrl).length, 2)
-  assert.equal(find(h, '/generations').length, 2)
+  assert.equal(find(h, '/generations').length, 0)
   h.unmount()
 })
 
@@ -198,25 +207,43 @@ test('transport error during catalog check stops spinner and enables explicit re
   h.unmount()
 })
 
-test('switch to datasets aborts catalog/jobs and ignores late responses; switching back starts a snapshot read', async () => {
-  const h = generation(), catalogRequest = find(h, catalogUrl)[0], jobs = find(h, '/generations')[0]
-  h.update({view: 'datasets'})
-  assert.equal(catalogRequest.init.signal.aborted, true); assert.equal(jobs.init.signal.aborted, true)
-  catalogRequest.resolve(ready([{id: 'stale'}])); jobs.resolve({items: [{id: 'stale-job'}]})
+test('leaving recipes aborts its catalog and returning reads a fresh snapshot', async () => {
+  const h = generation(), catalogRequest = find(h, catalogUrl)[0]
+  h.route('#/data/datasets')
+  assert.equal(catalogRequest.init.signal.aborted, true)
+  catalogRequest.resolve(ready([{id: 'stale'}]))
   await h.flush(); await h.advance(10000)
   assert.equal(find(h, catalogUrl).length, 1)
-  h.update({view: 'generations'}); assert.equal(find(h, catalogUrl).length, 2)
+  h.route('#/data/recipes'); assert.equal(find(h, catalogUrl).length, 2)
   assert.equal(form(h).props.recipes.length, 0)
-  assert.doesNotMatch(text(h.tree), /stale-job/)
   h.unmount()
 })
 
-test('job refresh and mutations do not rescan the catalog', async () => {
+test('created jobs navigate to an exact record without rescanning recipe catalog', async () => {
   const h = generation()
   find(h, catalogUrl)[0].resolve(ready()); await h.flush()
   form(h).props.onCreated({id: 'new-job', status: 'queued'}); await h.flush()
+  assert.equal(h.hash, '#/data/jobs?job_id=new-job')
   assert.equal(find(h, catalogUrl).length, 1)
-  assert.equal(find(h, '/generations').length, 2)
+  assert.equal(find(h, '/generations').length, 0)
+  assert.equal(find(h, '/generations/new-job').length, 1)
+  h.unmount()
+})
+
+test('routes and import do not mount polling forms or lists', () => {
+  for (const view of ['routes', 'import', 'model', 'batches']) {
+    const h = harness('GenerationCenter.tsx', {view: 'generations', routeHash: `#/data/${view}`, refreshToken: 0, showNotice(){}})
+    assert.equal(h.requests.length, 0, view)
+    assert.equal(form(h), undefined)
+    h.unmount()
+  }
+})
+
+test('an exact dataset route renders only that dataset and never selects a replacement', () => {
+  const h = harness('GenerationCenter.tsx', {view: 'datasets', routeHash: '#/data/datasets?dataset_id=fixed-old', refreshToken: 0, showNotice(){}})
+  assert.equal(h.requests.length, 0)
+  const detail = nodes(h.tree).find(node => node?.type?.name === 'DatasetDetail')
+  assert.equal(detail.props.id, 'fixed-old')
   h.unmount()
 })
 
@@ -262,10 +289,43 @@ test('unmount aborts and stale success does not schedule another request', async
   assert.equal(h.requests.length, 1); assert.equal(h.timers.size, 0)
 })
 
+test('invalid generation deep links never mount a fallback form or restore a different draft', () => {
+  const ref = {kind: 'task', resource_id: 'task-a', version_id: 'version-a', content_sha256: 'digest-a'}
+  const mismatched = JSON.stringify({benchmark_id: 'custom', task_id: 'task-a', task_name: 'Task', entrypoint: {kind: 'resource_expert', instance_ref: ref}})
+  for (const context of ['', '{broken', mismatched]) {
+    const h = harness('App.tsx', {routeHash: '#/data/recipes?context=' + encodeURIComponent(context)})
+    assert.match(text(h.tree), /上下文无效/)
+    assert.ok(nodes(h.tree).some(node => node?.type === 'a' && node.props.href === '#/data/routes'))
+    assert.equal(nodes(h.tree).some(node => ['GenerationCenter', 'ResourceCenter', 'DataAssetCenter'].includes(node?.type?.name)), false)
+    assert.equal(h.requests.length, 0)
+    h.unmount()
+  }
+})
+
+test('valid generation deep links retain all entrypoint kinds and fixed references', () => {
+  const task = {kind: 'task', resource_id: 'task-a', version_id: 'version-a', content_sha256: 'digest-a'}
+  const instance = {kind: 'instance', resource_id: 'instance-a', version_id: 'version-b', content_sha256: 'digest-b'}
+  for (const [route, component, entrypoint] of [
+    ['data/recipes', 'GenerationCenter', {kind: 'recipe', recipe_id: 'recipe-a'}],
+    ['data/model', 'GenerationCenter', {kind: 'model_collection', task_ref: task, instance_ref: instance}],
+    ['resources/instances', 'ResourceCenter', {kind: 'resource_expert', task_ref: task, instance_ref: instance}],
+    ['data/sources', 'DataAssetCenter', {kind: 'official_source', source_id: 'source-a'}],
+    ['data/import', 'GenerationCenter', {kind: 'dataset_import'}],
+  ]) {
+    const target = {benchmark_id: 'custom', task_id: 'task-a', task_name: 'Task', entrypoint}
+    const h = harness('App.tsx', {routeHash: '#/' + route + '?context=' + encodeURIComponent(JSON.stringify(target))})
+    const center = nodes(h.tree).find(node => node?.type?.name === component)
+    assert.ok(center)
+    assert.equal(JSON.stringify(center.props.navigation.entrypoint), JSON.stringify(entrypoint))
+    assert.doesNotMatch(text(h.tree), /上下文无效/)
+    h.unmount()
+  }
+})
+
 test('generation and datasets pages mount even while overview is unresolved', async () => {
   const h = harness('App.tsx')
   assert.equal(h.requests[0].url, '/overview')
-  const navigate = label => nodes(h.tree).find(node => node?.type === 'button' && node.props.className?.startsWith('nav-item') && text(node).includes(label)).props.onClick()
+  const navigate = label => h.route({'数据合成': '#/data/routes', '数据集': '#/data/datasets', Benchmark: '#/evaluation/benchmarks'}[label])
   navigate('数据合成'); await h.flush()
   assert.equal(h.requests[0].init.signal.aborted, true)
   assert.doesNotMatch(text(h.tree), /本地执行服务已连接/)
@@ -286,7 +346,7 @@ test('data pages pause a completed overview timer and refresh their own data onl
   const h = harness('App.tsx')
   h.requests[0].resolve({benchmarks: [], runs: [], summary: {}, system: {cpu_count: 8}})
   await h.flush()
-  const navigate = label => nodes(h.tree).find(node => node?.type === 'button' && node.props.className?.startsWith('nav-item') && text(node).includes(label)).props.onClick()
+  const navigate = label => h.route({'数据合成': '#/data/routes', '数据集': '#/data/datasets', Benchmark: '#/evaluation/benchmarks'}[label])
   navigate('数据合成'); await h.flush()
   const center = () => nodes(h.tree).find(node => node?.type?.name === 'GenerationCenter')
   const before = center().props.refreshToken
@@ -308,7 +368,7 @@ test('an overview error does not replace independent data-page error handling', 
   const h = harness('App.tsx')
   h.requests[0].reject(new Error('Overview probe failed')); await h.flush()
   assert.ok(nodes(h.tree).some(node => node?.props?.role === 'alert'))
-  nodes(h.tree).find(node => node?.type === 'button' && node.props.className?.startsWith('nav-item') && text(node).includes('数据合成')).props.onClick()
+  h.route('#/data/routes')
   await h.flush()
   assert.equal(nodes(h.tree).some(node => node?.props?.role === 'alert'), false)
   assert.doesNotMatch(text(h.tree), /本地服务连接异常/)
@@ -414,7 +474,7 @@ test('a failed runtime recheck displays the last checked time and stale scope', 
 })
 
 test('ordinary overview polling stays display-only; explicit environment check refreshes the snapshot', async () => {
-  const h = harness('App.tsx')
+  const h = harness('App.tsx', {routeHash: '#/system/environment'})
   const overview = {benchmarks: [], runs: [], summary: {}, system: {cpu_count: 8, runtime_inspection: {state: 'unchecked', checked_at: null}}}
   h.requests[0].resolve(overview); await h.flush(); await h.advance(5000)
   assert.deepEqual(h.requests.map(r => r.url), ['/overview', '/overview'])

@@ -1,8 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Box, Copy, Download, FileJson, GitCompareArrows, Info, LoaderCircle, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
+import { Box, Copy, Download, GitCompareArrows, LoaderCircle, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react'
 import { api } from './api'
 import './registry.css'
+import './ResourceWorkspace.css'
+import ResourceRelations from './ResourceRelations'
+import { navigateWorkspace, registerWorkspaceGuard, useWorkspaceRoute } from './workspace-navigation'
 import { NativeResourceWorkbench, NativeResourceHistory } from './NativeResourceWorkbench'
 import ComposedTaskPanel from './ComposedTaskPanel'
 import ResourceGenerationPanel from './ResourceGenerationPanel'
@@ -20,7 +23,7 @@ import type { AssetCapabilityPage, AssetCapabilitySummary, AssetType } from './a
 const AssetPreview = lazy(() => import('./AssetPreview'))
 const SceneEditor = lazy(() => import('./SceneEditor'))
 
-type Kind = 'asset' | 'adaptation' | 'scene' | 'task' | 'instance'
+export type Kind = 'asset' | 'adaptation' | 'scene' | 'task' | 'instance'
 export type Reference = {kind: Kind; resource_id: string; version_id: string; content_sha256: string}
 type Source = {origin: 'custom' | 'official'; uri: string | null; upstream_version: string | null; license: string | null}
 type Content = {kind: Kind; name: string; description: string; tags: string[]; source: Source; data: Record<string, unknown>; derived_from: Reference | null}
@@ -51,8 +54,8 @@ async function allResources(kind: Kind, signal: AbortSignal): Promise<Resource[]
   return items
 }
 
-function ResourceForm({kind, base, onSave, onClose, busy: saving}: {kind: Kind; base: Resource | null; onSave: (content: Content, uploads: PendingFile[]) => Promise<void>; onClose: () => void; busy: boolean}) {
-  const data = base?.data || {}
+function ResourceForm({kind, base, prefill, onSave, onClose, busy: saving}: {kind: Kind; base: Resource | null; prefill?: Reference; onSave: (content: Content, uploads: PendingFile[]) => Promise<void>; onClose: () => void; busy: boolean}) {
+  const data: Record<string, unknown> = base?.data || (prefill ? kind === 'scene' ? {objects: [{node_id: 'object_1', asset: prefill, adaptation: null, position: [0, 0, 0], quaternion: [1, 0, 0, 0], roles: [], parameters: {}}]} : {asset: prefill} : {})
   const [name, setName] = useState(base?.name || '')
   const [description, setDescription] = useState(base?.description || '')
   const [tags, setTags] = useState(base?.tags.join(', ') || '')
@@ -195,61 +198,93 @@ function ResourceForm({kind, base, onSave, onClose, busy: saving}: {kind: Kind; 
   </section>
 }
 
+
+const libraryViews: Record<Kind, string> = {asset: 'assets', adaptation: 'adaptations', scene: 'scenes', task: 'tasks', instance: 'instances'}
+const viewKinds = Object.fromEntries(Object.entries(libraryViews).map(([kind, view]) => [view, kind])) as Record<string, Kind>
+const panelNames: Record<string, string> = {overview: '概览', relations: '关联资源', preview: '文件与预览', configure: '配置', validate: '检查与试运行', evaluate: '模型评测', generate: '数据生成', versions: '版本与导出'}
+const panels: Record<Kind, string[]> = {asset: ['overview', 'relations', 'preview', 'versions'], adaptation: ['overview', 'relations', 'preview', 'versions'], scene: ['overview', 'relations', 'configure', 'validate', 'versions'], task: ['overview', 'relations', 'configure', 'validate', 'versions'], instance: ['overview', 'relations', 'validate', 'evaluate', 'generate', 'versions']}
+type FormState = {id: string; prefill?: Reference; kind: Kind; base: Resource | null; expected: string; view: string; resource?: string; version?: string; digest?: string; panel?: string}
+
 export default function ResourceCenter({showNotice, refreshToken = 0, navigation}: Props) {
+  const route = useWorkspaceRoute()
+  const view = route.section === 'resources' ? route.view : 'overview'
+  const kind = viewKinds[view] || 'asset'
+  const selectedId = route.params.get('resource') || ''
+  const versionId = route.params.get('version') || ''
+  const digest = route.params.get('digest') || ''
+  const detail = !!viewKinds[view] && !!selectedId
+  const listing = !!viewKinds[view] && !detail && route.params.get('start') !== 'template'
+  const panel = panels[kind].includes(route.params.get('panel') || '') ? route.params.get('panel')! : 'overview'
   const entry = navigation?.entrypoint.kind === 'resource_expert' ? navigation.entrypoint : null
-  const [requestedReference, setRequestedReference] = useState(entry?.instance_ref || null)
-  const [kind, setKind] = useState<Kind>(entry ? 'instance' : 'asset')
-  const [query, setQuery] = useState('')
-  const [tag, setTag] = useState('')
+  const [query, setQuery] = useState(''), [tag, setTag] = useState('')
   const [assetType, setAssetType] = useState<AssetType | ''>('')
-  const [filters, setFilters] = useState({query: '', tag: ''})
-  const [page, setPage] = useState(1)
-  const [list, setList] = useState<ResourcePage | null>(null)
-  const [selectedId, setSelectedId] = useState(entry?.instance_ref?.resource_id || '')
-  const [versions, setVersions] = useState<Resource[]>([])
-  const [versionId, setVersionId] = useState(entry?.instance_ref?.version_id || '')
-  const [references, setReferences] = useState<Usage[]>([])
-  const [externalReferences, setExternalReferences] = useState<ExternalUsage[]>([])
-  const [trialId, setTrialId] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [detailError, setDetailError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [transferProgress, setTransferProgress] = useState('')
-  const [transferNotice, setTransferNotice] = useState('')
-  const [revision, setRevision] = useState(0)
-  const [capabilityRevision, setCapabilityRevision] = useState(0)
+  const [filters, setFilters] = useState({query: '', tag: ''}), [page, setPage] = useState(1)
+  const [list, setList] = useState<ResourcePage | null>(null), [versions, setVersions] = useState<Resource[]>([])
+  const [references, setReferences] = useState<Usage[]>([]), [externalReferences, setExternalReferences] = useState<ExternalUsage[]>([])
+  const [protectionLoaded, setProtectionLoaded] = useState(false)
+  const [loading, setLoading] = useState(false), [detailLoading, setDetailLoading] = useState(false)
+  const [error, setError] = useState(''), [detailError, setDetailError] = useState(''), [busy, setBusy] = useState(false)
+  const [transferProgress, setTransferProgress] = useState(''), [transferNotice, setTransferNotice] = useState('')
+  const [revision, setRevision] = useState(0), [capabilityRevision, setCapabilityRevision] = useState(0)
   const [capabilityPage, setCapabilityPage] = useState<Record<string, AssetCapabilitySummary>>({})
-  const [capabilityLoading, setCapabilityLoading] = useState(false)
-  const [capabilityError, setCapabilityError] = useState('')
+  const [capabilityLoading, setCapabilityLoading] = useState(false), [capabilityError, setCapabilityError] = useState('')
   const [capabilityDetail, setCapabilityDetail] = useState<AssetCapabilitySummary | null>(null)
-  const [capabilityDetailLoading, setCapabilityDetailLoading] = useState(false)
-  const [capabilityDetailError, setCapabilityDetailError] = useState('')
-  const [form, setForm] = useState<'new' | 'version' | null>(null)
-  const [formBase, setFormBase] = useState<Resource | null>(null)
-  const [expectedVersionId, setExpectedVersionId] = useState('')
-  const [copyName, setCopyName] = useState('')
-  const [compareId, setCompareId] = useState('')
-  const [comparison, setComparison] = useState<Change[] | null>(null)
-  const [deleteName, setDeleteName] = useState('')
-  const [importValue, setImportValue] = useState<unknown>(null)
-  const [importName, setImportName] = useState('')
+  const [capabilityDetailLoading, setCapabilityDetailLoading] = useState(false), [capabilityDetailError, setCapabilityDetailError] = useState('')
+  const [form, setForm] = useState<FormState | null>(null)
+  const [copyName, setCopyName] = useState(''), [compareId, setCompareId] = useState(''), [comparison, setComparison] = useState<Change[] | null>(null), [deleteName, setDeleteName] = useState('')
+  const [importValue, setImportValue] = useState<unknown>(null), [importName, setImportName] = useState('')
+  const [executionTask, setExecutionTask] = useState<Resource | null>(null), [executionError, setExecutionError] = useState('')
+  const [sceneDirty, setSceneDirty] = useState(false)
   const formRef = useRef<HTMLDivElement>(null)
-  const selected = versions.find(item => item.version_id === versionId && (!requestedReference || sameReference(item, requestedReference))) || (!requestedReference ? versions[0] : null) || null
+  const approvedNavigation = useRef(false)
+  const selected = detail ? versions.find(item => item.resource_id === selectedId && item.version_id === versionId && item.kind === kind && (!digest || item.content_sha256 === digest)) || null : null
   const selectedCapabilityKey = selected && (selected.kind === 'asset' || selected.kind === 'adaptation') ? capabilityKey(selected) : ''
   const selectedCapability = capabilityDetail && selectedCapabilityKey === capabilityKey(capabilityDetail.resource) ? capabilityDetail : null
-  useEffect(() => {
-    if (!requestedReference || !selected || detailLoading) return
-    const timer = window.setTimeout(() => document.getElementById('resource-generation-entry')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 50)
-    return () => window.clearTimeout(timer)
-  }, [requestedReference, selected, detailLoading])
+  const visibleForm = !!form && form.view === view && (form.resource || '') === selectedId && (form.version || '') === versionId && (form.panel || 'overview') === panel
   const reload = useCallback(() => setRevision(value => value + 1), [])
   const reloadCapabilities = useCallback(() => setCapabilityRevision(value => value + 1), [])
   const onAssetBusy = useCallback((value: boolean) => {setBusy(value); if (!value) reloadCapabilities()}, [reloadCapabilities])
+  const go = (nextView: string, params?: Record<string, string | undefined>) => {
+    if (busy) return
+    navigateWorkspace('resources', nextView, params)
+  }
+  const openReference = (reference: Reference, nextPanel = 'overview', extra?: Record<string, string>) => go(libraryViews[reference.kind], {resource: reference.resource_id, version: reference.version_id, digest: reference.content_sha256, panel: nextPanel, ...extra})
+  const choose = (item: Resource) => {setComparison(null); setCompareId(''); setDeleteName(''); setCopyName(`${item.name} · 副本`); openReference(refOf(item))}
+  const selectNativeResource = (item: Resource) => {approvedNavigation.current = true; setForm(null); setSceneDirty(false); navigateWorkspace('resources', libraryViews[item.kind], {resource: item.resource_id, version: item.version_id, digest: item.content_sha256, panel: 'overview'}); reload()}
+  const openTrial = (id: string, composed = false) => go('trials', {trial: id, type: composed ? 'composed' : 'portable'})
+  const startFromAsset = (asset: Resource, nextKind: 'scene' | 'adaptation') => {
+    if (form && !window.confirm('已有未提交登记表单。新建会丢弃原草稿，是否继续？')) return
+    setForm({id: crypto.randomUUID(), kind: nextKind, base: null, prefill: refOf(asset), expected: '', view: libraryViews[nextKind], panel: 'overview'})
+    go(libraryViews[nextKind])
+  }
+  const openForm = (base: Resource | null) => {
+    if (form && !window.confirm('已有未提交的登记表单。改为新的表单会丢弃该草稿，是否继续？')) return
+    setForm({id: crypto.randomUUID(), kind, base, expected: base ? versions.reduce((latest, item) => item.revision > latest.revision ? item : latest, base).version_id : '', view, resource: selectedId || undefined, version: versionId || undefined, digest: digest || undefined, panel})
+    window.setTimeout(() => formRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 30)
+  }
+  useEffect(() => registerWorkspaceGuard(nextHash => {
+    if (approvedNavigation.current) {approvedNavigation.current = false; return true}
+    if (busy) return false
+    const leavingResources = !nextHash.startsWith('#/resources/')
+    if (!sceneDirty && (!form || !leavingResources)) return true
+    return window.confirm(sceneDirty ? '场景或任务配置有未保存修改。离开会放弃这些修改，是否继续？' : '登记表单尚未提交。离开资源工作区会放弃草稿，是否继续？')
+  }), [sceneDirty, form, busy])
   useEffect(() => {
-    const controller = new AbortController()
-    setLoading(true); setError(''); setList(null)
+    const unload = (event: BeforeUnloadEvent) => {
+      if (sceneDirty || form || busy) {event.preventDefault(); event.returnValue = ''}
+    }
+    window.addEventListener('beforeunload', unload)
+    return () => window.removeEventListener('beforeunload', unload)
+  }, [sceneDirty, form, busy])
+  useEffect(() => {
+    const reference = entry?.instance_ref || entry?.task_ref
+    if (!reference) return
+    navigateWorkspace('resources', libraryViews[reference.kind], {resource: reference.resource_id, version: reference.version_id, digest: reference.content_sha256, panel: reference.kind === 'instance' ? 'generate' : 'validate'}, true)
+  }, [navigation?.requestId])
+  useEffect(() => {setPage(1); setQuery(''); setTag(''); setAssetType(''); setFilters({query: '', tag: ''})}, [kind])
+  useEffect(() => {
+    if (!listing) {setList(null); setLoading(false); return}
+    const controller = new AbortController(); setLoading(true); setError(''); setList(null)
     const params = new URLSearchParams({kind, query: filters.query, tag: filters.tag, page: String(page), page_size: '20'})
     if (kind === 'asset' && assetType) params.set('asset_type', assetType)
     void api<ResourcePage>(`/resources?${params}`, {signal: controller.signal}).then(value => {
@@ -258,13 +293,11 @@ export default function ResourceCenter({showNotice, refreshToken = 0, navigation
       setList(value)
     }).catch(err => {if (!controller.signal.aborted) setError(message(err))}).finally(() => {if (!controller.signal.aborted) setLoading(false)})
     return () => controller.abort()
-  }, [kind, assetType, filters, page, revision, refreshToken])
+  }, [listing, kind, assetType, filters, page, revision, refreshToken])
   useEffect(() => {
-    const controller = new AbortController()
-    setCapabilityPage({}); setCapabilityError('')
-    if (loading || !list?.items.length || (kind !== 'asset' && kind !== 'adaptation')) {setCapabilityLoading(false); return}
+    const controller = new AbortController(); setCapabilityPage({}); setCapabilityError('')
+    if (!listing || loading || !list?.items.length || !['asset', 'adaptation'].includes(kind)) {setCapabilityLoading(false); return}
     setCapabilityLoading(true)
-    // Only inspect the visible page. The endpoint accepts at most twenty exact references.
     void api<AssetCapabilityPage>('/asset-capabilities/summaries', {method: 'POST', body: pretty({references: list.items.map(refOf)}), signal: controller.signal}).then(result => {
       if (controller.signal.aborted) return
       const next = Object.fromEntries(result.items.map(item => [capabilityKey(item.resource), item]))
@@ -272,62 +305,68 @@ export default function ResourceCenter({showNotice, refreshToken = 0, navigation
       setCapabilityPage(next)
     }).catch(err => {if (!controller.signal.aborted) setCapabilityError(message(err))}).finally(() => {if (!controller.signal.aborted) setCapabilityLoading(false)})
     return () => controller.abort()
-  }, [list, loading, kind, capabilityRevision])
+  }, [listing, list, loading, kind, capabilityRevision])
   useEffect(() => {
-    const controller = new AbortController()
-    setCapabilityDetail(null); setCapabilityDetailError('')
-    if (!selected || !selectedCapabilityKey) {setCapabilityDetailLoading(false); return}
+    const controller = new AbortController(); setCapabilityDetail(null); setCapabilityDetailError('')
+    if (!selected || !selectedCapabilityKey || panel !== 'overview') {setCapabilityDetailLoading(false); return}
     setCapabilityDetailLoading(true)
     void api<AssetCapabilitySummary>(`/asset-capabilities/${encodeURIComponent(selected.resource_id)}/versions/${encodeURIComponent(selected.version_id)}`, {signal: controller.signal}).then(result => {
       if (controller.signal.aborted) return
-      if (capabilityKey(result.resource) !== selectedCapabilityKey) throw new Error('能力摘要与所选版本身份不一致，请重新读取')
+      if (capabilityKey(result.resource) !== selectedCapabilityKey) throw new Error('能力摘要与所选版本身份不一致')
       setCapabilityDetail(result)
     }).catch(err => {if (!controller.signal.aborted) setCapabilityDetailError(message(err))}).finally(() => {if (!controller.signal.aborted) setCapabilityDetailLoading(false)})
     return () => controller.abort()
-  }, [selectedCapabilityKey, capabilityRevision, revision, refreshToken])
+  }, [selectedCapabilityKey, panel, capabilityRevision, revision, refreshToken])
   useEffect(() => {
-    if (!selectedId) {setVersions([]); setReferences([]); setExternalReferences([]); return}
-    const controller = new AbortController()
-    setDetailLoading(true); setDetailError(''); setVersions([]); setReferences([]); setExternalReferences([])
-    void Promise.all([api<{items: Resource[]}>(`/resources/${encodeURIComponent(selectedId)}/versions`, {signal: controller.signal}), api<{items: Usage[]; external_items: ExternalUsage[]}>(`/resources/${encodeURIComponent(selectedId)}/references`, {signal: controller.signal})]).then(([v, refs]) => {
+    setVersions([]); setDetailError(''); setComparison(null); setCompareId(''); setDeleteName(''); setSceneDirty(false)
+    if (!detail) {setDetailLoading(false); return}
+    const controller = new AbortController(); setDetailLoading(true)
+    void api<{items: Resource[]}>(`/resources/${encodeURIComponent(selectedId)}/versions`, {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
-      setVersions(v.items); setReferences(refs.items); setExternalReferences(refs.external_items || [])
-      if (requestedReference) {
-        const exact = v.items.find(item => sameReference(item, requestedReference))
-        setVersionId(exact?.version_id || '')
-        if (!exact) setDetailError('指定实例版本不存在或内容摘要已变化；未替换为其他版本。请重新检查任务实例。')
-      } else setVersionId(current => v.items.some(item => item.version_id === current) ? current : v.items[0]?.version_id || '')
+      const exact = versionId ? value.items.find(item => item.version_id === versionId) : value.items[0]
+      if (!exact || exact.kind !== kind || exact.resource_id !== selectedId || (digest && exact.content_sha256 !== digest)) throw new Error('指定资源版本不存在或内容摘要不匹配；未替换为其他版本。')
+      setVersions(value.items); setCopyName(`${exact.name} · 副本`)
+      if (!versionId) navigateWorkspace('resources', view, {resource: exact.resource_id, version: exact.version_id, digest: exact.content_sha256, panel}, true)
     }).catch(err => {if (!controller.signal.aborted) setDetailError(message(err))}).finally(() => {if (!controller.signal.aborted) setDetailLoading(false)})
     return () => controller.abort()
-  }, [selectedId, revision, refreshToken, requestedReference])
-  const choose = (item: Resource) => {setRequestedReference(null); setSelectedId(item.resource_id); setVersionId(item.version_id); setComparison(null); setCompareId(''); setDeleteName(''); setCopyName(`${item.name} · 副本`); setForm(null)}
-  const openTrial = (id: string) => {setTrialId(id); window.setTimeout(() => document.getElementById('native-resource-history')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 30)}
-  const selectNativeResource = (item: Resource) => {setKind(item.kind); setPage(1); setQuery(''); setTag(''); setAssetType(''); setFilters({query: '', tag: ''}); choose(item); reload()}
-  const openForm = (base: Resource | null) => {setFormBase(base); setExpectedVersionId(base ? versions.reduce((latest, item) => item.revision > latest.revision ? item : latest, base).version_id : ''); setForm(base ? 'version' : 'new'); window.setTimeout(() => formRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 30)}
+  }, [detail, selectedId, versionId, digest, kind, revision, refreshToken])
+  useEffect(() => {
+    setProtectionLoaded(false); setReferences([]); setExternalReferences([])
+    if (!detail || panel !== 'versions') return
+    const controller = new AbortController()
+    // Whole-resource deletion must remain protected by references to ALL versions.
+    void api<{items: Usage[]; external_items: ExternalUsage[]}>(`/resources/${encodeURIComponent(selectedId)}/references`, {signal: controller.signal}).then(value => {
+      if (!controller.signal.aborted) {setReferences(value.items); setExternalReferences(value.external_items || []); setProtectionLoaded(true)}
+    }).catch(err => {if (!controller.signal.aborted) setDetailError(message(err))})
+    return () => controller.abort()
+  }, [detail, selectedId, panel, revision, refreshToken])
+  useEffect(() => {
+    setExecutionTask(null); setExecutionError('')
+    if (!selected || panel !== 'validate') return
+    if (selected.kind === 'task') {setExecutionTask(selected); return}
+    if (selected.kind !== 'instance') return
+    const reference = selected.data.task as Reference
+    const controller = new AbortController()
+    void api<Resource>(`/resources/${encodeURIComponent(reference.resource_id)}/versions/${encodeURIComponent(reference.version_id)}`, {signal: controller.signal}).then(value => {
+      if (!sameReference(value, reference)) throw new Error('固定任务身份不匹配')
+      if (!controller.signal.aborted) setExecutionTask(value)
+    }).catch(err => {if (!controller.signal.aborted) setExecutionError(message(err))})
+    return () => controller.abort()
+  }, [selected, panel])
   const save = async (content: Content, uploads: PendingFile[]) => {
+    if (!form) return
     setBusy(true); setTransferNotice('')
     try {
-      const result = await api<Resource>(form === 'version' && formBase ? `/resources/${encodeURIComponent(formBase.resource_id)}/versions` : '/resources', {method: 'POST', body: pretty(form === 'version' && formBase ? {expected_version_id: expectedVersionId, content} : content)})
+      const result = await api<Resource>(form.base ? `/resources/${encodeURIComponent(form.base.resource_id)}/versions` : '/resources', {method: 'POST', body: pretty(form.base ? {expected_version_id: form.expected, content} : content)})
       if (uploads.length) {
         const uploaded = await uploadResourceFiles(refOf(result), uploads, setTransferProgress)
-        if (uploaded.failures.length) {
-          const note = `v${result.revision}（${result.version_id}）元数据已保存，已上传 ${uploaded.uploaded} 个文件，${uploaded.failures.length} 个失败。请在此版本的文件详情中重新选择文件补传，无需再次登记。${uploaded.failures.join('；')}`
-          setTransferNotice(note); showNotice(note, true)
-        } else showNotice(`已登记 v${result.revision} 并上传 ${uploaded.uploaded} 个文件；可在文件详情运行静态检查`)
-      } else showNotice(content.kind === 'asset' || content.kind === 'adaptation' ? '资源元数据已登记，可在固定版本详情补传和检查文件' : '资源元数据已登记')
-      setForm(null); setSelectedId(result.resource_id); setVersionId(result.version_id); setPage(1); reload()
+        if (uploaded.failures.length) {const note = `v${result.revision} 已保存，已上传 ${uploaded.uploaded} 个文件，${uploaded.failures.length} 个失败。可在此版本文件页补传，无需再次登记。${uploaded.failures.join('；')}`; setTransferNotice(note); showNotice(note, true)}
+        else showNotice(`已登记 v${result.revision} 并上传 ${uploaded.uploaded} 个文件`)
+      } else showNotice('已保存固定资源版本')
+      selectNativeResource(result)
     } finally {setBusy(false); setTransferProgress('')}
   }
-  const act = async (action: () => Promise<void>) => {
-    setBusy(true); setDetailError('')
-    try {await action()} catch (err) {setDetailError(message(err)); showNotice(message(err), true)} finally {setBusy(false)}
-  }
-  const openCapabilityReference = (reference: Reference) => void act(async () => {
-    const resource = await api<Resource>(`/resources/${encodeURIComponent(reference.resource_id)}/versions/${encodeURIComponent(reference.version_id)}`)
-    if (!sameReference(resource, reference)) throw new Error('固定引用的内容摘要不一致，未切换到其他版本')
-    setKind(resource.kind); setAssetType(''); setPage(1); setList(null); choose(resource); reload()
-    window.setTimeout(() => document.getElementById('resource-details')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 30)
-  })
+  const act = async (action: () => Promise<void>) => {setBusy(true); setDetailError(''); try {await action()} catch (err) {setDetailError(message(err)); showNotice(message(err), true)} finally {setBusy(false)}}
   const exportBundle = async () => {
     if (!selected) return
     const value = await api<unknown>(`/resources/${encodeURIComponent(selected.resource_id)}/export?version_id=${encodeURIComponent(selected.version_id)}`)
@@ -336,59 +375,45 @@ export default function ResourceCenter({showNotice, refreshToken = 0, navigation
     showNotice('已导出元数据依赖包，包内不包含资源文件')
   }
   const readImport = async (file?: File) => {
-    setImportValue(null); setImportName(''); setError('')
-    if (!file) return
-    try {
-      if (file.size > 2 * 1024 * 1024) throw new Error('元数据包需小于 2 MiB，请勿选择模型或资产文件')
-      const parsed = JSON.parse(await file.text()) as unknown
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('请选择 JSON 元数据包对象')
-      setImportValue(parsed); setImportName(file.name)
-    } catch (err) {setError(`导入文件无效：${message(err)}`)}
+    setImportValue(null); setImportName(''); setError(''); if (!file) return
+    try {if (file.size > 2 * 1024 * 1024) throw new Error('元数据包需小于 2 MiB'); const parsed: unknown = JSON.parse(await file.text()); if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('请选择 JSON 元数据包对象'); setImportValue(parsed); setImportName(file.name)} catch (err) {setError(`导入文件无效：${message(err)}`)}
   }
-  return <div className="registry-center">
-    {entry && navigation && <p className="generation-entry-notice" role="status">来自四路线索引：{navigation.task_name}。{entry.instance_ref ? `仅定位固定实例 ${entry.instance_ref.version_id}；尚未预检或创建作业。` : '此任务尚无可定位的有效固定实例。请先保存并验证实例；未选择其他资源。'}</p>}
-    <div className="registry-heading"><div><h2>资产与场景登记</h2><p>用固定版本连接资产、引擎适配、场景、任务和实例。</p></div><div className="registry-actions"><button className="button secondary" disabled={loading || busy} onClick={reload}><RefreshCw size={15}/>刷新</button><button className="button primary" disabled={busy} onClick={() => openForm(null)}><Plus size={16}/>登记{kindName(kind)}</button></div></div>
-    <div className="registry-notice"><Info size={18}/><p>支持元数据与依赖版本管理，以及资产、引擎适配文件的上传、完整性核对、静态检查和读回。文件静态检查不会自动获得执行资格。下方原生入口另支持 Panda 模板校验、采样和试运行。</p></div>
-    <NativeResourceWorkbench selected={selected} busy={busy} onBusy={setBusy} onCreated={selectNativeResource} onTrial={id => {openTrial(id); reload()}} showNotice={showNotice}/>
-    <div className="registry-tabs" aria-label="资源类型">{kinds.map(item => <button key={item.id} aria-pressed={kind === item.id} disabled={busy} onClick={() => {setKind(item.id); setPage(1); setSelectedId(''); setForm(null); setList(null); reload()}}>{item.name}</button>)}</div>
-    <form className="registry-toolbar" onSubmit={event => {event.preventDefault(); if (!busy) {setFilters({query, tag}); setPage(1)}}}><label>搜索名称与说明<input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索资源" disabled={busy}/></label><label>标签<input value={tag} onChange={event => setTag(event.target.value)} placeholder="精确标签" disabled={busy}/></label>{kind === 'asset' && <label>资产类型<select aria-label="筛选资产类型" value={assetType} disabled={busy} onChange={event => {setAssetType(event.target.value as AssetType | ''); setPage(1)}}><option value="">全部类型</option>{Object.entries(assetTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button type="submit" className="button secondary" disabled={busy}>查询</button><span className="registry-section-note">{kinds.find(item => item.id === kind)?.description}</span></form>
-    {error && <p className="registry-error" role="alert">{error}</p>}
-    {transferNotice && <p className="registry-error" role="alert">{transferNotice}</p>}
-    {transferProgress && <p className="resource-files-progress" role="status"><LoaderCircle size={15} className="spin"/>{transferProgress}</p>}
-    <div ref={formRef}>{form && <ResourceForm key={`${kind}-${form}-${formBase?.version_id || 'new'}`} kind={kind} base={formBase} busy={busy} onClose={() => setForm(null)} onSave={save}/>}</div>
-    <div className="registry-layout">
-      <section className="registry-panel" aria-label={`${kindName(kind)}列表`}><div className="registry-panel-header"><h3>{kindName(kind)}库</h3><span className="registry-count">{list?.total ?? 0} 条登记</span></div>{loading ? <div className="registry-loading" role="status"><LoaderCircle size={17} className="spin"/>正在加载…</div> : list?.items.length ? <>
-          {(kind === 'asset' || kind === 'adaptation') && capabilityError && <div className="asset-capability-batch-error" role="alert"><p>本页能力摘要读取失败：{capabilityError}</p><button type="button" className="text-button" onClick={reloadCapabilities}>重试能力摘要</button></div>}
-          <div className={kind === 'asset' || kind === 'adaptation' ? 'asset-capability-list' : 'registry-list'}>{list.items.map(item => item.kind === 'asset' || item.kind === 'adaptation' ? <AssetCapabilityCard key={capabilityKey(item)} resource={item} summary={capabilityPage[capabilityKey(item)] || null} loading={capabilityLoading} error={capabilityError} selected={selectedId === item.resource_id} busy={busy} onSelect={() => choose(item)} onRetry={reloadCapabilities} onOpenReference={openCapabilityReference}/> : <button key={item.resource_id} className="registry-item" aria-pressed={selectedId === item.resource_id} disabled={busy} onClick={() => choose(item)}><div className="registry-item-title"><strong>{item.name}</strong><small>v{item.revision}</small></div><p>{item.description || '暂无说明'}</p><div className="registry-chips"><span className="registry-chip pending">元数据登记</span>{item.source.origin === 'official' && <span className="registry-chip">官方来源声明 · 未核实</span>}{item.tags.map(value => <span className="registry-chip" key={value}>{value}</span>)}</div></button>)}</div>
-        </> : <div className="registry-empty"><Box size={26}/><strong>暂无匹配的{kindName(kind)}</strong><p>登记来源和配置后，可在这里查看版本与依赖。</p></div>}
-        <div className="registry-pagination"><span>第 {page} / {Math.max(1, list?.total_pages || 1)} 页</span><div className="registry-actions"><button className="button secondary" disabled={busy || loading || page <= 1} onClick={() => setPage(value => value - 1)}>上一页</button><button className="button secondary" disabled={busy || loading || page >= (list?.total_pages || 1)} onClick={() => setPage(value => value + 1)}>下一页</button></div></div>
-      </section>
-      <section className="registry-panel" id="resource-details" aria-label="资源详情"><div className="registry-panel-header"><h3>{selected?.name || '版本与依赖'}</h3>{selected && <span className="registry-chip">v{selected.revision}</span>}</div><div className="registry-panel-body">
-        {detailError && <p className="registry-error" role="alert">{detailError}</p>}
-        {detailLoading ? <div className="registry-loading" role="status"><LoaderCircle size={17} className="spin"/>正在读取版本…</div> : selected ? <>
-          <label>查看版本<select aria-label="查看资源版本" value={selected.version_id} disabled={busy} onChange={event => {setRequestedReference(null); setVersionId(event.target.value); setComparison(null)}}>{versions.map(item => <option key={item.version_id} value={item.version_id}>v{item.revision} · {date(item.created_at)}</option>)}</select></label>
-          <dl className="registry-metadata"><dt>类型</dt><dd>{kindName(selected.kind)}</dd><dt>资源 ID</dt><dd><code>{selected.resource_id}</code></dd><dt>版本 ID</dt><dd><code>{selected.version_id}</code></dd><dt>内容摘要</dt><dd><code>{selected.content_sha256}</code></dd><dt>来源</dt><dd>{selected.source.origin === 'official' ? '官方来源声明，尚未核实' : '自定义'}<br/>{selected.source.uri || '未填写 URI'}</dd><dt>上游版本</dt><dd>{selected.source.upstream_version || '未填写'}</dd><dt>许可证</dt><dd>{selected.source.license || '未填写'}</dd><dt>登记检查状态</dt><dd>{selected.validation?.reason || '仅登记元数据；文件与引擎未检查'}</dd>{selected.derived_from && <><dt>派生自</dt><dd>{selected.derived_from.resource_id} / {selected.derived_from.version_id}</dd></>}</dl>
-          {selected.description && <p className="registry-section-note">{selected.description}</p>}
-          {(selected.kind === 'asset' || selected.kind === 'adaptation') && <section aria-label="所选版本能力摘要"><div className="asset-capability-detail-header"><h4>此版本的能力与依赖</h4><button type="button" className="text-button" disabled={capabilityDetailLoading} onClick={reloadCapabilities}><RefreshCw size={13}/>刷新摘要</button></div>{capabilityDetailLoading ? <p className="asset-capability-loading" role="status"><LoaderCircle size={14} className="spin"/>正在读取固定版本的历史检查…</p> : capabilityDetailError ? <p className="registry-error" role="alert">{capabilityDetailError}</p> : selectedCapability && <AssetCapabilityDetails summary={selectedCapability} busy={busy} onOpenReference={openCapabilityReference}/>}</section>}
-          <div className="registry-actions"><button className="button secondary" disabled={busy} onClick={() => openForm(selected)}><Plus size={14}/>基于此版本登记修改</button><button className="button secondary" disabled={busy} onClick={() => void act(exportBundle)}><Download size={14}/>导出元数据包 JSON（不含文件）</button></div>
-          <ResourcePackageExport key={`package/${selected.resource_id}/${selected.version_id}`} resource={selected} busy={busy} onBusy={setBusy} showNotice={showNotice}/>
-          <details><summary>查看配置与固定引用</summary><pre>{pretty(selected.data)}</pre></details>
-          {(selected.kind === 'asset' || selected.kind === 'adaptation') && <ResourceFiles key={`${selected.resource_id}/${selected.version_id}`} resource={selected} busy={busy} onBusy={onAssetBusy} showNotice={showNotice}/>}
-          {(selected.kind === 'asset' || selected.kind === 'adaptation') && <Suspense fallback={<p role="status">正在准备资产预览…</p>}><AssetPreview key={`asset-preview/${selected.resource_id}/${selected.version_id}`} resource={selected} busy={busy} onBusy={onAssetBusy} showNotice={showNotice}/></Suspense>}
-          <details><summary>复制为独立资源</summary><p>保留配置和依赖，生成独立资源 ID 与派生来源记录。</p><div className="registry-form"><label className="registry-wide">副本名称<input value={copyName} onChange={event => setCopyName(event.target.value)} disabled={busy}/></label><div className="registry-wide"><button className="button secondary" disabled={busy || !copyName.trim()} onClick={() => void act(async () => {const result = await api<Resource>(`/resources/${encodeURIComponent(selected.resource_id)}/copies`, {method: 'POST', body: pretty({version_id: selected.version_id, name: copyName.trim()})}); choose(result); reload(); showNotice('已复制资源元数据')})}><Copy size={14}/>创建副本</button></div></div></details>
+  const nativeProps = {busy, onBusy: setBusy, onCreated: selectNativeResource, onTrial: (id: string) => {approvedNavigation.current = true; navigateWorkspace('resources', 'trials', {trial: id, type: 'portable'}); reload()}, showNotice}
+  const composedProps = {busy, onBusy: setBusy, onSaved: selectNativeResource, onChanged: reload, showNotice, revision: revision + refreshToken, onTrial: (id: string) => {approvedNavigation.current = true; navigateWorkspace('resources', 'trials', {trial: id, type: 'composed'})}}
+  return <div className="registry-center resource-workspace">
+    {entry && navigation && <p className="generation-entry-notice">来自四路线索引：{navigation.task_name}。{entry.instance_ref ? '已定位固定实例；尚未创建或执行作业。' : entry.task_ref ? '已定位固定任务，可先采样实例；尚未执行。' : '尚无可定位的有效固定实例。'}</p>}
+    {error && <p className="registry-error" role="alert">{error}</p>}{transferNotice && <p className="registry-error" role="alert">{transferNotice}</p>}{transferProgress && <p role="status">{transferProgress}</p>}
+    {form && !visibleForm && <p className="registry-notice">保留了一份未提交的{kindName(form.kind)}登记表单。<button className="text-button" disabled={busy} onClick={() => go(form.view, {resource: form.resource, version: form.version, digest: form.digest, panel: form.panel})}>返回草稿</button></p>}
+    <div ref={formRef} hidden={!visibleForm}>{form && <ResourceForm key={form.id} kind={form.kind} base={form.base} prefill={form.prefill} busy={busy} onClose={() => setForm(null)} onSave={save}/>}</div>
+    {view === 'overview' && <section className="registry-panel resource-start"><div className="registry-panel-body"><h3>从资产到可复用的任务</h3><div className="resource-flow" aria-label="资产场景任务实例流程">{[['assets', '1', '资产', '机器人、操作物体与环境，可用于多个场景'], ['scenes', '2', '场景', '组合资产并安排布局，同一场景可用于多个任务'], ['tasks', '3', '任务', '绑定场景与成功判据，一个任务可采样多个实例'], ['instances', '4', '固定实例', '保存实际初态，供试运行、模型评测和数据生成复用']].map(([destination, number, title, description]) => <button key={destination} onClick={() => go(destination)} disabled={busy}><span>{number}</span><strong>{title}</strong><p>{description}</p></button>)}</div><div className="registry-actions"><button className="button primary" onClick={() => go('tasks', {start: 'template'})}>从 Panda 模板开始</button><button className="button secondary" onClick={() => go('import')}>导入已有资源包</button></div><p>选择入口只打开页面。创建模板、原生采样和试运行均需单独发起。</p></div></section>}
+    {view === 'tasks' && route.params.get('start') === 'template' && <><button className="text-button" disabled={busy} onClick={() => go('tasks')}>← 返回任务库</button><NativeResourceWorkbench selected={null} mode="template" {...nativeProps}/></>}
+    {listing && <><div className="resource-library-heading"><h3>{kindName(kind)}库</h3><div className="registry-actions">{kind === 'task' && <button className="button secondary" disabled={busy} onClick={() => go('tasks', {start: 'template'})}>从模板开始</button>}{kind === 'task' && <button className="button primary" disabled={busy} onClick={() => go('scenes')}>选择场景创建任务</button>}{kind === 'instance' && <button className="button primary" disabled={busy} onClick={() => go('tasks')}>选择任务采样实例</button>}<button className="button secondary" disabled={busy} onClick={() => openForm(null)}><Plus size={16}/>{['task', 'instance'].includes(kind) ? '高级元数据登记' : `登记${kindName(kind)}`}</button></div></div>
+      <form className="registry-toolbar" onSubmit={event => {event.preventDefault(); if (!busy) {setFilters({query, tag}); setPage(1)}}}><label>搜索名称与说明<input value={query} onChange={event => setQuery(event.target.value)} disabled={busy}/></label><label>标签<input value={tag} onChange={event => setTag(event.target.value)} disabled={busy}/></label>{kind === 'asset' && <label>资产类型<select aria-label="筛选资产类型" value={assetType} disabled={busy} onChange={event => {setAssetType(event.target.value as AssetType | ''); setPage(1)}}><option value="">全部类型</option>{Object.entries(assetTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}<button className="button secondary" disabled={busy}>查询</button></form>
+      <section className="registry-panel" aria-label={`${kindName(kind)}列表`}><div className="registry-panel-header"><h3>{kinds.find(item => item.id === kind)?.description}</h3><span>{list?.total ?? '—'} 条登记</span></div>{loading ? <p className="registry-loading" role="status">正在加载…</p> : list?.items.length ? <>{capabilityError && <p className="registry-error" role="alert">{capabilityError}<button className="text-button" onClick={reloadCapabilities}>重试能力摘要</button></p>}<div className={['asset', 'adaptation'].includes(kind) ? 'asset-capability-list' : 'registry-list'}>{list.items.map(item => item.kind === 'asset' || item.kind === 'adaptation' ? <AssetCapabilityCard key={capabilityKey(item)} resource={item} summary={capabilityPage[capabilityKey(item)] || null} loading={capabilityLoading} error={capabilityError} selected={false} busy={busy} onSelect={() => choose(item)} onRetry={reloadCapabilities} onOpenReference={openReference}/> : <button key={item.resource_id} className="registry-item" disabled={busy} onClick={() => choose(item)}><div className="registry-item-title"><strong>{item.name}</strong><small>v{item.revision}</small></div><p>{item.description || kinds.find(value => value.id === item.kind)?.description}</p><small>{item.kind === 'scene' ? `${Array.isArray(item.data.objects) ? item.data.objects.length : 0} 个资产节点` : item.kind === 'task' ? `任务模板：${String(item.data.template_id || '未指定')}` : `固定初态 · seed ${String(item.data.seed ?? '—')}`}</small></button>)}</div></> : <div className="registry-empty"><Box size={26}/><strong>暂无匹配的{kindName(kind)}</strong><p>登记资源或从模板开始。</p></div>}<div className="registry-pagination"><span>第 {page} / {Math.max(1, list?.total_pages || 1)} 页</span><div className="registry-actions"><button className="button secondary" disabled={busy || loading || page <= 1} onClick={() => setPage(value => value - 1)}>上一页</button><button className="button secondary" disabled={busy || loading || page >= (list?.total_pages || 1)} onClick={() => setPage(value => value + 1)}>下一页</button></div></div></section></>}
+    {detail && <><button className="text-button" disabled={busy} onClick={() => go(view)}>← 返回{kindName(kind)}库</button><section className="registry-panel" id="resource-details" aria-label="资源详情"><div className="registry-panel-header"><h3>{selected?.name || '固定版本详情'}</h3>{selected && <label>查看版本<select aria-label="查看资源版本" value={selected.version_id} disabled={busy} onChange={event => {const value = versions.find(item => item.version_id === event.target.value); if (value) openReference(refOf(value), panel)}}>{versions.map(item => <option key={item.version_id} value={item.version_id}>v{item.revision} · {date(item.created_at)}</option>)}</select></label>}</div><div className="registry-panel-body">{detailError && <p className="registry-error" role="alert">{detailError}</p>}{detailLoading ? <p role="status">正在读取指定版本…</p> : selected ? <>
+      <nav className="resource-detail-tabs" aria-label="资源详情分区">{panels[selected.kind].map(value => <button key={value} aria-current={value === panel ? 'page' : undefined} disabled={busy} onClick={() => openReference(refOf(selected), value)}>{panelNames[value]}</button>)}</nav>
+      {panel === 'overview' && <>{selected.description && <p>{selected.description}</p>}<p>{kindName(selected.kind)} · v{selected.revision} · {selected.validation?.reason || '已登记；原生能力需查看对应检查记录'}</p><div className="registry-actions"><button className="button secondary" disabled={busy} onClick={() => openReference(refOf(selected), 'relations')}>查看上游与下游资源</button>{selected.kind === 'asset' && <><button className="button primary" disabled={busy} onClick={() => startFromAsset(selected, 'scene')}>用此资产创建场景</button><button className="button secondary" disabled={busy} onClick={() => startFromAsset(selected, 'adaptation')}>登记此资产的引擎适配</button></>}{selected.kind === 'scene' && <button className="button primary" disabled={busy} onClick={() => openReference(refOf(selected), 'configure', {action: 'create-task'})}>用此场景创建任务</button>}{selected.kind === 'task' && <button className="button primary" disabled={busy} onClick={() => openReference(refOf(selected), 'validate')}>检查并采样实例</button>}{selected.kind === 'instance' && <><button className="button primary" disabled={busy} onClick={() => openReference(refOf(selected), 'evaluate')}>用此实例评测模型</button><button className="button secondary" disabled={busy} onClick={() => openReference(refOf(selected), 'generate')}>用此实例生成数据</button></>}</div>
+          {(selected.kind === 'asset' || selected.kind === 'adaptation') && <section aria-label="所选版本能力摘要"><div className="asset-capability-detail-header"><h4>此版本的能力与依赖</h4><button type="button" className="text-button" disabled={capabilityDetailLoading} onClick={reloadCapabilities}><RefreshCw size={13}/>刷新摘要</button></div>{capabilityDetailLoading ? <p className="asset-capability-loading" role="status"><LoaderCircle size={14} className="spin"/>正在读取固定版本的历史检查…</p> : capabilityDetailError ? <p className="registry-error" role="alert">{capabilityDetailError}</p> : selectedCapability && <AssetCapabilityDetails summary={selectedCapability} busy={busy} onOpenReference={openReference}/>}</section>}
+      <details><summary>来源与固定身份</summary>
+          <dl className="registry-metadata"><dt>类型</dt><dd>{kindName(selected.kind)}</dd><dt>资源 ID</dt><dd><code>{selected.resource_id}</code></dd><dt>版本 ID</dt><dd><code>{selected.version_id}</code></dd><dt>内容摘要</dt><dd><code>{selected.content_sha256}</code></dd><dt>来源</dt><dd>{selected.source.origin === 'official' ? '官方来源声明，尚未核实' : '自定义'}<br/>{selected.source.uri || '未填写 URI'}</dd><dt>上游版本</dt><dd>{selected.source.upstream_version || '未填写'}</dd><dt>许可证</dt><dd>{selected.source.license || '未填写'}</dd><dt>登记检查状态</dt><dd>{selected.validation?.reason || '仅登记元数据；文件与引擎未检查'}</dd>{selected.derived_from && <><dt>派生自</dt><dd><button className="text-button" disabled={busy} onClick={() => openReference(selected.derived_from!)}>查看固定来源版本</button></dd></>}</dl>
+      </details>{selected.kind === 'instance' && <details><summary>已保存的初始状态</summary><pre>{pretty(selected.data.initial_state)}</pre></details>}</>}
+      {panel === 'relations' && <ResourceRelations resource={selected} busy={busy} onOpen={openReference} onTrial={openTrial}/>}
+      {panel === 'preview' && <><ResourceFiles key={`${selected.resource_id}/${selected.version_id}`} resource={selected} busy={busy} onBusy={onAssetBusy} showNotice={showNotice}/><Suspense fallback={<p role="status">正在准备资产预览…</p>}><AssetPreview key={`asset-preview/${selected.version_id}`} resource={selected} busy={busy} onBusy={onAssetBusy} showNotice={showNotice}/></Suspense></>}
+      {panel === 'configure' && (selected.kind === 'scene' ? route.params.get('action') === 'create-task' ? <ComposedTaskPanel resource={selected} mode="actions" onDirtyChange={setSceneDirty} {...composedProps}/> : <Suspense fallback={<p role="status">正在准备场景编辑器…</p>}><SceneEditor key={selected.version_id} resource={selected} expectedVersionId={versions.reduce((latest, item) => item.revision > latest.revision ? item : latest, selected).version_id} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} showNotice={showNotice} onDirtyChange={setSceneDirty} onOpenReference={openReference}/></Suspense> : <><button className="button primary" disabled={busy} onClick={() => openForm(selected)}>基于此版本修改配置</button><pre>{pretty(selected.data)}</pre></>)}
+      {panel === 'validate' && <>{selected.kind === 'scene' ? <><p>在场景编辑器中保存布局，并对固定版本发起原生预览。通过物理检查后，可继续创建任务。</p><button className="button primary" onClick={() => openReference(refOf(selected), 'configure')}>打开场景编辑与原生预览</button></> : executionError ? <p className="registry-error" role="alert">{executionError}</p> : !executionTask ? <p role="status">正在读取固定任务绑定…</p> : executionTask.data.template_id === 'composed_panda_push_v1' ? <ComposedTaskPanel resource={selected} mode="actions" {...composedProps}/> : executionTask.data.template_id === 'portable_panda_push_cube_v1' ? <NativeResourceWorkbench selected={selected} mode="actions" {...nativeProps}/> : <p>此任务模板暂无本工作区的原生采样入口。可查看固定配置与已有验证记录。</p>}</>}
+      {panel === 'evaluate' && <ResourceEvaluationPanel key={selected.version_id} resource={selected} busy={busy} onBusy={setBusy} showNotice={showNotice}/>}
+      {panel === 'generate' && <ResourceGenerationPanel key={selected.version_id} resource={selected} busy={busy} onBusy={setBusy} onChanged={reload} showNotice={showNotice}/>}
+      {panel === 'versions' && <><div className="registry-actions"><button className="button secondary" disabled={busy} onClick={() => openForm(selected)}><Plus size={14}/>基于此版本登记修改</button><button className="button secondary" disabled={busy} onClick={() => void act(exportBundle)}><Download size={14}/>导出元数据依赖包</button></div><ResourcePackageExport resource={selected} busy={busy} onBusy={setBusy} showNotice={showNotice}/><details><summary>查看配置与固定引用</summary><pre>{pretty(selected.data)}</pre></details>
+          <details><summary>复制为独立资源</summary><p>保留配置和依赖，生成独立资源 ID 与派生来源记录。</p><div className="registry-form"><label className="registry-wide">副本名称<input value={copyName} onChange={event => setCopyName(event.target.value)} disabled={busy}/></label><div className="registry-wide"><button className="button secondary" disabled={busy || !copyName.trim()} onClick={() => void act(async () => {const result = await api<Resource>(`/resources/${encodeURIComponent(selected.resource_id)}/copies`, {method: 'POST', body: pretty({version_id: selected.version_id, name: copyName.trim()})}); selectNativeResource(result); showNotice('已复制资源元数据')})}><Copy size={14}/>创建副本</button></div></div></details>
           <details><summary>版本比较</summary><p>比较所查看版本与同一资源的另一个版本。</p><div className="registry-form"><label>另一版本<select value={compareId} onChange={event => {setCompareId(event.target.value); setComparison(null)}} disabled={busy}><option value="">选择版本</option>{versions.filter(item => item.version_id !== selected.version_id).map(item => <option key={item.version_id} value={item.version_id}>v{item.revision}</option>)}</select></label><div className="registry-actions"><button className="button secondary" disabled={busy || !compareId || compareId === selected.version_id} onClick={() => void act(async () => {const value = await api<{changes: Change[]}>(`/resources/${encodeURIComponent(selected.resource_id)}/compare?left=${encodeURIComponent(selected.version_id)}&right=${encodeURIComponent(compareId)}`); setComparison(value.changes)})}><GitCompareArrows size={14}/>比较</button></div></div>{comparison && (comparison.length ? <div className="registry-table-wrap"><table className="registry-table"><thead><tr><th>字段</th><th>查看版本</th><th>另一版本</th></tr></thead><tbody>{comparison.map((change, index) => <tr key={`${change.path}-${index}`}><td>{change.path}</td><td><code>{pretty(change.before) ?? '未定义'}</code></td><td><code>{pretty(change.after) ?? '未定义'}</code></td></tr>)}</tbody></table></div> : <p>两个版本没有内容差异。</p>)}</details>
-          <details><summary>被引用情况 · {references.length + externalReferences.length} 项</summary>{references.length > 0 && <div className="registry-ref-list">{references.map((item, index) => <p key={index} className="registry-section-note">{kindName(item.source.kind)} {item.source.resource_id} · {item.source.version_id}<br/>字段：{item.path}</p>)}</div>}{externalReferences.map(item => <div className="native-external-ref" key={`${item.owner_kind}-${item.owner_id}-${item.version_id}`}><p>外部引用：{item.owner_kind === 'resource_trial' ? '原生试运行（resource_trial）' : item.owner_kind}<br/><code>{item.owner_id}</code><br/>受保护版本：<code>{item.version_id}</code></p>{item.owner_kind === 'resource_trial' && <button className="button secondary" disabled={busy} onClick={() => openTrial(item.owner_id)}>查看引用的试运行</button>}</div>)}{!references.length && !externalReferences.length && <p>当前没有其他资源版本或外部试运行引用此资源。删除时服务端会再次检查。</p>}</details>
-          <details><summary>删除资源登记</summary><div className="registry-delete"><p>删除此资源及全部版本的元数据。已有引用会阻止删除；导出的元数据包不包含实际资产文件。</p>{references.length + externalReferences.length > 0 ? <p>有 {references.length} 项资源引用、{externalReferences.length} 项外部试运行引用，暂不能删除。请先处理资源依赖或删除相应试运行记录。</p> : <><label>输入名称「{selected.name}」确认<input value={deleteName} onChange={event => setDeleteName(event.target.value)} disabled={busy} autoComplete="off"/></label><div><button className="button danger" disabled={busy || deleteName !== selected.name} onClick={() => void act(async () => {await api(`/resources/${encodeURIComponent(selected.resource_id)}`, {method:'DELETE'}); setSelectedId(''); setForm(null); reload(); showNotice('已删除资源登记')})}><Trash2 size={14}/>删除登记及版本</button></div></>}</div></details>
-        </> : !detailError && <div className="registry-empty"><FileJson size={26}/><strong>选择一个资源</strong><p>查看固定版本、来源、配置与引用关系。</p></div>}
-      </div></section>
-    </div>
-    {selected?.kind === 'scene' && !detailLoading && <Suspense fallback={<p role="status">正在准备场景组合编辑器…</p>}><SceneEditor key={`scene-editor/${selected.resource_id}/${selected.version_id}`} resource={selected} expectedVersionId={versions.reduce((latest, item) => item.revision > latest.revision ? item : latest, selected).version_id} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} showNotice={showNotice}/></Suspense>}
-    <ComposedTaskPanel resource={detailLoading ? null : selected} busy={busy} onBusy={setBusy} onSaved={selectNativeResource} onChanged={reload} showNotice={showNotice} revision={revision + refreshToken}/>
-    {selected?.kind === 'instance' && !detailLoading && <ResourceEvaluationPanel key={`evaluation-${selected.version_id}`} resource={selected} busy={busy} onBusy={setBusy} showNotice={showNotice}/>}
-    {selected?.kind === 'instance' && !detailLoading && <div id="resource-generation-entry" className="generation-entry-target"><ResourceGenerationPanel key={selected.version_id} resource={selected} busy={busy} onBusy={setBusy} onChanged={reload} showNotice={showNotice}/></div>}
-    <NativeResourceHistory busy={busy} onBusy={setBusy} showNotice={showNotice} revision={revision + refreshToken} trialId={trialId} onSelect={setTrialId} onDeleted={reload}/>
-    <ResourceByteGC busy={busy} onBusy={setBusy} revision={revision + refreshToken}/>
-    <ResourcePackageImport busy={busy} onBusy={setBusy} showNotice={showNotice} onImported={selectNativeResource}/>
+      {protectionLoaded ? <>
+          <details><summary>删除资源登记</summary><div className="registry-delete"><p>删除此资源及全部版本的元数据。已有引用会阻止删除；导出的元数据包不包含实际资产文件。</p>{references.length + externalReferences.length > 0 ? <p>有 {references.length} 项资源引用、{externalReferences.length} 项外部试运行引用，暂不能删除。请先处理资源依赖或删除相应试运行记录。</p> : <><label>输入名称「{selected.name}」确认<input value={deleteName} onChange={event => setDeleteName(event.target.value)} disabled={busy} autoComplete="off"/></label><div><button className="button danger" disabled={busy || deleteName !== selected.name} onClick={() => void act(async () => {await api(`/resources/${encodeURIComponent(selected.resource_id)}`, {method:'DELETE'}); approvedNavigation.current = true; navigateWorkspace('resources', view); setForm(null); reload(); showNotice('已删除资源登记')})}><Trash2 size={14}/>删除登记及版本</button></div></>}</div></details>
+      </> : <p>正在核对全部版本的删除保护；读取失败时不开放删除。</p>}</>}
+    </> : !detailError && <p>未找到指定版本。</p>}</div></section></>}
+    {view === 'trials' && <><p>全部资源的配置试运行记录。此处不属于某一个任务或实例。</p><div className="registry-actions"><button className="button secondary" disabled={busy} onClick={() => go('trials', {type: 'portable'})}>Panda 模板记录</button><button className="button secondary" disabled={busy} onClick={() => go('trials', {type: 'composed'})}>组合场景任务记录</button></div>{route.params.get('type') === 'composed' ? <ComposedTaskPanel resource={null} mode="history" initialTrialId={route.params.get('trial') || ''} {...composedProps}/> : <NativeResourceHistory busy={busy} onBusy={setBusy} showNotice={showNotice} revision={revision + refreshToken} trialId={route.params.get('trial') || ''} onSelect={id => go('trials', {trial: id, type: 'portable'})} onDeleted={reload}/>}</>}
+    {view === 'maintenance' && <ResourceByteGC busy={busy} onBusy={setBusy} revision={revision + refreshToken}/>}
+    {view === 'import' && <><ResourcePackageImport busy={busy} onBusy={setBusy} showNotice={showNotice} onImported={selectNativeResource}/>
     <section className="registry-panel"><div className="registry-panel-header"><h3>导入元数据依赖包 JSON（不含文件）</h3><Upload size={18}/></div><div className="registry-panel-body"><p className="registry-section-note">选择本平台导出的 JSON 包。服务端检查内容摘要及依赖关系，并复用已存在的版本；包内资源仍为未验证状态，不会下载或加载文件。</p><div className="registry-toolbar"><label>选择元数据包 JSON<input className="registry-file-input" type="file" accept=".json,application/json" disabled={busy} onChange={event => void readImport(event.target.files?.[0])}/></label><button className="button secondary" disabled={busy || !importValue} onClick={() => void act(async () => {const result = await api<{roots: Resource[]; imported_versions: number; existing_versions: number}>('/resources/import', {method:'POST', body: pretty(importValue)}); setImportValue(null); setImportName(''); if (result.roots[0]) selectNativeResource(result.roots[0]); else reload(); showNotice(`已导入 ${result.imported_versions} 个版本，复用 ${result.existing_versions} 个已有版本`)})}><Upload size={14}/>导入元数据包{importName ? ` ${importName}` : ''}</button></div></div></section>
+    </>}
   </div>
 }

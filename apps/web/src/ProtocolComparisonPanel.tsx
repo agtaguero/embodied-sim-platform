@@ -181,13 +181,16 @@ function Report({report}: {report: ComparisonSnapshot}) {
   </div>
 }
 
-export default function ProtocolComparisonPanel({planId}: {planId: string}) {
+export default function ProtocolComparisonPanel({planId = '', active = true, navigation, onNavigate}: {planId?: string; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const [source, setSource] = useState<'protocol_cases' | 'robotwin_native' | 'robocasa_native_stream'>('protocol_cases')
-  const [scope, setScope] = useState<'current' | 'all'>('current'), [offset, setOffset] = useState(0)
+  const [scope, setScope] = useState<'current' | 'all'>(planId ? 'current' : 'all'), [offset, setOffset] = useState(0)
   const [page, setPage] = useState<Page<ExecutionChoice>>({items: [], total: 0}), [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState<ExecutionChoice[]>([])
   const [listLoading, setListLoading] = useState(true), [listError, setListError] = useState('')
   const [snapshot, setSnapshot] = useState<ComparisonSnapshot | null>(null), [reportLoading, setReportLoading] = useState(false), [reportError, setReportError] = useState('')
+  const locationKey = navigation?.toString()
+  useEffect(() => {if (!active) return; const source = navigation?.get('source'); if (source === 'protocol_cases' || source === 'robotwin_native' || source === 'robocasa_native_stream') setSource(source)}, [active, locationKey])
+  useEffect(() => {setScope(planId ? 'current' : 'all')}, [planId])
   const reportController = useRef<AbortController | null>(null)
   const invalidateReport = () => {
     reportController.current?.abort(); reportController.current = null
@@ -196,16 +199,17 @@ export default function ProtocolComparisonPanel({planId}: {planId: string}) {
   useEffect(() => () => reportController.current?.abort(), [])
   useEffect(() => {invalidateReport(); setOffset(0)}, [planId])
   useEffect(() => {
+    if (!active) return
     const controller = new AbortController()
     setListLoading(true); setListError(''); setPage({items: [], total: 0})
     const query = new URLSearchParams({offset: String(offset), limit: String(choicePageSize)})
-    if (scope === 'current') query.set('plan_id', planId)
+    if (scope === 'current' && planId) query.set('plan_id', planId)
     void api<Page<ExecutionChoice>>(`${source === 'robocasa_native_stream' ? '/protocol-comparison-sources/robocasa-native' : source === 'robotwin_native' ? '/protocol-comparison-sources/robotwin-native' : '/protocol-executions'}?${query}`, {signal: controller.signal}).then(value => {
       if (!controller.signal.aborted) setPage(value)
     }).catch(error => {if (!controller.signal.aborted) setListError(failure(error))})
       .finally(() => {if (!controller.signal.aborted) setListLoading(false)})
     return () => controller.abort()
-  }, [planId, scope, source, offset, revision])
+  }, [active, planId, scope, source, offset, revision])
   const toggle = (item: ExecutionChoice) => {
     invalidateReport()
     setSelected(previous => previous.some(value => value.id === item.id) ? previous.filter(value => value.id !== item.id) : previous.length < 4 ? [...previous, item] : previous)
@@ -225,7 +229,7 @@ export default function ProtocolComparisonPanel({planId}: {planId: string}) {
   return <section className="protocol-comparison" aria-label="协议执行结果比较">
     <div className="pc-heading"><div><h3>协议执行结果比较</h3><p>选择 2–4 份冻结执行，检查条件与完整分母，再并列查看结果。</p></div><span className="badge status-queued">只读历史快照 · 非官方成绩</span></div>
     <p className="pc-muted">历史模型无需处于 READY 状态。这里仅查询已保存的执行和结果，不启动执行或探测运行环境。</p>
-    <div className="pc-picker-controls"><label>执行来源<select aria-label="比较执行来源" value={source} onChange={event => {invalidateReport(); setSource(event.target.value as typeof source); setOffset(0)}}><option value="protocol_cases">冻结协议案例（LIBERO）</option><option value="robotwin_native">RoboTwin 原生双臂槽位</option><option value="robocasa_native_stream">RoboCasa 原生厨房顺序流</option></select></label><label>比较记录范围<select aria-label="比较记录范围" value={scope} onChange={event => {invalidateReport(); setScope(event.target.value as 'current' | 'all'); setOffset(0)}}><option value="current">当前计划</option><option value="all">全部计划</option></select></label><button className="button secondary" disabled={listLoading} onClick={() => setRevision(old => old + 1)}>刷新可选执行</button></div>
+    <div className="pc-picker-controls"><label>执行来源<select aria-label="比较执行来源" value={source} onChange={event => {invalidateReport(); setSource(event.target.value as typeof source); onNavigate?.({source: event.target.value}); setOffset(0)}}><option value="protocol_cases">冻结协议案例（LIBERO）</option><option value="robotwin_native">RoboTwin 原生双臂槽位</option><option value="robocasa_native_stream">RoboCasa 原生厨房顺序流</option></select></label><label>比较记录范围<select aria-label="比较记录范围" value={scope} onChange={event => {invalidateReport(); setScope(event.target.value as 'current' | 'all'); setOffset(0)}}><option value="current" disabled={!planId}>当前计划</option><option value="all">全部计划</option></select></label><button className="button secondary" disabled={listLoading} onClick={() => setRevision(old => old + 1)}>刷新可选执行</button></div>
     {scope === 'all' && <p className="pc-warning">全部计划中的执行可能具有不同协议、案例范围、初态、种子或捕获条件。允许选择后并列展示，只有条件证据齐全且一致、结果完整时才计算差值。</p>}
     {listError && <p className="registry-error" role="alert">执行列表读取失败：{listError}</p>}
     {listLoading && <p role="status">正在读取可选执行…</p>}

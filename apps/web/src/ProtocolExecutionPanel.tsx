@@ -3,7 +3,7 @@ import {api} from './api'
 import {isSingleArmModel, modelOptionLabel} from './external-models'
 import type {ModelOptionIdentity} from './external-models'
 import type {Run} from './api'
-import ProtocolComparisonPanel from './ProtocolComparisonPanel'
+import {workspaceHref} from './workspace-navigation'
 import './protocol-execution.css'
 
 type Status = 'READY' | 'BLOCKED' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
@@ -64,7 +64,7 @@ function Qualification({value}: {value: Binding}) {
   </div>
 }
 
-export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan; onSelectRun?: (run: Run) => void}) {
+export default function ProtocolExecutionPanel({plan, onSelectRun, active = true, navigation, onNavigate}: {plan: Plan; onSelectRun?: (run: Run) => void; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const [options, setOptions] = useState<Options | null>(null)
   const [modelId, setModelId] = useState(''), [capture, setCapture] = useState(true)
   const [referenceSeed, setReferenceSeed] = useState('42')
@@ -78,35 +78,39 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
   const [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState(''), [revision, setRevision] = useState(0)
   const initialized = useRef(false), actionController = useRef<AbortController | null>(null)
   const requestKey = useRef({body: '', key: ''})
+  const locationKey = navigation?.toString()
+  useEffect(() => {if (!active || !navigation) return; setModelId(navigation.get('model') || ''); setExecutionId(navigation.get('execution') || '')}, [active, locationKey])
   const isReference = plan.protocolId === referenceProtocol
   const supported = !!options?.supported_protocol_ids.includes(plan.protocolId)
 
   useEffect(() => () => actionController.current?.abort(), [])
   useEffect(() => {setPreview(null)}, [plan.archived, modelId, capture, referenceSeed])
   useEffect(() => {
+    if (!active) return
     const controller = new AbortController()
     setOptionsLoading(true); setOptionsError('')
     void api<Options>(`/protocol-executions/options?plan_id=${encodeURIComponent(plan.id)}`, {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
       setOptions({...value, models: value.models.filter(model => isSingleArmModel(model))})
       const ready = value.models.filter(model => model.status === 'READY' && isSingleArmModel(model))
-      setModelId(previous => ready.some(model => model.id === previous) ? previous : ready[0]?.id || '')
+      setModelId(previous => previous || ready[0]?.id || '')
       if (!initialized.current) {setCapture(value.defaults.capture); initialized.current = true}
     }).catch(error => {if (!controller.signal.aborted) setOptionsError(message(error))})
       .finally(() => {if (!controller.signal.aborted) setOptionsLoading(false)})
     return () => controller.abort()
-  }, [plan.id, revision])
+  }, [active, plan.id, revision])
 
   useEffect(() => {
+    if (!active) return
     const controller = new AbortController()
     setHistoryLoading(true); setHistoryError('')
     void api<Page<Execution>>(`/protocol-executions?plan_id=${encodeURIComponent(plan.id)}&offset=${historyOffset}&limit=20`, {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
-      setHistory(value); setExecutionId(previous => previous || value.items[0]?.id || '')
+      setHistory(value)
     }).catch(error => {if (!controller.signal.aborted) setHistoryError(message(error))})
       .finally(() => {if (!controller.signal.aborted) setHistoryLoading(false)})
     return () => controller.abort()
-  }, [plan.id, historyOffset, revision])
+  }, [active, plan.id, historyOffset, revision])
 
   useEffect(() => {
     setExecution(null); setCases({items: [], total: 0}); setEvidence(null); setDetailError('')
@@ -114,9 +118,10 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
 
   // Poll only compact execution status and the current page. Full evidence is requested by a user action.
   useEffect(() => {
+    if (!active) return
     if (!executionId) return
     const controller = new AbortController()
-    let timer = 0, active = false
+    let timer = 0, polling = false
     setDetailLoading(true); setDetailError('')
     const refresh = async () => {
       const responses = await Promise.allSettled([
@@ -127,17 +132,18 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
       const errors: string[] = []
       if (responses[0].status === 'fulfilled') {
         const value = responses[0].value
-        setExecution(value); active = isActive(value.status)
+        if (value.plan_id !== plan.id) {setExecution(null); errors.push('指定执行不属于此固定计划，请核对链接中的计划与执行 ID。')}
+        else {setExecution(value); polling = isActive(value.status)}
         setHistory(previous => ({...previous, items: previous.items.map(item => item.id === value.id ? value : item)}))
       } else errors.push(`执行状态：${message(responses[0].reason)}`)
       if (responses[1].status === 'fulfilled') setCases(responses[1].value)
       else errors.push(`案例列表：${message(responses[1].reason)}`)
       setDetailError(errors.join('；')); setDetailLoading(false)
-      if (active) timer = window.setTimeout(() => void refresh(), 5000)
+      if (polling) timer = window.setTimeout(() => void refresh(), 5000)
     }
     void refresh()
     return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [executionId, offset, revision])
+  }, [active, plan.id, executionId, offset, revision])
 
   const act = async (label: string, work: (signal: AbortSignal) => Promise<void>) => {
     if (actionController.current) return
@@ -157,7 +163,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
     const value = await api<Execution>('/protocol-executions', {method: 'POST', headers: {'Idempotency-Key': requestKey.current.key}, body, signal})
     if (signal.aborted) return
     requestKey.current = {body: '', key: ''}
-    setExecutionId(value.id); setOffset(0); setHistoryOffset(0); setRevision(old => old + 1)
+    setExecutionId(value.id); onNavigate?.({execution: value.id, plan: plan.id}); setOffset(0); setHistoryOffset(0); setRevision(old => old + 1)
     setNotice(`已保存冻结绑定，全部 ${count(value.requested_cases)} 个案例与分母均保留。`)
   })
   const command = (action: 'execute' | 'resume' | 'cancel') => act({execute: '提交执行', resume: '恢复执行', cancel: '取消执行'}[action], async signal => {
@@ -207,30 +213,30 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
     <p className="pe-muted">LIBERO 参考协议使用 5 步零动作等待，默认评分上限 600 步；既有实验适配协议使用 10 步张开夹爪等待。自定义评分上限按冻结计划执行，等待不计入评分步数。结果保留原计划分类与全部案例，不提供官方基准分数。</p>
     {isReference && <p className="pe-muted">当前按串行案例、独立策略重置和等待后观测执行。上游向量环境的种子分配与模型管线未逐行复现，原计划分类不代表已取得官方协议一致性认证。</p>}
     {!optionsLoading && options && !supported && <p className="pe-warning" role="status">BLOCKED：当前计划的协议尚未开放真实执行；预览和保存绑定仍保留完整案例分母。</p>}
-    {plan.archived && <p className="pe-warning" role="status">原计划已归档：禁止新建绑定、启动与恢复。可查看历史或取消正在执行的任务；使用上方“解除归档”后可再次校验执行资格。</p>}
+    {plan.archived && <p className="pe-warning" role="status">原计划已归档：禁止新建绑定、启动与恢复。可查看历史或取消正在执行的任务；返回协议页解除归档后可再次校验执行资格。</p>}
     {[optionsError, historyError, detailError, error].filter(Boolean).map((value, index) => <p className="registry-error" role="alert" key={index}>{value}</p>)}
     {notice && <p role="status">{notice}</p>}
     <fieldset disabled={!!busy || optionsLoading || plan.archived}>
       <legend>新建冻结执行绑定</legend>
       <div className="pe-form">
-        <label>执行模型（READY）<select aria-label="协议执行模型" value={modelId} onChange={event => {setModelId(event.target.value); setPreview(null)}}>
+        <label>执行模型（READY）<select aria-label="协议执行模型" value={modelId} onChange={event => {setModelId(event.target.value); onNavigate?.({model: event.target.value}); setPreview(null)}}>
           {!readyModels.length && <option value="">{optionsLoading ? '正在读取模型…' : '暂无 READY 模型'}</option>}
-          {readyModels.map(model => <option key={model.id} value={model.id}>{modelOptionLabel(model)} · {model.algorithm} · {model.id}</option>)}
+          {modelId && !readyModels.some(model => model.id === modelId) && <option value={modelId} disabled>指定版本不可用 · {modelId}</option>}{readyModels.map(model => <option key={model.id} value={model.id}>{modelOptionLabel(model)} · {model.algorithm} · {model.id}</option>)}
         </select></label>
         {isReference && <label>参考评测种子<input aria-label="参考评测种子" type="number" min={0} max={2147483647} step={1} value={referenceSeed} onChange={event => setReferenceSeed(event.target.value)}/><small>所有案例共用此种子，不按初态序号递增。留空时使用计划中的显式种子；两处同时填写须一致。种子随执行绑定保存。</small></label>}
         <label className="pe-check"><input type="checkbox" checked={capture} onChange={event => {setCapture(event.target.checked); setPreview(null)}}/><span>保存首尾相机图像<small>关闭时仍保存案例结果、动作轨迹与执行身份。</small></span></label>
       </div>
       {!optionsLoading && !readyModels.length && <p className="pe-muted">需要已通过验证的 READY VLA 模型才能预览并冻结绑定。</p>}
       <div className="protocol-actions">
-        <button className="button secondary" disabled={!modelId || !!optionsError} onClick={() => void act('预览执行资格', async signal => {const value = await api<Binding>('/protocol-executions/preview', {method: 'POST', body: request(), signal}); if (!signal.aborted) setPreview(value)})}>预览执行资格</button>
-        <button className="button primary" disabled={!modelId || !preview || !!optionsError} onClick={() => void freeze()}>冻结执行绑定</button>
+        <button className="button secondary" disabled={!readyModels.some(model => model.id === modelId) || !!optionsError} onClick={() => void act('预览执行资格', async signal => {const value = await api<Binding>('/protocol-executions/preview', {method: 'POST', body: request(), signal}); if (!signal.aborted) setPreview(value)})}>预览执行资格</button>
+        <button className="button primary" disabled={!readyModels.some(model => model.id === modelId) || !preview || !!optionsError} onClick={() => void freeze()}>冻结执行绑定</button>
         <span className="pe-muted">先预览资格，再冻结；保存 BLOCKED 绑定不会启动任务。</span>
       </div>
     </fieldset>
     {preview && <div aria-label="执行资格预览"><Qualification value={preview}/></div>}
     <div className="pe-history">
       <div className="pe-heading"><h4>已有执行记录</h4><button className="button secondary" disabled={!!busy || optionsLoading || historyLoading || detailLoading} onClick={() => setRevision(old => old + 1)}>刷新执行记录</button></div>
-      <label>选择冻结执行<select aria-label="选择冻结执行" value={executionId} disabled={!!busy || historyLoading} onChange={event => {setExecutionId(event.target.value); setOffset(0)}}>
+      <label>选择冻结执行<select aria-label="选择冻结执行" value={executionId} disabled={!!busy || historyLoading} onChange={event => {setExecutionId(event.target.value); onNavigate?.({execution: event.target.value}); setOffset(0)}}>
         {!executionId && <option value="">{historyLoading ? '正在读取执行记录…' : '暂无执行记录'}</option>}
         {executionId && !selectedHistory && <option value={executionId}>{execution?.model_name || '当前执行'} · {executionId}</option>}
         {history.items.map(item => <option key={item.id} value={item.id}>{item.model_name} · {names[item.status]} · {item.capture ? '捕获开启' : '捕获关闭'} · {item.id}</option>)}
@@ -281,6 +287,19 @@ export default function ProtocolExecutionPanel({plan, onSelectRun}: {plan: Plan;
         {!!evidence.attempts.length && <details><summary>全部尝试记录（{evidence.attempts.length}）</summary><ol>{evidence.attempts.map(attempt => <li key={attempt.ordinal}>第 {attempt.ordinal} 次 · {names[attempt.status]} · <code>{attempt.run_id}</code>{attempt.run_deleted && ' · 运行已删除'}{attempt.error && <p className="pe-error-text">{attempt.error}</p>}</li>)}</ol></details>}
       </div>}
     </div>}
-    <ProtocolComparisonPanel planId={plan.id}/>
+    <a className="button secondary" href={workspaceHref('evaluation', 'comparisons', {plan: plan.id, source: 'protocol_cases'})}>前往结果比较</a>
   </section>
+}
+
+export function ProtocolExecutionWorkspace({planId, active, navigation, onNavigate, onSelectRun}: {planId: string; active: boolean; navigation?: URLSearchParams; onNavigate: (values: Record<string, string | undefined>) => void; onSelectRun?: (run: Run) => void}) {
+  const [plan, setPlan] = useState<Plan | null>(null), [error, setError] = useState('')
+  useEffect(() => {
+    if (!active || !planId || plan?.id === planId) return
+    const controller = new AbortController(); setError(''); setPlan(null)
+    void api<{id: string; archived: boolean; plan: {protocol: {id: string}; classification: string}}>(`/protocol-plans/${encodeURIComponent(planId)}`, {signal: controller.signal}).then(value => {
+      if (!controller.signal.aborted) setPlan({id: value.id, archived: value.archived, protocolId: value.plan.protocol.id, classification: value.plan.classification})
+    }).catch(reason => {if (!controller.signal.aborted) setError(message(reason))})
+    return () => controller.abort()
+  }, [active, planId])
+  return <section className="section-panel evaluation-protocol-execution" aria-label="固定计划执行"><div className="section-heading"><div><h2>固定计划执行</h2><p>计划 {planId}</p></div><a className="text-button" href={workspaceHref('evaluation', 'protocols', {plan: planId})}>返回协议计划</a></div>{error ? <p className="registry-error" role="alert">指定计划读取失败：{error}</p> : plan?.id === planId ? <ProtocolExecutionPanel key={plan.id} plan={plan} active={active} navigation={navigation} onNavigate={onNavigate} onSelectRun={onSelectRun}/> : <p role="status">正在读取指定计划…</p>}</section>
 }

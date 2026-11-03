@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ArrowRight, LoaderCircle, RefreshCw, Search } from 'lucide-react'
 import Pagination from './Pagination'
 import { usePolledResource } from './usePolledResource'
 import type { GenerationDestination, GenerationEntrypoint } from './generation-navigation'
 import './generation-capabilities.css'
+import { navigateWorkspace, useWorkspaceRoute } from './workspace-navigation'
+import { useDataDraft } from './data-workspace-state'
 
 type RouteId = 'expert' | 'model' | 'augmentation' | 'data'
 type Operation = {
@@ -45,9 +47,14 @@ const evidenceText = (value: unknown) => typeof value === 'string' ? value : JSO
 const metadataSources: Record<string, string> = {scope: '任务范围决定', models: '模型元数据', resources: '任务资源与实例凭据', official_sources: '官方数据来源'}
 
 export default function GenerationCapabilitiesPanel({refreshToken, onOpen}: {refreshToken: number; onOpen: (target: GenerationDestination) => void}) {
-  const [query, setQuery] = useState(''), [search, setSearch] = useState('')
-  const [benchmark, setBenchmark] = useState(''), [route, setRoute] = useState('')
-  const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20)
+  const workspace = useWorkspaceRoute()
+  const [query, setQuery] = useDataDraft('routes:query', workspace.params.get('q') || '')
+  const search = workspace.params.get('q') || ''
+  const benchmark = workspace.params.get('benchmark_id') || '', route = workspace.params.get('route') || ''
+  const page = Math.max(1, Number(workspace.params.get('catalog_page')) || 1), pageSize = 10
+  const selectedId = workspace.params.get('task_key') || ''
+  const change = (values: Record<string, string | undefined>) => navigateWorkspace('data', 'routes', {...Object.fromEntries(workspace.params), ...values})
+  const setPage = (value: number) => change({catalog_page: String(value)})
   const params = new URLSearchParams({page: String(page), page_size: String(pageSize)})
   if (benchmark) params.set('benchmark_id', benchmark)
   if (route) params.set('route', route)
@@ -65,10 +72,10 @@ export default function GenerationCapabilitiesPanel({refreshToken, onOpen}: {ref
     <div className="section-heading"><div><h2>任务级四路线能力索引 <span className="count-badge">{index.data?.total ?? '—'}</span></h2><p>同一任务下比较专家、模型、扩增和数据操作，再定位已有表单。</p></div><button className="text-button" disabled={index.refreshing} onClick={() => void index.refresh()}><RefreshCw size={14} className={index.refreshing ? 'spin' : ''}/>刷新索引</button></div>
     <div className="capability-content">
       <p className="capability-notice">这是只读能力索引。可配置仍需在冻结与执行前复核；未确认不代表官方不支持。官方专家策略（含 PPO）归入专家路线，官方数据获取和重放均不计为新增示范。</p>
-      <form className="capability-filters" onSubmit={event => {event.preventDefault(); setSearch(query.trim()); setPage(1)}}>
+      <form className="capability-filters" onSubmit={event => {event.preventDefault(); change({q: query.trim(), catalog_page: '1', task_key: undefined})}}>
         <label>搜索任务<input value={query} onChange={event => setQuery(event.target.value)} placeholder="任务名称或 ID"/></label>
-        <label>任务目录<select value={benchmark} onChange={event => {setBenchmark(event.target.value); setPage(1)}}><option value="">全部目录</option>{index.data?.benchmarks.map(item => <option key={item.id} value={item.id}>{item.name} · {item.total_tasks} 个任务{item.deferred ? ' · 用户暂缓' : ''}</option>)}</select></label>
-        <label>筛选路线<select value={route} onChange={event => {setRoute(event.target.value); setPage(1)}}><option value="">全部路线</option>{routes.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+        <label>任务目录<select value={benchmark} onChange={event => {change({benchmark_id: event.target.value, catalog_page: '1', task_key: undefined})}}><option value="">全部目录</option>{index.data?.benchmarks.map(item => <option key={item.id} value={item.id}>{item.name} · {item.total_tasks} 个任务{item.deferred ? ' · 用户暂缓' : ''}</option>)}</select></label>
+        <label>筛选路线<select value={route} onChange={event => {change({route: event.target.value, catalog_page: '1', task_key: undefined})}}><option value="">全部路线</option>{routes.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
         <button className="button secondary" type="submit"><Search size={14}/>查询</button>
       </form>
       <div className="capability-catalog-status" role="status">{isPending && <LoaderCircle size={14} className="spin"/>}{isPending ? '正在读取或更新能力目录…' : status?.state === 'ready' ? '已读取当前索引快照' : '能力目录尚未就绪'}{status?.checked_at && ` · 检查时间 ${new Date(status.checked_at).toLocaleString('zh-CN')}`}{(status?.cached || status?.stale) && ' · 历史快照，执行资格需重新核验'}{route && ' · 筛选匹配任务，仍保留四路线对照'}</div>
@@ -77,7 +84,11 @@ export default function GenerationCapabilitiesPanel({refreshToken, onOpen}: {ref
       {error && <div className="generation-error" role="alert">能力索引读取失败：{error}。{index.data?.items.length ? '当前保留上次读取的内容。' : ''}<button className="text-button" onClick={() => void index.refresh()}>重试</button></div>}
       {!supportedSchema && <p className="generation-error" role="alert">能力索引版本暂不兼容，请更新页面或服务；入口已停用。</p>}
       {!index.loading && !isPending && !error && !index.data?.items.length && <p className="generation-empty">没有匹配的任务。可调整搜索或目录筛选；目录缺项不表示官方不支持。</p>}
-      <div className="capability-tasks">{index.data?.items.map(task => <article key={task.id} className="capability-task" aria-label={`${task.task_name} 四路线对照`}>
+      <div className="data-route-picker"><label>选择要比较路线的任务<select aria-label="选择路线任务" value={selectedId} onChange={event => change({task_key: event.target.value})}><option value="">请选择任务，不会自动选取第一项</option>{selectedId && !index.data?.items.some(task => task.id === selectedId) && <option value={selectedId}>所选任务不在本页：{selectedId}</option>}{index.data?.items.map(task => <option key={task.id} value={task.id}>{task.task_name} · {task.benchmark_id} / {task.task_id}</option>)}</select></label></div>
+      {!!index.data && index.data.total > 0 && <Pagination page={page} total={index.data.total} pageSize={pageSize} onPageChange={setPage}/>}
+      {!selectedId && <p className="generation-empty">先选择任务目录，再选择具体任务。此处只展开当前任务的专家、模型、扩增和数据路线。</p>}
+      {selectedId && !isPending && !index.data?.items.some(task => task.id === selectedId) && <p role="status">指定任务不在当前结果页。请调整筛选或分页；没有替换为其他任务。</p>}
+      <div className="capability-tasks">{index.data?.items.filter(task => task.id === selectedId).map(task => <article key={task.id} className="capability-task" aria-label={`${task.task_name} 四路线对照`}>
         <header><div><h3>{task.task_name}</h3><p>{task.benchmark_id} · <code>{task.task_id}</code></p></div><span>{scopes[task.scope] || task.scope}{task.task_version_id && <small>版本 {task.task_version_id}</small>}</span></header>
         <div className="capability-routes">{routes.map(definition => {
           const operations = task.routes.find(item => item.id === definition.id)?.operations || []
@@ -94,7 +105,6 @@ export default function GenerationCapabilitiesPanel({refreshToken, onOpen}: {ref
           </section>
         })}</div>
       </article>)}</div>
-      {!!index.data && index.data.total > 0 && <Pagination page={page} total={index.data.total} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={size => {setPageSize(size); setPage(1)}}/>}
       {!!index.data?.notes?.length && <details className="capability-notes"><summary>目录范围与限制</summary><ul>{index.data.notes.map((note, index) => <li key={index}>{note}</li>)}</ul></details>}
     </div>
   </section>

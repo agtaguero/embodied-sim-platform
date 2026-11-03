@@ -8,6 +8,7 @@ import { disposeObject, nativeObjects } from './AssetPreview'
 import type { Geometry, Inspection } from './AssetPreview'
 import type { Reference, Resource } from './ResourceCenter'
 import './SceneEditor.css'
+import { ResourceReferenceLink } from './ResourceRelations'
 
 type Pose = {position: number[]; quaternion: number[]}
 type Node = Pose & {node_id: string; asset: Reference; adaptation: Reference | null; roles: string[]; parameters: Record<string, unknown>}
@@ -16,7 +17,7 @@ type Light = {name: string; position: number[]; color: number[]; intensity: numb
 type Draft = {objects: Node[]; cameras: Camera[]; lights: Light[]; physics: Record<string, unknown>; randomization: {node_id: string; parameter: string; minimum: number; maximum: number}[]; constraints: {kind: string; nodes: string[]; value: number}[]}
 type Report = Inspection & {schema_version?: string; settings?: {seed?: number; seed_text?: string}; scene?: Reference}
 type Preview = {geometry: Geometry; nodes: Node[]; reportId: string}
-type Props = {resource: Resource; expectedVersionId: string; busy: boolean; onBusy: (value: boolean) => void; onSaved: (resource: Resource) => void; showNotice: (message: string, error?: boolean) => void}
+type Props = {onOpenReference?: (reference: Reference) => void; onDirtyChange?: (dirty: boolean) => void; resource: Resource; expectedVersionId: string; busy: boolean; onBusy: (value: boolean) => void; onSaved: (resource: Resource) => void; showNotice: (message: string, error?: boolean) => void}
 const pretty = (value: unknown) => JSON.stringify(value, null, 2)
 const signature = (value: unknown) => JSON.stringify(value)
 const refOf = (resource: Resource): Reference => ({kind: resource.kind, resource_id: resource.resource_id, version_id: resource.version_id, content_sha256: resource.content_sha256})
@@ -199,7 +200,7 @@ function validateDraft(value: unknown): Draft {
   return draft
 }
 
-export default function SceneEditor({resource, expectedVersionId, busy, onBusy, onSaved, showNotice}: Props) {
+export default function SceneEditor({resource, expectedVersionId, busy, onBusy, onSaved, showNotice, onDirtyChange, onOpenReference}: Props) {
   const [draft, setDraft] = useState<Draft>(() => clone(resource.data as Draft))
   const [selectedId, setSelectedId] = useState(draft.objects[0]?.node_id || '')
   const [assets, setAssets] = useState<Resource[]>([]), [adaptations, setAdaptations] = useState<Resource[]>([])
@@ -213,6 +214,13 @@ export default function SceneEditor({resource, expectedVersionId, busy, onBusy, 
   const [advanced, setAdvanced] = useState(pretty(draft)), [advancedDirty, setAdvancedDirty] = useState(false)
   const alive = useRef(true), pending = useRef(false)
   const initial = signature(resource.data), dirty = signature(draft) !== initial || advancedDirty
+  useEffect(() => {onDirtyChange?.(dirty); return () => onDirtyChange?.(false)}, [dirty, onDirtyChange])
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => {event.preventDefault(); event.returnValue = ''}
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
   const selected = draft.objects.find(node => node.node_id === selectedId)
   const chosenAsset = assetVersions.find(item => item.version_id === assetVersionId)
   const report = reports.find(item => item.id === reportId)
@@ -326,7 +334,7 @@ export default function SceneEditor({resource, expectedVersionId, busy, onBusy, 
           {uncompiled.length > 0 && <p className="registry-notice" role="status">尚无当前资产版本的编译几何：{uncompiled.map(node => node.node_id).join('、')}。黄色标记不是实际资产外形。</p>}
           {dirty && preview && <p className="registry-notice" role="status">正在显示草稿布局与旧版本编译网格。当前草稿未原生验证；物理覆写、角色及新增相机灯光要保存并重新检查后才有证据。</p>}
           {geometryLoading && <p role="status">正在读取真实编译几何…</p>}
-          {selected && <fieldset className="scene-properties" disabled={locked || advancedDirty}><legend>节点属性 · {selected.node_id}</legend><small>机器人基座由此节点位姿控制；不修改资产内部关节与根变换。</small>
+          {selected && <fieldset className="scene-properties" disabled={locked || advancedDirty}><legend>节点属性 · {selected.node_id}</legend>{onOpenReference && <><ResourceReferenceLink reference={selected.asset} label="使用的固定资产" busy={locked} onOpen={onOpenReference}/>{selected.adaptation && <ResourceReferenceLink reference={selected.adaptation} label="使用的引擎适配" busy={locked} onOpen={onOpenReference}/>}</>}<small>机器人基座由此节点位姿控制；不修改资产内部关节与根变换。</small>
             <VectorFields label="节点位置 (m)" value={selected.position} onChange={position => changeNode(selected.node_id, {position})}/>
             <VectorFields label="节点旋转 XYZ (度)" value={selectedEuler} onChange={values => {const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...values.map(THREE.MathUtils.degToRad) as [number, number, number], 'XYZ')).normalize(); changeNode(selected.node_id, {quaternion: [q.w, q.x, q.y, q.z]})}}/>
             <small aria-label="节点四元数wxyz">保存姿态 [w,x,y,z]：[{selected.quaternion.map(value => Number(value.toFixed(6))).join(', ')}]</small>

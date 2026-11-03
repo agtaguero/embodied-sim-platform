@@ -1,3 +1,4 @@
+import {workspaceHref} from './workspace-navigation'
 import {useEffect, useRef, useState} from 'react'
 import {Bot, Camera, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square} from 'lucide-react'
 import {isRobotwinModel} from './external-models'
@@ -77,7 +78,7 @@ function JsonEvidence({title, value}: {title: string; value: unknown}) {
   return <details className="rw-evidence"><summary>{title}</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>
 }
 
-export default function RobotwinEvaluationsPanel() {
+export default function RobotwinEvaluationsPanel({active = true, navigation, onNavigate}: {active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const [options, setOptions] = useState<Options | null>(null), [optionsOffset, setOptionsOffset] = useState(0)
   const [optionsLoading, setOptionsLoading] = useState(true), [optionsError, setOptionsError] = useState('')
   const [planId, setPlanId] = useState(''), [modelId, setModelId] = useState(''), [name, setName] = useState('RoboTwin 双臂评测')
@@ -92,17 +93,41 @@ export default function RobotwinEvaluationsPanel() {
   const [budget, setBudget] = useState('1000'), [wallSeconds, setWallSeconds] = useState('7200'), [candidateWallSeconds, setCandidateWallSeconds] = useState('1800')
   const [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState(''), [revision, setRevision] = useState(0)
   const actionController = useRef<AbortController | null>(null), requestKey = useRef({body: '', key: ''}), detailRef = useRef<HTMLDivElement>(null)
-  const selectedPlan = options?.plans.items.find(item => item.id === planId)
+  const [linkedPlan, setLinkedPlan] = useState<Plan | null>(null)
+  const selectedPlan = options?.plans.items.find(item => item.id === planId) || (linkedPlan?.id === planId ? linkedPlan : undefined)
   const selectedModel = options?.models.items.find(item => item.id === modelId)
-  const selectedExecution = execution?.id === executionId ? execution : null
+  const executionMismatch = !!execution && !!navigation?.get('plan') && execution.plan_id !== navigation.get('plan')
+  const selectedExecution = execution?.id === executionId && !executionMismatch ? execution : null
   const stream = selectedExecution?.streams.find(item => item.stream_id === streamId)
   const selectedCandidate = candidates.items.find(item => `${item.candidate_seed}/${item.attempt}` === candidateKey)
   const candidateRevision = selectedCandidate ? `${selectedCandidate.stage}:${selectedCandidate.status}:${selectedCandidate.outcome}:${selectedCandidate.returned_actions}` : ''
   const refresh = () => setRevision(value => value + 1)
+  const locationKey = navigation?.toString()
+  useEffect(() => {
+    if (!active || !navigation) return
+    setPlanId(navigation.get('plan') || '')
+    setModelId(navigation.get('model') || '')
+    setExecutionId(navigation.get('execution') || '')
+    setStreamId(navigation.get('stream') || '')
+    setCandidateKey(navigation.get('candidate') || '')
+  }, [active, locationKey])
+  const [workspaceMode, setWorkspaceMode] = useState<'create' | 'history'>(navigation?.get('execution') ? 'history' : 'create')
+  useEffect(() => {if (active && navigation?.get('execution')) setWorkspaceMode('history')}, [active, locationKey])
+
+  useEffect(() => {
+    if (!active || !planId) return
+    const controller = new AbortController()
+    void api<{id: string; name: string; archived: boolean; plan: {sha256: string; protocol: {id: string}}}>(`/protocol-plans/${encode(planId)}`, {signal: controller.signal}).then(value => {
+      if (!controller.signal.aborted) setLinkedPlan({id: value.id, name: value.name, archived: value.archived, plan_sha256: value.plan.sha256, protocol_id: value.plan.protocol.id, executable: value.plan.protocol.id === protocolV2 && !value.archived})
+    }).catch(reason => {if (!controller.signal.aborted) {setLinkedPlan(null); setError('指定计划读取失败：' + failure(reason))}})
+    return () => controller.abort()
+  }, [active, planId, revision])
+
   useEffect(() => () => actionController.current?.abort(), [])
   useEffect(() => {setPreview(null)}, [planId, modelId, name, selectedPlan?.plan_sha256, selectedModel?.status, selectedModel?.manifest_sha256, selectedModel?.identity_sha256])
 
   useEffect(() => {
+    if (!active) return
     const controller = new AbortController(); let timer = 0
     setOptionsLoading(true)
     const poll = async () => {
@@ -111,24 +136,26 @@ export default function RobotwinEvaluationsPanel() {
         if (controller.signal.aborted) return
         const items = value.models.items.filter(item => item.algorithm === 'pi05-libero' && isRobotwinModel(item))
         setOptions({...value, models: {...value.models, items}}); setOptionsError('')
-        setPlanId(old => value.plans.items.some(item => item.id === old) ? old : value.plans.items.find(item => item.executable && !item.archived && item.protocol_id === protocolV2)?.id || '')
-        setModelId(old => items.some(item => item.id === old) ? old : items.find(item => item.id && item.status === 'READY')?.id || '')
+        setPlanId(old => old || value.plans.items.find(item => item.executable && !item.archived && item.protocol_id === protocolV2)?.id || '')
+        setModelId(old => old || items.find(item => item.id && item.status === 'READY')?.id || '')
       } catch (error) {if (!controller.signal.aborted) setOptionsError(failure(error))}
       finally {
         if (!controller.signal.aborted) {setOptionsLoading(false); timer = window.setTimeout(() => void poll(), 5000)}
       }
     }
     void poll(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [optionsOffset, revision])
+  }, [active, optionsOffset, revision])
   useEffect(() => {
+    if (!active) return
     const controller = new AbortController(); setExecutionsLoading(true)
     void api<Page<Execution>>(`${base}?offset=${executionOffset}&limit=${size}`, {signal: controller.signal})
       .then(value => {if (!controller.signal.aborted) {setExecutions(value); setExecutionsError('')}})
       .catch(error => {if (!controller.signal.aborted) setExecutionsError(failure(error))})
       .finally(() => {if (!controller.signal.aborted) setExecutionsLoading(false)})
     return () => controller.abort()
-  }, [executionOffset, revision])
+  }, [active, executionOffset, revision])
   useEffect(() => {
+    if (!active) return
     setExecution(null); setExecutionError('')
     if (!executionId) {setExecutionLoading(false); return}
     const controller = new AbortController(); let timer = 0; setExecutionLoading(true)
@@ -137,14 +164,15 @@ export default function RobotwinEvaluationsPanel() {
         const value = await api<Execution>(`${base}/${encode(executionId)}`, {signal: controller.signal})
         if (controller.signal.aborted) return
         setExecution(value); setExecutionError('')
-        setStreamId(old => value.streams.some(item => item.stream_id === old) ? old : value.streams[0]?.stream_id || '')
+        setStreamId(old => old || value.streams[0]?.stream_id || '')
         setExecutions(old => ({...old, items: old.items.map(item => item.id === value.id ? value : item)}))
       } catch (error) {if (!controller.signal.aborted) setExecutionError(failure(error))}
       finally {if (!controller.signal.aborted) {setExecutionLoading(false); timer = window.setTimeout(() => void poll(), 5000)}}
     }
     void poll(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [executionId, revision])
+  }, [active, executionId, revision])
   useEffect(() => {
+    if (!active) return
     setCandidates({items: [], total: 0}); setCandidatesError('')
     if (!executionId || !streamId) {setCandidatesLoading(false); return}
     const controller = new AbortController(); let timer = 0; setCandidatesLoading(true)
@@ -156,8 +184,9 @@ export default function RobotwinEvaluationsPanel() {
       finally {if (!controller.signal.aborted) {setCandidatesLoading(false); timer = window.setTimeout(() => void poll(), 5000)}}
     }
     void poll(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [executionId, streamId, candidateOffset, revision])
+  }, [active, executionId, streamId, candidateOffset, revision])
   useEffect(() => {
+    if (!active) return
     setCandidateDetail(null); setCandidateError('')
     if (!candidateKey || !executionId || !streamId) {setCandidateLoading(false); return}
     const controller = new AbortController(); setCandidateLoading(true)
@@ -166,7 +195,7 @@ export default function RobotwinEvaluationsPanel() {
       .catch(error => {if (!controller.signal.aborted) setCandidateError(failure(error))})
       .finally(() => {if (!controller.signal.aborted) setCandidateLoading(false)})
     return () => controller.abort()
-  }, [executionId, streamId, candidateKey, candidateRevision, revision])
+  }, [active, executionId, streamId, candidateKey, candidateRevision, revision])
 
   const act = async (label: string, work: (signal: AbortSignal) => Promise<void>) => {
     if (actionController.current) return
@@ -174,8 +203,8 @@ export default function RobotwinEvaluationsPanel() {
     try {await work(controller.signal)} catch (error) {if (!controller.signal.aborted) setError(failure(error))}
     finally {if (!controller.signal.aborted) setBusy(''); if (actionController.current === controller) actionController.current = null}
   }
-  const openExecution = (id: string) => {setExecutionId(id); setStreamId(''); setCandidateOffset(0); setCandidateKey(''); setNotice('')}
-  const chooseStream = (id: string) => {setStreamId(id); setCandidateOffset(0); setCandidateKey(''); setCandidateDetail(null)}
+  const openExecution = (id: string) => {setWorkspaceMode('history'); onNavigate?.({plan: executions.items.find(item => item.id === id)?.plan_id || planId || undefined, execution: id, stream: undefined, attempt: undefined, candidate: undefined}); setExecutionId(id); setStreamId(''); setCandidateOffset(0); setCandidateKey(''); setNotice('')}
+  const chooseStream = (id: string) => {onNavigate?.({stream: id, attempt: undefined, candidate: undefined}); setStreamId(id); setCandidateOffset(0); setCandidateKey(''); setCandidateDetail(null)}
   const body = () => {
     if (!selectedPlan || selectedPlan.protocol_id !== protocolV2 || !selectedPlan.executable || selectedPlan.archived) throw new Error('请选择可用的 v2 固定计划；v1 历史不会自动转换。')
     if (!selectedModel || selectedModel.algorithm !== 'pi05-libero' || !isRobotwinModel(selectedModel)) throw new Error('请选择 π0.5 的 RoboTwin 原生双臂模型版本。')
@@ -222,19 +251,21 @@ export default function RobotwinEvaluationsPanel() {
       <p className="rw-note">完整协议为 50 任务 × Easy / Hard × 每配置 100 个有效位置，共 10,000 个位置。专家先筛选候选，再用同种子重建评测场景；候选种子与位置序号分别记录。</p>
       {error && <p className="rw-error" role="alert">{error}</p>}{notice && <p className="rw-notice" role="status">{notice}</p>}
       {busy && <p className="rw-loading" role="status"><LoaderCircle size={15} className="spin"/>{busy}…</p>}
+      <nav className="evaluation-local-tabs" aria-label="Robotwin 工作台区域"><button type="button" aria-pressed={workspaceMode === 'create'} onClick={() => setWorkspaceMode('create')}>创建执行</button><button type="button" aria-pressed={workspaceMode === 'history'} onClick={() => setWorkspaceMode('history')}>已有执行与结果</button></nav>
+      <div hidden={workspaceMode !== 'create'}>
       <fieldset disabled={!!busy}><legend>1 · 固定计划与双臂模型资格</legend>
         {optionsError && <p className="rw-error" role="alert">目录读取失败：{optionsError}。请刷新后再操作。</p>}
         {optionsLoading && !options ? <p className="rw-loading"><LoaderCircle size={15} className="spin"/>正在读取计划与资格…</p> : <>
           <div className="rw-capacity" role="status"><strong>本机执行容量</strong>{capacity ? <span>{capacity.accepting ? '接受排队' : '暂停接单'} · 活动 {count(capacity.active_count)} · 等待 {count(capacity.waiting_count)}</span> : <span>状态尚未读取</span>}<small>真实前向验证和双臂运行使用排他容量；浏览与刷新只读取状态。</small></div>
           {capacity && <JsonEvidence title="查看当前容量详情" value={capacity}/>}
           <div className="rw-form">
-            <label>RoboTwin 固定计划<select aria-label="RoboTwin 固定计划" value={planId} onChange={event => setPlanId(event.target.value)}><option value="">选择已保存的 v2 计划</option>{options?.plans.items.map(item => <option key={item.id} value={item.id} disabled={!item.executable || item.archived || item.protocol_id !== protocolV2}>{item.name} · {item.protocol_id}{item.archived ? ' · 已归档' : item.protocol_id !== protocolV2 ? ' · 仅历史' : !item.executable ? ' · 不可执行' : ''}</option>)}</select></label>
-            <label>双臂模型版本<select aria-label="双臂模型版本" value={modelId} onChange={event => setModelId(event.target.value)}><option value="">选择已登记的双臂模型</option>{options?.models.items.filter(item => item.id).map(item => <option key={item.id} value={item.id}>{item.name} · {labels[item.status] || item.status} · {item.id}</option>)}</select></label>
+            <label>RoboTwin 固定计划<select aria-label="RoboTwin 固定计划" value={planId} onChange={event => {setPlanId(event.target.value); onNavigate?.({plan: event.target.value})}}><option value="">选择已保存的 v2 计划</option>{planId && !selectedPlan && <option value={planId} disabled>指定计划不可用 · {planId}</option>}{linkedPlan?.id === planId && !options?.plans.items.some(item => item.id === planId) && <option value={linkedPlan.id}>{linkedPlan.name} · 指定计划</option>}{options?.plans.items.map(item => <option key={item.id} value={item.id} disabled={!item.executable || item.archived || item.protocol_id !== protocolV2}>{item.name} · {item.protocol_id}{item.archived ? ' · 已归档' : item.protocol_id !== protocolV2 ? ' · 仅历史' : !item.executable ? ' · 不可执行' : ''}</option>)}</select></label>
+            <label>双臂模型版本<select aria-label="双臂模型版本" value={modelId} onChange={event => {setModelId(event.target.value); onNavigate?.({model: event.target.value})}}><option value="">选择已登记的双臂模型</option>{modelId && !options?.models.items.some(item => item.id === modelId) && <option value={modelId} disabled>指定版本不可用 · {modelId}</option>}{options?.models.items.filter(item => item.id).map(item => <option key={item.id} value={item.id}>{item.name} · {labels[item.status] || item.status} · {item.id}</option>)}</select></label>
             <label>执行名称<input aria-label="RoboTwin 执行名称" value={name} maxLength={100} onChange={event => setName(event.target.value)}/></label>
             <div className="rw-capture-note"><Camera size={17}/><span>候选首尾图像已开启<small>保留 head、left wrist、right wrist 三路相机。</small></span></div>
           </div>
           <Pager offset={optionsOffset} total={options?.plans.total || 0} loading={optionsLoading} label="计划" onChange={setOptionsOffset}/>
-          {!options?.plans.items.length && <p className="rw-empty">暂无可选计划。请在<a href="#protocol-plans">“版本化评测协议与任务集”</a>选择 RoboTwin Easy / Hard v2，预览并保存计划，再刷新此工作台。</p>}
+          {!options?.plans.items.length && <p className="rw-empty">暂无可选计划。请在<a href={workspaceHref('evaluation', 'protocols')}>“版本化评测协议与任务集”</a>选择 RoboTwin Easy / Hard v2，预览并保存计划，再刷新此工作台。</p>}
           <p className="rw-muted">当前目录仅提供 v2；旧 v1 记录保留原始身份，不能转换或重新执行。执行前需完成本版本的真实前向与原生场景检查。</p>
           {selectedPlan && <details><summary>固定计划身份</summary><p>协议：<code>{selectedPlan.protocol_id}</code><br/>计划 ID：<code>{selectedPlan.id}</code><br/>计划 SHA256：<code>{selectedPlan.plan_sha256}</code></p></details>}
           <Reasons items={options?.models.reasons} title="双臂模型配置状态"/>
@@ -248,8 +279,11 @@ export default function RobotwinEvaluationsPanel() {
 
       {preview && <div className="rw-preview" aria-label="RoboTwin 执行预览"><div className="rw-heading"><h3>{preview.plan_name} · {kinds[preview.classification] || preview.classification}</h3><Status value={preview.ready ? 'READY' : 'BLOCKED'}/></div><p>{preview.model_name} · <code>{preview.protocol_id}</code></p><Metrics value={preview}/><Reasons items={preview.reasons}/><p className="rw-muted">创建记录固定计划与模型绑定；只有明确启动配置后才进入真实候选执行。</p><JsonEvidence title="预览中的配置、来源与冻结身份" value={preview}/></div>}
 
-      <div className="rw-history"><h3>2 · 已保存的双臂执行</h3>{executionsError && <p className="rw-error" role="alert">执行列表读取失败：{executionsError}</p>}<label>选择双臂执行<select aria-label="选择双臂执行" value={executionId} disabled={!!busy} onChange={event => openExecution(event.target.value)}><option value="">选择执行记录</option>{executions.items.map(item => <option key={item.id} value={item.id}>{item.name} · {labels[item.status] || item.status} · {item.id}</option>)}</select></label><Pager offset={executionOffset} total={executions.total} loading={executionsLoading} label="执行" onChange={setExecutionOffset}/>{!executionsLoading && !executions.total && !executionsError && <p className="rw-empty">尚无双臂执行记录。</p>}</div>
+      </div>
+      <div hidden={workspaceMode !== 'history'}>
+      <div className="rw-history"><h3>2 · 已保存的双臂执行</h3>{executionsError && <p className="rw-error" role="alert">执行列表读取失败：{executionsError}</p>}<label>选择双臂执行<select aria-label="选择双臂执行" value={executionId} disabled={!!busy} onChange={event => openExecution(event.target.value)}><option value="">选择执行记录</option>{selectedExecution?.id === executionId && !executions.items.some(item => item.id === executionId) && <option value={executionId}>指定执行 · {executionId}</option>}{executions.items.map(item => <option key={item.id} value={item.id}>{item.name} · {labels[item.status] || item.status} · {item.id}</option>)}</select></label><Pager offset={executionOffset} total={executions.total} loading={executionsLoading} label="执行" onChange={setExecutionOffset}/>{!executionsLoading && !executions.total && !executionsError && <p className="rw-empty">尚无双臂执行记录。</p>}</div>
       {executionLoading && <p className="rw-loading"><LoaderCircle size={15} className="spin"/>正在读取执行记录…</p>}
+      {executionMismatch && <p className="rw-error" role="alert">指定执行不属于链接中的固定计划，请重新选择记录或核对计划 ID。</p>}
       {executionError && <p className="rw-error" role="alert">执行详情读取失败：{executionError}。当前运行按钮已停用，请刷新。</p>}
       {selectedExecution && <div className="rw-execution" aria-label="RoboTwin 执行详情"><div className="rw-heading"><h3>{selectedExecution.name}</h3><Status value={selectedExecution.status}/></div><p>{selectedExecution.model_name} · {kinds[selectedExecution.classification] || selectedExecution.classification}</p><Metrics value={selectedExecution}/><Reasons items={selectedExecution.reasons}/>
         <p className="rw-muted">拒绝候选不消耗有效位置。普通失败及首次动作返回后的策略异常计为失败；未执行位置保留在原分母中，不将子集成绩外推为完整协议成绩。</p>
@@ -259,11 +293,12 @@ export default function RobotwinEvaluationsPanel() {
           <fieldset disabled={!!busy || !!executionError}><legend>3 · 配置运行与累计预算</legend><div className="rw-form rw-budget"><label>候选总预算<input aria-label="候选总预算" type="number" min="1" max="100000" step="1" value={budget} onChange={event => setBudget(event.target.value)}/></label><label>配置累计时间上限（秒）<input aria-label="配置累计时间上限" type="number" min="10" max="2592000" step="1" value={wallSeconds} onChange={event => setWallSeconds(event.target.value)}/></label><label>单候选时间上限（秒）<input aria-label="单候选时间上限" type="number" min="10" max="7200" step="1" value={candidateWallSeconds} onChange={event => setCandidateWallSeconds(event.target.value)}/></label></div><p className="rw-muted">预算是累计上限。恢复不会清零，确需继续时须显式增大；五次连续零返回动作异常不能通过恢复绕过。取消后等待旧进程退出，才能重试同种子及恢复 RNG。</p><div className="rw-actions"><button className="button primary" disabled={!stream.can_execute} onClick={() => void command('execute')}><Play size={14}/>启动此配置</button><button className="button secondary" disabled={!stream.can_resume} onClick={() => void command('resume')}><RefreshCw size={14}/>恢复此配置</button><button className="button secondary" disabled={!stream.can_cancel} onClick={() => void command('cancel')}><Square size={14}/>取消此配置</button></div></fieldset>
           <JsonEvidence title="配置预算、模型与运行身份" value={stream}/>
           <h4>候选账本</h4>{candidatesError && <p className="rw-error" role="alert">候选读取失败：{candidatesError}</p>}
-          <div className="rw-table-scroll"><table><thead><tr><th>实际种子 / 尝试</th><th>目标位置</th><th>阶段与状态</th><th>原生结果</th><th>返回动作数</th><th>证据</th></tr></thead><tbody>{candidates.items.map(item => <tr key={`${item.candidate_seed}/${item.attempt}`}><td><strong>{item.candidate_seed}</strong><small>attempt {item.attempt}</small></td><td>{item.slot_index + 1}<small>{item.status === 'counted' ? '已占用计分位置' : '尚未计分'}</small></td><td><Status value={item.status}/><small>{item.stage}</small></td><td>{item.outcome ? labels[item.outcome] || item.outcome : '结果待返回'}{item.status === 'counted' && <small>{item.success ? '计分成功' : '计分失败'}</small>}</td><td>{count(item.returned_actions)}</td><td><button className="text-button" aria-label={`查看种子 ${item.candidate_seed} 尝试 ${item.attempt} 证据`} onClick={() => {setCandidateKey(`${item.candidate_seed}/${item.attempt}`); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 0)}}>首尾图 / 身份</button></td></tr>)}</tbody></table></div>
+          <div className="rw-table-scroll"><table><thead><tr><th>实际种子 / 尝试</th><th>目标位置</th><th>阶段与状态</th><th>原生结果</th><th>返回动作数</th><th>证据</th></tr></thead><tbody>{candidates.items.map(item => <tr key={`${item.candidate_seed}/${item.attempt}`}><td><strong>{item.candidate_seed}</strong><small>attempt {item.attempt}</small></td><td>{item.slot_index + 1}<small>{item.status === 'counted' ? '已占用计分位置' : '尚未计分'}</small></td><td><Status value={item.status}/><small>{item.stage}</small></td><td>{item.outcome ? labels[item.outcome] || item.outcome : '结果待返回'}{item.status === 'counted' && <small>{item.success ? '计分成功' : '计分失败'}</small>}</td><td>{count(item.returned_actions)}</td><td><button className="text-button" aria-label={`查看种子 ${item.candidate_seed} 尝试 ${item.attempt} 证据`} onClick={() => {setCandidateKey(`${item.candidate_seed}/${item.attempt}`); onNavigate?.({candidate: `${item.candidate_seed}/${item.attempt}`}); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 0)}}>首尾图 / 身份</button></td></tr>)}</tbody></table></div>
           {!candidatesLoading && !candidates.items.length && !candidatesError && <p className="rw-empty">此配置尚无候选记录。</p>}<Pager offset={candidateOffset} total={candidates.total} loading={candidatesLoading} label="候选" onChange={setCandidateOffset}/>
           <div ref={detailRef}>{candidateLoading && <p className="rw-loading">正在读取候选证据…</p>}{candidateError && <p className="rw-error" role="alert">候选详情读取失败：{candidateError}</p>}{candidateDetail && <div className="rw-candidate" aria-label="RoboTwin 候选证据"><h4>种子 {candidateDetail.attempt.candidate_seed} · 尝试 {candidateDetail.attempt.attempt}</h4><p className="rw-muted">图像直接来自本候选的三路真实相机。缺失图像保留缺失状态，不补造观测。</p>{candidateDetail.media.length ? <div className="rw-media">{candidateDetail.media.map(item => <figure key={item.name}><a href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={`候选 ${candidateDetail.attempt.candidate_seed} ${item.name}`} loading="lazy"/></a><figcaption><strong>{item.name}</strong><code>{item.sha256}</code></figcaption></figure>)}</div> : <p className="rw-empty">此候选尚无可读取的首尾图像。</p>}<JsonEvidence title="候选结果、来源和 RNG 状态" value={{attempt: candidateDetail.attempt, result: candidateDetail.result}}/><JsonEvidence title="候选事件与阶段证据" value={candidateDetail.events}/></div>}</div>
         </div>}
       </div>}
+      </div>
     </div>
   </section>
 }

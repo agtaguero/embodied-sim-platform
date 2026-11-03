@@ -56,9 +56,10 @@ export async function registryRequest<T>(path: string, init: RequestInit = {}): 
 }
 
 /** Responses are tied to their path, including the render before effect cleanup. */
-export function useRegistryResource<T>(path: string, refreshToken = 0, intervalMs = 0) {
+export function useRegistryResource<T>(path: string, refreshToken = 0, intervalMs = 0, enabled = true) {
   const [state, setState] = useState<{path: string; data: T | null; error: string; loading: boolean}>({path, data: null, error: '', loading: true})
   useEffect(() => {
+    if (!enabled) return
     let disposed = false, timer = 0
     const controller = new AbortController()
     setState(old => ({path, data: old.path === path ? old.data : null, error: '', loading: true}))
@@ -73,7 +74,7 @@ export function useRegistryResource<T>(path: string, refreshToken = 0, intervalM
     }
     void load()
     return () => {disposed = true; controller.abort(); window.clearTimeout(timer)}
-  }, [path, refreshToken, intervalMs])
+  }, [path, refreshToken, intervalMs, enabled])
   return state.path === path ? state : {path, data: null, error: '', loading: true}
 }
 

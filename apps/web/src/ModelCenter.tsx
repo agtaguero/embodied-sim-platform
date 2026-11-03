@@ -9,6 +9,10 @@ import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
 import RobotwinEvaluationsPanel from './RobotwinEvaluationsPanel'
 import RobocasaEvaluationsPanel from './RobocasaEvaluationsPanel'
+import ProtocolComparisonPanel from './ProtocolComparisonPanel'
+import {ProtocolExecutionWorkspace} from './ProtocolExecutionPanel'
+import {useWorkspaceRoute, workspaceHref, navigateWorkspace} from './workspace-navigation'
+import './evaluation-workspace.css'
 import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, EvaluationBatch, EvaluationPlan, EvaluationReadiness, Model, ModelCompatibility, PretrainedModel, Run } from './api'
 
 const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过', UNVERIFIED: '待 I/O 检查'}
@@ -17,11 +21,27 @@ const format = (value: number, digits = 2) => Number.isFinite(value) ? value.toL
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
 
 export default function ModelCenter({onCreated, onSelectRun, showNotice, refreshToken, benchmarks}: {onCreated: (run: Run) => Promise<void>; onSelectRun?: (run: Run) => void; showNotice: (text: string, error?: boolean) => void; refreshToken: number; benchmarks: Benchmark[]}) {
+  const route = useWorkspaceRoute()
+  const view = route.section === 'evaluation' ? route.view : ''
+  const visited = useRef(new Set<string>())
+  if (view) visited.current.add(view)
+  const locations = useRef(new Map<string, URLSearchParams>())
+  if (view) locations.current.set(view, new URLSearchParams(route.params))
+  const navigation = (page: string) => locations.current.get(page) || new URLSearchParams()
+  const routeRef = useRef(route); routeRef.current = route
+  const updateLocation = (page: string, patch: Record<string, string | undefined>) => {
+    const params = new URLSearchParams(locations.current.get(page))
+    for (const [key, value] of Object.entries(patch)) {if (value) params.set(key, value); else params.delete(key)}
+    locations.current.set(page, params)
+    if (routeRef.current.section === 'evaluation' && routeRef.current.view === page) navigateWorkspace('evaluation', page, Object.fromEntries(params), true)
+  }
+  const modelPageActive = view === 'models' || (view === 'libero' && !navigation('libero').get('plan'))
+  const [modelTab, setModelTab] = useState<'public' | 'external' | 'details'>(route.params.get('model') ? 'details' : 'public')
   const [models, setModels] = useState<Model[]>([])
-  const [algorithmId, setAlgorithmId] = useState<ModelAlgorithm>('pi05-libero')
+  const [algorithmId, setAlgorithmId] = useState<ModelAlgorithm>(isSupportedAlgorithm(route.params.get('algorithm') || undefined) ? route.params.get('algorithm') as ModelAlgorithm : 'pi05-libero')
   const [pretrained, setPretrained] = useState<PretrainedModel[]>([])
   const [validationBusy, setValidationBusy] = useState('')
-  const [modelId, setModelId] = useState('')
+  const [modelId, setModelId] = useState(route.params.get('model') || '')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refreshIndex, setRefreshIndex] = useState(0)
@@ -29,8 +49,19 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   const externalSelection = useRef<AbortController | null>(null)
   useEffect(() => () => externalSelection.current?.abort(), [])
   const refresh = () => setRefreshIndex(value => value + 1)
+  const currentNavigation = navigation(view)
+  const locationKey = currentNavigation.toString()
+  useEffect(() => {
+    if (view !== 'models' && view !== 'libero') return
+    const algorithm = currentNavigation.get('algorithm')
+    setAlgorithmId(isSupportedAlgorithm(algorithm || undefined) ? algorithm as ModelAlgorithm : 'pi05-libero')
+    setModelId(currentNavigation.get('model') || '')
+    if (currentNavigation.get('model') && view === 'models') setModelTab('details')
+  }, [view, locationKey])
+
 
   useEffect(() => {
+    if (!modelPageActive) return
     let disposed = false, timer = 0
     const controller = new AbortController()
     const poll = async () => {
@@ -53,7 +84,6 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
           return true
         })
         setModels(items)
-        setModelId(previous => items.some(item => item.id === previous) ? previous : items[0]?.id || '')
       } else errors.push(`模型目录：${message(responses[0].reason)}`)
       if (responses[1].status === 'fulfilled') setPretrained(responses[1].value.items.filter(item => isSupportedAlgorithm(item.key)))
       else errors.push(`公开模型：${message(responses[1].reason)}`)
@@ -62,13 +92,13 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     }
     void poll()
     return () => { disposed = true; controller.abort(); window.clearTimeout(timer) }
-  }, [refreshIndex, refreshToken])
+  }, [modelPageActive, refreshIndex, refreshToken])
 
   const algorithm = MODEL_ALGORITHMS.find(item => item.id === algorithmId)!
   const availableModels = models.filter(item => item.algorithm === algorithmId && isSingleArmModel(item))
-  const model = availableModels.find(item => item.id === modelId) || availableModels[0]
-  const selectAlgorithm = (id: ModelAlgorithm) => {externalSelection.current?.abort(); setAlgorithmId(id); setModelId('')}
-  const selectModel = (id: string) => { externalSelection.current?.abort(); setModelId(id); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 80) }
+  const model = modelId ? availableModels.find(item => item.id === modelId) : availableModels[0]
+  const selectAlgorithm = (id: ModelAlgorithm) => {externalSelection.current?.abort(); setAlgorithmId(id); setModelId(''); updateLocation(view || 'models', {algorithm: id, model: undefined})}
+  const selectModel = (id: string) => { externalSelection.current?.abort(); setModelId(id); setModelTab('details'); updateLocation(view || 'models', {algorithm: algorithmId, model: id}); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 80) }
   const selectExternalModel = async (id: string) => {
     externalSelection.current?.abort()
     const controller = new AbortController(); externalSelection.current = controller
@@ -103,7 +133,8 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     finally { setValidationBusy('') }
   }
 
-  return <div className="model-center">
+  return <div className="model-center evaluation-workspace">
+    <div hidden={view !== 'models'}>
     <div className="learning-intro"><span className="learning-icon"><BrainCircuit size={26}/></span><div><div className="learning-eyebrow">REAL CHECKPOINT · REMOTE INFERENCE</div><h2>固定模型版本与原生评测</h2><p>选择 π0.5、GR00T N1.7 或 OpenVLA-OFT，管理对应的固定版本与推理部署，通过检查后发起原生任务评测。</p></div><span className="baseline-badge">{benchmarks.length} 套 Benchmark<span>兼容任务自动适配</span></span></div>
     <div className="learning-steps"><div><span>01</span><strong>准备固定版本</strong><small>公开权重 · 独立服务</small></div><ChevronRight size={16}/><div><span>02</span><strong>检查真实输入输出</strong><small>当前部署 · 真实推理</small></div><ChevronRight size={16}/><div><span>03</span><strong>跨 Benchmark 评测</strong><small>自动适配 · 单任务与套件</small></div></div>
     {error && <div className="alert error" role="alert"><XCircle size={17}/><div><strong>部分模型数据暂时不可用</strong><p>{error}</p></div><button className="text-button" onClick={refresh}>重新读取</button></div>}
@@ -112,11 +143,17 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
       const publicStatus: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '前向验证中', READY: '可评测', REJECTED: '前向验证未通过'}
       return <button key={item.id} className={item.id === algorithmId ? 'selected' : ''} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><small>{installed ? `LIBERO 公开版本 · ${publicStatus[installed.status]}` : loading ? '正在读取状态…' : 'LIBERO 公开版本状态未取得'}</small><span>已准入：{models.filter(value => value.algorithm === item.id && isSingleArmModel(value)).length} 个单臂版本{item.id === 'pi05-libero' && ` · ${models.filter(value => value.algorithm === item.id && isRobotwinModel(value)).length} 个 RoboTwin 版本 · ${models.filter(value => value.algorithm === item.id && isRobocasaModel(value)).length} 个 RoboCasa 版本`}</span></button>
     })}</div></section>
+    <nav className="evaluation-local-tabs" aria-label="模型管理区域">{([['public', '公开版本'], ['external', '外部版本与部署'], ['details', '已准入版本']] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={modelTab === id} onClick={() => setModelTab(id)}>{label}</button>)}</nav>
+    <div hidden={modelTab !== 'public'}>
     <PretrainedCatalog items={pretrained.filter(item => item.key === algorithmId)} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
-    <ExternalModelRegistry key={algorithmId} algorithm={algorithm} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/>
+    </div>
+    <div hidden={modelTab !== 'external'}>
+    <ExternalModelRegistry active={view === 'models' && modelTab === 'external'} key={algorithmId} algorithm={algorithm} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/>
+    </div>
+    <div hidden={modelTab !== 'details'}>
     <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>{algorithm.name} · 单臂已准入版本 <span className="count-badge">{availableModels.length}</span></h2><p>LIBERO 单臂输入输出；选择版本后查看各 Benchmark 的兼容任务</p></div><button className="icon-button" aria-label="刷新模型评测" onClick={refresh}><RefreshCw size={16}/></button></div>
       {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !availableModels.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>暂无已准入的模型版本</strong><p>公开模型通过前向验证、外部版本通过当前部署的 I/O 检查后，将显示在这里。</p></div> : <div className="model-list">{availableModels.map(item => <button className={`model-row ${item.id === model?.id ? 'selected' : ''}`} key={item.id} onClick={() => selectModel(item.id)} aria-pressed={item.id === model?.id}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{modelOptionLabel(item)}</strong><small>{item.algorithm}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{item.model_kind === 'external_policy_v2' ? '仅 I/O 准入' : modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}
-      {model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{modelOptionLabel(model)}</h3><code>{model.id}</code></div><span className="model-kind-label">{model.model_kind === 'external_policy_v2' ? '独立推理服务 · LIBERO Panda' : '视觉语言动作模型'}</span></div>
+      {modelId && !model && !loading && <p className="model-error" role="alert">指定模型 {modelId} 当前不在此算法的可用版本中，请明确选择其他版本。</p>}{model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{modelOptionLabel(model)}</h3><code>{model.id}</code></div><span className="model-kind-label">{model.model_kind === 'external_policy_v2' ? '独立推理服务 · LIBERO Panda' : '视觉语言动作模型'}</span></div>
         {model.model_kind === 'external_policy_v2' ? <><div className="model-facts"><div><span>模型族 / 固定版本</span><strong>{model.family_name} / v{model.version}</strong><small>{model.id}</small></div><div><span>算法 / 发布版本</span><strong>{model.algorithm}</strong><small>{model.descriptor?.release_id}</small></div><div><span>准入范围</span><strong>仅协议 I/O</strong><small>任务成功率由后续原生评测产生</small></div></div><div className="digest-list"><div><span>服务方声明的权重 SHA256</span><code>{model.weights_sha256}</code></div><div><span>固定内容 SHA256</span><code>{model.content_sha256 || model.manifest_sha256}</code></div><div><span>当前部署修订</span><code>{model.deployment?.revision} · {model.deployment?.endpoint_url}</code></div></div></> : <>
         <div className="model-facts"><div><span>算法</span><strong>{model.algorithm}</strong></div><div><span>注册验证使用的输入</span><strong>LIBERO-10</strong><small>双相机 + 状态 + 指令 → 7 维动作</small></div><div><span>检查点格式</span><strong>{model.algorithm.includes('pi05') ? 'JAX Orbax / OCDBT' : 'safetensors'}</strong><small>固定版本 · 全部分片和辅助资源</small></div></div>
         <div className="digest-list"><div><span>权重 SHA256</span><code>{model.weights_sha256 || '验证后生成'}</code></div><div><span>清单 SHA256</span><code>{model.manifest_sha256 || '验证后生成'}</code></div></div>
@@ -125,12 +162,19 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
         {(model.error || model.validation?.error) && <div className="model-error" role="alert"><XCircle size={16}/><span>{model.error || model.validation?.error}</span></div>}
         {model.status === 'VALIDATING' && <div className="model-validation-pending"><LoaderCircle size={15} className="spin"/>正在验证文件与真实前向输出…<button className="text-button" disabled={!!validationBusy} onClick={() => void cancelValidation(model.id)}><Square size={12}/>停止验证</button></div>}
         {model.validation && <details className="model-evidence"><summary><FileCheck2 size={14}/>完整验证报告</summary><pre>{JSON.stringify(model.validation, null, 2)}</pre></details>}
-        <EvaluationWorkbench key={model.id} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
+        <a className="button primary" href={workspaceHref('evaluation', 'libero', {algorithm: algorithmId, model: model.id})}>使用此版本进入执行 <ArrowRight size={15}/></a>
       </div>}
     </section>
-    {algorithmId === 'pi05-libero' && <><RobotwinEvaluationsPanel/><RobocasaEvaluationsPanel/></>}
-    <ProtocolPlansPanel onOpenRobotwin={() => {selectAlgorithm('pi05-libero'); window.setTimeout(() => document.getElementById('robotwin-evaluations')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80)}} onOpenRobocasa={() => {selectAlgorithm('pi05-libero'); window.setTimeout(() => document.getElementById('robocasa-evaluations')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80)}} onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
-    <ComposedEvaluationsPanel onSelectRun={onSelectRun || (run => { void onCreated(run) })}/>
+    </div>
+    </div>
+    {visited.current.has('libero') && <div hidden={view !== 'libero'}>
+      {navigation('libero').get('plan') ? <ProtocolExecutionWorkspace planId={navigation('libero').get('plan')!} active={view === 'libero'} navigation={navigation('libero')} onNavigate={patch => updateLocation('libero', patch)} onSelectRun={onSelectRun}/> : <section className="section-panel evaluation-single-workspace" aria-label="单臂模型执行"><div className="section-heading"><div><h2>单臂模型执行</h2><p>选择已准入版本与兼容任务；固定完整协议请从协议计划进入。</p></div><a className="text-button" href={workspaceHref('evaluation', 'models', {algorithm: algorithmId, model: model?.id})}>返回模型版本</a></div><div className="evaluation-model-choice"><label>算法<select aria-label="执行算法" value={algorithmId} onChange={event => selectAlgorithm(event.target.value as ModelAlgorithm)}>{MODEL_ALGORITHMS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>已准入模型<select aria-label="执行模型版本" value={model?.id || modelId} onChange={event => selectModel(event.target.value)}><option value="">选择模型版本</option>{modelId && !availableModels.some(item => item.id === modelId) && <option value={modelId} disabled>指定版本不可用 · {modelId}</option>}{availableModels.map(item => <option key={item.id} value={item.id}>{modelOptionLabel(item)}</option>)}</select></label></div>{error && <p role="alert" className="model-error">{error}</p>}{model ? <EvaluationWorkbench key={model.id} active={view === 'libero'} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/> : <p role="status">{loading ? '正在读取模型版本…' : modelId ? `指定模型 ${modelId} 当前不可用于此算法，请检查资格或明确选择其他版本。` : '请先选择一个已准入的单臂模型版本。'}</p>}</section>}
+    </div>}
+    {visited.current.has('protocols') && <div hidden={view !== 'protocols'}><ProtocolPlansPanel active={view === 'protocols'} navigation={navigation('protocols')} onNavigate={patch => updateLocation('protocols', patch)}/></div>}
+    {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><RobotwinEvaluationsPanel active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
+    {visited.current.has('robocasa') && <div hidden={view !== 'robocasa'}><RobocasaEvaluationsPanel active={view === 'robocasa'} navigation={navigation('robocasa')} onNavigate={patch => updateLocation('robocasa', patch)}/></div>}
+    {visited.current.has('composed') && <div hidden={view !== 'composed'}><ComposedEvaluationsPanel active={view === 'composed'} navigation={navigation('composed')} onNavigate={patch => updateLocation('composed', patch)} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/></div>}
+    {visited.current.has('comparisons') && <div hidden={view !== 'comparisons'}><ProtocolComparisonPanel active={view === 'comparisons'} planId={navigation('comparisons').get('plan') || ''} navigation={navigation('comparisons')} onNavigate={patch => updateLocation('comparisons', patch)}/></div>}
   </div>
 }
 
@@ -157,7 +201,7 @@ function CompatibilityBadge({item}: {item: ModelCompatibility}) {
   return <span className="compatibility-badges"><span className={`compatibility-badge compatibility-${item.level.toLowerCase()}`}>{compatibilityNames[item.level] || item.level}</span>{item.level !== 'INCOMPATIBLE' && <span className={`compatibility-readiness ${runnable(item) ? '' : 'not-ready'}`}>{readinessNames[item.readiness] || item.readiness}</span>}</span>
 }
 
-function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSelectRun}: {model: Model; benchmarks: Benchmark[]; refreshToken: number; showNotice: (text: string, error?: boolean) => void; onSelectRun: (run: Run) => void}) {
+function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSelectRun, active = true}: {active?: boolean; model: Model; benchmarks: Benchmark[]; refreshToken: number; showNotice: (text: string, error?: boolean) => void; onSelectRun: (run: Run) => void}) {
   const [benchmarkId, setBenchmarkId] = useState('libero')
   const [suite, setSuite] = useState('libero_10')
   const [scope, setScope] = useState<'single'|'suite'>('single')
@@ -219,6 +263,7 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
   }, [batch?.id, batchRunCount])
 
   useEffect(() => {
+    if (!active) return
     let disposed = false
     const controller = new AbortController()
     const forceRefresh = previousCompatibilityRefresh.current !== compatibilityRefreshKey
@@ -232,13 +277,14 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
     if (selectedBenchmarkId === 'maniskill' && simulationBackend) params.set('simulation_backend', simulationBackend)
     void api<{items: ModelCompatibility[]}>(`/models/${encodeURIComponent(model.id)}/compatibility?${params}`, {signal: controller.signal}).then(value => { if (!disposed) setCompatibility(value.items) }).catch(error => { if (!disposed) setCompatibilityError(message(error)) }).finally(() => { if (!disposed) setCompatibilityLoading(false) })
     return () => { disposed = true; controller.abort() }
-  }, [model.id, selectedBenchmarkId, robotwinConfig, datasetSplit, simulationBackend, controlledArm, compatibilityRefreshKey, benchmark?.runtime_inspection?.checked_at, benchmark?.runtime_inspection?.state])
+  }, [active, model.id, selectedBenchmarkId, robotwinConfig, datasetSplit, simulationBackend, controlledArm, compatibilityRefreshKey, benchmark?.runtime_inspection?.checked_at, benchmark?.runtime_inspection?.state])
 
   // A blocked plan describes the resources at the time it was created. Editing
   // and then restoring a setting must not bring that outdated summary back.
   useEffect(() => { setPlanState(null) }, [body, compatibilityRefreshKey])
 
   useEffect(() => {
+    if (!active) return
     if (!batchId) return
     let disposed = false, timer = 0
     const controller = new AbortController()
@@ -254,7 +300,7 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
     }
     void poll()
     return () => { disposed = true; controller.abort(); window.clearTimeout(timer) }
-  }, [batchId, refreshToken])
+  }, [active, batchId, refreshToken])
 
   const launchPlan = async (value: EvaluationPlan) => {
     if (!value.runnable_tasks) return

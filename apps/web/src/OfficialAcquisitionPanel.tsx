@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, RefreshCw, X } from 'lucide-react'
 import { api } from './api'
+import { useDataDraft } from './data-workspace-state'
 
 type Check = {integrity: string; readability: string; archive_readability?: string; episodes?: number | null; task_result: string; obtained_by?: string; format_scope?: string; errors?: string[]}
 type Operation = {id: string; status: string; error?: string | null; received_bytes?: number; network_received_bytes?: number; network_reserved_bytes?: number; elapsed_seconds: number; attempts: number; size_bytes: number; result?: Check; limits: {max_network_bytes: number; max_seconds: number}}
@@ -16,9 +17,9 @@ export default function OfficialAcquisitionPanel({version,onChanged}: {version: 
   const [loading,setLoading] = useState(true)
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
-  const [network,setNetwork] = useState(0)
-  const [storage,setStorage] = useState(Math.max(512,Math.ceil(3*(version.descriptor.files[0]?.size_bytes || 0)/1024**2)))
-  const [seconds,setSeconds] = useState(600)
+  const [network,setNetwork] = useDataDraft('official:network:' + version.id, 0)
+  const [storage,setStorage] = useDataDraft('official:storage:' + version.id, Math.max(512,Math.ceil(3*(version.descriptor.files[0]?.size_bytes || 0)/1024**2)))
+  const [seconds,setSeconds] = useDataDraft('official:seconds:' + version.id, 600)
   const key = useRef<{body: string; key: string} | null>(null)
   const callback = useRef(onChanged);callback.current=onChanged
   const official = version.descriptor.publication.kind === 'OFFICIAL_RELEASE'

@@ -13,16 +13,15 @@ const {harness,nodes,text,form,find} = moduleHarness.exports
 const recipe = {id:'recipe',name:'recipe',benchmark_id:'maniskill',task_id:'PickCube-v1',backend_id:'sapien',method:'SCRIPT_PLANNER',robot_id:'panda',control_mode:'joint',sampling_preset:'native',description:'description',available:true}
 const props = {recipes:[recipe],datasets:[],checking:true,catalogError:'',historical:true,checkedAt:'2026-10-26T00:00:00Z',refreshing:true,onRefresh(){},onCreated(){},showNotice(){}}
 
-test('persisted public recipes render immediately while jobs and refresh remain independent', async () => {
+test('persisted recipes render immediately while their source list loads independently', async () => {
   const h = harness('GenerationCenter.tsx', {view:'generations',refreshToken:0,showNotice(){}})
   find(h, '/generation-recipes?background=true')[0].resolve({items:[recipe],coverage:[],catalog_status:{state:'ready',cached:true,stale:true,refreshing:true,error:null,checked_at:props.checkedAt}})
   await h.flush()
   assert.equal(form(h).props.recipes.length,1)
   assert.equal(form(h).props.historical,true)
   assert.equal(form(h).props.checking,true)
-  assert.match(text(h.tree),/正在读取生成作业/)
-  find(h,'/generations')[0].resolve({items:[]}); find(h,'/datasets')[0].resolve({items:[]}); await h.flush()
-  assert.match(text(h.tree),/还没有生成作业/)
+  assert.equal(find(h,'/generations').length,0)
+  find(h,'/datasets')[0].resolve({items:[]}); await h.flush()
   await h.advance(2000)
   assert.equal(find(h,'/generation-recipes?background=true').length,2)
   h.unmount()
@@ -30,6 +29,7 @@ test('persisted public recipes render immediately while jobs and refresh remain 
 
 test('historical recipe status explains background checks without claiming current admission', () => {
   const h = harness('GenerationCenter.tsx',props,undefined,'GenerationForm')
+  choose(h,'任务与后端配方',recipe.id)
   assert.match(text(h.tree),/正在后台更新配方，当前展示上次检查结果/)
   assert.match(text(h.tree),/上次检查此组合已通过生成验收/)
   assert.match(text(h.tree),/冻结计划和执行前会再次核验/)
@@ -60,7 +60,7 @@ function choose(h, label, value) {
 }
 function mimicgenForm(selected=officialMimicgen) {
   const h=harness('GenerationCenter.tsx',{...props,recipes:[selected],checking:false,historical:false,refreshing:false},undefined,'GenerationForm')
-  choose(h,'任务目录','robocasa');choose(h,'生成方法','DEMO_AUGMENT')
+  choose(h,'任务目录','robocasa');choose(h,'生成方法','DEMO_AUGMENT');choose(h,'任务与后端配方',selected.id)
   return h
 }
 for (const task of ['PickPlaceCounterToSink', 'OpenDrawer', 'CloseDrawer', 'CloseFridgeDrawer', 'OpenFridgeDrawer', 'SlideDishwasherRack', 'SlideOvenRack', 'SlideToasterOvenRack', 'OpenOven', 'CloseOven', 'OpenToasterOvenDoor', 'CloseToasterOvenDoor', 'OpenDishwasher', 'CloseDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenStandMixerHead', 'CloseStandMixerHead', 'OpenElectricKettleLid', 'CloseElectricKettleLid', 'TurnOnElectricKettle', 'TurnOnSinkFaucet', 'TurnOffSinkFaucet', 'AdjustWaterTemperature', 'TurnSinkSpout', 'TurnOnToaster', 'AdjustToasterOvenTemperature', 'TurnOnToasterOven', 'TurnOnMicrowave', 'TurnOffMicrowave', 'TurnOnStove', 'TurnOffStove', 'PreheatOven', 'OpenBlenderLid', 'CloseBlenderLid', 'TurnOnBlender', 'CoffeeServeMug', 'CoffeeSetupMug', 'StartCoffeeMachine', 'CloseCabinet', 'CloseFridge', 'OpenCabinet', 'OpenFridge']) test(`public official MimicGen ${task} freezes using its fixed source pool`, async () => {
@@ -110,6 +110,7 @@ for (const task of ['OpenDishwasher', 'OpenMicrowave', 'CloseMicrowave', 'OpenSt
 test('partial admission applies to other benchmarks and cannot override unavailable runtime', () => {
   const selected={...recipe,validation_status:'validated_partial',validation_quantity_shortfall:true,validation_accepted_episodes:1,validation_target_episodes:10,validation_note:'已验证1条成功轨迹，未达到10条目标。'}
   const h=harness('GenerationCenter.tsx',{...props,recipes:[selected],checking:false,historical:false,refreshing:false},undefined,'GenerationForm')
+  choose(h,'任务与后端配方',selected.id)
   assert.match(text(h.tree),/已验证1条成功轨迹，未达到10条目标/)
   assert.doesNotMatch(text(h.tree),/此组合已通过生成验收/)
   assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,false)
@@ -117,5 +118,82 @@ test('partial admission applies to other benchmarks and cannot override unavaila
   assert.match(text(h.tree),/此组合暂不可提交/)
   assert.doesNotMatch(text(h.tree),/按部分成功准入/)
   assert.equal(nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('检查并冻结计划')).props.disabled,true)
+  h.unmount()
+})
+
+test('route index expands only an explicitly selected task and preserves every destination', async () => {
+  const opened=[]
+  const h=harness('GenerationCapabilitiesPanel.tsx',{refreshToken:0,onOpen:target=>opened.push(target),routeHash:'#/data/routes'})
+  const operations=['recipe','model_collection','resource_expert','dataset_import','official_source'].map(kind=>({id:kind,kind,label:kind,status:'available',reason:'test',scope:'benchmark',official_support:'unknown',evidence:[],local_execution:'metadata_only',creates_new_demonstration:false,entrypoint:{kind,recipe_id:'fixed-recipe',source_id:'fixed-source',instance_ref:{kind:'instance',resource_id:'resource',version_id:'fixed-instance',content_sha256:'full-sha'}}}))
+  const task=id=>({id,task_id:id,task_name:id,benchmark_id:'benchmark',scope:'benchmark',routes:[{id:'expert',operations}]})
+  h.requests[0].resolve({schema_version:'generation-route-index.v1',catalog_status:{state:'ready',refreshing:false},total:2,page:1,page_size:10,benchmarks:[],items:[task('one'),task('two')],notes:[]});await h.flush()
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='article').length,0)
+  const select=nodes(h.tree).find(n=>n?.type==='select'&&n.props['aria-label']==='选择路线任务')
+  select.props.onChange({target:{value:'two'}});await h.flush()
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='article').length,1)
+  for(const button of nodes(h.tree).filter(n=>n?.type==='button'&&/定位配置表单|定位官方来源|定位 ZIP 导入/.test(text(n))))button.props.onClick()
+  assert.equal(opened.length,5)
+  assert.deepEqual(Array.from(opened.map(x=>x.entrypoint.kind)),operations.map(x=>x.entrypoint.kind))
+  assert.equal(opened[2].entrypoint.instance_ref.content_sha256,'full-sha')
+  assert.ok(opened.every(x=>x.task_id==='two'))
+  assert.match(h.hash,/task_key=two/)
+  h.unmount()
+})
+
+test('data sources mount only the source list until an explicit operation', () => {
+  const h=harness('DataAssetCenter.tsx',{showNotice(){},routeHash:'#/data/sources'})
+  assert.equal(h.requests.length,1)
+  assert.match(h.requests[0].url,/^\/data-assets\?/)
+  assert.equal(nodes(h.tree).some(n=>n?.type?.name==='DatasetComposition'),false)
+  assert.equal(nodes(h.tree).some(n=>n?.type?.name==='RegistrationForm'),false)
+  h.route('#/data/sources?action=register')
+  assert.equal(find(h,'/data-asset-sources').length,1)
+  h.unmount()
+})
+
+test('exact data versions resolve by id and reject an asset mismatch without latest fallback', async () => {
+  const h=harness('DataAssetCenter.tsx',{showNotice(){},routeHash:'#/data/versions?asset_id=wrong&version_id=old'})
+  assert.deepEqual(Array.from(h.requests,r=>r.url),['/data-asset-versions/old'])
+  h.requests[0].resolve({id:'old',asset_id:'correct'});await h.flush()
+  assert.match(text(h.tree),/指定版本不属于 URL 中的数据资产/)
+  assert.equal(h.requests.length,1)
+  assert.equal(nodes(h.tree).some(n=>n?.type==='select'&&n.props.value==='latest'),false)
+  h.unmount()
+})
+
+test('generation history paginates and exact job detail stops the full-list poll', async () => {
+  const h=harness('GenerationCenter.tsx',{view:'generations',refreshToken:0,showNotice(){},routeHash:'#/data/jobs'})
+  const jobs=Array.from({length:23},(_,index)=>({id:'job-'+index,recipe_id:'recipe-'+index,status:'succeeded',requested_episodes:1,accepted_episodes:1,created_at:'2026-11-03T00:00:00Z'}))
+  h.requests[0].resolve({items:jobs});await h.flush()
+  const rows=()=>nodes(h.tree).filter(n=>n?.type==='tr')
+  assert.equal(rows().length,11)
+  const pagination=nodes(h.tree).find(n=>n?.type?.name==='Pagination')
+  pagination.props.onPageChange(3);await h.flush()
+  assert.equal(rows().length,4);assert.match(h.hash,/list_page=3/)
+  const button=nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('recipe-22'))
+  button.props.onClick();await h.flush()
+  assert.match(h.hash,/job_id=job-22/)
+  assert.equal(rows().length,0)
+  const detail=find(h,'/generations/job-22')[0];assert.ok(detail)
+  detail.resolve(jobs[22]);await h.flush()
+  assert.match(text(h.tree),/作业详情/)
+  find(h,'/generations/job-22/logs?cursor=0')[0].resolve({lines:[],cursor:0});await h.flush()
+  await h.advance(10000);assert.equal(find(h,'/generations').length,1)
+  nodes(h.tree).find(n=>n?.type==='button'&&text(n)==='返回生成记录').props.onClick();await h.flush()
+  assert.match(h.hash,/list_page=3/);assert.doesNotMatch(h.hash,/job_id=/)
+  h.unmount()
+})
+
+test('dataset library shows ten records per page and preserves its page in detail URL', async () => {
+  const h=harness('GenerationCenter.tsx',{view:'datasets',refreshToken:0,showNotice(){},routeHash:'#/data/datasets'})
+  const datasets=Array.from({length:12},(_,index)=>({id:'dataset-'+index,task_id:'task-'+index,status:'READY',accepted_episodes:1,size_bytes:100,split:'TRAIN',episodes:[]}))
+  h.requests[0].resolve({items:datasets});await h.flush()
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='tr').length,11)
+  nodes(h.tree).find(n=>n?.type?.name==='Pagination').props.onPageChange(2);await h.flush()
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='tr').length,3)
+  nodes(h.tree).find(n=>n?.type==='button'&&text(n).includes('task-11')).props.onClick();await h.flush()
+  assert.match(h.hash,/dataset_id=dataset-11/);assert.match(h.hash,/list_page=2/)
+  const detail=nodes(h.tree).find(n=>n?.type?.name==='DatasetDetail');assert.equal(detail.props.id,'dataset-11')
+  detail.props.onClose();await h.flush();assert.match(h.hash,/list_page=2/);assert.doesNotMatch(h.hash,/dataset_id=/)
   h.unmount()
 })

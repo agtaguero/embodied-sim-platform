@@ -71,7 +71,7 @@ function MemberCards({members, onOpenExecution, selectedExecution}: {members: Me
   })}</div>
 }
 
-export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (run: Run) => void}) {
+export default function ComposedEvaluationsPanel({onSelectRun, active: enabled = true, navigation, onNavigate}: {onSelectRun?: (run: Run) => void; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const [options, setOptions] = useState<Options | null>(null), [optionsOffset, setOptionsOffset] = useState(0)
   const [optionsLoading, setOptionsLoading] = useState(true), [optionsError, setOptionsError] = useState('')
   const [selectedPlans, setSelectedPlans] = useState<SourcePlan[]>([]), [selectedModels, setSelectedModels] = useState<ModelVersion[]>([])
@@ -85,53 +85,69 @@ export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (
   const [runId, setRunId] = useState(''), [run, setRun] = useState<ComposedRun | null>(null), [runLoading, setRunLoading] = useState(false), [runError, setRunError] = useState('')
   const [executionId, setExecutionId] = useState(''), [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState(''), [revision, setRevision] = useState(0)
   const actionController = useRef<AbortController | null>(null), requestKey = useRef({body: '', key: ''})
+  const [workspaceMode, setWorkspaceMode] = useState<'create' | 'history'>(navigation?.get('plan') ? 'history' : 'create')
+  const locationKey = navigation?.toString()
+  useEffect(() => {
+    if (!enabled || !navigation) return
+    setPlanId(navigation.get('plan') || '')
+    setRunId(navigation.get('run') || '')
+    setExecutionId(navigation.get('execution') || '')
+    if (navigation.get('plan') || navigation.get('run')) setWorkspaceMode('history')
+  }, [enabled, locationKey])
   const builderRef = useRef<HTMLFieldSetElement>(null), executionRef = useRef<HTMLDivElement>(null)
   useEffect(() => () => actionController.current?.abort(), [])
   useEffect(() => {setPreview(null)}, [draft, name])
   useEffect(() => {
+    if (!enabled) return
     const controller = new AbortController(); setOptionsLoading(true); setOptionsError('')
     void api<Options>(`/composed-evaluations/options?offset=${optionsOffset}&limit=${pageSize}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setOptions(value)}).catch(error => {if (!controller.signal.aborted) setOptionsError(message(error))}).finally(() => {if (!controller.signal.aborted) setOptionsLoading(false)})
     return () => controller.abort()
-  }, [optionsOffset, revision])
+  }, [enabled, optionsOffset, revision])
   useEffect(() => {
+    if (!enabled) return
     const controller = new AbortController(); setPlansLoading(true); setPlansError('')
     void api<Page<Definition>>(`/composed-evaluations/plans?offset=${planOffset}&limit=${pageSize}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setPlans(value)}).catch(error => {if (!controller.signal.aborted) setPlansError(message(error))}).finally(() => {if (!controller.signal.aborted) setPlansLoading(false)})
     return () => controller.abort()
-  }, [planOffset, revision])
+  }, [enabled, planOffset, revision])
   useEffect(() => {
+    if (!enabled) return
     setDefinition(null); setDefinitionError(''); if (!planId) return
     const controller = new AbortController(); setDefinitionLoading(true)
     void api<Definition>(`/composed-evaluations/plans/${encode(planId)}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setDefinition(value)}).catch(error => {if (!controller.signal.aborted) setDefinitionError(message(error))}).finally(() => {if (!controller.signal.aborted) setDefinitionLoading(false)})
     return () => controller.abort()
-  }, [planId, revision])
+  }, [enabled, planId, revision])
   useEffect(() => {
+    if (!enabled) return
     setRuns({items: [], total: 0}); setRunsError(''); if (!planId) return
     const controller = new AbortController(); setRunsLoading(true)
     void api<Page<ComposedRun>>(`/composed-evaluations/runs?plan_id=${encode(planId)}&offset=${runOffset}&limit=${pageSize}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setRuns(value)}).catch(error => {if (!controller.signal.aborted) setRunsError(message(error))}).finally(() => {if (!controller.signal.aborted) setRunsLoading(false)})
     return () => controller.abort()
-  }, [planId, runOffset, revision])
+  }, [enabled, planId, runOffset, revision])
   useEffect(() => {
+    if (!enabled) return
     setRun(null); setRunError(''); if (!runId) return
     const controller = new AbortController(); let timer = 0; setRunLoading(true)
     const poll = async () => {
       try {
         const value = await api<ComposedRun>(`/composed-evaluations/runs/${encode(runId)}`, {signal: controller.signal})
         if (controller.signal.aborted) return
+        if (planId && value.plan_id !== planId) throw new Error('指定运行不属于此组合定义，请核对链接中的组合与运行 ID。')
+        if (!planId) {setPlanId(value.plan_id); onNavigate?.({plan: value.plan_id, run: value.id})}
         setRun(value); setRunError(''); setRuns(old => ({...old, items: old.items.map(item => item.id === value.id ? value : item)}))
         if (active(value.status)) timer = window.setTimeout(() => void poll(), 5000)
       } catch (error) {if (!controller.signal.aborted) setRunError(message(error))}
       finally {if (!controller.signal.aborted) setRunLoading(false)}
     }
     void poll(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [runId, revision])
+  }, [enabled, planId, runId, revision])
   const act = async (label: string, work: (signal: AbortSignal) => Promise<void>) => {
     if (actionController.current) return
     const controller = new AbortController(); actionController.current = controller; setBusy(label); setError(''); setNotice('')
     try {await work(controller.signal)} catch (error) {if (!controller.signal.aborted) setError(message(error))}
     finally {if (!controller.signal.aborted) setBusy(''); if (actionController.current === controller) actionController.current = null}
   }
-  const choosePlan = (id: string) => {setPlanId(id); setRunId(''); setRun(null); setRunOffset(0); setExecutionId(''); setNotice('')}
-  const chooseRun = (id: string) => {setRunId(id); setExecutionId(''); setNotice('')}
+  const choosePlan = (id: string) => {setWorkspaceMode('history'); onNavigate?.({plan: id, run: undefined, execution: undefined}); setPlanId(id); setRunId(''); setRun(null); setRunOffset(0); setExecutionId(''); setNotice('')}
+  const chooseRun = (id: string) => {onNavigate?.({run: id, execution: undefined}); setRunId(id); setExecutionId(''); setNotice('')}
   const payload = () => {
     if (draft.length < 2 || draft.length > 32) throw new Error('每个组合需要 2 至 32 个成员。')
     return {name: name.trim(), members: draft.map(item => {
@@ -172,7 +188,7 @@ export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (
   })
   const reuse = () => {
     if (!definition) return
-    setDraftSourceId(planId); setName(`${definition.name.slice(0, 96)}（复用）`); setDraft(definition.members.map(member => ({...member.selection, key: crypto.randomUUID(), source: member.source, model: member.model || {id: member.selection.model_id, name: '已不可用的模型版本', algorithm: '未知', status: 'BLOCKED'}, seedText: member.selection.reference_seed == null ? '' : String(member.selection.reference_seed)})))
+    setWorkspaceMode('create'); setDraftSourceId(planId); setName(`${definition.name.slice(0, 96)}（复用）`); setDraft(definition.members.map(member => ({...member.selection, key: crypto.randomUUID(), source: member.source, model: member.model || {id: member.selection.model_id, name: '已不可用的模型版本', algorithm: '未知', status: 'BLOCKED'}, seedText: member.selection.reference_seed == null ? '' : String(member.selection.reference_seed)})))
     setNotice('已放入编辑区。修改成员后重新预览、保存，即得到新的组合定义。'); builderRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'})
   }
   const archive = () => act(definition?.archived ? '解除归档' : '归档组合', async signal => {
@@ -198,12 +214,14 @@ export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (
   const started = selectedRun?.started ?? selectedRun?.members.some(member => member.execution?.started) ?? false
   const resumable = selectedRun?.can_resume ?? selectedRun?.members.some(member => member.execution?.can_resume) ?? false
   const partialResumable = selectedRun?.creation_complete === false || !!selectedRun?.members.some(member => memberRunnable(member) > 0 && (!member.execution?.started || member.execution?.can_resume)) || !!(selectedRun?.operation && !selectedRun.operation.complete && selectedRun.operation.kind !== 'cancel')
-  const showExecution = (id: string) => {setExecutionId(id); window.setTimeout(() => executionRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 0)}
+  const showExecution = (id: string) => {onNavigate?.({execution: id}); setExecutionId(id); window.setTimeout(() => executionRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 0)}
   return <section className="section-panel composed-evaluations" aria-label="组合评测工作台">
     <div className="section-heading"><div><h2><Layers3 size={18}/>组合评测工作台</h2><p>把多个保存的计划与模型版本组成一次评测，分别保留协议、分母和成绩。</p></div><button className="icon-button" aria-label="刷新组合评测" disabled={!!busy} onClick={() => setRevision(old => old + 1)}><RefreshCw size={16}/></button></div>
     <div className="ce-body">
       <p className="ce-note">每个组合包含 2–32 个成员。各 Benchmark 和协议独立评分，不计算混合总分，也不作为官方排行榜成绩。</p>
       {error && <p className="ce-error" role="alert">{error}</p>}{notice && <p className="ce-notice" role="status">{notice}</p>}{busy && <p className="ce-loading" role="status"><LoaderCircle size={15} className="spin"/>{busy}…</p>}
+      <nav className="evaluation-local-tabs" aria-label="组合工作台区域"><button type="button" aria-pressed={workspaceMode === 'create'} onClick={() => setWorkspaceMode('create')}>创建组合</button><button type="button" aria-pressed={workspaceMode === 'history'} onClick={() => setWorkspaceMode('history')}>已保存组合与运行</button></nav>
+      <div hidden={workspaceMode !== 'create'}>
       <fieldset ref={builderRef} disabled={!!busy}><legend>1 · 选择计划与模型版本</legend>
         {optionsError && <p className="ce-error" role="alert">选项读取失败：{optionsError}<button className="text-button" onClick={() => setRevision(old => old + 1)}>重试读取选项</button></p>}
         <div className="ce-selector-grid"><div><h3>已保存的协议计划 <span>{selectedPlans.length} 个已选</span></h3>{optionsLoading && <p role="status">正在读取计划…</p>}<div className="ce-options" aria-label="组合来源计划">{options?.source_plans.items.map(plan => <label key={plan.id} className="ce-option"><input type="checkbox" checked={selectedPlans.some(item => item.id === plan.id)} disabled={optionsLoading} onChange={event => setSelectedPlans(old => event.target.checked ? [...old, plan] : old.filter(item => item.id !== plan.id))}/><span><strong>{plan.name}</strong><small>{plan.plan.protocol.benchmark_id || plan.plan.protocol.id.split('-')[0]} · {plan.plan.protocol.id}</small><small>{count(plan.plan.requested_cases)} 案例 · {plan.archived ? '已归档' : '已保存'} · {plan.id}</small></span></label>)}{!optionsLoading && !options?.source_plans.items.length && <p className="ce-empty">暂无已保存计划。先在上方协议工作台保存评测计划，再刷新这里。</p>}</div><Pager offset={optionsOffset} total={options?.source_plans.total || 0} loading={optionsLoading || !!busy} label="来源计划" onChange={setOptionsOffset}/>{selectedPlans.length > 0 && <button className="text-button" onClick={() => setSelectedPlans([])}>清空计划选择（含其他页）</button>}</div>
@@ -215,6 +233,8 @@ export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (
         <div className="ce-actions"><button className="button secondary" disabled={draft.length < 2 || draft.length > 32 || !name.trim()} onClick={() => void previewDraft()}>预览组合资格</button><button className="button primary" disabled={!preview || !name.trim()} onClick={() => void save()}>保存不可变组合定义</button>{draft.length === 1 && <span className="ce-muted">至少再加入一个成员。</span>}</div>
       </fieldset>
       {preview && <div className="ce-section" aria-label="组合资格预览"><div className="ce-heading"><h3>组合资格预览</h3><Status status={preview.status}/></div><p className="ce-muted">可保存含阻塞成员的定义。保存不会启动运行；启动前会再次核对资格。</p><MemberCards members={preview.members}/></div>}
+      </div>
+      <div hidden={workspaceMode !== 'history'}>
       <div className="ce-section" aria-label="已保存组合定义"><div className="ce-heading"><h3>3 · 已保存组合</h3><button className="text-button" disabled={!!busy || plansLoading} onClick={() => setRevision(old => old + 1)}>刷新组合列表</button></div>{plansError && <p className="ce-error" role="alert">{plansError}</p>}{plansLoading && <p role="status">正在读取组合列表…</p>}<div className="ce-records">{plans.items.map(item => <button key={item.id} className={`ce-record ${planId === item.id ? 'selected' : ''}`} disabled={!!busy || plansLoading} aria-pressed={planId === item.id} onClick={() => choosePlan(item.id!)}><span><strong>{item.name}</strong><small>{item.members.length} 个成员 · {item.archived ? '已归档' : '已保存'} · {item.id}</small></span><ArrowRight size={15}/></button>)}</div>{!plansLoading && !plans.items.length && <p className="ce-empty">尚无组合定义，保存后即可反复创建独立运行。</p>}<Pager offset={planOffset} total={plans.total} loading={plansLoading || !!busy} label="组合" onChange={setPlanOffset}/></div>
       {definitionLoading && <p role="status">正在读取组合定义…</p>}{definitionError && <p className="ce-error" role="alert">{definitionError}</p>}
       {selectedDefinition && <div className="ce-section" aria-label="组合定义详情"><div className="ce-heading"><h3>{selectedDefinition.name}</h3><span className="badge status-queued">{selectedDefinition.archived ? '已归档' : '不可变定义'}</span></div><p className="ce-muted">组合 ID：<code>{selectedDefinition.id}</code>{selectedDefinition.created_at && <> · {new Date(selectedDefinition.created_at).toLocaleString('zh-CN')}</>}</p><div className="ce-actions"><a className="button secondary" href={`/api/composed-evaluations/plans/${encode(planId)}/export`} download><Download size={14}/>下载完整定义</a><button className="button secondary" disabled={!!busy} onClick={() => void copy()}><Copy size={14}/>复制为新组合</button><button className="button secondary" disabled={!!busy} onClick={reuse}>复用到编辑区</button><button className="button secondary" disabled={!!busy} onClick={() => void archive()}><Archive size={14}/>{selectedDefinition.archived ? '解除归档' : '归档组合'}</button></div><details><summary>查看全部冻结成员（{selectedDefinition.members.length}）</summary><MemberCards members={selectedDefinition.members}/></details>
@@ -224,8 +244,9 @@ export default function ComposedEvaluationsPanel({onSelectRun}: {onSelectRun?: (
       </div>}
       {runLoading && <p role="status">正在读取组合运行…</p>}{runError && <p className="ce-error" role="alert">{runError}<button className="text-button" onClick={() => setRevision(old => old + 1)}>重试读取运行</button></p>}
       {selectedRun && <div className="ce-section" aria-label="组合运行详情"><div className="ce-heading"><h3>本次组合运行</h3><Status status={selectedRun.status}/></div><p>运行 ID：<code>{selectedRun.id}</code></p><p className="ce-note">下列成员保留各自原始分母与独立成绩，不计算跨成员总分。</p>{selectedRun.error && <p className="ce-error" role="alert">{selectedRun.error}</p>}{blockers && <p className="ce-warning">存在条件未满足的成员或案例，不能启动全部成员。只有点击“仅执行可用子项”才会跳过不可用子项；未执行项和原分母始终保留。</p>}{(selectedRun.allow_partial || selectedRun.operation?.allow_partial) && <p className="ce-warning">本次已选择部分执行：请逐项查看未执行内容，不能将已完成子项视为完整组合成绩。</p>}<div className="ce-actions"><button className="button primary" disabled={!!busy || runLoading || !!runError || !!selectedDefinition?.archived || started || blockers || !runnable} onClick={() => void command('execute')}>启动全部成员</button>{!started && blockers && <button className="button secondary ce-partial" disabled={!!busy || runLoading || !!runError || !!selectedDefinition?.archived || !runnable} onClick={() => void command('execute', true)}>仅执行可用子项</button>}<button className="button secondary" disabled={!!busy || !active(selectedRun.status)} onClick={() => void command('cancel')}>取消组合运行</button><button className="button secondary" disabled={!!busy || runLoading || !!runError || !!selectedDefinition?.archived || !resumable || blockers || !!(selectedRun.operation && !selectedRun.operation.complete && selectedRun.operation.allow_partial)} onClick={() => void command('resume')}>恢复取消／异常案例</button>{resumable && partialResumable && (blockers || selectedRun.operation?.allow_partial) && <button className="button secondary ce-partial" disabled={!!busy || runLoading || !!runError || !!selectedDefinition?.archived} onClick={() => void command('resume', true)}>仅恢复可用子项</button>}</div><p className="ce-muted">{active(selectedRun.status) ? '每 5 秒刷新本次运行状态；子执行只刷新当前页案例。' : '当前运行未轮询，可点击顶部刷新按钮重新读取。'}恢复只追加取消或异常案例的尝试，保留已正常结束的结果。</p><MemberCards members={selectedRun.members} selectedExecution={executionId} onOpenExecution={showExecution}/>
-        {executionId && <div ref={executionRef}>{selectedRun.members.find(member => member.execution_id === executionId)?.selection.source_kind === 'robocasa_native_stream' ? <RobocasaCompositionChild key={executionId} executionId={executionId} revision={revision} onClose={() => setExecutionId('')}/> : selectedRun.members.find(member => member.execution_id === executionId)?.selection.source_kind === 'robotwin_native' ? <NativeCompositionChild key={executionId} executionId={executionId} revision={revision} onClose={() => setExecutionId('')}/> : <ChildExecution key={executionId} executionId={executionId} revision={revision} onSelectRun={onSelectRun} onClose={() => setExecutionId('')}/>}</div>}
+        {executionId && !selectedRun.members.some(member => member.execution_id === executionId) && <p className="ce-error" role="alert">指定子执行不属于此组合运行，请从成员中选择。</p>}{enabled && executionId && selectedRun.members.some(member => member.execution_id === executionId) && <div ref={executionRef}>{selectedRun.members.find(member => member.execution_id === executionId)?.selection.source_kind === 'robocasa_native_stream' ? <RobocasaCompositionChild key={executionId} executionId={executionId} revision={revision} onClose={() => {setExecutionId(''); onNavigate?.({execution: undefined})}}/> : selectedRun.members.find(member => member.execution_id === executionId)?.selection.source_kind === 'robotwin_native' ? <NativeCompositionChild key={executionId} executionId={executionId} revision={revision} onClose={() => {setExecutionId(''); onNavigate?.({execution: undefined})}}/> : <ChildExecution key={executionId} executionId={executionId} revision={revision} onSelectRun={onSelectRun} onClose={() => {setExecutionId(''); onNavigate?.({execution: undefined})}}/>}</div>}
       </div>}
+      </div>
     </div>
   </section>
 }

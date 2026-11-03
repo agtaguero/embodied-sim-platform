@@ -13,21 +13,44 @@ import ResourceCenter from './ResourceCenter'
 import DataAssetCenter from './DataAssetCenter'
 import RuntimeInspectionNotice from './RuntimeInspectionNotice'
 import ExecutionCapacityPanel from './ExecutionCapacityPanel'
+import {navigateWorkspace, useWorkspaceRoute, workspaceHref, workspaceSections} from './workspace-navigation'
+import type {WorkspaceSection} from './workspace-navigation'
 import type { Batch, Benchmark, BenchmarkTask, CaptureMode, CreateBatch, CreateRun, LogLine, NativeOptions, Overview, Run, RunPage, RunResult, Settings, SystemInfo } from './api'
 
-type Tab = 'overview' | 'resources' | 'benchmarks' | 'models' | 'generations' | 'capture' | 'data-assets' | 'datasets' | 'runs' | 'system'
-const tabs: {id: Tab; name: string; icon: LucideIcon; subtitle: string}[] = [
-  {id: 'overview', name: '总览', icon: LayoutDashboard, subtitle: '工作台'},
-  {id: 'resources', name: '资产与场景', icon: Box, subtitle: '资源、任务与版本'},
-  {id: 'benchmarks', name: 'Benchmark', icon: Layers3, subtitle: '基准目录'},
-  {id: 'models', name: '模型评测', icon: BrainCircuit, subtitle: 'VLA 多基准评测'},
-  {id: 'generations', name: '数据合成', icon: FlaskConical, subtitle: '专家生成与示范扩增'},
-  {id: 'capture', name: '示范采集', icon: Video, subtitle: '键鼠与手柄原生采集'},
-  {id: 'data-assets', name: '数据资产', icon: HardDrive, subtitle: '官方来源与数据版本'},
-  {id: 'datasets', name: '数据集', icon: Database, subtitle: '版本、来源与回放'},
-  {id: 'runs', name: '运行记录', icon: Activity, subtitle: '实验与结果'},
-  {id: 'system', name: '本机环境', icon: Cpu, subtitle: '运行时配置'},
+const moduleCards = [
+  {section: 'resources' as const, view: 'overview', name: '资产与场景', icon: Box, step: '01', summary: '组织可复用的资产、场景和任务', flow: '资产 → 场景模板 → 任务定义 → 任务实例'},
+  {section: 'evaluation' as const, view: 'models', name: '模型评测', icon: BrainCircuit, step: '02', summary: '按固定方案评测三个算法', flow: '选择算法 → 评测方案 → 执行 → 对比结果'},
+  {section: 'data' as const, view: 'routes', name: '数据合成', icon: FlaskConical, step: '03', summary: '生成、检查并管理可追溯的数据', flow: '选择路线 → 配置生成 → 生成记录 → 数据集'},
 ]
+const auxiliaryNav = [
+  {section: 'runs' as const, view: 'history', name: '运行记录', icon: Activity},
+  {section: 'capture' as const, view: 'live', name: '示范采集', icon: Video},
+  {section: 'system' as const, view: 'environment', name: '本机环境', icon: Cpu},
+]
+const sectionDescriptions: Record<WorkspaceSection, string> = {
+  overview: '从三个业务入口开始，逐步完成场景准备、模型评测和数据生产。',
+  resources: '用固定版本连接资产、场景、任务与实例，让每个任务的组成和来源可见。',
+  evaluation: '选择算法和评测方案，在独立页面执行、查看进度和比较结果。',
+  data: '按生成路线组织配置、作业和数据，保留来源与版本关系。',
+  runs: '查看运行进度、录像和结果，按需进入一条记录。',
+  system: '管理运行环境、执行容量及环境检查。',
+  capture: '记录真实观测和控制命令，校验后保存示范。',
+}
+function readGenerationContext(value: string | null): GenerationDestination | null {
+  if (!value || value.length > 20000) return null
+  try {
+    const target = JSON.parse(value)
+    if (!target || !['benchmark_id', 'task_id', 'task_name'].every(key => typeof target[key] === 'string')) return null
+    const entry = target.entrypoint
+    if (!entry || !['recipe', 'model_collection', 'resource_expert', 'official_source', 'dataset_import'].includes(entry.kind)) return null
+    if (entry.kind === 'recipe' && typeof entry.recipe_id !== 'string' || entry.kind === 'official_source' && typeof entry.source_id !== 'string') return null
+    for (const key of ['task_ref', 'instance_ref']) {
+      const ref = entry[key]
+      if (ref != null && (ref.kind !== (key === 'task_ref' ? 'task' : 'instance') || !['resource_id', 'version_id', 'content_sha256'].every(field => typeof ref[field] === 'string' && ref[field]))) return null
+    }
+    return target as GenerationDestination
+  } catch { return null }
+}
 const generationRuntimeNames: Record<string, string> = {'generation-maniskill': 'ManiSkill · 数据合成', 'generation-mujoco': 'MuJoCo · 数据合成', 'generation-isaacsim': 'Isaac Sim · 数据合成'}
 const statusLabels: Record<Run['status'], string> = {queued: '排队中', running: '运行中', succeeded: '已完成', failed: '失败', cancelled: '已取消'}
 const formatTime = (value?: string) => value && Number.isFinite(new Date(value).getTime()) ? new Date(value).toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false}) : '—'
@@ -38,13 +61,27 @@ const isActive = (run: Pick<Run, 'status'>) => run.status === 'running' || run.s
 
 function Status({status}: {status: Run['status']}) { return <span className={`badge status-${status}`}><span className="status-dot" />{statusLabels[status] || status}</span> }
 function Empty({icon: Icon = Box, title, text}: {icon?: LucideIcon; title: string; text: string}) { return <div className="empty-state"><span className="empty-icon"><Icon size={25}/></span><strong>{title}</strong><p>{text}</p></div> }
-function Metric({icon: Icon, label, value, suffix, note, color}: {icon: LucideIcon; label: string; value: string | number; suffix?: string; note: string; color: string}) { return <div className="metric-card"><div className="metric-top"><span>{label}</span><span className={`metric-icon ${color}`}><Icon size={17}/></span></div><div className="metric-value">{value}<small>{suffix}</small></div><div className="metric-note">{note}</div></div> }
+
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('overview')
-  const [generationNavigation, setGenerationNavigation] = useState<GenerationNavigation | null>(null)
+  const route = useWorkspaceRoute()
+  const {section, view} = route
+  const visitedEvaluation = useRef(section === 'evaluation')
+  if (section === 'evaluation') visitedEvaluation.current = true
+  const contextValue = route.params.get('context')
   const navigationSequence = useRef(0)
-  const overviewEnabled = !['generations', 'datasets', 'resources', 'data-assets'].includes(tab)
+  const generationNavigation = useMemo<GenerationNavigation | null>(() => {
+    const target = readGenerationContext(contextValue)
+    return target ? {...target, requestId: ++navigationSequence.current} : null
+  }, [contextValue])
+  const invalidGenerationContext = contextValue !== null && !generationNavigation
+  const rememberedRoutes = useRef(new Map<string, Record<string, string>>())
+  const overviewEnabled = !['resources', 'data'].includes(section)
+  useEffect(() => {
+    rememberedRoutes.current.set(`${section}/${view}`, Object.fromEntries(route.params))
+    setMobileNav(false); setSearch('')
+    window.scrollTo({top: 0})
+  }, [route, section, view])
   const {data: overview, setData: setOverview, loading, error: connectionError, refresh} = usePolledResource<Overview>('/overview', {enabled: overviewEnabled, intervalMs: 5000})
   const [notice, setNotice] = useState<{message: string; error?: boolean} | null>(null)
   const [selectedBenchmark, setSelectedBenchmark] = useState('')
@@ -60,25 +97,27 @@ export default function App() {
   const [checkingEnvironment, setCheckingEnvironment] = useState(false)
   const [modelsRefreshToken, setModelsRefreshToken] = useState(0)
   const [batchesRefreshToken, setBatchesRefreshToken] = useState(0)
-  const detailRef = useRef<HTMLElement>(null)
+  const [runError, setRunError] = useState('')
   const benchmarks = overview?.benchmarks || []
   const runs = overview?.runs || []
   const system = overview?.system || {}
   const showNotice = useCallback((message: string, error = false) => setNotice({message, error}), [])
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(null), 6500); return () => window.clearTimeout(timer) }, [notice])
   useEffect(() => { if (benchmarks.length && !benchmarks.some(b => b.id === selectedBenchmark)) setSelectedBenchmark((benchmarks.find(b => b.backends.some(x => x.available) && b.tasks.some(task => task.available !== false)) || benchmarks[0]).id) }, [benchmarks, selectedBenchmark])
-  const selectedId = selectedRun?.id
+  const selectedId = section === 'runs' ? route.params.get('run') || undefined : undefined
   useEffect(() => {
-    if (!selectedId) return
+    if (!selectedId) { setSelectedRun(null); setRunError(''); return }
+    setSelectedRun(current => current?.id === selectedId ? current : null); setRunError('')
     let disposed = false, polling = false, cursor = 0
     setLogs([]); setLogError('')
     const poll = async () => {
       if (polling) return
       polling = true
-      const results = await Promise.allSettled([api<Run>(`/runs/${selectedId}`), api<{lines: LogLine[]; cursor: number}>(`/runs/${selectedId}/logs?cursor=${cursor}`)])
+      const results = await Promise.allSettled([api<Run>(`/runs/${encodeURIComponent(selectedId)}`), api<{lines: LogLine[]; cursor: number}>(`/runs/${encodeURIComponent(selectedId)}/logs?cursor=${cursor}`)])
       polling = false
       if (disposed || deletedRunIds.current.has(selectedId)) return
-      if (results[0].status === 'fulfilled') setSelectedRun(results[0].value)
+      if (results[0].status === 'fulfilled') { setSelectedRun(results[0].value); setRunError('') }
+      else setRunError(results[0].reason instanceof Error ? results[0].reason.message : '运行记录不可用')
       if (results[1].status === 'fulfilled') { const incoming = results[1].value; cursor = incoming.cursor || cursor; setLogs(current => [...current, ...(incoming.lines || [])].slice(-1000)); setLogError('') }
       else setLogError(results[1].reason instanceof Error ? results[1].reason.message : '日志暂时不可用')
     }
@@ -86,14 +125,17 @@ export default function App() {
     return () => { disposed = true; window.clearInterval(timer) }
   }, [selectedId])
 
-  const navigate = (next: Tab) => { setGenerationNavigation(null); setTab(next); setMobileNav(false); setSearch('') }
+  const navigate = (next: WorkspaceSection, nextView: string, params?: Record<string, string | undefined>) => {
+    navigateWorkspace(next, nextView, params ?? rememberedRoutes.current.get(`${next}/${nextView}`))
+  }
   const openGenerationDestination = (target: GenerationDestination) => {
     const kind = target.entrypoint.kind
-    const next = kind === 'resource_expert' ? 'resources' : kind === 'official_source' ? 'data-assets' : kind === 'dataset_import' ? 'datasets' : 'generations'
-    if (!['recipe', 'model_collection', 'resource_expert', 'official_source', 'dataset_import'].includes(kind)) {showNotice('此入口类型暂未接入', true); return}
-    setGenerationNavigation({...target, requestId: ++navigationSequence.current}); setTab(next); setMobileNav(false); setSearch('')
+    const next: WorkspaceSection = kind === 'resource_expert' ? 'resources' : 'data'
+    const nextView = kind === 'resource_expert' ? (target.entrypoint.instance_ref ? 'instances' : 'tasks') : kind === 'official_source' ? 'sources' : kind === 'dataset_import' ? 'import' : kind === 'recipe' ? 'recipes' : 'model'
+    navigate(next, nextView, {context: JSON.stringify(target)})
   }
-  const selectRun = (run: Run) => { setSelectedRun(run); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80) }
+  const selectRun = (run: Run) => { setSelectedRun(run); navigate('runs', 'history', {run: run.id, return_view: section === 'runs' ? view : 'history'}) }
+  const closeRun = () => navigate('runs', route.params.get('return_view') === 'batches' ? 'batches' : 'history', {})
   const manualRefresh = async () => { setRunsRefreshToken(value => value + 1); setModelsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); setRefreshing(true); if (overviewEnabled) await refresh(); setRefreshing(false) }
   const checkEnvironment = async () => {
     setCheckingEnvironment(true)
@@ -101,9 +143,10 @@ export default function App() {
     catch (error) { await refresh(); showNotice(error instanceof Error ? error.message : '环境检查失败', true) }
     finally { setCheckingEnvironment(false) }
   }
-  const createFromBenchmark = (b: Benchmark) => { setSelectedBenchmark(b.id); navigate('overview'); window.setTimeout(() => document.getElementById('create-run')?.scrollIntoView({behavior: 'smooth', block: 'center'}), 80) }
-  const onBatchCreated = async (batch: Batch) => { setRunsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); navigate('runs'); await refresh(); showNotice(`已提交整套环境检查：${batch.planned_tasks} 个任务`) }
-  const onCreated = async (run: Run) => { setRunsRefreshToken(value => value + 1); setSelectedRun(run); if (isModelEvaluation(run)) navigate('runs'); await refresh(); showNotice(isModelEvaluation(run) ? '固定协议模型评测已提交，可查看真实画面与结果' : '运行已提交，可在下方查看实时日志'); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80) }
+  const createFromBenchmark = (b: Benchmark) => { setSelectedBenchmark(b.id); navigate('system', 'checks', {benchmark: b.id}) }
+  useEffect(() => { const benchmark = route.params.get('benchmark'); if (section === 'system' && view === 'checks' && benchmark) setSelectedBenchmark(benchmark) }, [route, section, view])
+  const onBatchCreated = async (batch: Batch) => { setRunsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); navigate('runs', 'batches', {}); await refresh(); showNotice(`已提交整套环境检查：${batch.planned_tasks} 个任务`) }
+  const onCreated = async (run: Run) => { setRunsRefreshToken(value => value + 1); selectRun(run); await refresh(); showNotice(isModelEvaluation(run) ? '固定协议模型评测已提交，可查看真实画面与结果' : '运行已提交，可查看实时日志') }
   const cancel = async (run: Run) => { try { await api(`/runs/${run.id}/cancel`, {method: 'POST'}); setRunsRefreshToken(value => value + 1); await refresh(); const updated = await api<Run>(`/runs/${run.id}`); setSelectedRun(updated); showNotice('已请求停止运行') } catch (error) { showNotice(error instanceof Error ? error.message : '停止失败', true) } }
   const available = benchmarks.filter(b => b.backends.some(x => x.available) && b.tasks.some(task => task.available !== false)).length
   const active = overview?.summary?.active_runs ?? runs.filter(isActive).length
@@ -115,6 +158,7 @@ export default function App() {
     deletedRunIds.current.add(run.id)
     setSelectedRun(current => current?.id === run.id ? null : current)
     setDeleteCandidate(null)
+    if (selectedId === run.id) closeRun()
     setRunsRefreshToken(value => value + 1)
     setBatchesRefreshToken(value => value + 1)
     setModelsRefreshToken(value => value + 1)
@@ -123,52 +167,51 @@ export default function App() {
     showNotice('已删除运行记录及本地日志、录像和结果数据')
   }
 
-  return <div className="app-shell">
+  const viewNames = workspaceSections[section].views as Record<string, string>
+  const title = selectedId && section === 'runs' ? '运行详情' : viewNames[view]
+  const secondaryNav = (target: WorkspaceSection) => <nav className="workspace-subnav" aria-label={`${workspaceSections[target].name}二级导航`}>{Object.entries(workspaceSections[target].views).map(([key, label]) => <a key={key} href={workspaceHref(target, key, rememberedRoutes.current.get(`${target}/${key}`))} aria-current={view === key && section === target ? 'page' : undefined} onClick={event => {event.preventDefault(); navigate(target, key)}}>{label}</a>)}</nav>
+  return <div className="app-shell workspace-app">
     {mobileNav && <button className="nav-scrim" aria-label="收起导航" onClick={() => setMobileNav(false)}/>}
     <aside className={`sidebar ${mobileNav ? 'is-open' : ''}`}>
-      <a className="brand" href="#" onClick={e => {e.preventDefault(); navigate('overview')}}><span className="brand-mark"><Box size={23} strokeWidth={1.65}/></span><span>SIM<span className="brand-light">LAB</span><small>具身仿真工作台</small></span></a>
+      <a className="brand" href={workspaceHref('overview', 'home')}><span className="brand-mark"><Box size={23} strokeWidth={1.65}/></span><span>SIM<span className="brand-light">LAB</span><small>具身仿真工作台</small></span></a>
       <div className="workspace"><span className="workspace-icon">L</span><div>本地工作空间<small>Local workspace</small></div><span className="workspace-status" title="本地模式"/></div>
-      <div className="nav-caption">WORKSPACE</div>
-      <nav aria-label="主导航">{tabs.map(item => <button key={item.id} className={`nav-item ${tab === item.id ? 'active' : ''}`} onClick={() => navigate(item.id)} aria-current={tab === item.id ? 'page' : undefined}><item.icon size={19}/><span>{item.name}</span>{item.id === 'runs' && active > 0 ? <span className="nav-count">{active}</span> : tab === item.id && <span className="nav-active-dot"/>}</button>)}</nav>
-      <div className="sidebar-lab"><FlaskConical size={21}/><strong>让每次实验可追溯</strong><p>固定任务、后端与随机种子，<br/>保留真实运行过程与结果。</p><span>LOCAL EXECUTION <ArrowUpRight size={12}/></span></div>
-      <div className="sidebar-footer">{overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`}/>}<span>{!overviewEnabled ? '本地工作空间' : connectionError ? '本地服务连接异常' : loading ? '正在连接本地服务' : '本地执行服务已连接'}</span><small>v0.11.0-dev</small></div>
+      <div className="workspace-navigation-scroll">
+        <a className={`nav-item ${section === 'overview' ? 'active' : ''}`} href={workspaceHref('overview', 'home')} aria-current={section === 'overview' ? 'page' : undefined}><LayoutDashboard size={19}/><span>工作台</span></a>
+        <div className="nav-caption">核心功能</div>
+        <nav aria-label="主导航">{moduleCards.map(item => <div key={item.section}><a className={`nav-item ${section === item.section ? 'active' : ''}`} href={workspaceHref(item.section, item.view)} aria-current={section === item.section ? 'page' : undefined} onClick={event => {event.preventDefault(); navigate(item.section, item.view)}}><item.icon size={19}/><span>{item.name}</span><small className="nav-step">{item.step}</small></a>{section === item.section && secondaryNav(item.section)}</div>)}</nav>
+        <div className="nav-caption">运行与管理</div>
+        <nav aria-label="辅助导航">{auxiliaryNav.map(item => <div key={item.section}><a className={`nav-item ${section === item.section ? 'active' : ''}`} href={workspaceHref(item.section, item.view)} aria-current={section === item.section ? 'page' : undefined} onClick={event => {event.preventDefault(); navigate(item.section, item.view)}}><item.icon size={19}/><span>{item.name}</span>{item.section === 'runs' && active > 0 && <span className="nav-count">{active}</span>}</a>{section === item.section && Object.keys(workspaceSections[item.section].views).length > 1 && secondaryNav(item.section)}</div>)}</nav>
+      </div>
+      <div className="sidebar-footer">{overviewEnabled && <span className={`connection-dot ${connectionError ? 'offline' : ''}`}/>}<span>{overviewEnabled && connectionError ? '本地服务连接异常' : '本地工作空间'}</span><small>v0.11.0-dev</small></div>
     </aside>
-
     <div className="main-shell">
-      <header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="打开导航" onClick={() => setMobileNav(true)}><Menu size={21}/></button><span>工作空间</span><ChevronRight size={14}/><strong>{tabs.find(t => t.id === tab)?.name}</strong></div><div className="topbar-right"><span className="local-badge"><span/> 本机运行</span><span className="topbar-divider"/><span className="user-avatar">L</span></div></header>
+      <header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu" aria-label="打开导航" onClick={() => setMobileNav(true)}><Menu size={21}/></button><a href={workspaceHref('overview', 'home')}>工作空间</a><ChevronRight size={14}/><span>{workspaceSections[section].name}</span><ChevronRight size={14}/><strong>{title}</strong></div><div className="topbar-right"><span className="local-badge"><span/> 本机运行</span><span className="user-avatar">L</span></div></header>
       <main>
-        <div className="page-heading"><div><div className="eyebrow">SIMULATION WORKSPACE</div><h1>{tab === 'overview' ? '仿真实验，从这里开始' : tab === 'resources' ? '资产、场景与任务' : tab === 'data-assets' ? '数据资产' : tab === 'benchmarks' ? 'Benchmark 目录' : tab === 'models' ? '模型评测' : tab === 'generations' ? '数据合成' : tab === 'capture' ? '示范采集' : tab === 'datasets' ? '数据集' : tab === 'runs' ? '运行记录' : '本机运行环境'}</h1><p>{tab === 'overview' ? '选择环境，发起验证，让每一次运行都有迹可循。' : tab === 'resources' ? '保存资源定义、固定版本与依赖，管理场景和任务的来源关系。' : tab === 'data-assets' ? '登记官方发布与自定义数据，分别查看来源、处理方式和检查状态。' : tab === 'benchmarks' ? '发现可运行的任务，了解每个 Benchmark 的引擎与环境要求。' : tab === 'models' ? '复用本地 VLA 权重，选择 Benchmark 与任务，通过自动适配完成真实闭环评测。' : tab === 'generations' ? '按任务比较专家、模型、扩增与数据路线，核对来源和限制后进入已有配置。' : tab === 'capture' ? '操作原生仿真环境，记录真实观测和控制命令，校验后保存示范。' : tab === 'datasets' ? '查看生成数据与源示范的版本、来源、质量和真实观测。' : tab === 'runs' ? '查看环境检查与模型评测的进度、录像和真实结果。' : '检查硬件能力，并配置独立的 Python 环境与 Benchmark 源码。'}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
-
+        <div className="page-heading"><div><div className="eyebrow">{workspaceSections[section].name}</div><h1>{section === 'overview' ? '开始今天的工作' : title}</h1><p>{sectionDescriptions[section]}</p></div><button className="button secondary refresh-button" disabled={refreshing} onClick={() => void manualRefresh()}><RefreshCw size={15} className={refreshing ? 'spin' : ''}/>刷新状态</button></div>
+        {invalidGenerationContext && <div className="alert error" role="alert">生成入口的上下文无效，请重新选择任务与路线。<a className="text-button" href={workspaceHref('data', 'routes')}>返回生成路线</a></div>}
         {overviewEnabled && connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
-        {overviewEnabled && <div className="notice-banner"><ShieldCheck size={17}/><span><strong>两类运行证据</strong><span className="banner-separator">·</span>环境检查验证引擎链路；模型评测使用固定检查点与案例协议。</span><span className="banner-tag">TRACEABLE RUNS</span></div>}
-
-        {tab === 'resources' ? <ResourceCenter key={generationNavigation?.requestId || 'resources'} navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : tab === 'data-assets' ? <DataAssetCenter key={generationNavigation?.requestId || 'data-assets'} navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : (tab === 'generations' || tab === 'datasets') ? <GenerationCenter view={tab} refreshToken={modelsRefreshToken} showNotice={showNotice} navigation={generationNavigation} onOpenDestination={openGenerationDestination}/> : loading ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取本机环境</strong><span>加载 Benchmark 与运行记录…</span></div> : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实 Benchmark、环境能力与运行记录。"/> : <>
-          <RuntimeInspectionNotice status={system.runtime_inspection} busy={checkingEnvironment} onCheck={() => void checkEnvironment()}/>
-          {(tab === 'overview' || tab === 'system') && <div className="metrics-grid">
-            <Metric icon={Layers3} label="可运行 Benchmark" value={system.runtime_inspection && !system.runtime_inspection.checked_at ? '—' : available} suffix={`/ ${benchmarks.length}`} note="以最近一次运行环境检查为准" color="purple"/>
-            <Metric icon={Activity} label="正在执行" value={active} suffix="个运行" note={active ? '运行日志持续更新中' : '执行队列空闲，等待新实验'} color="blue"/>
-            <Metric icon={CheckCircle2} label="已完成运行" value={completed} suffix="次" note={`共记录 ${totalRuns} 次检查与评测`} color="green"/>
-            <Metric icon={Cpu} label="本机算力" value={system.cpu_count ?? '—'} suffix="CPU 线程" note={system.runtime_inspection && !system.runtime_inspection.checked_at ? 'GPU 信息尚未检查' : system.gpu_available ? `${system.gpus?.length || 0} 块 GPU 已检测` : '当前未检测到可用 GPU'} color="orange"/>
-          </div>}
-
-          {tab === 'overview' && <div className="workbench-grid"><div className="workbench-main"><section className="section-panel benchmark-panel"><div className="section-heading"><div><h2><Layers3 size={18}/>选择 Benchmark</h2><p>同一工作台，连接不同仿真环境</p></div><button className="text-button" onClick={() => navigate('benchmarks')}>查看全部 <ArrowRight size={14}/></button></div><div className="benchmark-grid">{benchmarks.map(b => <BenchmarkCard key={b.id} benchmark={b} selected={selectedBenchmark === b.id} onSelect={() => createFromBenchmark(b)}/>)}</div>{!benchmarks.length && <Empty title="暂无 Benchmark" text="服务尚未返回 Benchmark 目录，请检查后端配置。"/>}</section>
-            <section className="section-panel recent-panel"><div className="section-heading"><div><h2><Clock3 size={18}/>最近运行</h2><p>真实进度与结果，自动同步</p></div><button className="text-button" onClick={() => navigate('runs')}>全部记录 <ArrowRight size={14}/></button></div><RunTable runs={runs.slice(0, 5)} benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun}/></section>
-          </div><CreateRunPanel benchmarks={benchmarks} selected={selectedBenchmark} setSelected={setSelectedBenchmark} onCreated={onCreated} onBatchCreated={onBatchCreated} showNotice={showNotice} disabled={!!connectionError}/></div>}
-
-          {tab === 'benchmarks' && <section className="section-panel directory-panel"><div className="section-heading"><div><h2>已注册 Benchmark <span className="count-badge">{benchmarks.length}</span></h2><p>仅已具备本地依赖的后端可提交运行</p></div><SearchInput value={search} onChange={setSearch} placeholder="搜索 Benchmark…"/></div><div className="benchmark-grid directory-grid">{filteredBenchmarks.map(b => <BenchmarkCard key={b.id} benchmark={b} onSelect={() => createFromBenchmark(b)}/>)}</div>{!filteredBenchmarks.length && <Empty icon={Search} title="没有匹配的 Benchmark" text="尝试其他名称，或检查后端目录配置。"/>}</section>}
-
-          {tab === 'runs' && <BatchPanel benchmarks={benchmarks} refreshToken={batchesRefreshToken} onSelect={selectRun} showNotice={showNotice}/>}
-          {tab === 'runs' && <RunHistory benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun} onDelete={setDeleteCandidate} refreshToken={runsRefreshToken}/>}
-
-          {tab === 'models' && <ModelCenter onSelectRun={run => { navigate('runs'); selectRun(run) }} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/>}
-
-          {tab === 'capture' && <CaptureCenter/>}
-
-          {tab === 'system' && <SystemPanel system={system} benchmarks={benchmarks} refresh={refresh} showNotice={showNotice}/>}
-
-          {selectedRun && (tab === 'overview' || tab === 'runs') && <section ref={detailRef} className="section-panel run-detail"><RunDetail run={selectedRun} logs={logs} logError={logError} benchmarks={benchmarks} onCancel={() => void cancel(selectedRun)} onDelete={() => setDeleteCandidate(selectedRun)} onClose={() => setSelectedRun(null)}/></section>}
-          <footer className="page-footer"><span><Box size={13}/> SIMLAB 本地仿真工作台</span><span>真实环境 · 可复现配置 · 可追溯结果</span></footer>
-        </>}
+        {invalidGenerationContext ? null : section === 'resources' ? <ResourceCenter navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/>
+          : section === 'data' ? ['sources', 'versions'].includes(view) ? <DataAssetCenter navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : <GenerationCenter view={['datasets', 'import'].includes(view) ? 'datasets' : 'generations'} refreshToken={modelsRefreshToken} showNotice={showNotice} navigation={generationNavigation} onOpenDestination={openGenerationDestination}/>
+          : loading && !overview ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取工作台</strong></div>
+          : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实环境、模型与运行记录。"/>
+          : <>
+            {section === 'overview' && <>
+              <div className="workspace-module-cards">{moduleCards.map(item => <a key={item.section} className="workspace-module-card" href={workspaceHref(item.section, item.view)}><div className="workspace-module-top"><span>{item.step}</span><item.icon size={25}/></div><h2>{item.name}</h2><p>{item.summary}</p><small>{item.flow}</small><strong>进入工作区 <ArrowRight size={16}/></strong></a>)}</div>
+              <div className="workspace-status-strip"><span><Activity size={16}/>正在执行 <b>{active}</b></span><span><CheckCircle2 size={16}/>已完成 <b>{completed}</b></span><span><Layers3 size={16}/>可运行基准 <b>{system.runtime_inspection && !system.runtime_inspection.checked_at ? '待检查' : `${available} / ${benchmarks.length}`}</b></span><a href={workspaceHref('system', 'environment')}>环境配置 <ArrowUpRight size={14}/></a></div>
+              <section className="section-panel recent-panel"><div className="section-heading"><div><h2><Clock3 size={18}/>最近运行</h2><p>共 {totalRuns} 次运行，点击一条记录查看详情</p></div><a className="text-button" href={workspaceHref('runs', 'history')}>全部记录 <ArrowRight size={14}/></a></div><RunTable runs={runs.slice(0, 5)} benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun}/></section>
+            </>}
+            {section === 'evaluation' && view === 'benchmarks' && <section className="section-panel directory-panel"><div className="section-heading"><div><h2>Benchmark 目录 <span className="count-badge">{benchmarks.length}</span></h2><p>查看任务与后端；环境检查在独立入口配置</p></div><SearchInput value={search} onChange={setSearch} placeholder="搜索 Benchmark…"/></div><div className="benchmark-grid directory-grid">{filteredBenchmarks.map(b => <BenchmarkCard key={b.id} benchmark={b} onSelect={() => createFromBenchmark(b)}/>)}</div>{!filteredBenchmarks.length && <Empty icon={Search} title="没有匹配的 Benchmark" text="尝试其他名称，或检查后端目录配置。"/>}</section>}
+            {section === 'runs' && (selectedId ? <><button className="button secondary workspace-back" onClick={closeRun}>返回{route.params.get('return_view') === 'batches' ? '检查批次' : '运行历史'}</button>{runError && <div className="alert error" role="alert">无法读取该运行：{runError}</div>}{selectedRun?.id === selectedId ? <section className="section-panel run-detail"><RunDetail run={selectedRun} logs={logs} logError={logError} benchmarks={benchmarks} onCancel={() => void cancel(selectedRun)} onDelete={() => setDeleteCandidate(selectedRun)} onClose={closeRun}/></section> : !runError && <p role="status">正在读取运行详情…</p>}</> : view === 'batches' ? <BatchPanel benchmarks={benchmarks} refreshToken={batchesRefreshToken} onSelect={selectRun} showNotice={showNotice}/> : <RunHistory benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun} onDelete={setDeleteCandidate} refreshToken={runsRefreshToken}/>)}
+            {section === 'capture' && <CaptureCenter/>}
+            {section === 'system' && <>
+              {view !== 'capacity' && <RuntimeInspectionNotice status={system.runtime_inspection} busy={checkingEnvironment} onCheck={() => void checkEnvironment()}/>}
+              {view === 'environment' && <SystemPanel system={system} benchmarks={benchmarks} refresh={refresh} showNotice={showNotice}/>}
+              {view === 'capacity' && <ExecutionCapacityPanel/>}
+              {view === 'checks' && <div className="workspace-environment-check"><CreateRunPanel benchmarks={benchmarks} selected={selectedBenchmark} setSelected={setSelectedBenchmark} onCreated={onCreated} onBatchCreated={onBatchCreated} showNotice={showNotice} disabled={!!connectionError}/></div>}
+            </>}
+          </>}
+        {visitedEvaluation.current && <div hidden={invalidGenerationContext || section !== 'evaluation' || view === 'benchmarks'}><ModelCenter onSelectRun={selectRun} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/></div>}
+        <footer className="page-footer"><span><Box size={13}/> SIMLAB 本地仿真工作台</span><span>资产与场景 · 模型评测 · 数据合成</span></footer>
       </main>
     </div>
     {deleteCandidate && <DeleteRunDialog key={deleteCandidate.id} run={deleteCandidate} onClose={() => setDeleteCandidate(null)} onConfirm={() => deleteRun(deleteCandidate)}/>}
@@ -515,7 +558,7 @@ function SystemPanel({system, benchmarks, refresh, showNotice}: {system: SystemI
   const update = (id: string, key: string, value: string) => { setSettings(current => current ? {...current, runtimes: {...current.runtimes, [id]: {...current.runtimes[id], [key]: value}}} : current); setDirty(true) }
   const save = async (e: React.FormEvent) => { e.preventDefault(); if (!settings || saving) return; setSaving(true); try { await api('/settings', {method: 'PUT', body: JSON.stringify(settings)}); await api('/system?refresh=true'); await refresh(); await load(); showNotice('运行时配置已保存，环境能力已重新检测') } catch (e) { showNotice(e instanceof Error ? e.message : '保存配置失败', true) } finally { setSaving(false) } }
   const entries = Object.entries(settings?.runtimes || {})
-  return <div className="system-grid"><ExecutionCapacityPanel/><section className="section-panel hardware-panel"><div className="section-heading"><div><h2><Gauge size={18}/>硬件与系统</h2><p>本机服务的最近硬件快照</p></div><span className="badge status-succeeded"><span className="status-dot"/>{system.runtime_inspection && !system.runtime_inspection.checked_at ? '基础信息' : '已检测'}</span></div><div className="hardware-list"><div><span className="hardware-icon blue"><Cpu size={20}/></span><div><strong>CPU</strong><small>{system.platform || '系统信息不可用'}</small></div><b>{system.cpu_count ?? '—'} <small>线程</small></b></div><div><span className="hardware-icon purple"><HardDrive size={20}/></span><div><strong>系统内存</strong><small>可用 {number(system.memory_available_gb)} GB</small></div><b>{number(system.memory_total_gb)} <small>GB</small></b></div><div><span className="hardware-icon green"><Layers3 size={20}/></span><div><strong>GPU</strong><small>{system.runtime_inspection && !system.runtime_inspection.checked_at ? 'GPU 信息尚未检查' : system.gpus?.map(g => `${g.name}${g.memory_total_mb ? ` · ${number(g.memory_total_mb / 1024)} GB` : ''}`).join(' / ') || '未检测到可用 GPU'}</small></div><b>{system.runtime_inspection && !system.runtime_inspection.checked_at ? '—' : system.gpu_available ? system.gpus?.length || 0 : 0} <small>块</small></b></div><div><span className="hardware-icon orange"><Terminal size={20}/></span><div><strong>控制面 Python</strong><small>各仿真器使用独立的运行时环境</small></div><b className="python-version">{system.python_version || '—'}</b></div></div>{system.gpu_error && <div className="hardware-note"><CircleHelp size={15}/><span>{system.gpu_error}</span></div>}<div className="system-info-card"><ShieldCheck size={18}/><p>环境就绪状态按已配置的解释器与依赖检测。真实运行结果以 Worker 日志为准。</p></div></section>
+  return <div className="system-grid"><section className="section-panel hardware-panel"><div className="section-heading"><div><h2><Gauge size={18}/>硬件与系统</h2><p>本机服务的最近硬件快照</p></div><span className="badge status-succeeded"><span className="status-dot"/>{system.runtime_inspection && !system.runtime_inspection.checked_at ? '基础信息' : '已检测'}</span></div><div className="hardware-list"><div><span className="hardware-icon blue"><Cpu size={20}/></span><div><strong>CPU</strong><small>{system.platform || '系统信息不可用'}</small></div><b>{system.cpu_count ?? '—'} <small>线程</small></b></div><div><span className="hardware-icon purple"><HardDrive size={20}/></span><div><strong>系统内存</strong><small>可用 {number(system.memory_available_gb)} GB</small></div><b>{number(system.memory_total_gb)} <small>GB</small></b></div><div><span className="hardware-icon green"><Layers3 size={20}/></span><div><strong>GPU</strong><small>{system.runtime_inspection && !system.runtime_inspection.checked_at ? 'GPU 信息尚未检查' : system.gpus?.map(g => `${g.name}${g.memory_total_mb ? ` · ${number(g.memory_total_mb / 1024)} GB` : ''}`).join(' / ') || '未检测到可用 GPU'}</small></div><b>{system.runtime_inspection && !system.runtime_inspection.checked_at ? '—' : system.gpu_available ? system.gpus?.length || 0 : 0} <small>块</small></b></div><div><span className="hardware-icon orange"><Terminal size={20}/></span><div><strong>控制面 Python</strong><small>各仿真器使用独立的运行时环境</small></div><b className="python-version">{system.python_version || '—'}</b></div></div>{system.gpu_error && <div className="hardware-note"><CircleHelp size={15}/><span>{system.gpu_error}</span></div>}<div className="system-info-card"><ShieldCheck size={18}/><p>环境就绪状态按已配置的解释器与依赖检测。真实运行结果以 Worker 日志为准。</p></div></section>
     <section className="section-panel runtime-panel"><div className="section-heading"><div><h2><Settings2 size={18}/>运行时配置</h2><p>独立解释器，隔离各引擎依赖</p></div>{dirty && <span className="unsaved-label">有未保存更改</span>}</div>{error ? <div className="runtime-error"><p>{error}</p><button className="button secondary" onClick={() => void load()}><RefreshCw size={14}/>重新读取</button></div> : !settings ? <div className="inline-loading"><LoaderCircle size={18} className="spin"/>读取运行时配置…</div> : <form onSubmit={e => void save(e)}><div className="runtime-configs">{entries.map(([id, config]) => { const matching = benchmarks.flatMap(b => b.backends.map(backend => ({benchmark: b, backend}))).filter(x => x.backend.runtime_id === id || x.benchmark.id === id); const available = matching.some(x => x.backend.available); return <fieldset className="runtime-config" key={id}><legend><span className="runtime-name"><Box size={16}/>{generationRuntimeNames[id] || matching[0]?.benchmark.name || id}</span><span className={`availability ${available ? 'available' : ''}`}><span/>{id in generationRuntimeNames ? '按生成配方验收' : system.runtime_inspection && !system.runtime_inspection.checked_at ? '尚未检查' : available ? '上次检查可运行' : '待配置 / 检测'}</span></legend><label className="field">Python 解释器路径<input className="path-input" value={String(config.python || '')} onChange={e => update(id, 'python', e.target.value)} placeholder={id in generationRuntimeNames ? '留空使用默认生成环境' : '/path/to/environment/bin/python'} autoComplete="off" spellCheck={false}/></label>{!(id in generationRuntimeNames) && <label className="field">源码目录<input className="path-input" value={String(config.source_path || '')} onChange={e => update(id, 'source_path', e.target.value)} placeholder="/path/to/benchmark（如需要）" autoComplete="off" spellCheck={false}/></label>}{id in generationRuntimeNames && <p className="runtime-reason">修改解释器后需重新验收对应生成配方。</p>}{matching.find(x => !x.backend.available && x.backend.reason) && <p className="runtime-reason">{matching.find(x => !x.backend.available && x.backend.reason)?.backend.reason}</p>}</fieldset> })}{!entries.length && <Empty icon={Settings2} title="暂无运行时配置" text="服务未返回可配置的运行时，请检查后端配置。"/>}</div>{entries.length > 0 && <div className="settings-actions"><span>{dirty ? '保存后重新检测本机环境' : <><Check size={14}/>配置已同步</>}</span><button type="submit" className="button primary" disabled={saving || !dirty}>{saving ? <LoaderCircle size={15} className="spin"/> : <Save size={15}/>} {saving ? '保存并检测中…' : '保存并检查'}</button></div>}</form>}</section>
   </div>
 }

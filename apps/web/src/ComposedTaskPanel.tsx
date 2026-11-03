@@ -13,7 +13,7 @@ type TrialResult = {success: boolean; termination: string; control_steps: number
 type TrialSummary = {id: string; status: string; created_at?: string; finished_at?: string; instance?: Reference; resource?: Reference; settings?: {seed_text?: string; max_steps?: number}; error?: unknown; [key: string]: unknown}
 type Trial = TrialSummary & {purpose?: string; result?: TrialResult | null}
 type TrialPage = {items: TrialSummary[]; total: number; page: number; page_size: number}
-type Props = {resource: Resource | null; busy: boolean; onBusy: (value: boolean) => void; onSaved: (resource: Resource) => void; onChanged: () => void; showNotice: (message: string, error?: boolean) => void; revision: number}
+type Props = {mode?: 'all' | 'actions' | 'history'; initialTrialId?: string; onTrial?: (id: string) => void; onDirtyChange?: (dirty: boolean) => void; resource: Resource | null; busy: boolean; onBusy: (value: boolean) => void; onSaved: (resource: Resource) => void; onChanged: () => void; showNotice: (message: string, error?: boolean) => void; revision: number}
 const TEMPLATE = 'composed_panda_push_v1'
 const pretty = (value: unknown) => JSON.stringify(value, null, 2)
 const message = (error: unknown) => error instanceof Error ? error.message : typeof error === 'string' ? error : pretty(error) || '请求失败'
@@ -65,11 +65,13 @@ function TrialReport({trial}: {trial: Trial}) {
   </div>
 }
 
-export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onChanged, showNotice, revision}: Props) {
+export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onChanged, showNotice, revision, mode = 'all', initialTrialId = '', onTrial, onDirtyChange}: Props) {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null)
   const [capabilityError, setCapabilityError] = useState('')
   const [capabilityTick, setCapabilityTick] = useState(0)
   const [name, setName] = useState('')
+  const [creationDirty, setCreationDirty] = useState(false)
+  useEffect(() => {onDirtyChange?.(creationDirty); return () => onDirtyChange?.(false)}, [creationDirty, onDirtyChange])
   const [robot, setRobot] = useState(''), [object, setObject] = useState(''), [goal, setGoal] = useState('')
   const [maxSteps, setMaxSteps] = useState('360')
   const [initialization, setInitialization] = useState('{}'), [success, setSuccess] = useState('{}')
@@ -92,6 +94,7 @@ export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onCh
   const trialLimit = taskData && Number.isSafeInteger(taskData.max_steps) && taskData.max_steps > 0 ? Math.min(limit, taskData.max_steps) : null
 
   useEffect(() => {
+    if (mode === 'history') return
     const controller = new AbortController()
     setCapabilityError('')
     void api<Capabilities>('/composed-tasks/capabilities', {signal: controller.signal}).then(value => {
@@ -101,12 +104,13 @@ export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onCh
       setMaxSteps(String(value.task_defaults.max_steps))
     }).catch(cause => {if (!controller.signal.aborted) setCapabilityError(message(cause))})
     return () => controller.abort()
-  }, [capabilityTick])
+  }, [capabilityTick, mode])
 
   useEffect(() => {
     setTask(null); setTaskError(''); setTaskLoading(false)
     if (!resource) return
     if (lastResource.current !== resource.version_id) {
+      setCreationDirty(false)
       setError(''); setValidation(null)
       setName(`${resource.name} · Panda 推物任务`); setInstanceName(`${resource.name} · 原生初态`)
       if (resource.kind === 'scene') {
@@ -130,7 +134,7 @@ export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onCh
   }, [resource?.version_id])
 
   useEffect(() => {
-    if (!relevant) return
+    if (mode === 'actions' || (!relevant && mode !== 'history')) return
     const controller = new AbortController()
     setHistoryLoading(true); setHistoryError('')
     void api<TrialPage>(`/composed-tasks/trials?page=${page}&page_size=5`, {signal: controller.signal}).then(value => {
@@ -138,7 +142,7 @@ export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onCh
       setHistory(value)
     }).catch(cause => {if (!controller.signal.aborted) setHistoryError(message(cause))}).finally(() => {if (!controller.signal.aborted) setHistoryLoading(false)})
     return () => controller.abort()
-  }, [relevant, page, tick, revision])
+  }, [relevant, page, tick, revision, mode])
 
   useEffect(() => {
     setConfirmDelete(''); setTrial(null); setTrialError('')
@@ -154,18 +158,19 @@ export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onCh
     onBusy(true); setOperation(label); setError('')
     try {await action()} catch (cause) {setError(message(cause)); showNotice(message(cause), true)} finally {onBusy(false); setOperation('')}
   }
-  const chooseTrial = (id: string) => {setTrialId(id); window.setTimeout(() => document.getElementById('composed-task-history')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 30)}
-  if (!resource || !relevant) return null
+  useEffect(() => {setTrialId(initialTrialId)}, [initialTrialId])
+  const chooseTrial = (id: string) => {if (mode !== 'all' && onTrial) {onTrial(id); if (mode === 'actions') return} setTrialId(id); window.setTimeout(() => document.getElementById('composed-task-history')?.scrollIntoView({behavior: 'smooth', block: 'start'}), 30)}
+  if ((!resource || !relevant) && mode !== 'history') return null
   const nodeSelect = (label: string, value: string, change: (value: string) => void) => <label>{label}<select required value={value} onChange={event => change(event.target.value)} disabled={busy}><option value="">选择当前场景节点</option>{nodes.map(node => <option key={node.node_id} value={node.node_id}>{node.node_id}{node.roles?.length ? ` · ${node.roles.join(', ')}` : ''}</option>)}</select></label>
 
   return <section className="registry-panel composed-task-panel" aria-label="组合场景任务">
     <div className="registry-panel-header"><h3><FlaskConical size={18}/>组合场景任务</h3><span className="registry-chip">真实资产 · Panda 七关节</span></div>
     <div className="registry-panel-body">
-      <p className="registry-section-note">已保存场景 → 固定任务 → 原生采样实例 → 恢复初态试运行。使用所选场景的实际资产与物理配置运行 Panda 推物控制器，记录配置试运行结果。</p>
+      {mode !== 'history' && resource && <><p className="registry-section-note">已保存场景 → 固定任务 → 原生采样实例 → 恢复初态试运行。使用所选场景的实际资产与物理配置运行 Panda 推物控制器，记录配置试运行结果。</p>
       <p className="composed-selection">当前{resource.kind === 'scene' ? '场景' : resource.kind === 'task' ? '任务' : '实例'}：<strong>{resource.name}</strong> · v{resource.revision}<code>{resource.version_id}</code></p>
       {error && <p className="registry-error" role="alert">{error}</p>}
       {capabilityError && <div className="registry-error" role="alert">任务能力读取失败：{capabilityError}<button className="text-button" disabled={busy} onClick={() => setCapabilityTick(value => value + 1)}>重试读取能力</button></div>}
-      {resource.kind === 'scene' ? <form className="composed-task-form" onSubmit={event => {event.preventDefault(); void run('正在创建固定任务', async () => {
+      {resource.kind === 'scene' ? <form className="composed-task-form" onChange={() => setCreationDirty(true)} onSubmit={event => {event.preventDefault(); void run('正在创建固定任务', async () => {
         if (!capabilities) throw new Error('请先加载任务能力与默认绑定')
         if (!name.trim() || name.trim().length > 200) throw new Error('任务名称需为 1–200 个字符')
         if (![robot, object, goal].every(id => nodes.some(node => node.node_id === id))) throw new Error('请选择当前场景中的机器人、操作物体与目标节点')
@@ -176,7 +181,7 @@ export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onCh
         <h4>1 · 从当前场景创建任务</h4>
         <div className="registry-form"><label>任务名称<input required maxLength={200} value={name} disabled={busy} onChange={event => setName(event.target.value)}/></label><label>任务最大控制步数<input required type="number" min={1} max={limit} step={1} value={maxSteps} disabled={busy} onChange={event => setMaxSteps(event.target.value)}/><small>执行器上限 {limit} 步。</small></label>{nodeSelect('机器人节点', robot, setRobot)}{nodeSelect('操作物体节点', object, setObject)}{nodeSelect('目标节点', goal, setGoal)}</div>
         <p className="registry-section-note">默认映射为完整 Panda：joint1…joint7、actuator1…actuator7、手部 TCP。物体与目标默认绑定名为 root 的刚体；其他命名需在高级配置中明确填写。此处引用的是已保存的场景版本，请先保存场景编辑器中的修改。</p>
-        <details><summary>高级配置 · 关节、执行器、TCP 与成功判据</summary><p>参数从当前服务的 Panda 预设载入。模型内部名称使用资产原始名称；场景节点 ID 由上方选择固定。错误的映射或模型加载会显示失败原因。</p><div className="registry-form"><label>初始化与控制绑定（JSON 对象）<textarea spellCheck={false} value={initialization} onChange={event => setInitialization(event.target.value)} disabled={busy}/></label><label>成功判据（JSON 对象）<textarea spellCheck={false} value={success} onChange={event => setSuccess(event.target.value)} disabled={busy}/></label></div><button type="button" className="button secondary" disabled={busy || !capabilities} onClick={() => {if (capabilities) {setInitialization(pretty(capabilities.task_defaults.initialization.parameters)); setSuccess(pretty(capabilities.task_defaults.success.parameters)); setMaxSteps(String(capabilities.task_defaults.max_steps))}}}>恢复当前 Panda 预设</button></details>
+        <details><summary>高级配置 · 关节、执行器、TCP 与成功判据</summary><p>参数从当前服务的 Panda 预设载入。模型内部名称使用资产原始名称；场景节点 ID 由上方选择固定。错误的映射或模型加载会显示失败原因。</p><div className="registry-form"><label>初始化与控制绑定（JSON 对象）<textarea spellCheck={false} value={initialization} onChange={event => setInitialization(event.target.value)} disabled={busy}/></label><label>成功判据（JSON 对象）<textarea spellCheck={false} value={success} onChange={event => setSuccess(event.target.value)} disabled={busy}/></label></div><button type="button" className="button secondary" disabled={busy || !capabilities} onClick={() => {if (capabilities) {setCreationDirty(true); setInitialization(pretty(capabilities.task_defaults.initialization.parameters)); setSuccess(pretty(capabilities.task_defaults.success.parameters)); setMaxSteps(String(capabilities.task_defaults.max_steps))}}}>恢复当前 Panda 预设</button></details>
         <button className="button primary" disabled={busy || !capabilities || nodes.length < 3}><Plus size={15}/>基于当前场景创建任务</button>
       </form> : <div className="composed-task-form">
         {taskLoading ? <p role="status"><LoaderCircle size={15} className="spin"/>正在读取固定任务版本…</p> : taskError ? <p className="registry-error" role="alert">{taskError}</p> : !supportedTask ? <p className="registry-notice">当前资源的任务不使用组合场景 Panda 模板。请先选中已保存的场景，在本面板创建组合场景任务。</p> : <>
@@ -213,7 +218,9 @@ export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onCh
       </div>}
       {operation && <p className="composed-pending" role="status"><LoaderCircle size={16} className="spin"/>{operation}… 请等待本次响应，避免重复提交。</p>}
       <details><summary>当前支持范围与执行限制</summary><p>支持固定场景版本中的完整 Panda 机械臂、可移动物体与目标节点，通过已配置的关节、执行器和 TCP 运行推物控制器。原生模型需满足服务端绑定与几何限制；成功判据来自任务版本。此流程不调用用户策略模型，不产生官方 Benchmark 成绩。</p>{capabilities?.limitations && <ul>{capabilities.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul>}<pre>{pretty(capabilities || {status: capabilityError ? 'error' : 'loading'})}</pre></details>
-      <div id="composed-task-history" className="composed-history">
+      </>}
+      {mode === 'history' && error && <p className="registry-error" role="alert">{error}</p>}
+      {mode !== 'actions' && <div id="composed-task-history" className="composed-history">
         <div className="composed-history-heading"><h4>组合任务试运行记录</h4><button className="button secondary" disabled={busy || historyLoading} onClick={() => setTick(value => value + 1)}><RefreshCw size={14}/>刷新记录</button></div>
         <p className="registry-section-note">这里列出全部组合场景任务记录。重新打开记录可读回初态恢复、模型来源与轨迹证据；删除记录会释放其资源引用。</p>
         {historyError && <p className="registry-error" role="alert">{historyError}</p>}
@@ -223,7 +230,7 @@ export default function ComposedTaskPanel({resource, busy, onBusy, onSaved, onCh
         </div><div>
           {trialLoading ? <p role="status">正在读回完整试运行报告…</p> : trialError ? <p className="registry-error" role="alert">{trialError}</p> : trial ? <><TrialReport trial={trial}/><details className="composed-delete"><summary>删除此试运行记录</summary><p>永久删除该报告与首尾图像并释放资源引用。任务和实例版本保留。</p><label>输入记录 ID 确认<input value={confirmDelete} onChange={event => setConfirmDelete(event.target.value)} disabled={busy} autoComplete="off" placeholder={trial.id}/></label><button className="button danger" disabled={busy || trial.status === 'running' || confirmDelete !== trial.id} onClick={() => void run('正在删除试运行记录', async () => {await api(`/composed-tasks/trials/${encodeURIComponent(trial.id)}`, {method: 'DELETE'}); setTrialId(''); setTick(value => value + 1); onChanged(); showNotice('已删除组合任务试运行记录，任务与实例版本保留')})}><Trash2 size={14}/>删除此记录</button></details></> : <p className="registry-section-note">选择一条记录，查看执行状态、任务结果与完整报告。</p>}
         </div></div>
-      </div>
+      </div>}
     </div>
   </section>
 }
