@@ -1,0 +1,110 @@
+export type ProtocolExecutionView = 'libero' | 'robotwin' | 'robocasa'
+
+export type ProtocolInfo = {
+  title: string
+  benchmark: string
+  label: string
+  view: ProtocolExecutionView | null
+  modelScope: string
+  reason: string
+}
+
+const liberoModels = '支持 LIBERO Panda 接口的固定模型版本；模型资格需在执行页核对。'
+const protocols: Record<string, ProtocolInfo> = {
+  'libero-full130-reference.v1': {
+    title: 'LIBERO · 130 任务参考协议', benchmark: 'LIBERO', label: '官方参考规则', view: 'libero',
+    modelScope: liberoModels,
+    reason: '沿用固定参考协议规则；平台执行仍含适配差异，不代表已复现官方评测流水线或排行榜成绩。',
+  },
+  'libero-full130-platform-adapter.v2': {
+    title: 'LIBERO · 平台实验适配协议 v2', benchmark: 'LIBERO', label: '平台实验适配', view: 'libero',
+    modelScope: liberoModels,
+    reason: '使用平台版本化执行条件；完整目录表示协议覆盖范围，不代表官方排行榜成绩。',
+  },
+  'robotwin-easy-hard.v2': {
+    title: 'RoboTwin · Easy / Hard v2', benchmark: 'RoboTwin', label: '原生双臂协议', view: 'robotwin',
+    modelScope: 'π0.5 · Aloha-AgileX 双臂专属版本，使用独立 checkpoint 与真实前向资格。',
+    reason: '在原生双臂工作台检查模型、场景与有效种子资格；LIBERO 单臂模型的资格不能复用。',
+  },
+  'robocasa-target50-pretrain.v2': {
+    title: 'RoboCasa · 50 任务 / pretrain v2', benchmark: 'RoboCasa', label: '原生同划分评测', view: 'robocasa',
+    modelScope: 'π0.5 · RoboCasa PandaOmron 专属 pretrain checkpoint 与真实前向资格。',
+    reason: 'pretrain 使用同划分 checkpoint，在原生工作台检查模型资格与顺序种子流条件。',
+  },
+  'robocasa-target50-target.v2': {
+    title: 'RoboCasa · 50 任务 / target v2', benchmark: 'RoboCasa', label: '原生迁移测试', view: 'robocasa',
+    modelScope: 'π0.5 · RoboCasa PandaOmron 专属 pretrain checkpoint；target 使用该版本做迁移测试。',
+    reason: 'target 使用 pretrain checkpoint 做迁移测试；不表示已使用 target 专属训练权重。',
+  },
+}
+
+const historical: Record<string, {title: string; benchmark: string}> = {
+  'libero-full130-platform-adapter.v1': {title: 'LIBERO · 平台实验适配协议 v1', benchmark: 'LIBERO'},
+  'robotwin-easy-hard.v1': {title: 'RoboTwin · Easy / Hard v1', benchmark: 'RoboTwin'},
+  'robocasa-target50-pretrain.v1': {title: 'RoboCasa · pretrain v1', benchmark: 'RoboCasa'},
+  'robocasa-target50-target.v1': {title: 'RoboCasa · target v1', benchmark: 'RoboCasa'},
+}
+
+/** Exact protocol IDs define navigation capability, never runtime admission. */
+export function protocolInfo(id: string): ProtocolInfo {
+  if (Object.prototype.hasOwnProperty.call(protocols, id)) return {...protocols[id]}
+  if (id.startsWith('robodojo-')) return {
+    title: id === 'robodojo-simulation42.v1' ? 'RoboDojo · 42 基础任务' : id,
+    benchmark: 'RoboDojo', label: '暂缓接入', view: null,
+    modelScope: '当前未开放 RoboDojo 模型与原生执行入口。',
+    reason: 'RoboDojo 原生接入暂缓；已保存方案保留为历史快照。',
+  }
+  if (Object.prototype.hasOwnProperty.call(historical, id)) return {
+    ...historical[id], label: '历史协议', view: null,
+    modelScope: '历史协议不提供当前模型执行入口。',
+    reason: '保留原协议身份与案例快照；不能自动升级为当前版本或重新执行。',
+  }
+  return {
+    title: id || '未知协议', benchmark: '未识别', label: '未知协议', view: null,
+    modelScope: '尚未确认此协议的模型与执行能力。',
+    reason: '此协议版本未列入当前能力范围；仅保留记录，不推断执行入口。',
+  }
+}
+
+type AvailabilityRecord = {
+  archived: boolean
+  binding?: {catalog_status: string; planner_status: string}
+  plan: {protocol: {id: string}}
+}
+
+export type PlanAvailability = {
+  label: string
+  reason: string
+  /** Permits navigation to qualification checks; does not certify execution. */
+  canExecute: boolean
+  view: ProtocolExecutionView | null
+}
+
+function identityReason(subject: string, status: string | undefined): string {
+  if (status === 'current') return ''
+  if (status === 'changed') return `${subject}身份已变化，当前身份与保存快照不一致。`
+  if (status === 'unavailable') return `${subject}身份不可用，无法核对保存的固定身份。`
+  return `${subject}身份状态未知，尚未确认与保存快照一致。`
+}
+
+export function planAvailability(record: AvailabilityRecord): PlanAvailability {
+  const info = protocolInfo(record.plan.protocol.id)
+  const catalog = record.binding?.catalog_status, planner = record.binding?.planner_status
+  const reasons = [
+    record.archived ? '此方案已归档；解除归档后仍需重新核对固定身份与执行资格。' : '',
+    info.view ? '' : info.reason,
+    identityReason('协议目录', catalog),
+    identityReason('规划器', planner),
+  ].filter(Boolean)
+  if (reasons.length) return {
+    label: record.archived ? '已归档' : !info.view ? info.label
+      : catalog === 'changed' || planner === 'changed' ? '固定身份已变化'
+      : catalog === 'unavailable' || planner === 'unavailable' ? '固定身份不可用' : '固定身份待核对',
+    reason: reasons.join(' '), canExecute: false, view: null,
+  }
+  return {
+    label: '待检查执行资格',
+    reason: '固定协议与规划器身份一致；前往执行页绑定模型并检查当前模型、环境与案例条件。保存方案本身不表示执行资格通过。',
+    canExecute: true, view: info.view,
+  }
+}
