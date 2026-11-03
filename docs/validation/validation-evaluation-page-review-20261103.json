@@ -45,7 +45,9 @@
       "failed": 0,
       "warnings": 3,
       "exit_code": 0,
-      "evidence": "regression/pytest.xml"
+      "evidence": "regression/pytest.xml",
+      "summary": "regression/summary.json",
+      "source_files_verified": 1063
     }
   },
   "limits": [
@@ -55,7 +57,16 @@
   ],
   "evidence": ".local-data/validation/evaluation-page-review-20261103/",
   "integration": {
-    "status": "pre-merge checks passed; main smoke pending",
+    "status": "fast-forward merged; main build and 12 browser checks passed",
+    "implementation_commit": "5027f01",
+    "source_files_identical": 95,
+    "build_files_identical": 9,
+    "mutating_browser_requests": 0,
     "push": false
+  },
+  "cleanup": {
+    "temporary_preview": "stopped",
+    "frontend": "frontend-cleanup.json; duplicate preview build and owned node_modules symlink removed",
+    "platform": "regression/cleanup.json; 1,019,243,877 logical bytes and owned links/fixtures removed after host process audit; main data/environments preserved"
   }
 }
