@@ -276,6 +276,12 @@ class RoboCasaExecutionService:
         documents = self._bundle(value)
         try:
             verify_plan(documents["plan"])
+            source = self.plans.get(value["plan_id"], full=True)
+            if source["archived"]:
+                raise ValueError("来源计划已归档，不可启动或恢复")
+            if (any(source.get("binding", {}).get(key) != "current" for key in ("catalog_status", "planner_status"))
+                    or source["plan"] != documents["plan"]):
+                raise ValueError("来源计划的固定协议、规划器或案例身份已变化；请重新检查方案")
             contract = execution_contract(documents["plan"])
             if contract["sha256"] != value["contract_sha256"]:
                 raise ValueError("Frozen ordered contract changed")

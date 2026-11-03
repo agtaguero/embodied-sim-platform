@@ -205,6 +205,61 @@ def test_qualification_and_native_identity_change_block_before_queue_dispatch(se
     assert not service.manager.processes
 
 
+def test_source_archive_blocks_start_preparation_and_resume_but_preserves_history(service):
+    value, stream = created(service)
+    source_id = service.test.plan["id"]
+    frozen = service._load(value["id"])
+    service.plans.archive(source_id)
+    assert service.get(value["id"])["id"] == value["id"]
+    with pytest.raises(HTTPException, match="来源计划已归档") as blocked:
+        service.enqueue(value["id"], stream, service.test.budget)
+    assert blocked.value.status_code == 409 and service.manager.queue.empty()
+
+    service.plans.archive(source_id, False)
+    queued = service.enqueue(value["id"], stream, service.test.budget)
+    run = queued["streams"][0]["run_id"]
+    assert service.manager.queue.get_nowait() == run
+    service.plans.archive(source_id)
+    with pytest.raises(HTTPException, match="来源计划已归档"):
+        service.prepare_run(run)
+    service.cancel(value["id"], stream)
+    with pytest.raises(HTTPException, match="来源计划已归档"):
+        service.enqueue(value["id"], stream, service.test.budget, resume=True)
+    assert service.manager.queue.empty()
+    assert service._load(value["id"]) == frozen
+    assert service.get(value["id"])["streams"][0]["run_id"] == run
+
+    service.plans.archive(source_id, False)
+    resumed = service.enqueue(value["id"], stream, service.test.budget, resume=True)
+    assert resumed["streams"][0]["run_id"] != run
+
+
+@pytest.mark.parametrize("changed", ["catalog_status", "planner_status", "plan_sha256"])
+def test_source_identity_change_blocks_dispatch_and_preparation(service, monkeypatch, changed):
+    value, stream = created(service)
+    queued = service.enqueue(value["id"], stream, service.test.budget)
+    run = queued["streams"][0]["run_id"]
+    assert service.manager.queue.get_nowait() == run
+    original_get = service.plans.get
+
+    def changed_source(*args, **kwargs):
+        source = original_get(*args, **kwargs)
+        if changed == "plan_sha256":
+            source["plan"]["sha256"] = "0" * 64
+        else:
+            source["binding"][changed] = "changed"
+        return source
+
+    monkeypatch.setattr(service.plans, "get", changed_source)
+    with pytest.raises(HTTPException, match="来源计划的固定协议"):
+        service.prepare_run(run)
+    service.cancel(value["id"], stream)
+    with pytest.raises(HTTPException, match="来源计划的固定协议"):
+        service.enqueue(value["id"], stream, service.test.budget, resume=True)
+    assert service.manager.queue.empty()
+    assert service.get(value["id"])["id"] == value["id"]
+
+
 def test_blocked_or_wrong_algorithm_never_probes_or_creates_execution(service):
     service.test.model["status"] = "BLOCKED"
     preview = service.preview(service.test.payload)

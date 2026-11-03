@@ -344,6 +344,12 @@ class RoboTwinExecutionService:
         verify_plan(plan)
         if plan["sha256"] != value["plan_sha256"]:
             raise HTTPException(409, "完整计划摘要已变化")
+        source = self.plans.get(value["plan_id"], full=True)
+        if source["archived"]:
+            raise HTTPException(409, "来源计划已归档，不可启动或恢复")
+        if (any(source.get("binding", {}).get(key) != "current" for key in ("catalog_status", "planner_status"))
+                or source["plan"] != plan):
+            raise HTTPException(409, "来源计划的固定协议、规划器或案例身份已变化；请重新检查方案")
         current = self.registry.binding(value["model_id"])
         if any(current.get(key) != value["model_binding"].get(key) for key in
                ("model_id", "identity_sha256", "qualification_sha256", "native_python", "model_python", "native_source")):
