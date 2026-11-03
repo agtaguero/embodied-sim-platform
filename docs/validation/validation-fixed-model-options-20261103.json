@@ -37,7 +37,8 @@
       "warnings": 3,
       "exit_code": 0,
       "evidence": "final-regression/pytest.xml",
-      "execution_note": "Two overlapping startup attempts were cancelled; only the final isolated run is acceptance evidence. Details: cancelled-attempts.json."
+      "execution_note": "Two overlapping startup attempts were cancelled; only the final isolated run is acceptance evidence. Details: cancelled-attempts.json.",
+      "summary": "final-regression/summary.json"
     },
     "frontend_source_digest": "frontend-source.json",
     "dist_digest": "dist-sha256.json"
@@ -47,7 +48,18 @@
   ],
   "evidence": ".local-data/validation/fixed-model-options-20261103/",
   "integration": {
-    "status": "all required pre-merge checks passed; main smoke pending",
+    "status": "fast-forward merged; main build and browser smoke passed",
+    "implementation_commit": "4dbc166",
+    "frontend_source_files_identical": 95,
+    "build_files_identical": 9,
+    "main_browser_checks": 10,
+    "main_mutating_requests": 0,
     "push": false
+  },
+  "cleanup": {
+    "temporary_preview_service": "stopped",
+    "frontend": "frontend-cleanup.json; duplicate 9-file preview build and owned node_modules link removed",
+    "platform": "final-regression/cleanup.json; all three attempts audited and cleaned, environments and actual platform data preserved",
+    "removed_test_bytes": 1266974404
   }
 }
