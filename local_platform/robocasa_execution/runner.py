@@ -17,7 +17,7 @@ import uuid
 
 from . import io
 from .artifacts import EpisodeArtifacts
-from .policy import (EXECUTION_HORIZON, _chunk, _digest, _json, _validate_state,
+from .policy import (EXECUTION_HORIZON, _chunk, _digest, _json, _validate_state, _pack_action_chunk,
                      encode_observation)
 
 SOURCE_FILES = ("runner.py", "artifacts.py", "ledger.py", "contract.py", "native.py",
@@ -275,6 +275,7 @@ class OrderedRunner:
         return io.observation(raw), initial
 
     def _step(self, action, step, horizon):
+        action = io.action(action)
         self._check(action=True)
         self.actions += 1  # Attempted work counts even if native step raises.
         result = self.native.step(action)
@@ -445,10 +446,11 @@ class OrderedRunner:
                 evidence = deepcopy(self.policy.last_forward)
                 chunk, state = _forward(state, obs, chunk, evidence, self.binding["model_sha256"], self.allow_synthetic)
                 for offset, action in enumerate(chunk[:EXECUTION_HORIZON]):
+                    action = io.action(action)
                     row = {"step": steps + 1, "chunk_offset": offset, "forward_index": state["forward_count"],
                            "before": io.summary(obs), "action": action.tolist()}
                     if offset == 0:
-                        row.update(chunk=chunk.tolist(), forward=evidence)
+                        row.update(chunk=_pack_action_chunk(chunk), forward=evidence)
                     obs, result = self._step(action, steps + 1, case["max_steps"])
                     steps += 1
                     row["after"] = result

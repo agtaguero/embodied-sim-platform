@@ -10,6 +10,7 @@ not a completed native policy episode or a benchmark score.
 from __future__ import annotations
 
 import argparse
+import numpy as np
 import hashlib
 import json
 import logging
@@ -24,6 +25,8 @@ import uuid
 from datetime import datetime, timezone
 
 from . import io, policy
+
+from ..benchmark_context import training_provenance
 
 ROOT = Path(__file__).resolve().parents[2]
 ALGORITHM = "pi05-libero"
@@ -111,6 +114,7 @@ def _input_paths(binding, config, runtimes):
     paths += [policy._safe_file(model, item["path"]) for item in inventory["files"]]
     paths += [ROOT / "local_platform/robotwin_execution" / name
               for name in ("model_registry.py", "policy.py", "io.py", "native.py", "runner.py", "ledger.py")]
+    paths.append(ROOT / "local_platform/benchmark_context.py")
     paths += [ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
     assets = Path(config["native_source"]) / "assets"
     paths += [assets / "runtime-assets.json", assets / "embodiments.zip.revision", assets / "objects.zip.revision"]
@@ -142,6 +146,8 @@ def _verify_forward(report, binding, observation):
             or forward.get("observation_sha256") != observation["observation_sha256"]):
         raise ValueError("Real forward report differs from the frozen model/input identity")
     actions = policy._chunk(report["actions"])
+    if not np.isfinite(actions).all():
+        raise ValueError("Qualification forward requires a fully finite action chunk")
     if forward.get("actions_sha256") != hashlib.sha256(actions.astype("<f4").tobytes()).hexdigest():
         raise ValueError("Forward action digest mismatch")
     policy._validate_rng(forward["rng_before"])
@@ -214,7 +220,7 @@ class RoboTwinModelRegistry:
                 row["error"] = "尚未执行真实原生输入与模型前向资格验证"
         except (OSError, ValueError, TypeError) as exc:
             row["error"] = str(exc)
-        return row
+        return dict(row, training_provenance=training_provenance("robotwin"))
 
     def submit(self, name=None):
         if name is not None and (not isinstance(name, str) or not 1 <= len(name) <= 120):
@@ -234,7 +240,7 @@ class RoboTwinModelRegistry:
                      "status": "VALIDATING", "validation_stage": "queued", "error": None,
                      "model_ready": False, "native_control_verified": False, "validation": None,
                      "manifest_path": None, "manifest_sha256": None, "weights_sha256": None,
-                     "training": {"source": "official_public_pretrained", "local_finetuning": False}}
+                     "training": training_provenance("robotwin")}
             try:
                 config = self._config()
                 for key in PATH_FIELDS:
@@ -300,7 +306,7 @@ class RoboTwinModelRegistry:
                 model = dict(model, status="BLOCKED", model_ready=False, qualified_status="READY", error=str(exc))
         if require_ready and model["status"] != "READY":
             raise _http(409, model.get("error") or "RoboTwin 模型尚未取得真实前向资格")
-        return model
+        return dict(model, training_provenance=training_provenance("robotwin"))
 
     def binding(self, identifier):
         model = self.model(identifier, require_ready=True)

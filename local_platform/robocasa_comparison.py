@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from .evaluation_protocols import digest
+from .benchmark_context import comparison_context, frozen_context
 from .robocasa_execution.contract import PROFILES, IO_PROFILE
 from .robocasa_execution.ledger import RoboCasaLedger, _token, _metadata, _references
 from .robocasa_execution.policy import binding_identity
@@ -184,9 +185,14 @@ def execution(row, db, case_sink=None):
         "runtime_identity_sha256": value["runtime_sha256"], "runtime_binding_sha256": None, "native_reference_denominator": value["official_denominator"],
         "implementation_sha256": None, "reference_seed": None, "reference_pipeline_conformance": "NOT_VERIFIED",
         "native_order": {key: contract[key] for key in ("task_order", "eval_seeds", "order", "numpy_seed_scope", "model_rng_scope")}}
+    context = frozen_context(value, plan)
+    if context is not None:
+        conditions["benchmark_context"] = comparison_context(context)
     hashes, axes = _CaseConditions(conditions), {key: _AxisValues() for key in CONDITION_AXES}
     counts, cases, successes, groups = dict.fromkeys((*STATUSES, "BLOCKED", "READY"), 0), [], 0, {"suites": {}, "tasks": {}}
     issues = ["RoboCasa 参考管线一致性尚未验证（NOT_VERIFIED）", "报告核对冻结引用和全部尝试元数据；未重新验证每步轨迹或图像附件字节"]
+    if context is not None:
+        issues.extend(context["comparability"]["reasons"])
     positions = {case["case_id"]: i for seed in streams for i, case in enumerate(c for c in contract["cases"] if c["eval_seed"] == seed)}
     for index, case in enumerate(plan["cases"]):
         sid = streams[case["eval_seed"]]["stream_id"]
@@ -241,6 +247,7 @@ def execution(row, db, case_sink=None):
     summary = {**_pick(value, ("id", "created_at", "plan_id", "plan_name", "model_id", "model_name", "capture")),
         **_pick(conditions, ("source_kind", "protocol", "classification", "comparison_scope", "denominators", "plan_sha256", "case_set_sha256",
                             "planner_sha256", "implementation_sha256", "reference_seed", "reference_pipeline_conformance", "native_order", "native_reference_denominator")),
+        "benchmark_context": context,
         "binding_sha256": row["sha256"], "started": bool(any(runs.values()) or any(histories.values())),
         "model_identity": _pick(value["model_binding"], ("model_id", "identity_sha256", "qualification_sha256")),
         "runtime_identity": {"sha256": value["runtime_sha256"], "binding_sha256": None},

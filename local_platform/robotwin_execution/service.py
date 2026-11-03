@@ -16,6 +16,7 @@ import uuid
 from fastapi import HTTPException
 
 from ..evaluation_protocols import digest, get_protocol, verify_plan
+from ..benchmark_context import benchmark_context, frozen_context
 from ..model_control import atomic_json, now
 from .ledger import RoboTwinAdmissionLedger, LedgerError
 from .models import ExecutionCreate, RunBudget
@@ -177,7 +178,8 @@ class RoboTwinExecutionService:
                  "model_id": model["id"], "model_name": model["name"], "protocol_id": plan["protocol"]["id"],
                  "classification": plan["classification"], "requested_cases": plan["requested_cases"],
                  "official_denominator": 100 * len(streams), "ready": not reasons, "reasons": reasons,
-                 "streams": streams, "plan": plan, "model_binding": fixed}
+                 "streams": streams, "plan": plan, "model_binding": fixed,
+                 "benchmark_context": benchmark_context(plan, fixed) if fixed is not None and plan["protocol"]["id"] == PROFILE else None}
         return value
 
     @staticmethod
@@ -241,6 +243,12 @@ class RoboTwinExecutionService:
         value = json.loads(row["document"])
         if digest(value) != row["sha256"] or value["id"] != identifier:
             raise HTTPException(409, "双臂冻结定义摘要已改变")
+        if "benchmark_context" in value:
+            try:
+                plan = read_file(value["plan_reference"]["path"], expected=value["plan_reference"]["sha256"])
+                frozen_context(value, plan)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise HTTPException(409, str(exc)) from exc
         return value
 
     def _bind_streams(self, value):
@@ -318,6 +326,7 @@ class RoboTwinExecutionService:
                     item["reasons"].append(latest["error"])
                 streams.append(item)
         public = {key: value[key] for key in ("id", "name", "plan_id", "model_id", "model_name", "created_at", "classification", "requested_cases", "official_denominator")}
+        public["benchmark_context"] = deepcopy(value.get("benchmark_context"))
         public.update(streams=streams, reasons=reasons, protocol_id=PROFILE, official_score_available=False,
                       reference_pipeline_conformance="NOT_VERIFIED")
         for name in ("scored", "success", "failure", "rejected", "unexecuted"):
@@ -342,6 +351,7 @@ class RoboTwinExecutionService:
     def _verify(self, value):
         plan = read_file(value["plan_reference"]["path"], expected=value["plan_reference"]["sha256"])
         verify_plan(plan)
+        frozen_context(value, plan)
         if plan["sha256"] != value["plan_sha256"]:
             raise HTTPException(409, "完整计划摘要已变化")
         source = self.plans.get(value["plan_id"], full=True)

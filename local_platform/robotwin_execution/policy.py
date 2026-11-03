@@ -27,7 +27,7 @@ from PIL import Image
 
 from . import io
 
-PROTOCOL = "robotwin-policy-json.v1"
+PROTOCOL = "robotwin-policy-json.v2"
 MAX_PACKET = 24 * 1024**2
 MAX_PIXELS_BYTES = 16 * 1024**2
 HORIZON = 50
@@ -149,8 +149,35 @@ def decode_observation(value):
     return {"profile": io.PROFILE, "state": state, "instruction": instruction, "images": images}
 
 
+def _pack_action_chunk(value):
+    """JSON-safe float32 bits, including predictions that may never be consumed."""
+    raw = np.asarray(value)
+    if raw.dtype.kind not in "fiu" or raw.ndim != 2 or raw.size > 50 * 32:
+        raise ValueError("Invalid bounded numeric action chunk")
+    with np.errstate(over="ignore", invalid="ignore"):
+        raw = np.ascontiguousarray(raw, dtype="<f4")
+    return {"encoding": "float32-le-base64", "shape": list(raw.shape),
+            "data": base64.b64encode(raw.tobytes()).decode("ascii")}
+
+
+def _unpack_action_chunk(value, shape):
+    if not isinstance(value, dict):
+        return value  # Historical finite JSON lists remain readable.
+    size = math.prod(shape) * 4
+    if (set(value) != {"encoding", "shape", "data"}
+            or value["encoding"] != "float32-le-base64"
+            or value["shape"] != list(shape)
+            or any(type(n) is not int for n in value["shape"])
+            or not isinstance(value["data"], str) or len(value["data"]) != 4 * ((size + 2) // 3)):
+        raise ValueError("Invalid frozen action chunk encoding or shape")
+    raw = base64.b64decode(value["data"], validate=True)
+    if len(raw) != size:
+        raise ValueError("Invalid frozen action chunk byte count")
+    return np.frombuffer(raw, dtype="<f4").reshape(shape).copy()
+
+
 def _chunk(value):
-    result = io.action_chunk(value, max_actions=HORIZON)
+    result = io.action_chunk(_unpack_action_chunk(value, (HORIZON, 14)), max_actions=HORIZON)
     if result.shape != (HORIZON, 14):
         raise ValueError("Pi05 requires the complete native 50x14 action chunk")
     return result
@@ -592,7 +619,7 @@ class Pi05Backend:
         evidence = {"index": self.forward_count, "identity_sha256": self.identity_sha256,
                     "observation_sha256": payload["observation_sha256"], "rng_before": before, "rng_after": self.rng(),
                     "actions_sha256": _digest(actions.astype("<f4").tobytes()), "real_model_forward": True}
-        return {"actions": actions.tolist(), "forward": evidence}
+        return {"actions": actions, "forward": evidence}
 
     def export_state(self):
         return {"schema": "robotwin-pi05-rng.v1", "identity_sha256": self.identity_sha256,
@@ -653,6 +680,7 @@ def serve(backend_factory):
                 result = backend.reset()
             elif op == "predict":
                 result = backend.predict(payload)
+                result = {**result, "actions": _pack_action_chunk(result["actions"])}
             elif op == "export_state":
                 result = backend.export_state()
             elif op == "restore_state":
@@ -712,9 +740,12 @@ def main():
         with contextlib.redirect_stdout(sys.stderr):
             backend = Pi05Backend(binding)
             result = backend.predict(payload)
+        actions = _chunk(result["actions"])
+        if not np.isfinite(actions).all():
+            raise ValueError("Model qualification requires an entirely finite action chunk")
         args.report.write_text(json.dumps({"schema": "robotwin-pi05-forward.v1", "identity_sha256": binding_identity(binding),
                                            "metadata": backend.metadata, "forward": result["forward"],
-                                           "actions": result["actions"], "shape": [50, 14], "finite": True,
+                                           "actions": actions.tolist(), "shape": [50, 14], "finite": True,
                                            "model_ready": False, "native_control_verified": False}, indent=2) + "\n")
 
 

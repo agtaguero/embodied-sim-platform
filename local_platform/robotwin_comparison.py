@@ -9,6 +9,7 @@ from copy import deepcopy
 import json
 
 from .evaluation_protocols import digest
+from .benchmark_context import comparison_context, frozen_context
 from .robotwin_execution.ledger import RoboTwinAdmissionLedger
 from .robotwin_execution.service import read_file
 
@@ -133,10 +134,15 @@ def execution(row, db, case_sink=None):
             ((s["configuration_id"] + ":" + str(s["eval_seed"]), s) for s in streams.values())}),
         "runtime_binding_sha256": None, "implementation_sha256": None, "reference_seed": None,
         "reference_pipeline_conformance": "NOT_VERIFIED"}
+    context = frozen_context(value, plan)
+    if context is not None:
+        conditions["benchmark_context"] = comparison_context(context)
     hashes = _CaseConditions(conditions)
     axes = {key: _AxisValues() for key in CONDITION_AXES}
     counts, cases, successes, groups = dict.fromkeys((*STATUSES, "BLOCKED", "READY"), 0), [], 0, {"suites": {}, "tasks": {}}
     issues = ["RoboTwin 参考管线一致性尚未验证（NOT_VERIFIED）", "候选账本证据保留；本报告未重新验证轨迹附件字节"]
+    if context is not None:
+        issues.extend(context["comparability"]["reasons"])
     for index, case in enumerate(plan["cases"]):
         config = configs[case["configuration_id"]]
         stream = streams[(config["id"], case["eval_seed"])]
@@ -196,6 +202,7 @@ def execution(row, db, case_sink=None):
     summary = {**_pick(value, ("id", "created_at", "plan_id", "plan_name", "model_id", "model_name", "capture")),
         **_pick(conditions, ("source_kind", "protocol", "classification", "comparison_scope", "denominators", "plan_sha256",
                           "case_set_sha256", "planner_sha256", "implementation_sha256", "reference_seed", "reference_pipeline_conformance")),
+        "benchmark_context": context,
         "binding_sha256": row["sha256"], "started": any(stream_runs.values()) or any(histories.values()),
         "model_identity": _pick(value["model_binding"], ("model_id", "identity_sha256", "qualification_sha256")),
         "runtime_identity": {"sha256": conditions["runtime_identity_sha256"], "binding_sha256": None},

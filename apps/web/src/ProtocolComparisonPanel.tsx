@@ -1,3 +1,4 @@
+import {BenchmarkContext, type BenchmarkContextValue} from './BenchmarkContext'
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
 import {attemptReasons, candidateHistories, comparisonLocation, comparisonOutcomes, comparisonStatuses, comparisonTaskHref} from './protocol-comparison-state'
@@ -20,6 +21,7 @@ type ComparisonCase = {
   run_id: string | null; run_deleted: boolean; run_record_available: boolean; error?: unknown; condition_issues: string[]
 }
 type ComparedExecution = {
+  benchmark_context?: BenchmarkContextValue | null
   id: string; plan_id: string; plan_name: string; model_id: string; model_name: string
   protocol: {id: string; sha256: string}; classification: string; comparison_scope: string; denominators: Denominators
   conditions_sha256: string; model_identity: unknown; runtime_identity: unknown; implementation_sha256: string
@@ -172,6 +174,7 @@ function Report({report, area, evidenceId, onNavigate}: {report: ComparisonSnaps
     {!!report.reasons.length && <ul className="pc-reasons">{report.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
     <div className="pc-summary-grid">{report.executions.map(item => <article className="pc-summary" key={item.id}>
       <div className="pc-heading"><h4>{item.model_name}</h4><a className="text-button" href={comparisonTaskHref(item)}>返回具体任务</a></div><p className="pc-muted">{item.plan_name}</p>
+      {['robotwin_native', 'robocasa_native_stream'].includes(String(item.source_kind)) && <BenchmarkContext value={item.benchmark_context}/>}
       <dl className="tw-metrics pc-metrics"><div><dt>任务成功 / 固定分母</dt><dd>{count(item.progress.successes)} / {count(item.progress.denominator)}</dd></div><div><dt>完成覆盖</dt><dd>{percent(item.progress.coverage)}</dd><small>{count(item.progress.completed_cases)} 个有效结果</small></div><div><dt>执行异常</dt><dd>{count((item.counts.failed || 0) + (item.counted_execution_errors || 0))}</dd><small>含计分动作异常 {count(item.counted_execution_errors || 0)}</small></div><div><dt>案例成功率</dt><dd>{item.results_complete && item.progress.success_rate !== null ? percent(item.progress.success_rate) : '结果未齐'}</dd></div></dl>
       <p className="pc-muted">正常任务失败 {count(item.task_failures)} · 未形成有效结果 {count(Math.max(0, item.progress.denominator - item.progress.completed_cases))} · 取消 {count(item.counts.cancelled || 0)} · 阻塞 {count(item.counts.BLOCKED || 0)}</p>
       <button className="text-button" onClick={() => onNavigate({area: 'cases', evidence: item.id})}>查看案例证据</button>

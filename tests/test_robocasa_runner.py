@@ -161,6 +161,8 @@ class SyntheticPolicy:
         index = self.state["forward_count"] + 1
         chunk = (np.arange(600, dtype=np.float32).reshape(50, 12) / 10000
                  + before["key_data"][0] / 100 + float(observation["state"][0]) / 1000).astype(np.float32)
+        if self.execution.controls.bad_action_offset is not None:
+            chunk[self.execution.controls.bad_action_offset, 0] = np.nan
         after = {"implementation": "threefry2x32", "key_data": [index, index * 17]}
         self.last_forward = {"identity_sha256": MODEL_SHA, "index": index,
                              "rng_before": before, "rng_after": after, "real_model_forward": False,
@@ -193,7 +195,8 @@ class Scenario:
         self.stream = self.ledger.bind(execution_id="runner-contract-test", seed=7, contract=self.contract,
                                        model_sha256=MODEL_SHA, runtime_sha256=self.binding["sha256"])
         self.controls = SimpleNamespace(success_steps=6, drift=None, drift_step=1, step_error=False, predict_error=False,
-                                       premature_done=False, native_close_error=False, policy_close_error=False)
+                                       premature_done=False, native_close_error=False, policy_close_error=False,
+                                       bad_action_offset=None)
         self.executions = []
 
     def worker(self, **kwargs):
@@ -247,6 +250,19 @@ def test_reconstruction_spending_entire_budget_does_not_load_policy_or_begin_cas
     assert not execution.policies
     assert len(scenario.ledger.attempts(scenario.stream)) == 1
     assert execution.natives[0].closed
+
+
+def test_historical_finite_list_chunk_remains_replayable(tmp_path, monkeypatch):
+    scenario = Scenario(tmp_path)
+    with monkeypatch.context() as old_writer:
+        old_writer.setattr(runner, "_pack_action_chunk", lambda chunk: chunk.tolist())
+        first, _ = scenario.worker(max_new_cases=1)
+        assert first.run()["cursor"] == 1
+    committed = scenario.ledger.completed(scenario.stream)[0]
+    assert isinstance(scenario.documents(committed)["trajectory"][0]["chunk"], list)
+    resumed, execution = scenario.worker(max_actions=6)
+    result = resumed.run()
+    assert result["replayed_cases"] == 1 and result["replayed_actions"] == execution.step_calls == 6
 
 
 def test_preflight_identity_records_full_native_contract_and_replays_it(tmp_path):

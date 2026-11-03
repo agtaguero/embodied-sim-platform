@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-04",
+  "base_commit": "760a94e",
+  "branch": "codex/official-evaluation-alignment",
+  "scope": "Correct confirmed RoboTwin/RoboCasa action-consumption differences; freeze training/evaluation context and expose it consistently. Preserve unverified official equivalence.",
+  "changes": [
+    "Validate bounded numeric chunk shape at prediction, validate each actually consumed action before native dispatch; unused invalid tail no longer rejects an otherwise successful trial.",
+    "RPC v2 and bounded little-endian float32/base64 action chunks preserve unused nonfinite predictions without invalid JSON. Existing finite list evidence remains readable.",
+    "Fresh model qualification CLI and report validators still require all 50 predicted rows to be finite.",
+    "Training declarations and evaluation role are frozen with each new execution, validated on read and included in comparison conditions. Historical records are not rewritten.",
+    "RoboTwin cotrain training data remains unverified. RoboCasa target uses an explicitly labeled pretraining-only transfer experiment, without claiming target fine-tuning.",
+    "Task previews, details and comparison summaries share a compact context display.",
+    "Add a repeatable CPU differential tool compiling original protocol-pinned official functions; retain environment cleanup and contract protections."
+  ],
+  "validation": {
+    "backend_full_regression": {
+      "status": "passed_after_targeted_followups",
+      "total_collected": 7692,
+      "passed_unique": 7690,
+      "skipped": 2,
+      "initial_run": {
+        "passed": 7639,
+        "failed": 1,
+        "skipped": 52,
+        "seconds": 864.16
+      },
+      "resolved_failure": "Old response==database assertion updated to verify the added training declaration separately and preserve raw historical bytes. No further product code changes.",
+      "wiring_followup": {
+        "passed": 17
+      },
+      "optional_source_followup": {
+        "passed": 50,
+        "skipped": 2
+      },
+      "remaining_skips": [
+        "Optional native LIBERO checkpoint fixture absent",
+        "Explicit native LIBERO opt-in disabled"
+      ]
+    },
+    "frontend_tests": {
+      "passed": 265
+    },
+    "frontend_build": "passed",
+    "isolated_browser": {
+      "passed": true,
+      "views": 3,
+      "page_errors": 0,
+      "write_requests": 0,
+      "scope": "Built frontend with explicit new-context fixtures plus read-only existing API records"
+    },
+    "official_function_cpu_comparison": {
+      "tests_passed": 15,
+      "scenarios": 13,
+      "matching_control_and_accounting": 12,
+      "expected_protective_differences": 1,
+      "source_report": ".local-data/validation/official-evaluation-audit-20261103/cpu-reference.json"
+    },
+    "source_validation_status": "passed; operational new-identity proof will be recorded after main cutover"
+  },
+  "operational_revalidation": {
+    "status": "pending_new_main_identity_qualification",
+    "bindings": "New formal bindings prepared through existing binding tools; old files preserved; no downloads or driver changes"
+  },
+  "remaining_boundaries": [
+    "reference_pipeline_conformance remains NOT_VERIFIED; official_score_available remains false.",
+    "CPU scripted environments do not establish model numerical, physics, renderer or environment-lifecycle equivalence.",
+    "Premature done/truncation comparison is contract-breaking fault injection (fixed native ignore_done=True); platform stops instead of counting a normal failure.",
+    "RoboTwin object reuse/cache lifecycle differs from upstream; RoboCasa retains EGL cleanup and strict prefix recovery protections.",
+    "No full Benchmark long run, training reproduction, or official leaderboard certification is claimed."
+  ],
+  "artifacts": ".local-data/validation/official-evaluation-fix-20261104"
+}

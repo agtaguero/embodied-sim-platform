@@ -22,6 +22,7 @@ import uuid
 from fastapi import HTTPException
 
 from ..evaluation_protocols import digest, verify_plan
+from ..benchmark_context import benchmark_context, frozen_context
 from ..model_control import now
 from . import io
 from .artifacts import EpisodeArtifacts, _constant, _encode, _object
@@ -194,7 +195,8 @@ class RoboCasaExecutionService:
                 "classification": plan["classification"], "requested_cases": plan["requested_cases"],
                 "official_denominator": task_count * 50 * len(seeds), "streams": streams,
                 "ready": not reasons, "reasons": list(dict.fromkeys(reasons)),
-                "plan": plan, "contract": contract, "model_binding": fixed, "runtime": runtime}
+                "plan": plan, "contract": contract, "model_binding": fixed, "runtime": runtime,
+                "benchmark_context": benchmark_context(plan, fixed) if fixed is not None and plan["protocol"]["id"] in PROFILES else None}
 
     def preview(self, payload):
         value = self._build(payload)
@@ -226,7 +228,7 @@ class RoboCasaExecutionService:
                     "model_reference": files.write_json("model-binding.json", built["model_binding"]["binding"]),
                     "runtime_reference": files.write_json("runtime.json", built["runtime"])}
             value = {key: deepcopy(built[key]) for key in ("plan_id", "plan_name", "model_id", "model_name", "protocol_id",
-                     "classification", "requested_cases", "official_denominator", "streams", "model_binding")}
+                     "classification", "requested_cases", "official_denominator", "streams", "model_binding", "benchmark_context")}
             value["model_binding"].pop("binding")
             value.update(id=identifier, name=payload["name"] or built["plan_name"], created_at=now(),
                          plan_sha256=built["plan"]["sha256"], runtime_sha256=built["runtime"]["sha256"],
@@ -268,6 +270,7 @@ class RoboCasaExecutionService:
                     or documents["runtime"]["sha256"] != value["runtime_sha256"]
                     or binding_identity(documents["model"]) != value["model_binding"]["identity_sha256"]):
                 raise ValueError("Frozen document identity differs")
+            frozen_context(value, documents["plan"])
             return documents
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise _conflict(exc) from exc
@@ -377,6 +380,7 @@ class RoboCasaExecutionService:
                 "can_cancel": active and latest["status"] not in TERMINAL})
         public = {key: value[key] for key in ("id", "name", "created_at", "plan_id", "model_id", "model_name", "protocol_id",
                                              "classification", "requested_cases", "official_denominator", "capture")}
+        public["benchmark_context"] = deepcopy(value.get("benchmark_context"))
         public.update(streams=streams, reasons=reasons, **DISCLOSURE)
         for key in ("scored", "success", "failure", "interrupted", "unexecuted", "official_unexecuted"):
             public[key] = sum(stream[key] for stream in streams)

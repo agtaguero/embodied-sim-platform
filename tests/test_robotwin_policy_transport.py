@@ -63,6 +63,7 @@ def command(tmp_path, mode="normal"):
                 if mode == "seven": a = a[:, :7]
                 if mode == "short": a = a[:5]
                 if mode == "nonfinite": a[0, 0] = np.nan
+                if mode.startswith("nonfinite_"): a[int(mode.split("_")[1]), 0] = np.nan
                 if mode == "remote_error" and self.count == 1: raise ValueError("synthetic inference failure")
                 evidence = {"index": self.count, "identity_sha256": identity,
                             "observation_sha256": payload["observation_sha256"],
@@ -214,6 +215,66 @@ def test_explicit_remote_infer_error_preserves_rng_and_worker(tmp_path, observat
         worker.predict_chunk(observation)
         assert worker.last_forward["index"] == 2
         assert worker.last_forward["rng_before"] == raised.value.policy_state["rng"]
+
+
+@pytest.mark.parametrize("offset,success,outcome,steps,counted", [
+    (49, True, "task_result", 1, True), (0, False, "zero_action_error", 0, False),
+    (1, False, "rollout_error", 1, True),
+])
+def test_real_transport_runner_checks_only_consumed_actions(tmp_path, offset, success, outcome, steps, counted):
+    from test_robotwin_candidate_runner import Native
+    from local_platform.robotwin_execution import runner
+    from local_platform.robotwin_execution.ledger import RoboTwinAdmissionLedger
+
+    class CheckedNative(Native):
+        def step(self, action):
+            assert np.isfinite(action).all(), "Invalid command reached the simulator"
+            return super().step(action)
+
+    ledger = RoboTwinAdmissionLedger(tmp_path / "ledger.sqlite3")
+    state = ledger.bind(execution_id="ipc", configuration_id="stack_blocks_two:easy", eval_seed=0,
+        protocol_sha256="b" * 64, configuration_sha256="c" * 64, model_sha256=IDENTITY,
+        runtime_sha256=hashlib.sha256(runner._json(Native.identity)).hexdigest(), max_steps=2)
+    native = CheckedNative(success=success)
+    with client(command(tmp_path, f"nonfinite_{offset}"), IDENTITY) as worker:
+        result = runner.run_candidate(ledger, state["stream_id"], native, worker,
+                                      tmp_path / "results", capture=False)
+        assert worker.forward_count == 1 and worker.process.poll() is None
+    assert result["outcome"] == outcome and result["counted"] is counted
+    assert result["success"] is success and native.returned_actions == steps
+
+
+def test_binary_chunk_preserves_nan_bits_and_rejects_tampered_envelope():
+    values = np.zeros((50, 14), dtype="<f4")
+    values.view("<u4")[-1, 0] = 0x7FC01234
+    packet = policy._pack_action_chunk(values)
+    assert b"NaN" not in policy._json(packet)
+    assert policy._chunk(packet).tobytes() == values.tobytes()
+    for field, value in [("shape", [50, 12]), ("shape", None), ("shape", [50.0, 14]),
+                         ("encoding", "float64"), ("data", "A"),
+                         ("data", "!" * len(packet["data"]))]:
+        with pytest.raises(ValueError):
+            policy._chunk({**packet, field: value})
+
+
+@pytest.mark.parametrize("benchmark,width", [("robotwin", 14), ("robocasa", 12)])
+def test_qualification_cli_rejects_even_unused_nonfinite_prediction_tail(tmp_path, monkeypatch, benchmark, width):
+    from types import SimpleNamespace
+    from local_platform.robocasa_execution import policy as robocasa_policy
+
+    module = policy if benchmark == "robotwin" else robocasa_policy
+    binding, observation, report = (tmp_path / name for name in ("binding.json", "observation.json", "report.json"))
+    binding.write_text("{}")
+    observation.write_text("{}")
+    actions = np.zeros((50, width), dtype=np.float32)
+    actions[-1, 0] = np.nan
+    monkeypatch.setattr(module, "decode_observation", lambda _: None)
+    monkeypatch.setattr(module, "Pi05Backend", lambda _: SimpleNamespace(predict=lambda _: {"actions": actions}))
+    monkeypatch.setattr(sys, "argv", ["policy", "forward", "--binding", str(binding),
+                                    "--observation", str(observation), "--report", str(report)])
+    with pytest.raises(ValueError, match="qualification requires an entirely finite"):
+        module.main()
+    assert not report.exists()
 
 
 def test_default_client_refuses_synthetic_forward_worker(tmp_path):

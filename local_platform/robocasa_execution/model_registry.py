@@ -10,6 +10,7 @@ established model-registry lifecycle without changing RoboTwin qualification.
 from __future__ import annotations
 
 import argparse
+import numpy as np
 import os
 from pathlib import Path
 import time
@@ -24,6 +25,8 @@ from ..robotwin_execution.model_registry import (
     RoboTwinModelRegistry as _Registry, _http, _runtime_identity, _snapshot,
     _sha, now, digest,
 )
+
+from ..benchmark_context import training_provenance
 
 ROOT = Path(__file__).resolve().parents[2]
 ALGORITHM, PROFILE = "pi05-libero", io.PROFILE
@@ -96,6 +99,7 @@ def _input_paths(binding, config, runtimes):
                 head = (git / "HEAD").read_text().strip()
                 if head.startswith("ref: ") and (common / head[5:]).is_file():
                     add([common / head[5:]])
+    add([ROOT / "local_platform/benchmark_context.py"])
     add((ROOT / "local_platform/robocasa_execution").glob("*.py"))
     add(ROOT / "local_platform/robotwin_execution" / name for name in ("model_registry.py", "policy.py", "worker.py", "io.py"))
     add(ROOT / "local_platform" / name for name in ("model_control.py", "vla/control.py", "runners/robocasa.py"))
@@ -158,6 +162,8 @@ def _verify_forward(report, binding, observation):
             or forward.get("observation_sha256") != observation["observation_sha256"]):
         raise ValueError("Real RoboCasa forward differs from the frozen model/input identity")
     actions = policy._chunk(report["actions"])
+    if not np.isfinite(actions).all():
+        raise ValueError("Qualification forward requires a fully finite action chunk")
     if forward.get("actions_sha256") != policy._digest(actions.astype("<f4").tobytes()):
         raise ValueError("Forward action digest mismatch")
     for key in ("rng_before", "rng_after"):
@@ -268,7 +274,7 @@ class RoboCasaModelRegistry(_Registry):
                 row.update(status="NOT_INSTALLED", error="官方 RoboCasa checkpoint 的冻结绑定尚未安装")
         except (OSError, ValueError, TypeError) as exc:
             row["error"] = str(exc)
-        return row
+        return dict(row, training_provenance=training_provenance("robocasa"))
 
     def submit(self, name=None):
         if name is not None and (not isinstance(name, str) or not 1 <= len(name) <= 120):
@@ -287,7 +293,7 @@ class RoboCasaModelRegistry(_Registry):
                      "io_profile_id": PROFILE, "benchmark_id": "robocasa", "status": "VALIDATING",
                      "validation_stage": "queued", "model_ready": False, "native_control_verified": False,
                      "error": None, "validation": None, "manifest_path": None, "manifest_sha256": None,
-                     "weights_sha256": None, "training": {"source": "official_public_pretrained", "local_finetuning": False}}
+                     "weights_sha256": None, "training": training_provenance("robocasa")}
             try:
                 config = self._config()
                 _path(config["native_source"], directory=True)
@@ -344,7 +350,7 @@ class RoboCasaModelRegistry(_Registry):
                 model = dict(model, status="BLOCKED", model_ready=False, qualified_status="READY", error=str(exc))
         if require_ready and model["status"] != "READY":
             raise _http(409, model.get("error") or "RoboCasa 模型尚未取得真实前向资格")
-        return model
+        return dict(model, training_provenance=training_provenance("robocasa"))
 
     def binding(self, identifier):
         model = self.model(identifier, require_ready=True)

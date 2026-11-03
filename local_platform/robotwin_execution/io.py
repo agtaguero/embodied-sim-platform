@@ -35,7 +35,12 @@ def action_chunk(value, *, max_actions=100):
     raw = np.asarray(value)
     if raw.ndim != 2 or raw.shape[1] != 14 or not 1 <= raw.shape[0] <= max_actions:
         raise ValueError("Bilateral policy must return a nonempty bounded N×14 chunk")
-    return np.stack([action(row) for row in raw])
+    if raw.dtype.kind not in "fiu":
+        raise ValueError("Bilateral chunk requires real numeric values")
+    # An unused tail must not fail an episode before its first action. Validate
+    # finite representability with action() only when each row is consumed.
+    with np.errstate(over="ignore", invalid="ignore"):
+        return np.array(raw, dtype=np.float32, copy=True)
 
 
 def observation(native, instruction):

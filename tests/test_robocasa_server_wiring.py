@@ -116,7 +116,11 @@ def test_qualification_routes_preserve_other_pi05_profiles_and_reject_command_in
         response = client.post(f"/api/models/{native['id']}/cancel-validation")
         assert response.status_code == 200 and response.json()["validation_stage"] == "cancelled"
         assert response.json()["status"] == "BLOCKED"
-        assert manager.models.model(other["id"]) == other and manager.models.model(generic["id"]) == generic
+        other_public = manager.models.model(other["id"])
+        assert {key: value for key, value in other_public.items() if key != "training_provenance"} == other
+        assert other_public["training_provenance"]["track"] == "cotrain_unspecified"
+        assert manager.models.legacy._get("models", other["id"]) == other
+        assert manager.models.model(generic["id"]) == generic
         assert client.post(f"/api/robocasa-executions/models/{other['id']}/cancel").status_code == 409
         assert client.post(f"/api/robocasa-executions/models/{generic['id']}/cancel").status_code == 409
         assert client.post(f"/api/models/{other['id']}/cancel-validation").json()["validation_stage"] == "cancelled"

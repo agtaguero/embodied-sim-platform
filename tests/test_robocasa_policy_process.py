@@ -37,6 +37,7 @@ class Fake:
   policy.decode_observation(packet)
   before=self.export_state()["rng"];self.count+=1;self.key=[self.count,99]
   a=np.full((50,7 if mode=="wrong_width" else 12),0.125,dtype=np.float32)
+  if mode.startswith("nonfinite_"):a[int(mode.split("_")[1]),0]=np.nan
   return {"actions":a.tolist(),"forward":{"index":self.count,
     "real_model_forward":False,"identity_sha256":self.identity_sha256,
     "observation_sha256":packet["observation_sha256"],
@@ -97,3 +98,34 @@ def test_prediction_timeout_closes_process_and_never_replays(worker, observation
     assert child.process.poll() is not None and child.forward_count == 0
     with pytest.raises(PolicyError, match="closed"):
         child.predict_chunk(observation)
+
+
+@pytest.mark.parametrize("offset,success_at,steps,completed", [
+    (49, 6, 6, True), (1, 1, 1, True), (0, 6, 0, False), (1, 6, 1, False),
+])
+def test_real_transport_runner_checks_only_consumed_commands_and_replays_tail(
+        tmp_path, worker, offset, success_at, steps, completed):
+    from test_robocasa_runner import Scenario
+    from local_platform.robocasa_execution import policy
+
+    scenario = Scenario(tmp_path / "execution")
+    scenario.controls.success_steps = success_at
+    execution, native_owner = scenario.worker(max_new_cases=1)
+    execution.policy_factory = lambda: worker(f"nonfinite_{offset}", allow_synthetic=True)
+    result = execution.run()
+    assert native_owner.step_calls == steps
+    assert all(np.isfinite(action).all() for native in native_owner.natives for action in native.actions)
+    assert result["cursor"] == int(completed)
+    assert result["status"] == ("case_budget_reached" if completed else "error")
+    if not completed:
+        assert "finite" in result["error"]
+        return
+    committed = scenario.ledger.completed(scenario.stream)[0]
+    chunk = scenario.documents(committed)["trajectory"][0]["chunk"]
+    assert chunk["encoding"] == "float32-le-base64"
+    assert np.isnan(policy._chunk(chunk)[offset, 0])
+    resumed, replay_owner = scenario.worker(max_actions=steps)
+    replay = resumed.run()
+    assert replay["status"] == "budget_exhausted"
+    assert replay["cursor"] == replay["replayed_cases"] == 1
+    assert replay["replayed_actions"] == replay_owner.step_calls == steps

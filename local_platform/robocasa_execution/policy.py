@@ -21,7 +21,7 @@ import numpy as np
 from . import io
 from local_platform.robotwin_execution import policy as _transport
 
-PROTOCOL = "robocasa-policy-json.v1"
+PROTOCOL = "robocasa-policy-json.v2"
 MAX_PACKET = 4 * 1024**2
 HORIZON, EXECUTION_HORIZON = 50, 5
 SOURCE_REVISION = "5a6beda9ff99da30b4e1b59320f6a32971d7c397"
@@ -47,6 +47,7 @@ REQUIRED_VERSIONS = {"jax": "0.5.3", "jaxlib": "0.5.3", "flax": "0.10.2",
 RUNTIME_PACKAGES = (*REQUIRED_VERSIONS, "sentencepiece", "pillow", "einops", "openpi-client",
                     "jaxtyping", "beartype", "etils", "fsspec", "typing-extensions")
 _json, _digest, _file_sha = _transport._json, _transport._digest, _transport._file_sha
+_pack_action_chunk = _transport._pack_action_chunk
 binding_identity = _transport.binding_identity
 PolicyError, PolicyTimeout = _transport.PolicyError, _transport.PolicyTimeout
 
@@ -247,9 +248,9 @@ def model_input(value, image_tools):
 
 
 def _chunk(value):
-    result = io.action_chunk(value, max_actions=HORIZON)
+    result = io.action_chunk(_transport._unpack_action_chunk(value, (HORIZON, 12)), max_actions=HORIZON)
     if result.shape != (HORIZON, 12):
-        raise ValueError("A complete finite native RoboCasa 50x12 action chunk is required")
+        raise ValueError("A complete native RoboCasa 50x12 action chunk is required")
     return np.ascontiguousarray(result)  # Preserve native commands; no implicit clipping.
 
 
@@ -342,7 +343,7 @@ class Pi05Backend:
         self.forward_count += 1
         with self.jax.default_device(self.device):
             actions = _chunk(self.policy.infer(inputs)["actions"])
-        return {"actions": actions.tolist(), "forward": {
+        return {"actions": actions, "forward": {
             "index": self.forward_count, "identity_sha256": self.identity_sha256, "real_model_forward": True,
             "observation_sha256": payload["observation_sha256"], "actions_sha256": _digest(actions.astype("<f4").tobytes()),
             "rng_before": before, "rng_after": self.rng()}}
@@ -400,6 +401,8 @@ def serve(backend_factory):
                 result = getattr(backend, op)()
             elif op in {"predict", "restore_state", "prepare_case"}:
                 result = getattr(backend, op)(payload)
+                if op == "predict":
+                    result = {**result, "actions": _transport._pack_action_chunk(result["actions"])}
             else:
                 raise ValueError("Unsupported policy operation")
             response = {"protocol": PROTOCOL, "request_id": sequence, "identity_sha256": backend.identity_sha256,
@@ -460,9 +463,12 @@ def main():
         with contextlib.redirect_stdout(sys.stderr):
             backend = Pi05Backend(binding)
             result = backend.predict(payload)
+        actions = _chunk(result["actions"])
+        if not np.isfinite(actions).all():
+            raise ValueError("Model qualification requires an entirely finite action chunk")
         with args.report.open("x") as stream:
             json.dump({"schema": "robocasa-pi05-forward.v1", "identity_sha256": binding_identity(binding),
-                       "metadata": backend.metadata, **result, "shape": [50, 12], "finite": True,
+                       "metadata": backend.metadata, **result, "actions": actions.tolist(), "shape": [50, 12], "finite": True,
                        "model_ready": False, "native_control_verified": False}, stream, indent=2)
 
 

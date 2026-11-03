@@ -196,6 +196,7 @@ def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled,
                 forwards += 1
                 for offset, command in enumerate(chunk):
                     check()
+                    command = io.action(command)
                     phase = "evidence"
                     before = io.summary(obs)
                     phase = "rollout"

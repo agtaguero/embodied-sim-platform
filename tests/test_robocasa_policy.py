@@ -77,12 +77,13 @@ def test_other_checkpoint_action_contract_rejected(shape):
         policy._chunk(np.zeros(shape))
 
 
-def test_actions_preserve_native_range_but_reject_nonfinite():
+def test_chunk_preserves_unused_nonfinite_tail_but_consumed_action_rejects_it():
     values = np.arange(600, dtype=np.float32).reshape(50, 12)
     np.testing.assert_array_equal(policy._chunk(values), values)
     values[10, 10] = np.nan
+    assert np.isnan(policy._chunk(values)[10, 10])
     with pytest.raises(ValueError):
-        policy._chunk(values)
+        io.action(policy._chunk(values)[10])
 
 
 def norm_stats():

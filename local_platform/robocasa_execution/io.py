@@ -41,7 +41,12 @@ def action_chunk(value, *, max_actions=50):
     raw = np.asarray(value)
     if raw.ndim != 2 or raw.shape[1] != 12 or not 1 <= raw.shape[0] <= max_actions:
         raise ValueError("PandaOmron policy requires a nonempty bounded N×12 chunk")
-    return np.stack([action(row) for row in raw])
+    if raw.dtype.kind not in "fiu":
+        raise ValueError("PandaOmron chunk requires real numeric values")
+    # Only the commands actually consumed by the official executor require
+    # finite values; an unused prediction tail cannot invalidate an episode.
+    with np.errstate(over="ignore", invalid="ignore"):
+        return np.array(raw, dtype=np.float32, copy=True)
 
 
 def gym_action(value):
