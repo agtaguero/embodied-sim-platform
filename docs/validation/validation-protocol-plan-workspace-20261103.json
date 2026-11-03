@@ -6,7 +6,7 @@
   "goals": {
     "P1": "passed",
     "P2": "passed",
-    "P3": "integration_pending"
+    "P3": "passed"
   },
   "validation": {
     "frontend_build": "passed",
@@ -23,7 +23,8 @@
         "1440x1000",
         "1280x800",
         "390x844"
-      ]
+      ],
+      "final_layout_smoke_checks": 12
     },
     "full_pytest": {
       "tests": 7569,
@@ -60,11 +61,30 @@
   ],
   "evidence_root": ".local-data/validation/protocol-plan-workspace-20261103",
   "integration": {
-    "main": "pending",
+    "feature_commit": "2ddc3dd",
+    "main": "fast_forwarded_and_verified",
+    "main_build_byte_identical": true,
+    "main_build_files": 9,
+    "main_browser_checks_passed": 12,
+    "main_browser_errors": 0,
+    "main_plan_counts_before_after": {
+      "before": {
+        "protocol-plans": 0,
+        "protocol-task-sets": 0
+      },
+      "after": {
+        "protocol-plans": 0,
+        "protocol-task-sets": 0
+      }
+    },
     "push": false
   },
   "cleanup": {
     "regression_complete": true,
-    "frontend_complete": false
+    "regression_logical_file_bytes_removed": 1019154183,
+    "frontend_complete": true,
+    "frontend_logical_file_bytes_removed": 2494534,
+    "temporary_preview": "stopped",
+    "inventories_saved": true
   }
 }
