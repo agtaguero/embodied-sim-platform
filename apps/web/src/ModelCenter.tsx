@@ -4,7 +4,7 @@ import { api } from './api'
 import Pagination from './Pagination'
 import ExternalModelRegistry from './ExternalModelRegistry'
 import ModelVersionCatalog from './ModelVersionCatalog'
-import {isSupportedAlgorithm, isSingleArmModel, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
+import {currentReadyModels, isSupportedAlgorithm, isSingleArmModel, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
 import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
@@ -76,18 +76,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
       if (disposed) return
       const errors: string[] = []
       if (responses[0].status === 'fulfilled') {
-        const algorithms = new Set<string>()
-        // The API lists newest registrations first; retain the latest completed
-        // registration for each algorithm and profile while a new validation is pending.
-        const items = responses[0].value.items.filter(item => {
-          if (item.status !== 'READY' || !isSupportedAlgorithm(item.algorithm)) return false
-          if (item.model_kind === 'external_policy_v2') return true
-          const identity = `${item.algorithm}:${item.execution_profile || item.io_profile_id || 'single-arm'}`
-          if (item.model_kind !== 'vision_language_action' || algorithms.has(identity)) return false
-          algorithms.add(identity)
-          return true
-        })
-        setModels(items)
+        setModels(currentReadyModels(responses[0].value.items))
       } else errors.push(`模型目录：${message(responses[0].reason)}`)
       if (responses[1].status === 'fulfilled') setPretrained(responses[1].value.items.filter(item => isSupportedAlgorithm(item.key)))
       else errors.push(`公开模型：${message(responses[1].reason)}`)

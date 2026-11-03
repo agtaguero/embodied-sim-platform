@@ -1,0 +1,53 @@
+{
+  "task": "Libero 固定模型版本选项去重",
+  "base_commit": "dc61a78",
+  "branch": "codex/fixed-model-options",
+  "scope": [
+    "共享当前模型版本筛选规则：原生登记按算法与执行配置保留最新 READY；独立外部版本保留原语义",
+    "Libero 新建任务只展示当前单臂版本，真实选项从 20 条历史登记收敛为 3 项",
+    "历史模型链接需用户重新选择；既有任务固定身份和后端历史记录不变"
+  ],
+  "verification": {
+    "frontend": {
+      "command": "node --test apps/web/tests/*.test.cjs",
+      "passed": 203,
+      "failed": 0
+    },
+    "build": {
+      "command": "npm --prefix apps/web run build",
+      "result": "passed",
+      "existing_warning": "bundle chunk > 500 kB"
+    },
+    "browser": {
+      "method": "independent headless Chrome; temporary GET-only proxy using real local API",
+      "checks": 10,
+      "result": "passed",
+      "mutating_requests": 0,
+      "current_models": [
+        "81081ea8a4ac4956",
+        "9ff0090d57244e40",
+        "ac8a537d26d14e34"
+      ]
+    },
+    "platform_regression": {
+      "command": "python -m pytest -q (isolated data, cache and basetemp)",
+      "passed": 7566,
+      "skipped": 3,
+      "failed": 0,
+      "warnings": 3,
+      "exit_code": 0,
+      "evidence": "final-regression/pytest.xml",
+      "execution_note": "Two overlapping startup attempts were cancelled; only the final isolated run is acceptance evidence. Details: cancelled-attempts.json."
+    },
+    "frontend_source_digest": "frontend-source.json",
+    "dist_digest": "dist-sha256.json"
+  },
+  "not_covered": [
+    "未执行 GPU 模型任务或完整 Benchmark 长测；本次不变更模型/协议/执行身份"
+  ],
+  "evidence": ".local-data/validation/fixed-model-options-20261103/",
+  "integration": {
+    "status": "all required pre-merge checks passed; main smoke pending",
+    "push": false
+  }
+}

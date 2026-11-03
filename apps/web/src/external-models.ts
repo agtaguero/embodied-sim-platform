@@ -35,6 +35,20 @@ export type ModelCheck = {
 }
 export type ModelDiscovery = {descriptor: ModelDescriptor; content_sha256: string; readiness: 'DECLARED'}
 export type ModelOptionIdentity = ModelExecutionProfile & {id: string; name?: string; model_kind?: string; family_name?: string; version?: number; readiness_scope?: string; status?: string}
+/** Catalog APIs return native registrations newest first. Revalidation creates
+ * another registration, not another selectable version of the same profile. */
+export function currentReadyModels<T extends ModelOptionIdentity>(models: readonly T[]): T[] {
+  const profiles = new Set<string>()
+  return models.filter(model => {
+    if (model.status !== 'READY' || !isSupportedAlgorithm(model.algorithm)) return false
+    // External releases have independent, immutable version identities.
+    if (model.model_kind === 'external_policy_v2') return true
+    const identity = `${model.algorithm}:${model.execution_profile || model.io_profile_id || 'single-arm'}`
+    if (model.model_kind !== 'vision_language_action' || profiles.has(identity)) return false
+    profiles.add(identity)
+    return true
+  })
+}
 export const modelOptionLabel = (model: ModelOptionIdentity) => model.model_kind === 'external_policy_v2'
   ? `${model.family_name || model.name || model.id} / v${model.version ?? '?'} · ${model.name || model.id} · ${isRobocasaModel(model) ? 'RoboCasa · ' : isRobotwinModel(model) ? 'RoboTwin · ' : ''}${model.status === 'READY' ? '仅 I/O 准入' : 'I/O 未准入'}`
   : `${model.name || model.id}${isRobocasaModel(model) ? ' · RoboCasa PandaOmron' : isRobotwinModel(model) ? ' · RoboTwin 双臂' : ''}`

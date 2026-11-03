@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react'
 import {ArrowLeft, Plus, RefreshCw} from 'lucide-react'
 import {api} from './api'
 import type {Run} from './api'
-import {isSingleArmModel, modelOptionLabel} from './external-models'
+import {currentReadyModels, isSingleArmModel, modelOptionLabel} from './external-models'
 import {ProtocolExecutionWorkspace, Qualification} from './ProtocolExecutionPanel'
 import type {Binding, Execution, Options} from './ProtocolExecutionPanel'
 import type {Page, SavedPlan} from './protocol-plan-types'
@@ -59,7 +59,7 @@ export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;n
   const plans=useTaskRead<Page<SavedPlan>>(`/protocol-plans?offset=${offset}&limit=${size}&archived=false`,active,revision)
   const selected=useTaskRead<SavedPlan>(planId?`/protocol-plans/${encodeURIComponent(planId)}`:'',active&&!!planId,revision)
   const options=useTaskRead<Options>('/protocol-executions/options',active,revision)
-  const plan=selected.data,models=(options.data?.models||[]).filter(item=>item.status==='READY'&&isSingleArmModel(item))
+  const plan=selected.data,models=currentReadyModels(options.data?.models||[]).filter(isSingleArmModel)
   const available=plan?planAvailability(plan):null
   const supported=!!plan&&protocolInfo(plan.plan.protocol.id).view==='libero'&&!!options.data?.supported_protocol_ids.includes(plan.plan.protocol.id)
   const selectedModel=models.find(item=>item.id===modelId)
@@ -108,6 +108,7 @@ export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;n
       {plan&&!selected.error&&<dl className="tw-facts"><div><dt>所选方案</dt><dd><a href={workspaceHref('evaluation','protocols',{plan:plan.id})}>{plan.name}</a></dd></div><div><dt>评测范围</dt><dd>{coverageLabel(plan.plan)} · {plan.plan.requested_base_tasks} 个任务 / {plan.plan.requested_cases} 个案例</dd></div><div><dt>协议性质</dt><dd>{protocolInfo(plan.plan.protocol.id).label}</dd></div><div><dt>所选模型</dt><dd>{selectedModel?`${selectedModel.name} · ${short(selectedModel.id)}`:'请选择可用固定版本'}</dd></div></dl>}
       {plan&&(!supported||!available?.canExecute)&&<p className="tw-warning">{!supported?'此方案不属于当前 Libero 执行范围。':available?.reason}</p>}
       {!options.loading&&!options.error&&!models.length&&<p className="tw-note">暂无已通过接入检查的模型，可到<a href={workspaceHref('evaluation','models')}>待评测算法</a>完成模型验证。</p>}
+      {!options.loading&&!options.error&&modelId&&!selectedModel&&<p className="tw-warning">指定版本不在当前可选版本中，请重新选择模型版本。已有任务仍保留原固定版本。</p>}
       {reference&&<label>参考评测种子<input aria-label="参考评测种子" value={seed} onChange={event=>{setDirty(true);setSeed(event.target.value)}}/><small>所有案例共用，留空沿用方案显式种子。</small></label>}
       <label className="tw-check"><input type="checkbox" checked={capture} onChange={event=>{setDirty(true);setCapture(event.target.checked)}}/>保存首尾相机图像</label>
       {!validSeed&&<p className="tw-error" role="alert">种子须为 0 至 2147483647 的整数，或留空。</p>}

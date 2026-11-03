@@ -14,10 +14,32 @@ const opts={models:[model],defaults:{capture:true},supported_protocol_ids:['libe
 const binding={plan_id:'plan',model_id:model.id,model_name:model.name,capture:true,status:'READY',reasons:[],requested_cases:2,effective_case_denominator:2,runnable_cases:2,blocked_cases:0,protocol:plan.plan.protocol,plan_sha256:'plan-hash',case_set_sha256:'cases-hash',classification:'custom',execution_available:true}
 const execution={...binding,id:'execution',created_at:'2026-11-03T00:00:00Z',started:false,can_resume:false,counts:{},progress:{completed_cases:0,finished_cases:0,successes:0,denominator:2,coverage:0,success_rate:null}}
 const leafPlan={id:'plan',name:plan.name,archived:false,protocolId:plan.plan.protocol.id,classification:'custom'}
-async function creator(onSaved=()=>{}) {
+async function creator(onSaved=()=>{}, options=opts) {
  const h=harness('LiberoTasksWorkspace.tsx',{active:true,navigation:nav({page:'new',plan:'plan',model:model.id}),onSaved,routeHash:'#/evaluation/libero?page=new&plan=plan&model='+model.id},undefined,'LiberoTaskCreator')
- find(h,'/protocol-plans?offset=0&limit=20&archived=false')[0].resolve({items:[plan],total:1});find(h,'/protocol-plans/plan')[0].resolve(plan);find(h,'/protocol-executions/options')[0].resolve(opts);await h.flush();return h
+ find(h,'/protocol-plans?offset=0&limit=20&archived=false')[0].resolve({items:[plan],total:1});find(h,'/protocol-plans/plan')[0].resolve(plan);find(h,'/protocol-executions/options')[0].resolve(options);await h.flush();return h
 }
+
+test('Libero fixed model choices exclude repeated registrations and native profiles for other tasks',async()=>{
+ const current=[model,{...model,id:'groot',algorithm:'groot17-libero10'},{...model,id:'oft',algorithm:'oft-libero10'}]
+ const history=Array.from({length:18},(_,i)=>({...current[i%3],id:'old-'+i}))
+ const h=await creator(undefined,{...opts,models:[{...model,id:'validating',status:'VALIDATING'},...current,...history,{...model,id:'dual',execution_profile:'robotwin-aloha-agilex-joint.v1'},{...model,id:'mobile',execution_profile:'robocasa-pandaomron-pi05.v1'}]})
+ const options=nodes(control(h,'select','Libero 模型版本')).filter(n=>n?.type==='option'&&n.props.value&&!n.props.disabled)
+ assert.deepEqual(Array.from(options,n=>n.props.value),current.map(item=>item.id))
+ assert.equal(control(h,'select','Libero 模型版本').props.value,model.id);h.unmount()
+})
+
+test('historical model deep links cannot silently switch identity or create a new task',async()=>{
+ const h=await creator(undefined,{...opts,models:[{...model,id:'new-model'},model]})
+ const select=control(h,'select','Libero 模型版本')
+ assert.equal(select.props.value,model.id)
+ assert.equal(nodes(select).find(n=>n?.type==='option'&&n.props.value===model.id).props.disabled,true)
+ assert.match(text(h.tree),/指定版本不在当前可选版本中/)
+ assert.equal(button(h,'下一步：检查资格').props.disabled,true)
+ select.props.onChange({target:{value:'new-model'}});await h.flush()
+ assert.equal(control(h,'select','Libero 模型版本').props.value,'new-model')
+ assert.equal(button(h,'下一步：检查资格').props.disabled,false)
+ assert.equal(h.requests.some(request=>request.init.method==='POST'),false);h.unmount()
+})
 const stateModule={exports:{}}
 vm.runInNewContext(require('../node_modules/typescript').transpileModule(fs.readFileSync(path.join(__dirname,'../src/libero-task-state.ts'),'utf8'),{compilerOptions:{module:1,target:9}}).outputText,{exports:stateModule.exports,URLSearchParams})
 test('Libero task routes distinguish list, create, detail and explicit or legacy quick runs',()=>{

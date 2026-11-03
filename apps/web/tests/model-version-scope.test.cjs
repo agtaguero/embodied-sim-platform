@@ -25,12 +25,35 @@ function load(name) {
   return mod.exports
 }
 const {modelVersionScope, modelExecutionHref, modelAdmissionLabel} = load('model-version-scope')
-const {MODEL_ALGORITHMS, ROBOTWIN_EXECUTION_PROFILE, ROBOCASA_EXECUTION_PROFILE} = load('external-models')
+const {currentReadyModels, MODEL_ALGORITHMS, ROBOTWIN_EXECUTION_PROFILE, ROBOCASA_EXECUTION_PROFILE} = load('external-models')
 const model = (values = {}) => ({id: 'fixed/version?one&two=three', algorithm: 'pi05-libero', model_kind: 'vision_language_action', status: 'READY', ...values})
 const route = href => {
   const [pathname, query] = href.split('?')
   return {pathname, params: new URLSearchParams(query)}
 }
+
+test('current native options retain the latest ready registration per algorithm and profile', () => {
+  const profile = 'libero-raw-two-camera-v1'
+  const items = [
+    model({id: 'pending', status: 'VALIDATING', execution_profile: profile}),
+    model({id: 'new', execution_profile: profile}),
+    model({id: 'old', io_profile_id: profile}),
+    model({id: 'dual', execution_profile: ROBOTWIN_EXECUTION_PROFILE}),
+    model({id: 'dual-old', io_profile_id: ROBOTWIN_EXECUTION_PROFILE}),
+    model({id: 'mobile', execution_profile: ROBOCASA_EXECUTION_PROFILE}),
+    model({id: 'groot', algorithm: 'groot17-libero10', execution_profile: profile}),
+    model({id: 'oft', algorithm: 'oft-libero10', execution_profile: profile}),
+    model({id: 'retired', algorithm: 'retired'}),
+    model({id: 'wrong-kind', model_kind: 'other', execution_profile: 'other'}),
+  ]
+  assert.deepEqual(Array.from(currentReadyModels(items), item => item.id), ['new','dual','mobile','groot','oft'])
+})
+
+test('independent external releases remain selectable alongside the current native registration', () => {
+  const external = [1,2,3,4,5,6].map(version => model({id: `external-${version}`, model_kind: 'external_policy_v2', version}))
+  const selected = currentReadyModels([model({id: 'native'}), ...external, model({id: 'native-old'}), model({id: 'unchecked', model_kind: 'external_policy_v2', status: 'UNVERIFIED'})])
+  assert.deepEqual(Array.from(selected, item => item.id), ['native', ...external.map(item => item.id)])
+})
 
 test('all three local algorithms expose native LIBERO and explicitly experimental adapters', () => {
   for (const {id} of MODEL_ALGORITHMS) {
