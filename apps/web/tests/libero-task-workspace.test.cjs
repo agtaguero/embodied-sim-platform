@@ -14,9 +14,9 @@ const opts={models:[model],defaults:{capture:true},supported_protocol_ids:['libe
 const binding={plan_id:'plan',model_id:model.id,model_name:model.name,capture:true,status:'READY',reasons:[],requested_cases:2,effective_case_denominator:2,runnable_cases:2,blocked_cases:0,protocol:plan.plan.protocol,plan_sha256:'plan-hash',case_set_sha256:'cases-hash',classification:'custom',execution_available:true}
 const execution={...binding,id:'execution',created_at:'2026-11-03T00:00:00Z',started:false,can_resume:false,counts:{},progress:{completed_cases:0,finished_cases:0,successes:0,denominator:2,coverage:0,success_rate:null}}
 const leafPlan={id:'plan',name:plan.name,archived:false,protocolId:plan.plan.protocol.id,classification:'custom'}
-async function creator(onSaved=()=>{}, options=opts) {
+async function creator(onSaved=()=>{}, options=opts, selectedPlan=plan) {
  const h=harness('LiberoTasksWorkspace.tsx',{active:true,navigation:nav({page:'new',plan:'plan',model:model.id}),onSaved,routeHash:'#/evaluation/libero?page=new&plan=plan&model='+model.id},undefined,'LiberoTaskCreator')
- find(h,'/protocol-plans?offset=0&limit=20&archived=false')[0].resolve({items:[plan],total:1});find(h,'/protocol-plans/plan')[0].resolve(plan);find(h,'/protocol-executions/options')[0].resolve(options);await h.flush();return h
+ find(h,'/protocol-plans?offset=0&limit=20&archived=false')[0].resolve({items:[selectedPlan],total:1});find(h,'/protocol-plans/plan')[0].resolve(selectedPlan);find(h,'/protocol-executions/options')[0].resolve(options);await h.flush();return h
 }
 
 test('Libero fixed model choices exclude repeated registrations and native profiles for other tasks',async()=>{
@@ -129,4 +129,63 @@ test('Libero comparison entry carries the selected execution instead of only the
  const link=nodes(h.tree).find(n=>n?.type==='a'&&text(n)==='加入对比');assert.ok(link)
  const params=new URLSearchParams(link.props.href.split('?')[1]);assert.equal(params.get('executions'),'execution');assert.equal(params.get('plan'),'plan');assert.equal(params.get('source'),'protocol_cases')
  assert.equal(h.requests.some(r=>r.init.method==='POST'),false);h.unmount()
+})
+
+
+const stateFile={path:'libero/libero/init_files/libero_10/task.pruned_init',sha256:'f'.repeat(64),count:50}
+const configuredPlan={...plan,plan:{...plan.plan,configurations:[{id:'config',task_id:'task',initial_state_indices:[3,17],initial_states:stateFile}]}}
+const fullStateEpisode={steps:2,init_state_index:17,initial_state_file_sha256:stateFile.sha256,reference_state_sha256:'a'.repeat(64),restored_full_state:{sha256:'a'.repeat(64)},initial_full_state:{sha256:'b'.repeat(64)},warmup_control_steps:5,warmup_simulation_time_seconds:.25}
+const stateCase={case_id:'state-case',configuration_id:'config',episode_index:1,scenario:{kind:'saved_initial_states',init_state_index:17,initial_state_file_sha256:stateFile.sha256},status:'succeeded',blockers:[],attempts:[{ordinal:1,run_id:'state-run',status:'succeeded'}],execution_seed_binding:{policy_seed:42},run_id:'state-run',run_deleted:false,result:{execution_status:'completed',episodes:[fullStateEpisode],frozen_configuration:{initial_states:stateFile}}}
+async function evidenceCase(value=stateCase) {
+ const h=harness('ProtocolExecutionPanel.tsx',{active:true,plan:leafPlan,navigation:nav({execution:'execution',area:'evidence',case:value.case_id})})
+ find(h,'/protocol-executions/execution')[0].resolve(execution);await h.flush()
+ find(h,'/protocol-executions/execution/cases/'+value.case_id)[0].resolve(value);await h.flush();return h
+}
+test('creation shows saved state indices and source bytes independently of advanced randomness',async()=>{
+ const referencePlan={...configuredPlan,plan:{...configuredPlan.plan,protocol:{id:'libero-full130-reference.v1'}}}
+ const h=await creator(undefined,{...opts,supported_protocol_ids:['libero-full130-reference.v1']},referencePlan)
+ assert.match(text(h.tree),/3、17/);assert.match(text(h.tree),/task.pruned_init/);assert.match(text(h.tree),/不选择或替代预存储初态/)
+ const advanced=nodes(h.tree).find(n=>n?.type==='details'&&text(n).includes('高级：策略与环境随机性'));assert.ok(advanced);assert.notEqual(advanced.props.open,true)
+ control(h,'input','策略与环境种子').props.onChange({target:{value:'81'}});await h.flush()
+ button(h,'下一步：检查资格').props.onClick();await h.flush();button(h,'检查执行资格').props.onClick();await h.flush()
+ const body=JSON.parse(find(h,'/protocol-executions/preview')[0].init.body)
+ assert.equal(body.reference_seed,81);assert.equal(body.capture_mode,'video');assert.equal('capture' in body,false);assert.equal('initial_state_indices' in body,false);assert.equal(body.plan_id,'plan');h.unmount()
+})
+test('changing recording mode invalidates qualification and sends explicit preview or none',async()=>{
+ const h=await creator(undefined,opts,configuredPlan)
+ assert.equal(control(h,'select','Libero 画面保存').props.value,'video')
+ button(h,'下一步：检查资格').props.onClick();await h.flush();button(h,'检查执行资格').props.onClick();await h.flush();find(h,'/protocol-executions/preview')[0].resolve(binding);await h.flush()
+ button(h,'返回修改').props.onClick();await h.flush();control(h,'select','Libero 画面保存').props.onChange({target:{value:'preview'}});await h.flush()
+ assert.match(text(h.tree),/保存最新预览与首尾图像，不生成录像/);button(h,'下一步：检查资格').props.onClick();await h.flush();assert.equal(button(h,'下一步：确认创建').props.disabled,true)
+ button(h,'检查执行资格').props.onClick();await h.flush();assert.equal(JSON.parse(find(h,'/protocol-executions/preview')[1].init.body).capture_mode,'preview');h.unmount()
+})
+test('case evidence displays real restoration digests and mounts media from its exact run',async()=>{
+ const h=await evidenceCase();assert.match(text(h.tree),/已恢复，完整状态回读摘要/);assert.match(text(h.tree),/5 步 \/ 0.25 秒/)
+ const request=find(h,'/runs/state-run')[0];assert.ok(request);request.resolve({id:'state-run',status:'succeeded',capture_mode:'video'});await h.flush()
+ const media=nodes(h.tree).find(n=>n?.type?.name==='RunMedia');assert.equal(media.props.run.id,'state-run');assert.equal(media.props.run.capture_mode,'video')
+ const images=nodes(h.tree).find(n=>n?.type==='details'&&text(n).includes('首尾相机图像'));assert.equal(images,undefined);h.unmount()
+})
+test('legacy records and mismatched readback do not claim a video or verified restoration',async()=>{
+ const legacy={...stateCase,result:{...stateCase.result,episodes:[{...fullStateEpisode,restored_full_state:{sha256:'different'}}]}}
+ const h=await evidenceCase(legacy);find(h,'/runs/state-run')[0].resolve({id:'state-run',status:'succeeded',capture_mode:'none'});await h.flush()
+ assert.doesNotMatch(text(h.tree),/已恢复，完整状态回读摘要/);assert.match(text(h.tree),/没有匹配的完整状态回读证据/);assert.match(text(h.tree),/此运行未录制视频/);assert.equal(nodes(h.tree).some(n=>n?.type?.name==='RunMedia'),false);h.unmount()
+})
+test('deleted media never reads a run and switching cases aborts stale playback data',async()=>{
+ const deleted=await evidenceCase({...stateCase,run_deleted:true});assert.equal(find(deleted,'/runs/state-run').length,0);assert.match(text(deleted.tree),/媒体文件不可用/);deleted.unmount()
+ const h=await evidenceCase();const request=find(h,'/runs/state-run')[0]
+ h.update({navigation:nav({execution:'execution',area:'evidence',case:'next'})});assert.equal(request.init.signal.aborted,true)
+ request.resolve({id:'state-run',status:'succeeded',capture_mode:'video'});await h.flush();assert.equal(nodes(h.tree).some(n=>n?.type?.name==='RunMedia'),false);h.unmount()
+})
+
+test('old protocol preview with only PNG evidence does not show an interrupted recorder',async()=>{
+ const h=await evidenceCase();find(h,'/runs/state-run')[0].resolve({id:'state-run',status:'succeeded',capture_mode:'preview'});await h.flush()
+ assert.match(text(h.tree),/此历史记录仅保存首尾图像，未录制视频/);assert.equal(nodes(h.tree).some(n=>n?.type?.name==='RunMedia'),false);h.unmount()
+ const current=await evidenceCase({...stateCase,result:{...stateCase.result,capture_mode:'preview'}});find(current,'/runs/state-run')[0].resolve({id:'state-run',status:'succeeded',capture_mode:'preview'});await current.flush()
+ assert.equal(nodes(current.tree).find(n=>n?.type?.name==='RunMedia').props.run.capture_mode,'preview');current.unmount()
+})
+
+
+test('media completion marks a running evidence snapshot stale until manually refreshed',async()=>{
+ const h=await evidenceCase({...stateCase,status:'running',result:null});find(h,'/runs/state-run')[0].resolve({id:'state-run',status:'succeeded',capture_mode:'video'});await h.flush()
+ assert.match(text(h.tree),/此案例状态已变化/);assert.match(text(h.tree),/请刷新证据查看最新尝试/);assert.equal(nodes(h.tree).find(n=>n?.type?.name==='RunMedia').props.run.status,'succeeded');h.unmount()
 })

@@ -23,6 +23,7 @@ from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ProtocolExecutionBindings, ROOT, SUPPORTED_PROTOCOLS, implementation_identity
 from .contract import execution_conditions, seed_binding, reference_scope, REFERENCE_PROFILE
 from .models import ExecutionCreate
+from .capture import capture_mode
 
 SOURCE = "protocol_cases"
 TERMINAL = {"succeeded", "failed", "cancelled"}
@@ -135,7 +136,7 @@ class ProtocolExecutionService:
         return {"schema_version": "protocol-execution-binding.v1", "source_kind": SOURCE,
                 "request": request, "plan_id": record["id"], "plan_name": record["name"],
                 "model_id": request["model_id"], "model_name": model.get("name", request["model_id"]),
-                "capture": request["capture"], "plan": plan,
+                "capture": request["capture"], "capture_mode": request["capture_mode"], "plan": plan,
                 "protocol_snapshot": record["protocol_snapshot"], "planner_sha256": record["provenance"]["planner_sha256"],
                 "model": {key: deepcopy(model.get(key)) for key in model_fields},
                 "fixed_model": fixed_model, "runtime": runtime, "admission": admission, "case_admission": case_admission,
@@ -165,6 +166,7 @@ class ProtocolExecutionService:
             "protocol": deepcopy(plan["protocol"]), "plan_sha256": plan["sha256"],
             "case_set_sha256": plan["case_set_sha256"], "classification": plan["classification"],
             "reference_seed": value["request"].get("reference_seed"),
+            "capture_mode": capture_mode(value),
             **reference_scope(plan["protocol"]["id"]),
             "denominators": {key: plan[key] for key in ("protocol_expected_cases", "reference_selected_cases",
                 "requested_cases", "effective_case_denominator", "requested_base_tasks", "selected_configurations")},
@@ -187,16 +189,17 @@ class ProtocolExecutionService:
                             and model.get("status") == "READY" and model.get("model_kind") in {"vision_language_action", "external_policy_v2"}
                             and native_execution_requirement(model) is None],
                 "executions": self.list(plan_id=plan_id)["items"] if plan_id else [],
-                "supported_protocol_ids": list(SUPPORTED_PROTOCOLS), "defaults": {"capture": True},
+                "supported_protocol_ids": list(SUPPORTED_PROTOCOLS), "defaults": {"capture": True, "capture_mode": "video"},
                 "source_kind": SOURCE, "official_benchmark_score": False, "execution_mode": "local_serial_queue"}
 
     def create(self, request, key=None):
         request = ExecutionCreate.model_validate(request).model_dump()
         self.plans._key(key)
-        # An omitted optional reference seed must retain the original three-field
-        # idempotency identity, including keys persisted before this option existed.
+        # Preview/none retain legacy boolean idempotency keys. Only actual video
+        # changes that identity; omitted optional seeds retain their old meaning.
         request_sha = digest({key: value for key, value in request.items()
-                              if key != "reference_seed" or value is not None})
+                              if (key != "reference_seed" or value is not None)
+                              and (key != "capture_mode" or value == "video")})
         with self.lock:
             with self.store.lock:
                 prior_key = self.store.db.execute("SELECT * FROM protocol_execution_keys WHERE key=?", (key,)).fetchone() if key else None
@@ -336,7 +339,7 @@ class ProtocolExecutionService:
             purpose="model_evaluation", policy_id="registered_model", episodes=1,
             seed=policy["protocol"]["seed"], init_state_index=case["scenario"]["init_state_index"],
             max_steps=configuration["max_steps"], max_wall_seconds=7200,
-            capture_mode="preview" if value["capture"] else "none", official_benchmark_score=False,
+            capture_mode=capture_mode(value), official_benchmark_score=False,
             comparison_scope=self._comparison_scope(value["plan"]), status="queued", created_at=now(),
             started_at=None, finished_at=None, result=None, error=None, completed_episodes=0, progress=0,
             execution_binding=binding, _runtime_config=self.manager.config(), _policy_epoch=uuid.uuid4().hex)
@@ -436,12 +439,16 @@ class ProtocolExecutionService:
             "reference_seed": value["request"].get("reference_seed"),
             "policy_config": bounded_json(policy_config, 2 * 1024**2),
             "integration_plan": run["execution_binding"]["policy"]["integration_plan"],
-            "max_wall_seconds": run["max_wall_seconds"], "capture": value["capture"], "output_dir": str(directory.resolve())}
+            "max_wall_seconds": run["max_wall_seconds"], "capture": value["capture"],
+            "capture_mode": capture_mode(value), "output_dir": str(directory.resolve())}
         atomic_json(directory / "request-private.json", request)
         atomic_json(directory / "spec.json", {key: run[key] for key in ("protocol_execution_id", "protocol_plan_id", "protocol_case_id",
             "source_kind", "benchmark_id", "task_id", "model_id", "episodes", "seed", "init_state_index", "max_steps", "capture_mode")})
         env = dict(os.environ, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""),
                    PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl")
+        if run["capture_mode"] == "video":
+            import imageio_ffmpeg
+            env["SIM_PLATFORM_FFMPEG"] = imageio_ffmpeg.get_ffmpeg_exe()
         with (directory / "worker.log").open("w") as log:
             with self.manager.proc_lock:
                 if self.store.get(run_id)["status"] != "queued" or self.manager.stop.is_set():
@@ -517,7 +524,8 @@ class ProtocolExecutionService:
             raise RuntimeError("案例结果缺少匹配的模型、协议或策略进程证据")
         if (result.get("official_benchmark_score") is not False or result.get("official_score_available") is not False
                 or result.get("classification") != value["plan"]["classification"] or result.get("success") is not episode["success"]
-                or result.get("capture") is not value["capture"] or result.get("frozen_case") != case
+                or result.get("capture") is not value["capture"] or result.get("capture_mode") != capture_mode(value)
+                or result.get("frozen_case") != case
                 or result.get("frozen_configuration") != configuration or result.get("policy_protocol") != policy["protocol"]
                 or result.get("integration_plan") != policy["integration_plan"]
                 or episode.get("initial_state_file_sha256") != case["scenario"]["initial_state_file_sha256"]
@@ -540,7 +548,12 @@ class ProtocolExecutionService:
             except ValueError as exc:
                 raise RuntimeError("案例预热动作或时长证据不一致") from exc
         if directory is not None:
+            from ..media_api import read_manifest
             from ..evaluation_limits import MAX_ACTION_TRACE_BYTES
+            try:
+                read_manifest(directory, run, require_complete=result["execution_status"] == "completed")
+            except (OSError, ValueError) as exc:
+                raise RuntimeError("案例媒体证据与捕获设置不一致：" + str(exc)) from exc
             trace = episode.get("trace", {})
             path = directory / str(trace.get("path", ""))
             if (path.is_symlink() or path.resolve().parent != directory.resolve() or not path.is_file()

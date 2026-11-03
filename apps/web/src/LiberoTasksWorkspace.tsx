@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArrowLeft, Plus, RefreshCw} from 'lucide-react'
 import {api} from './api'
-import type {Run} from './api'
+import type {CaptureMode, Run} from './api'
 import {currentReadyModels, isSingleArmModel, modelOptionLabel} from './external-models'
 import {ProtocolExecutionWorkspace, Qualification} from './ProtocolExecutionPanel'
 import type {Binding, Execution, Options} from './ProtocolExecutionPanel'
@@ -17,6 +17,12 @@ const message = (reason: unknown) => reason instanceof Error ? reason.message : 
 const states: Record<string,string> = {READY:'待执行',BLOCKED:'条件待满足',queued:'排队中',running:'执行中',succeeded:'执行完成',failed:'执行异常',cancelled:'已取消'}
 const time = (value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('zh-CN',{hour12:false}) : '—'
 const short = (value: string) => value.slice(0,15)
+const captureNames: Record<CaptureMode,string> = {video:'视频录制与预览',preview:'仅预览与首尾图像',none:'不保存画面'}
+function initialStateIndices(indices?: number[]) {
+  if (!indices?.length) return '方案未声明初态索引'
+  return indices.length > 2 && indices.every((value,index) => value === indices[0] + index)
+    ? `${indices[0]}–${indices[indices.length-1]}（${indices.length} 个）` : indices.join('、')
+}
 function useTaskRead<T>(path: string, enabled: boolean, revision = 0) {
   const [state,setState] = useState<{path:string;data:T|null;loading:boolean;error:string}>({path,data:null,loading:true,error:''})
   useEffect(() => {
@@ -53,7 +59,7 @@ export default function LiberoTasksWorkspace({active=true,navigation=new URLSear
 
 export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;navigation:URLSearchParams;onSaved:(value:Execution)=>void}) {
   const planId=navigation.get('plan')||'',modelParam=navigation.get('model')||''
-  const [modelId,setModelId]=useState(modelParam),[capture,setCapture]=useState(true),[seed,setSeed]=useState('42'),[step,setStep]=useState(1),[offset,setOffset]=useState(0),[revision,setRevision]=useState(0)
+  const [modelId,setModelId]=useState(modelParam),[captureMode,setCaptureMode]=useState<CaptureMode>('video'),[seed,setSeed]=useState('42'),[step,setStep]=useState(1),[offset,setOffset]=useState(0),[revision,setRevision]=useState(0),[initialConfigurationId,setInitialConfigurationId]=useState('')
   const [preview,setPreview]=useState<{body:string;value:Binding}|null>(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[dirty,setDirty]=useState(false)
   const action=useRef<AbortController|null>(null),requestKey=useRef({body:'',key:''}),dirtyRef=useRef(dirty);dirtyRef.current=dirty
   const plans=useTaskRead<Page<SavedPlan>>(`/protocol-plans?offset=${offset}&limit=${size}&archived=false`,active,revision)
@@ -66,7 +72,7 @@ export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;n
   const reference=plan?.plan.protocol.id==='libero-full130-reference.v1'
   const numericSeed=seed.trim()===''?null:Number(seed)
   const validSeed=!reference||numericSeed===null||Number.isInteger(numericSeed)&&numericSeed>=0&&numericSeed<2**31
-  const body=JSON.stringify({plan_id:planId,model_id:modelId,capture,...(reference?{reference_seed:numericSeed}:{})})
+  const body=JSON.stringify({plan_id:planId,model_id:modelId,capture_mode:captureMode,...(reference?{reference_seed:numericSeed}:{})})
   const validPreview=preview?.body===body?preview.value:null
   const canCheck=!!selectedModel&&!!available?.canExecute&&supported&&!options.error&&!selected.error&&validSeed&&!busy
   const go=(patch:Record<string,string|undefined>)=>{const next:Record<string,string|undefined>={page:'new',...(planId?{plan:planId}:{}),...(modelId?{model:modelId}:{})};navigateWorkspace('evaluation','libero',{...next,...patch})}
@@ -96,6 +102,8 @@ export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;n
     dirtyRef.current=false;setDirty(false);onSaved(value)
   })
   const selectable=(plans.data?.items||[]).filter(item=>protocolInfo(item.plan.protocol.id).view==='libero')
+  const configurations=plan?.plan.configurations||[]
+  const initialConfiguration=configurations.find(item=>item.id===initialConfigurationId)||configurations[0]
   return <section className="tw-card" aria-label="新建 Libero 任务">
     <div className="tw-toolbar"><div><h2>新建任务</h2><p>固定方案和模型，检查资格后创建。创建记录后再启动执行。</p></div><span className="badge">未保存草稿</span></div>
     <ol className="tw-steps" aria-label="任务创建步骤">{['方案与模型','检查资格','确认创建'].map((label,index)=><li key={label}><button aria-current={step===index+1?'step':undefined} disabled={!!busy||(index===1&&!canCheck)||(index===2&&!validPreview)} onClick={()=>setStep(index+1)}>{index+1}. {label}</button></li>)}</ol>
@@ -109,12 +117,16 @@ export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;n
       {plan&&(!supported||!available?.canExecute)&&<p className="tw-warning">{!supported?'此方案不属于当前 Libero 执行范围。':available?.reason}</p>}
       {!options.loading&&!options.error&&!models.length&&<p className="tw-note">暂无已通过接入检查的模型，可到<a href={workspaceHref('evaluation','models')}>待评测算法</a>完成模型验证。</p>}
       {!options.loading&&!options.error&&modelId&&!selectedModel&&<p className="tw-warning">指定版本不在当前可选版本中，请重新选择模型版本。已有任务仍保留原固定版本。</p>}
-      {reference&&<label>参考评测种子<input aria-label="参考评测种子" value={seed} onChange={event=>{setDirty(true);setSeed(event.target.value)}}/><small>所有案例共用，留空沿用方案显式种子。</small></label>}
-      <label className="tw-check"><input type="checkbox" checked={capture} onChange={event=>{setDirty(true);setCapture(event.target.checked)}}/>保存首尾相机图像</label>
+      {plan&&<section className="pe-initial-state" aria-label="方案固定初态"><h3>初始状态：由固定方案加载</h3><p>每个案例恢复对应的预存储初态。初态文件缺失或摘要不符时阻止执行。</p>
+        {initialConfiguration?<><label>查看任务初态<select aria-label="查看任务初态" value={initialConfiguration.id} onChange={event=>setInitialConfigurationId(event.target.value)}>{configurations.map(item=><option key={item.id} value={item.id}>{item.task_id}</option>)}</select></label><dl className="tw-facts"><div><dt>已固定索引（从 0 开始）</dt><dd>{initialStateIndices(initialConfiguration.initial_state_indices)}</dd></div><div><dt>来源文件初态数</dt><dd>{initialConfiguration.initial_states?.count??'未提供'}</dd></div></dl><details><summary>查看初态文件与摘要</summary><p>来源：<code>{initialConfiguration.initial_states?.path||'未提供'}</code></p><p>SHA-256：<code>{initialConfiguration.initial_states?.sha256||'未提供'}</code></p></details></>:<p className="tw-warning">未读取到方案初态配置，请检查固定方案及执行资格。</p>}
+        <a className="text-button" href={workspaceHref('evaluation','protocols',{plan:plan.id,tab:'cases'})}>查看方案固定案例</a>
+      </section>}
+      {reference&&<details><summary>高级：策略与环境随机性</summary><label>策略与环境种子<input aria-label="策略与环境种子" value={seed} onChange={event=>{setDirty(true);setSeed(event.target.value)}}/><small>控制策略采样及环境随机性，不选择或替代预存储初态。所有案例共用；留空沿用方案显式种子。</small></label></details>}
+      <label>画面保存<select aria-label="Libero 画面保存" value={captureMode} onChange={event=>{setDirty(true);setCaptureMode(event.target.value as CaptureMode)}}>{(Object.entries(captureNames) as [CaptureMode,string][]).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><small>{captureMode==='video'?'录制真实原生画面，执行后可在案例证据中回放和下载。':captureMode==='preview'?'保存最新预览与首尾图像，不生成录像。':'不保存预览、首尾图像或录像。'}</small></label>
       {!validSeed&&<p className="tw-error" role="alert">种子须为 0 至 2147483647 的整数，或留空。</p>}
       <div className="tw-actions"><button className="button primary" disabled={!canCheck} onClick={()=>setStep(2)}>下一步：检查资格</button></div>
     </>}
-    {step===2&&<><dl className="tw-facts"><div><dt>固定方案</dt><dd>{plan?.name}</dd></div><div><dt>固定模型</dt><dd>{selectedModel?.name} · {short(modelId)}</dd></div><div><dt>请求案例</dt><dd>{plan?.plan.requested_cases}</dd></div><div><dt>图像捕获</dt><dd>{capture?'保存首尾相机图像':'未开启'}</dd></div></dl><div className="tw-actions"><button className="button secondary" disabled={!!busy} onClick={()=>setStep(1)}>返回修改</button><button className="button primary" disabled={!canCheck} onClick={()=>void check()}>检查执行资格</button><button className="button secondary" disabled={!!busy||!validPreview} onClick={()=>setStep(3)}>下一步：确认创建</button></div>{validPreview&&<Qualification value={validPreview}/>}<p className="tw-note">检查当前模型、方案与运行条件；创建记录不会启动任务。</p></>}
+    {step===2&&<><dl className="tw-facts"><div><dt>固定方案</dt><dd>{plan?.name}</dd></div><div><dt>固定模型</dt><dd>{selectedModel?.name} · {short(modelId)}</dd></div><div><dt>请求案例</dt><dd>{plan?.plan.requested_cases}</dd></div><div><dt>画面保存</dt><dd>{captureNames[captureMode]}</dd></div></dl><div className="tw-actions"><button className="button secondary" disabled={!!busy} onClick={()=>setStep(1)}>返回修改</button><button className="button primary" disabled={!canCheck} onClick={()=>void check()}>检查执行资格</button><button className="button secondary" disabled={!!busy||!validPreview} onClick={()=>setStep(3)}>下一步：确认创建</button></div>{validPreview&&<Qualification value={validPreview}/>}<p className="tw-note">检查当前模型、方案与运行条件；创建记录不会启动任务。</p></>}
     {step===3&&validPreview&&<><dl className="tw-facts"><div><dt>固定方案</dt><dd>{plan?.name}</dd></div><div><dt>模型版本</dt><dd>{selectedModel?.name} · {short(modelId)}</dd></div><div><dt>请求案例</dt><dd>{validPreview.requested_cases.toLocaleString()}</dd></div><div><dt>执行资格</dt><dd>{validPreview.execution_available?'包含可执行案例':'条件待满足'}</dd></div></dl>{!validPreview.execution_available&&<p className="tw-warning">可以保存待满足条件的记录用于审查；当前不会启动案例。</p>}<div className="tw-actions"><button className="button secondary" onClick={()=>setStep(2)}>返回检查</button><button className="button primary" disabled={!canCheck} onClick={()=>void save()}>创建任务记录</button></div></>}
     {busy&&<p role="status">{busy}…</p>}
   </section>

@@ -18,6 +18,7 @@ from .contract import (REQUEST_SCHEMA, RESULT_SCHEMA, MAX_REQUEST_BYTES, MAX_RES
                        select_case, validate_policy, validate_warmup_evidence, validate_reference_states,
                        reference_scope, REFERENCE_PROFILE)
 from .native import runtime_identity, create_adapter
+from .capture import capture_mode
 
 
 def encode(value):
@@ -61,8 +62,7 @@ def inputs(request):
     identity = runtime_identity(request.get("source_path"))
     if request["runtime_identity"] != identity:
         raise ValueError("Current native source/runtime differs from the frozen execution identity")
-    if type(request.get("capture", True)) is not bool:
-        raise ValueError("Capture must be a frozen boolean option")
+    capture_mode(request)
     return frozen, case, configuration, descriptor, policy, integration, protocol, identity
 
 
@@ -109,6 +109,7 @@ def execute(request, *, client_factory=None):
     from local_platform.integration.bindings import OUTPUT_PROFILE
     from local_platform.integration.schema import validate_action, validate_observation, jsonable
     from local_platform.policy_client import PolicyClientV2
+    from local_platform.media import MediaRecorder
 
     started = time.monotonic()
     budget = request.get("max_wall_seconds", 7200)
@@ -125,7 +126,8 @@ def execute(request, *, client_factory=None):
     client_factory = client_factory or PolicyClientV2
     # The protocol's case ID is already a bounded RPC identity: do not rename it.
     episode_id = case["case_id"]
-    adapter = client = trace = context = None
+    adapter = client = trace = context = media = None
+    mode = capture_mode(request)
     rows = trace_bytes = rpc_ns = prediction_ns = forwards = physics_steps = 0
     simulation_time = reward = 0.
     success = native_success = terminated = truncated = False
@@ -142,6 +144,11 @@ def execute(request, *, client_factory=None):
 
     try:
         trace = trace_path.open("xb")
+        stage = "capture"
+        media = MediaRecorder(output, mode, fps=20, width=256, height=256,
+                              max_frames=configuration["max_steps"] + 2)
+        media.start_episode(1)
+        stage = "environment"
         check_budget()
         adapter = create_adapter(case, configuration, integration, protocol, output, identity)
         check_budget()
@@ -155,10 +162,13 @@ def execute(request, *, client_factory=None):
             validate_reference_states(metadata)
         initial_observation = final_observation = observation_summary(obs)
         native_details, versions = adapter.details, adapter.versions
-        if request.get("capture", True):
+        if mode != "none":
+            stage = "capture"
             files, encoded = save_images(obs, output, "before")
             images.update(files)
             renders.update(before_png_base64=encoded["overview"], before_wrist_png_base64=encoded["wrist"])
+            # Only the display copy is flipped; model inputs retain LIBERO raw pixels.
+            media.capture(obs["images"]["agentview"]["data"][::-1].copy(), step=0, simulation_time=0.)
         success = native_success = bool(metadata["success_after_warmup"]) and conditions["success_after_warmup_scored"]
         terminated = success
         if success:
@@ -227,6 +237,10 @@ def execute(request, *, client_factory=None):
             trace.write(content)
             trace.flush()
             trace_digest.update(content)
+            if mode != "none":
+                stage = "capture"
+                media.capture(obs["images"]["agentview"]["data"][::-1].copy(),
+                              step=rows, simulation_time=simulation_time)
             if len(trajectory) < 10 or terminated or truncated or rows == configuration["max_steps"]:
                 trajectory.append({key: row[key] for key in ("step", "action", "native_success", "native_done",
                     "simulation_time_seconds", "observation_payload_sha256")})
@@ -238,10 +252,12 @@ def execute(request, *, client_factory=None):
             truncated = True
         stage = "environment"
         check_budget()
-        if request.get("capture", True):
+        if mode != "none":
+            stage = "capture"
             files, encoded = save_images(obs, output, "after")
             images.update(files)
             renders.update(after_png_base64=encoded["overview"], after_wrist_png_base64=encoded["wrist"])
+        stage = "environment"
         if runtime_identity(request.get("source_path")) != identity:
             raise ValueError("Native source/runtime identity changed during execution")
         forbidden = ("local_platform.policy_adapter", "local_platform.vla.pi05", "local_platform.vla.groot17", "local_platform.vla.oft")
@@ -250,7 +266,8 @@ def execute(request, *, client_factory=None):
     except Exception as exc:
         execution_status, success = "failed", False
         termination = ("cancelled" if isinstance(exc, InterruptedError) else "wall_time_budget"
-            if isinstance(exc, TimeoutError) or time.monotonic() >= deadline else "policy_error" if stage == "policy" else "environment_error")
+            if isinstance(exc, TimeoutError) or time.monotonic() >= deadline else "policy_error" if stage == "policy"
+            else "media_error" if stage == "capture" else "environment_error")
         error = {"type": type(exc).__name__, "detail": str(exc)[:1000]}
     finally:
         if trace is not None:
@@ -264,6 +281,15 @@ def execute(request, *, client_factory=None):
                 if error is None:
                     execution_status, success, termination = "failed", False, "cleanup_error"
                     error = {"type": type(exc).__name__, "detail": str(exc)[:1000]}
+        if media is not None:
+            try:
+                if execution_status == "completed":
+                    media.close()
+                else:
+                    media.abort(error["detail"], status="interrupted" if termination == "cancelled" else "error")
+            except Exception as exc:
+                execution_status, success, termination = "failed", False, "media_error"
+                error = {"type": type(exc).__name__, "detail": str(exc)[:1000]}
     outcome = "SUCCESS" if success else "TASK_FAILURE" if execution_status == "completed" else "EXECUTION_ERROR"
     episode = {"case_id": case["case_id"], "configuration_id": case["configuration_id"], "task_id": case["task_id"],
         "rpc_episode_id": episode_id, "episode_index": case["episode_index"], "eval_seed": case["eval_seed"],
@@ -295,7 +321,7 @@ def execute(request, *, client_factory=None):
             ("id", "version", "sha256", "benchmark_id", "scope_basis")},
         "frozen_configuration": configuration, "frozen_case": case,
         "integration_plan": integration, "policy_binding": policy["binding"], "policy_protocol": protocol,
-        "capture": request.get("capture", True),
+        "capture": mode != "none", "capture_mode": mode,
         "protocol_execution": {"outcome": outcome, "success": success, "termination": termination, "control_steps": rows,
             "case_id": case["case_id"], "configuration_id": case["configuration_id"], "policy_seed": bound_seed["policy_seed"],
             "execution_seed_binding": bound_seed,

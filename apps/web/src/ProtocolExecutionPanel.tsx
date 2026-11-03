@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
 import type {ModelOptionIdentity} from './external-models'
-import type {Run} from './api'
+import type {CaptureMode, Run} from './api'
+import RunMedia from './RunMedia'
 import {workspaceHref} from './workspace-navigation'
 import './protocol-execution.css'
 import './task-workspace.css'
@@ -14,16 +15,19 @@ export type Binding = {
   requested_cases: number; effective_case_denominator: number; runnable_cases: number; blocked_cases: number
   protocol: {id: string; sha256: string}; plan_sha256: string; case_set_sha256: string; classification: string
   execution_available: boolean; execution_mode: string; official_benchmark_score: false
-  reference_seed?: number | null
+  reference_seed?: number | null; capture_mode?: CaptureMode
   denominators?: {protocol_expected_cases: number; reference_selected_cases: number}
 }
 export type Execution = Binding & {id: string; created_at: string; started: boolean; can_resume: boolean; counts: Partial<Record<Status, number>>; progress: Progress}
-type Episode = {outcome?: string; success?: boolean | number; steps?: number; termination?: unknown; images?: Record<string, {path: string; sha256?: string}>; error?: unknown}
-type CaseResult = {execution_status?: string; success?: boolean | number; summary?: Record<string, unknown>; episodes?: Episode[]; case_id?: string; plan_sha256?: string; provenance?: Record<string, unknown>; protocol_execution?: {renders?: Record<string, string>}; [key: string]: unknown}
+type Episode = {outcome?: string; success?: boolean | number; steps?: number; termination?: unknown; images?: Record<string, {path: string; sha256?: string}>; error?: unknown
+  init_state_index?: number; initial_state_file_sha256?: string; reference_state_sha256?: string
+  restored_full_state?: {sha256?: string}; initial_full_state?: {sha256?: string}
+  warmup_control_steps?: number; warmup_simulation_time_seconds?: number}
+type CaseResult = {execution_status?: string; success?: boolean | number; summary?: Record<string, unknown>; episodes?: Episode[]; case_id?: string; plan_sha256?: string; provenance?: Record<string, unknown>; protocol_execution?: {renders?: Record<string, string>}; frozen_configuration?: {initial_states?: {path?: string; sha256?: string}; warmup_steps?: number}; [key: string]: unknown}
 type Attempt = {ordinal: number; run_id: string; status: Status; error?: string | null; run_deleted?: boolean}
 type Case = {
   case_id: string; configuration_id: string; task_id: string; episode_index: number
-  eval_seed: number | null; policy_seed?: number; scenario: {kind?: string; init_state_index?: number | null}
+  eval_seed: number | null; policy_seed?: number; scenario: {kind?: string; init_state_index?: number | null; initial_state_file_sha256?: string}
   execution_seed_binding?: {policy_seed: number; rule: string} | null
   status: Status; blockers: {code: string; detail: string}[]; run_id: string | null; run_deleted: boolean
   attempts: Attempt[]; result: CaseResult | null; error?: string | null; run_artifacts_available?: boolean
@@ -58,7 +62,7 @@ export function Qualification({value}: {value: Binding}) {
       ['可执行案例', value.runnable_cases], ['阻塞案例', value.blocked_cases],
     ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{count(Number(value))}</strong></div>)}</div>
     {value.denominators && <p className="pe-muted">协议完整分母 {count(value.denominators.protocol_expected_cases)} · 所选配置参考分母 {count(value.denominators.reference_selected_cases)}</p>}
-    {value.protocol.id === referenceProtocol && <p className="pe-muted">执行绑定的参考种子：{value.reference_seed == null ? '使用计划中的显式种子' : value.reference_seed} · 原计划分类：{value.classification}</p>}
+    {value.protocol.id === referenceProtocol && <p className="pe-muted">策略与环境种子：{value.reference_seed == null ? '使用计划中的显式种子' : value.reference_seed}；各案例初态仍由固定方案加载。</p>}
     {!!value.reasons.length && <ul className="pe-reasons">{value.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
     {value.blocked_cases > 0 && <p className="pe-muted">缺项案例保留在冻结绑定和分母中。{value.execution_available ? '仅具备资格的案例进入队列。' : '当前没有可执行案例，可保存 BLOCKED 绑定供审查。'}</p>}
   </div>
@@ -74,6 +78,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
   const [execution, setExecution] = useState<Execution | null>(null), [detailLoading, setDetailLoading] = useState(true), [detailError, setDetailError] = useState('')
   const [cases, setCases] = useState<Page<Case>>({items: [], total: 0}), [casesLoading, setCasesLoading] = useState(false), [casesError, setCasesError] = useState('')
   const [evidence, setEvidence] = useState<Case | null>(null), [evidenceError, setEvidenceError] = useState(''), [evidenceLoading, setEvidenceLoading] = useState(false), [evidenceRevision, setEvidenceRevision] = useState(0)
+  const [mediaRun, setMediaRun] = useState<Run | null>(null), [mediaRunError, setMediaRunError] = useState('')
   const [busy, setBusy] = useState(''), [error, setError] = useState(''), [notice, setNotice] = useState(''), [revision, setRevision] = useState(0)
   const actionController = useRef<AbortController | null>(null)
   const supported = !!options?.supported_protocol_ids.includes(plan.protocolId)
@@ -129,6 +134,22 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
       .finally(() => {if (!controller.signal.aborted) setEvidenceLoading(false)})
     return () => controller.abort()
   }, [active, selected?.id, plan.id, executionId, caseId, area, evidenceRevision])
+  useEffect(() => {
+    setMediaRun(null); setMediaRunError('')
+    if (!active || area !== 'evidence' || !evidence?.run_id || evidence.run_deleted) return
+    const controller = new AbortController(); let timer = 0
+    const read = async () => {
+      try {
+        const run = await api<Run>(`/runs/${encodeURIComponent(evidence.run_id!)}`, {signal: controller.signal})
+        if (controller.signal.aborted) return
+        if (run.id !== evidence.run_id) throw new Error('关联运行身份不匹配')
+        setMediaRun(run); setMediaRunError('')
+        if (isActive(run.status)) timer = window.setTimeout(() => void read(), 5000)
+      } catch (reason) {if (!controller.signal.aborted) setMediaRunError(message(reason))}
+    }
+    void read()
+    return () => {controller.abort(); window.clearTimeout(timer)}
+  }, [active, area, evidence?.case_id, evidence?.run_id, evidence?.run_deleted, evidenceRevision])
   const act = async (label: string, work: (signal: AbortSignal) => Promise<void>) => {
     if (!active || actionController.current) return
     const controller = new AbortController(); actionController.current = controller; setBusy(label); setError(''); setNotice('')
@@ -161,9 +182,14 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
   const progress = selected?.progress
   const attempted = Object.values(selected?.counts || {}).reduce((total, value) => total + value, 0)
   const evidenceEpisode = evidence?.result?.episodes?.[0]
-  const evidenceChanged = evidence && cases.items.some(item => item.case_id === evidence.case_id && (item.run_id !== evidence.run_id || item.status !== evidence.status || item.run_deleted !== evidence.run_deleted))
+  const evidenceChanged = evidence && (mediaRun?.id === evidence.run_id && mediaRun.status !== evidence.status || cases.items.some(item => item.case_id === evidence.case_id && (item.run_id !== evidence.run_id || item.status !== evidence.status || item.run_deleted !== evidence.run_deleted)))
   const evidenceMediaDeleted = evidence?.run_deleted || cases.items.some(item => item.case_id === evidence?.case_id && item.run_deleted)
   const evidenceImages = imageRoles.flatMap(([key, label]) => {const content = evidence?.result?.protocol_execution?.renders?.[key]; return typeof content === 'string' && content ? [{key, label, content}] : []})
+  const sourceState = evidence?.result?.frozen_configuration?.initial_states
+  const referenceStateMatches = !!evidenceEpisode?.reference_state_sha256 && evidenceEpisode?.restored_full_state?.sha256 === evidenceEpisode.reference_state_sha256
+    && evidenceEpisode.init_state_index === evidence?.scenario.init_state_index
+    && !!evidence?.scenario.initial_state_file_sha256 && evidenceEpisode.initial_state_file_sha256 === evidence.scenario.initial_state_file_sha256
+  const captureLabel = selected?.capture_mode === 'video' ? '视频录制与预览' : selected?.capture_mode === 'preview' ? '仅预览与首尾图像' : selected?.capture ? '历史记录：仅首尾图像' : '未开启'
 
   return <section className="protocol-execution tw-card" aria-label="固定协议真实执行">
     {detailLoading && !selected && <p role="status">正在读取执行详情…</p>}
@@ -192,9 +218,9 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
       {area === 'cases' && <>
         {casesError && <p className="tw-error" role="alert">案例读取失败：{casesError}<button className="text-button" onClick={() => setRevision(value => value + 1)}>重新读取</button></p>}
         {casesLoading && <p role="status">正在读取案例…</p>}
-      <div className="pe-case-list" aria-label="执行案例结果"><h4>全部冻结案例与持久结果</h4><div className="pe-table-scroll"><table><thead><tr><th>配置／案例</th><th>初态与种子</th><th>执行／任务结果</th><th>尝试与证据</th></tr></thead><tbody>{cases.items.map(item => <tr key={item.case_id}>
+      <div className="pe-case-list" aria-label="执行案例结果"><h4>全部冻结案例与持久结果</h4><div className="pe-table-scroll"><table><thead><tr><th>配置／案例</th><th>预存储初态</th><th>执行／任务结果</th><th>尝试与证据</th></tr></thead><tbody>{cases.items.map(item => <tr key={item.case_id}>
         <td>{item.configuration_id}<small>回合 {item.episode_index + 1}</small><code>{item.case_id}</code></td>
-        <td>保存初态：{show(item.scenario.init_state_index)}<small>计划评测种子：{show(item.eval_seed)}</small><small>计划策略种子：{show(item.policy_seed)}</small>{item.execution_seed_binding && <small>实际绑定种子：{item.execution_seed_binding.policy_seed}</small>}</td>
+        <td><strong>初态 #{show(item.scenario.init_state_index)}</strong><small>索引从 0 开始 · 由方案固定</small><details><summary>来源与随机性</summary><p>初态文件 SHA-256：<code>{show(item.scenario.initial_state_file_sha256)}</code></p><p>计划评测种子：{show(item.eval_seed)}<br/>计划策略种子：{show(item.policy_seed)}<br/>实际策略与环境种子：{show(item.execution_seed_binding?.policy_seed)}</p><p>种子不选择或替代预存储初态。</p></details></td>
         <td><strong>{caseOutcome(item)}</strong>{item.result?.episodes?.[0] && <small>控制步数：{show(item.result.episodes[0].steps)}<br/>终止：{show(item.result.episodes[0].termination)}</small>}{item.error && <p className="pe-error-text">{item.error}</p>}{!!item.blockers.length && <details><summary>阻塞原因（{item.blockers.length}）</summary>{item.blockers.map((blocker, index) => <p key={index}>{blocker.detail}</p>)}</details>}</td>
         <td>{item.attempts.length} 次尝试{item.run_deleted && <small>运行已删除，结果仍保留</small>}<div className="pe-case-actions"><button className="text-button" disabled={!!busy} onClick={() => onNavigate?.({execution: executionId, plan: plan.id, area: 'evidence', case: item.case_id})}>查看案例证据</button>{item.run_id && !item.run_deleted && onSelectRun && <button className="text-button" disabled={!!busy} onClick={() => void openRun(item)}>打开关联运行</button>}</div></td>
       </tr>)}</tbody></table></div>
@@ -203,22 +229,33 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
       </div>
       </>}
       {area === 'evidence' && <>
-        <dl className="tw-facts"><div><dt>任务 ID</dt><dd><code>{selected.id}</code></dd></div><div><dt>模型版本</dt><dd><code>{selected.model_id}</code></dd></div><div><dt>固定方案</dt><dd><a href={workspaceHref('evaluation','protocols',{plan:plan.id})}>{plan.name || plan.id}</a></dd></div><div><dt>图像捕获</dt><dd>{selected.capture ? '保存首尾相机图像' : '未开启'}</dd></div></dl>
-        <details><summary>完整固定身份与资格</summary><p>协议：<code>{selected.protocol.id}</code></p><p>协议摘要：<code>{selected.protocol.sha256}</code></p><p>方案摘要：<code>{selected.plan_sha256}</code></p><p>案例集合摘要：<code>{selected.case_set_sha256}</code></p><Qualification value={selected}/></details>
+        <details><summary>任务固定身份与资格</summary><dl className="tw-facts"><div><dt>任务 ID</dt><dd><code>{selected.id}</code></dd></div><div><dt>模型版本</dt><dd><code>{selected.model_id}</code></dd></div><div><dt>固定方案</dt><dd><a href={workspaceHref('evaluation','protocols',{plan:plan.id})}>{plan.name || plan.id}</a></dd></div><div><dt>画面保存</dt><dd>{captureLabel}</dd></div></dl><p>协议：<code>{selected.protocol.id}</code></p><p>协议摘要：<code>{selected.protocol.sha256}</code></p><p>方案摘要：<code>{selected.plan_sha256}</code></p><p>案例集合摘要：<code>{selected.case_set_sha256}</code></p><Qualification value={selected}/></details>
         <details><summary>协议执行说明</summary><p>LIBERO 参考协议使用 5 步零动作等待，实验适配协议使用 10 步张开夹爪等待；等待不计入评分步数。平台串行执行结果不代表官方排行榜成绩。</p></details>
-        {!caseId && <p className="tw-note">在“案例与结果”中选择案例，可查看其首尾图像、结果和全部尝试。</p>}
+        {!caseId && <p className="tw-note">在“案例与结果”中选择案例，可查看运行视频、初态恢复证据和全部尝试。</p>}
         {evidenceError && <p className="tw-error" role="alert">案例证据读取失败：{evidenceError}<button className="text-button" onClick={() => setEvidenceRevision(value => value + 1)}>重新读取</button></p>}
         {evidenceLoading && <p role="status">正在读取案例证据…</p>}
-      {evidence && <div className="pe-evidence" aria-label="案例完整证据"><div className="pe-heading"><h4>案例证据快照</h4><button className="text-button" disabled={!!busy} onClick={() => onNavigate?.({case: undefined})}>收起证据</button></div><p><code>{evidence.case_id}</code></p>
+      {evidence && <div className="pe-evidence" aria-label="案例完整证据"><div className="pe-heading"><h4>案例回放与证据</h4><button className="text-button" disabled={!!busy} onClick={() => onNavigate?.({case: undefined})}>收起证据</button></div><p><code>{evidence.case_id}</code></p>
         {evidenceChanged && <p className="pe-warning">此案例状态已变化，以下保留上次读取的证据快照；请刷新证据查看最新尝试。</p>}
         <p><strong>{caseOutcome(evidence)}</strong> · {evidence.attempts.length} 次尝试</p>
         {evidenceMediaDeleted && <p className="pe-warning">关联运行已删除，媒体文件不可用。持久案例结果和尝试账本仍可读取、下载。</p>}
         <div className="protocol-actions"><button className="button secondary" disabled={!!busy} onClick={() => setEvidenceRevision(value => value + 1)}>刷新案例证据</button><button className="button secondary" disabled={!!busy || !evidence.result} onClick={() => void download(evidence)}>下载案例结果 JSON</button></div>
+        {!evidenceMediaDeleted && <section className="pe-case-media" aria-label="案例运行画面">
+          {mediaRunError ? <p className="tw-error" role="alert">运行画面读取失败：{mediaRunError}<button className="text-button" onClick={() => setEvidenceRevision(value => value + 1)}>重新读取画面</button></p>
+            : mediaRun?.id === evidence.run_id ? mediaRun.capture_mode === 'preview' && evidence.result && !evidence.result.capture_mode
+              ? <p className="pe-muted">此历史记录仅保存首尾图像，未录制视频。可在下方展开已保存图像。</p>
+              : mediaRun.capture_mode && mediaRun.capture_mode !== 'none' ? <RunMedia key={mediaRun.id} run={mediaRun}/>
+              : <p className="pe-muted">此运行未录制视频。{evidenceImages.length ? '已保存的首尾图像可在下方展开。' : '没有可回放的录像。'}历史记录不会补生成视频。</p>
+            : <p className="pe-muted" role="status">{evidence.run_id ? '正在读取运行画面…' : '案例尚未启动，暂无运行视频。'}</p>}
+        </section>}
+        <details className="pe-initial-state" aria-label="案例初态恢复证据"><summary><strong>预存储初态 #{show(evidence.scenario.init_state_index)}</strong> · {referenceStateMatches ? '已恢复，完整状态回读摘要与预存储初态一致。' : evidenceEpisode?.reference_state_sha256 ? '已记录初态向量摘要；此结果没有匹配的完整状态回读证据。' : '方案已固定初态，尚无实际恢复证据。'}</summary>
+          <dl className="tw-facts"><div><dt>初始化等待</dt><dd>{evidenceEpisode?.warmup_control_steps == null ? '尚无执行证据' : `${evidenceEpisode.warmup_control_steps} 步 / ${show(evidenceEpisode.warmup_simulation_time_seconds)} 秒`}</dd></div><div><dt>实际策略与环境种子</dt><dd>{show(evidence.execution_seed_binding?.policy_seed)}<small>用于随机性控制，不选择初态</small></dd></div></dl>
+          <details><summary>初态来源与执行摘要</summary><p>预存储文件：<code>{sourceState?.path || '当前结果未提供来源路径'}</code></p><p>方案文件 SHA-256：<code>{show(evidence.scenario.initial_state_file_sha256)}</code></p><p>执行文件 SHA-256：<code>{show(evidenceEpisode?.initial_state_file_sha256)}</code></p><p>初态向量 SHA-256：<code>{show(evidenceEpisode?.reference_state_sha256)}</code></p><p>恢复后完整状态：<code>{show(evidenceEpisode?.restored_full_state?.sha256)}</code></p><p>等待后完整状态：<code>{show(evidenceEpisode?.initial_full_state?.sha256)}</code></p></details>
+        </details>
         {evidence.result ? <><p>执行状态：<code>{evidence.result.execution_status}</code> · 控制步数：{show(evidenceEpisode?.steps)} · 终止原因：{show(evidenceEpisode?.termination)}</p>
           <p>结果绑定计划：<code>{evidence.result.plan_sha256}</code></p>
           {evidenceEpisode?.error != null && <p className="pe-error-text">{show(evidenceEpisode.error)}</p>}
           <details><summary>结果摘要与溯源</summary><pre>{JSON.stringify({summary: evidence.result.summary, provenance: evidence.result.provenance}, null, 2)}</pre></details>
-          {!evidenceMediaDeleted && !!evidenceImages.length && <div className="pe-images">{evidenceImages.map(({key, label, content}) => <figure key={key}><img loading="lazy" src={`data:image/png;base64,${content}`} alt={label}/><figcaption>{label}</figcaption></figure>)}</div>}
+          {!evidenceMediaDeleted && !!evidenceImages.length && <details><summary>首尾相机图像（{evidenceImages.length} 张）</summary><div className="pe-images">{evidenceImages.map(({key, label, content}) => <figure key={key}><img loading="lazy" src={`data:image/png;base64,${content}`} alt={label}/><figcaption>{label}</figcaption></figure>)}</div></details>}
           {!evidenceImages.length && <p className="pe-muted">该结果没有首尾图像证据（捕获关闭或执行未到达捕获阶段）。</p>}
         </> : <p className="pe-muted">此案例尚无持久结果。取消或启动失败时仍保留尝试记录与错误。</p>}
         {!!evidence.attempts.length && <details><summary>全部尝试记录（{evidence.attempts.length}）</summary><ol>{evidence.attempts.map(attempt => <li key={attempt.ordinal}>第 {attempt.ordinal} 次 · {names[attempt.status]} · <code>{attempt.run_id}</code>{attempt.run_deleted && ' · 运行已删除'}{attempt.error && <p className="pe-error-text">{attempt.error}</p>}</li>)}</ol></details>}

@@ -78,6 +78,63 @@ def test_execution_options_offer_only_current_platform_and_reference_protocols(s
         configuration_conditions("libero-full130-platform-adapter.v1")
 
 
+@pytest.mark.parametrize("payload,mode", [({}, "preview"), ({"capture": False}, "none"),
+    ({"capture_mode": "none"}, "none"), ({"capture_mode": "preview"}, "preview"),
+    ({"capture_mode": "video"}, "video")])
+def test_capture_choice_is_frozen_in_api_and_queued_run(setup, payload, mode):
+    service, manager, _, client, request, _, _ = setup
+    request.pop("capture")
+    response = client.post("/api/protocol-executions", json={**request, **payload})
+    assert response.status_code == 201, response.text
+    value = response.json()
+    assert value["capture_mode"] == mode and value["capture"] == (mode != "none")
+    service.execute(value["id"])
+    for case in cases(service, value["id"]):
+        assert manager.store.get(case["run_id"])["capture_mode"] == mode
+
+
+@pytest.mark.parametrize("payload", [{"capture": False, "capture_mode": "video"},
+    {"capture": True, "capture_mode": "none"}, {"capture_mode": "gif"}, {"capture_mode": []}])
+def test_capture_rejects_ambiguous_or_unknown_api_choices(setup, payload):
+    _, _, _, client, request, _, _ = setup
+    assert client.post("/api/protocol-executions/preview", json={**request, **payload}).status_code == 422
+
+
+def test_video_requires_a_new_idempotency_identity(setup):
+    service, _, _, _, request, _, _ = setup
+    request["capture"] = True
+    old = service.create(request, "preview")
+    assert service.create({**request, "capture_mode": "preview"}, "preview")["id"] == old["id"]
+    with pytest.raises(HTTPException, match="幂等键"):
+        service.create({**request, "capture_mode": "video"}, "preview")
+    assert service.create({**request, "capture_mode": "video"})["id"] != old["id"]
+
+
+def test_video_worker_receives_frozen_choice_and_existing_encoder(setup, tmp_path, monkeypatch):
+    import imageio_ffmpeg
+    encoder_path = imageio_ffmpeg.get_ffmpeg_exe()
+    from pathlib import Path
+    from local_platform.protocol_execution import service as implementation
+    service, manager, _, _, request, _, _ = setup
+    value = service.create({**request, "capture": True, "capture_mode": "video"})
+    service.execute(value["id"])
+    run = manager.store.get(cases(service, value["id"])[0]["run_id"], private=True)
+    config = tmp_path / "isolated-policy.json"
+    config.write_text("{}")
+    received = {}
+    def launch(argv, **kwargs):
+        received.update(argv=argv, env=kwargs["env"])
+        raise RuntimeError("test stops before launching a native process")
+    monkeypatch.setattr(implementation.subprocess, "Popen", launch)
+    with pytest.raises(RuntimeError, match="test stops"):
+        service.execute_environment(run["id"], config)
+    encoder = Path(received["env"]["SIM_PLATFORM_FFMPEG"])
+    assert encoder.is_absolute() and encoder.is_file()
+    assert str(encoder) == encoder_path
+    frozen_request = json.loads((manager.directory / "runs" / run["id"] / "request-private.json").read_text())
+    assert frozen_request["capture_mode"] == "video" and frozen_request["capture"] is True
+
+
 def test_freeze_exact_case_set_and_idempotent_queue(setup):
     service, manager, plans, client, request, _, _ = setup
     before = plans.get(request["plan_id"], full=True)
@@ -159,6 +216,8 @@ def test_pre_seed_idempotency_keys_read_old_bindings_without_reauthorizing_execu
     value = service.create(request, "before-reference-seeds")
     old, _ = service._load(value["id"])
     old["request"].pop("reference_seed")
+    old["request"].pop("capture_mode")
+    old.pop("capture_mode")
     old.pop("case_admission")
     old["implementation_sha256"] = "0" * 64
     with service.store.lock, service.store.db:
@@ -168,6 +227,7 @@ def test_pre_seed_idempotency_keys_read_old_bindings_without_reauthorizing_execu
             (digest(request), "before-reference-seeds"))
     replay = {**request, **({"reference_seed": None} if explicit_none else {})}
     assert service.create(replay, "before-reference-seeds")["id"] == old["id"]
+    assert service.get(old["id"])["capture_mode"] == "none"
     assert len(cases(service, old["id"])) == 2
     with pytest.raises(HTTPException, match="身份"):
         service.execute(old["id"])
@@ -393,7 +453,8 @@ def test_create_api_rejects_user_results_paths_and_unbounded_requests(setup):
 
 
 @pytest.mark.parametrize("reference", [False, True])
-def test_worker_result_matches_service_binding_and_rejects_tampering(setup, tmp_path, monkeypatch, reference):
+@pytest.mark.parametrize("mode", ["none", "preview", "video"])
+def test_worker_result_matches_service_binding_and_rejects_tampering(setup, tmp_path, monkeypatch, reference, mode):
     from test_protocol_execution_native import FakeAdapter, TestClient as FixtureClient
     from local_platform.protocol_execution import worker
     # Production workers start in fresh interpreters. The full suite imports
@@ -402,6 +463,10 @@ def test_worker_result_matches_service_binding_and_rejects_tampering(setup, tmp_
                  "local_platform.vla.groot17", "local_platform.vla.oft"):
         monkeypatch.delitem(sys.modules, name, raising=False)
     service, manager, plans, _, request, _, _ = setup
+    request = {**request, "capture": mode != "none", "capture_mode": mode}
+    if mode == "video":
+        import imageio_ffmpeg
+        monkeypatch.setenv("SIM_PLATFORM_FFMPEG", imageio_ffmpeg.get_ffmpeg_exe())
     if reference:
         protocol = get_protocol(REFERENCE_PROFILE)
         record = plans.create({"name": "reference worker result", "selection": {"protocol_id": protocol["id"],
@@ -424,12 +489,27 @@ def test_worker_result_matches_service_binding_and_rejects_tampering(setup, tmp_
     result = worker.execute({"schema_version": "libero-protocol-execution-request.v1", "frozen_plan": frozen["plan"],
         "case_id": case["case_id"], "runtime_identity": frozen["runtime"]["runtime_identity"],
         "reference_seed": request.get("reference_seed"),
-        "policy_config": client_config, "capture": False, "output_dir": str(output), "max_wall_seconds": 60},
+        "policy_config": client_config, "capture": request["capture"], "capture_mode": mode,
+        "output_dir": str(output), "max_wall_seconds": 60},
         client_factory=FixtureClient)
     assert result["execution_status"] == "completed", result["episodes"][0]["error"]
     service.validate_result(result, run, frozen, output)
+    if mode != "none":
+        media_path = output / "media.json"
+        media = media_path.read_bytes()
+        media_path.unlink()
+        with pytest.raises(RuntimeError, match="媒体证据"):
+            service.validate_result(result, run, frozen, output)
+        media_path.write_bytes(media)
+    if mode == "video":
+        clip = output / "episode-0001.mp4"
+        video = clip.read_bytes()
+        clip.unlink()
+        with pytest.raises(RuntimeError, match="媒体证据"):
+            service.validate_result(result, run, frozen, output)
+        clip.write_bytes(video)
     for field, changed in (("case_id", "other"), ("runtime_identity", {}), ("official_benchmark_score", True),
-                           ("capture", True), ("provenance", {}), ("frozen_case", {}),
+                           ("capture", not request["capture"]), ("capture_mode", "other"), ("provenance", {}), ("frozen_case", {}),
                            ("classification", "official_score"), ("reference_pipeline_conformance", "VERIFIED")):
         with pytest.raises(RuntimeError):
             service.validate_result({**result, field: changed}, run, frozen, output)

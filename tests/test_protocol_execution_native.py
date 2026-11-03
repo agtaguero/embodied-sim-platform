@@ -178,6 +178,62 @@ def test_frozen_nonconsecutive_case_and_seed_survive_worker(tmp_path, fakes):
     assert len(trace.splitlines()) == 3
     assert all(json.loads(row)["case_id"] == case["case_id"] for row in trace.splitlines())
     assert episode["initial_observation"]["images"]["agentview"]["raw_pixels_sha256"] != episode["final_observation"]["images"]["agentview"]["raw_pixels_sha256"]
+    media = json.loads((tmp_path / "media.json").read_text())
+    assert result["capture_mode"] == media["mode"] == "preview"
+    assert media["status"] == "complete" and media["frame_count"] == 4 and not media["clips"]
+
+
+def test_video_encodes_native_observation_copies_without_changing_policy_pixels(tmp_path, fakes, monkeypatch):
+    import imageio_ffmpeg
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    monkeypatch.setenv("SIM_PLATFORM_FFMPEG", ffmpeg)
+    observation = FakeAdapter.observation
+    def colored(self):
+        obs = observation(self)
+        obs["images"]["agentview"]["data"][:128] = [220, 30, 20]
+        obs["images"]["agentview"]["data"][128:] = [20, 30, 220]
+        return obs
+    monkeypatch.setattr(FakeAdapter, "observation", colored)
+    request = {**request_for(tmp_path), "capture_mode": "video"}
+    result = worker.execute(request, client_factory=TestClient)
+    assert result["execution_status"] == "completed", result["episodes"][0]["error"]
+    manifest = json.loads((tmp_path / "media.json").read_text())
+    clip = manifest["clips"][0]
+    assert manifest["status"] == "complete" and clip["frames"] == 4
+    assert clip["simulation_duration_seconds"] == pytest.approx(.15)
+    decoded = subprocess.run([ffmpeg, "-v", "error", "-i", str(tmp_path / clip["file"]),
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"], capture_output=True, timeout=15, check=True)
+    frames = np.frombuffer(decoded.stdout, np.uint8).reshape((4, 256, 256, 3))
+    assert frames[0, 30, 30, 2] > 200 and frames[0, 230, 30, 0] > 200
+    raw = colored(fakes[0])["images"]["agentview"]["data"]
+    assert result["episodes"][0]["final_observation"]["images"]["agentview"]["raw_pixels_sha256"] == hashlib.sha256(raw.tobytes()).hexdigest()
+    assert len(result["episodes"][0]["images"]) == 4
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_encoder_failure_fails_case_without_publishing_video(tmp_path, fakes, monkeypatch):
+    monkeypatch.setenv("SIM_PLATFORM_FFMPEG", "/bin/false")
+    result = worker.execute({**request_for(tmp_path), "capture_mode": "video"}, client_factory=TestClient)
+    assert result["execution_status"] == "failed" and not result["success"]
+    assert result["episodes"][0]["termination"] == "media_error"
+    manifest = json.loads((tmp_path / "media.json").read_text())
+    assert manifest["status"] == "error" and not manifest["clips"]
+    assert not list(tmp_path.glob("*.mp4")) and not list(tmp_path.glob("*.tmp"))
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_incomplete_recording_keeps_real_preview_but_no_complete_clip(tmp_path, fakes, monkeypatch, cancelled):
+    import imageio_ffmpeg
+    monkeypatch.setenv("SIM_PLATFORM_FFMPEG", imageio_ffmpeg.get_ffmpeg_exe())
+    def stop(*args, **kwargs):
+        raise InterruptedError("cancelled during native case") if cancelled else RuntimeError("policy failed")
+    monkeypatch.setattr(TestClient, "act_observation", stop)
+    result = worker.execute({**request_for(tmp_path), "capture_mode": "video"}, client_factory=TestClient)
+    assert result["execution_status"] == "failed" and result["episodes"][0]["steps"] == 0
+    manifest = json.loads((tmp_path / "media.json").read_text())
+    assert manifest["status"] == ("interrupted" if cancelled else "error")
+    assert manifest["frame_count"] == 1 and (tmp_path / "preview.jpg").is_file()
+    assert not manifest["clips"] and not list(tmp_path.glob("*.mp4*"))
 
 
 @pytest.mark.parametrize("field,value", [("warmup_steps", 5), ("controller", "other"), ("robot_id", "other"), ("max_time_seconds", 3)])

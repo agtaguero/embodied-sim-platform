@@ -6,7 +6,7 @@ export type Configuration = {
   id: string; task_id: string; groups: Record<string, string>; robot_id: string | null
   max_steps: number | null; episodes: number; eval_seeds: (number | null)[]
   max_time_seconds?: number | null; warmup_steps?: number | null; controller?: string | null
-  initial_state_indices?: number[]; [field: string]: unknown
+  initial_state_indices?: number[]; initial_states?: {path: string; sha256: string; count: number}; [field: string]: unknown
 }
 export type ProtocolSummary = {
   id: string; name: string; sha256: string; benchmark_id: string; expected_cases: number

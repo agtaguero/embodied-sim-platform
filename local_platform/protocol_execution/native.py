@@ -75,10 +75,11 @@ def file_hash(path):
 def runtime_identity(source_path=None):
     """Probe in the selected environment; does not import a simulator or model."""
     from local_platform.runners.libero import source_identity
-    paths = [Path(__file__), Path(__file__).with_name("worker.py"), Path(__file__).with_name("contract.py")]
+    paths = [Path(__file__), Path(__file__).with_name("worker.py"), Path(__file__).with_name("contract.py"),
+             Path(__file__).with_name("capture.py")]
     paths += [ROOT / "local_platform" / name for name in (
         "benchmarks/libero.py", "benchmarks/base.py", "runners/libero.py", "runners/robocasa.py",
-        "policy_client.py", "evaluation_limits.py", "vla/checkpoint_bridge.py", "vla/profile.py",
+        "policy_client.py", "evaluation_limits.py", "media.py", "media_api.py", "vla/checkpoint_bridge.py", "vla/profile.py",
         "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py", "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py")]
     for folder, pattern in (("local_platform/integration", "*.py"), ("local_platform/evaluation_protocols", "*.py"),
                             ("config/runtime-specs/libero", "*.json"), ("config/evaluation-protocols", "*.json")):
