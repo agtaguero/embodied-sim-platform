@@ -36,7 +36,33 @@
         "390x844"
       ]
     },
-    "full_pytest": "pending"
+    "full_pytest": {
+      "tests": 7569,
+      "passed": 7566,
+      "failed": 0,
+      "errors": 0,
+      "skipped": [
+        {
+          "name": "test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_real_libero_saved_state_warmup_cameras_and_control",
+          "reason": "explicit native LIBERO environment required"
+        }
+      ],
+      "exit_code": null,
+      "elapsed_seconds": 834.28,
+      "source_verified": true,
+      "completion_evidence": "Complete JUnit (7569 tests) plus final pytest footer: 7566 passed, 3 skipped",
+      "wrapper_exit_code": 143,
+      "source_files": 1063,
+      "source_inventory_sha256": "ed88e73423256381c6b3bc949c77d1821e6a3d565bdb04b9d799ca410f173921"
+    }
   },
   "boundaries": [
     "No backend, protocol, model or execution-identity changes",
@@ -49,9 +75,23 @@
   "evidence_root": ".local-data/validation/evaluation-task-workspaces-20261103",
   "integration": {
     "main": "pending",
-    "push": false
+    "push": false,
+    "feature_commit": "20ea00e"
   },
   "cleanup": {
-    "pending": true
+    "regression": {
+      "complete": true,
+      "inventory_entries": 120386,
+      "logical_file_bytes_removed": 1019141314,
+      "kept": "JUnit, test log, source digests, start/end, summary; main dependencies/assets/data untouched"
+    },
+    "browser": {
+      "complete": true,
+      "server_stopped": true,
+      "files_removed": 48,
+      "logical_file_bytes_removed": 4176110,
+      "main_user_data": "untouched"
+    },
+    "frontend_build_copy": "pending_main_comparison"
   }
 }
