@@ -18,6 +18,7 @@ from fastapi import HTTPException
 
 from ..evaluation_protocols import digest
 from ..model_control import now
+from ..protocol_execution.models import ExecutionCreate
 from ..protocol_plans.service import encoded
 from ..vla.catalog import MODELS as VLA_MODELS
 from .models import Copy, Create, Dispatch
@@ -32,6 +33,18 @@ ERRORS = (HTTPException, OSError, ValueError, KeyError, TypeError, sqlite3.Error
 
 def error_text(exc):
     return str(getattr(exc, "detail", exc))[:2000]
+
+
+def legacy_request_fingerprint(request):
+    """Recognize old boolean-capture keys without rewriting their frozen rows."""
+    legacy = deepcopy(request)
+    for member in legacy.get("members") or []:
+        if member.get("source_kind") in {"robotwin_native", "robocasa_native_stream"}:
+            continue
+        if member.get("capture_mode") == "video":
+            return None  # Recording has no equivalent in the old request schema.
+        member.pop("capture_mode", None)
+    return digest(legacy)
 
 
 class ComposedEvaluationService:
@@ -199,11 +212,11 @@ class ComposedEvaluationService:
     def preview(self, request):
         return self._build(request)[0]
 
-    def _replay(self, scope, key, fingerprint):
+    def _replay(self, scope, key, fingerprint, *, legacy_fingerprint=None):
         self.plans._key(key)
         with self.connection() as db:
             row = db.execute("SELECT * FROM keys WHERE scope=? AND key=?", (scope, key)).fetchone() if key else None
-        if row and row["request_sha256"] != fingerprint:
+        if row and row["request_sha256"] not in {fingerprint, legacy_fingerprint}:
             raise HTTPException(409, "同一幂等键不能用于不同的组合评测请求")
         return row["record_id"] if row else None
 
@@ -227,7 +240,8 @@ class ComposedEvaluationService:
         request = Create.model_validate(request).model_dump()
         fingerprint = digest(request)
         with self.mutation():
-            prior = self._replay("plan:create", key, fingerprint)
+            prior = self._replay("plan:create", key, fingerprint,
+                                 legacy_fingerprint=legacy_request_fingerprint(request))
             if prior:
                 return self.get(prior)
             value, sources = self._build(request)
@@ -249,7 +263,8 @@ class ComposedEvaluationService:
         request = Copy.model_validate(request).model_dump()
         scope, fingerprint = "plan:copy:" + identifier, digest(request)
         with self.mutation():
-            prior = self._replay(scope, key, fingerprint)
+            prior = self._replay(scope, key, fingerprint,
+                                 legacy_fingerprint=legacy_request_fingerprint(request))
             if prior:
                 return self.get(prior)
             original = self.get(identifier)
@@ -406,9 +421,15 @@ class ComposedEvaluationService:
             return self._backend(member["selection"]).verify_child(member)
         value, _ = self.executions._load(member["execution_id"])
         fixed = value.get("fixed_model")
+        try:
+            actual_request = ExecutionCreate.model_validate(value["request"]).model_dump()
+            expected_request = ExecutionCreate.model_validate(
+                {**member["selection"], "plan_id": member["copied_plan_id"]}).model_dump()
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(409, "子执行与组合冻结版本/案例身份不一致") from exc
         if (value["plan"]["sha256"] != member["source"]["plan_sha256"] or
                 value["plan"]["case_set_sha256"] != member["source"]["case_set_sha256"] or
-                value["request"] != {**member["selection"], "plan_id": member["copied_plan_id"]} or
+                actual_request != expected_request or
                 (fixed is not None and (fixed.get("model_manifest_sha256") != member["model"]["manifest_sha256"] or
                  fixed.get("weights_sha256") != member["model"]["weights_sha256"]))):
             raise HTTPException(409, "子执行与组合冻结版本/案例身份不一致")

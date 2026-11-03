@@ -68,6 +68,101 @@ def finish(manager, executions, execution_id, *, status="succeeded"):
             "execution_status": "completed", "episodes": [{"outcome": "TASK_FAILURE", "success": False}]})
 
 
+@pytest.mark.parametrize("capture", [False, True])
+def test_legacy_boolean_capture_definition_creates_and_dispatches_without_rewriting(setup, capture):
+    from local_platform.evaluation_protocols import digest
+    from local_platform.protocol_plans.service import encoded
+    service, manager, _, executions, request, _ = setup
+    for selection in request["members"]:
+        selection["capture"] = capture
+    plan = service.create(request)
+    old = service.get(plan["id"])
+    old.pop("archived")
+    for member in old["members"]:
+        member["selection"].pop("capture_mode")
+    raw = encoded(old)
+    with service.connection(write=True) as db:
+        db.execute("UPDATE plans SET document=?,sha256=? WHERE id=?", (raw, digest(old), plan["id"]))
+    run = service.create_run(plan["id"], "legacy-run")
+    assert run["creation_complete"] and run["status"] == "READY"
+    assert all(member["create_status"] == "created" for member in run["members"])
+    assert service.create_run(plan["id"], "legacy-run")["id"] == run["id"]
+    service.execute(run["id"])
+    assert manager.queue.qsize() == 4
+    for member in run["members"]:
+        frozen, _ = executions._load(member["execution_id"])
+        assert frozen["capture_mode"] == ("preview" if capture else "none")
+        assert all(case["status"] == "queued" for case in executions.cases(member["execution_id"])["items"])
+    with service.connection() as db:
+        assert db.execute("SELECT document FROM plans WHERE id=?", (plan["id"],)).fetchone()[0] == raw
+
+
+def test_retry_legacy_creation_reuses_children_created_before_capture_compatibility_fix(setup, monkeypatch):
+    from local_platform.evaluation_protocols import digest
+    from local_platform.protocol_plans.service import encoded
+    service, _, _, executions, request, _ = setup
+    plan = service.create(request)
+    old = service.get(plan["id"])
+    old.pop("archived")
+    for member in old["members"]:
+        member["selection"].pop("capture_mode")
+    with service.connection(write=True) as db:
+        db.execute("UPDATE plans SET document=?,sha256=? WHERE id=?", (encoded(old), digest(old), plan["id"]))
+    verify = service._verify_child
+    def previous_strict_comparison(member):
+        frozen, _ = executions._load(member["execution_id"])
+        if frozen["request"] != {**member["selection"], "plan_id": member["copied_plan_id"]}:
+            raise HTTPException(409, "previous raw request comparison")
+    monkeypatch.setattr(service, "_verify_child", previous_strict_comparison)
+    failed = service.create_run(plan["id"], "retry-old-creation")
+    assert not failed["creation_complete"]
+    children = [member["execution_id"] for member in failed["members"]]
+    assert all(children)
+    monkeypatch.setattr(service, "_verify_child", verify)
+    recovered = service.create_run(plan["id"], "retry-old-creation")
+    assert recovered["id"] == failed["id"] and recovered["creation_complete"]
+    assert [member["execution_id"] for member in recovered["members"]] == children
+    assert executions.list()["total"] == len(children)
+
+
+@pytest.mark.parametrize("operation", ["create", "copy"])
+@pytest.mark.parametrize("capture", [False, True])
+def test_pre_capture_mode_definition_idempotency_keys_remain_valid(setup, operation, capture):
+    from local_platform.composed_evaluations.models import Create, Copy
+    from local_platform.evaluation_protocols import digest
+    service, _, _, _, request, _ = setup
+    for selection in request["members"]:
+        selection["capture"] = capture
+    source = service.create(request)
+    scope = "plan:create" if operation == "create" else "plan:copy:" + source["id"]
+    call = service.create if operation == "create" else lambda body, key: service.copy(source["id"], body, key)
+    value = call(request, "before-capture-mode")
+    old_request = (Create if operation == "create" else Copy).model_validate(request).model_dump()
+    for member in old_request["members"]:
+        member.pop("capture_mode")
+    old_sha = digest(old_request)
+    with service.connection(write=True) as db:
+        db.execute("UPDATE keys SET request_sha256=? WHERE scope=? AND key=?", (old_sha, scope, "before-capture-mode"))
+    assert call(request, "before-capture-mode")["id"] == value["id"]
+    changed = deepcopy(request)
+    changed["members"][0].update(capture=True, capture_mode="video")
+    with pytest.raises(HTTPException, match="幂等"):
+        call(changed, "before-capture-mode")
+    with service.connection() as db:
+        assert db.execute("SELECT request_sha256 FROM keys WHERE scope=? AND key=?", (scope, "before-capture-mode")).fetchone()[0] == old_sha
+
+
+@pytest.mark.parametrize("change", [{"model_id": "different-model"}, {"reference_seed": 123},
+    {"capture": True, "capture_mode": "video"}, {"capture": False, "capture_mode": "preview"}, {"unknown": True}])
+def test_normalized_child_request_still_rejects_changed_or_invalid_conditions(setup, change):
+    service, _, _, _, _, _ = setup
+    _, run = freeze(setup)
+    member = deepcopy(run["members"][0])
+    member["selection"].update(change)
+    with pytest.raises(HTTPException, match="子执行与组合"):
+        service._verify_child(member)
+
+
 def test_plan_freezes_models_and_sources_run_reuse_is_independent(setup):
     service, manager, plans, executions, request, _ = setup
     plan, first = freeze(setup)
