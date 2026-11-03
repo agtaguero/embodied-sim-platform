@@ -372,3 +372,22 @@ GPU 验证。资格验证仅证明原生输入和真实前向，不计作原生�
 同一修复任务按明确文件并行，Git 操作串行。定向测试、完整回归、真实浏览器、
 正式资格、主线复核和测试数据清理见
 [五项修复验收](validation/validation-protocol-plan-fixes-20261103.json)。
+
+## RoboTwin / RoboCasa 当前前端评测准入（2026-11-03）
+
+基点 `272dfa1`，分支 `codex/native-evaluation-admission`。两类任务前端和模型资格
+已存在，本轮通过正式 API 补齐主库方案与原生执行记录，无产品代码、模型身份或
+驱动改动。复用当前 READY 模型，由一个脚本串行提交每条流一次，不自动重试。
+
+- RoboTwin：`stack_blocks_two` 的 easy/hard 各 1 个有效案例，保留原生 800 步
+  上限，两例均成功；分别实际执行 291/309 动作和 6/7 次模型前向。
+- RoboCasa：pretrain 的 `CloseToasterOvenDoor` 第 1 案例，完整执行原生 450 步、
+  90 次模型前向，任务失败（0/1）。评测闭环与证据读回通过，保留失败结果。
+- 主页面 6 项只读验收通过，18 张首尾相机图像可解码，方案/模型可选择并进入
+  资格检查；旧记录保持可读。新增 2 个正式方案、2 个执行、3 条运行及必要证据保留。
+
+此轮完成代表案例的执行准入。模型原有前向资格证明不改写，完整 Benchmark 与
+官方成绩认证仍未完成，`reference_pipeline_conformance=NOT_VERIFIED` 和
+`official_score_available=false` 保持真实值。不重复无代码变化的全回归、构建或
+模型下载；单次真实案例、账本读回和页面验收见
+[原生评测准入记录](validation/validation-native-evaluation-admission-20261103.json)。
