@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-03",
+  "scope": "Libero任务、Robotwin任务、Robocasa任务统一列表、新建与详情工作区",
+  "base": "08f4121",
+  "branch": "codex/evaluation-task-workspaces",
+  "goals": {
+    "T1": "passed",
+    "T2": "passed",
+    "T3": "integration_pending"
+  },
+  "validation": {
+    "frontend_build": "passed",
+    "frontend_behavior_tests": {
+      "passed": 199,
+      "failed": 0
+    },
+    "browser": {
+      "workflow_checks": 28,
+      "final_layout_and_budget_checks": 10,
+      "javascript_errors": 0,
+      "real_api_with_isolated_sqlite": true,
+      "synthetic_native_and_model_fixtures": true,
+      "worker_started": false,
+      "resume_payload": {
+        "candidate_budget": 3001,
+        "wall_seconds": 10800,
+        "candidate_wall_seconds": 120
+      },
+      "primary_action_positions_1440x1000": {
+        "libero": 461,
+        "robotwin": 713,
+        "robocasa": 741
+      },
+      "viewports": [
+        "1440x1000",
+        "390x844"
+      ]
+    },
+    "full_pytest": "pending"
+  },
+  "boundaries": [
+    "No backend, protocol, model or execution-identity changes",
+    "No GPU/model-forward/native-engine/Benchmark long run; browser native probes and model qualification are synthetic fixtures only",
+    "Real task create/list/detail/evidence APIs use isolated SQLite and fabricated historical evidence",
+    "RoboTwin resume reaches the isolated service queue; no worker is started",
+    "Existing frontend chunk-size warning remains",
+    "Cross-benchmark quick runs remain an explicit secondary mode, not fixed Libero protocol tasks"
+  ],
+  "evidence_root": ".local-data/validation/evaluation-task-workspaces-20261103",
+  "integration": {
+    "main": "pending",
+    "push": false
+  },
+  "cleanup": {
+    "pending": true
+  }
+}

@@ -73,6 +73,7 @@ function harness(entry, initialProps = {}, hookOptions, componentName) {
       require(dependency) {
         if (dependency === 'react') return React
         if (dependency === 'react/jsx-runtime') return {jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}), Fragment: 'fragment'}
+        if (dependency === './libero-task-state') return load('libero-task-state.ts')
         if (dependency === './api') return {api}
         if (dependency === './workspace-navigation') return load('workspace-navigation.ts')
         if (dependency === './data-workspace-state') return load('data-workspace-state.tsx')

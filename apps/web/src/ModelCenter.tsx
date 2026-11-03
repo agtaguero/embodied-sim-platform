@@ -11,7 +11,8 @@ import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
 import RobotwinEvaluationsPanel from './RobotwinEvaluationsPanel'
 import RobocasaEvaluationsPanel from './RobocasaEvaluationsPanel'
 import ProtocolComparisonPanel from './ProtocolComparisonPanel'
-import {ProtocolExecutionWorkspace} from './ProtocolExecutionPanel'
+import LiberoTasksWorkspace from './LiberoTasksWorkspace'
+import {liberoTaskPage} from './libero-task-state'
 import {useWorkspaceRoute, workspaceHref, navigateWorkspace} from './workspace-navigation'
 import './evaluation-workspace.css'
 import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, EvaluationBatch, EvaluationPlan, EvaluationReadiness, Model, ModelCompatibility, PretrainedModel, Run } from './api'
@@ -36,7 +37,8 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     locations.current.set(page, params)
     if (routeRef.current.section === 'evaluation' && routeRef.current.view === page) navigateWorkspace('evaluation', page, Object.fromEntries(params), true)
   }
-  const modelPageActive = view === 'models' || (view === 'libero' && !navigation('libero').get('plan'))
+  const quickActive = view === 'libero' && liberoTaskPage(navigation('libero')) === 'quick'
+  const modelPageActive = view === 'models' || quickActive
   const [modelTab, setModelTab] = useState<ModelTab>(() => readModelTab(route.params))
   const externalVisited = useRef(new Set<ModelAlgorithm>())
   const [models, setModels] = useState<Model[]>([])
@@ -102,6 +104,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   const chooseLocation = (patch: Record<string, string | undefined>) => {
     const page = view || 'models'
     const params = new URLSearchParams(navigation(page))
+    if (page === 'libero' && liberoTaskPage(params) === 'quick') params.set('page', 'quick')
     for (const [key, value] of Object.entries(patch)) {if (value) params.set(key, value); else params.delete(key)}
     navigateWorkspace('evaluation', page, Object.fromEntries(params))
   }
@@ -152,7 +155,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     {MODEL_ALGORITHMS.filter(item => externalVisited.current.has(item.id)).map(item => <div key={item.id} hidden={modelTab !== 'external' || item.id !== algorithmId}><ExternalModelRegistry active={view === 'models' && modelTab === 'external' && item.id === algorithmId} algorithm={item} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/></div>)}
     </div>
     {visited.current.has('libero') && <div hidden={view !== 'libero'}>
-      {navigation('libero').get('plan') ? <ProtocolExecutionWorkspace planId={navigation('libero').get('plan')!} active={view === 'libero'} navigation={navigation('libero')} onNavigate={patch => updateLocation('libero', patch)} onSelectRun={onSelectRun}/> : <section className="section-panel evaluation-single-workspace" aria-label="单臂模型执行"><div className="section-heading"><div><h2>单臂模型执行</h2><p>选择已准入版本与兼容任务；固定完整协议请从协议计划进入。</p></div><a className="text-button" href={workspaceHref('evaluation', 'models', {algorithm: algorithmId, model: model?.id})}>返回模型版本</a></div><div className="evaluation-model-choice"><label>算法<select aria-label="执行算法" value={algorithmId} onChange={event => selectAlgorithm(event.target.value as ModelAlgorithm)}>{MODEL_ALGORITHMS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>已准入模型<select aria-label="执行模型版本" value={model?.id || modelId} onChange={event => selectModel(event.target.value)}><option value="">选择模型版本</option>{modelId && !availableModels.some(item => item.id === modelId) && <option value={modelId} disabled>指定版本不可用 · {modelId}</option>}{availableModels.map(item => <option key={item.id} value={item.id}>{modelOptionLabel(item)}</option>)}</select></label></div>{error && <p role="alert" className="model-error">{error}</p>}{model ? <EvaluationWorkbench key={`${model.id}:${navigation('libero').get('benchmark') || 'libero'}`} initialBenchmark={navigation('libero').get('benchmark') || 'libero'} active={view === 'libero'} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/> : <p role="status">{loading ? '正在读取模型版本…' : modelId ? `指定模型 ${modelId} 当前不可用于此算法，请检查资格或明确选择其他版本。` : '请先选择一个已准入的单臂模型版本。'}</p>}</section>}
+      {liberoTaskPage(navigation('libero')) !== 'quick' ? <LiberoTasksWorkspace active={view === 'libero'} navigation={navigation('libero')} onSelectRun={onSelectRun}/> : <section className="section-panel evaluation-single-workspace" aria-label="快速试跑"><div className="section-heading"><div><h2>{navigation('libero').get('benchmark') && navigation('libero').get('benchmark') !== 'libero' ? '跨基准实验适配' : 'Libero 快速试跑'}</h2><p>临时选择任务和参数试跑；正式固定方案任务请从任务列表新建。</p></div><a className="text-button" href={workspaceHref('evaluation', 'libero')}>返回任务列表</a></div><div className="evaluation-model-choice"><label>算法<select aria-label="执行算法" value={algorithmId} onChange={event => selectAlgorithm(event.target.value as ModelAlgorithm)}>{MODEL_ALGORITHMS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>已准入模型<select aria-label="执行模型版本" value={model?.id || modelId} onChange={event => selectModel(event.target.value)}><option value="">选择模型版本</option>{modelId && !availableModels.some(item => item.id === modelId) && <option value={modelId} disabled>指定版本不可用 · {modelId}</option>}{availableModels.map(item => <option key={item.id} value={item.id}>{modelOptionLabel(item)}</option>)}</select></label></div>{error && <p role="alert" className="model-error">{error}</p>}{model ? <EvaluationWorkbench key={`${model.id}:${navigation('libero').get('benchmark') || 'libero'}`} initialBenchmark={navigation('libero').get('benchmark') || 'libero'} active={quickActive} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/> : <p role="status">{loading ? '正在读取模型版本…' : modelId ? `指定模型 ${modelId} 当前不可用于此算法，请检查资格或明确选择其他版本。` : '请先选择一个已准入的单臂模型版本。'}</p>}</section>}
     </div>}
     {visited.current.has('protocols') && <div hidden={view !== 'protocols'}><ProtocolPlansPanel active={view === 'protocols'} navigation={navigation('protocols')} onNavigate={patch => updateLocation('protocols', patch)}/></div>}
     {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><RobotwinEvaluationsPanel active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
@@ -213,6 +216,7 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
   const [batchError, setBatchError] = useState('')
   const [cancelling, setCancelling] = useState(false)
   const busyRef = useRef(false)
+  const taskAction = useRef<AbortController | null>(null)
   const submissionRef = useRef<{planId: string; key: string} | null>(null)
   const benchmark = benchmarks.find(item => item.id === benchmarkId) || benchmarks[0]
   const selectedBenchmarkId = benchmark?.id || ''
@@ -286,31 +290,35 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
     return () => { disposed = true; controller.abort(); window.clearTimeout(timer) }
   }, [active, batchId, refreshToken])
 
-  const launchPlan = async (value: EvaluationPlan) => {
-    if (!value.runnable_tasks) return
+  useEffect(() => () => {taskAction.current?.abort(); taskAction.current = null; busyRef.current = false; setBusy(null)}, [active, model.id, body])
+  const launchPlan = async (value: EvaluationPlan, signal: AbortSignal) => {
+    if (!value.runnable_tasks || signal.aborted) return
     setBusy('starting')
     if (submissionRef.current?.planId !== value.id) submissionRef.current = {planId: value.id, key: crypto.randomUUID()}
-    const created = await api<EvaluationBatch>(`/evaluation-plans/${encodeURIComponent(value.id)}/runs`, {method: 'POST', headers: {'Idempotency-Key': submissionRef.current.key}})
+    const created = await api<EvaluationBatch>(`/evaluation-plans/${encodeURIComponent(value.id)}/runs`, {method: 'POST', headers: {'Idempotency-Key': submissionRef.current.key}, signal})
+    if (signal.aborted) return
     setBatch(created); setBatchId(created.id); setBatchError('')
     try { sessionStorage.setItem(`simlab:evaluation-batch:${model.id}`, created.id) } catch { /* Progress still remains available in this view. */ }
     showNotice(`已提交模型评测：${created.planned_tasks} 个任务，自动适配已启用`)
   }
   const prepare = async () => {
-    if (busyRef.current || !canPlan || scope === 'single' && !canStartSingle) return
+    if (!active || busyRef.current || !canPlan || scope === 'single' && !canStartSingle) return
+    const controller = new AbortController(); taskAction.current = controller
     busyRef.current = true; setBusy('planning')
     try {
-      const value = scope === 'single' && plan ? plan : await api<EvaluationPlan>('/evaluation-plans', {method: 'POST', body})
+      const value = scope === 'single' && plan ? plan : await api<EvaluationPlan>('/evaluation-plans', {method: 'POST', body, signal: controller.signal})
+      if (controller.signal.aborted) return
       setPlanState({value, body, refreshKey: compatibilityRefreshKey})
-      if (scope === 'single' && value.runnable_tasks > 0) { await launchPlan(value); setPlanState(null) }
-    } catch (error) { showNotice(message(error), true) }
-    finally { busyRef.current = false; setBusy(null) }
+      if (scope === 'single' && value.runnable_tasks > 0) { await launchPlan(value, controller.signal); if (!controller.signal.aborted) setPlanState(null) }
+    } catch (error) { if (!controller.signal.aborted) showNotice(message(error), true) }
+    finally { if (taskAction.current === controller) {taskAction.current = null; busyRef.current = false; setBusy(null)} }
   }
   const startPrepared = async () => {
-    if (busyRef.current || !plan || !plan.runnable_tasks) return
-    busyRef.current = true
-    try { await launchPlan(plan) }
-    catch (error) { showNotice(message(error), true) }
-    finally { busyRef.current = false; setBusy(null) }
+    if (!active || busyRef.current || !plan || !plan.runnable_tasks) return
+    const controller = new AbortController(); taskAction.current = controller; busyRef.current = true
+    try { await launchPlan(plan, controller.signal) }
+    catch (error) { if (!controller.signal.aborted) showNotice(message(error), true) }
+    finally { if (taskAction.current === controller) {taskAction.current = null; busyRef.current = false; setBusy(null)} }
   }
   const cancelBatch = async () => {
     if (!batch || cancelling) return
@@ -324,7 +332,7 @@ function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSel
   }
 
   return <div className="evaluation-launch multi-benchmark-evaluation">
-    <div className="evaluation-protocol"><span className="protocol-icon"><ShieldCheck size={19}/></span><div><strong>跨 Benchmark 模型评测</strong><p>直接接入、自动适配和实验适配均可运行；效果未知不影响接入。</p><small>使用本地权重和原生任务判据，逐项记录实际采用的适配方式。</small></div></div>
+    <div className="evaluation-protocol"><span className="protocol-icon"><ShieldCheck size={19}/></span><div><strong>{selectedBenchmarkId === 'libero' ? 'Libero 快速试跑' : '跨基准实验适配'}</strong><p>{selectedBenchmarkId === 'libero' ? '临时指定任务和运行参数，不计作固定方案任务。' : '使用单臂模型进行实验适配，运行条件与原生双臂或移动操作任务分别记录。'}</p><small>使用本地权重和原生任务判据，逐项记录实际采用的适配方式。</small></div></div>
     <fieldset className="evaluation-fields" disabled={!!busy}>
       <div className="form-row"><label className="field">Benchmark<select aria-label="Benchmark" value={selectedBenchmarkId} onChange={e => { setBenchmarkId(e.target.value); setSuite(''); setTaskId(''); setMaxSteps('') }}>{benchmarks.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="field">评测范围<select aria-label="评测范围" value={scope} onChange={e => setScope(e.target.value as 'single'|'suite')}><option value="single">单任务</option><option value="suite">整套任务</option></select></label></div>
       <div className="form-row"><label className="field">任务套件<select aria-label="任务套件" value={selectedSuite} onChange={e => { setSuite(e.target.value); setTaskId('') }}><option value="">全部套件</option>{suites.map(item => <option key={item} value={item}>{item}</option>)}</select></label>{scope === 'single' ? <label className="field">任务<select aria-label="任务" value={selectedTask?.id || ''} onChange={e => setTaskId(e.target.value)} disabled={!tasks.length}>{!tasks.length && <option value="">暂无任务</option>}{tasks.map(task => { const item = compatibility.find(row => row.task_id === task.id); return <option key={task.id} value={task.id}>{task.name}{item ? ` · ${item.level === 'INCOMPATIBLE' ? '不兼容' : runnable(item) ? compatibilityNames[item.level] : readinessNames[item.readiness]}` : ''}</option> })}</select></label> : <div className="evaluation-scope-count"><span>所选范围</span><strong>{tasks.length} 个{selectedBenchmarkId === 'simpler' ? '任务入口' : '任务'}</strong><small>生成计划时列出可运行与暂不可运行项</small></div>}</div>
