@@ -79,7 +79,7 @@ export default function App() {
   const overviewEnabled = !['resources', 'data'].includes(section)
   useEffect(() => {
     rememberedRoutes.current.set(`${section}/${view}`, Object.fromEntries(route.params))
-    setMobileNav(false); setSearch('')
+    setMobileNav(false)
     window.scrollTo({top: 0})
   }, [route, section, view])
   const {data: overview, setData: setOverview, loading, error: connectionError, refresh} = usePolledResource<Overview>('/overview', {enabled: overviewEnabled, intervalMs: 5000})
@@ -89,7 +89,6 @@ export default function App() {
   const [logs, setLogs] = useState<LogLine[]>([])
   const [logError, setLogError] = useState('')
   const [mobileNav, setMobileNav] = useState(false)
-  const [search, setSearch] = useState('')
   const [runsRefreshToken, setRunsRefreshToken] = useState(0)
   const [deleteCandidate, setDeleteCandidate] = useState<Run | null>(null)
   const deletedRunIds = useRef(new Set<string>())
@@ -143,7 +142,6 @@ export default function App() {
     catch (error) { await refresh(); showNotice(error instanceof Error ? error.message : '环境检查失败', true) }
     finally { setCheckingEnvironment(false) }
   }
-  const createFromBenchmark = (b: Benchmark) => { setSelectedBenchmark(b.id); navigate('system', 'checks', {benchmark: b.id}) }
   useEffect(() => { const benchmark = route.params.get('benchmark'); if (section === 'system' && view === 'checks' && benchmark) setSelectedBenchmark(benchmark) }, [route, section, view])
   const onBatchCreated = async (batch: Batch) => { setRunsRefreshToken(value => value + 1); setBatchesRefreshToken(value => value + 1); navigate('runs', 'batches', {}); await refresh(); showNotice(`已提交整套环境检查：${batch.planned_tasks} 个任务`) }
   const onCreated = async (run: Run) => { setRunsRefreshToken(value => value + 1); selectRun(run); await refresh(); showNotice(isModelEvaluation(run) ? '固定协议模型评测已提交，可查看真实画面与结果' : '运行已提交，可查看实时日志') }
@@ -152,7 +150,6 @@ export default function App() {
   const active = overview?.summary?.active_runs ?? runs.filter(isActive).length
   const completed = overview?.summary?.completed_runs ?? runs.filter(r => r.status === 'succeeded').length
   const totalRuns = overview?.summary?.total_runs ?? runs.length
-  const filteredBenchmarks = benchmarks.filter(b => `${b.name} ${b.description} ${b.tags?.join(' ')}`.toLowerCase().includes(search.toLowerCase()))
   const deleteRun = async (run: Run) => {
     await api(`/runs/${encodeURIComponent(run.id)}`, {method: 'DELETE'})
     deletedRunIds.current.add(run.id)
@@ -200,7 +197,6 @@ export default function App() {
               <div className="workspace-status-strip"><span><Activity size={16}/>正在执行 <b>{active}</b></span><span><CheckCircle2 size={16}/>已完成 <b>{completed}</b></span><span><Layers3 size={16}/>可运行基准 <b>{system.runtime_inspection && !system.runtime_inspection.checked_at ? '待检查' : `${available} / ${benchmarks.length}`}</b></span><a href={workspaceHref('system', 'environment')}>环境配置 <ArrowUpRight size={14}/></a></div>
               <section className="section-panel recent-panel"><div className="section-heading"><div><h2><Clock3 size={18}/>最近运行</h2><p>共 {totalRuns} 次运行，点击一条记录查看详情</p></div><a className="text-button" href={workspaceHref('runs', 'history')}>全部记录 <ArrowRight size={14}/></a></div><RunTable runs={runs.slice(0, 5)} benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun}/></section>
             </>}
-            {section === 'evaluation' && view === 'benchmarks' && <section className="section-panel directory-panel"><div className="section-heading"><div><h2>Benchmark 目录 <span className="count-badge">{benchmarks.length}</span></h2><p>查看任务与后端；环境检查在独立入口配置</p></div><SearchInput value={search} onChange={setSearch} placeholder="搜索 Benchmark…"/></div><div className="benchmark-grid directory-grid">{filteredBenchmarks.map(b => <BenchmarkCard key={b.id} benchmark={b} onSelect={() => createFromBenchmark(b)}/>)}</div>{!filteredBenchmarks.length && <Empty icon={Search} title="没有匹配的 Benchmark" text="尝试其他名称，或检查后端目录配置。"/>}</section>}
             {section === 'runs' && (selectedId ? <><button className="button secondary workspace-back" onClick={closeRun}>返回{route.params.get('return_view') === 'batches' ? '检查批次' : '运行历史'}</button>{runError && <div className="alert error" role="alert">无法读取该运行：{runError}</div>}{selectedRun?.id === selectedId ? <section className="section-panel run-detail"><RunDetail run={selectedRun} logs={logs} logError={logError} benchmarks={benchmarks} onCancel={() => void cancel(selectedRun)} onDelete={() => setDeleteCandidate(selectedRun)} onClose={closeRun}/></section> : !runError && <p role="status">正在读取运行详情…</p>}</> : view === 'batches' ? <BatchPanel benchmarks={benchmarks} refreshToken={batchesRefreshToken} onSelect={selectRun} showNotice={showNotice}/> : <RunHistory benchmarks={benchmarks} selectedId={selectedId} onSelect={selectRun} onDelete={setDeleteCandidate} refreshToken={runsRefreshToken}/>)}
             {section === 'capture' && <CaptureCenter/>}
             {section === 'system' && <>
@@ -210,7 +206,7 @@ export default function App() {
               {view === 'checks' && <div className="workspace-environment-check"><CreateRunPanel benchmarks={benchmarks} selected={selectedBenchmark} setSelected={setSelectedBenchmark} onCreated={onCreated} onBatchCreated={onBatchCreated} showNotice={showNotice} disabled={!!connectionError}/></div>}
             </>}
           </>}
-        {visitedEvaluation.current && <div hidden={invalidGenerationContext || section !== 'evaluation' || view === 'benchmarks'}><ModelCenter onSelectRun={selectRun} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/></div>}
+        {visitedEvaluation.current && <div hidden={invalidGenerationContext || section !== 'evaluation'}><ModelCenter onSelectRun={selectRun} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/></div>}
         <footer className="page-footer"><span><Box size={13}/> SIMLAB 本地仿真工作台</span><span>资产与场景 · 模型评测 · 数据合成</span></footer>
       </main>
     </div>
@@ -284,14 +280,6 @@ function DeleteRunDialog({run, onClose, onConfirm}: {run: Run; onClose: () => vo
     {error && <p className="delete-run-error" role="alert">{error}</p>}
     <div className="delete-run-actions"><button className="button secondary" autoFocus disabled={busy} onClick={onClose}>取消</button><button className="button danger" disabled={busy} onClick={() => void confirm()}>{busy ? <LoaderCircle size={14} className="spin"/> : <Trash2 size={14}/>} {busy ? '正在删除…' : '确认删除'}</button></div>
   </dialog>
-}
-
-function BenchmarkCard({benchmark: b, selected, onSelect}: {benchmark: Benchmark; selected?: boolean; onSelect: () => void}) {
-  const unchecked = !!b.runtime_inspection && !b.runtime_inspection.checked_at
-  const readyTasks = b.backends.some(x => x.available) ? b.tasks.filter(task => task.available !== false).length : 0
-  const available = readyTasks > 0
-  const palette = /mujoco|gym|classic/i.test(b.id) ? 'blue' : /isaac/i.test(b.id) ? 'green' : /maniskill|sapien/i.test(b.id) ? 'orange' : 'purple'
-  return <article className={`benchmark-card ${selected ? 'selected' : ''}`}><div className="benchmark-card-top"><span className={`benchmark-symbol ${palette}`}><Box size={23} strokeWidth={1.6}/></span><span className={`availability ${available ? 'available' : ''}`}><span/>{unchecked ? '尚未检查' : available ? '上次检查可运行' : '待配置'}</span></div><div className="benchmark-title"><h3>{b.name}</h3>{(unchecked || b.version) && <span>{unchecked ? '版本待检查' : b.version}</span>}</div><p className="benchmark-description">{b.description || '连接本机环境，执行任务验证。'}</p><div className="benchmark-tags">{b.backends.map(backend => <span key={backend.id} title={backend.reason || backend.name}><span className={`engine-dot ${backend.available ? 'ready' : ''}`}/>{backend.name}</span>)}</div><div className="benchmark-card-bottom"><span>{unchecked ? '—' : readyTasks} / {b.tasks.length} 个{b.id === 'simpler' ? '入口' : '任务'}可提交 <span className="tiny-separator">·</span> {b.category || '环境验证'}</span><button onClick={onSelect} className={available ? 'card-action' : 'card-action muted'} aria-label={`查看 ${b.name}`}>{available ? '创建运行' : '查看任务'}<ArrowUpRight size={14}/></button></div></article>
 }
 
 function CreateRunPanel({benchmarks, selected, setSelected, onCreated, onBatchCreated, showNotice, disabled}: {benchmarks: Benchmark[]; selected: string; setSelected: (id: string) => void; onCreated: (run: Run) => Promise<void>; onBatchCreated: (batch: Batch) => Promise<void>; showNotice: (message: string, error?: boolean) => void; disabled: boolean}) {

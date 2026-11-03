@@ -509,37 +509,6 @@ test('model compatibility rereads a completed environment check without another 
   h.unmount()
 })
 
-test('cold benchmark cards keep version and ready-task counts unknown, including a failed first check', () => {
-  for (const id of ['robocasa', 'libero', 'robotwin', 'simpler', 'maniskill']) {
-    for (const state of ['unchecked', 'error']) {
-      const benchmark = {id, name: id, version: '未安装', tasks: [{id: 'task', available: false}], backends: [{id: 'engine', name: 'Engine', available: false}], runtime_inspection: {state, checked_at: null}}
-      const h = harness('App.tsx', {benchmark, onSelect() {}}, undefined, 'BenchmarkCard')
-      assert.match(text(h.tree).replace(/\s+/g, ' '), /版本待检查/)
-      assert.match(text(h.tree).replace(/\s+/g, ' '), /尚未检查/)
-      assert.match(text(h.tree).replace(/\s+/g, ' '), /— \/ 1/)
-      assert.doesNotMatch(text(h.tree).replace(/\s+/g, ' '), /未安装|待配置|0 \/ 1/)
-      assert.equal(h.requests.length, 0)
-      h.unmount()
-    }
-  }
-})
-
-test('checked and retained benchmark cards preserve actual version and availability results', () => {
-  const benchmark = {id: 'libero', name: 'LIBERO', version: '1.0.0', tasks: [{id: 'task', available: true}], backends: [{id: 'engine', name: 'Engine', available: true}]}
-  for (const runtime_inspection of [undefined, {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}, {state: 'error', checked_at: '2026-10-26T10:20:30Z', stale: true}]) {
-    const h = harness('App.tsx', {benchmark: {...benchmark, runtime_inspection}, onSelect() {}}, undefined, 'BenchmarkCard')
-    assert.match(text(h.tree).replace(/\s+/g, ' '), /1\.0\.0/)
-    assert.match(text(h.tree).replace(/\s+/g, ' '), /1 \/ 1/)
-    assert.match(text(h.tree).replace(/\s+/g, ' '), /上次检查可运行/)
-    assert.doesNotMatch(text(h.tree).replace(/\s+/g, ' '), /版本待检查|尚未检查/)
-    h.update({benchmark: {...benchmark, runtime_inspection, version: '未安装', backends: [{id: 'engine', name: 'Engine', available: false}]}})
-    assert.match(text(h.tree).replace(/\s+/g, ' '), /未安装/)
-    assert.match(text(h.tree).replace(/\s+/g, ' '), /0 \/ 1/)
-    assert.match(text(h.tree).replace(/\s+/g, ' '), /待配置/)
-    h.unmount()
-  }
-})
-
 test('unchecked task and backend choices explain the check requirement without relaxing launch gates', () => {
   const benchmark = {id: 'libero', name: 'LIBERO', tasks: [{id: 'task', name: 'Task', available: false}], backends: [{id: 'mujoco', name: 'MuJoCo', available: false}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
   const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'libero', setSelected() {}, onCreated() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')

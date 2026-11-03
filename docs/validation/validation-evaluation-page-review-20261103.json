@@ -1,0 +1,61 @@
+{
+  "task": "评审组合执行/结果对比，移除重复 Benchmark 目录，记录延期问题",
+  "base_commit": "89c82d3",
+  "branch": "codex/evaluation-page-review",
+  "scope": {
+    "implemented": [
+      "删除模型评测中的 Benchmark 目录及专用组件、筛选状态和52条样式选择器",
+      "旧目录链接规范化到评测方案，保留查询上下文并经过草稿导航保护"
+    ],
+    "reviewed_only": [
+      "组合评测仍有独立价值；历史版本/无效组合、长页、URL状态与草稿保护需后续重组",
+      "结果对比仍有独立价值；跨方案选择残留、候选/重试误标、定位恢复与任务详情衔接需后续修复"
+    ],
+    "deferred_by_user": [
+      "E-INIT: LIBERO按预存储初态固定案例，核对界面和完整恢复链路",
+      "E-VIDEO: 评测运行视频采集、登记、播放链路"
+    ]
+  },
+  "verification": {
+    "frontend": {
+      "passed": 203,
+      "failed": 0,
+      "command": "node --test apps/web/tests/*.test.cjs"
+    },
+    "build": {
+      "result": "passed",
+      "existing_warning": "bundle chunk > 500 kB"
+    },
+    "browser": {
+      "result": "passed",
+      "checks": 12,
+      "mode": "real local API through GET-only preview proxy",
+      "mutating_requests": 0,
+      "evidence": "preview-smoke.json"
+    },
+    "css": {
+      "removed_directory_selectors": 52,
+      "remaining_rule_selectors": 861,
+      "remaining_rules_and_media_contexts_identical": true
+    },
+    "platform_regression": {
+      "command": "python -m pytest -q (isolated data/cache/basetemp)",
+      "passed": 7566,
+      "skipped": 3,
+      "failed": 0,
+      "warnings": 3,
+      "exit_code": 0,
+      "evidence": "regression/pytest.xml"
+    }
+  },
+  "limits": [
+    "未修改组合执行或比较计算/状态；评审发现不代表已修复",
+    "未运行模型/GPU或完整Benchmark长测，未变更协议及执行身份",
+    "窄屏检查仅断言无水平溢出；截图仍有侧栏遮挡，不代表完整移动端布局验收"
+  ],
+  "evidence": ".local-data/validation/evaluation-page-review-20261103/",
+  "integration": {
+    "status": "pre-merge checks passed; main smoke pending",
+    "push": false
+  }
+}

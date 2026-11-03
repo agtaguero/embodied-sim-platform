@@ -13,6 +13,25 @@ vm.runInNewContext(fetchHarness + '\nmodule.exports = {harness,nodes,text,find};
 const {harness, nodes, text, find} = moduleHarness.exports
 const control = (h, type, label) => nodes(h.tree).find(node => node?.type === type && node.props['aria-label'] === label)
 
+test('evaluation navigation retains task workflows without the redundant benchmark directory', () => {
+  const h = harness('App.tsx', {routeHash: '#/evaluation/composed'})
+  assert.doesNotMatch(text(h.tree), /Benchmark 目录/)
+  assert.match(text(h.tree), /组合任务执行/)
+  assert.match(text(h.tree), /结果对比/)
+  assert.equal(h.hash, '#/evaluation/composed')
+  h.unmount()
+})
+
+test('retired benchmark directory links open saved plans and preserve encoded context', () => {
+  for (const query of ['', '?plan=saved%2Fplan&benchmark=libero']) {
+    const h = harness('App.tsx', {routeHash: '#/evaluation/benchmarks' + query})
+    assert.equal(h.hash, '#/evaluation/protocols' + query)
+    assert.match(text(h.tree), /评测方案/)
+    assert.doesNotMatch(text(h.tree), /Benchmark 目录/)
+    h.unmount()
+  }
+})
+
 test('single-model execution pauses reads while hidden and retains the unsubmitted seed', async () => {
   const benchmark = {id: 'libero', name: 'LIBERO', backends: [], tasks: [{id: 'task', name: 'Task', suite: 'libero_10'}]}
   const h = harness('ModelCenter.tsx', {active: false, model: {id: 'model'}, benchmarks: [benchmark], refreshToken: 0, showNotice() {}, onSelectRun() {}}, undefined, 'EvaluationWorkbench')
