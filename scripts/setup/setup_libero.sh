@@ -3,19 +3,16 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 runtime_dir="$project_dir/.runtimes/libero"
 source_dir="$project_dir/.runtimes/libero-source"
 revision="8f1084e3132a39270c3a13ebe37270a43ece2a01"
 upstream="https://github.com/Lifelong-Robot-Learning/LIBERO.git"
-local_source="/home/byd/Projects/Isaac-GR00T/external_dependencies/LIBERO"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
-[[ -x "$uv_bin" ]] || { echo 'Install uv or set UV_BIN to its executable.' >&2; exit 1; }
+sim_platform_require_uv "$uv_bin"
 if [[ ! -d "$source_dir" ]]; then
   source_repository="${LIBERO_SOURCE_REPOSITORY:-$upstream}"
-  if [[ -z "${LIBERO_SOURCE_REPOSITORY:-}" && -e "$local_source/.git" ]]; then
-    source_repository="$local_source"
-  fi
   git clone --no-hardlinks --no-checkout "$source_repository" "$source_dir"
   git -C "$source_dir" checkout --detach "$revision"
 fi

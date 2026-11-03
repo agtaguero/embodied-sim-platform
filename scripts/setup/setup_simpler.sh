@@ -2,11 +2,13 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
+sim_platform_require_uv "$uv_bin"
 source_dir="$project_dir/.runtimes/simpler-source"
 runtime_dir="$project_dir/.runtimes/simpler"
 revision="eddb5690749a1e34267807c0f7b5eede323918d7"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
 if [[ ! -d "$source_dir/.git" ]]; then
   git clone --no-checkout https://github.com/simpler-env/SimplerEnv.git "$source_dir"
   git -C "$source_dir" checkout --detach "$revision"

@@ -3832,11 +3832,23 @@
       "plan_sha256": "917f810f73e1d76881379c7017b8fd205b86df409fe17ce40f24b3ede3d2f3d5",
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g1-20261028/continuation-report.json",
       "resumed_success_count": 14,
-      "status": "passed",
+      "status": "pending_revalidation",
       "worker_code_sha256": "67a6be8ba7791db16cee09ae32ef27b921ce0b0cf51dc47eb42360afb78a340b",
       "report_sha256": "9b56a79786f2cea54d1afe76c322299db69d80bf781ae6d68d3399c818bad6bc",
       "provider_code_sha256": "4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554",
-      "scope": "G1: PickPlaceCounterToSink/PandaOmron official pretrain template; locally validated dependency compatibility stack; 10 adapted official LeRobot inputs, not original published HDF5"
+      "scope": "G1: PickPlaceCounterToSink/PandaOmron official pretrain template; locally validated dependency compatibility stack; 10 adapted official LeRobot inputs, not original published HDF5",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.PickPlaceCounterToSink.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenDrawer.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3850,8 +3862,20 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/OpenDrawer/formal-report.json",
       "report_sha256": "a74de1d15ecefce8a3b568b28495d003bac3dfdd478ce78f3a753a67c74f2da4",
       "scope": "OpenDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official any-step OR, final19/20",
-      "status": "passed",
-      "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df"
+      "status": "pending_revalidation",
+      "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenDrawer.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseDrawer.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3865,8 +3889,20 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-drawers-20261028/CloseDrawer/formal-report.json",
       "report_sha256": "a9032491286aad7b3915b6ef26eeee1e10ffcfb82cafaea2d04879db40fb7eaa",
       "scope": "CloseDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official any-step OR, final19/20",
-      "status": "passed",
-      "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df"
+      "status": "pending_revalidation",
+      "worker_code_sha256": "c750493cf10861d8c5362fa9f2046fb7d587994291809cea7dc7ea0b6b7a49df",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseDrawer.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseFridgeDrawer.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3881,7 +3917,19 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/CloseFridgeDrawer/formal-report.json",
       "report_sha256": "72f667cb0d1ddd8839b974bf1c349c0e5b244e6db4d795ba080d202df0fb4014",
       "scope": "CloseFridgeDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final19/20",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseFridgeDrawer.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenFridgeDrawer.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3896,7 +3944,19 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/OpenFridgeDrawer/formal-report.json",
       "report_sha256": "39a622c07908b97f76a65622cc89ab4a1fbed2e491471eb0bffd0f4ba4d45c56",
       "scope": "OpenFridgeDrawer/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenFridgeDrawer.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.SlideDishwasherRack.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3911,7 +3971,19 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-fridge-rack-20261028/SlideDishwasherRack/formal-report.json",
       "report_sha256": "23ed18194cc0acec4599196fbcfc167e9fd940b284188ec09d1654fb538d6492",
       "scope": "SlideDishwasherRack/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.SlideDishwasherRack.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.SlideOvenRack.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3926,7 +3998,19 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideOvenRack/formal-report.json",
       "report_sha256": "7e4f5b8e4c5228b6e5b64944b29346445dfb64c3fd64078f568f3424a800cd5b",
       "scope": "SlideOvenRack/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final18/20",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.SlideOvenRack.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.SlideToasterOvenRack.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3941,7 +4025,19 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-next-racks-20261028/SlideToasterOvenRack/formal-report.json",
       "report_sha256": "f5580c518c90b12aa316e5f7489c6f5106c644ddb9a38597884bf1b177c3593a",
       "scope": "SlideToasterOvenRack/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.SlideToasterOvenRack.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenOven.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3956,7 +4052,19 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/OpenOven/formal-report.json",
       "report_sha256": "8f3bbcd8bde6ab2fa0e81ce5896063fd885371c3f0d17b0586c2b99dd9548861",
       "scope": "OpenOven/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final20/20",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenOven.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseOven.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3971,7 +4079,19 @@
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-doors-20261028/CloseOven/formal-report.json",
       "report_sha256": "9acfb6c5bc7031be0daecd24158fff475dde26057cccec9eceb8a545e681b283",
       "scope": "CloseOven/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; official default PandaGripper; official any-step OR, final18/20",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseOven.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenToasterOvenDoor.mimicgen.v1": {
       "accepted_episodes": 20,
@@ -3995,7 +4115,19 @@
       "original_target_reached": true,
       "original_dataset_status": "READY",
       "scope": "OpenToasterOvenDoor/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; default PandaGripper; official any-step 20, final19/20; minimum10 offline acceptance, original target20/status unchanged",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenToasterOvenDoor.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseToasterOvenDoor.mimicgen.v1": {
       "accepted_episodes": 11,
@@ -4019,10 +4151,22 @@
       "original_target_reached": false,
       "original_dataset_status": "PARTIAL",
       "scope": "CloseToasterOvenDoor/PandaOmron official same-name MimicGen template; 10 adapted official LeRobot inputs; default PandaGripper; official any-step 11, final11/11; minimum10 offline acceptance, original target20/status unchanged",
-      "status": "passed"
+      "status": "pending_revalidation",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseToasterOvenDoor.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenDishwasher.mimicgen.v1": {
-      "status": "accepted_partial",
+      "status": "pending_revalidation",
       "accepted_episodes": 6,
       "commands": 974,
       "dataset_sha256": "2c97ff71dbec0f9d0c3ada3a509ab5fa41bbcbb5141b73894827004020eaf385",
@@ -4043,10 +4187,22 @@
       "cumulative_attempted_candidates": 200,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/OpenDishwasher/admission-report-v2.json",
       "report_sha256": "3aa8a838e592a9b55b26885430e4c561ecd75d6ba759711af1ae472dd5ee6800",
-      "scope": "OpenDishwasher/PandaOmron official same-name MimicGen; 6/10 audited native successes; 156 HDF5 arrays and training reader verified; original report failed and manifest PARTIAL retained"
+      "scope": "OpenDishwasher/PandaOmron official same-name MimicGen; 6/10 audited native successes; 156 HDF5 arrays and training reader verified; original report failed and manifest PARTIAL retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "accepted_partial",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenDishwasher.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseDishwasher.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1526,
       "dataset_sha256": "4ac460ee9b471b9aadf914fa372363c82921c1c8e8e677c4439c461f26e90f89",
@@ -4063,10 +4219,22 @@
       "cumulative_attempted_candidates": 35,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-dishwasher-doors-20261029/CloseDishwasher/admission-report-v2.json",
       "report_sha256": "574675bde74257a9f01f9297db4430a262064b1d1eea1732a9cbd7072c311a0b",
-      "scope": "CloseDishwasher/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and training reader verified; original report passed and manifest READY retained"
+      "scope": "CloseDishwasher/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and training reader verified; original report passed and manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseDishwasher.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenMicrowave.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 2856,
       "dataset_sha256": "6fe8551dfb98da959ab6582195c244804d9949ff3a54d7926c8cf0fa6c4bcb31",
@@ -4083,10 +4251,22 @@
       "cumulative_attempted_candidates": 41,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/OpenMicrowave/admission-report-v2.json",
       "report_sha256": "dc0b1a73acf03f83a08cc3ee22c3f8d60b517df170de201bef8f36d5ba3d079b",
-      "scope": "OpenMicrowave/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "OpenMicrowave/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenMicrowave.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseMicrowave.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 2196,
       "dataset_sha256": "1f4f22624236a1c6aff8c7c690bc80a64d65f397e9c4be8b8af8b4fa1ea6caa3",
@@ -4103,10 +4283,22 @@
       "cumulative_attempted_candidates": 38,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-doors-20261029/CloseMicrowave/admission-report-v2.json",
       "report_sha256": "7b4ef19c44605a1d7e971fa40d123ba80c233ea8772780c852579714bb93fad8",
-      "scope": "CloseMicrowave/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "CloseMicrowave/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseMicrowave.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenStandMixerHead.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1263,
       "dataset_sha256": "c7eed6158ee2067969afad87e8b81fe7884ac3306f3f4ec94c7e33d28a881097",
@@ -4123,10 +4315,22 @@
       "cumulative_attempted_candidates": 99,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/OpenStandMixerHead/admission-report-v2.json",
       "report_sha256": "7bf1155b0b53e21c86eb15109bac565a674818236aa2825765762d406d618685",
-      "scope": "OpenStandMixerHead/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "OpenStandMixerHead/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenStandMixerHead.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseStandMixerHead.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1039,
       "dataset_sha256": "d5568e9c1082513fe700f62a4ebc0cfde160ee6fa4d1419c42577dfb2a0b81d1",
@@ -4143,10 +4347,22 @@
       "cumulative_attempted_candidates": 22,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stand-mixer-heads-20261029/CloseStandMixerHead/admission-report-v2.json",
       "report_sha256": "76fbae6f01d715f45b8769ebed7df05c9932d88ceb09456e5ebb402b8e667f94",
-      "scope": "CloseStandMixerHead/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "CloseStandMixerHead/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseStandMixerHead.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenElectricKettleLid.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1196,
       "dataset_sha256": "86d5e5a0343c280174a59b392411fae3959400d0493844a6e45a5ece47ad9e4b",
@@ -4163,10 +4379,22 @@
       "cumulative_attempted_candidates": 15,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/OpenElectricKettleLid/admission-report-v2.json",
       "report_sha256": "62dd35406e3c88b7200e15fcd8b0ca603e213dbf9adef11cc9083fede6268540",
-      "scope": "OpenElectricKettleLid/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "OpenElectricKettleLid/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenElectricKettleLid.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseElectricKettleLid.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 819,
       "dataset_sha256": "0119b7e43f18a3fba31af76e9f4c104b617e0fca59f95e76e635e296b6b18bae",
@@ -4183,10 +4411,22 @@
       "cumulative_attempted_candidates": 24,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-lids-20261029/CloseElectricKettleLid/admission-report-v2.json",
       "report_sha256": "2a03a45332e47a08fcda3e5600f169e2fbdc1a3a9765ea311cf60fdacb445102",
-      "scope": "CloseElectricKettleLid/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "CloseElectricKettleLid/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseElectricKettleLid.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOnElectricKettle.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1238,
       "dataset_sha256": "bc4d0fc0fc47f949735f5796138beafb769dbdfee6e9f61ee1d9bf0e608805a0",
@@ -4203,10 +4443,22 @@
       "cumulative_attempted_candidates": 13,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-electric-kettle-power-20261029/TurnOnElectricKettle/admission-report-v2.json",
       "report_sha256": "ac5e382faecd8217c3c9cfafa8f802d62705b2023473b06f261c2d4bebb028fb",
-      "scope": "TurnOnElectricKettle/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOnElectricKettle/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOnElectricKettle.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOnSinkFaucet.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 2447,
       "dataset_sha256": "17cc863f84f5da5be2600941a8eedb5665d7f7249b879991f05b727ebb62836f",
@@ -4223,10 +4475,22 @@
       "cumulative_attempted_candidates": 51,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOnSinkFaucet/admission-report-v2.json",
       "report_sha256": "ce5637a55b7cbd6aa015ddf3f17b75335aa03cc55d69f1eb9c7347389c3d276f",
-      "scope": "TurnOnSinkFaucet/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOnSinkFaucet/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOnSinkFaucet.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOffSinkFaucet.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1441,
       "dataset_sha256": "62ed8648b37b78c556ffc8e4beca396f8793d591449cf60a29a9ee73fcfed53c",
@@ -4243,10 +4507,22 @@
       "cumulative_attempted_candidates": 24,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-faucets-20261029/TurnOffSinkFaucet/admission-report-v2.json",
       "report_sha256": "b8c49806f045d571cfc3d3369943a454232c227902ba309277d98776734059e2",
-      "scope": "TurnOffSinkFaucet/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOffSinkFaucet/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOffSinkFaucet.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOnMicrowave.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1273,
       "dataset_sha256": "1d4c7d059e8f0fb67b478c2b1363693ca37f73c5e4b8fe47ab4ebc054128f292",
@@ -4263,10 +4539,22 @@
       "cumulative_attempted_candidates": 15,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOnMicrowave/admission-report-v2.json",
       "report_sha256": "3c55f2e644a6770900e559a1a862737a047d8cbc8e3b67d09fff915bb4fd2a2f",
-      "scope": "TurnOnMicrowave/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOnMicrowave/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOnMicrowave.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOffMicrowave.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1561,
       "dataset_sha256": "589d27aacd5f71ce7a64a5ef47df7bcb0fca43904b79731d5c10bdd80e074d3d",
@@ -4283,10 +4571,22 @@
       "cumulative_attempted_candidates": 20,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-microwave-power-20261029/TurnOffMicrowave/admission-report-v2.json",
       "report_sha256": "457e4be7ccb7232b253c5c1ef408577152210a11ff7bb71802954d688cb43636",
-      "scope": "TurnOffMicrowave/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOffMicrowave/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOffMicrowave.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOnStove.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 2028,
       "dataset_sha256": "3bab4f07b9e1e9aae8ac63dc4f9bffc5c6b1d3cfc36468beeba24c395db03c6d",
@@ -4303,10 +4603,22 @@
       "cumulative_attempted_candidates": 32,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOnStove/admission-report-v2.json",
       "report_sha256": "619bd2921ed2da319dfb413c4791d26359bdd94f0c98de3a24c1aced55ac9c7d",
-      "scope": "TurnOnStove/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOnStove/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOnStove.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOffStove.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 3286,
       "dataset_sha256": "58cdead042eccbf0f2f1da5e02573509303ebc12ceb1c585da731871a55e4de4",
@@ -4323,10 +4635,22 @@
       "cumulative_attempted_candidates": 73,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-stove-power-20261029/TurnOffStove/admission-report-v2.json",
       "report_sha256": "3e1ae6c45db6d0be167bfcc2913195538cf7bbdbf8a4a6cd266469d6c24147a1",
-      "scope": "TurnOffStove/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOffStove/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOffStove.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenBlenderLid.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 2079,
       "dataset_sha256": "cfdd6ba735589111e804fce3d45c0f3bfd396353ba8424a3e57b8ccc80dceab4",
@@ -4343,10 +4667,22 @@
       "cumulative_attempted_candidates": 16,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/OpenBlenderLid/admission-report-v2.json",
       "report_sha256": "e2766e8ae86d4147dc5074561834bcdc1f8392fd67a1b48b783732e046542bfd",
-      "scope": "OpenBlenderLid/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "OpenBlenderLid/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenBlenderLid.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseBlenderLid.mimicgen.v1": {
-      "status": "accepted_partial",
+      "status": "pending_revalidation",
       "accepted_episodes": 1,
       "commands": 291,
       "dataset_sha256": "d37ae7329edfbefee962e28af41de96bc07cb7ce32279b11269d2110ddcd50bd",
@@ -4367,10 +4703,22 @@
       "cumulative_attempted_candidates": 155,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-lids-20261029/CloseBlenderLid/admission-report-v2.json",
       "report_sha256": "23cb19a157eea657b36ad813f03f66bacae4789b1baf7e09694747ec5efbb699",
-      "scope": "CloseBlenderLid/PandaOmron official same-name MimicGen; 1/10 audited native successes; 25 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained"
+      "scope": "CloseBlenderLid/PandaOmron official same-name MimicGen; 1/10 audited native successes; 25 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "accepted_partial",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseBlenderLid.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOnBlender.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1068,
       "dataset_sha256": "63d435bd305d44318b0d6ccfc9a71f51e17de24c56503d2864dc19040e425577",
@@ -4387,10 +4735,22 @@
       "cumulative_attempted_candidates": 40,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-blender-power-20261029/TurnOnBlender/admission-report-v2.json",
       "report_sha256": "13f0634d9c2c8570b7519805f35c771f0f0c42a9f318ec138d70470cc4360050",
-      "scope": "TurnOnBlender/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOnBlender/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOnBlender.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CoffeeServeMug.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1803,
       "dataset_sha256": "3c0c9ce76ba3801c1ca098e2bf43f926f414cc97b166de7ba50bde857eec2660",
@@ -4407,10 +4767,22 @@
       "cumulative_attempted_candidates": 27,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/CoffeeServeMug/admission-report-v2.json",
       "report_sha256": "aa206245e51facfc309a6f10ad2059cfed55218a0748cdc3698f95d04f71bf8c",
-      "scope": "CoffeeServeMug/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "CoffeeServeMug/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CoffeeServeMug.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CoffeeSetupMug.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 2380,
       "dataset_sha256": "f3b1a81111a1708b8caa020308f73d7580fb6d453a8d065806a7139476b9daf6",
@@ -4427,10 +4799,22 @@
       "cumulative_attempted_candidates": 25,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/CoffeeSetupMug/admission-report-v2.json",
       "report_sha256": "c18e321bb1483e1ea79d3642651ca542fc97aa768f646ef6e7dbc2f29ac0875e",
-      "scope": "CoffeeSetupMug/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "CoffeeSetupMug/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CoffeeSetupMug.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.StartCoffeeMachine.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1316,
       "dataset_sha256": "d0609c6aaecd84fc7ccacfc3647d9c189a1cf144e466c97bd3405f071606deea",
@@ -4447,10 +4831,22 @@
       "cumulative_attempted_candidates": 63,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-coffee-20261029/StartCoffeeMachine/admission-report-v2.json",
       "report_sha256": "e253722c0e276e51cb940d323c2023d91d22ef449274c0be2008374fd2128a6f",
-      "scope": "StartCoffeeMachine/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "StartCoffeeMachine/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.StartCoffeeMachine.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseCabinet.mimicgen.v1": {
-      "status": "accepted_partial",
+      "status": "pending_revalidation",
       "accepted_episodes": 5,
       "commands": 1308,
       "dataset_sha256": "52ed7be0a6f9ff072ca829016dcd7ff45519012eb2b36a8310a647bca76f237a",
@@ -4471,10 +4867,22 @@
       "cumulative_attempted_candidates": 166,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseCabinet/admission-report-v2.json",
       "report_sha256": "474a6b6bccf4224f7ffcc3f3fd84d7d68a3802b716e15572492a9a5fd62f47a3",
-      "scope": "CloseCabinet/PandaOmron official same-name MimicGen; 5/10 audited native successes; 130 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained"
+      "scope": "CloseCabinet/PandaOmron official same-name MimicGen; 5/10 audited native successes; 130 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "accepted_partial",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseCabinet.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.CloseFridge.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1380,
       "dataset_sha256": "a9608c08b80457fd8a4b080051800344dd305f6c8947328c84bc00534b0f6fc5",
@@ -4491,10 +4899,22 @@
       "cumulative_attempted_candidates": 131,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-close-20261029/CloseFridge/admission-report-v2.json",
       "report_sha256": "c10d3aa730165f13ba6fb71d77b7b596a58ace4e864d4e403eb960e4c154a678",
-      "scope": "CloseFridge/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "CloseFridge/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.CloseFridge.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenCabinet.mimicgen.v1": {
-      "status": "accepted_partial",
+      "status": "pending_revalidation",
       "accepted_episodes": 2,
       "commands": 824,
       "dataset_sha256": "e4e013ea5341d7f653ff6e84b188447c310be8570036fdd080e9a490f682f270",
@@ -4515,10 +4935,22 @@
       "cumulative_attempted_candidates": 121,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenCabinet/admission-report-v2.json",
       "report_sha256": "2b0221dd81cc209ba58921f7a95ca8fc1516239f00299dfe7b5628861ac3f6ad",
-      "scope": "OpenCabinet/PandaOmron official same-name MimicGen; 2/10 audited native successes; 52 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained"
+      "scope": "OpenCabinet/PandaOmron official same-name MimicGen; 2/10 audited native successes; 52 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "accepted_partial",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenCabinet.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.OpenFridge.mimicgen.v1": {
-      "status": "accepted_partial",
+      "status": "pending_revalidation",
       "accepted_episodes": 6,
       "commands": 2871,
       "dataset_sha256": "f9275f422f95d24e44ca57489d6a7738ea920a2ced9b02d8646e88df91d4659b",
@@ -4539,10 +4971,22 @@
       "cumulative_attempted_candidates": 123,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-cabinet-fridge-open-20261029/OpenFridge/admission-report-v2.json",
       "report_sha256": "31eed0c1a5d246cc494b6160f772a0a70b7d94df3978575dc8b3245f1ecc443b",
-      "scope": "OpenFridge/PandaOmron official same-name MimicGen; 6/10 audited native successes; 156 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained"
+      "scope": "OpenFridge/PandaOmron official same-name MimicGen; 6/10 audited native successes; 156 HDF5 arrays and all training transitions verified; original formal failed, job cancelled, manifest PARTIAL retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "accepted_partial",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.OpenFridge.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.PreheatOven.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1836,
       "dataset_sha256": "55a0d68b30d636502f5acf827ca180cdbd0356d596849a6e6816f048ad81d367",
@@ -4559,10 +5003,22 @@
       "cumulative_attempted_candidates": 44,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-oven-preheat-20261029/PreheatOven/admission-report-v2.json",
       "report_sha256": "f881c7eca735272915946806691bd512dc25c738c72a740ed300f13426049acf",
-      "scope": "PreheatOven/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "PreheatOven/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.PreheatOven.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.AdjustWaterTemperature.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1911,
       "dataset_sha256": "c0565b6056568e186ec18b9b9f6870b99c385ac2e32e52ed21ac07e0760f1407",
@@ -4579,10 +5035,22 @@
       "cumulative_attempted_candidates": 67,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/AdjustWaterTemperature/admission-report-v2.json",
       "report_sha256": "f716b82954cb50aa394895b8989691488ca84c95f27927a8ee23fe8699eeb795",
-      "scope": "AdjustWaterTemperature/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "AdjustWaterTemperature/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.AdjustWaterTemperature.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnSinkSpout.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1119,
       "dataset_sha256": "9177ec676a704459f5362d6d8d9c9ca86c2473d8820356c92b57fac231d20384",
@@ -4599,10 +5067,22 @@
       "cumulative_attempted_candidates": 60,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-sink-temperature-spout-20261030/TurnSinkSpout/admission-report-v2.json",
       "report_sha256": "30c16a4706880888f600d100dd67a1421942def868bf3d41caa05ab800f496b6",
-      "scope": "TurnSinkSpout/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnSinkSpout/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnSinkSpout.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOnToaster.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 968,
       "dataset_sha256": "7f226c86b6d21aa191d3b48e4ff71b291397f5841540cd57953f8bc2ae03d701",
@@ -4619,10 +5099,22 @@
       "cumulative_attempted_candidates": 33,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-power-20261030/TurnOnToaster/admission-report-v2.json",
       "report_sha256": "f2bdf30c2882384e5b08627a2119cfe725c40a18511e563e49b833c9a99becee",
-      "scope": "TurnOnToaster/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOnToaster/PandaOmron official same-name MimicGen; 10/10 audited native successes; 260 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOnToaster.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.AdjustToasterOvenTemperature.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 2065,
       "dataset_sha256": "17db7bb703f57b84fed6fca33741de87be092d405171f82484429c84ab590513",
@@ -4639,10 +5131,22 @@
       "cumulative_attempted_candidates": 40,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/AdjustToasterOvenTemperature/admission-report-v2.json",
       "report_sha256": "ed64a5743315f837eb7912231bc4f1db214290f7cf0df55e8e5d8b82966b47c3",
-      "scope": "AdjustToasterOvenTemperature/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "AdjustToasterOvenTemperature/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.AdjustToasterOvenTemperature.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robocasa.TurnOnToasterOven.mimicgen.v1": {
-      "status": "passed",
+      "status": "pending_revalidation",
       "accepted_episodes": 10,
       "commands": 1685,
       "dataset_sha256": "34e21e5053b42e89c817caed850c5c60e0766042427d7f59381c09d2c6224ad5",
@@ -4659,7 +5163,19 @@
       "cumulative_attempted_candidates": 25,
       "report": "/home/byd/Projects/sim-platform/.local-data/validation/robocasa-mimicgen-g2-toaster-oven-controls-20261030/TurnOnToasterOven/admission-report-v2.json",
       "report_sha256": "9eee7c214627523f856b2ca9df6b0d5c1f3ef28ca0bb6f495d32b8428130c23d",
-      "scope": "TurnOnToasterOven/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained"
+      "scope": "TurnOnToasterOven/PandaOmron official same-name MimicGen; 10/10 audited native successes; 250 HDF5 arrays and all training transitions verified; original formal passed, job succeeded, manifest READY retained",
+      "accepted_episodes_scope": "historical_before_runtime_migration",
+      "revalidation": {
+        "migration_id": "self-contained-runtime-20261103",
+        "reason": "Runtime and native asset paths were localized. The user limited this migration to core validation; formal generation revalidation is pending. Historical accepted episode counts do not qualify the new execution identity.",
+        "validation_performed": false,
+        "previous_status": "passed",
+        "previous_evidence_archive": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+        "previous_evidence_archive_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+        "previous_recipe_key": "robocasa.TurnOnToasterOven.mimicgen.v1",
+        "previous_asset_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+        "current_asset_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a"
+      }
     },
     "robotwin.stack_blocks_two.randomized.script.v1": {
       "status": "accepted_partial",

@@ -53,18 +53,24 @@ git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar
 
 ## 本机环境和数据
 
-本机存储按运行环境、运行资产、安装缓存、下载暂存和记录分工。虚拟环境的 shebang、editable 安装及固定源码存在绝对路径，因此环境和源码继续保持原位置；可独立迁移的资产和安装材料使用下述目录。
+本机存储按运行环境、运行资产、安装缓存、下载暂存和记录分工。2026-11-03 将本机环境原来依赖的 home 下 Python、Conda 环境、工具和 RoboCasa 资产收口到工程目录，具体映射见下文。虚拟环境的 shebang、editable 安装和固定源码仍包含工程绝对路径，因此这次收口不代表整个文件夹可以任意改名或移动。
 
 | 目录 | 用途 | 约定 |
 |---|---|---|
 | `.venv/` | 控制面 Python 环境 | 启动入口继续使用 |
 | `.runtimes/<名称>/`、`.runtimes/*-source/` | 独立环境、固定版本源码和工具环境 | 保持原路径；源码自带的资产继续跟随源码 |
+| `.runtimes/python/` | 工程内 uv 管理的 Python 基础安装 | 当前保留 CPython 3.11.16、3.12.14 及目录内版本别名；虚拟环境需要其解释器与标准库 |
+| `.runtimes/conda/{alpha-seed-mujoco,robocasa}/` | 工程内复制并重定位的 Conda 环境 | ManiSkill/IsaacLab 解释器基底和 RoboCasa 依赖；不是可丢弃的安装缓存 |
+| `.runtimes/tools/{bin,node,ov-hub}/` | uv/uvx、Node.js/npm、Omniverse Hub 安装 | 工程入口优先使用；缺少工具时明确报错，不自动下载替代解释器 |
 | `.runtimes/assets/` | 独立运行资产 | 当前保留 `maniskill/data`、`maniskill/physx`；缺失标记也是有效状态数据 |
 | `.models/` | 三套预训练模型和安装元数据 | 保持权重与安装摘要 |
 | `.local-data/` | 数据库、模型注册、运行产物、日志、媒体和 fixture | 保持用户记录；普通启动检查使用临时数据目录 |
 | `.local-data/generation/`、`.local-data/datasets/` | 冻结生成计划、候选账本与独立发布的数据集 | 不随评测记录删除；不提交原始轨迹 |
+| `.local-data/runtime-home/` | 工程进程默认使用的 home | 保存第三方库默认的用户配置/数据；与真实 `/home/byd` 分开，不复制个人凭据 |
 | `.runtimes/generation-maniskill/` | 专用 NumPy / SciPy 规划运行环境 | 只读复用原 ManiSkill 其余依赖，不改变评测环境 |
 | `.cache/uv*`、`.cache/robotwin`、`.cache/robocasa` | 包安装与原生/JIT 构建缓存 | 原位保留，不能按体积直接认定为重复垃圾 |
+| `.cache/conda/`、`.cache/pip/`、`.cache/npm/` | 工程内包安装材料与缓存 | Conda 迁移使用已有归档和离线复制；保留可复用安装包 |
+| `.cache/ov/`、`.cache/nvidia/`、`.cache/{torch*,triton,numba,matplotlib}/` | Hub、GPU、编译及绘图缓存 | 工程进程默认落在这里；不能据此删除其他程序仍使用的 home 缓存 |
 | `.cache/wheels/` | 按模型或基准分类的 wheel 安装包 | 保留原文件及硬链接；`robotwin-verified` 使用指向兄弟目录的相对安装链接 |
 | `.cache/downloads/` | 归档下载、模型与 wheel 下载暂存 | 与实际运行资产分开；已下载的有效安装归档继续保留 |
 | `.cache/huggingface/` | Hugging Face/Xet 缓存 | ManiSkill 缓存位于 `maniskill/` 子目录；不与运行资产混放 |
@@ -72,7 +78,43 @@ git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar
 | `validation-local/` | 本机历史验收产物 | 保留精简证据及后续明确依赖的数据；清理过时大产物 |
 | `.local-data/validation/` | 隔离验证批次与诊断 | 执行下述测试产物保留规则；不能整目录清空 |
 
-安装诊断资料放在 `.local-data/logs/setup/`。实际 RoboCasa 环境当前由本机设置指向外部 Conda 环境，项目内的固定源码继续使用；不能把整个工程文件夹视为可随意搬动的完整 Python 安装。
+安装诊断资料放在 `.local-data/logs/setup/`。本机 RoboCasa 的设置现指向 `.runtimes/conda/robocasa/bin/python`，源码仍使用 `.runtimes/robocasa-source`；`.runtimes/generation-robocasa` 是指向工程内 `conda/robocasa` 的相对链接。控制面及部分 Python 3.10 环境仍使用 `/usr/bin/python3.10` 与系统标准库；Linux 系统库、OpenGL/EGL/Vulkan 和 GPU 驱动仍由操作系统提供。
+
+### Home 依赖收口与恢复（2026-11-03）
+
+下表中的工程根目录为 `/home/byd/Projects/sim-platform`，右列均相对该目录。迁移复用本机已有内容，外部原件保持原样；表格记录的是当前路径绑定，不是删除外部目录的清单。
+
+| 迁移前外部依赖 | 工程内对应位置与处理 |
+|---|---|
+| `/home/byd/.local/share/uv/python/cpython-3.11.16-linux-x86_64-gnu` | `.runtimes/python/cpython-3.11.16-linux-x86_64-gnu`，连同 `cpython-3.11-linux-x86_64-gnu` 版本别名 |
+| `/home/byd/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu` | `.runtimes/python/cpython-3.12.14-linux-x86_64-gnu`，连同 `cpython-3.12-linux-x86_64-gnu` 版本别名 |
+| `/home/byd/miniconda3/envs/alpha-seed-mujoco` | `.runtimes/conda/alpha-seed-mujoco`；保留已装包版本，依据本地安装包修正包含旧前缀的文件 |
+| `/home/byd/miniconda3/envs/robocasa` | `.runtimes/conda/robocasa`；离线复制、修正前缀与原生库路径，再更新本机设置 |
+| `/home/byd/Projects/robocasa` 的 editable 源码引用 | `.runtimes/robocasa-source` 的既有固定版本源码 |
+| `/home/byd/Projects/robocasa/robocasa/models/assets` | `.runtimes/robocasa-source/robocasa/models/assets`；把逐文件外部软链接物化为独立普通文件，逐文件校验原内容 |
+| `/home/byd/Projects/robosuite` 的 editable 源码引用 | `.runtimes/robocasa-robosuite-source`；复用已有同版本源码，核验共有文件内容一致 |
+| `/home/byd/.local/bin/{uv,uvx}` | `.runtimes/tools/bin/{uv,uvx}` |
+| `/home/byd/.nvm/versions/node/v24.13.0` | `.runtimes/tools/node`，包含 Node.js 和 npm |
+| `/home/byd/.local/share/ov/pkg/hub-2.3.0` | `.runtimes/tools/ov-hub`；工程子进程使用独立 exclusive 实例 |
+| `/home/byd/.cache/ov` 的静态下载与构建缓存 | `.cache/ov`；复制并逐文件校验 1,079 个文件，约 7.46 GiB，排除活动 Hub 数据库及锁 |
+| home 下各工具默认缓存位置 | 工程 `.cache/` 的对应子目录；这是后续读写默认值的收口，不表示搬走了所有原缓存 |
+
+启动与安装入口通过 [runtime_paths.sh](../scripts/lib/runtime_paths.sh) 设置工程工具和缓存。默认 home 为 `.local-data/runtime-home`，XDG 配置和数据目录位于该 home 下；`XDG_CACHE_HOME` 默认是工程 `.cache`。PATH 固定为工程工具加系统目录，清理继承的 Python/Conda 环境与外部动态库路径。UV 禁止自动下载 Python，优先查找本地安装，同时允许系统 Python 3.10。模型适配器仍可选择自己的已验证 Hugging Face 快照；通用入口不额外设置会覆盖该选择的 `HF_HUB_CACHE`。Hub 使用工程副本、`.cache/ov/cache/hub` 和 `.local-data/logs/ov/hub`，不停止或改写宿主已有的共享 Hub。直接运行第三方命令时也必须带入工程环境设置；显式覆盖 `SIM_PLATFORM_RUNTIME_HOME`、`SIM_PLATFORM_SYSTEM_PATH`、工具路径或缓存变量可以重新引入工程外依赖，应在覆盖后重新审计。
+
+Python 收口工具为 [localize_python_environments.py](../scripts/dev/localize_python_environments.py)，默认打印预检计划，`prepare` 与 `rewire` 分阶段处理本地副本和解释器绑定。资产复用入口 [link_assets.py](../config/runtime-specs/robocasa/link_assets.py) 现在复制实际文件，拒绝覆盖不同内容、目录链接越界及遗留外部链接；`--dry-run` 仅预检。它们不是用于删除 home 原件的工具。
+
+这次资产路径变化同时改变 MimicGen 执行身份。旧清单原字节保留后，通过正式 `prepare_manifest` 完整读取两套资产树的 124,376 个文件，确认内容摘要未变，再更新 42 个当前配置绑定。用户本次选择只完成迁移和核心验证，**43 项 RoboCasa MimicGen 正式生成验收明确保留为 `pending_revalidation`**；历史成功条数和报告仍表示迁移前结果，不能继续准入新执行身份。其他 207 项生成证据条目保持不变。资产清单核验、准入阻断测试及未覆盖范围见[专项记录](validation/validation-mimicgen-runtime-localization-20261103.json)；目录布局与资产字节一致本身不代表模型前向或原生闭环已验收。
+
+迁移、隔离检查与核心验证结果汇总于[工程运行依赖迁移记录](validation/validation-self-contained-runtime-20261103.json)。系统 Python 3.10、Linux 系统库和 NVIDIA 驱动仍是宿主依赖；本次迁移不等于完整操作系统镜像，也不保证直接改动工程绝对路径后无需重新定位。
+
+恢复材料位于 `.local-data/validation/self-contained-runtime-20261103/`：
+
+- `asset-cutover.json` 和 `robocasa-assets.before.tar.gz` 保存资产切换与旧树信息。冗余的 `robocasa-assets.before/` 解包树已在逐项核对归档后删除，清单见 `asset-backup-cleanup-files.jsonl.gz`。旧归档包含原软链接，不能替代外部目标文件的备份；恢复这些链接前必须确认外部原件仍存在。
+- `settings.before.json`、`settings.after.json`、`python-rewire-plan.json` 和 `python-rewire.json` 保存设置及解释器、`pyvenv.cfg` 等路径变更的前后值。
+- `mimicgen-manifest/assets-manifest.before.json`、`capability-gate.before.json`、`definitions.before/` 和 `migration-result.json` 保存原清单、原准入证据、旧配置与此次新摘要。旧原生报告不回写。
+- `mimicgen-revalidation-pending/` 只保存43项后续重验的历史预算调查与未启动的调度材料，没有创建自动运行任务。
+
+恢复前先停止平台服务及其评测、生成、训练、安装/下载进程，确认没有运行引用，并单独保存当前本机设置和数据。核对上述摘要和逐项计划后，按所选版本配套恢复解释器路径、源码/资产、设置与清单；不要只回滚 Git 配置而保留另一套环境绑定。恢复旧软链接树需要其外部目标，保留新本地资产则需要与之匹配的新清单。环境或执行身份再次变化后，仍须按正式流程产生新的模型/任务验证证据；不得把历史门禁或报告复制回来冒充当前通过。Git 提交与检查点均不包含这些忽略目录中的实际安装内容和运行数据。
 
 ### 测试产物保留规则（2026-10-25 起）
 
@@ -194,10 +236,14 @@ Git 不包含大数据，不能用切换提交恢复已删除的数组；恢复�
 # 查看基准验收参数
 .venv/bin/python scripts/validation/validate_benchmark_tasks.py --help
 
-# 前端开发 / 构建
-cd apps/web
-npm run dev
-# 或 npm run build
+# 前端构建：从工程根目录，在子 shell 使用工程工具和缓存
+(
+  source scripts/lib/runtime_paths.sh
+  sim_platform_runtime_environment "$PWD"
+  sim_platform_node_path "$PWD"
+  npm --prefix apps/web run build
+  # 开发时将上一行替换为 npm --prefix apps/web run dev
+)
 ```
 
 独立工具通过 `.sim-platform-root` 定位项目，不依赖调用者的工作目录。安装脚本、资源生成工具和实际验收脚本可能写入环境或数据；目录检查不应通过无参数执行这些工具来代替。

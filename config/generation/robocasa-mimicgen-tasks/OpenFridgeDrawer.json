@@ -30,7 +30,7 @@
         "style_ids": -2
       }
     },
-    "assets_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "assets_manifest_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a",
     "runtime_constraints_note": "Tutorial requirements conflict. This isolated compatibility environment preserves RoboCasa numpy2.2.5/torch2.7.1 stack; upstream robomimic exact numerical pins are not satisfied. Only validated task is admitted.",
     "selected_source_episodes": [
       {

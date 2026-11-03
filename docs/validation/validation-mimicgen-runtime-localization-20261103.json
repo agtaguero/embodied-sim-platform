@@ -1,0 +1,399 @@
+{
+  "schema_version": "mimicgen-runtime-localization-validation.v1",
+  "date": "2026-11-03",
+  "migration_id": "self-contained-runtime-20261103",
+  "scope": "User requested migration and core validation only; all 43 formal MimicGen generation revalidations are deferred, not passed.",
+  "native_generation_started": false,
+  "asset_manifest": {
+    "old_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "new_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a",
+    "content_digest_unchanged": "d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1",
+    "full_file_reads": 124376,
+    "size_bytes": 24613429560,
+    "symbolic_links_after": 0,
+    "method": "local_platform.generation.robocasa_mimicgen_assets.prepare_manifest; full-file SHA256 with stable snapshots"
+  },
+  "configuration": {
+    "updated_bindings": 42,
+    "only_manifest_hash_changed": true
+  },
+  "current_admission": {
+    "status": "pending_revalidation",
+    "affected_recipes": 43,
+    "previous_status_counts": {
+      "passed": 38,
+      "accepted_partial": 5
+    },
+    "historical_accepted_counts_preserved": true,
+    "old_report_references_preserved": true,
+    "old_native_reports_byte_unchanged": true,
+    "other_recipe_entries_unchanged": 207,
+    "ui_gate_check": "Matching execution identity plus pending_revalidation remains unavailable; no validated evidence or successful-episode display is exposed."
+  },
+  "archives": {
+    "old_manifest": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/assets-manifest.before.json",
+    "old_manifest_sha256": "3bed5e731de2219cd45c32bbb51ab28b43536b516fb071170bc51d64e95bac3b",
+    "old_gate": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/capability-gate.before.json",
+    "old_gate_sha256": "e5a18797e6b285b066674ba0257e51eabd9ceb6646abd223012050f31f2a1596",
+    "migration_result": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/migration-result.json",
+    "migration_result_sha256": "480a0d8b2ff18c72c90897c43af4678cde27a89daeb7a4d03cfe5711babd0e16",
+    "deferred_budget_plan": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-revalidation-pending/sim-platform-mimicgen-validation-plan.json"
+  },
+  "tests": {
+    "result": "107 passed",
+    "command": ".venv/bin/python -B -m pytest -q -p no:cacheprovider tests/test_robocasa_asset_localization.py tests/test_robocasa_mimicgen_localization.py tests/test_robocasa_mimicgen_assets.py tests/test_generation_acceptance.py",
+    "scope": "Asset copy isolation, manifest full-read regeneration and rollback, admission gate handling; no native generation acceptance."
+  },
+  "identity_tests": {
+    "result": "395 passed in 39.14s",
+    "command": "/home/byd/Projects/sim-platform/.venv/bin/python -B -m pytest -q -p no:cacheprovider tests/test_robocasa_mimicgen_drawers_service.py tests/test_robocasa_mimicgen_open_multi_door.py tests/test_robocasa_mimicgen_stand_mixer_source.py tests/test_robocasa_mimicgen_tasks_service.py tests/test_robocasa_mimicgen_localization.py --basetemp=/tmp/sim-platform-mimicgen-identity-tests-final --junitxml=/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/identity-tests.xml",
+    "working_directory": "/home/byd/.codex/worktrees/self-contained-runtime/sim-platform",
+    "scope": "Original frozen identity constants remain checked against a temporary registered-dependency copy with only the declared manifest binding restored. All 42 current provider identities match the declared migration, and all 43 recipe gates remain pending. No native generation acceptance.",
+    "old_provider_identities_checked_against_archived_gate": 42,
+    "temporary_files_removed": 9154,
+    "temporary_bytes_removed": 248158206,
+    "cleanup_record": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/mimicgen-manifest/identity-test-cleanup.json"
+  },
+  "remaining_work": [
+    "After any further runtime or source changes settle, revalidate each of the 43 recipes under its current identity with target 10 and fresh separate evidence.",
+    "Keep current pending status until new formal evidence is reviewed; do not relabel historical report identities."
+  ],
+  "provider_identities": {
+    "robocasa_mimicgen": {
+      "before": "4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554",
+      "after": "2b2810528c22ea24bca3cf9993e69fb6dc1692cd2aca2e9de0fef55bd0b2f147",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json"
+      ]
+    },
+    "robocasa_mimicgen_adjust_toaster_oven_temperature": {
+      "before": "c41092322ad7bf834ed4a578efbd1d53a490bc69d199231f84f555825b1362ed",
+      "after": "f774e038d6909c1763cf10eb12944bfa4c12617029b491b27398eb5754b26bef",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/AdjustToasterOvenTemperature.json"
+      ]
+    },
+    "robocasa_mimicgen_adjust_water_temperature": {
+      "before": "cda89b3373916b5bb795979f07948886911e64475a4b107744cb6cd4d4bc9354",
+      "after": "327e520bfcb8e8c37ea2190469fe4b9ab8f7e60d6ea8484a668d99127f2779c0",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/AdjustWaterTemperature.json"
+      ]
+    },
+    "robocasa_mimicgen_close_blender_lid": {
+      "before": "200c34020514bf57532a138b0c6d1b7c51edde52cefc2c61f0958af95fbef3e7",
+      "after": "3ac72b8bd9a1683907456a3124b2ea88879b9e7908d6327ecd1a2ad4046c4b9e",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseBlenderLid.json"
+      ]
+    },
+    "robocasa_mimicgen_close_cabinet": {
+      "before": "2489f130568f7ab3133d7b05e7920ff52e2fbe8a6f37e649860b9d6b37b0a4de",
+      "after": "7b552e4641259d7741be072449106d73fdefee46e7e848ec5e9bb8260c23d76a",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseCabinet.json"
+      ]
+    },
+    "robocasa_mimicgen_close_dishwasher": {
+      "before": "fd14471d48c0717e5b9486ed92e24f52e0c1dbcf8ea467bedcfccdc123a15352",
+      "after": "3b1e1b3637a1a12f96c745413f220e3f63cdca2c550fc43223f4f18cc804358e",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseDishwasher.json"
+      ]
+    },
+    "robocasa_mimicgen_close_electric_kettle_lid": {
+      "before": "2696f526a350727657c42d99ce5eb90e7e400991dacdc0f05f4cc411865c8cef",
+      "after": "3001b7230d3a534e7030fe742896b694f2fc4f0185ff3befb11688998e344a3f",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseElectricKettleLid.json"
+      ]
+    },
+    "robocasa_mimicgen_close_fridge": {
+      "before": "97f328c0af17bf21873efdf7ea779be1c03f2961974d34a878a65e22069f0fcc",
+      "after": "38d0fef3cec25b8d81b3e6b6b1638f25de1053f66d0ae98be1a08e31388c1171",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseFridge.json"
+      ]
+    },
+    "robocasa_mimicgen_close_fridge_drawer": {
+      "before": "e8fd97e1e233acaa08704e4c7bab9ad9db5320906b20a4429be971821a2bd846",
+      "after": "b4fe1ee31435f9a96f7ab7a9e4eaf15b288dcbdd8396f96254837737f7fe5833",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseFridgeDrawer.json"
+      ]
+    },
+    "robocasa_mimicgen_close_microwave": {
+      "before": "22b224eff236b1e79d5e043ff61d2f984781e2d3a108b58ad48d914413fd4f04",
+      "after": "804ca9dc1e813dbadb7d037838c9b5c74597707bb5fa54358cb91a228d007687",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseMicrowave.json"
+      ]
+    },
+    "robocasa_mimicgen_close_oven": {
+      "before": "d63a8b6b63a73f19c277bc5417b4802bc5efb6c70ad9438ec7f5495ea2ccea7d",
+      "after": "ad849593007e81d922320f93c3e4ff089208fa077d0f4f33bb823a6282b4c3ae",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseOven.json"
+      ]
+    },
+    "robocasa_mimicgen_close_stand_mixer_head": {
+      "before": "508c06bbf01b80206ac3483a2b8e04ca95e9fad2d737e78870f4fc15805f10ff",
+      "after": "aae28448d2093dc3be2fff1d6b231ff47a497e579bbf51346225e3e62e90802e",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseStandMixerHead.json"
+      ]
+    },
+    "robocasa_mimicgen_close_toaster_oven_door": {
+      "before": "44c34a516a34b16542a9aec7dcf723cb09f2d929147675accf4e8f5a8e297832",
+      "after": "f5d912100bdc63a4a7625eca27c1fd1e06a4b1160d172be3156ccc49a56ea3dd",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CloseToasterOvenDoor.json"
+      ]
+    },
+    "robocasa_mimicgen_coffee_serve_mug": {
+      "before": "3a7b5f6fcc6d13c3989dfca832e9f2f6bf4a54a73675225898cd87ae72519990",
+      "after": "8c20e242e8e4467fef57897553900e9a5b311dba2a08b21fca7f67989e3de192",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CoffeeServeMug.json"
+      ]
+    },
+    "robocasa_mimicgen_coffee_setup_mug": {
+      "before": "6c6f1b5ca0e6777a4a41d9c0fdff9d330caf015b77c81ab2662113ba4f1d9410",
+      "after": "523f1cd52f5104517f2afbbd9ad662cddd05621cd4b64f97484796f721487a60",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/CoffeeSetupMug.json"
+      ]
+    },
+    "robocasa_mimicgen_drawers": {
+      "before": "14db0cc13de63df57628f650420b214ba009adbba873074c127cbcd06a5b93fa",
+      "after": "1647c2d61b80ffa95bc22e380333d439d0ba6a51b588043c1a69159e2c2a5fcb",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-drawers.json"
+      ]
+    },
+    "robocasa_mimicgen_open_blender_lid": {
+      "before": "798d7c848654f3f5db16142effb0eb37913d7634387d2fbfd656b3136491feaf",
+      "after": "aa8bc0e993670ffe649a0d6165bb662343c3523c531e5b33471bad2760f99f5d",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenBlenderLid.json"
+      ]
+    },
+    "robocasa_mimicgen_open_cabinet": {
+      "before": "4a4b5f1ed1a6d63aee54743a1e6b56219c73ccec7826038b660f8b491baa8e35",
+      "after": "c23f0f4b4de27691d8bbe0bfc9e781cc0eb55a50d3f88332378e505828193681",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenCabinet.json"
+      ]
+    },
+    "robocasa_mimicgen_open_dishwasher": {
+      "before": "4943d4b5926223a449477ac992e82b4d79627e3a007b18452d04e4b9109ac444",
+      "after": "9142f97d0ad5245a336631132682896012561f3dc3acc36111ebaebc9f4b97e9",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenDishwasher.json"
+      ]
+    },
+    "robocasa_mimicgen_open_electric_kettle_lid": {
+      "before": "1d37bc98a4788ac91d66c8e5d4a72ef16adf7f5e2872c69ee0b6661180f25491",
+      "after": "16ddc1be204cd5c5d33d5b1b44a1295eb1c7b1b17aaefee351ccc33e32292c49",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenElectricKettleLid.json"
+      ]
+    },
+    "robocasa_mimicgen_open_fridge": {
+      "before": "ebf7c5ac0970447e5dd276f27abee59bc0f6d300dc6f0de143221d8ef86b893d",
+      "after": "91bede3b6ddc9c8939d3d56f1419c355ed2bd239b609fbe1568cb920dce6a9c1",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenFridge.json"
+      ]
+    },
+    "robocasa_mimicgen_open_fridge_drawer": {
+      "before": "ce3324f80d795f02deeecb1ded269a62f849f76e2157e79bad8d88d249821801",
+      "after": "c47cb00bc940ac51ad1246f3aa77dea4c01e4c51ea0a50085ba235d5e5c7d3fc",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenFridgeDrawer.json"
+      ]
+    },
+    "robocasa_mimicgen_open_microwave": {
+      "before": "9fe188bedb3249cf9a48f2abc7daa434f86879a570bb1456bf3d4c6e0db0a18b",
+      "after": "d9e366de65f83607c9a6d2d92851a138b90289e1e6feb92c61c8d8a12c067dc1",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenMicrowave.json"
+      ]
+    },
+    "robocasa_mimicgen_open_oven": {
+      "before": "b26d378edbcbf7722aadd96db48bb986219ce618eac3f666c5ebb5530caa20a0",
+      "after": "47e739ab1935ffbd954d3a6ae638036158fa90dc6148a63f5a8771dfdfad280a",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenOven.json"
+      ]
+    },
+    "robocasa_mimicgen_open_stand_mixer_head": {
+      "before": "df09b6b71e3138dd0618bdfb0c02e2974b2143dc15fdf6bb1521ca54d0cc4bca",
+      "after": "37fc72c58fb01e7a83b4b36625a9532a51201e1dee8dcef9aa9db669d69b3507",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenStandMixerHead.json"
+      ]
+    },
+    "robocasa_mimicgen_open_toaster_oven_door": {
+      "before": "a6f603de6f3ad67d0da352f3a95242bb01343c46cbb634ea35588b582e8d761f",
+      "after": "e3918bd4a8d6170de5c21fd8605cbb32edb5d627f69b035387a64f45489bb6b1",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/OpenToasterOvenDoor.json"
+      ]
+    },
+    "robocasa_mimicgen_preheat_oven": {
+      "before": "c0de0393e9b49278497050afdbdba21d795e54ef44b8141cd99f1536de3eecf9",
+      "after": "880d4db5cb2d1304227a37ac55bb10f197ea29cd8882ecb66ed6ed88b887ec2f",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/PreheatOven.json"
+      ]
+    },
+    "robocasa_mimicgen_slide_dishwasher_rack": {
+      "before": "a514325b1464609408ea52ca4957c3a85974587292e6c0af86c83d4b71f791f7",
+      "after": "00cb7923690aab41347be60ad4f16137b77356385a6d57cc1e4107e690b68a1e",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/SlideDishwasherRack.json"
+      ]
+    },
+    "robocasa_mimicgen_slide_oven_rack": {
+      "before": "c632c29f24607ab81fec6958e2a7159f9c0d9d123167f5af87b6b51ab89da634",
+      "after": "d3eeef68a8c2ce1ba6d9c78108bfab4989c3cbf78262c6132e896e706514e4e7",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/SlideOvenRack.json"
+      ]
+    },
+    "robocasa_mimicgen_slide_toaster_oven_rack": {
+      "before": "f3b396ec3c6bd37223a67f8997b13b49a570730f0b9b389ca80af10f04d5a618",
+      "after": "52451d3111fd86e8f01609beaf0e26560f571f29ed14e2f27209f7d67bc16dd2",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/SlideToasterOvenRack.json"
+      ]
+    },
+    "robocasa_mimicgen_start_coffee_machine": {
+      "before": "831a9408db56c474fb8e0c96cc8d051abd586eeffd85b328abae0bf2619c1cf0",
+      "after": "7cd66544e1fb7da08d5e95aefa1bcd6fee8b6fd7e1664a94a86fe7293f0acd40",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/StartCoffeeMachine.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_off_microwave": {
+      "before": "c43bbfafc7f318c950c8f8eb507fcec3b76c44a3d02bdd5bd1e1ca866b99b0ce",
+      "after": "205d53bd26679efb5cb8c5c9ed55bdd69d619250afae9da084a5301fcb768936",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOffMicrowave.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_off_sink_faucet": {
+      "before": "62e3e69e92d3f420bc688398e0a650607f3129621dd9727ee397f4a56fefcfd7",
+      "after": "0e8824b1cf5060dcaa4929514c3dcbce29e3c101729ac1aef84ab8d7f57df093",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOffSinkFaucet.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_off_stove": {
+      "before": "7a8b4f34bbee5255937a80f06543203594c42a275635a5af39e6c5bf82f68501",
+      "after": "3ffa4a85b8bb62ce598cc266ff978ea524fecd08c5f979ad88a9aa67ae338ff5",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOffStove.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_on_blender": {
+      "before": "3e94ad74bbdf499f7401e02e5e2c8be595abe9d35d7e0a0ba026165a630aa9c4",
+      "after": "1e7bb5099bdd90f7067df13f69fe7cad828c9bd6650f2cc43f53cff9813deaa7",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOnBlender.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_on_electric_kettle": {
+      "before": "9131ebdd6ce40ad41a21e7b8f26224fda4dde5efa9c94d5f70afeff5a33b9cdb",
+      "after": "a696a5072550a28f44655d0454a8cd0f6fa99bd4ce5cc82feb98c746f4106bfa",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOnElectricKettle.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_on_microwave": {
+      "before": "7ae65152416f37f4778cb25c625cd0140885151b91fd2da99593ec4a2754bf93",
+      "after": "6f1853a230d909d7d3a41ac946c1b6d4a1aa9d5fb419a58f230ddcff1883cdc6",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOnMicrowave.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_on_sink_faucet": {
+      "before": "d2675d0933ae509a34f03ff89b34ec64cdddb418bf82535739eac22abad8b5d8",
+      "after": "76ba7d43e1f3f5687a6fb4aea011f3bf4fbb8ce7f87c38dc7439c31854a5a38d",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOnSinkFaucet.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_on_stove": {
+      "before": "345661da41beba38d8613322cc9a4efbe2f9c275da93ad3cec6112a6031231a6",
+      "after": "8a5aea139ae58fdd139ce1f3f9e1fcac359e18d98ae566fa796d22b1ca518467",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOnStove.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_on_toaster": {
+      "before": "79f155cba9770da006df96374bd6d55b8231cb1ae55680a559fcc55207dadd54",
+      "after": "063c8307ae3ba51c3fe70567a9fc29c506967b640723784a7d9d3a2fee9f320d",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOnToaster.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_on_toaster_oven": {
+      "before": "db0760c2b6ed0472f020c453a7e490b13506b534f98a7dca9784f57077ac496f",
+      "after": "491274fb7db147d96b377c8828ca70d93821bc74d467227b08375f0ba9b05680",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnOnToasterOven.json"
+      ]
+    },
+    "robocasa_mimicgen_turn_sink_spout": {
+      "before": "75e5525ed3f1696ef0cf7da985c10f3801bfa04f76a0cdcea184eb04adc309b5",
+      "after": "979b6bf03b02a054dd165311dabcc762e382fe3283157473b666fe4480cbb2a4",
+      "bindings": [
+        "config/generation/robocasa-mimicgen.json",
+        "config/generation/robocasa-mimicgen-tasks/TurnSinkSpout.json"
+      ]
+    }
+  },
+  "identity_test_method": "Preserve historical SHA constants; copy the registered dependency closure to an isolated source view and restore only assets_manifest_sha256 there. Every reconstructed old identity matches archived original gate evidence; current identities below bind the localized manifest."
+}

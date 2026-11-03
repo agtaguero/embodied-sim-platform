@@ -1,0 +1,227 @@
+{
+  "schema_version": "self-contained-runtime-validation.v1",
+  "date": "2026-11-03",
+  "migration_id": "self-contained-runtime-20261103",
+  "status": "migration_and_core_validation_passed",
+  "scope": "Project-owned environments, assets, tools and caches; five native environment smoke checks and five fresh model forward qualifications. User explicitly deferred 43 formal MimicGen recipe revalidations.",
+  "project_root": "/home/byd/Projects/sim-platform",
+  "source_base_commit": "96e540f",
+  "before_checkpoint": "checkpoint/2026-11-03-before-self-contained-runtime",
+  "new_dependency_or_asset_downloads": 0,
+  "migration": {
+    "python_bases": [
+      ".runtimes/python/cpython-3.11.16-linux-x86_64-gnu",
+      ".runtimes/python/cpython-3.12.14-linux-x86_64-gnu",
+      ".runtimes/conda/alpha-seed-mujoco",
+      ".runtimes/conda/robocasa"
+    ],
+    "rewired_python_entries": 89,
+    "conda_cache_packages": 44,
+    "installed_distribution_sets_preserved": {
+      "alpha-seed-mujoco": 135,
+      "robocasa": 143
+    },
+    "robocasa_asset_files": 123433,
+    "robocasa_asset_bytes": 24066103757,
+    "asset_copy_sha256_verified": true,
+    "editable_sources": [
+      ".runtimes/robocasa-source",
+      ".runtimes/robocasa-robosuite-source"
+    ],
+    "tools": [
+      ".runtimes/tools/bin/uv",
+      ".runtimes/tools/bin/uvx",
+      ".runtimes/tools/node",
+      ".runtimes/tools/ov-hub"
+    ],
+    "ov_static_cache": {
+      "files": 1079,
+      "bytes": 8011222479,
+      "independent_copies_sha256_verified": true,
+      "active_hub_database_and_locks_excluded": true
+    },
+    "external_originals_retained": true,
+    "existing_shared_hub_untouched": true,
+    "credentials_copied": false
+  },
+  "isolation": {
+    "static_audit_passed": true,
+    "python_probes": 31,
+    "violations": 0,
+    "dynamic_load_review": {
+      "distinct_elf_files": 11556,
+      "active_external_home_library_paths": 0
+    },
+    "native_test_mounts": "Entire /home/byd hidden except the physical project; private /tmp and /run/user/1000, host /proc and GPU devices available.",
+    "inference_offline": true,
+    "not_an_os_container_image": true,
+    "static_audit_report": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/isolation-audit.final.json",
+    "scanned_entries": 1635380,
+    "scanned_symlinks": 9132,
+    "independent_environment_audit": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/independent-environment-audit.final.json",
+    "local_data_audit": {
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/local-data-isolation-audit.json",
+      "registered_datasets": 8,
+      "dataset_files_sha256_verified": 72,
+      "source_hdf5_files_without_external_storage": 50,
+      "unique_source_asset_references_resolved_inside_project": 17926
+    }
+  },
+  "native_benchmarks": {
+    "status": "passed",
+    "scope": "One episode and two zero-policy steps per engine, native non-mock provenance and real JPEG; not a full policy benchmark score.",
+    "items": [
+      {
+        "label": "libero",
+        "id": "f8747c41f0534617",
+        "native_status": "succeeded",
+        "preview_sha256": "5924b2e88ca21fc23e92c1c936e19201e955aa2193f31d4ed59423bf83b9c591"
+      },
+      {
+        "label": "maniskill",
+        "id": "4fec1744f3a64145",
+        "native_status": "succeeded",
+        "preview_sha256": "728514a4d61989eaee5e9d756f804d4bc6e710031ca7bc6e4486355dbb25d040"
+      },
+      {
+        "label": "simpler",
+        "id": "22d9ec4f479d4c49",
+        "native_status": "succeeded",
+        "preview_sha256": "51a4de76352b3ef544121909fb1293e92e4a5d4cc5b0ef544ef4125ef0d7f6bb"
+      },
+      {
+        "label": "robotwin",
+        "id": "3a59d2247d554ff7",
+        "native_status": "succeeded",
+        "preview_sha256": "cbc4df33dcc32f0717cba82b76fc71ab9265c7a0a0bd1fd74295cff833b2e8d7"
+      },
+      {
+        "label": "robocasa",
+        "id": "aa07d9c0c95c4167",
+        "native_status": "succeeded",
+        "preview_sha256": "1f9826b838e6bc5911328bce5979af9cc41a5c9d8c84fb92f6c20aa0b915a9f4"
+      }
+    ],
+    "report": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/api-data/core-http-20261103T021919Z-419914/report.json"
+  },
+  "model_qualifications": {
+    "status": "passed",
+    "scope": "Fresh official registrations and real checkpoint forward validation using existing local weights; retained in the live platform data directory.",
+    "items": [
+      {
+        "label": "pi05-libero",
+        "model_id": "ac8a537d26d14e34",
+        "native_status": "READY",
+        "manifest_sha256": "27e1ef0db394222d87944205d65a51fadaebf815c46faa953bd43fdfa18bba62",
+        "qualification_sha256": null
+      },
+      {
+        "label": "oft-libero10",
+        "model_id": "9ff0090d57244e40",
+        "native_status": "READY",
+        "manifest_sha256": "e234a10164c35bf385eba4d222ff8554fe6831ed545f4fa10c3e9975163df586",
+        "qualification_sha256": null
+      },
+      {
+        "label": "groot17-libero10",
+        "model_id": "81081ea8a4ac4956",
+        "native_status": "READY",
+        "manifest_sha256": "b6d77dd60dc7f479ceb8fd1cf9c3ec72e508fbf26ab31d1658fead24ad57552e",
+        "qualification_sha256": null
+      },
+      {
+        "label": "robotwin-pi05",
+        "model_id": "e8054499da9e4234",
+        "native_status": "READY",
+        "manifest_sha256": "8cebb6b2217c3e13c4368aef8f9e0a56f53b8e1fdbc0794237ef88bcbdc5a92e",
+        "qualification_sha256": "6c9640e8459b127d416a636694737c3062fe8dba0bdfa61f02364c92e83eded9"
+      },
+      {
+        "label": "robocasa-pi05",
+        "model_id": "6fdc40e0160542a5",
+        "native_status": "READY",
+        "manifest_sha256": "d602334bd62d07f03acd05cb799c68dd4c08f53c42353ced9bbda637d89eefc0",
+        "qualification_sha256": "c5c4d541208ad130e450ae70ef9c627e4d6cf02f882992835339eeda857ac585"
+      }
+    ],
+    "first_batch_report": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/api-data/core-http-20261103T022321Z-1eac70/report.json",
+    "groot_retry": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/groot-revalidation.json",
+    "initial_groot_failure": "Synthesized HF_HUB_CACHE overrode the adapter-owned Cosmos cache. The launcher no longer synthesizes this variable; a fresh retry passed. Original rejected record af434631c06d4505 is preserved."
+  },
+  "checks": {
+    "frontend_build": {
+      "status": "passed",
+      "node_version": "24.13.0",
+      "hidden_external_home": true,
+      "report": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/frontend-build.log"
+    },
+    "full_regression": {
+      "status": "passed",
+      "previous_result": "7432 passed, 51 failed, 39 skipped; 50 historical identity assertions needed migration-aware checking, one setup assertion observed an in-flight default change. Previous log preserved.",
+      "previous_log": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/regression.log",
+      "passed": 7530,
+      "skipped": 39,
+      "warnings": 2,
+      "duration_seconds": 812.44,
+      "command": "PYTHONDONTWRITEBYTECODE=1 /home/byd/Projects/sim-platform/.venv/bin/python -B -m pytest -q -p no:cacheprovider --basetemp=/tmp/self-contained-runtime-regression-final --junitxml=/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/regression.final.xml",
+      "working_directory": "/home/byd/.codex/worktrees/self-contained-runtime/sim-platform",
+      "log": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/regression.final.log",
+      "junit": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/regression.final.xml",
+      "source_snapshot": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/tested-source-checksums.json"
+    },
+    "post_merge": {
+      "status": "pending"
+    },
+    "targeted": {
+      "migration_tool": "12 passed",
+      "launch_and_setup_paths": "20 passed",
+      "mimicgen_identity_and_services": "395 passed",
+      "shell_syntax": "16 scripts passed"
+    }
+  },
+  "deferred_and_limits": [
+    "43 RoboCasa MimicGen recipes remain pending_revalidation under the new identity; their historical native reports and accepted counts are preserved as history, not new admission evidence.",
+    "RoboDojo/Isaac native initialization remains previously user_deferred; static cache localization does not establish complete offline readiness or repair the previous native SIGSEGV.",
+    "System Python 3.10, Linux libraries/utilities and NVIDIA drivers remain operating-system dependencies. This migration does not make the project independent of the OS or freely relocatable to a different absolute path.",
+    "Two already-broken upstream RISE training-data example links remain in pinned source checkouts; neither is used by the current platform runtime.",
+    "Explicit tool/cache/environment overrides can reintroduce external paths; default project launch and setup paths are localized.",
+    "Other applications and the existing shared Omniverse Hub may still use original home files; those originals were not deleted.",
+    "Historical frozen plans or model qualifications can remain blocked after identity changes; new execution plans must use current validated qualifications. Historical records and their original external path strings are preserved, not treated as active dependencies."
+  ],
+  "recovery": {
+    "directory": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103",
+    "settings": [
+      "settings.before.json",
+      "settings.after.json"
+    ],
+    "python": [
+      "python-prepare.json",
+      "python-rewire-plan.json",
+      "python-rewire.json"
+    ],
+    "assets": [
+      "asset-copy-verification.json",
+      "asset-cutover.json",
+      "robocasa-assets.before.tar.gz"
+    ],
+    "old_asset_archive_sha256": "5305a9d872a059db4864e9e6c6d18c492c4e87da53ac3b3bfb21ee28700c019e",
+    "old_asset_archive_limit": "Archive preserves old links; restoring them still needs the retained external originals.",
+    "mimicgen": [
+      "mimicgen-manifest/assets-manifest.before.json",
+      "mimicgen-manifest/capability-gate.before.json",
+      "mimicgen-manifest/definitions.before",
+      "mimicgen-manifest/migration-result.json"
+    ],
+    "git_excludes_runtime_data": true
+  },
+  "cleanup": {
+    "status": "in_progress",
+    "asset_unpacked_backup_removed_after_archive_verification": true,
+    "ledger": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/asset-backup-cleanup-files.jsonl.gz",
+    "previous_test_roots_removed": true,
+    "previous_test_ledger": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/pytest-cleanup.pre-final.files.jsonl.gz",
+    "hardlink_recheck_summary": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/pytest-cleanup.final-safety.summary.json",
+    "setup_fixture_ledger": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/self-contained-runtime-setup-review-tests.manifest.json",
+    "native_smoke_evidence_retained": "Bounded native run metadata, source state, reports and JPEG previews retained for the current migration; current real model qualification artifacts are retained in live platform data."
+  }
+}

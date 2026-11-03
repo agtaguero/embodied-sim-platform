@@ -4,13 +4,14 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 runtime_dir="$project_dir/.runtimes/isaaclab"
 base_dir="$project_dir/.runtimes/isaacsim-6.2"
 source_dir="$project_dir/.runtimes/isaaclab-source"
 revision="4b081ff69eee56bb65137b762f2d265eb92ec36e"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
-[[ -x "$uv_bin" ]] || { echo 'Install uv or set UV_BIN to its executable.' >&2; exit 1; }
+sim_platform_require_uv "$uv_bin"
 if [[ ! -x "$base_dir/bin/python" ]]; then
   echo 'First install the pinned base with scripts/setup/setup_runtimes.sh isaacsim-6.2.' >&2
   exit 1

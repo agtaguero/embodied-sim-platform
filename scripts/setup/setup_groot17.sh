@@ -2,17 +2,20 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 runtime_dir="$project_dir/.runtimes/policy-groot17"
 source_dir="$project_dir/.runtimes/groot17-source"
 revision="dac54b313160c201c450f97df0fd74ebd379c892"
 mode="${1:---all}"
 case "$mode" in --all|--environment-only|--assets-only|--cosmos) ;; *) echo 'Usage: setup_groot17.sh [--all|--environment-only|--assets-only|--cosmos]' >&2; exit 1 ;; esac
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
 export UV_LOCK_TIMEOUT="${UV_LOCK_TIMEOUT:-7200}"
 export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-120}"
 export HUGGINGFACE_HUB_CACHE="$project_dir/.cache/hf-groot17"
+export HF_HUB_CACHE="$HUGGINGFACE_HUB_CACHE"
 if [[ "$mode" == --all || "$mode" == --environment-only ]]; then
+  sim_platform_require_uv "$uv_bin"
   if [[ ! -d "$source_dir/.git" ]]; then
     GIT_LFS_SKIP_SMUDGE=1 git clone --no-checkout https://github.com/NVIDIA/Isaac-GR00T.git "$source_dir"
     GIT_LFS_SKIP_SMUDGE=1 git -C "$source_dir" checkout --detach "$revision"

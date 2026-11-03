@@ -3,6 +3,8 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
 selection="${1:-all}"
 case "$selection" in
   all) benchmarks=(libero simpler maniskill robocasa robotwin) ;;

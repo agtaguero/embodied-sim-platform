@@ -3,13 +3,14 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
 engine="${1:-}"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 case "$engine" in mujoco|isaacsim) ;; *) echo 'Usage: setup_generation_portable.sh [mujoco|isaacsim]' >&2; exit 2;; esac
 runtime_dir="$project_dir/.runtimes/generation-portable-$engine"
-[[ -x "$uv_bin" ]] || { echo 'Install uv or set UV_BIN.' >&2; exit 1; }
+sim_platform_require_uv "$uv_bin"
 [[ ! -e "$runtime_dir" ]] || { echo "Refusing to mutate existing runtime: $runtime_dir" >&2; exit 1; }
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
 "$uv_bin" venv --python 3.12 "$runtime_dir"
 if [[ "$engine" == isaacsim ]]; then
   echo 'Isaac Sim includes a large Kit/RTX distribution. Existing uv cache is reused.'

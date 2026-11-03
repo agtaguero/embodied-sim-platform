@@ -37,7 +37,7 @@
 - [资产能力卡片与固定版本缩略图](asset-capability-cards.md)：资产子类型筛选、固定适配、历史阶段与当前依赖区分、摘要核验后的几何缩略图；19项真实页面与4项主线冒烟通过，已合入主线并完成清理。
 - [资源文件存储与静态检查](resource-files.md)：实际文件上传、固定版本读回、有限静态检查、受引用保护的字节回收与崩溃恢复。
 
-- [工程目录与路径约定](project-layout.md)：文件放置、路径迁移和本机数据边界。
+- [工程目录与路径约定](project-layout.md)：文件放置、路径迁移和本机数据边界；[Home 依赖收口与恢复](project-layout.md#home-依赖收口与恢复2026-11-03)记录工程内 Python、工具、资产、缓存及系统依赖边界。
 - [Git 版本管理](version-control.md)：本地分支、提交范围、验证和远程同步约定。
 - [五套基准接入](benchmarks.md)：当前任务范围、依赖、源码和资产要求。
 - [模型与 Benchmark 接入](algorithm-benchmark-integration.md)：评测协议、接口和兼容性。
@@ -56,6 +56,8 @@
 ## 验收与历史材料
 
 - [JSON 验收报告](validation/)：集中保存已有验证结果，报告内容保持原样。
+- [工程运行依赖迁移记录](validation/validation-self-contained-runtime-20261103.json)：Python、工具、资产和缓存迁入工程；记录隔离 home 的核心验证、回归结果、恢复材料及未覆盖范围。
+- [RoboCasa MimicGen 资产本地化与待重验记录](validation/validation-mimicgen-runtime-localization-20261103.json)：资产内容全量核对、42个清单绑定更新；43项正式生成资格按用户限定范围保留为待重验，历史证据另存原字节。
 - [运行记录管理验证](validation/validation-run-history.json)：分页、联删、完整回归与本地服务重启检查。
 - [早期本地验证说明](validation-local.md)。
 - [历史参考工程退役与恢复](project-layout.md#历史参考工程退役)：早期设计、SDK、部署与合同联调保留在 Git 检查点中。

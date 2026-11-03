@@ -3,12 +3,11 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
 runtime_name="${1:-cpu}"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
-if [[ ! -x "$uv_bin" ]]; then
-  echo "uv is required. Set UV_BIN to its executable path." >&2
-  exit 1
-fi
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
+sim_platform_require_uv "$uv_bin"
 case "$runtime_name" in
   cpu)
     runtime_dir="$project_dir/.runtimes/cpu"

@@ -2,14 +2,15 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
+sim_platform_require_uv "$uv_bin"
 source_dir="$project_dir/.runtimes/robotwin-source"
 runtime_dir="$project_dir/.runtimes/robotwin"
 curobo_dir="$project_dir/.runtimes/robotwin-curobo-source"
 revision="ea8b21121ebb3cd201ff5b3fe361944ac94eda3f"
 curobo_revision="d64c4b005459db10c5dd867d8b30a87d5bda9bdb"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
-export HF_HOME="${HF_HOME:-$project_dir/.cache/huggingface}"
 export TORCH_EXTENSIONS_DIR="$project_dir/.cache/robotwin/torch-extensions"
 export SETUPTOOLS_SCM_IGNORE_VCS_ROOTS="$curobo_dir"
 if [[ ! -d "$source_dir/.git" ]]; then

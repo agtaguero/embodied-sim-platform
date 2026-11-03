@@ -2,13 +2,15 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
+sim_platform_require_uv "$uv_bin"
 source_dir="$project_dir/.runtimes/robocasa-source"
 suite_dir="$project_dir/.runtimes/robocasa-robosuite-source"
 runtime_dir="$project_dir/.runtimes/robocasa"
 revision="2ce1aecdd76e29b52d32fdb160436c5a3e230b07"
 suite_revision="5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_dir/.cache/uv}"
 export MUJOCO_GL=egl
 if [[ ! -d "$source_dir/.git" ]]; then
   git clone --no-checkout https://github.com/robocasa/robocasa.git "$source_dir"

@@ -12,9 +12,9 @@ from local_platform.generation import catalog, service as service_module
 from local_platform.generation import robocasa_mimicgen_drawers_runtime as runtime
 from local_platform.generation import robocasa_mimicgen_drawers_lineage as lineage
 from local_platform.generation.dataset import atomic_json, read_episode, write_episode
-from local_platform.generation.provider_registry import code_identity
 from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_drawers_lineage import bound_plan, episode
+from test_robocasa_mimicgen_localization import historical_provider_identity
 
 
 @pytest.fixture(params=['OpenDrawer', 'CloseDrawer'])
@@ -115,6 +115,6 @@ def test_drawer_catalog_requires_ten_matching_successes_independently(monkeypatc
     assert not items()['CloseDrawer']['available']
 
 
-def test_g1_frozen_provider_identity_is_preserved():
-    # G1's current native gate was verified under this exact dependency closure.
-    assert code_identity('robocasa_mimicgen')=='4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554'
+def test_g1_frozen_provider_identity_is_preserved(historical_provider_identity):
+    # G1's historical gate used this closure before the declared asset binding migration.
+    assert historical_provider_identity('robocasa_mimicgen')=='4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554'

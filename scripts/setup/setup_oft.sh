@@ -3,7 +3,10 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 ROOT="$(sim_platform_root "${BASH_SOURCE[0]}")"
-UV="${UV:-/home/byd/.local/bin/uv}"
+source "$ROOT/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$ROOT"
+UV="${UV:-${UV_BIN:-$ROOT/.runtimes/tools/bin/uv}}"
+sim_platform_require_uv "$UV"
 OFT_PYTHON="${OFT_PYTHON:-$ROOT/.runtimes/libero/bin/python}"
 OFT_CONVERTER_PYTHON="${OFT_CONVERTER_PYTHON:-$ROOT/.runtimes/isaaclab/bin/python}"
 RUNTIME="$ROOT/.runtimes/policy-oft"

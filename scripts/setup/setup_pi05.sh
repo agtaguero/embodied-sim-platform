@@ -3,12 +3,13 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 source_dir="$project_dir/.runtimes/openpi-source"
 runtime_dir="$project_dir/.runtimes/policy-pi05"
 revision="215abfb217dbac7d5f1273282331b9b1866c0479"
-[[ -x "$uv_bin" ]] || { echo 'Install uv or set UV_BIN to its executable.' >&2; exit 1; }
-export UV_CACHE_DIR="$project_dir/.cache/uv"
+sim_platform_require_uv "$uv_bin"
 export UV_LINK_MODE=copy
 export UV_PROJECT_ENVIRONMENT="$runtime_dir"
 export GIT_LFS_SKIP_SMUDGE=1

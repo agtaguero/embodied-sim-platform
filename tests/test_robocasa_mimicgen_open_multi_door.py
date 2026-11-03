@@ -16,13 +16,14 @@ from local_platform.generation import robocasa_mimicgen_open_multi_door as provi
 from local_platform.generation import robocasa_mimicgen_open_multi_door_lineage as lineage
 from local_platform.generation import robocasa_mimicgen_open_multi_door_runtime as runtime
 from local_platform.generation.dataset import atomic_json, read_episode, write_episode
-from local_platform.generation.provider_registry import registration, load_provider, code_identity
+from local_platform.generation.provider_registry import registration, load_provider
 from local_platform.generation.robocasa_mimicgen_tasks_source import load_task_definition
 from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_multi_door_lineage import source_ranges as close_source_ranges
 from test_robocasa_mimicgen_tasks_lineage import bound_plan
 from test_robocasa_mimicgen_tasks_provider import FakeEnv, config, plan
 from test_robocasa_mimicgen_tasks_runtime import make_bound_input
+from test_robocasa_mimicgen_localization import historical_provider_identity
 
 TASKS = ['OpenCabinet', 'OpenFridge']
 
@@ -62,8 +63,8 @@ def test_open_reuses_only_unchanged_passive_observers():
     ('robocasa_mimicgen_close_cabinet', '2489f130568f7ab3133d7b05e7920ff52e2fbe8a6f37e649860b9d6b37b0a4de'),
     ('robocasa_mimicgen_close_fridge', '97f328c0af17bf21873efdf7ea779be1c03f2961974d34a878a65e22069f0fcc'),
 ])
-def test_prior_close_provider_identity_remains_frozen(identifier, expected):
-    assert code_identity(identifier) == expected
+def test_prior_close_provider_identity_remains_frozen(identifier, expected, historical_provider_identity):
+    assert historical_provider_identity(identifier) == expected
 
 
 @pytest.mark.parametrize('empty_stage', [None, 2])

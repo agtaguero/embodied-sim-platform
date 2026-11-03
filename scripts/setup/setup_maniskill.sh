@@ -3,10 +3,10 @@
 set -euo pipefail
 source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_root.sh"
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
+source "$project_dir/scripts/lib/runtime_paths.sh"
+sim_platform_runtime_paths "$project_dir"
 runtime_dir="$project_dir/.runtimes/maniskill"
-uv_bin="${UV_BIN:-$HOME/.local/bin/uv}"
-export UV_CACHE_DIR="$project_dir/.cache/uv"
-export UV_PYTHON_INSTALL_DIR="$project_dir/.cache/uv-python"
+uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-120}"
 torch_variant=cpu
 asset_selection=""
@@ -28,7 +28,7 @@ while (($#)); do
   esac
 done
 if [[ "$assets_only" -eq 0 ]]; then
-  [[ -x "$uv_bin" ]] || { echo 'uv is required; set UV_BIN to its executable path.' >&2; exit 1; }
+  sim_platform_require_uv "$uv_bin"
   [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python 3.12 "$runtime_dir"
   # The existing lock contains CPU torch; filter that one line so CUDA is not
   # silently replaced while installing the remaining pinned packages.
