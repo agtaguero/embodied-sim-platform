@@ -26,6 +26,7 @@
 - [RoboTwin 双臂原生执行](robotwin-bilateral-execution.md)：新版串行规则、候选账本、资格队列与独立工作台；真实Easy/Hard回合、取消/重启/恢复及主线集成已验收，不代表完整长测成绩。
 - [RoboCasa 原生执行与恢复边界](robocasa-native-execution.md)：v2完整计划、三相机12维π0.5与独立种子流；run3历史与run4失败保留；有限同状态重绘后的run5有界闭环、最终main新资格与保留/页面复核已通过；完整长测另行记录。
 - [前三项功能实施目标](platform-first-three-goals.md)：首批本地G1–G4已验证，见[总体收口](validation/validation-first-three-local-closeout-20261102.json)；训练、PICO遥操为下一阶段，五项本地功能完成后再实施容器化与K8s。
+- [前三项功能的导航与资源关系改进](platform-navigation-goals.md)：U0–U4 分步目标；三个业务入口、独立二级页面、固定版本关系及页面验收。
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。
 - [多开源 Benchmark 模型评测](benchmark-evaluation-scope.md)：官方协议、完整与子集评测、多本体、并行执行及结果复现；当前仅三个算法，RoboDojo用户暂缓，更多引擎/模板及全量长测另行推进。
 - [数据合成与数据集管理](data-generation-scope.md)：四条数据路线、官方数据集独立标记、官方与自定义范围、并行生产及质量和版本管理；各 Benchmark 仅接入自身明确支持的能力。

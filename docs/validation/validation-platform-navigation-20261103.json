@@ -1,0 +1,101 @@
+{
+  "schema_version": "platform-navigation-acceptance.v1",
+  "date": "2026-11-03",
+  "initial_base": "96e540f",
+  "integration_base": "99d9a8b",
+  "implementation_commit": "f809857",
+  "scope": "U0-U4: first-three workspace navigation, versioned resource relationships, evaluation/data page separation",
+  "requirements": {
+    "U0": "Reviewed asset/task/scene design and existing reference contracts; three primary business modules retained.",
+    "U1": {
+      "primary_modules": 3,
+      "routes_checked": 33,
+      "browser_history_reload": true,
+      "mobile_width_px": 390
+    },
+    "U2": {
+      "real_browser_checks": 14,
+      "immutable_reference_chain": true,
+      "old_version_usage_and_delete_protection": true,
+      "scene_to_task_actual_creation": true,
+      "draft_navigation_guard": true
+    },
+    "U3": {
+      "evaluation_browser_checks": 8,
+      "data_browser_checks": 8,
+      "algorithms": [
+        "pi05-libero",
+        "groot17-libero10",
+        "oft-libero10"
+      ],
+      "task_routes_single_selection": true,
+      "list_pagination": true,
+      "precise_ids_and_ownership_errors": true,
+      "inactive_polling_stops": true
+    },
+    "U4": {
+      "frontend_build": "passed",
+      "frontend_behavior_tests": {
+        "passed": 126,
+        "failed": 0
+      },
+      "full_pytest": {
+        "tests": 7569,
+        "passed": 7565,
+        "skipped": 3,
+        "failures": 1,
+        "errors": 0
+      },
+      "catalog_followup": {
+        "passed": 27,
+        "failed": 0,
+        "exit_code": 0,
+        "file": "tests/test_generation_catalog.py"
+      },
+      "unresolved_failures": 0,
+      "fixture_failure_resolution": "The original not_git fixture inherited the enclosing project Git checkout because basetemp was under the repository. Re-running the whole 27-case module outside Git passed without source changes. All 7569 collected full-suite cases are accounted for.",
+      "main_build": "passed; output byte-identical",
+      "main_real_data_browser_routes": 33,
+      "main_browser_errors": 0,
+      "cleanup_complete": true
+    }
+  },
+  "pytest_skips": [
+    {
+      "name": "test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+      "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+    },
+    {
+      "name": "test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+      "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+    },
+    {
+      "name": "test_real_libero_saved_state_warmup_cameras_and_control",
+      "reason": "explicit native LIBERO environment required"
+    }
+  ],
+  "pytest_process_note": "The command wrapper terminated while pytest continued. The same child was observed until terminal; complete JUnit counts match fresh collect-only counts and terminal summary. No full-suite restart; followup exit code 0.",
+  "limits": [
+    "No new model inference, GPU qualification, native benchmark or full benchmark long run.",
+    "Browser mutation checks use isolated task/source/protocol metadata only.",
+    "RoboDojo remains user-deferred; driver unchanged. Training, teleoperation and K8s stay in later phases.",
+    "Runtime-localization pending qualifications inherited from main are not relabeled passed."
+  ],
+  "deployment": "Existing relative API paths and static build retained; no local machine dependency added to frontend routes.",
+  "local_evidence": ".local-data/validation/platform-navigation-20261103/",
+  "cleanup": {
+    "manifest": "cleanup-inventory.jsonl.gz",
+    "inventory_entries": 120510,
+    "logical_file_bytes_removed": 1044717959,
+    "removed": "isolated test databases, regression temp files, owned runtime/dependency links and copied fixtures",
+    "retained": "final screenshots, compact reports/logs and scripts; all main environments, weights, assets, caches and real data"
+  },
+  "git": {
+    "local_only": true,
+    "main_linear_merge": "ff-only",
+    "pushed": false,
+    "feature_branch": "codex/platform-navigation-relationships",
+    "closeout_evidence": "git-closeout.json",
+    "primary_worktree": "retained detached for this task and local validation evidence"
+  }
+}
