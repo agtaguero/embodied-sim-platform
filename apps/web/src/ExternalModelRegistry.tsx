@@ -5,6 +5,7 @@ import {checkActive, registryRequest, useRegistryAction, useRegistryResource} fr
 import type {ModelAlgorithm, ModelCheck, ModelDeployment, ModelDescriptor, ModelDiscovery, ModelFamily, ModelVersion, RegistryPage} from './external-models'
 import './external-models.css'
 
+type ServiceConnection = {endpoint: string; auth: string}
 const size = 10
 const time = (value?: string | null) => value ? new Date(value).toLocaleString('zh-CN', {hour12: false}) : '—'
 const json = (value: unknown) => JSON.stringify(value)
@@ -33,20 +34,20 @@ export default function ExternalModelRegistry({algorithm, refreshToken, onChange
   const resource = useRegistryResource<RegistryPage<ModelFamily>>(`/model-registry/families?page=${page}&page_size=${size}&archived=${archived}&algorithm=${algorithm.id}&q=${encodeURIComponent(query)}`, revision + refreshToken, 0, active)
   const changed = () => {setRevision(value => value + 1); onChanged()}
   useEffect(() => {if (resource.data && page > Math.max(1, resource.data.pages)) setPage(Math.max(1, resource.data.pages))}, [resource.data, page])
-  return <section className="section-panel external-model-registry" aria-label={`${algorithm.name} 外部版本与部署`}>
-    <div className="section-heading"><div><h2><Boxes size={19}/>{algorithm.name} · 外部版本与推理部署</h2><p>在当前算法下组织不可变模型版本与独立部署，通过真实观测与动作检查后开放评测。</p></div><button className="button secondary" onClick={() => setCreating(value => !value)}><Plus size={14}/>新建模型族</button></div>
+  return <section className="section-panel external-model-registry" aria-label={`${algorithm.name} 外部模型接入`}>
+    <div className="section-heading"><div><h2><Boxes size={19}/>{algorithm.name} · 外部模型接入</h2><p>按来源建立版本分组，登记固定版本，再连接推理部署。</p></div><button className="button secondary" onClick={() => setCreating(value => !value)}><Plus size={14}/>新建版本分组</button></div>
     <div className="external-body">
-      <p className="external-note">当前外部推理接入覆盖 LIBERO Panda。外部模型的 READY 仅表示当前部署的协议 I/O 准入，任务成功率由后续原生评测产生。</p>
-      {creating && <form className="external-card" onSubmit={event => {event.preventDefault(); void act('创建模型族', async signal => {
+      <p className="external-note">当前支持 LIBERO Panda 的外部推理接入。固定版本保存权重与输入输出声明；部署保存服务地址。当前部署通过 I/O 检查后，才能选择任务评测。</p>
+      {creating && <form className="external-card" onSubmit={event => {event.preventDefault(); void act('创建版本分组', async signal => {
         const created = await registryRequest<ModelFamily>('/model-registry/families', {method: 'POST', signal, body: json({name: name.trim(), description})})
         if (signal.aborted) return
         setFamilyId(created.id); setName(''); setDescription(''); setCreating(false); setArchived(false); setQuery(''); setPage(1); changed()
-      })}}><fieldset disabled={!!busy}><legend>新建模型族</legend><div className="external-form-grid"><label>模型族名称<input required maxLength={200} value={name} onChange={event => setName(event.target.value)}/></label><label>说明（可选）<input maxLength={4000} value={description} onChange={event => setDescription(event.target.value)}/></label></div><button className="button primary" disabled={!name.trim()} type="submit">{busy || '创建模型族'}</button></fieldset></form>}
+      })}}><fieldset disabled={!!busy}><legend>新建版本分组</legend><p className="external-note">同一来源的固定版本放在一个分组中，例如团队微调版本。分组不改变当前算法。</p><div className="external-form-grid"><label>版本分组名称<input required maxLength={200} value={name} onChange={event => setName(event.target.value)}/></label><label>说明（可选）<input maxLength={4000} value={description} onChange={event => setDescription(event.target.value)}/></label></div><button className="button primary" disabled={!name.trim()} type="submit">{busy || '创建版本分组'}</button></fieldset></form>}
       <ErrorMessage text={error}/>
-      <div className="external-toolbar"><label>查找模型族<input maxLength={200} placeholder="按名称搜索" value={query} onChange={event => {setQuery(event.target.value); setPage(1)}}/></label><label className="external-checkbox"><input type="checkbox" checked={archived} onChange={event => {setArchived(event.target.checked); setPage(1); setFamilyId('')}}/>查看已归档</label><button className="button secondary" onClick={changed}><RefreshCw size={14}/>刷新目录</button></div>
+      <div className="external-toolbar"><label>查找版本分组<input maxLength={200} placeholder="按名称搜索" value={query} onChange={event => {setQuery(event.target.value); setPage(1)}}/></label><label className="external-checkbox"><input type="checkbox" checked={archived} onChange={event => {setArchived(event.target.checked); setPage(1); setFamilyId('')}}/>查看已归档</label><button className="button secondary" onClick={changed}><RefreshCw size={14}/>刷新目录</button></div>
       <ErrorMessage text={resource.error}/>
       {resource.loading ? <Loading/> : resource.data && <>
-        {!resource.data.items.length ? <p className="external-empty">{query ? '没有匹配的模型族。' : archived ? '暂无已归档模型族。' : '暂无模型族。新建后可从正在运行的服务读取版本声明。'}</p> : <div className="external-family-list">{resource.data.items.map(family => <button className={family.id === familyId ? 'selected' : ''} aria-pressed={family.id === familyId} key={family.id} onClick={() => setFamilyId(family.id)}><span><strong>{family.name}</strong><small>{family.archived ? '已归档' : '查看此算法的固定版本'}</small></span><ChevronRight size={16}/></button>)}</div>}
+        {!resource.data.items.length ? <p className="external-empty">{query ? '没有匹配的版本分组。' : archived ? '暂无已归档版本分组。' : '暂无外部版本。先建立版本分组，再从推理服务读取固定版本声明。'}</p> : <div className="external-family-list">{resource.data.items.map(family => <button className={family.id === familyId ? 'selected' : ''} aria-pressed={family.id === familyId} key={family.id} onClick={() => setFamilyId(family.id)}><span><strong>{family.name}</strong><small>{family.archived ? '已归档' : '查看此算法的固定版本'}</small></span><ChevronRight size={16}/></button>)}</div>}
         <Pagination page={page} total={resource.data.total} pageSize={size} onPageChange={setPage}/>
       </>}
       {familyId && <FamilyDetail active={active} key={familyId} id={familyId} algorithm={algorithm.id} revision={revision + refreshToken} onChanged={changed} onSelect={onSelect}/>}
@@ -56,12 +57,13 @@ export default function ExternalModelRegistry({algorithm, refreshToken, onChange
 
 function FamilyDetail({id, algorithm, revision, onChanged, onSelect, active = true}: {active?: boolean; id: string; algorithm: ModelAlgorithm; revision: number; onChanged: () => void; onSelect: (id: string) => void}) {
   const [versionId, setVersionId] = useState(''), [page, setPage] = useState(1), [creating, setCreating] = useState(false), [editing, setEditing] = useState(false), [name, setName] = useState(''), [description, setDescription] = useState('')
+  const [initialConnection, setInitialConnection] = useState<(ServiceConnection & {versionId: string}) | null>(null)
   const family = useRegistryResource<ModelFamily>(`/model-registry/families/${id}`, revision, 0, active)
   const versions = useRegistryResource<RegistryPage<ModelVersion>>(`/model-registry/versions?family_id=${id}&algorithm=${algorithm}&page=${page}&page_size=${size}`, revision, 5000, active)
   const {busy, error, act} = useRegistryAction()
   useEffect(() => {if (!versionId && versions.data?.items.length) setVersionId(versions.data.items[0].id)}, [versions.data, versionId])
   const value = family.data
-  const update = (patch: {name?: string; description?: string; archived?: boolean}) => void act('保存模型族', async signal => {
+  const update = (patch: {name?: string; description?: string; archived?: boolean}) => void act('保存版本分组', async signal => {
     try {
       await registryRequest(`/model-registry/families/${id}`, {method: 'PATCH', signal, body: json({expected_revision: value!.revision, ...patch})})
       if (!signal.aborted) {setEditing(false); setCreating(false)}
@@ -69,23 +71,23 @@ function FamilyDetail({id, algorithm, revision, onChanged, onSelect, active = tr
   })
   return <div className="external-family-detail">
     <ErrorMessage text={family.error}/>{!value ? family.loading && <Loading/> : <>
-      <div className="external-heading"><div><h3>{value.name}{value.archived && <span className="badge status-cancelled">已归档</span>}</h3><p>{value.description || '暂无说明'}</p><small className="mono">{value.id} · 修订 {value.revision}</small></div><div className="external-actions"><button className="button secondary" disabled={!!busy || family.loading || !!family.error} onClick={() => {setEditing(old => !old); setName(value.name); setDescription(value.description)}}>编辑名称与说明</button><button className="button secondary" disabled={!!busy || family.loading || !!family.error} onClick={() => update({archived: !value.archived})}><Archive size={14}/>{value.archived ? '解除归档' : '归档模型族'}</button></div></div>
+      <div className="external-heading"><div><h3>{value.name}{value.archived && <span className="badge status-cancelled">已归档</span>}</h3><p>{value.description || '暂无说明'}</p><small className="mono">{value.id} · 修订 {value.revision}</small></div><div className="external-actions"><button className="button secondary" disabled={!!busy || family.loading || !!family.error} onClick={() => {setEditing(old => !old); setName(value.name); setDescription(value.description)}}>编辑名称与说明</button><button className="button secondary" disabled={!!busy || family.loading || !!family.error} onClick={() => update({archived: !value.archived})}><Archive size={14}/>{value.archived ? '解除归档' : '归档版本分组'}</button></div></div>
       <p className="external-note">归档后保留所有固定版本与历史记录，暂停新增部署、检查和评测准入。</p>
-      {editing && <form onSubmit={event => {event.preventDefault(); update({name: name.trim(), description})}}><fieldset disabled={!!busy || family.loading || !!family.error}><div className="external-form-grid"><label>模型族名称<input required maxLength={200} value={name} onChange={event => setName(event.target.value)}/></label><label>说明<input maxLength={4000} value={description} onChange={event => setDescription(event.target.value)}/></label></div><button className="button secondary" type="submit" disabled={!name.trim()}>{busy || '保存名称与说明'}</button></fieldset></form>}
+      {editing && <form onSubmit={event => {event.preventDefault(); update({name: name.trim(), description})}}><fieldset disabled={!!busy || family.loading || !!family.error}><div className="external-form-grid"><label>版本分组名称<input required maxLength={200} value={name} onChange={event => setName(event.target.value)}/></label><label>说明<input maxLength={4000} value={description} onChange={event => setDescription(event.target.value)}/></label></div><button className="button secondary" type="submit" disabled={!name.trim()}>{busy || '保存名称与说明'}</button></fieldset></form>}
       <ErrorMessage text={error}/>
       <div className="external-heading"><h4>不可变模型版本</h4><button className="button secondary" disabled={value.archived || !!busy || family.loading || !!family.error} onClick={() => setCreating(old => !old)}><Plus size={14}/>从服务新建版本</button></div>
-      {creating && !value.archived && <CreateVersion key={id} family={value} algorithm={algorithm} onCreated={created => {setVersionId(created.id); setCreating(false); setPage(1); onChanged()}} onRefresh={onChanged}/>}
+      {creating && !value.archived && <CreateVersion key={id} family={value} algorithm={algorithm} onCreated={(created, connection) => {setInitialConnection({...connection, versionId: created.id}); setVersionId(created.id); setCreating(false); setPage(1); onChanged()}} onRefresh={onChanged}/>}
       <ErrorMessage text={versions.error}/>
       {versions.loading && !versions.data ? <Loading/> : versions.data && <>
         {!versions.data.items.length ? <p className="external-empty">尚无固定版本。从推理服务读取声明后，可保存首个版本。</p> : <div className="external-version-list">{versions.data.items.map(version => <button className={version.id === versionId ? 'selected' : ''} key={version.id} aria-pressed={version.id === versionId} onClick={() => setVersionId(version.id)}><span><strong>v{version.version} · {version.name}</strong><small>{version.descriptor.algorithm} · {version.descriptor.release_id}</small></span><span className={`badge status-${version.status === 'READY' ? 'succeeded' : 'queued'}`}>{version.status === 'READY' ? '仅 I/O 准入' : '未准入'}</span></button>)}</div>}
         <Pagination page={page} pageSize={size} total={versions.data.total} onPageChange={setPage}/>
       </>}
-      {versionId && <VersionDetail active={active} key={versionId} id={versionId} revision={revision} onChanged={onChanged} onSelect={onSelect}/>}
+      {versionId && <VersionDetail active={active} key={versionId} id={versionId} revision={revision} initialConnection={initialConnection?.versionId === versionId ? initialConnection : undefined} onDeploymentSaved={() => setInitialConnection(null)} onChanged={onChanged} onSelect={onSelect}/>}
     </>}
   </div>
 }
 
-function CreateVersion({family, algorithm, onCreated, onRefresh}: {family: ModelFamily; algorithm: ModelAlgorithm; onCreated: (version: ModelVersion) => void; onRefresh: () => void}) {
+function CreateVersion({family, algorithm, onCreated, onRefresh}: {family: ModelFamily; algorithm: ModelAlgorithm; onCreated: (version: ModelVersion, connection: ServiceConnection) => void; onRefresh: () => void}) {
   const [endpoint, setEndpoint] = useState(''), [auth, setAuth] = useState(''), [label, setLabel] = useState('')
   const [discovery, setDiscovery] = useState<ModelDiscovery | null>(null)
   const {busy, error, act} = useRegistryAction()
@@ -98,17 +100,17 @@ function CreateVersion({family, algorithm, onCreated, onRefresh}: {family: Model
     }
   })
   return <div className="external-card"><h4>读取服务声明并固定版本</h4><form onSubmit={event => {event.preventDefault(); discover()}}><fieldset disabled={!!busy}><EndpointFields endpoint={endpoint} auth={auth} onEndpoint={value => {setEndpoint(value); setDiscovery(null)}} onAuth={value => {setAuth(value); setDiscovery(null)}}/><button className="button secondary" type="submit" disabled={!endpoint.trim() || !auth.trim()}>{busy === '读取服务声明' ? <LoaderCircle size={14} className="spin"/> : <FileCheck2 size={14}/>}读取服务声明</button></fieldset></form><ErrorMessage text={error}/>
-    {discovery && <><p className="external-note">已读取声明 · 尚未进行 I/O 检查。保存后版本内容不可修改；新权重或新发布需另建版本。</p><Descriptor value={discovery.descriptor} hash={discovery.content_sha256}/><form onSubmit={event => {event.preventDefault(); void act('保存固定版本', async signal => {
+    {discovery && <><p className="external-note">已读取声明 · 尚未进行 I/O 检查。保存后版本内容不可修改；新权重或新发布需另建版本。</p><details><summary>查看服务声明与校验摘要</summary><Descriptor value={discovery.descriptor} hash={discovery.content_sha256}/></details><form onSubmit={event => {event.preventDefault(); void act('保存固定版本', async signal => {
       try {
         const version = await registryRequest<ModelVersion>(`/model-registry/families/${family.id}/versions`, {method: 'POST', signal, body: json({name: label.trim(), expected_revision: family.revision, descriptor: discovery.descriptor})})
-        if (!signal.aborted) onCreated(version)
+        if (!signal.aborted) onCreated(version, {endpoint: endpoint.trim(), auth: auth.trim()})
       } catch (error) {if (!signal.aborted) onRefresh(); throw error}
     })}}><fieldset disabled={!!busy}><label>固定版本标签<input required maxLength={200} value={label} onChange={event => setLabel(event.target.value)}/></label><button className="button primary" type="submit" disabled={!label.trim()}>{busy === '保存固定版本' ? '保存中…' : '保存为新的固定版本'}</button></fieldset></form></>}
   </div>
 }
 
-function VersionDetail({id, revision, onChanged, onSelect, active = true}: {active?: boolean; id: string; revision: number; onChanged: () => void; onSelect: (id: string) => void}) {
-  const [localRevision, setLocalRevision] = useState(0), [endpoint, setEndpoint] = useState(''), [auth, setAuth] = useState(''), [addingDeployment, setAddingDeployment] = useState(false)
+function VersionDetail({id, revision, onChanged, onSelect, initialConnection, onDeploymentSaved, active = true}: {active?: boolean; id: string; revision: number; onChanged: () => void; onSelect: (id: string) => void; initialConnection?: ServiceConnection; onDeploymentSaved?: () => void}) {
+  const [localRevision, setLocalRevision] = useState(0), [endpoint, setEndpoint] = useState(initialConnection?.endpoint || ''), [auth, setAuth] = useState(initialConnection?.auth || ''), [addingDeployment, setAddingDeployment] = useState(!!initialConnection)
   const [deploymentPage, setDeploymentPage] = useState(1), [checkPage, setCheckPage] = useState(1), [deploymentId, setDeploymentId] = useState(''), [jobId, setJobId] = useState('')
   const token = revision + localRevision
   const version = useRegistryResource<ModelVersion>(`/model-registry/versions/${id}`, token, 3000, active)
@@ -116,6 +118,7 @@ function VersionDetail({id, revision, onChanged, onSelect, active = true}: {acti
   const checks = useRegistryResource<RegistryPage<ModelCheck>>(`/external-model-validations?version_id=${id}&page=${checkPage}&page_size=${size}`, token, 3000, active)
   const {busy, error, act} = useRegistryAction()
   const checkKey = useRef<{deployment: string; key: string} | null>(null)
+  const deploymentDraftInitialized = useRef(!!initialConnection)
   const value = version.data
   const selectedDeployment = deployments.data?.items.find(item => item.id === deploymentId)
   useEffect(() => {if (deployments.data && !deployments.data.items.some(item => item.id === deploymentId)) setDeploymentId(deployments.data.items[0]?.id || '')}, [deployments.data, deploymentId])
@@ -128,17 +131,17 @@ function VersionDetail({id, revision, onChanged, onSelect, active = true}: {acti
   return <div className="external-version-detail">
     <ErrorMessage text={version.error}/>{!value ? version.loading && <Loading/> : <>
       <div className="external-heading"><div><h3>{value.family_name} / v{value.version} · {value.name}</h3><code>{value.id}</code></div><span className={`badge status-${value.status === 'READY' ? 'succeeded' : 'queued'}`}>{value.status === 'READY' ? 'READY · 仅 I/O 准入' : 'UNVERIFIED · 待检查'}</span></div>
-      <Descriptor value={value.descriptor} hash={value.content_sha256}/>
+      <p className="external-note">已接入目标：{value.supported_targets.join(' · ') || '无'}。I/O 检查不代表任务成功率，也不代表服务当前在线。</p><details><summary>查看固定版本声明与校验摘要</summary><Descriptor value={value.descriptor} hash={value.content_sha256}/></details>
       {value.unsupported_targets.length > 0 && <p className="external-note">尚未接入的声明目标：{value.unsupported_targets.join(' · ')}</p>}
       {value.status === 'READY' && !version.error && <button className="button secondary" onClick={() => onSelect(id)}>选择此版本进行原生任务评测<ArrowRight size={14}/></button>}
-      <div className="external-heading"><h4>独立部署修订</h4><button className="button secondary" disabled={value.archived || !!busy || !!version.error} onClick={() => {setAddingDeployment(old => !old); setEndpoint(value.deployment?.endpoint_url || ''); setAuth(value.deployment?.auth_env_var || '')}}><Plus size={14}/>新增部署修订</button></div>
+      <div className="external-heading"><h4>推理部署</h4><button className="button secondary" disabled={value.archived || !!busy || !!version.error} onClick={() => {if (!addingDeployment && !deploymentDraftInitialized.current) {setEndpoint(value.deployment?.endpoint_url || ''); setAuth(value.deployment?.auth_env_var || ''); deploymentDraftInitialized.current = true} setAddingDeployment(old => !old)}}><Plus size={14}/>新增部署修订</button></div>
       <p className="external-note">当前部署为最新修订。新增部署后需重新检查；旧部署的通过结果不会使新部署获得 READY。</p>
       {addingDeployment && <form className="external-card" onSubmit={event => {event.preventDefault(); void act('保存部署', async signal => {
         try {
           const deployment = await registryRequest<ModelDeployment>(`/model-registry/versions/${id}/deployments`, {method: 'POST', signal, body: json({endpoint_url: endpoint.trim(), auth_env_var: auth.trim() || null, expected_revision: value.deployment_revision})})
-          if (!signal.aborted) {setDeploymentId(deployment.id); setDeploymentPage(1); setAddingDeployment(false)}
+          if (!signal.aborted) {setDeploymentId(deployment.id); setDeploymentPage(1); setAddingDeployment(false); setEndpoint(''); setAuth(''); deploymentDraftInitialized.current = false; onDeploymentSaved?.()}
         } finally {if (!signal.aborted) refresh()}
-      })}}><fieldset disabled={!!busy || value.archived || !!version.error}><EndpointFields endpoint={endpoint} auth={auth} onEndpoint={setEndpoint} onAuth={setAuth}/><button className="button primary" type="submit" disabled={!endpoint.trim() || !auth.trim()}>{busy === '保存部署' ? '保存中…' : '保存部署修订'}</button></fieldset></form>}
+      })}}><fieldset disabled={!!busy || value.archived || !!version.error}>{initialConnection && !value.deployment && <p className="external-note">已带入读取服务声明时的连接信息。核对后保存首个部署，再发起 I/O 检查。</p>}<EndpointFields endpoint={endpoint} auth={auth} onEndpoint={setEndpoint} onAuth={setAuth}/><button className="button primary" type="submit" disabled={!endpoint.trim() || !auth.trim()}>{busy === '保存部署' ? '保存中…' : '保存部署修订'}</button></fieldset></form>}
       <ErrorMessage text={error}/><ErrorMessage text={deployments.error}/>
       {deployments.loading ? <Loading/> : deployments.data && <>
         {!deployments.data.items.length ? <p className="external-empty">尚无部署。添加服务地址与环境变量引用后可发起检查。</p> : <div className="external-deployments">{deployments.data.items.map(deployment => <label key={deployment.id} className={deploymentId === deployment.id ? 'selected' : ''}><input type="radio" name={`deployment-${id}`} value={deployment.id} checked={deploymentId === deployment.id} disabled={!!busy} onChange={() => setDeploymentId(deployment.id)}/><span><strong>修订 {deployment.revision}{deployment.id === value.deployment?.id ? ' · 当前部署' : ' · 历史部署'}</strong><code>{deployment.endpoint_url}</code><small>鉴权变量：{deployment.auth_env_var || '未设置'} · {time(deployment.created_at)}</small><small>{deployment.id}</small></span></label>)}</div>}

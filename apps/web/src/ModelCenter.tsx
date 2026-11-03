@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, BrainCircuit, ChevronRight, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square, XCircle } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BrainCircuit, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square, XCircle } from 'lucide-react'
 import { api } from './api'
 import Pagination from './Pagination'
 import ExternalModelRegistry from './ExternalModelRegistry'
-import {isSupportedAlgorithm, isRobotwinModel, isRobocasaModel, isSingleArmModel, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
+import ModelVersionCatalog from './ModelVersionCatalog'
+import {isSupportedAlgorithm, isSingleArmModel, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
 import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
@@ -15,8 +16,8 @@ import {useWorkspaceRoute, workspaceHref, navigateWorkspace} from './workspace-n
 import './evaluation-workspace.css'
 import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, EvaluationBatch, EvaluationPlan, EvaluationReadiness, Model, ModelCompatibility, PretrainedModel, Run } from './api'
 
-const modelNames: Record<Model['status'], string> = {VALIDATING: '验证中', READY: '可评测', REJECTED: '验证未通过', UNVERIFIED: '待 I/O 检查'}
-const modelClasses: Record<Model['status'], string> = {VALIDATING: 'running', READY: 'succeeded', REJECTED: 'failed', UNVERIFIED: 'queued'}
+type ModelTab = 'versions' | 'install' | 'external'
+const readModelTab = (params: URLSearchParams): ModelTab => ['install', 'external'].includes(params.get('tab') || '') ? params.get('tab') as ModelTab : 'versions'
 const format = (value: number, digits = 2) => Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: digits}) : '—'
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
 
@@ -36,7 +37,8 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     if (routeRef.current.section === 'evaluation' && routeRef.current.view === page) navigateWorkspace('evaluation', page, Object.fromEntries(params), true)
   }
   const modelPageActive = view === 'models' || (view === 'libero' && !navigation('libero').get('plan'))
-  const [modelTab, setModelTab] = useState<'public' | 'external' | 'details'>(route.params.get('model') ? 'details' : 'public')
+  const [modelTab, setModelTab] = useState<ModelTab>(() => readModelTab(route.params))
+  const externalVisited = useRef(new Set<ModelAlgorithm>())
   const [models, setModels] = useState<Model[]>([])
   const [algorithmId, setAlgorithmId] = useState<ModelAlgorithm>(isSupportedAlgorithm(route.params.get('algorithm') || undefined) ? route.params.get('algorithm') as ModelAlgorithm : 'pi05-libero')
   const [pretrained, setPretrained] = useState<PretrainedModel[]>([])
@@ -45,18 +47,18 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refreshIndex, setRefreshIndex] = useState(0)
-  const detailRef = useRef<HTMLDivElement>(null)
   const externalSelection = useRef<AbortController | null>(null)
   useEffect(() => () => externalSelection.current?.abort(), [])
   const refresh = () => setRefreshIndex(value => value + 1)
   const currentNavigation = navigation(view)
   const locationKey = currentNavigation.toString()
   useEffect(() => {
+    externalSelection.current?.abort()
     if (view !== 'models' && view !== 'libero') return
     const algorithm = currentNavigation.get('algorithm')
     setAlgorithmId(isSupportedAlgorithm(algorithm || undefined) ? algorithm as ModelAlgorithm : 'pi05-libero')
     setModelId(currentNavigation.get('model') || '')
-    if (currentNavigation.get('model') && view === 'models') setModelTab('details')
+    if (view === 'models') setModelTab(readModelTab(currentNavigation))
   }, [view, locationKey])
 
 
@@ -94,11 +96,19 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     return () => { disposed = true; controller.abort(); window.clearTimeout(timer) }
   }, [modelPageActive, refreshIndex, refreshToken])
 
-  const algorithm = MODEL_ALGORITHMS.find(item => item.id === algorithmId)!
-  const availableModels = models.filter(item => item.algorithm === algorithmId && isSingleArmModel(item))
+  const algorithmModels = models.filter(item => item.algorithm === algorithmId)
+  const availableModels = algorithmModels.filter(isSingleArmModel)
+  if (view === 'models' && modelTab === 'external') externalVisited.current.add(algorithmId)
+  const chooseLocation = (patch: Record<string, string | undefined>) => {
+    const page = view || 'models'
+    const params = new URLSearchParams(navigation(page))
+    for (const [key, value] of Object.entries(patch)) {if (value) params.set(key, value); else params.delete(key)}
+    navigateWorkspace('evaluation', page, Object.fromEntries(params))
+  }
+  const selectTab = (tab: ModelTab) => {setModelTab(tab); chooseLocation({algorithm: algorithmId, tab})}
   const model = modelId ? availableModels.find(item => item.id === modelId) : availableModels[0]
-  const selectAlgorithm = (id: ModelAlgorithm) => {externalSelection.current?.abort(); setAlgorithmId(id); setModelId(''); updateLocation(view || 'models', {algorithm: id, model: undefined})}
-  const selectModel = (id: string) => { externalSelection.current?.abort(); setModelId(id); setModelTab('details'); updateLocation(view || 'models', {algorithm: algorithmId, model: id}); window.setTimeout(() => detailRef.current?.scrollIntoView({behavior: 'smooth', block: 'nearest'}), 80) }
+  const selectAlgorithm = (id: ModelAlgorithm) => {externalSelection.current?.abort(); setAlgorithmId(id); setModelId(''); chooseLocation({algorithm: id, model: undefined, benchmark: undefined})}
+  const selectModel = (id: string) => {externalSelection.current?.abort(); setModelId(id); setModelTab('versions'); chooseLocation({algorithm: algorithmId, model: id, tab: view === 'models' ? 'versions' : undefined, benchmark: undefined})}
   const selectExternalModel = async (id: string) => {
     externalSelection.current?.abort()
     const controller = new AbortController(); externalSelection.current = controller
@@ -106,7 +116,6 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
       const selected = await registryRequest<Model>(`/model-registry/versions/${encodeURIComponent(id)}`, {signal: controller.signal})
       if (controller.signal.aborted) return
       if (!isSupportedAlgorithm(selected.algorithm) || selected.algorithm !== algorithmId) {showNotice('此版本不属于当前所选算法', true); return}
-      if (!isSingleArmModel(selected)) {showNotice(isRobocasaModel(selected) ? '此版本使用 RoboCasa PandaOmron 动作，请在 π0.5 的 RoboCasa 原生工作台中使用' : isRobotwinModel(selected) ? '此版本使用 RoboTwin 双臂动作，请在 π0.5 的 RoboTwin 工作台中使用' : '此版本不适用于 LIBERO 单臂工作台', true); return}
       if (selected.status !== 'READY') {refresh(); showNotice('此版本的当前部署尚未获得 I/O 准入，请刷新并检查', true); return}
       setModels(previous => [selected, ...previous.filter(item => item.id !== id)])
       selectModel(id)
@@ -135,40 +144,15 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
 
   return <div className="model-center evaluation-workspace">
     <div hidden={view !== 'models'}>
-    <div className="learning-intro"><span className="learning-icon"><BrainCircuit size={26}/></span><div><div className="learning-eyebrow">REAL CHECKPOINT · REMOTE INFERENCE</div><h2>固定模型版本与原生评测</h2><p>选择 π0.5、GR00T N1.7 或 OpenVLA-OFT，管理对应的固定版本与推理部署，通过检查后发起原生任务评测。</p></div><span className="baseline-badge">{benchmarks.length} 套 Benchmark<span>兼容任务自动适配</span></span></div>
-    <div className="learning-steps"><div><span>01</span><strong>准备固定版本</strong><small>公开权重 · 独立服务</small></div><ChevronRight size={16}/><div><span>02</span><strong>检查真实输入输出</strong><small>当前部署 · 真实推理</small></div><ChevronRight size={16}/><div><span>03</span><strong>跨 Benchmark 评测</strong><small>自动适配 · 单任务与套件</small></div></div>
     {error && <div className="alert error" role="alert"><XCircle size={17}/><div><strong>部分模型数据暂时不可用</strong><p>{error}</p></div><button className="text-button" onClick={refresh}>重新读取</button></div>}
-    <section className="section-panel model-algorithm-panel" aria-label="三个待评测算法"><div className="section-heading"><div><h2>待评测算法</h2><p>每个算法统一管理公开预训练版本、外部服务版本和部署。</p></div><span className="count-badge">3 个算法</span></div><div className="model-algorithm-list">{MODEL_ALGORITHMS.map(item => {
-      const installed = pretrained.find(value => value.key === item.id)
-      const publicStatus: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '前向验证中', READY: '可评测', REJECTED: '前向验证未通过'}
-      return <button key={item.id} className={item.id === algorithmId ? 'selected' : ''} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><small>{installed ? `LIBERO 公开版本 · ${publicStatus[installed.status]}` : loading ? '正在读取状态…' : 'LIBERO 公开版本状态未取得'}</small><span>已准入：{models.filter(value => value.algorithm === item.id && isSingleArmModel(value)).length} 个单臂版本{item.id === 'pi05-libero' && ` · ${models.filter(value => value.algorithm === item.id && isRobotwinModel(value)).length} 个 RoboTwin 版本 · ${models.filter(value => value.algorithm === item.id && isRobocasaModel(value)).length} 个 RoboCasa 版本`}</span></button>
-    })}</div></section>
-    <nav className="evaluation-local-tabs" aria-label="模型管理区域">{([['public', '公开版本'], ['external', '外部版本与部署'], ['details', '已准入版本']] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={modelTab === id} onClick={() => setModelTab(id)}>{label}</button>)}</nav>
-    <div hidden={modelTab !== 'public'}>
-    <PretrainedCatalog items={pretrained.filter(item => item.key === algorithmId)} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/>
-    </div>
-    <div hidden={modelTab !== 'external'}>
-    <ExternalModelRegistry active={view === 'models' && modelTab === 'external'} key={algorithmId} algorithm={algorithm} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/>
-    </div>
-    <div hidden={modelTab !== 'details'}>
-    <section className="section-panel model-registry"><div className="section-heading"><div><h2><BrainCircuit size={18}/>{algorithm.name} · 单臂已准入版本 <span className="count-badge">{availableModels.length}</span></h2><p>LIBERO 单臂输入输出；选择版本后查看各 Benchmark 的兼容任务</p></div><button className="icon-button" aria-label="刷新模型评测" onClick={refresh}><RefreshCw size={16}/></button></div>
-      {loading ? <div className="learning-empty"><LoaderCircle className="spin" size={25}/><strong>正在读取模型目录…</strong></div> : !availableModels.length ? <div className="learning-empty"><FileCheck2 size={29}/><strong>暂无已准入的模型版本</strong><p>公开模型通过前向验证、外部版本通过当前部署的 I/O 检查后，将显示在这里。</p></div> : <div className="model-list">{availableModels.map(item => <button className={`model-row ${item.id === model?.id ? 'selected' : ''}`} key={item.id} onClick={() => selectModel(item.id)} aria-pressed={item.id === model?.id}><span className="model-row-icon"><BrainCircuit size={18}/></span><span className="model-row-name"><strong>{modelOptionLabel(item)}</strong><small>{item.algorithm}</small></span><span className={`badge status-${modelClasses[item.status]}`}><span className="status-dot"/>{item.model_kind === 'external_policy_v2' ? '仅 I/O 准入' : modelNames[item.status]}</span><ChevronRight size={16}/></button>)}</div>}
-      {modelId && !model && !loading && <p className="model-error" role="alert">指定模型 {modelId} 当前不在此算法的可用版本中，请明确选择其他版本。</p>}{model && <div ref={detailRef} className="model-inspector"><div className="model-detail-title"><div><span>CHECKPOINT DETAILS</span><h3>{modelOptionLabel(model)}</h3><code>{model.id}</code></div><span className="model-kind-label">{model.model_kind === 'external_policy_v2' ? '独立推理服务 · LIBERO Panda' : '视觉语言动作模型'}</span></div>
-        {model.model_kind === 'external_policy_v2' ? <><div className="model-facts"><div><span>模型族 / 固定版本</span><strong>{model.family_name} / v{model.version}</strong><small>{model.id}</small></div><div><span>算法 / 发布版本</span><strong>{model.algorithm}</strong><small>{model.descriptor?.release_id}</small></div><div><span>准入范围</span><strong>仅协议 I/O</strong><small>任务成功率由后续原生评测产生</small></div></div><div className="digest-list"><div><span>服务方声明的权重 SHA256</span><code>{model.weights_sha256}</code></div><div><span>固定内容 SHA256</span><code>{model.content_sha256 || model.manifest_sha256}</code></div><div><span>当前部署修订</span><code>{model.deployment?.revision} · {model.deployment?.endpoint_url}</code></div></div></> : <>
-        <div className="model-facts"><div><span>算法</span><strong>{model.algorithm}</strong></div><div><span>注册验证使用的输入</span><strong>LIBERO-10</strong><small>双相机 + 状态 + 指令 → 7 维动作</small></div><div><span>检查点格式</span><strong>{model.algorithm.includes('pi05') ? 'JAX Orbax / OCDBT' : 'safetensors'}</strong><small>固定版本 · 全部分片和辅助资源</small></div></div>
-        <div className="digest-list"><div><span>权重 SHA256</span><code>{model.weights_sha256 || '验证后生成'}</code></div><div><span>清单 SHA256</span><code>{model.manifest_sha256 || '验证后生成'}</code></div></div>
-        </>}
-        {model.status === 'READY' && <div className="model-downloads">{[['manifest.json', model.model_kind === 'external_policy_v2' ? '服务声明' : '模型清单'], ['validation.json', model.model_kind === 'external_policy_v2' ? 'I/O 检查报告' : '验证报告']].map(([file, label]) => <a className="button secondary" key={file} href={`/api/models/${encodeURIComponent(model.id)}/artifacts/${file}`} download>{label}</a>)}</div>}
-        {(model.error || model.validation?.error) && <div className="model-error" role="alert"><XCircle size={16}/><span>{model.error || model.validation?.error}</span></div>}
-        {model.status === 'VALIDATING' && <div className="model-validation-pending"><LoaderCircle size={15} className="spin"/>正在验证文件与真实前向输出…<button className="text-button" disabled={!!validationBusy} onClick={() => void cancelValidation(model.id)}><Square size={12}/>停止验证</button></div>}
-        {model.validation && <details className="model-evidence"><summary><FileCheck2 size={14}/>完整验证报告</summary><pre>{JSON.stringify(model.validation, null, 2)}</pre></details>}
-        <a className="button primary" href={workspaceHref('evaluation', 'libero', {algorithm: algorithmId, model: model.id})}>使用此版本进入执行 <ArrowRight size={15}/></a>
-      </div>}
-    </section>
-    </div>
+    <nav className="model-algorithm-picker" aria-label="三个待评测算法">{MODEL_ALGORITHMS.map(item => <button key={item.id} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><span>{loading ? '读取中…' : `${models.filter(value => value.algorithm === item.id).length} 个固定版本`}</span></button>)}</nav>
+    <nav className="evaluation-local-tabs model-workspace-tabs" aria-label="模型管理区域">{([['versions', '选择版本'], ['install', '安装与验证'], ['external', '外部模型接入']] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={modelTab === id} onClick={() => selectTab(id)}>{label}</button>)}<button className="model-refresh" onClick={refresh} aria-label="刷新模型目录"><RefreshCw size={15}/></button></nav>
+    <div hidden={modelTab !== 'versions'}><ModelVersionCatalog models={algorithmModels} selectedId={modelId} loading={loading} benchmarks={benchmarks} benchmarkId={navigation('models').get('benchmark') || ''} onBenchmark={benchmark => chooseLocation({algorithm: algorithmId, model: modelId || algorithmModels[0]?.id, benchmark})} onSelect={selectModel} onInstall={() => selectTab('install')}/></div>
+    <div hidden={modelTab !== 'install'}><PretrainedCatalog items={pretrained.filter(item => item.key === algorithmId)} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/></div>
+    {MODEL_ALGORITHMS.filter(item => externalVisited.current.has(item.id)).map(item => <div key={item.id} hidden={modelTab !== 'external' || item.id !== algorithmId}><ExternalModelRegistry active={view === 'models' && modelTab === 'external' && item.id === algorithmId} algorithm={item} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/></div>)}
     </div>
     {visited.current.has('libero') && <div hidden={view !== 'libero'}>
-      {navigation('libero').get('plan') ? <ProtocolExecutionWorkspace planId={navigation('libero').get('plan')!} active={view === 'libero'} navigation={navigation('libero')} onNavigate={patch => updateLocation('libero', patch)} onSelectRun={onSelectRun}/> : <section className="section-panel evaluation-single-workspace" aria-label="单臂模型执行"><div className="section-heading"><div><h2>单臂模型执行</h2><p>选择已准入版本与兼容任务；固定完整协议请从协议计划进入。</p></div><a className="text-button" href={workspaceHref('evaluation', 'models', {algorithm: algorithmId, model: model?.id})}>返回模型版本</a></div><div className="evaluation-model-choice"><label>算法<select aria-label="执行算法" value={algorithmId} onChange={event => selectAlgorithm(event.target.value as ModelAlgorithm)}>{MODEL_ALGORITHMS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>已准入模型<select aria-label="执行模型版本" value={model?.id || modelId} onChange={event => selectModel(event.target.value)}><option value="">选择模型版本</option>{modelId && !availableModels.some(item => item.id === modelId) && <option value={modelId} disabled>指定版本不可用 · {modelId}</option>}{availableModels.map(item => <option key={item.id} value={item.id}>{modelOptionLabel(item)}</option>)}</select></label></div>{error && <p role="alert" className="model-error">{error}</p>}{model ? <EvaluationWorkbench key={model.id} active={view === 'libero'} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/> : <p role="status">{loading ? '正在读取模型版本…' : modelId ? `指定模型 ${modelId} 当前不可用于此算法，请检查资格或明确选择其他版本。` : '请先选择一个已准入的单臂模型版本。'}</p>}</section>}
+      {navigation('libero').get('plan') ? <ProtocolExecutionWorkspace planId={navigation('libero').get('plan')!} active={view === 'libero'} navigation={navigation('libero')} onNavigate={patch => updateLocation('libero', patch)} onSelectRun={onSelectRun}/> : <section className="section-panel evaluation-single-workspace" aria-label="单臂模型执行"><div className="section-heading"><div><h2>单臂模型执行</h2><p>选择已准入版本与兼容任务；固定完整协议请从协议计划进入。</p></div><a className="text-button" href={workspaceHref('evaluation', 'models', {algorithm: algorithmId, model: model?.id})}>返回模型版本</a></div><div className="evaluation-model-choice"><label>算法<select aria-label="执行算法" value={algorithmId} onChange={event => selectAlgorithm(event.target.value as ModelAlgorithm)}>{MODEL_ALGORITHMS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>已准入模型<select aria-label="执行模型版本" value={model?.id || modelId} onChange={event => selectModel(event.target.value)}><option value="">选择模型版本</option>{modelId && !availableModels.some(item => item.id === modelId) && <option value={modelId} disabled>指定版本不可用 · {modelId}</option>}{availableModels.map(item => <option key={item.id} value={item.id}>{modelOptionLabel(item)}</option>)}</select></label></div>{error && <p role="alert" className="model-error">{error}</p>}{model ? <EvaluationWorkbench key={`${model.id}:${navigation('libero').get('benchmark') || 'libero'}`} initialBenchmark={navigation('libero').get('benchmark') || 'libero'} active={view === 'libero'} model={model} benchmarks={benchmarks} refreshToken={refreshToken + refreshIndex} showNotice={showNotice} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/> : <p role="status">{loading ? '正在读取模型版本…' : modelId ? `指定模型 ${modelId} 当前不可用于此算法，请检查资格或明确选择其他版本。` : '请先选择一个已准入的单臂模型版本。'}</p>}</section>}
     </div>}
     {visited.current.has('protocols') && <div hidden={view !== 'protocols'}><ProtocolPlansPanel active={view === 'protocols'} navigation={navigation('protocols')} onNavigate={patch => updateLocation('protocols', patch)}/></div>}
     {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><RobotwinEvaluationsPanel active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
@@ -179,14 +163,14 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
 }
 
 function PretrainedCatalog({items, loading, busy, onValidate, onCancel, onSelect}: {items: PretrainedModel[]; loading: boolean; busy: string; onValidate: (item: PretrainedModel) => Promise<void>; onCancel: (id: string) => Promise<void>; onSelect: (id: string) => void}) {
-  const labels: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '真实前向验证中', READY: '可评测', REJECTED: '验证未通过'}
+  const labels: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '真实前向验证中', READY: '前向验证通过', REJECTED: '验证未通过'}
   const classes: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: 'cancelled', INSTALLED: 'queued', VALIDATING: 'running', READY: 'succeeded', REJECTED: 'failed'}
   const bytes = (size: number) => `${format(size / 1024 ** 3, 2)} GiB`
   return <section className="section-panel pretrained-panel current-algorithm-version"><div className="section-heading"><div><h2><BrainCircuit size={18}/>公开预训练版本 · LIBERO 单臂</h2><p>按官方版本安装；真实前向验证通过后开放单臂策略评测</p></div><span className="count-badge">{items.length} 个模型</span></div>
     {loading && !items.length ? <div className="learning-empty compact"><LoaderCircle className="spin" size={23}/><strong>正在读取公开预训练版本…</strong></div> : !items.length ? <div className="learning-empty compact"><strong>暂未取得当前算法的公开预训练版本</strong><p>刷新后查看安装与验证状态；通过真实前向验证后可用于评测。</p></div> : <div className="pretrained-grid">{items.map(item => {
       const progress = item.total_bytes && item.total_bytes > 0 ? Math.min(1, Math.max(0, item.installed_bytes / item.total_bytes)) : null
       const repositoryUrl = /^https:\/\/(huggingface\.co|github\.com)\//.test(item.repository) ? item.repository : /^[\w.-]+\/[\w.-]+$/.test(item.repository) ? `https://huggingface.co/${item.repository}` : undefined
-      return <article key={item.key} className="pretrained-card"><div className="pretrained-card-top"><span className="model-row-icon"><BrainCircuit size={20}/></span><span className={`badge status-${classes[item.status]}`}><span className="status-dot"/>{labels[item.status]}</span></div><h3>{item.name}</h3>{repositoryUrl ? <a href={repositoryUrl} target="_blank" rel="noreferrer" className="pretrained-repository">{item.repository}<ArrowUpRight size={12}/></a> : <span className="pretrained-repository">{item.repository}</span>}<p className="pretrained-access">{item.access_note}</p><div className="pretrained-bytes"><span>已安装文件</span><strong>{bytes(item.installed_bytes)}{item.total_bytes ? ` / ${bytes(item.total_bytes)}` : ''}</strong></div>{progress !== null && <div className="progress-track" role="progressbar" aria-label={`${item.name} 文件安装进度`} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div style={{width: `${progress * 100}%`}}/></div>}{item.error && <div className="model-error" role="alert"><XCircle size={14}/><span>{item.error}</span></div>}<div className="pretrained-actions">{item.status === 'NOT_INSTALLED' ? <span>等待完整权重与依赖安装</span> : item.status === 'VALIDATING' ? <><span><LoaderCircle size={13} className="spin"/>验证中</span>{item.model_id && <button className="text-button" disabled={!!busy} onClick={() => void onCancel(item.model_id!)}><Square size={12}/>停止验证</button>}</> : item.status === 'READY' && item.model_id ? <><button className="button secondary" onClick={() => onSelect(item.model_id!)}>查看模型与评测<ArrowRight size={13}/></button><button className="button secondary" disabled={!!busy} title="使用现有本地权重重新验证当前运行环境" onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={13} className="spin"/> : <RefreshCw size={13}/>}重新验证</button></> : <button className="button secondary" disabled={!!busy} onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={14} className="spin"/> : <ShieldCheck size={14}/>} {item.status === 'REJECTED' ? '重新验证' : '验证已安装模型'}</button>}</div></article>
+      return <article key={item.key} className="pretrained-card"><div className="pretrained-card-top"><span className="model-row-icon"><BrainCircuit size={20}/></span><span className={`badge status-${classes[item.status]}`}><span className="status-dot"/>{labels[item.status]}</span></div><h3>{item.name}</h3>{repositoryUrl ? <a href={repositoryUrl} target="_blank" rel="noreferrer" className="pretrained-repository">{item.repository}<ArrowUpRight size={12}/></a> : <span className="pretrained-repository">{item.repository}</span>}{item.status === 'READY' ? <p className="pretrained-access">本地权重已通过前向验证。任务与运行环境的执行资格在评测时检查。</p> : <p className="pretrained-access">{item.access_note}</p>}<div className="pretrained-bytes"><span>已安装文件</span><strong>{bytes(item.installed_bytes)}{item.total_bytes ? ` / ${bytes(item.total_bytes)}` : ''}</strong></div>{progress !== null && <div className="progress-track" role="progressbar" aria-label={`${item.name} 文件安装进度`} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div style={{width: `${progress * 100}%`}}/></div>}{item.error && <div className="model-error" role="alert"><XCircle size={14}/><span>{item.error}</span></div>}<div className="pretrained-actions">{item.status === 'NOT_INSTALLED' ? <span>等待完整权重与依赖安装</span> : item.status === 'VALIDATING' ? <><span><LoaderCircle size={13} className="spin"/>验证中</span>{item.model_id && <button className="text-button" disabled={!!busy} onClick={() => void onCancel(item.model_id!)}><Square size={12}/>停止验证</button>}</> : item.status === 'READY' && item.model_id ? <><button className="button secondary" onClick={() => onSelect(item.model_id!)}>选择此版本<ArrowRight size={13}/></button><button className="button secondary" disabled={!!busy} title="使用现有本地权重重新验证当前运行环境" onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={13} className="spin"/> : <RefreshCw size={13}/>}重新验证</button></> : <button className="button secondary" disabled={!!busy} onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={14} className="spin"/> : <ShieldCheck size={14}/>} {item.status === 'REJECTED' ? '重新验证' : '验证已安装模型'}</button>}</div></article>
     })}</div>}
   </section>
 }
@@ -201,9 +185,9 @@ function CompatibilityBadge({item}: {item: ModelCompatibility}) {
   return <span className="compatibility-badges"><span className={`compatibility-badge compatibility-${item.level.toLowerCase()}`}>{compatibilityNames[item.level] || item.level}</span>{item.level !== 'INCOMPATIBLE' && <span className={`compatibility-readiness ${runnable(item) ? '' : 'not-ready'}`}>{readinessNames[item.readiness] || item.readiness}</span>}</span>
 }
 
-function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSelectRun, active = true}: {active?: boolean; model: Model; benchmarks: Benchmark[]; refreshToken: number; showNotice: (text: string, error?: boolean) => void; onSelectRun: (run: Run) => void}) {
-  const [benchmarkId, setBenchmarkId] = useState('libero')
-  const [suite, setSuite] = useState('libero_10')
+function EvaluationWorkbench({model, benchmarks, refreshToken, showNotice, onSelectRun, active = true, initialBenchmark = 'libero'}: {active?: boolean; initialBenchmark?: string; model: Model; benchmarks: Benchmark[]; refreshToken: number; showNotice: (text: string, error?: boolean) => void; onSelectRun: (run: Run) => void}) {
+  const [benchmarkId, setBenchmarkId] = useState(initialBenchmark)
+  const [suite, setSuite] = useState(initialBenchmark === 'libero' ? 'libero_10' : '')
   const [scope, setScope] = useState<'single'|'suite'>('single')
   const [taskId, setTaskId] = useState('')
   const [episodes, setEpisodes] = useState(1)

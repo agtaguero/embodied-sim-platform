@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 export const workspaceSections = {
   overview: {name: '工作台', views: {home: '开始工作'}},
   resources: {name: '资产与场景', views: {overview: '关系总览', assets: '资产库', scenes: '场景模板', tasks: '任务定义', instances: '任务实例', adaptations: '引擎适配', trials: '试运行记录', import: '资源导入', maintenance: '资源维护'}},
-  evaluation: {name: '模型评测', views: {models: '待评测算法', protocols: '评测方案', libero: 'LIBERO 执行', robotwin: 'RoboTwin 执行', robocasa: 'RoboCasa 执行', composed: '组合任务执行', comparisons: '结果对比', benchmarks: 'Benchmark 目录'}},
+  evaluation: {name: '模型评测', views: {models: '待评测算法', protocols: '评测方案', libero: '单臂任务执行', robotwin: 'RoboTwin 执行', robocasa: 'RoboCasa 执行', composed: '组合任务执行', comparisons: '结果对比', benchmarks: 'Benchmark 目录'}},
   data: {name: '数据合成', views: {routes: '生成路线', recipes: '配方配置', model: '模型采集', batches: '批量生成', jobs: '生成记录', sources: '数据来源', versions: '数据版本', datasets: '数据集', import: '导入数据'}},
   runs: {name: '运行记录', views: {history: '运行历史', batches: '检查批次'}},
   system: {name: '本机环境', views: {environment: '环境配置', capacity: '执行资源', checks: '环境检查'}},

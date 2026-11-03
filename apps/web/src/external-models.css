@@ -47,11 +47,5 @@
 @media (max-width: 900px) {.external-descriptor dl {grid-template-columns: repeat(2, minmax(0, 1fr));}.external-family-list, .external-version-list {grid-template-columns: 1fr;}}
 @media (max-width: 640px) {.external-body {padding: 0 14px 18px;}.external-form-grid {grid-template-columns: 1fr;}.external-version-detail {padding: 12px;}.external-check-list > button {align-items: flex-start; flex-direction: column;}.external-heading {align-items: flex-start;}}
 
-.model-algorithm-list {display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 0 24px 24px;}
-.model-algorithm-list > button {display: flex; flex-direction: column; align-items: flex-start; gap: 9px; text-align: left; border: 1px solid #dce5ee; border-radius: 10px; background: #fff; color: #36475c; padding: 20px;}
-.model-algorithm-list > button.selected {background: #eff5ff; border-color: #7ca5e4;}
-.model-algorithm-list strong {font-size: 17px;}
-.model-algorithm-list small, .model-algorithm-list span {font-size: 12px; color: #68778b;}
-@media (max-width: 640px) {.model-algorithm-list {grid-template-columns: 1fr; padding: 0 14px 18px;}}
 
 .current-algorithm-version .pretrained-grid {grid-template-columns: minmax(0, 1fr);}
