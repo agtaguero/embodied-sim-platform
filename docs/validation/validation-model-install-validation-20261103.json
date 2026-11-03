@@ -34,7 +34,55 @@
       "all_current_installation_identities_match": true,
       "evidence": "catalog-after.json"
     },
-    "platform_regression": "pending final presentation-module separation regression",
+    "platform_regression": {
+      "tests": 7602,
+      "passed": 7599,
+      "failed": 0,
+      "errors": 0,
+      "skipped": [
+        {
+          "name": "test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_real_libero_saved_state_warmup_cameras_and_control",
+          "reason": "explicit native LIBERO environment required"
+        }
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 829.2692597330024,
+      "source_verified": true,
+      "completion_evidence": "independent-session wrapper waited for pytest and wrote real return code",
+      "wrapper_exit_code": 0,
+      "junit_totals": {
+        "tests": 7602,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 3
+      },
+      "skipped_count": 3,
+      "source_files": 1064,
+      "source_verification_status": "verified_with_explicit_eof_exception",
+      "all_source_bytes_identical": false,
+      "byte_identical_source_files": 1063,
+      "source_semantic_equivalence_verified": true,
+      "source_exceptions": [
+        {
+          "file": "local_platform/vla/installation_catalog.py",
+          "before_sha256": "ae8b590c7813c5eae4ece5752a5f39b4f672908b087b4fdbdfad73ab5a463e7e",
+          "after_sha256": "262d7f24071502c6d8420275b8607f44c3e3671875916623a073294d8a064f49",
+          "change": "one extra newline removed at EOF",
+          "ast_identical": true,
+          "ast_sha256": "7356c40c1930041ddca929bd927635b3699584aad4662abff19f19e7a64bd5b4",
+          "authorization_evidence": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/model-install-validation-20261103/eof-cleanup.json"
+        }
+      ],
+      "source_inventory_sha256": "fbe15bfb7b368d628b60343ebb174b81adea3744f86062a0158d7174d6ecd4cd"
+    },
     "frontend_source_files": 99,
     "build_files": 9,
     "initial_platform_regression": {
@@ -84,13 +132,25 @@
   ],
   "evidence": ".local-data/validation/model-install-validation-20261103/",
   "integration": {
-    "status": "pending full regression",
+    "status": "fast-forward merged; final read-only browser smoke passed after formal RoboCasa requalification",
+    "implementation_commit": "cdac3f7",
+    "identity_isolation_fix_commit": "192bbcf",
+    "frontend_source_files_identical": 99,
+    "build_files_identical": 9,
+    "main_browser_checks": 8,
+    "mutating_browser_requests": 0,
+    "old_server_pid": 304037,
+    "new_server_pid": 324283,
+    "model_records_preserved_before_requalification": 25,
+    "run_records_preserved": 2,
+    "available_benchmarks": 5,
     "push": false
   },
   "cleanup": {
     "targeted": "completed; 4279865 logical bytes removed; backend-catalog/cleanup.json",
-    "regression": "pending",
-    "preview": "pending"
+    "regression": "initial: 1025313054 logical bytes removed; regression/cleanup.json; final: 1027900804 bytes including projection fixtures, regression-final/cleanup.json",
+    "preview": "read-only preview stopped; no business data created; preview-cleanup.json",
+    "frontend": "9 duplicate build files / 1807961 logical bytes and owned node_modules link removed after no-reference audit; main build/dependencies retained"
   },
   "integration_incident": {
     "initial_commit": "cdac3f7",
@@ -100,6 +160,30 @@
     "resolution": "Restore control.py content; expose read-only catalog via separate installation_catalog.py and server GET; issue new formal RoboCasa qualification after final deployment",
     "control_content_matches_base": true,
     "old_evidence_rewritten": false,
-    "formal_requalification": "pending"
+    "formal_requalification": {
+      "passed": true,
+      "new_model_id": "759b6659d448495c",
+      "old_model_id": "6fdc40e0160542a5",
+      "elapsed_seconds": 51.934,
+      "old_evidence_unchanged": true,
+      "qualification": {
+        "schema": "robocasa-model-qualification.v1",
+        "model_id": "759b6659d448495c",
+        "qualified_at": "2026-11-03T10:07:50.063709+00:00",
+        "real_model_forward": true,
+        "native_control_verified": false,
+        "benchmark_score": null,
+        "qualification_case": {
+          "seed": 7,
+          "slot_index": 0,
+          "split": "pretrain",
+          "task_id": "CloseToasterOvenDoor"
+        },
+        "scope": "fresh native three-camera/state16 input and 50x12 checkpoint forward; execute-five contract only"
+      },
+      "evidence": "robocasa-requalification.json",
+      "formal_evidence_retained": ".local-data/models/759b6659d448495c/",
+      "post_attempts": 1
+    }
   }
 }
