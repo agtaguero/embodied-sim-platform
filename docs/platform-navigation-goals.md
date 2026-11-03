@@ -391,3 +391,26 @@ GPU 验证。资格验证仅证明原生输入和真实前向，不计作原生�
 `official_score_available=false` 保持真实值。不重复无代码变化的全回归、构建或
 模型下载；单次真实案例、账本读回和页面验收见
 [原生评测准入记录](validation/validation-native-evaluation-admission-20261103.json)。
+
+## 全任务低成本执行前准入（2026-11-03）
+
+基点 `5d45d82`，分支 `codex/all-task-evaluation-admission`。按最低成本口径，
+复用现行模型资格及上轮 3 个代表案例闭环，通过原有严格运行时元数据探测器
+检查全部配置，并在主库建立 3 份完整方案及可执行记录：
+
+| 协议 | 基础任务 | 配置 | 完整参考案例 |
+|---|---:|---:|---:|
+| RoboTwin easy/hard | 50 | 100 | 10,000 |
+| RoboCasa pretrain | 50 | 50 | 2,500 |
+| RoboCasa target | 50 | 50 | 2,500 |
+
+200 个配置的运行前检查均 READY，未减少案例或动作上限。真实浏览器逐一核对
+102 条执行流启动按钮可用，3 份方案均可用于新建；无写请求或新增 GPU 回合。
+现行代码、模型身份、驱动和旧证据不变，因此不重复构建或完整单元回归。
+
+**这不是全任务原生闭环验收。** 运行时元数据探测不构造每个任务环境；当前真实
+案例证据仍只覆盖 RoboTwin 2/100、RoboCasa pretrain 1/50、target 0/50 配置。
+RoboCasa target 复用当前预训练模型，不声称目标域专用模型或官方成绩资格。
+逐任务原生构造/控制、完整 Benchmark 和官方参考流程认证仍待对应验证。
+范围、可执行记录和逐配置矩阵见
+[全任务执行前准入记录](validation/validation-all-task-evaluation-admission-20261103.json)。

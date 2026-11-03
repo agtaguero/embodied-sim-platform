@@ -1,0 +1,121 @@
+{
+  "date": "2026-11-03",
+  "base_commit": "5d45d82",
+  "branch": "codex/all-task-evaluation-admission",
+  "status": "all_configuration_preconstruction_admission_passed",
+  "scope": "Frontend execution admission for every configured task/difficulty/split; this is not proof of all-task environment construction, physical rollout or official scores.",
+  "cost_policy": "Reuse current model qualifications and the previous three representative native cases; one batch script invokes the existing strict metadata/runtime probes. No new GPU runs, downloads, code changes, driver changes, full regression or build.",
+  "protocols": [
+    {
+      "id": "robotwin-easy-hard.v2",
+      "tasks": 50,
+      "configurations": 100,
+      "cases": 10000,
+      "plan_id": "pp-8e3a026dd00846abb92ea9577626bc0e",
+      "plan_sha256": "a48e4c6c335a3e9346a8912e8f2220bcc50ecc54c431809527fdd306f65ad3ae",
+      "execution_id": "rwe-1805feed1a00430a955d456577bb97f1",
+      "model": {
+        "id": "e8054499da9e4234",
+        "status": "READY",
+        "identity_sha256": "1aaf2e5a1c38390723150f83a3095bafc8d3bb927d0f16442e0c6cba6d2e332c",
+        "qualification_sha256": "6c9640e8459b127d416a636694737c3062fe8dba0bdfa61f02364c92e83eded9"
+      },
+      "runtime_precheck_ready": true,
+      "reasons": [],
+      "all_streams_executable": true,
+      "new_scored_cases": 0
+    },
+    {
+      "id": "robocasa-target50-pretrain.v2",
+      "tasks": 50,
+      "configurations": 50,
+      "cases": 2500,
+      "plan_id": "pp-11b369ad7579488aacec42a075174174",
+      "plan_sha256": "7086fb7717909ff82264e0096e4487ffad802e468d71bab4795ac5e1b0b5a107",
+      "execution_id": "rce-44b3dc1a4d744348a3910b81158b3db4",
+      "model": {
+        "id": "e4965973962e4d89",
+        "status": "READY",
+        "identity_sha256": "ee5657e3433b55b82e0acd1229ce71b1db397b7c193829180adab9c396f66810",
+        "qualification_sha256": "f48ff49d903155db28375fc2f4205b4038d16a807a9a065272847742f9824c76"
+      },
+      "runtime_precheck_ready": true,
+      "reasons": [],
+      "all_streams_executable": true,
+      "new_scored_cases": 0
+    },
+    {
+      "id": "robocasa-target50-target.v2",
+      "tasks": 50,
+      "configurations": 50,
+      "cases": 2500,
+      "plan_id": "pp-6c187aaccd444552a360d7f2a516bb21",
+      "plan_sha256": "4d55a51837da4b9472adc292f3e0a5233ae5df7be49e92a28ed3127aa74fed11",
+      "execution_id": "rce-75b354188dbb4e18834764aa0acdb3a1",
+      "model": {
+        "id": "e4965973962e4d89",
+        "status": "READY",
+        "identity_sha256": "ee5657e3433b55b82e0acd1229ce71b1db397b7c193829180adab9c396f66810",
+        "qualification_sha256": "f48ff49d903155db28375fc2f4205b4038d16a807a9a065272847742f9824c76"
+      },
+      "runtime_precheck_ready": true,
+      "reasons": [],
+      "all_streams_executable": true,
+      "new_scored_cases": 0
+    }
+  ],
+  "coverage": {
+    "passed": true,
+    "configurations": 200,
+    "native_representative_configurations": 3,
+    "complete_reference_cases": 15000,
+    "no_horizon_or_case_reduction": true,
+    "all_streams_executable": true,
+    "new_gpu_runs": 0,
+    "current_models_ready": true,
+    "scope": "Preconstruction/runtime admission only; no all-task environment construction, native rollout or official score certification."
+  },
+  "representative_evidence": "validation-native-evaluation-admission-20261103.json",
+  "native_coverage_by_protocol": {
+    "robotwin-easy-hard.v2": {
+      "verified": 2,
+      "total": 100
+    },
+    "robocasa-target50-pretrain.v2": {
+      "verified": 1,
+      "total": 50
+    },
+    "robocasa-target50-target.v2": {
+      "verified": 0,
+      "total": 50
+    }
+  },
+  "browser": {
+    "passed": true,
+    "checks": 6,
+    "executable_streams_checked": 102,
+    "write_attempts": 0,
+    "page_errors": 0,
+    "browser_closed": true
+  },
+  "not_claimed": [
+    "Native reset and control succeeded for every task",
+    "Full native Benchmark results",
+    "Official reference pipeline conformance",
+    "Target-specialized RoboCasa model qualification"
+  ],
+  "preservation": {
+    "existing_run_count": 6,
+    "new_native_runs": 0,
+    "existing_model_qualifications_reused": true,
+    "new_plans": 3,
+    "new_execution_records": 3
+  },
+  "retention": "The three complete formal plans/execution records and frozen identities are intentionally retained for frontend use. No temporary test database or service was created; private probe files were removed by the existing API lifecycle. Compact scripts, matrix and screenshots remain as evidence.",
+  "artifacts": ".local-data/validation/all-task-evaluation-admission-20261103",
+  "matrix": {
+    "path": ".local-data/validation/all-task-evaluation-admission-20261103/coverage.csv",
+    "sha256": "f06b0129ea821f2d592f72f2d76170ee60090e394c09cf559ba4d401dd8ed57d"
+  },
+  "git_completion_record": ".local-data/validation/all-task-evaluation-admission-20261103/final-git.json"
+}
