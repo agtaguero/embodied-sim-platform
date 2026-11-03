@@ -170,7 +170,15 @@
       "source_snapshot": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/tested-source-checksums.json"
     },
     "post_merge": {
-      "status": "pending"
+      "status": "passed",
+      "code_commit": "2ec75b0dff827c384d1244042f06db0ef72d5a96",
+      "source_files_equal_tested_worktree": 1024,
+      "service_report": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/post-merge-service-check.json",
+      "normal_service_restored": true,
+      "fresh_models_still_READY": 5,
+      "frontend_http_status": 200,
+      "active_or_waiting_tasks": 0,
+      "source_changed_since_full_regression": false
     },
     "targeted": {
       "migration_tool": "12 passed",
@@ -215,13 +223,29 @@
     "git_excludes_runtime_data": true
   },
   "cleanup": {
-    "status": "in_progress",
+    "status": "complete",
     "asset_unpacked_backup_removed_after_archive_verification": true,
     "ledger": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/asset-backup-cleanup-files.jsonl.gz",
     "previous_test_roots_removed": true,
     "previous_test_ledger": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/pytest-cleanup.pre-final.files.jsonl.gz",
     "hardlink_recheck_summary": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/pytest-cleanup.final-safety.summary.json",
     "setup_fixture_ledger": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/self-contained-runtime-setup-review-tests.manifest.json",
-    "native_smoke_evidence_retained": "Bounded native run metadata, source state, reports and JPEG previews retained for the current migration; current real model qualification artifacts are retained in live platform data."
+    "native_smoke_evidence_retained": "Bounded native run metadata, source state, reports and JPEG previews retained for the current migration; current real model qualification artifacts are retained in live platform data.",
+    "final_regression_summary": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/pytest-cleanup.final-regression.summary.json",
+    "final_regression_ledger": "/home/byd/Projects/sim-platform/.local-data/validation/self-contained-runtime-20261103/pytest-cleanup.final-regression.files.jsonl.gz",
+    "final_regression_removed_regular_files": 62222,
+    "final_regression_removed_symlinks": 2015,
+    "final_regression_logical_bytes": 989646209,
+    "worktree_private_test_data_removed": true,
+    "actual_freed_blocks_not_measured": true
+  },
+  "version_control": {
+    "migration_commit": "2ec75b0dff827c384d1244042f06db0ef72d5a96",
+    "integrated_branch": "main",
+    "integration": "ff-only",
+    "remote_push": false,
+    "main_source_matches_validated_worktree": true,
+    "after_checkpoint": "checkpoint/2026-11-03-self-contained-runtime",
+    "checkpoint_scope": "Local Git source/configuration only; ignored environments/assets require their separate recovery records."
   }
 }
