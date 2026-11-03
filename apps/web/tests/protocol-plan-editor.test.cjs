@@ -24,7 +24,7 @@ const protocol = (id = 'libero-full130-platform-adapter.v2') => ({
 })
 const p = protocol()
 const catalog = [p, protocol('robotwin-easy-hard.v2'), protocol('robodojo-simulation42.v1'), protocol('robocasa-target50-pretrain.v1')]
-const summary = (changes = {}) => ({blockers: [{code:'metadata',detail:'规划说明'}], protocol:{id:p.id,sha256:p.sha256}, classification:'custom', protocol_expected_cases:2250, reference_selected_cases:2250, requested_cases:2250, blocked_cases:2250, selected_configurations:45, requested_base_tasks:45, case_set_sha256:'cases-digest', deviations:[], incomplete_aggregation_groups:[], ...changes})
+const summary = (changes = {}) => ({sha256:'a'.repeat(64),blockers: [{code:'metadata',detail:'规划说明'}], protocol:{id:p.id,sha256:p.sha256}, classification:'custom', protocol_expected_cases:2250, reference_selected_cases:2250, requested_cases:2250, blocked_cases:2250, selected_configurations:45, requested_base_tasks:45, case_set_sha256:'cases-digest', deviations:[], incomplete_aggregation_groups:[], ...changes})
 const saved = (changes = {}) => ({id:'pp-source',name:'固定来源',created_at:'2026-11-03',archived:false,
   selection:{protocol_id:p.id,expected_sha256:p.sha256,configuration_ids:p.configurations.map(item => item.id),overrides:{}}, plan:summary(), ...changes})
 function editor(props = {}) {
@@ -231,4 +231,38 @@ test('save uses create endpoints, reuses idempotency on retry and ignores comple
   assert.equal(notifications[0][0].id, 'pp-new'); assert.equal(notifications[0][1], 'plan')
   assert.equal(h.requests.some(item => /copy|archive|execution|run/.test(item.url)), false)
   h.unmount()
+})
+
+test('derived plan and task-set saves freeze the original source kind, id and plan digest', async () => {
+  for (const sourceKind of ['plan','task_set']) {
+    for (const targetKind of ['plan','task_set']) {
+      const source=saved({id:sourceKind==='plan'?'pp-origin':'pts-origin',kind:sourceKind})
+      const h=await loaded({source,sourceKind});await scope(h);await preview(h)
+      h.update({source:saved({id:'different-response',plan:summary({sha256:'b'.repeat(64)})})});await h.flush()
+      button(h,targetKind==='plan'?'保存为新方案':'保存为任务集').props.onClick();await h.flush()
+      const body=JSON.parse(find(h,targetKind==='plan'?'/protocol-plans':'/protocol-task-sets')[0].init.body)
+      assert.deepEqual(body.source,{kind:sourceKind,id:source.id,plan_sha256:'a'.repeat(64)})
+      assert.equal(body.source.protocol_id,undefined,'server computes lineage metadata')
+      h.unmount()
+    }
+  }
+})
+
+test('missing source digest blocks derived saving instead of silently dropping lineage', async () => {
+  const h=await loaded({source:saved({plan:summary({sha256:undefined})})});await scope(h);await preview(h)
+  button(h,'保存为新方案').props.onClick();await h.flush()
+  assert.match(text(h.tree),/来源记录缺少可核对的方案摘要/)
+  assert.equal(find(h,'/protocol-plans').length,0);h.unmount()
+})
+
+test('explicit protocol replacement clears lineage, while cancelling preserves it', async () => {
+  const h=await loaded({source:saved({id:'pts-origin'}),sourceKind:'task_set'})
+  input(h,'版本化协议').props.onChange({target:{value:'robotwin-easy-hard.v2'}});await h.flush()
+  button(h,'保留当前草稿').props.onClick();await h.flush();assert.match(text(h.tree),/来源\s*任务集/)
+  input(h,'版本化协议').props.onChange({target:{value:'robotwin-easy-hard.v2'}});await h.flush()
+  button(h,'放弃范围与参数并切换协议').props.onClick();await h.flush()
+  const next=protocol('robotwin-easy-hard.v2');find(h,'/evaluation-protocols/'+next.id)[0].resolve(next);await h.flush()
+  assert.doesNotMatch(text(h.tree),/来源\s*任务集/);await scope(h);await preview(h,summary({protocol:{id:next.id,sha256:next.sha256}}))
+  button(h,'保存为新方案').props.onClick();await h.flush()
+  assert.equal(JSON.parse(find(h,'/protocol-plans')[0].init.body).source,undefined);h.unmount()
 })

@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from .models import Archive, Create, Named, Selection
-from .service import MAX_CASE_PAGE, MAX_PAGE
+from .service import MAX_CASE_PAGE, MAX_OFFSET, MAX_PAGE
 
 MAX_REQUEST_BYTES = 256 * 1024
 
@@ -55,7 +55,7 @@ def mount_protocol_plans_api(app, service):
 
     def mount_records(prefix, kind):
         @router.get(prefix)
-        def records(offset: int = Query(default=0, ge=0), limit: int = Query(default=50, ge=1, le=MAX_PAGE),
+        def records(offset: int = Query(default=0, ge=0, le=MAX_OFFSET), limit: int = Query(default=50, ge=1, le=MAX_PAGE),
                     archived: bool | None = None):
             return service.list(kind=kind, offset=offset, limit=limit, archived=archived)
 
@@ -68,7 +68,7 @@ def mount_protocol_plans_api(app, service):
             return service.get(record_id, kind=kind)
 
         @router.get(prefix + "/{record_id}/cases")
-        def cases(record_id: str, offset: int = Query(default=0, ge=0),
+        def cases(record_id: str, offset: int = Query(default=0, ge=0, le=MAX_OFFSET),
                   limit: int = Query(default=100, ge=1, le=MAX_CASE_PAGE)):
             return service.cases(record_id, kind=kind, offset=offset, limit=limit)
 

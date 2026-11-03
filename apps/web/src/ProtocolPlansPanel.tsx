@@ -5,7 +5,7 @@ import {navigateWorkspace, registerWorkspaceGuard, workspaceHref} from './worksp
 import ProtocolPlanEditor from './ProtocolPlanEditor'
 import {protocolInfo, planAvailability} from './protocol-plan-status'
 import {coverageLabel, displayValue, parameterFields, recordEndpoint} from './protocol-plan-types'
-import type {Page, PlanCase, ProtocolSummary, RecordKind, SavedPlan} from './protocol-plan-types'
+import type {Page, PlanCase, PlanSource, ProtocolSummary, RecordKind, SavedPlan} from './protocol-plan-types'
 import './protocol-plans.css'
 
 const size = 12
@@ -14,7 +14,7 @@ const count = (value: number) => value.toLocaleString('zh-CN')
 const time = (value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('zh-CN', {hour12: false}) : '—'
 const pageOffset = (value: string | null) => value && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Math.floor(Number(value) / size) * size : 0
 
-function usePlanResource<T>(path: string, enabled: boolean, revision = 0) {
+function usePlanResource<T>(path: string, enabled: boolean, revision: number | string = 0) {
   const [state, setState] = useState<{path: string; data: T | null; loading: boolean; error: string}>({path, data: null, loading: true, error: ''})
   useEffect(() => {
     if (!enabled || !path) return
@@ -28,7 +28,7 @@ function usePlanResource<T>(path: string, enabled: boolean, revision = 0) {
   return state.path === path ? state : {path, data: null, loading: true, error: ''}
 }
 
-export default function ProtocolPlansPanel({active = true, navigation}: {active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
+export default function ProtocolPlansPanel({active = true, navigation, refreshToken = 0}: {active?: boolean; navigation?: URLSearchParams; refreshToken?: number; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const params = navigation || new URLSearchParams()
   const page = params.get('page') === 'new' ? 'new' : params.get('plan') || params.get('set') ? 'detail' : 'list'
   const kind: RecordKind = params.get('set') || params.get('kind') === 'task_set' ? 'task_set' : 'plan'
@@ -42,10 +42,12 @@ export default function ProtocolPlansPanel({active = true, navigation}: {active?
   const [dirty, setDirty] = useState(false)
   const dirtyRef = useRef(dirty); dirtyRef.current = dirty
   const action = useRef<AbortController | null>(null)
-  const list = usePlanResource<Page<SavedPlan>>(`${recordEndpoint(kind)}?offset=${offset}&limit=${size}${filter === 'all' ? '' : `&archived=${filter === 'archived'}`}`, active && page === 'list', revision)
-  const detail = usePlanResource<SavedPlan>(id ? `${recordEndpoint(kind)}/${encodeURIComponent(id)}` : '', active && page === 'detail', revision)
-  const catalog = usePlanResource<{items: ProtocolSummary[]}>('/evaluation-protocols', active && page === 'new', revision)
-  const source = usePlanResource<SavedPlan>(sourceId ? `${recordEndpoint(sourceKind)}/${encodeURIComponent(sourceId)}` : '', active && page === 'new', revision)
+  const resourceRevision = `${refreshToken}:${revision}`
+  const retry = () => setRevision(old => old + 1)
+  const list = usePlanResource<Page<SavedPlan>>(`${recordEndpoint(kind)}?offset=${offset}&limit=${size}${filter === 'all' ? '' : `&archived=${filter === 'archived'}`}`, active && page === 'list', resourceRevision)
+  const detail = usePlanResource<SavedPlan>(id ? `${recordEndpoint(kind)}/${encodeURIComponent(id)}` : '', active && page === 'detail', resourceRevision)
+  const catalog = usePlanResource<{items: ProtocolSummary[]}>('/evaluation-protocols', active && page === 'new', resourceRevision)
+  const source = usePlanResource<SavedPlan>(sourceId ? `${recordEndpoint(sourceKind)}/${encodeURIComponent(sourceId)}` : '', active && page === 'new', resourceRevision)
   const go = (values: Record<string, string | undefined> = {}) => navigateWorkspace('evaluation', 'protocols', values)
   const back = () => go({kind})
 
@@ -91,21 +93,24 @@ export default function ProtocolPlansPanel({active = true, navigation}: {active?
       })}</tbody></table></div>}
       <div className="pp-pagination"><button className="button secondary" disabled={!offset || list.loading} onClick={() => go({kind, filter, offset: String(Math.max(0, offset - size))})}>上一页</button><span>共 {list.data?.total ?? 0} 条 · 第 {Math.floor(offset / size) + 1} 页</span><button className="button secondary" disabled={list.loading || offset + size >= (list.data?.total || 0)} onClick={() => go({kind, filter, offset: String(offset + size)})}>下一页</button></div>
     </>}
-    {page === 'detail' && (detail.error ? <p className="pp-error" role="alert">指定记录读取失败：{detail.error}</p> : !detail.data ? <p className="pp-loading" role="status">正在读取固定快照…</p> : <ProtocolPlanDetails key={`${kind}:${id}`} record={detail.data} kind={kind} active={active} busy={busy || detail.loading} onArchive={() => void archive(detail.data!)} onCopy={() => go({page: 'new', [kind === 'plan' ? 'fromPlan' : 'fromSet']: id})}/>)}
+    {page === 'detail' && (detail.error ? <p className="pp-error" role="alert">指定记录读取失败：{detail.error}<button className="text-button" onClick={retry}>重新读取固定方案</button></p> : !detail.data ? <p className="pp-loading" role="status">正在读取固定快照…</p> : <ProtocolPlanDetails key={`${kind}:${id}`} record={detail.data} kind={kind} active={active} busy={busy || detail.loading} refreshToken={resourceRevision} onArchive={() => void archive(detail.data!)} onCopy={() => go({page: 'new', [kind === 'plan' ? 'fromPlan' : 'fromSet']: id})}/>)}
     {page === 'new' && <>
-      {(catalog.error || sourceId && source.error) && <p className="pp-error" role="alert">{catalog.error || source.error}<button className="text-button" onClick={() => {setRevision(old => old + 1); go({page: 'new'})}}>从新方案重新开始</button></p>}
+      {(catalog.error || sourceId && source.error) && <p className="pp-error" role="alert">{catalog.error || source.error}<button className="text-button" onClick={retry}>重新读取协议与来源</button><button className="text-button" onClick={() => {retry(); go({page: 'new'})}}>从新方案重新开始</button></p>}
       {!catalog.data || sourceId && !source.data ? <p className="pp-loading" role="status">正在读取协议与来源…</p> : <ProtocolPlanEditor key={editorKey} catalog={catalog.data.items} source={sourceId ? source.data! : undefined} sourceKind={sourceKind} active={active} onSaved={onSaved} onCancel={back} onDirtyChange={setDirty}/>}
     </>}
   </section>
 }
 
-function ProtocolPlanDetails({record, kind, active, busy, onArchive, onCopy}: {record: SavedPlan; kind: RecordKind; active: boolean; busy: boolean; onArchive: () => void; onCopy: () => void}) {
+function ProtocolPlanDetails({record, kind, active, busy, refreshToken = 0, onArchive, onCopy}: {record: SavedPlan; kind: RecordKind; active: boolean; busy: boolean; refreshToken?: number | string; onArchive: () => void; onCopy: () => void}) {
   const [tab, setTab] = useState<'overview'|'cases'|'evidence'>('overview'), [offset, setOffset] = useState(0)
-  const cases = usePlanResource<Page<PlanCase>>(`${recordEndpoint(kind)}/${encodeURIComponent(record.id)}/cases?offset=${offset}&limit=25`, active && tab === 'cases')
+  const [caseRevision, setCaseRevision] = useState(0)
+  const cases = usePlanResource<Page<PlanCase>>(`${recordEndpoint(kind)}/${encodeURIComponent(record.id)}/cases?offset=${offset}&limit=25`, active && tab === 'cases', `${refreshToken}:${caseRevision}`)
   const info = protocolInfo(record.plan.protocol.id), availability = planAvailability(record)
+  const source: PlanSource | undefined = record.source || (record.source_plan_id ? {kind: 'plan', id: record.source_plan_id} : record.source_task_set_id ? {kind: 'task_set', id: record.source_task_set_id} : undefined)
   const comparisonSource = info.view === 'robotwin' ? 'robotwin_native' : info.view === 'robocasa' ? 'robocasa_native_stream' : 'protocol_cases'
   return <article className="pp-detail" aria-label="固定方案详情">
     <div className="pp-detail-heading"><div><span className="pp-kicker">{kind === 'plan' ? '已保存方案 · 只读快照' : '可复用任务集 · 只读快照'}</span><h2>{record.name}</h2><p>{info.title} · {time(record.created_at)}</p></div><span className={`pp-status ${availability.canExecute ? 'current' : 'restricted'}`}>{kind === 'task_set' && availability.canExecute ? '固定任务集' : availability.label}</span></div>
+    {source && <p className="pp-note" aria-label="固定记录来源">来源{source.kind === 'task_set' ? '任务集' : '方案'}：<a href={workspaceHref('evaluation', 'protocols', {[source.kind === 'task_set' ? 'set' : 'plan']: source.id})}>{source.name || source.id}</a>。本记录独立保存，来源保持不变。</p>}
     <div className="pp-actions">{kind === 'plan' && availability.canExecute && availability.view && <a className="button primary" href={workspaceHref('evaluation', availability.view, {plan: record.id})}>选择模型并检查执行资格<ArrowRight size={15}/></a>}<button className={`button ${kind === 'task_set' ? 'primary' : 'secondary'}`} disabled={busy || !info.view} onClick={onCopy}><Copy size={15}/>{kind === 'plan' ? '复制并调整' : '用此任务集新建方案'}</button>{kind === 'plan' && info.view && <a className="button secondary" href={workspaceHref('evaluation', 'comparisons', {plan: record.id, source: comparisonSource})}>查看结果对比</a>}</div>
     <p className={availability.canExecute ? 'pp-note' : 'pp-warning'} role={availability.canExecute ? undefined : 'status'}>{kind === 'task_set' && availability.canExecute ? '任务集用于复用范围和参数。创建新方案后，再绑定模型检查执行资格。' : availability.reason}</p>
     <nav className="pp-detail-tabs" aria-label="方案详情区域">{([['overview','范围与参数'],['cases','案例清单'],['evidence','身份与管理']] as const).map(([value,label]) => <button key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}</nav>
@@ -117,8 +122,8 @@ function ProtocolPlanDetails({record, kind, active, busy, onArchive, onCopy}: {r
       <details className="pp-config-summary"><summary>查看已固定参数（按配置）</summary><div className="pp-table-scroll"><table><thead><tr><th>配置</th>{parameterFields.filter(([key]) => key !== 'initial_state_indices').map(([key,label]) => <th key={key}>{label}</th>)}</tr></thead><tbody>{record.plan.configurations?.map(item => <tr key={item.id}><td>{item.task_id}</td>{parameterFields.filter(([key]) => key !== 'initial_state_indices').map(([key]) => <td key={key}>{displayValue(item[key])}</td>)}</tr>)}</tbody></table></div></details>
       {!!record.plan.deviations.length && <details><summary>参数差异与参考值</summary><div className="pp-table-scroll"><table><thead><tr><th>配置</th><th>参数</th><th>参考值</th><th>当前值</th></tr></thead><tbody>{record.plan.deviations.map((row,index) => <tr key={index}><td>{row.configuration_id}</td><td>{parameterFields.find(([key]) => key === row.field)?.[1] || row.field}</td><td>{displayValue(row.reference)}</td><td>{displayValue(row.requested)}</td></tr>)}</tbody></table></div></details>}
     </>}
-    {tab === 'cases' && <><p className="pp-note">这是保存时固定的案例清单。每个案例的执行资格与结果需在执行页面查看。</p>{cases.error ? <p className="pp-error" role="alert">{cases.error}</p> : cases.loading ? <p role="status">正在读取案例…</p> : <div className="pp-table-scroll"><table><thead><tr><th>任务 / 配置</th><th>回合</th><th>种子与初态</th><th>执行资格</th></tr></thead><tbody>{cases.data?.items.map(item => <tr key={item.case_id}><td>{item.task_id}<small>{item.configuration_id}</small></td><td>{item.episode_index + 1}</td><td>{item.scenario.kind === 'valid_seed_slots' ? '有效种子由原生筛选确定' : item.scenario.init_state_index != null ? `保存初态 ${item.scenario.init_state_index}` : '按协议场景规则生成'}<small>种子：{item.eval_seed ?? '执行时绑定'}</small></td><td>在执行页核对</td></tr>)}</tbody></table></div>}<div className="pp-pagination"><button className="button secondary" disabled={!offset || cases.loading} onClick={() => setOffset(old => Math.max(0, old - 25))}>上一页案例</button><span>{cases.data?.total ? offset + 1 : 0}–{Math.min(offset + 25, cases.data?.total || 0)} / {cases.data?.total || 0}</span><button className="button secondary" disabled={cases.loading || offset + 25 >= (cases.data?.total || 0)} onClick={() => setOffset(old => old + 25)}>下一页案例</button></div></>}
-    {tab === 'evidence' && <><dl className="pp-facts pp-identities"><div><dt>记录 ID</dt><dd><code>{record.id}</code></dd></div><div><dt>协议版本</dt><dd><code>{record.plan.protocol.id}</code></dd></div><div><dt>协议摘要</dt><dd><code>{record.plan.protocol.sha256}</code></dd></div><div><dt>案例集合摘要</dt><dd><code>{record.plan.case_set_sha256}</code></dd></div><div><dt>协议目录身份</dt><dd>{identityLabel(record.binding?.catalog_status)}</dd></div><div><dt>规划器身份</dt><dd>{identityLabel(record.binding?.planner_status)}</dd></div></dl><p className="pp-note">固定快照不会被编辑或自动升级。复制并调整会按当前规划器产生新方案；原记录继续保留。</p><div className="pp-actions"><a className="button secondary" href={`/api${recordEndpoint(kind)}/${encodeURIComponent(record.id)}/export`} download>下载固定案例报告</a><button className="button secondary" disabled={busy} onClick={onArchive}>{record.archived ? '解除归档' : '归档记录'}</button></div><details><summary>保存时的协议声明与约束</summary><p>下列是规划声明，不是当前运行故障。</p><ul>{record.plan.blockers.map((item,index) => <li key={index}>{item.detail}</li>)}</ul></details></>}
+    {tab === 'cases' && <><p className="pp-note">这是保存时固定的案例清单。每个案例的执行资格与结果需在执行页面查看。</p>{cases.error ? <p className="pp-error" role="alert">{cases.error}<button className="text-button" onClick={() => setCaseRevision(value => value + 1)}>重新读取案例清单</button></p> : cases.loading ? <p role="status">正在读取案例…</p> : <div className="pp-table-scroll"><table><thead><tr><th>任务 / 配置</th><th>回合</th><th>种子与初态</th><th>执行资格</th></tr></thead><tbody>{cases.data?.items.map(item => <tr key={item.case_id}><td>{item.task_id}<small>{item.configuration_id}</small></td><td>{item.episode_index + 1}</td><td>{item.scenario.kind === 'valid_seed_slots' ? '有效种子由原生筛选确定' : item.scenario.init_state_index != null ? `保存初态 ${item.scenario.init_state_index}` : '按协议场景规则生成'}<small>种子：{item.eval_seed ?? '执行时绑定'}</small></td><td>在执行页核对</td></tr>)}</tbody></table></div>}<div className="pp-pagination"><button className="button secondary" disabled={!offset || cases.loading} onClick={() => setOffset(old => Math.max(0, old - 25))}>上一页案例</button><span>{cases.data?.total ? offset + 1 : 0}–{Math.min(offset + 25, cases.data?.total || 0)} / {cases.data?.total || 0}</span><button className="button secondary" disabled={cases.loading || offset + 25 >= (cases.data?.total || 0)} onClick={() => setOffset(old => old + 25)}>下一页案例</button></div></>}
+    {tab === 'evidence' && <><dl className="pp-facts pp-identities"><div><dt>记录 ID</dt><dd><code>{record.id}</code></dd></div><div><dt>协议版本</dt><dd><code>{record.plan.protocol.id}</code></dd></div><div><dt>协议摘要</dt><dd><code>{record.plan.protocol.sha256}</code></dd></div><div><dt>案例集合摘要</dt><dd><code>{record.plan.case_set_sha256}</code></dd></div>{source?.plan_sha256 && <div><dt>来源方案摘要</dt><dd><code>{source.plan_sha256}</code></dd></div>}<div><dt>协议目录身份</dt><dd>{identityLabel(record.binding?.catalog_status)}</dd></div><div><dt>规划器身份</dt><dd>{identityLabel(record.binding?.planner_status)}</dd></div></dl><p className="pp-note">固定快照不会被编辑或自动升级。复制并调整会按当前规划器产生新方案；原记录继续保留。</p><div className="pp-actions"><a className="button secondary" href={`/api${recordEndpoint(kind)}/${encodeURIComponent(record.id)}/export`} download>下载固定案例报告</a><button className="button secondary" disabled={busy} onClick={onArchive}>{record.archived ? '解除归档' : '归档记录'}</button></div><details><summary>保存时的协议声明与约束</summary><p>下列是规划声明，不是当前运行故障。</p><ul>{record.plan.blockers.map((item,index) => <li key={index}>{item.detail}</li>)}</ul></details></>}
   </article>
 }
 function identityLabel(value: string | undefined) {return value === 'current' ? '与当前一致' : value === 'changed' ? '已变化' : value === 'unavailable' ? '当前不可用' : '尚未核对'}

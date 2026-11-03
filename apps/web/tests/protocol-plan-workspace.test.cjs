@@ -69,3 +69,47 @@ test('late detail responses cannot replace a newly selected record',async()=>{
  find(h,'/protocol-plans/second')[0].resolve(plan({id:'second'}));await h.flush();request.resolve(plan({id:'first'}));await h.flush()
  assert.equal(component(h,'ProtocolPlanDetails').props.record.id,'second');h.unmount()
 })
+
+test('global refresh and explicit retry reload a failed fixed detail without navigation',async()=>{
+ const h=start({plan:'saved'});h.requests[0].reject(new Error('temporary'));await h.flush()
+ assert.ok(button(h,'重新读取固定方案'))
+ h.update({refreshToken:1});await h.flush();assert.equal(find(h,'/protocol-plans/saved').length,2)
+ find(h,'/protocol-plans/saved')[1].reject(new Error('temporary again'));await h.flush()
+ button(h,'重新读取固定方案').props.onClick();await h.flush();assert.equal(find(h,'/protocol-plans/saved').length,3)
+ find(h,'/protocol-plans/saved')[2].resolve(plan({archived:true}));await h.flush()
+ assert.equal(component(h,'ProtocolPlanDetails').props.record.archived,true)
+ assert.match(h.hash,/plan=saved/);h.unmount()
+})
+
+test('global refresh reloads lists, and keeps a dirty editor mounted while source and catalog refresh',async()=>{
+ const list=start({});list.requests[0].resolve({items:[plan()],total:1});await list.flush()
+ list.update({refreshToken:1});await list.flush();assert.equal(list.requests.length,2);list.unmount()
+ const h=start({page:'new',fromPlan:'saved'});find(h,'/evaluation-protocols')[0].resolve({items:[]});find(h,'/protocol-plans/saved')[0].resolve(plan());await h.flush()
+ component(h,'ProtocolPlanEditor').props.onDirtyChange(true);await h.flush();h.update({refreshToken:1});await h.flush()
+ assert.equal(component(h,'ProtocolPlanEditor').props.source.id,'saved')
+ find(h,'/evaluation-protocols')[1].reject(new Error('temporary'));find(h,'/protocol-plans/saved')[1].reject(new Error('temporary'));await h.flush()
+ assert.equal(component(h,'ProtocolPlanEditor').props.source.id,'saved')
+ button(h,'重新读取协议与来源').props.onClick();await h.flush()
+ assert.equal(find(h,'/evaluation-protocols').length,3);assert.equal(find(h,'/protocol-plans/saved').length,3)
+ assert.match(h.hash,/fromPlan=saved/);h.unmount()
+})
+
+test('case refresh retains pagination and a failed case read has an explicit retry',async()=>{
+ const h=harness('ProtocolPlansPanel.tsx',{record:plan(),kind:'plan',active:true,busy:false,refreshToken:0,onArchive(){},onCopy(){}},undefined,'ProtocolPlanDetails')
+ button(h,'案例清单').props.onClick();await h.flush();h.requests[0].resolve({items:[],total:60});await h.flush()
+ button(h,'下一页案例').props.onClick();await h.flush();h.requests[1].resolve({items:[],total:60});await h.flush()
+ h.update({refreshToken:1});await h.flush();assert.equal(h.requests[2].url,'/protocol-plans/saved/cases?offset=25&limit=25')
+ h.requests[2].reject(new Error('temporary'));await h.flush();button(h,'重新读取案例清单').props.onClick();await h.flush()
+ assert.equal(h.requests[3].url,h.requests[2].url)
+ h.update({active:false,refreshToken:2});await h.flush();assert.equal(h.requests.length,4)
+ assert.equal(h.requests[3].init.signal.aborted,true);h.unmount()
+})
+
+test('saved lineage links to the source kind and exposes its frozen digest, including legacy references',()=>{
+ const render=record=>harness('ProtocolPlansPanel.tsx',{record,kind:'plan',active:true,busy:false,onArchive(){},onCopy(){}},undefined,'ProtocolPlanDetails')
+ const h=render(plan({source:{kind:'task_set',id:'pts/source?1',name:'Source tasks',plan_sha256:'a'.repeat(64)}}))
+ assert.ok(nodes(h.tree).some(n=>n?.type==='a'&&n.props.href==='#/evaluation/protocols?set=pts%2Fsource%3F1'&&text(n)==='Source tasks'))
+ button(h,'身份与管理').props.onClick();assert.match(text(h.tree),/来源方案摘要/);assert.match(text(h.tree),/a{64}/)
+ h.update({record:plan({source_plan_id:'old-source'})});assert.ok(nodes(h.tree).some(n=>n?.type==='a'&&n.props.href==='#/evaluation/protocols?plan=old-source'))
+ h.unmount()
+})

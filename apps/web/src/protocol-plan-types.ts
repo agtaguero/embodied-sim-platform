@@ -21,8 +21,14 @@ export type Selection = {
   protocol_id: string; expected_sha256: string
   configuration_ids?: string[]; overrides?: Record<string, unknown>
 }
+export type PlanSource = {
+  kind: RecordKind; id: string; name?: string; plan_sha256?: string
+  protocol_id?: string; protocol_sha256?: string; planner_sha256?: string
+  relationship?: 'derived'; plan_changed?: boolean; planner_changed?: boolean
+}
 export type PlanSummary = {
   blockers: Blocker[]
+  sha256?: string
   protocol: {id: string; sha256: string; benchmark_id?: string; version?: number; scope_basis?: string}
   classification: string; protocol_expected_cases: number; reference_selected_cases: number
   requested_cases: number; blocked_cases: number; selected_configurations: number
@@ -36,6 +42,7 @@ export type SavedPlan = {
   binding?: {catalog_status: string; planner_status: string; snapshot_preserved?: boolean; execution_available?: boolean}
   id: string; name: string; created_at: string; archived: boolean; selection: Selection; plan: PlanSummary
   kind?: RecordKind; source_plan_id?: string | null; source_task_set_id?: string | null
+  source?: PlanSource | null
 }
 export type PlanCase = {
   case_id: string; task_id: string; configuration_id: string; episode_index: number

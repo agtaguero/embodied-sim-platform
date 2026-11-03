@@ -23,6 +23,7 @@ from .models import Create, Named, Selection
 SCHEMA = "protocol-plan-record.v1"
 MAX_PAGE = 100
 MAX_CASE_PAGE = 200
+MAX_OFFSET = 2**31 - 1
 
 
 def encoded(value):
@@ -55,7 +56,7 @@ def summary(plan):
     return result
 
 
-def request_digest(name, selection):
+def request_digest(name, selection, source=None):
     # Input order has no semantic effect; keep omitted selection distinct from a
     # caller-supplied list so an idempotency key never silently changes its request.
     selection = deepcopy(selection)
@@ -65,7 +66,11 @@ def request_digest(name, selection):
         if isinstance(selection.get("overrides", {}).get(key), list) and all(
                 type(value) is int for value in selection["overrides"][key]):
             selection["overrides"][key] = sorted(selection["overrides"][key])
-    return digest({"name": name, "selection": selection})
+    request = {"name": name, "selection": selection}
+    # Preserve keys created before optional derivation references existed.
+    if source is not None:
+        request["source"] = source
+    return digest(request)
 
 
 class ProtocolPlanService:
@@ -184,6 +189,16 @@ class ProtocolPlanService:
                 raise ProtocolError("Frozen canonical selection differs from its plan")
             if plan["status"] != "BLOCKED" or plan["official_execution_ready"] or plan["official_score_available"]:
                 raise ProtocolError("Metadata plans cannot grant execution or scores")
+            source = record.get("source")
+            if source is not None:
+                expected_ids = (source["id"], None) if source["kind"] == "plan" else (None, source["id"])
+                if (source["kind"] not in {"plan", "task_set"} or source["relationship"] != "derived"
+                        or (record["source_plan_id"], record["source_task_set_id"]) != expected_ids
+                        or source["protocol_id"] != plan["protocol"]["id"]
+                        or source["protocol_sha256"] != plan["protocol"]["sha256"]
+                        or source["plan_changed"] is not (source["plan_sha256"] != plan["sha256"])
+                        or source["planner_changed"] is not (source["planner_sha256"] != provenance["planner_sha256"])):
+                    raise ProtocolError("Frozen source provenance differs from its derived plan")
             if full:
                 if plan["sha256"] != digest({key: value for key, value in plan.items() if key != "sha256"}):
                     raise ProtocolError("Frozen case plan content changed")
@@ -219,7 +234,7 @@ class ProtocolPlanService:
             raise HTTPException(409, "Idempotency-Key is already bound to a different request")
         return self._decode(self._row(db, row["record_id"], kind))
 
-    def _insert(self, db, *, kind, name, plan, protocol, provenance, source_id, key, scope, fingerprint):
+    def _insert(self, db, *, kind, name, plan, protocol, provenance, source_id, key, scope, fingerprint, source=None):
         replay = self._replay(db, scope, key, fingerprint, kind)
         if replay is not None:
             return replay
@@ -230,6 +245,10 @@ class ProtocolPlanService:
                   "source_task_set_id": source_id if kind == "task_set" else None,
                   "selection": canonical_selection(plan), "plan": plan,
                   "protocol_snapshot": protocol, "provenance": provenance}
+        if source is not None:
+            record["source"] = source
+            record["source_plan_id"] = source["id"] if source["kind"] == "plan" else None
+            record["source_task_set_id"] = source["id"] if source["kind"] == "task_set" else None
         brief = {key: value for key, value in record.items() if key != "protocol_snapshot"}
         brief["plan"] = summary(plan)
         db.execute("INSERT INTO records VALUES(?,?,?,?,?,?,?,?)", (record_id, kind, record["created_at"], 0,
@@ -238,12 +257,28 @@ class ProtocolPlanService:
             db.execute("INSERT INTO idempotency VALUES(?,?,?,?)", (scope, key, fingerprint, record_id))
         return self._decode(self._row(db, record_id, kind))
 
+    def _source(self, db, reference, plan, provenance):
+        if reference is None:
+            return None
+        original = self._decode(self._row(db, reference["id"], reference["kind"]), full=True)
+        frozen = original["plan"]
+        if reference["plan_sha256"] != frozen["sha256"]:
+            raise HTTPException(409, "Source plan identity differs from the inspected snapshot")
+        if (frozen["protocol"]["id"], frozen["protocol"]["sha256"]) != (plan["protocol"]["id"], plan["protocol"]["sha256"]):
+            raise HTTPException(409, "Derived plans must retain the source protocol identity; choose a fresh plan to change protocols")
+        return {"kind": original["kind"], "id": original["id"], "name": original["name"],
+                "plan_sha256": frozen["sha256"], "protocol_id": frozen["protocol"]["id"],
+                "protocol_sha256": frozen["protocol"]["sha256"],
+                "planner_sha256": original["provenance"]["planner_sha256"], "relationship": "derived",
+                "plan_changed": frozen["sha256"] != plan["sha256"],
+                "planner_changed": original["provenance"]["planner_sha256"] != provenance["planner_sha256"]}
+
     def create(self, payload, idempotency_key=None, *, kind="plan"):
         self._kind(kind)
         payload = Create.model_validate(payload).model_dump()
         key = self._key(idempotency_key)
         try:
-            fingerprint = request_digest(payload["name"], payload["selection"])
+            fingerprint = request_digest(payload["name"], payload["selection"], payload["source"])
         except (ValueError, TypeError) as exc:
             raise HTTPException(422, "Selection must contain finite JSON values") from exc
         scope = kind + ":create"
@@ -256,8 +291,11 @@ class ProtocolPlanService:
                       "protocol_sha256": protocol["sha256"], "planner_sha256": planner_identity(),
                       "sources": deepcopy(protocol["sources"]), "evidence_kind": "metadata_plan_only"}
         with self.connection(write=True) as db:
+            # Resolve the immutable source under the insertion transaction. Its
+            # old planner is provenance, not authority to reuse old case output.
+            source = self._source(db, payload["source"], plan, provenance)
             return self._insert(db, kind=kind, name=payload["name"], plan=plan, protocol=protocol,
-                                provenance=provenance, source_id=None, key=key, scope=scope, fingerprint=fingerprint)
+                                provenance=provenance, source_id=None, key=key, scope=scope, fingerprint=fingerprint, source=source)
 
     def get(self, record_id, *, kind="plan", full=False):
         with self.connection() as db:
@@ -283,7 +321,7 @@ class ProtocolPlanService:
 
     @staticmethod
     def _page(offset, limit, maximum):
-        if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= maximum:
+        if type(offset) is not int or not 0 <= offset <= MAX_OFFSET or type(limit) is not int or not 1 <= limit <= maximum:
             raise HTTPException(422, "Invalid pagination bounds")
 
     def cases(self, record_id, *, kind="plan", offset=0, limit=100):

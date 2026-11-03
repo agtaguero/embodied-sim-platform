@@ -13,6 +13,13 @@ vm.runInNewContext(fetchHarness + '\nmodule.exports = {harness,nodes,text,find};
 const {harness, nodes, text, find} = moduleHarness.exports
 const control = (h, type, label) => nodes(h.tree).find(node => node?.type === type && node.props['aria-label'] === label)
 
+test('the evaluation center forwards global refresh to the plan workspace',()=>{
+  const h=harness('ModelCenter.tsx',{routeHash:'#/evaluation/protocols',refreshToken:0,benchmarks:[],showNotice(){},onCreated(){}})
+  const workspace=()=>nodes(h.tree).find(n=>n?.type?.name==='ProtocolPlansPanel')
+  assert.equal(workspace().props.refreshToken,0);h.update({refreshToken:7});assert.equal(workspace().props.refreshToken,7)
+  h.unmount()
+})
+
 test('evaluation navigation retains task workflows without the redundant benchmark directory', () => {
   const h = harness('App.tsx', {routeHash: '#/evaluation/composed'})
   assert.doesNotMatch(text(h.tree), /Benchmark 目录/)

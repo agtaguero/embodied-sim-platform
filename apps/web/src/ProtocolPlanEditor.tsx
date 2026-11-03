@@ -17,6 +17,7 @@ const pageSize = 20
  * hydrates this instance again; the parent creates a new key for a new draft. */
 export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan', active = true, onSaved, onCancel, onDirtyChange}: Props) {
   const initialSource = useRef(source), initialSourceKind = useRef(sourceKind), sourceHydrated = useRef(false)
+  const [sourceAttached, setSourceAttached] = useState(Boolean(source))
   const [protocolId, setProtocolId] = useState(source?.selection.protocol_id || '')
   const [pendingProtocolId, setPendingProtocolId] = useState('')
   const [protocol, setProtocol] = useState<Protocol | null>(null)
@@ -80,6 +81,7 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
     // Explicitly choosing a different protocol starts a fresh selection; it does
     // not silently rehydrate the old source if that protocol is selected later.
     sourceHydrated.current = true
+    setSourceAttached(false)
   }
   const chooseProtocol = (id: string) => {
     if (id === protocolId) {setPendingProtocolId(''); return}
@@ -108,7 +110,10 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
     try {
       const selection = buildSelection(protocol, coverage, selected, adjust, values)
       if (JSON.stringify(selection) !== preview.selectionKey) throw new Error('草稿已修改，请重新预览后保存。')
-      const body = JSON.stringify({name: name.trim(), selection})
+      const origin = sourceAttached ? initialSource.current : undefined
+      if (origin && !/^[0-9a-f]{64}$/.test(origin.plan.sha256 || '')) throw new Error('来源记录缺少可核对的方案摘要，请重新读取来源后再保存。')
+      const body = JSON.stringify({name: name.trim(), selection,
+        ...(origin ? {source: {kind: initialSourceKind.current, id: origin.id, plan_sha256: origin.plan.sha256}} : {})})
       if (requestKey.current.body !== kind + body) requestKey.current = {body: kind + body, key: crypto.randomUUID()}
       const record = await api<SavedPlan>(recordEndpoint(kind), {method: 'POST', signal: controller.signal, headers: {'Idempotency-Key': requestKey.current.key}, body})
       if (controller.signal.aborted || actionRequest.current !== controller) return
@@ -135,7 +140,7 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
   }
   const fields = parameterFields.filter(([key]) => key !== 'initial_state_indices' || protocol?.benchmark_id === 'libero')
   const info = protocolInfo(protocolId)
-  const origin = initialSource.current
+  const origin = sourceAttached ? initialSource.current : undefined
 
   return <section className="protocol-editor" aria-label="新建评测方案草稿" hidden={!active}>
     <div className="section-heading"><div><h2>新建评测方案</h2><p>草稿尚未保存。先固定协议与案例，再到执行页选择模型。</p></div><span className="badge status-queued">未保存草稿</span></div>

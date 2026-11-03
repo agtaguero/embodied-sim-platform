@@ -1,7 +1,7 @@
 """Bounded requests: clients select metadata and cannot supply execution results."""
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -30,8 +30,15 @@ class Named(StrictModel):
         return value.strip()
 
 
+class SourceReference(StrictModel):
+    kind: Literal["plan", "task_set"]
+    id: Identifier
+    plan_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class Create(Named):
     selection: Selection
+    source: SourceReference | None = None
 
 
 class Archive(StrictModel):

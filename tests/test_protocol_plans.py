@@ -1,13 +1,14 @@
 """Persistent planning is not execution, and blocked cases remain in the denominator."""
 import json
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
 from local_platform.evaluation_protocols import ProtocolError, digest, get_protocol
 from local_platform.protocol_plans import ProtocolPlanService, mount_protocol_plans_api
 from local_platform.protocol_plans.service import encoded
+from local_platform.protocol_plans.service import MAX_OFFSET
 
 ROBOTWIN = "robotwin-easy-hard.v2"
 LIBERO = "libero-full130-reference.v1"
@@ -134,6 +135,103 @@ def test_stable_idempotency_replay_conflicts_and_normalized_order(api):
                        headers={"Idempotency-Key": "save-key"}).status_code == 409
     assert client.post("/api/protocol-plans", json={"name": "valid", "selection": chosen},
                        headers={"Idempotency-Key": " "}).status_code == 422
+
+
+@pytest.mark.parametrize("source_kind", ["plan", "task_set"])
+@pytest.mark.parametrize("target_kind", ["plan", "task_set"])
+def test_derived_creation_persists_verified_source_across_record_kinds(api, source_kind, target_kind):
+    client, service = api
+    source = service.create({"name": "original", "selection": selection(episodes=2)}, kind=source_kind)
+    original = service.get(source["id"], kind=source_kind, full=True)
+    reference = {"kind": source_kind, "id": source["id"], "plan_sha256": source["plan"]["sha256"]}
+    prefix = "/api/protocol-plans" if target_kind == "plan" else "/api/protocol-task-sets"
+    response = client.post(prefix, json={"name": "adjusted", "selection": selection(episodes=3), "source": reference})
+    assert response.status_code == 201, response.text
+    derived = response.json()
+    assert derived["source"] == {**reference, "name": source["name"], "relationship": "derived",
+        "protocol_id": source["plan"]["protocol"]["id"], "protocol_sha256": source["plan"]["protocol"]["sha256"],
+        "planner_sha256": source["provenance"]["planner_sha256"], "plan_changed": True, "planner_changed": False}
+    assert derived["source_plan_id"] == (source["id"] if source_kind == "plan" else None)
+    assert derived["source_task_set_id"] == (source["id"] if source_kind == "task_set" else None)
+    assert derived["plan"]["requested_cases"] == 3 and derived["plan"]["sha256"] != source["plan"]["sha256"]
+    assert client.get(prefix + "/" + derived["id"]).json()["source"] == derived["source"]
+    assert client.get(prefix + "/" + derived["id"] + "/export").json()["source"] == derived["source"]
+    assert client.get(prefix).json()["items"][0]["source"] == derived["source"]
+    assert service.get(source["id"], kind=source_kind, full=True) == original
+
+
+def test_source_rebuild_uses_current_planner_without_rewriting_old_snapshot(api, monkeypatch):
+    client, service = api
+    from local_platform.protocol_plans import service as implementation
+    current = implementation.planner_identity()
+    with monkeypatch.context() as old:
+        old.setattr(implementation, "planner_identity", lambda: "a" * 64)
+        source = service.create({"name": "old planner", "selection": selection(episodes=1)})
+    assert service.get(source["id"])["binding"]["planner_status"] == "changed"
+    reference = {"kind": "plan", "id": source["id"], "plan_sha256": source["plan"]["sha256"]}
+    response = client.post("/api/protocol-plans", json={"name": "rebuilt", "selection": selection(episodes=1), "source": reference})
+    assert response.status_code == 201, response.text
+    rebuilt = response.json()
+    assert rebuilt["provenance"]["planner_sha256"] == current
+    assert rebuilt["source"]["planner_sha256"] == "a" * 64 and rebuilt["source"]["planner_changed"] is True
+    assert rebuilt["source"]["plan_changed"] is False and rebuilt["binding"]["planner_status"] == "current"
+    assert service.get(source["id"])["provenance"]["planner_sha256"] == "a" * 64
+
+
+@pytest.mark.parametrize("change,status", [
+    ({"id": "pp-missing"}, 404), ({"kind": "task_set"}, 404),
+    ({"plan_sha256": "a" * 64}, 409), ({"kind": "model"}, 422),
+    ({"name": "forged source name"}, 422), ({"planner_sha256": "a" * 64}, 422),
+])
+def test_source_reference_rejects_missing_wrong_kind_stale_and_forged_fields(api, change, status):
+    client, service = api
+    source = service.create({"name": "original", "selection": selection(episodes=1)})
+    reference = {"kind": "plan", "id": source["id"], "plan_sha256": source["plan"]["sha256"], **change}
+    response = client.post("/api/protocol-plans", json={"name": "derived", "selection": selection(episodes=2), "source": reference})
+    assert response.status_code == status, response.text
+    assert service.list()["total"] == 1
+
+
+def test_source_cannot_claim_a_different_protocol_or_deleted_snapshot(api):
+    client, service = api
+    source = service.create({"name": "original", "selection": selection(episodes=1)})
+    reference = {"kind": "plan", "id": source["id"], "plan_sha256": source["plan"]["sha256"]}
+    payload = {"name": "derived", "selection": selection("libero-full130-platform-adapter.v2", episodes=1), "source": reference}
+    assert client.post("/api/protocol-plans", json=payload).status_code == 409
+    with service.connection(write=True) as db:
+        db.execute("DELETE FROM records WHERE id=?", (source["id"],))
+    payload["selection"] = selection(episodes=1)
+    assert client.post("/api/protocol-plans", json=payload).status_code == 404
+    assert service.list()["total"] == 0
+
+
+def test_source_is_part_of_idempotency_identity_but_legacy_keys_are_preserved(api):
+    client, service = api
+    chosen = selection(episodes=1)
+    source = create(client, selected=chosen, key="legacy-key")
+    reference = {"kind": "plan", "id": source["id"], "plan_sha256": source["plan"]["sha256"]}
+    payload = {"name": "derived", "selection": chosen, "source": reference}
+    headers = {"Idempotency-Key": "derived-key"}
+    first = client.post("/api/protocol-plans", json=payload, headers=headers)
+    assert first.status_code == 201
+    assert client.post("/api/protocol-plans", json=payload, headers=headers).json() == first.json()
+    for alternate in (None, {**reference, "id": first.json()["id"]}):
+        assert client.post("/api/protocol-plans", json={**payload, "source": alternate}, headers=headers).status_code == 409
+    legacy = {"name": source["name"], "selection": chosen, "source": None}
+    assert client.post("/api/protocol-plans", json=legacy, headers={"Idempotency-Key": "legacy-key"}).json() == source
+    assert "source" not in source
+
+
+@pytest.mark.parametrize("value", [MAX_OFFSET + 1, 2**63, 2**100])
+def test_pagination_rejects_oversized_offset_before_sqlite_binding(api, value):
+    client, service = api
+    source = service.create({"name": "one", "selection": selection(episodes=1)})
+    for path in ("/api/protocol-plans", "/api/protocol-task-sets", "/api/protocol-plans/" + source["id"] + "/cases"):
+        assert client.get(path + f"?offset={value}").status_code == 422
+        assert client.get(path + f"?offset={MAX_OFFSET}").status_code == 200
+    with pytest.raises(HTTPException) as error:
+        service.list(offset=value)
+    assert error.value.status_code == 422
 
 
 def test_catalog_drift_keeps_original_snapshot_readable_and_copyable(api, monkeypatch):
