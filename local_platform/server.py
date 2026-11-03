@@ -1287,7 +1287,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/models/pretrained")
     def pretrained_models():
-        return {"items": manager.models.pretrained.catalog()}
+        from .vla.installation_catalog import catalog
+        return {"items": catalog(manager.models.pretrained)}
 
     @app.post("/api/models/pretrained/{key}/validate", status_code=202)
     def validate_pretrained_model(key: str):

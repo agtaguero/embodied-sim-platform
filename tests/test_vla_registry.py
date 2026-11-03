@@ -1,4 +1,5 @@
 """Registration boundaries use tiny test artifacts, never production fallback models."""
+from local_platform.vla.installation_catalog import catalog as installation_catalog
 import copy
 import hashlib
 import json
@@ -157,7 +158,7 @@ def test_catalog_separates_installation_from_current_validation(installation, mo
     registry, model = catalog_fixture(installation, monkeypatch, status, stage)
     if status == "REJECTED":
         model["error"] = "Frozen validation attempt failed or was cancelled"
-    row = registry.catalog()[0]
+    row = installation_catalog(registry)[0]
     assert row["installation_status"] == "INSTALLED" and row["installation_error"] is None
     assert row["validated_installation_matches"] is True
     assert row["status"] == status and row["validation_stage"] == stage
@@ -172,7 +173,7 @@ def test_catalog_requires_both_current_installation_identities(installation, mon
     registry, model = catalog_fixture(installation, monkeypatch)
     model[field] = value
     original = copy.deepcopy(model)
-    row = registry.catalog()[0]
+    row = installation_catalog(registry)[0]
     assert row["installation_status"] == "INSTALLED" and row["installation_error"] is None
     assert row["status"] == "INSTALLED" and row["validated_installation_matches"] is False
     assert "重新验证" in row["error"]
@@ -182,13 +183,13 @@ def test_catalog_requires_both_current_installation_identities(installation, mon
 def test_complete_replacement_installation_cannot_inherit_ready(installation, monkeypatch):
     registry, model = catalog_fixture(installation, monkeypatch)
     directory, record = installation
-    assert registry.catalog()[0]["status"] == "READY"
+    assert installation_catalog(registry)[0]["status"] == "READY"
     # A coherent, complete replacement still requires a new forward validation.
     replacement = b"another legitimate but unverified installation"
     (directory / "part.bin").write_bytes(replacement)
     record["files"][0].update(size_bytes=len(replacement), sha256=hashlib.sha256(replacement).hexdigest())
     atomic_json(directory / "installation.json", record)
-    row = registry.catalog()[0]
+    row = installation_catalog(registry)[0]
     assert row["installation_status"] == row["status"] == "INSTALLED"
     assert row["validated_installation_matches"] is False
     assert row["model_id"] == model["id"] and model["status"] == "READY"
@@ -200,12 +201,12 @@ def test_validation_of_old_installation_remains_visible_and_cancellable(installa
     models = ModelControl(tmp_path, lambda *_: pytest.fail("No validation process was launched"))
     try:
         models._save("models", model)
-        row = models.pretrained.catalog()[0]
+        row = installation_catalog(models.pretrained)[0]
         assert row["status"] == "VALIDATING" and row["validated_installation_matches"] is False
         assert row["validation_stage"] == "queued" and "停止旧验证" in row["error"]
         models.pretrained.cancel(row["model_id"])
         assert models.model(model["id"])["validation_stage"] == "cancelled"
-        assert models.pretrained.catalog()[0]["status"] == "INSTALLED"
+        assert installation_catalog(models.pretrained)[0]["status"] == "INSTALLED"
     finally:
         models.close()
         models.db.close()
@@ -214,7 +215,7 @@ def test_validation_of_old_installation_remains_visible_and_cancellable(installa
 def test_missing_installation_retains_active_attempt_without_claiming_ready(installation, monkeypatch):
     registry, model = catalog_fixture(installation, monkeypatch, "VALIDATING", "checkpoint_forward")
     (installation[0] / "installation.json").unlink()
-    row = registry.catalog()[0]
+    row = installation_catalog(registry)[0]
     assert row["installation_status"] == "NOT_INSTALLED"
     assert row["validated_installation_matches"] is None
     assert row["status"] == "VALIDATING" and row["model_id"] == model["id"]
@@ -242,7 +243,7 @@ def test_same_algorithm_bilateral_checkpoint_cannot_enter_single_arm_lifecycle(i
         assert registered["execution_profile"] == "libero-raw-two-camera-v1"
         assert models.pretrained.submit("pi05-libero")["id"] == registered["id"]
         models._save("models", bilateral)  # Latest π0.5 row belongs to another profile.
-        catalog = models.pretrained.catalog()
+        catalog = installation_catalog(models.pretrained)
         assert len(catalog) == 3
         assert next(item for item in catalog if item["key"] == "pi05-libero")["model_id"] == registered["id"]
         for operation in (models.pretrained.cancel, models.pretrained.execute):

@@ -1,0 +1,56 @@
+"""Read-only installation display; kept outside frozen validation identities."""
+from . import control as lifecycle
+
+
+def catalog(pretrained):
+    registered = pretrained.models.list()
+    items = []
+    for key, definition in lifecycle.MODELS.items():
+        folder = lifecycle.paths(key)["checkpoint_dir"]
+        row = {k: definition[k] for k in ("name", "repository", "access_note")}
+        row.update(key=key, status="NOT_INSTALLED", installed_bytes=0, model_id=None, error=None,
+                   installation_status="NOT_INSTALLED", installation_error=None,
+                   validation_stage=None, validation_created_at=None, validated_installation_matches=None)
+        installation_identity = weights = None
+        # Exclude duplicate hidden download caches; these bytes are not usable artifacts.
+        if folder.is_dir():
+            for path in folder.rglob("*"):
+                try:
+                    if path.is_file() and not path.is_symlink() and not any(x.startswith(".") for x in path.relative_to(folder).parts):
+                        row["installed_bytes"] += path.stat().st_size
+                except FileNotFoundError:
+                    pass  # Atomic download promotion can race with a read-only status poll.
+        if (folder / "installation.json").is_file():
+            try:
+                installation, weights = lifecycle.validate_installation(folder, key)
+                installation_identity = lifecycle.digest(installation)
+                row.update(status="INSTALLED", installation_status="INSTALLED",
+                           installed_bytes=sum(f["size_bytes"] for f in installation["files"]))
+            except lifecycle.IncompleteInstallationError as exc:
+                row.update(status="NOT_INSTALLED", error=str(exc), installation_error=str(exc))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                row.update(status="REJECTED", installation_status="INVALID",
+                           error=str(exc), installation_error=str(exc))
+        model = next((m for m in registered if m.get("algorithm") == key and lifecycle.owns_model(m)), None)
+        if model:
+            row.update(model_id=model["id"], validation_stage=model.get("validation_stage"),
+                       validation_created_at=model.get("created_at"))
+            if installation_identity is not None:
+                # This cheap projection only compares already validated manifest
+                # identities. It never probes runtimes or rehashes model weights.
+                matches = (model.get("installation_sha256") == installation_identity
+                           and model.get("weights_sha256") == weights)
+                row["validated_installation_matches"] = matches
+                if matches:
+                    row.update(status=model["status"], error=model.get("error"))
+                elif model["status"] == "VALIDATING":
+                    row.update(status="VALIDATING", error="当前安装与正在验证的冻结身份不同；请停止旧验证后重新验证")
+                else:
+                    row.update(status="INSTALLED", error="当前安装与最近一次验证身份不一致，请重新验证")
+            elif model["status"] == "VALIDATING":
+                row.update(status="VALIDATING", error=row["installation_error"]
+                           or "当前安装不完整；正在进行的验证不代表当前安装可用")
+            elif model["status"] == "READY":
+                row.update(status="REJECTED", error=row["error"] or "已验证模型文件缺失，请恢复完整安装后重新验证")
+        items.append(row)
+    return items

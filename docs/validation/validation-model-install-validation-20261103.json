@@ -34,14 +34,52 @@
       "all_current_installation_identities_match": true,
       "evidence": "catalog-after.json"
     },
-    "platform_regression": "pending",
+    "platform_regression": "pending final presentation-module separation regression",
     "frontend_source_files": 99,
-    "build_files": 9
+    "build_files": 9,
+    "initial_platform_regression": {
+      "tests": 7602,
+      "passed": 7599,
+      "failed": 0,
+      "errors": 0,
+      "skipped": [
+        {
+          "name": "test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+          "reason": "Pinned ManiSkill source not installed; no native engine is required for this test"
+        },
+        {
+          "name": "test_real_libero_saved_state_warmup_cameras_and_control",
+          "reason": "explicit native LIBERO environment required"
+        }
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 832.7612295689978,
+      "source_verified": true,
+      "completion_evidence": "independent-session wrapper waited for pytest and wrote real return code",
+      "wrapper_exit_code": 0,
+      "junit_totals": {
+        "tests": 7602,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 3
+      },
+      "skipped_count": 3,
+      "source_files": 1063,
+      "source_inventory_sha256": "d7e51ad7a885e84af14b5c23d0686b5e3da134dd127b1af8cf72a4e76082e70b"
+    },
+    "projection_api_tests": {
+      "passed": 36,
+      "evidence": "projection-tests.log"
+    }
   },
   "limits": [
-    "未执行真实安装下载、原生观测样本重建、模型验证或GPU评测",
+    "浏览器验证写请求为内存模拟；无安装下载或观测样本覆盖。为修复合后发现的RoboCasa资格失效，最终部署后另行正式前向重验；不运行Benchmark长测",
     "浏览器写路径采用内存模拟，真实提交/取消服务的既有行为由pytest覆盖",
-    "仅改变目录投影与页面，不变更模型/协议/执行身份，不改写历史准入证据",
+    "最终目录展示逻辑不在原生身份输入范围；首版误改资格输入文件的影响与正式重验单独记录，旧proof不改写",
     "未覆盖完整移动端交互验收；LIBERO初态与运行视频继续延期"
   ],
   "evidence": ".local-data/validation/model-install-validation-20261103/",
@@ -53,5 +91,15 @@
     "targeted": "completed; 4279865 logical bytes removed; backend-catalog/cleanup.json",
     "regression": "pending",
     "preview": "pending"
+  },
+  "integration_incident": {
+    "initial_commit": "cdac3f7",
+    "detected_by": "main browser smoke: missing second pi05 task adaptation",
+    "cause": "RoboCasa input_snapshot covers vla/control.py file metadata; editing its catalog invalidated the prior qualification",
+    "old_model_id": "6fdc40e0160542a5",
+    "resolution": "Restore control.py content; expose read-only catalog via separate installation_catalog.py and server GET; issue new formal RoboCasa qualification after final deployment",
+    "control_content_matches_base": true,
+    "old_evidence_rewritten": false,
+    "formal_requalification": "pending"
   }
 }

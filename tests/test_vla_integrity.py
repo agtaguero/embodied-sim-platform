@@ -1,4 +1,5 @@
 """Small integrity fixtures exercise guards; none are actual VLA models or scores."""
+from local_platform.vla.installation_catalog import catalog as installation_catalog
 import hashlib
 import json
 import threading
@@ -87,11 +88,11 @@ def test_historical_ready_cannot_hide_broken_current_installation(tmp_path, monk
     registry = control.PretrainedControl(models, threading.Lock())
     monkeypatch.setattr(control, "MODELS", {"pi05-libero": {"name": "unit fixture", "repository": "test-only", "access_note": "not a model"}})
     monkeypatch.setattr(control, "paths", lambda key: {"checkpoint_dir": folder})
-    assert registry.catalog()[0]["status"] == "READY"
+    assert installation_catalog(registry)[0]["status"] == "READY"
     if damage == "truncate_weight": weight.write_bytes(b"x")
     elif damage == "delete_weight": weight.unlink()
     else: installation_path.unlink()
-    row = registry.catalog()[0]
+    row = installation_catalog(registry)[0]
     assert row["status"] == "REJECTED" and row["error"]
     assert row["installation_status"] == ("NOT_INSTALLED" if damage == "delete_manifest" else "INVALID")
     assert row["validated_installation_matches"] is None

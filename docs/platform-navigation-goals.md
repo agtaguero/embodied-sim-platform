@@ -310,6 +310,10 @@ RoboDojo、驱动调整与 Kubernetes 部署不在本轮范围。
 
 前后端在同一集成任务内按明确文件分工，主任务串行执行 Git；测试在隔离目录进行。
 浏览器使用真实安装目录的只读结果；提交、排队、取消和迟到响应在浏览器中模拟，
-不发起实际安装、模型验证、GPU 或评测任务。本轮修改不触及执行身份计算范围。
+不发起实际安装或评测任务。首轮合后复核发现 `vla/control.py` 属于 RoboCasa
+资格的文件元数据快照，修改目录投影也会触发该版本 BLOCKED。最终把只读投影
+移入 `vla/installation_catalog.py`，由 HTTP 查询入口调用，并恢复原控制文件内容。
+文件元数据不能随内容恢复，因此收尾按正式流程重新验证现有 RoboCasa 权重，
+生成新的有效资格；旧 proof 不修改，不放宽身份检查，不运行 Benchmark 长测。
 完整验证、主线复核与清理见
 [安装与验证修复验收](validation/validation-model-install-validation-20261103.json)。
