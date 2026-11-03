@@ -6,7 +6,7 @@
   "goals": {
     "T1": "passed",
     "T2": "passed",
-    "T3": "integration_pending"
+    "T3": "passed"
   },
   "validation": {
     "frontend_build": "passed",
@@ -74,9 +74,26 @@
   ],
   "evidence_root": ".local-data/validation/evaluation-task-workspaces-20261103",
   "integration": {
-    "main": "pending",
-    "push": false,
-    "feature_commit": "20ea00e"
+    "feature_commit": "20ea00e",
+    "regression_record_commit": "42d9f13",
+    "main": "fast_forwarded_and_verified",
+    "main_build_files": 9,
+    "main_build_byte_identical": true,
+    "main_browser_checks_passed": 17,
+    "main_browser_errors": 0,
+    "user_record_counts_before": {
+      "protocol-executions": 0,
+      "robotwin-executions": 0,
+      "robocasa-executions": 0,
+      "protocol-plans": 1
+    },
+    "user_record_counts_after": {
+      "protocol-executions": 0,
+      "robotwin-executions": 0,
+      "robocasa-executions": 0,
+      "protocol-plans": 1
+    },
+    "push": false
   },
   "cleanup": {
     "regression": {
@@ -92,6 +109,11 @@
       "logical_file_bytes_removed": 4176110,
       "main_user_data": "untouched"
     },
-    "frontend_build_copy": "pending_main_comparison"
+    "frontend": {
+      "complete": true,
+      "files_removed": 9,
+      "logical_file_bytes_removed": 1812047,
+      "main_dependencies_and_build": "retained"
+    }
   }
 }
