@@ -348,3 +348,27 @@ RoboDojo、驱动调整与 Kubernetes 部署不在本轮范围。
 生成新的有效资格；旧 proof 不修改，不放宽身份检查，不运行 Benchmark 长测。
 完整验证、主线复核与清理见
 [安装与验证修复验收](validation/validation-model-install-validation-20261103.json)。
+
+## 评测方案五项逻辑修复（2026-11-03）
+
+基点 `8fbcabe`，分支 `codex/protocol-plan-fixes`；变更前检查点
+`checkpoint/2026-11-03-before-protocol-plan-fixes`。本轮承接方案页及后端审查，
+按下表修复五项已复现问题。
+
+| 问题 | 修复行为 |
+|---|---|
+| PLAN-ARCHIVE | RoboTwin / RoboCasa 启动、准备和恢复重新核对来源归档、协议/规划器及完整计划；历史记录仍可读，解除归档后重新校验 |
+| PLAN-LEGACY-CAPTURE | 批量子执行比较规范化后的录制请求，兼容旧布尔 capture；保留旧定义与幂等键，失败后重试复用已有子执行，video 不能冒充旧 preview |
+| PLAN-REFRESH | 顶部刷新接通列表、详情和案例；读取失败可直接重试，刷新保留草稿及案例页码 |
+| PLAN-SOURCE | 复制调整和任务集复用提交来源类型、ID、方案摘要；后端核验并冻结来源名称、协议/规划器摘要及变化标记，详情可跳转原记录 |
+| PLAN-PAGINATION | 方案/任务集列表和案例接口限制 offset 为 0 至 2³¹−1，过大值返回 422，避免 SQLite 溢出造成 500 |
+
+旧无来源记录不虚构历史关联；原样 `/copy` 继续保留原快照，复制调整按当前规划器
+生成独立新方案。没有修改协议目录、规划器、官方初态、模型权重或驱动。
+RoboCasa 资格清单包含执行 service.py，故需合入前隔离正式验证及最终主服务重新
+验证；旧证明保持原样。RoboTwin 和三个单臂模型的资格身份文件未改变，无须重复
+GPU 验证。资格验证仅证明原生输入和真实前向，不计作原生控制成功或 Benchmark 成绩。
+
+同一修复任务按明确文件并行，Git 操作串行。定向测试、完整回归、真实浏览器、
+正式资格、主线复核和测试数据清理见
+[五项修复验收](validation/validation-protocol-plan-fixes-20261103.json)。
