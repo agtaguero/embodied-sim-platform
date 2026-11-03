@@ -81,7 +81,8 @@ def test_historical_ready_cannot_hide_broken_current_installation(tmp_path, monk
     # Historical registrations already include model_kind; execution_profile
     # remains omitted here to cover records created before explicit profiles.
     historical = {"id": "historical-validation", "algorithm": "pi05-libero", "status": "READY", "error": None,
-                  "model_kind": "vision_language_action"}
+                  "model_kind": "vision_language_action", "installation_sha256": digest(installation),
+                  "weights_sha256": digest(installation["files"])}
     models = SimpleNamespace(list=lambda: [historical])
     registry = control.PretrainedControl(models, threading.Lock())
     monkeypatch.setattr(control, "MODELS", {"pi05-libero": {"name": "unit fixture", "repository": "test-only", "access_note": "not a model"}})
@@ -92,6 +93,8 @@ def test_historical_ready_cannot_hide_broken_current_installation(tmp_path, monk
     else: installation_path.unlink()
     row = registry.catalog()[0]
     assert row["status"] == "REJECTED" and row["error"]
+    assert row["installation_status"] == ("NOT_INSTALLED" if damage == "delete_manifest" else "INVALID")
+    assert row["validated_installation_matches"] is None
     assert row["model_id"] == "historical-validation"
     assert historical["status"] == "READY"  # Read-only status does not rewrite historical evidence.
 

@@ -4,6 +4,7 @@ import hashlib
 import json
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -115,6 +116,11 @@ def test_public_catalog_does_not_import_model_code_or_claim_downloaded_is_ready(
         rows = result.json()["items"]
         assert {row["key"] for row in rows} == set(MODELS)
         assert all(row["status"] == "NOT_INSTALLED" and row["model_id"] is None for row in rows)
+        assert all(row["installation_status"] == "NOT_INSTALLED"
+                   and row["installation_error"] is None
+                   and row["validation_stage"] is None
+                   and row["validation_created_at"] is None
+                   and row["validated_installation_matches"] is None for row in rows)
         assert client.post("/api/models/pretrained/not-registered/validate").status_code == 404
         assert client.post("/api/models/pretrained/pi05-libero/validate").status_code == 409
         assert client.get("/api/models").json()["items"] == []
@@ -126,6 +132,93 @@ def test_shared_protocol_rejects_cases_outside_native_reference_states():
         protocol(TASK_IDS[0], 49, 2)
     with pytest.raises(ValueError):
         protocol("unregistered-task")
+
+
+def catalog_fixture(installation, monkeypatch, status="READY", stage="complete"):
+    directory, record = installation
+    model = {"id": "current-validation", "algorithm": "pi05-libero", "status": status,
+             "model_kind": "vision_language_action", "installation_sha256": digest(record),
+             "weights_sha256": digest(record["files"]), "validation_stage": stage,
+             "created_at": "2026-11-03T00:00:00Z", "error": None}
+    registry = module.PretrainedControl(SimpleNamespace(list=lambda: [model]), threading.Lock())
+    monkeypatch.setattr(module, "MODELS", {"pi05-libero": MODELS["pi05-libero"]})
+    monkeypatch.setattr(module, "paths", lambda key: {"checkpoint_dir": directory})
+    monkeypatch.setattr(module, "runtime_identity", lambda *_: pytest.fail("Catalog must not probe runtimes"))
+    monkeypatch.setattr(module, "verify_source", lambda *_: pytest.fail("Catalog must not probe source"))
+    monkeypatch.setattr(artifacts, "file_sha256", lambda *_: pytest.fail("Catalog must not scan checkpoint bytes"))
+    return registry, model
+
+
+@pytest.mark.parametrize("status,stage", [
+    ("READY", "complete"), ("VALIDATING", "queued"), ("VALIDATING", "checkpoint_forward"),
+    ("REJECTED", "failed"), ("REJECTED", "cancelled"),
+])
+def test_catalog_separates_installation_from_current_validation(installation, monkeypatch, status, stage):
+    registry, model = catalog_fixture(installation, monkeypatch, status, stage)
+    if status == "REJECTED":
+        model["error"] = "Frozen validation attempt failed or was cancelled"
+    row = registry.catalog()[0]
+    assert row["installation_status"] == "INSTALLED" and row["installation_error"] is None
+    assert row["validated_installation_matches"] is True
+    assert row["status"] == status and row["validation_stage"] == stage
+    assert row["error"] == model["error"]
+    assert row["validation_created_at"] == model["created_at"]
+    assert row["model_id"] == model["id"]
+
+
+@pytest.mark.parametrize("field", ["installation_sha256", "weights_sha256"])
+@pytest.mark.parametrize("value", [None, "0" * 64])
+def test_catalog_requires_both_current_installation_identities(installation, monkeypatch, field, value):
+    registry, model = catalog_fixture(installation, monkeypatch)
+    model[field] = value
+    original = copy.deepcopy(model)
+    row = registry.catalog()[0]
+    assert row["installation_status"] == "INSTALLED" and row["installation_error"] is None
+    assert row["status"] == "INSTALLED" and row["validated_installation_matches"] is False
+    assert "重新验证" in row["error"]
+    assert row["model_id"] == model["id"] and model == original
+
+
+def test_complete_replacement_installation_cannot_inherit_ready(installation, monkeypatch):
+    registry, model = catalog_fixture(installation, monkeypatch)
+    directory, record = installation
+    assert registry.catalog()[0]["status"] == "READY"
+    # A coherent, complete replacement still requires a new forward validation.
+    replacement = b"another legitimate but unverified installation"
+    (directory / "part.bin").write_bytes(replacement)
+    record["files"][0].update(size_bytes=len(replacement), sha256=hashlib.sha256(replacement).hexdigest())
+    atomic_json(directory / "installation.json", record)
+    row = registry.catalog()[0]
+    assert row["installation_status"] == row["status"] == "INSTALLED"
+    assert row["validated_installation_matches"] is False
+    assert row["model_id"] == model["id"] and model["status"] == "READY"
+
+
+def test_validation_of_old_installation_remains_visible_and_cancellable(installation, tmp_path, monkeypatch):
+    _, model = catalog_fixture(installation, monkeypatch, "VALIDATING", "queued")
+    model["weights_sha256"] = "0" * 64
+    models = ModelControl(tmp_path, lambda *_: pytest.fail("No validation process was launched"))
+    try:
+        models._save("models", model)
+        row = models.pretrained.catalog()[0]
+        assert row["status"] == "VALIDATING" and row["validated_installation_matches"] is False
+        assert row["validation_stage"] == "queued" and "停止旧验证" in row["error"]
+        models.pretrained.cancel(row["model_id"])
+        assert models.model(model["id"])["validation_stage"] == "cancelled"
+        assert models.pretrained.catalog()[0]["status"] == "INSTALLED"
+    finally:
+        models.close()
+        models.db.close()
+
+
+def test_missing_installation_retains_active_attempt_without_claiming_ready(installation, monkeypatch):
+    registry, model = catalog_fixture(installation, monkeypatch, "VALIDATING", "checkpoint_forward")
+    (installation[0] / "installation.json").unlink()
+    row = registry.catalog()[0]
+    assert row["installation_status"] == "NOT_INSTALLED"
+    assert row["validated_installation_matches"] is None
+    assert row["status"] == "VALIDATING" and row["model_id"] == model["id"]
+    assert "不代表当前安装可用" in row["error"]
 
 
 def test_same_algorithm_bilateral_checkpoint_cannot_enter_single_arm_lifecycle(installation, tmp_path, monkeypatch):

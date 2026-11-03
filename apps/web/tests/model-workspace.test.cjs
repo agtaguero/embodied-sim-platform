@@ -106,3 +106,53 @@ test('leaving during external selection aborts its response and cannot return to
   assert.equal(child(h, 'ModelVersionCatalog').props.models.map(item => item.id).join(','), 'groot')
   h.unmount()
 })
+
+const installed = {key:'pi05-libero',name:'Pi05',repository:'https://github.com/Physical-Intelligence/openpi',access_note:'Official checkpoint',status:'READY',installation_status:'INSTALLED',installed_bytes:1024,model_id:'single',validated_installation_matches:true,validation_stage:'complete'}
+async function installationCenter() {
+ const h = harness('ModelCenter.tsx', {routeHash:'#/evaluation/models?algorithm=pi05-libero&tab=install',refreshToken:0,benchmarks:[],showNotice(){},onCreated(){}})
+ find(h,'/models')[0].resolve({items:models});find(h,'/models/pretrained')[0].resolve({items:[installed]});await h.flush();return h
+}
+test('validation submission is single-flight and does not silently select a returned READY registration', async () => {
+ const h=await installationCenter(), panel=child(h,'PretrainedInstallPanel');
+ const a=panel.props.onValidate(installed), b=panel.props.onValidate(installed);await h.flush();
+ const requests=find(h,'/models/pretrained/pi05-libero/validate');assert.equal(requests.length,1);
+ requests[0].resolve({...models[0],id:'new-ready'});await Promise.all([a,b]);await h.flush();
+ assert.equal(new URLSearchParams(h.hash.split('?')[1]).get('model'),null);
+ assert.equal(child(h,'PretrainedInstallPanel').props.item.model_id,'new-ready');h.unmount();
+})
+test('leaving installation or changing algorithm aborts validation responses without contaminating selection', async () => {
+ for(const destination of ['#/evaluation/models?algorithm=groot17-libero10&tab=install','#/evaluation/models?algorithm=pi05-libero&tab=versions','#/evaluation/protocols']) {
+  const h=await installationCenter();const action=child(h,'PretrainedInstallPanel').props.onValidate(installed);const request=find(h,'/models/pretrained/pi05-libero/validate')[0];
+  h.route(destination);await h.flush();assert.equal(request.init.signal.aborted,true);
+  request.resolve({...models[0],id:'late-pi05'});await action;await h.flush();assert.equal(h.hash,destination);assert.equal(child(h,'ModelVersionCatalog').props.selectedId,'');h.unmount();
+ }
+})
+test('incomplete installation, stale catalog and non-current cancellation cannot submit mutations', async () => {
+ const h=await installationCenter();let panel=child(h,'PretrainedInstallPanel');
+ await panel.props.onValidate({...installed,installation_status:'INVALID'});await panel.props.onCancel('other-model');assert.equal(h.requests.some(r=>r.init.method==='POST'),false);
+ await h.advance(2500);find(h,'/models').at(-1).reject(new Error('offline'));find(h,'/models/pretrained').at(-1).resolve({items:[installed]});await h.flush();panel=child(h,'PretrainedInstallPanel');assert.equal(panel.props.unavailable,true);
+ await panel.props.onValidate(installed);assert.equal(h.requests.some(r=>r.init.method==='POST'),false);h.unmount();
+})
+test('cancellation uses the displayed active validation identity and resets its busy state', async () => {
+ const h=await installationCenter();await h.advance(2500);find(h,'/models').at(-1).resolve({items:models});find(h,'/models/pretrained').at(-1).resolve({items:[{...installed,status:'VALIDATING',model_id:'pending',validation_stage:'queued'}]});await h.flush();
+ const action=child(h,'PretrainedInstallPanel').props.onCancel('pending');const request=find(h,'/models/pending/cancel-validation')[0];assert.equal(request.init.method,'POST');request.resolve({...models[0],id:'pending',status:'REJECTED',validation_stage:'cancelled'});await action;await h.flush();assert.equal(child(h,'PretrainedInstallPanel').props.busy,'');assert.equal(child(h,'PretrainedInstallPanel').props.item.validation_stage,'cancelled');h.unmount();
+})
+
+test('installation guide is explicit per algorithm and never invents a download percentage', () => {
+ for(const [algorithm,script] of [['pi05-libero','setup_pi05.sh'],['groot17-libero10','setup_groot17.sh --all'],['oft-libero10','setup_oft.sh']]) {
+  const h=harness('PretrainedInstallPanel.tsx',{algorithm,item:{...installed,key:algorithm,status:'NOT_INSTALLED',installation_status:'NOT_INSTALLED',model_id:null},models:[],loading:false,unavailable:false,busy:'',onValidate(){},onCancel(){},onSelect(){},onRefresh(){}});
+  assert.ok(text(h.tree).includes(script));assert.match(text(h.tree),/scripts\/dev\/create_vla_fixture.py/);if(algorithm==='groot17-libero10')assert.match(text(h.tree),/setup_groot17.sh --cosmos/);assert.equal(button(h,'验证当前安装').props.disabled,true);assert.equal(nodes(h.tree).some(n=>n?.props?.role==='progressbar'),false);h.unmount();
+ }
+})
+test('only the verified current single-arm version is selectable and native profiles remain separate', () => {
+ let selected='';const h=harness('PretrainedInstallPanel.tsx',{algorithm:'pi05-libero',item:installed,models,loading:false,unavailable:false,busy:'',onValidate(){},onCancel(){},onSelect(id){selected=id},onRefresh(){}});
+ assert.match(text(h.tree),/其他任务适配版本/);button(h,'选择已验证版本').props.onClick();assert.equal(selected,'single');
+ h.update({item:{...installed,validated_installation_matches:false}});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/安装已变化，需重新验证/);
+ h.update({item:installed,models:models.slice(1)});assert.equal(button(h,'选择已验证版本').props.disabled,true);assert.match(text(h.tree),/目录尚未同步/);h.unmount();
+})
+test('queue, forward check and cancellation have distinct visible stages', () => {
+ const h=harness('PretrainedInstallPanel.tsx',{algorithm:'pi05-libero',item:{...installed,status:'VALIDATING',validation_stage:'queued'},models,loading:false,unavailable:false,busy:'',onValidate(){},onCancel(){},onSelect(){},onRefresh(){}});
+ assert.match(text(h.tree),/排队等待计算资源/);assert.ok(button(h,'停止本次验证'));
+ h.update({item:{...installed,status:'VALIDATING',validation_stage:'checkpoint_forward'}});assert.match(text(h.tree),/正在进行真实前向检查/);
+ h.update({item:{...installed,status:'REJECTED',validation_stage:'cancelled'}});assert.match(text(h.tree),/验证已取消/);assert.equal(!!button(h,'停止本次验证'),false);h.unmount();
+})

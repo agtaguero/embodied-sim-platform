@@ -33,7 +33,25 @@ GR00T 所需 [Cosmos-Reason2-2B](https://huggingface.co/nvidia/Cosmos-Reason2-2B
 .runtimes/libero/bin/python scripts/dev/create_vla_fixture.py
 ```
 
-在工作台“模型与训练”里，完整安装后点击“验证模型”。控制服务异步启动隔离策略进程，核对文件 SHA256、源码、依赖、适配代码和真实观测；实际完成 checkpoint forward 后才发布 `READY`。验证可以取消；重启会明确结束未完成验证。验证和仿真共享串行算力锁，避免多个大模型同时争用本机显存。
+在“模型评测 → 待评测算法 → 安装与验证”中查看对应算法的安装命令。GR00T 先执行
+`bash scripts/setup/setup_groot17.sh --all`，完成访问授权与本机登录后，再执行
+`bash scripts/setup/setup_groot17.sh --cosmos` 准备必需依赖。首次部署还需准备上述
+LIBERO 环境和真实输入样本；已有有效样本无需重复生成。
+
+安装在平台所在机器的终端执行，页面不伪装成下载任务。安装完成后刷新状态，再点击
+“验证当前安装”。控制服务异步启动隔离策略进程，核对文件 SHA256、源码、依赖、
+适配代码和真实观测；实际完成 checkpoint forward 后才发布 `READY`。页面分别显示
+排队、真实前向、通过、失败和取消，只有对应安装与固定版本匹配时开放版本选择。
+RoboTwin / RoboCasa 适配版本使用独立验证记录，不由此处的 LIBERO 验证更新。
+验证可以取消；重启会明确结束未完成验证。验证和仿真共享串行算力锁，避免多个
+大模型同时争用本机显存。
+
+目录接口 `GET /api/models/pretrained` 分别返回 `installation_status`（完整、缺失、
+无效）及 `installation_error`、`validation_stage`、`validation_created_at`。
+`validated_installation_matches` 核对当前完整安装的清单与权重摘要是否与最近一次
+单臂登记相同；不符或记录缺少摘要时显示待重新验证，不沿用旧 `READY`。这只是
+只读目录投影，不重写历史记录，也不额外启动运行环境探测或权重扫描。
+已保存任务仍使用各自冻结身份，在执行时完成严格准入检查。
 
 `READY` 后选择一个 LIBERO-10 任务、官方初态索引 `0–49`、连续 `1–10` 个案例以及录像模式。初态索引加回合数不能超过 50。环境与模型保持独立进程，原始图像和状态经过 loopback gRPC 传递；模型进程负责各自官方预处理、归一化、夹爪映射和动作序列缓存，环境每次只执行一个已确认动作。重试和查询不会重复消费动作，也不会推进物理。
 

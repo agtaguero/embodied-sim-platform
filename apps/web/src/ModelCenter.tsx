@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, BrainCircuit, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square, XCircle } from 'lucide-react'
+import { ArrowUpRight, BrainCircuit, FileCheck2, LoaderCircle, Play, RefreshCw, ShieldCheck, Square, XCircle } from 'lucide-react'
 import { api } from './api'
 import Pagination from './Pagination'
 import ExternalModelRegistry from './ExternalModelRegistry'
 import ModelVersionCatalog from './ModelVersionCatalog'
+import PretrainedInstallPanel from './PretrainedInstallPanel'
 import {currentReadyModels, isSupportedAlgorithm, isSingleArmModel, MODEL_ALGORITHMS, modelOptionLabel, registryRequest} from './external-models'
 import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
@@ -19,7 +20,6 @@ import type { Benchmark, CaptureMode, CompatibilityLevel, CreateEvaluationPlan, 
 
 type ModelTab = 'versions' | 'install' | 'external'
 const readModelTab = (params: URLSearchParams): ModelTab => ['install', 'external'].includes(params.get('tab') || '') ? params.get('tab') as ModelTab : 'versions'
-const format = (value: number, digits = 2) => Number.isFinite(value) ? value.toLocaleString('zh-CN', {maximumFractionDigits: digits}) : '—'
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
 
 export default function ModelCenter({onCreated, onSelectRun, showNotice, refreshToken, benchmarks}: {onCreated: (run: Run) => Promise<void>; onSelectRun?: (run: Run) => void; showNotice: (text: string, error?: boolean) => void; refreshToken: number; benchmarks: Benchmark[]}) {
@@ -45,6 +45,13 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   const [algorithmId, setAlgorithmId] = useState<ModelAlgorithm>(isSupportedAlgorithm(route.params.get('algorithm') || undefined) ? route.params.get('algorithm') as ModelAlgorithm : 'pi05-libero')
   const [pretrained, setPretrained] = useState<PretrainedModel[]>([])
   const [validationBusy, setValidationBusy] = useState('')
+  const validationRequest = useRef<AbortController | null>(null)
+  const validationContext = `${view}:${algorithmId}:${modelTab}`
+  const currentValidationContext = useRef(validationContext); currentValidationContext.current = validationContext
+  useEffect(() => {
+    setValidationBusy('')
+    return () => {validationRequest.current?.abort(); validationRequest.current = null}
+  }, [validationContext])
   const [modelId, setModelId] = useState(route.params.get('model') || '')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -113,25 +120,26 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
       selectModel(id)
     } catch (error) {if (!controller.signal.aborted) showNotice(message(error), true)}
   }
-  const validatePretrained = async (item: PretrainedModel) => {
-    if (validationBusy || !['INSTALLED', 'REJECTED', 'READY'].includes(item.status)) return
-    setValidationBusy(item.key)
+  const modelAction = async (key: string, path: string, cancelled = false) => {
+    if (validationRequest.current || error || view !== 'models' || modelTab !== 'install') return
+    const controller = new AbortController(), context = validationContext
+    validationRequest.current = controller; setValidationBusy(key)
     try {
-      const registered = await api<Model>(`/models/pretrained/${encodeURIComponent(item.key)}/validate`, {method: 'POST'})
-      if (registered.model_kind === 'vision_language_action' && registered.status === 'READY') {
-        setModels(previous => [registered, ...previous.filter(model => model.id !== registered.id)])
-        setModelId(registered.id)
-      }
-      refresh(); showNotice('已提交真实模型前向验证，完成后才可评测')
-    } catch (error) { showNotice(message(error), true) }
-    finally { setValidationBusy('') }
+      const registered = await registryRequest<Model>(path, {method: 'POST', signal: controller.signal})
+      if (controller.signal.aborted || currentValidationContext.current !== context) return
+      if (registered.algorithm !== algorithmId || !isSingleArmModel(registered)) throw new Error('返回的验证记录不属于当前公开检查点，请刷新核对。')
+      setPretrained(previous => previous.map(item => item.key !== algorithmId ? item : {...item, status: registered.status === 'UNVERIFIED' ? 'REJECTED' : registered.status, model_id: registered.id, validation_stage: registered.validation_stage, validation_created_at: registered.created_at, error: registered.error}))
+      refresh(); showNotice(cancelled ? '已请求停止当前验证，历史固定版本保持不变' : '已提交前向验证，请在此查看进度；通过后再选择固定版本')
+    } catch (error) {if (!controller.signal.aborted && currentValidationContext.current === context) showNotice(message(error), true)}
+    finally {if (validationRequest.current === controller) {validationRequest.current = null; setValidationBusy('')}}
+  }
+  const validatePretrained = async (item: PretrainedModel) => {
+    if (item.key !== algorithmId || item.installation_status !== 'INSTALLED' || !['INSTALLED', 'REJECTED', 'READY'].includes(item.status)) return
+    await modelAction(item.key, `/models/pretrained/${encodeURIComponent(item.key)}/validate`)
   }
   const cancelValidation = async (id: string) => {
-    if (validationBusy) return
-    setValidationBusy(id)
-    try { await api(`/models/${encodeURIComponent(id)}/cancel-validation`, {method: 'POST'}); refresh(); showNotice('已请求停止模型验证') }
-    catch (error) { showNotice(message(error), true) }
-    finally { setValidationBusy('') }
+    if (!pretrained.some(item => item.key === algorithmId && item.model_id === id && item.status === 'VALIDATING')) return
+    await modelAction(id, `/models/${encodeURIComponent(id)}/cancel-validation`, true)
   }
 
   return <div className="model-center evaluation-workspace">
@@ -140,7 +148,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     <nav className="model-algorithm-picker" aria-label="三个待评测算法">{MODEL_ALGORITHMS.map(item => <button key={item.id} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><span>{loading ? '读取中…' : `${models.filter(value => value.algorithm === item.id).length} 个固定版本`}</span></button>)}</nav>
     <nav className="evaluation-local-tabs model-workspace-tabs" aria-label="模型管理区域">{([['versions', '选择版本'], ['install', '安装与验证'], ['external', '外部模型接入']] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={modelTab === id} onClick={() => selectTab(id)}>{label}</button>)}<button className="model-refresh" onClick={refresh} aria-label="刷新模型目录"><RefreshCw size={15}/></button></nav>
     <div hidden={modelTab !== 'versions'}><ModelVersionCatalog models={algorithmModels} selectedId={modelId} loading={loading} benchmarks={benchmarks} benchmarkId={navigation('models').get('benchmark') || ''} onBenchmark={benchmark => chooseLocation({algorithm: algorithmId, model: modelId || algorithmModels[0]?.id, benchmark})} onSelect={selectModel} onInstall={() => selectTab('install')}/></div>
-    <div hidden={modelTab !== 'install'}><PretrainedCatalog items={pretrained.filter(item => item.key === algorithmId)} loading={loading} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel}/></div>
+    <div hidden={modelTab !== 'install'}><PretrainedInstallPanel algorithm={algorithmId} item={pretrained.find(item => item.key === algorithmId)} models={algorithmModels} loading={loading} unavailable={!!error} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel} onRefresh={refresh}/></div>
     {MODEL_ALGORITHMS.filter(item => externalVisited.current.has(item.id)).map(item => <div key={item.id} hidden={modelTab !== 'external' || item.id !== algorithmId}><ExternalModelRegistry active={view === 'models' && modelTab === 'external' && item.id === algorithmId} algorithm={item} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/></div>)}
     </div>
     {visited.current.has('libero') && <div hidden={view !== 'libero'}>
@@ -152,19 +160,6 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     {visited.current.has('composed') && <div hidden={view !== 'composed'}><ComposedEvaluationsPanel active={view === 'composed'} navigation={navigation('composed')} onNavigate={patch => updateLocation('composed', patch)} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/></div>}
     {visited.current.has('comparisons') && <div hidden={view !== 'comparisons'}><ProtocolComparisonPanel active={view === 'comparisons'} planId={navigation('comparisons').get('plan') || ''} navigation={navigation('comparisons')} onNavigate={(patch, replace = false) => updateLocation('comparisons', patch, replace)}/></div>}
   </div>
-}
-
-function PretrainedCatalog({items, loading, busy, onValidate, onCancel, onSelect}: {items: PretrainedModel[]; loading: boolean; busy: string; onValidate: (item: PretrainedModel) => Promise<void>; onCancel: (id: string) => Promise<void>; onSelect: (id: string) => void}) {
-  const labels: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: '权重未完整安装', INSTALLED: '已安装 · 待验证', VALIDATING: '真实前向验证中', READY: '前向验证通过', REJECTED: '验证未通过'}
-  const classes: Record<PretrainedModel['status'], string> = {NOT_INSTALLED: 'cancelled', INSTALLED: 'queued', VALIDATING: 'running', READY: 'succeeded', REJECTED: 'failed'}
-  const bytes = (size: number) => `${format(size / 1024 ** 3, 2)} GiB`
-  return <section className="section-panel pretrained-panel current-algorithm-version"><div className="section-heading"><div><h2><BrainCircuit size={18}/>公开预训练版本 · LIBERO 单臂</h2><p>按官方版本安装；真实前向验证通过后开放单臂策略评测</p></div><span className="count-badge">{items.length} 个模型</span></div>
-    {loading && !items.length ? <div className="learning-empty compact"><LoaderCircle className="spin" size={23}/><strong>正在读取公开预训练版本…</strong></div> : !items.length ? <div className="learning-empty compact"><strong>暂未取得当前算法的公开预训练版本</strong><p>刷新后查看安装与验证状态；通过真实前向验证后可用于评测。</p></div> : <div className="pretrained-grid">{items.map(item => {
-      const progress = item.total_bytes && item.total_bytes > 0 ? Math.min(1, Math.max(0, item.installed_bytes / item.total_bytes)) : null
-      const repositoryUrl = /^https:\/\/(huggingface\.co|github\.com)\//.test(item.repository) ? item.repository : /^[\w.-]+\/[\w.-]+$/.test(item.repository) ? `https://huggingface.co/${item.repository}` : undefined
-      return <article key={item.key} className="pretrained-card"><div className="pretrained-card-top"><span className="model-row-icon"><BrainCircuit size={20}/></span><span className={`badge status-${classes[item.status]}`}><span className="status-dot"/>{labels[item.status]}</span></div><h3>{item.name}</h3>{repositoryUrl ? <a href={repositoryUrl} target="_blank" rel="noreferrer" className="pretrained-repository">{item.repository}<ArrowUpRight size={12}/></a> : <span className="pretrained-repository">{item.repository}</span>}{item.status === 'READY' ? <p className="pretrained-access">本地权重已通过前向验证。任务与运行环境的执行资格在评测时检查。</p> : <p className="pretrained-access">{item.access_note}</p>}<div className="pretrained-bytes"><span>已安装文件</span><strong>{bytes(item.installed_bytes)}{item.total_bytes ? ` / ${bytes(item.total_bytes)}` : ''}</strong></div>{progress !== null && <div className="progress-track" role="progressbar" aria-label={`${item.name} 文件安装进度`} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}><div style={{width: `${progress * 100}%`}}/></div>}{item.error && <div className="model-error" role="alert"><XCircle size={14}/><span>{item.error}</span></div>}<div className="pretrained-actions">{item.status === 'NOT_INSTALLED' ? <span>等待完整权重与依赖安装</span> : item.status === 'VALIDATING' ? <><span><LoaderCircle size={13} className="spin"/>验证中</span>{item.model_id && <button className="text-button" disabled={!!busy} onClick={() => void onCancel(item.model_id!)}><Square size={12}/>停止验证</button>}</> : item.status === 'READY' && item.model_id ? <><button className="button secondary" onClick={() => onSelect(item.model_id!)}>选择此版本<ArrowRight size={13}/></button><button className="button secondary" disabled={!!busy} title="使用现有本地权重重新验证当前运行环境" onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={13} className="spin"/> : <RefreshCw size={13}/>}重新验证</button></> : <button className="button secondary" disabled={!!busy} onClick={() => void onValidate(item)}>{busy === item.key ? <LoaderCircle size={14} className="spin"/> : <ShieldCheck size={14}/>} {item.status === 'REJECTED' ? '重新验证' : '验证已安装模型'}</button>}</div></article>
-    })}</div>}
-  </section>
 }
 
 const compatibilityNames: Record<CompatibilityLevel, string> = {DIRECT: '直接接入', ADAPTED: '自动适配', EXPERIMENTAL: '实验适配', INCOMPATIBLE: '不兼容'}
