@@ -6,7 +6,7 @@
   "goals": {
     "M1": "passed",
     "M2": "passed",
-    "M3": "regression_passed_pending_main_smoke"
+    "M3": "passed"
   },
   "validation": {
     "frontend_build": "passed",
@@ -53,7 +53,9 @@
   "cleanup": {
     "regression_complete": true,
     "logical_file_bytes_removed": 1019160909,
-    "temporary_preview": "pending_shutdown_after_main_smoke"
+    "temporary_preview": "stopped",
+    "frontend_complete": true,
+    "frontend_logical_file_bytes_removed": 2188209
   },
   "boundaries": [
     "No backend/model/protocol/runtime identity or weights changes",
@@ -65,7 +67,11 @@
   ],
   "evidence_root": ".local-data/validation/model-version-workspace-20261103",
   "integration": {
-    "main": "pending",
+    "feature_commit": "e8f5446",
+    "main": "fast_forwarded_and_verified",
+    "main_build_byte_identical": true,
+    "main_browser_checks_passed": 18,
+    "main_browser_errors": 0,
     "push": false
   }
 }
