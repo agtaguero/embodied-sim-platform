@@ -106,10 +106,70 @@
     "chrome_fixture_checks": 8,
     "chrome_fixture_production_writes": 0,
     "independent_review": "Resolved per-stream runtime preflight, fresh-versus-resume mode, and cleanup-error recovery boundaries; final review found no remaining blockers.",
+    "postmerge": {
+      "main_commit": "0668023321c314bd38e8308519e0b66a3e00e3b1",
+      "snapshot": {
+        "overview": {
+          "total_runs": 2,
+          "completed_runs": 2,
+          "active_runs": 0,
+          "available_benchmarks": 0
+        },
+        "robotwin-executions/rwe-5e02173dbdec4c969b2ef510d4fe61d6": {
+          "id": "rwe-5e02173dbdec4c969b2ef510d4fe61d6",
+          "status": "INCOMPLETE",
+          "requested_cases": 2,
+          "scored": 1,
+          "unexecuted": 1
+        },
+        "robotwin-executions/models/cf541119e142421c": {
+          "id": "cf541119e142421c",
+          "status": "READY",
+          "identity_sha256": "7d9856b03707ba7e031259f9690310949d2a90897f8297e9777898984a60a4ec",
+          "qualification_sha256": "1032e7fe9546ca05a8f4625565c1c2d52b099c0cc063fa44dac6622718912cbf",
+          "error": null
+        },
+        "robocasa-executions/models/462035d059154778": {
+          "id": "462035d059154778",
+          "status": "READY",
+          "identity_sha256": "4e06a38c0f1b3ef2b7ad4c4400674c9718164f2602c2d2d43b1e3be092daab49",
+          "qualification_sha256": "5055f408dc3d529848b58f15148f6f6ca581683337abd87f3f0aae6690745a2a",
+          "error": null
+        }
+      },
+      "baseline_unchanged": true,
+      "task_endpoint_present": true,
+      "single_execute_present": true,
+      "single_resume_present": true,
+      "production_writes": 0
+    },
+    "main_chrome": {
+      "passed": true,
+      "writes": [],
+      "errors": [],
+      "checks": [
+        "Existing task displays one of two cases/configurations completed, one waiting; task-wide dispatch enabled without submitting it",
+        "Switching from complete hard to ready easy preserves single-configuration controls and whole-task progress"
+      ],
+      "browserExited": true
+    },
     "optional_source_followup": {
       "passed": 2,
       "seconds": 0.122,
       "scope": "Two source-contract tests skipped under full-suite environment state passed in a fresh process; no native engine."
+    },
+    "effective_regression": {
+      "passed": 7761,
+      "remaining_skips": [
+        {
+          "test": "tests.test_checkpoint_bridge::test_actual_frozen_libero_fixture_is_exact_when_installed",
+          "reason": "Optional native LIBERO fixture is not installed"
+        },
+        {
+          "test": "tests.test_protocol_execution_native::test_real_libero_saved_state_warmup_cameras_and_control",
+          "reason": "explicit native LIBERO environment required"
+        }
+      ]
     }
   },
   "limits": [
@@ -119,7 +179,7 @@
   ],
   "git": {
     "feature_branch": "codex/robotwin-task-dispatch",
-    "integration": "pending ff-only",
+    "integration": "ff-only with postmerge API, model-identity, build and read-only Chrome checks",
     "pushed": false
   },
   "cleanup": {
@@ -145,6 +205,13 @@
       ],
       "processes_exited": true,
       "reason": "Completed isolated regression fixtures; retained JUnit, compact summaries and cleanup manifest."
+    },
+    "test_links_and_duplicate_build": {
+      "files": 12,
+      "bytes": 1841705,
+      "duplicate_build_matches_main": true,
+      "runtime_targets_preserved": true
     }
-  }
+  },
+  "implementation_commit": "0668023321c314bd38e8308519e0b66a3e00e3b1"
 }
