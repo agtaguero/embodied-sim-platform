@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { navigateWorkspace } from './workspace-navigation'
+import { navigateWorkspace, useWorkspaceRoute } from './workspace-navigation'
 import { useDataDraft } from './data-workspace-state'
+import { readableDatasetName } from './data-asset-browser'
 
-type Dataset = {id: string; sha256: string; status: string; accepted_episodes: number; task_id: string}
+type Dataset = {id: string; name?: string; sha256: string; status: string; accepted_episodes: number; task_id: string; created_at: string; recipe_id?: string; source_archive_sha256?: string}
 type Props = {busy: boolean; onBusy: (value: boolean) => void; onLinked: (assetId: string, versionId: string) => void; showNotice: (message: string, error?: boolean) => void; revision: number}
 const failure = (error: unknown) => error instanceof Error ? error.message : '请求失败'
 
@@ -30,7 +31,7 @@ export default function PublishedDatasetLinker({busy, onBusy, onLinked, showNoti
       void api<{id: string; latest_version: {id: string}}>('/data-assets/from-dataset', {method: 'POST', body: JSON.stringify({dataset_id: dataset.id, manifest_sha256: dataset.sha256})})
         .then(asset => {onLinked(asset.id, asset.latest_version.id); showNotice('数据集已核验并关联数据资产')})
         .catch(err => {setError(failure(err)); showNotice(failure(err), true)}).finally(() => onBusy(false))
-    }}><label>已发布的数据集<select aria-label="已发布的数据集" value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}><option value="">选择已发布的数据集</option>{items.map(item => <option value={item.id} key={item.id}>{item.id} · {item.accepted_episodes} 条 · {item.task_id}</option>)}</select></label><button className="button secondary" disabled={busy || !selected}>核验并关联数据资产</button></form> : <p>暂无含成功示范的已发布数据集。</p>}
+    }}><label>已发布的数据集<select aria-label="已发布的数据集" value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}><option value="">选择已发布的数据集</option>{items.map(item => <option value={item.id} key={item.id}>{readableDatasetName(item)} · {item.accepted_episodes} 条 · {item.id}</option>)}</select></label><button className="button secondary" disabled={busy || !selected}>核验并关联数据资产</button></form> : <p>暂无含轨迹的已发布数据集。</p>}
   </div></section>
 }
 
@@ -38,6 +39,7 @@ export type ManagedVersion = {id: string; managed_binding?: {dataset_id: string;
 
 export function ManagedDatasetStatus({version, busy, onBusy, onChecked, showNotice}: {version: ManagedVersion; busy: boolean; onBusy: (value: boolean) => void; onChecked: () => void; showNotice: Props['showNotice']}) {
   const [error, setError] = useState('')
+  const route = useWorkspaceRoute()
   if (!version.managed_binding) return null
   return <div className="resource-generation-result" aria-label="托管数据检查"><p>关联数据集：<code>{version.managed_binding.dataset_id}</code></p>
     <p className="registry-section-note">当前可用状态反映本次文件读取。上次完整检查是历史记录；文件缺失或损坏时仍保留来源与版本信息。</p>
@@ -45,7 +47,7 @@ export function ManagedDatasetStatus({version, busy, onBusy, onChecked, showNoti
     <div className="registry-actions"><button className="button secondary" disabled={busy} onClick={() => {
       onBusy(true); setError('')
       void api(`/data-asset-versions/${encodeURIComponent(version.id)}/check-managed`, {method: 'POST', body: '{}'}).then(() => {onChecked(); showNotice('已保存独立读回检查结果')}).catch(err => setError(failure(err))).finally(() => onBusy(false))
-    }}>重新核验托管文件</button><button className="button secondary" disabled={busy || version.current_availability !== 'AVAILABLE'} onClick={() => navigateWorkspace('data', 'datasets', {dataset_id: version.managed_binding!.dataset_id, return_view: 'versions', return_id: version.id})}>查看托管数据集</button></div>
+    }}>重新核验托管文件</button><button className="button secondary" disabled={busy || version.current_availability !== 'AVAILABLE'} onClick={() => navigateWorkspace('data', 'datasets', {...Object.fromEntries(route.params), version_id: version.id, tab: 'trajectories'})}>查看轨迹与导出</button></div>
     <details><summary>上次完整检查</summary><pre>{JSON.stringify(version.last_integrity_check || {}, null, 2)}</pre></details>
   </div>
 }

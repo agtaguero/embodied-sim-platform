@@ -144,14 +144,17 @@ test('recipe page reads only its catalog and source datasets while jobs remain u
   h.unmount()
 })
 
-test('datasets view requests and polls only datasets', async () => {
-  const h = harness('GenerationCenter.tsx', {view: 'datasets', refreshToken: 0, showNotice() {}})
-  assert.deepEqual(h.requests.map(r => r.url), ['/datasets'])
-  assert.doesNotMatch(text(h.tree), /生成成功或导入示范后/)
-  h.requests[0].resolve({items: [{id: 'dataset-now', task_id: 'task', status: 'READY', accepted_episodes: 1, split: 'TRAIN'}]})
-  await h.flush(); assert.match(text(h.tree), /dataset-now/)
+test('datasets page delegates refresh to its independent asset browser', async () => {
+  const h = harness('App.tsx', {routeHash: '#/data/datasets'})
+  const browser = () => nodes(h.tree).find(node => node?.type?.name === 'DataAssetCenter')
+  assert.equal(browser().props.mode, 'datasets')
+  assert.equal(h.requests.length, 0)
+  const before = browser().props.refreshToken
+  nodes(h.tree).find(node => node?.type === 'button' && node.props.className?.includes('refresh-button')).props.onClick()
+  await h.flush()
+  assert.equal(browser().props.refreshToken, before + 1)
   await h.advance(12000)
-  assert.deepEqual(h.requests.map(r => r.url), ['/datasets', '/datasets'])
+  assert.equal(h.requests.length, 0)
   h.unmount()
 })
 
@@ -225,7 +228,7 @@ test('created jobs navigate to an exact record without rescanning recipe catalog
   const h = generation()
   find(h, catalogUrl)[0].resolve(ready()); await h.flush()
   form(h).props.onCreated({id: 'new-job', status: 'queued'}); await h.flush()
-  assert.equal(h.hash, '#/data/jobs?job_id=new-job')
+  assert.equal(h.hash, '#/data/tasks?job_id=new-job&kind=generation')
   assert.equal(find(h, catalogUrl).length, 1)
   assert.equal(find(h, '/generations').length, 0)
   assert.equal(find(h, '/generations/new-job').length, 1)
@@ -241,11 +244,13 @@ test('routes and import do not mount polling forms or lists', () => {
   }
 })
 
-test('an exact dataset route renders only that dataset and never selects a replacement', () => {
-  const h = harness('GenerationCenter.tsx', {view: 'datasets', routeHash: '#/data/datasets?dataset_id=fixed-old', refreshToken: 0, showNotice(){}})
+test('an exact dataset route keeps its fixed id when delegated to the asset browser', () => {
+  const h = harness('App.tsx', {routeHash: '#/data/datasets?dataset_id=fixed-old'})
   assert.equal(h.requests.length, 0)
-  const detail = nodes(h.tree).find(node => node?.type?.name === 'DatasetDetail')
-  assert.equal(detail.props.id, 'fixed-old')
+  const browser = nodes(h.tree).find(node => node?.type?.name === 'DataAssetCenter')
+  assert.equal(browser.props.mode, 'datasets')
+  assert.equal(h.hash, '#/data/datasets?dataset_id=fixed-old')
+  assert.equal(nodes(h.tree).some(node => node?.type?.name === 'GenerationCenter'), false)
   h.unmount()
 })
 
@@ -297,7 +302,7 @@ test('invalid generation deep links never mount a fallback form or restore a dif
   for (const context of ['', '{broken', mismatched]) {
     const h = harness('App.tsx', {routeHash: '#/data/recipes?context=' + encodeURIComponent(context)})
     assert.match(text(h.tree), /上下文无效/)
-    assert.ok(nodes(h.tree).some(node => node?.type === 'a' && node.props.href === '#/data/routes'))
+    assert.ok(nodes(h.tree).some(node => node?.type === 'a' && node.props.href === '#/data/create?method=choose'))
     assert.equal(nodes(h.tree).some(node => ['GenerationCenter', 'ResourceCenter', 'DataAssetCenter'].includes(node?.type?.name)), false)
     assert.equal(h.requests.length, 0)
     h.unmount()
@@ -312,7 +317,7 @@ test('valid generation deep links retain all entrypoint kinds and fixed referenc
     ['data/model', 'GenerationCenter', {kind: 'model_collection', task_ref: task, instance_ref: instance}],
     ['resources/instances', 'ResourceCenter', {kind: 'resource_expert', task_ref: task, instance_ref: instance}],
     ['data/sources', 'DataAssetCenter', {kind: 'official_source', source_id: 'source-a'}],
-    ['data/import', 'GenerationCenter', {kind: 'dataset_import'}],
+    ['data/import', 'DataAssetCenter', {kind: 'dataset_import'}],
   ]) {
     const target = {benchmark_id: 'custom', task_id: 'task-a', task_name: 'Task', entrypoint}
     const h = harness('App.tsx', {routeHash: '#/' + route + '?context=' + encodeURIComponent(JSON.stringify(target))})
@@ -337,7 +342,7 @@ test('generation and datasets pages mount even while overview is unresolved', as
   // neither replace current state nor restart the overview timer.
   h.requests[0].resolve({benchmarks: [], runs: [], summary: {}, system: {}}); await h.flush()
   navigate('数据集'); await h.flush()
-  assert.ok(nodes(h.tree).some(node => node?.type?.name === 'GenerationCenter' && node.props.view === 'datasets'))
+  assert.ok(nodes(h.tree).some(node => node?.type?.name === 'DataAssetCenter' && node.props.mode === 'datasets'))
   await h.advance(15000); assert.equal(h.requests.length, 1)
   navigate('Benchmark'); await h.flush()
   assert.equal(find(h, '/overview').length, 2)

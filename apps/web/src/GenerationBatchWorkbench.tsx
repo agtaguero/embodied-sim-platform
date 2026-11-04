@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from './workspace-navigation'
-import { useDataDraft } from './data-workspace-state'
+import { dataReturnParams, useDataDraft } from './data-workspace-state'
 import './GenerationBatchWorkbench.css'
+import ListPagination from './Pagination'
 
 type Kind = 'generation' | 'model'
 type Input = {kind: string; id: string; version_id?: string; sha256?: string}
@@ -65,10 +66,10 @@ function PlanIdentity({item, onBatch}: {item: PlanOption; onBatch: (id: string) 
   </div>
 }
 
-export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {showNotice: (message: string, error?: boolean) => void; onOpenDataset: (id: string) => void}) {
+export default function GenerationBatchWorkbench({showNotice, refreshToken = 0}: {refreshToken?: number; showNotice: (message: string, error?: boolean) => void; onOpenDataset: (id: string) => void}) {
   const route = useWorkspaceRoute()
   const routeBatchId = route.params.get('batch_id') || ''
-  const creating = route.params.get('action') === 'new'
+  const creating = (route.view === 'create' && route.params.get('method') === 'batch') || route.params.get('action') === 'new'
   const [options, setOptions] = useState<Page<PlanOption> | null>(null), [optionsLoading, setOptionsLoading] = useState(true), [optionsError, setOptionsError] = useState('')
   const [optionPage, setOptionPage] = useState(1), [optionKind, setOptionKind] = useState(''), [optionQuery, setOptionQuery] = useState(''), [optionSearch, setOptionSearch] = useState(''), [optionRevision, setOptionRevision] = useState(0)
   const [members, setMembers] = useDataDraft<PlanOption[]>('batch:members', []), [name, setName] = useDataDraft('batch:name', '本地数据生产批次')
@@ -79,8 +80,10 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
   const [history, setHistory] = useState<Page<Batch> | null>(null), [historyLoading, setHistoryLoading] = useState(true), [historyError, setHistoryError] = useState('')
   const [historyPage, setHistoryPage] = useState(1), [historyQuery, setHistoryQuery] = useState(''), [historySearch, setHistorySearch] = useState(''), [historyStatus, setHistoryStatus] = useState(''), [historyArchived, setHistoryArchived] = useState(''), [historyRevision, setHistoryRevision] = useState(0)
   const [selectedId, setSelectedId] = useState(''), [detail, setDetail] = useState<Batch | null>(null), [detailLoading, setDetailLoading] = useState(false), [detailError, setDetailError] = useState(''), [actionError, setActionError] = useState(''), [actionBusy, setActionBusy] = useState(''), [detailRevision, setDetailRevision] = useState(0)
+  const [createStep, setCreateStep] = useState(1), [detailTab, setDetailTab] = useState('overview'), [memberIndex, setMemberIndex] = useState(0), [recordPage, setRecordPage] = useState(1)
   const mounted = useRef(true), selection = useRef(0), draftSequence = useRef(0), actionSequence = useRef(0)
   const detailAbort = useRef<AbortController | null>(null), draftAbort = useRef<AbortController | null>(null), keys = useRef(new Map<string, string>())
+  const memberReturnParams = () => dataReturnParams({...route, params: new URLSearchParams({...Object.fromEntries(route.params), detail_tab: 'members', member: String(memberIndex), record_page: String(recordPage)})})
   const body = JSON.stringify({name, members: members.map(({kind, plan_id, expected_sha256}) => ({kind, plan_id, expected_sha256})), max_inflight: inflight, max_elapsed_seconds: seconds, max_dispatches: dispatches, max_reserved_output_bytes: Math.round(outputMiB * 1024 ** 2)})
   const currentPreview = preview?.body === body ? preview.value : null
   const valid = name.trim().length > 0 && name.length <= 160 && members.length > 0 && members.length <= 32 && Number.isInteger(inflight) && inflight >= 1 && inflight <= 32 && Number.isInteger(seconds) && seconds >= 1 && seconds <= 604800 && Number.isInteger(dispatches) && dispatches >= 1 && dispatches <= 1024 && Number.isFinite(outputMiB) && outputMiB * 1024 ** 2 >= 1024 && outputMiB <= 1024 ** 2
@@ -90,7 +93,7 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
   const selectBatch = (id: string, known?: Batch, updateRoute = true) => {
     selection.current++; detailAbort.current?.abort()
     if (updateRoute) navigateWorkspace('data', 'batches', {...Object.fromEntries(route.params), batch_id: id || undefined, action: undefined})
-    setSelectedId(id); setDetail(known || null); setDetailLoading(!!id && !known); setDetailError(''); setActionError(''); setDetailRevision(value => value + 1)
+    setMemberIndex(updateRoute ? 0 : Math.max(0, Math.trunc(Number(route.params.get('member'))) || 0)); setRecordPage(updateRoute ? 1 : Math.max(1, Math.trunc(Number(route.params.get('record_page'))) || 1)); setDetailTab(!updateRoute && route.params.get('detail_tab') === 'members' ? 'members' : 'overview'); setSelectedId(id); setDetail(known || null); setDetailLoading(!!id && !known); setDetailError(''); setActionError(''); setDetailRevision(value => value + 1)
   }
   useEffect(() => {if (routeBatchId !== selectedId) selectBatch(routeBatchId, undefined, false)}, [routeBatchId])
   useEffect(() => {
@@ -104,8 +107,9 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
       setOptions(value); if (value.page !== optionPage) setOptionPage(value.page)
     }).catch(error => {if (!controller.signal.aborted) setOptionsError(failure(error))}).finally(() => {if (!controller.signal.aborted) setOptionsLoading(false)})
     return () => controller.abort()
-  }, [optionPage, optionKind, optionSearch, optionRevision, creating])
+  }, [optionPage, optionKind, optionSearch, optionRevision, creating, refreshToken])
   useEffect(() => {
+    if (creating || routeBatchId) return
     const controller = new AbortController(), params = new URLSearchParams({page: String(historyPage), page_size: '10'})
     if (historySearch) params.set('q', historySearch)
     if (historyStatus) params.set('status', historyStatus)
@@ -116,7 +120,7 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
       setHistory(value); if (value.page !== historyPage) setHistoryPage(value.page)
     }).catch(error => {if (!controller.signal.aborted) setHistoryError(failure(error))}).finally(() => {if (!controller.signal.aborted) setHistoryLoading(false)})
     return () => controller.abort()
-  }, [historyPage, historySearch, historyStatus, historyArchived, historyRevision])
+  }, [historyPage, historySearch, historyStatus, historyArchived, historyRevision, creating, routeBatchId, refreshToken])
   useEffect(() => {
     if (!selectedId || actionBusy) return
     const controller = new AbortController(), sequence = selection.current
@@ -139,7 +143,7 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
     }
     void poll()
     return () => {controller.abort(); if (timer) clearTimeout(timer)}
-  }, [selectedId, detailRevision, actionBusy])
+  }, [selectedId, detailRevision, actionBusy, refreshToken])
   const changeMembers = (next: PlanOption[]) => {
     setMembers(next); setPreview(null); setDraftError('')
     if (!editedBudgets.current.dispatches) setDispatches(Math.max(1, next.length))
@@ -186,11 +190,12 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
   return <section id="generation-batch-workbench" className="section-panel generation-section generation-batch-workbench" aria-label="统一批次工作台">
     <div className="section-heading"><div><h2>统一批次工作台</h2><p>组合已冻结计划，核对预算后显式启动；跨任务保留各自的生成方式和来源。</p></div></div>
     <div className="generation-body">
-      <div className="data-workspace-actions"><button type="button" className="button secondary" onClick={() => navigateWorkspace('data', 'batches', {...Object.fromEntries(route.params), action: creating ? undefined : 'new', batch_id: undefined})}>{creating ? '返回批次记录' : '配置新批次'}</button></div>
+      <div className="data-workspace-actions"><a className="button secondary" href={workspaceHref('data', 'tasks', {kind: 'batch', list_page: route.params.get('list_page') || undefined, q: route.params.get('q') || undefined})}>返回生成任务</a>{creating ? <a className="text-button" href={workspaceHref('data', 'create')}>重新选择生成方式</a> : <a className="text-button" href={workspaceHref('data', 'batches', {action: 'new'})}>配置新批次</a>}</div>
       {creating && <>
       <p className="data-draft-note">成员与预算草稿在本次页面会话内保留；批次仅在明确启动后执行。</p>
       <p className="gb-note">先在<a href={workspaceHref('data', 'recipes')}>配方表单</a>或<a href={workspaceHref('data', 'model', {action: 'new'})}>模型采集表单</a>冻结计划；固定实例专家计划在实例详情创建。返回这里刷新并选择。RoboDojo 继续暂停，不纳入批次。</p>
-      <section aria-label="选择批次子计划"><div className="gb-heading"><h3>1. 选择已冻结计划</h3><button type="button" className="text-button" disabled={optionsLoading} onClick={() => setOptionRevision(value => value + 1)}>刷新可选计划</button></div>
+      <nav className="generation-stepper" aria-label="新建批次步骤"><button type="button" aria-current={createStep === 1 ? 'step' : undefined} onClick={() => setCreateStep(1)}>1. 选择计划（{members.length}）</button><button type="button" aria-current={createStep === 2 ? 'step' : undefined} disabled={!members.length} onClick={() => setCreateStep(2)}>2. 核对预算并冻结</button></nav>
+      {createStep === 1 && <section aria-label="选择批次子计划"><div className="gb-heading"><h3>1. 选择已冻结计划</h3><button type="button" className="text-button" disabled={optionsLoading} onClick={() => setOptionRevision(value => value + 1)}>刷新可选计划</button></div>
         <form className="gb-filters" onSubmit={event => {event.preventDefault(); setOptionSearch(optionQuery.trim()); setOptionPage(1)}}><label>搜索子计划<input aria-label="搜索批次子计划" value={optionQuery} maxLength={200} onChange={event => setOptionQuery(event.target.value)} placeholder="计划名称、ID 或任务"/></label><label>计划类型<select aria-label="批次子计划类型" value={optionKind} onChange={event => {setOptionKind(event.target.value); setOptionPage(1)}}><option value="">全部类型</option><option value="generation">专家／扩增／回放</option><option value="model">真实模型采集</option></select></label><button type="submit" className="button secondary">查询子计划</button></form>
         {optionsLoading && <p role="status">正在读取已冻结子计划…</p>}
         {optionsError && <ErrorNotice label="可选计划读取" error={optionsError} retry={() => setOptionRevision(value => value + 1)}/>}
@@ -198,8 +203,9 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
           const chosen = members.some(member => keyOf(member) === keyOf(item)), changed = members.find(member => keyOf(member) === keyOf(item))?.expected_sha256 !== item.expected_sha256
           return <article className={`gb-option ${chosen ? 'is-selected' : ''}`} key={keyOf(item)}><label className="gb-select"><input type="checkbox" aria-label={`选择子计划 ${item.plan_id}`} checked={chosen} disabled={!!draftBusy || (!chosen && (!item.available || members.length >= 32))} onChange={event => changeMembers(event.target.checked ? [...members, item] : members.filter(member => keyOf(member) !== keyOf(item)))}/><span>{chosen ? '已选择' : item.available ? '加入批次' : '当前不可加入'}</span></label><PlanIdentity item={item} onBatch={selectBatch}/>{chosen && changed && <p className="gb-reasons">当前摘要已变化，已选项仍保留原摘要。请移除后重新选择；不会自动替换。</p>}</article>
         })}</div>{!options.items.length && <p className="generation-empty">没有匹配的已保存计划。可调整筛选，或先通过现有表单冻结计划。</p>}<Pagination data={options} label="子计划" busy={optionsLoading} onPage={setOptionPage}/></>}
-      </section>
-      <section aria-label="批次配置"><h3>2. 核对成员与父批次预算</h3><p>已选 {members.length} / 32 项。选择顺序会被冻结；翻页和刷新不替换已选计划，预检会重新核对原摘要。</p>
+        <button type="button" className="button secondary" disabled={!members.length || !!draftBusy} onClick={() => setCreateStep(2)}>下一步：核对 {members.length} 项计划与预算</button>
+      </section>}
+      {createStep === 2 && <section aria-label="批次配置"><h3>2. 核对成员与父批次预算</h3><p>已选 {members.length} / 32 项。选择顺序会被冻结；翻页和刷新不替换已选计划，预检会重新核对原摘要。</p>
         <ol className="gb-selected">{members.map((item, index) => <li key={keyOf(item)}><div><strong>{index + 1}. {item.name}</strong><code>{item.plan_id}</code><span>{item.target_episodes} · {unitLabel(item.target_unit)}</span><details><summary>已选计划身份和输入</summary><PlanIdentity item={item} onBatch={selectBatch}/></details></div><div className="generation-actions"><button type="button" className="text-button" aria-label={`上移子计划 ${item.plan_id}`} disabled={!!draftBusy || index === 0} onClick={() => moveMember(index, -1)}>上移</button><button type="button" className="text-button" aria-label={`下移子计划 ${item.plan_id}`} disabled={!!draftBusy || index === members.length - 1} onClick={() => moveMember(index, 1)}>下移</button><button type="button" className="text-button" aria-label={`移除子计划 ${item.plan_id}`} disabled={!!draftBusy} onClick={() => changeMembers(members.filter(member => keyOf(member) !== keyOf(item)))}>移除</button></div></li>)}</ol>
         <form onSubmit={event => {event.preventDefault(); void draftAction('preview')}}><fieldset className="gb-budget-fields" disabled={!!draftBusy}><legend className="gb-sr-only">冻结批次预算</legend><div className="gb-budget-grid">
           <label className="gb-wide">批次名称<input aria-label="批次名称" value={name} required maxLength={160} onChange={event => setName(event.target.value)}/></label>
@@ -212,9 +218,9 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
         {draftBusy && <p role="status">{draftBusy === 'preview' ? '正在核对成员与预算…' : '正在冻结批次；不会自动启动…'}</p>}
         {draftError && <p role="alert" className="generation-error">批次请求失败：{draftError}。可核对配置后重试同一操作；不会自动派发。</p>}
         {currentPreview && <div className={`gb-preview ${currentPreview.status === 'READY' ? 'is-ready' : ''}`} role="status"><strong>{currentPreview.status === 'READY' ? '预检通过，可冻结批次' : '预检未通过'}</strong><ul>{currentPreview.reasons?.map((reason, index) => <li key={index}>{reason}</li>)}</ul><p>首次输出预留 {mib(currentPreview.budgets.initial_output_bytes || 0)} · 冻结上限 {mib(currentPreview.budgets.max_reserved_output_bytes)} · 最多 {currentPreview.budgets.max_dispatches} 次派发</p><ul>{currentPreview.budget_notes?.map((note, index) => <li key={index}>{note}</li>)}</ul>{currentPreview.members?.filter(item => item.reasons?.length).map(item => <p key={keyOf(item)}><code>{item.plan_id}</code>：{item.reasons.join('；')}</p>)}</div>}
-      </section>
+      </section>}
       </>}
-      {!creating && <section aria-label="生成批次历史"><div className="gb-heading"><h3>3. 已保存批次</h3><button type="button" className="text-button" disabled={historyLoading} onClick={() => setHistoryRevision(value => value + 1)}>刷新批次历史</button></div>
+      {!creating && !selectedId && <section aria-label="生成批次历史"><div className="gb-heading"><h3>3. 已保存批次</h3><button type="button" className="text-button" disabled={historyLoading} onClick={() => setHistoryRevision(value => value + 1)}>刷新批次历史</button></div>
         <form className="gb-filters" onSubmit={event => {event.preventDefault(); setHistorySearch(historyQuery.trim()); setHistoryPage(1)}}><label>搜索批次<input aria-label="搜索生成批次" value={historyQuery} maxLength={200} onChange={event => setHistoryQuery(event.target.value)} placeholder="批次名称或 ID"/></label><label>批次状态<select aria-label="生成批次状态" value={historyStatus} onChange={event => {setHistoryStatus(event.target.value); setHistoryPage(1)}}><option value="">全部状态</option>{statuses.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></label><label>归档范围<select aria-label="生成批次归档范围" value={historyArchived} onChange={event => {setHistoryArchived(event.target.value); setHistoryPage(1)}}><option value="">全部批次</option><option value="false">未归档</option><option value="true">已归档</option></select></label><button type="submit" className="button secondary">查询批次</button></form>
         {historyLoading && <p role="status">正在读取批次历史…</p>}{historyError && <ErrorNotice label="批次历史读取" error={historyError} retry={() => setHistoryRevision(value => value + 1)}/>}
         {history && <><div className="gb-history">{history.items.map(item => <button type="button" key={item.id} className={`gb-history-item ${selectedId === item.id ? 'is-selected' : ''}`} aria-pressed={selectedId === item.id} onClick={() => selectBatch(item.id)}><strong>{item.name}</strong><span>{statusLabel(item.status)} · {item.archived ? '已归档' : '未归档'}</span><code>{item.id}</code><small>{date(item.created_at)}</small></button>)}</div>{!history.items.length && <p className="generation-empty">没有匹配的批次；已选详情仍保留。</p>}<Pagination data={history} label="批次" busy={historyLoading} onPage={setHistoryPage}/></>}
@@ -223,6 +229,8 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
         {detailLoading && <p role="status">正在读取所选批次…</p>}{detailError && <ErrorNotice label="批次详情读取" error={detailError} retry={() => {selection.current++; detailAbort.current?.abort(); setDetailRevision(value => value + 1)}}/>}{actionError && <p role="alert" className="generation-error">批次操作失败：{actionError}。状态可能已改变，请刷新核对；重试沿用同一幂等键。</p>}
         {detail && <><h4>{detail.name} · {statusLabel(detail.status)}{detail.archived ? ' · 已归档' : ''}</h4><p>冻结摘要 <code>{detail.plan_sha256}</code></p>{detail.reason && <p className="gb-reasons" role="status">{detail.reason}</p>}
           {detail.status === 'CANCELLING' && <p className="gb-note" role="status">取消请求已保存，正在等待子任务进程、输入和数据发布收尾。此状态不表示子进程已经停止。</p>}
+          <nav className="generation-view-tabs" aria-label="批次详情区域"><button type="button" aria-pressed={detailTab === 'overview'} onClick={() => setDetailTab('overview')}>总体进度与操作</button><button type="button" aria-pressed={detailTab === 'members'} onClick={() => setDetailTab('members')}>成员与产物（{detail.members.length}）</button></nav>
+          {detailTab === 'overview' && <>
           <div className="gb-metrics"><div><span>累计活动时间</span><strong>{detail.elapsed_seconds.toFixed(1)} / {detail.budgets.max_elapsed_seconds} 秒</strong></div><div><span>累计派发</span><strong>{detail.usage.dispatches} / {detail.budgets.max_dispatches}</strong></div><div><span>累计输出预留</span><strong>{mib(detail.usage.reserved_output_bytes)} / {mib(detail.budgets.max_reserved_output_bytes)}</strong></div><div><span>在途上限</span><strong>{detail.budgets.max_inflight}</strong></div></div>
           {detail.capacity && <p>本机容量：{detail.capacity.cpu_slots === null ? '当前不可用' : `${detail.capacity.cpu_slots} 个 CPU 槽位`} · 活动 {detail.capacity.active_count} · 等待 {detail.capacity.waiting_count}{detail.capacity.status === 'draining' ? ' · 正在停止接单' : ''}。模型及其他排他任务仍由本机容量门禁调度。</p>}
           <div className="gb-production" aria-label="批次按路线产量">{['expert', 'augmentation', 'replay', 'model'].map(route => {
@@ -233,11 +241,14 @@ export default function GenerationBatchWorkbench({showNotice, onOpenDataset}: {s
           })}<p>尝试 {detail.totals.attempted_candidates} · 唯一来源家族 {detail.totals.unique_source_families}</p><p>任务成功 {detail.totals.outcomes.SUCCESS || 0} · 正常任务失败 {detail.totals.outcomes.TASK_FAILURE || 0} · 执行异常 {detail.totals.outcomes.EXECUTION_ERROR || 0}</p></div>
           <div className="generation-actions">{(['start', 'cancel', 'resume', 'archive'] as Action[]).filter(action => detail.available_actions.includes(action)).map(action => <button type="button" key={action} className={`button ${action === 'start' ? '' : 'secondary'}`} disabled={!!actionBusy || !!detailError} onClick={() => void operate(action)}>{actionLabels[action]}</button>)}{actionBusy && <span role="status">正在处理批次操作…</span>}</div>
           <p className="gb-note">恢复只消费剩余冻结预算，不从半回合继续；生成重试链中的继承轨迹只计一次。历史和产物不会因归档批次而删除。</p>
-          <div className="gb-members">{detail.members.map((member, index) => <article className="gb-member" key={keyOf(member)}><div className="gb-heading"><h4>成员 {index + 1} · {member.name}</h4><span>{statusLabel(member.status)} · {member.settled ? '无待收尾进程' : '尚未完成收尾'}</span></div><p><code>{member.plan_id}</code></p><p>{unitLabel(member.target_unit)}：{member.kind === 'model' ? member.published_episodes : member.accepted_episodes} / {member.target_episodes} · 缺口 {member.shortfall} · 尝试 {member.attempted_candidates}</p>{member.reason && <p className="gb-reasons">{member.reason}</p>}<details><summary>成员冻结身份、任务与输入</summary><PlanIdentity item={member} onBatch={selectBatch}/></details>
-            {!!member.child_jobs?.length && <details open><summary>生成作业与重试链（{member.child_jobs.length}）</summary><ol className="gb-attempts">{member.child_jobs.map(job => <li key={job.id}><a href={workspaceHref('data', 'jobs', {job_id: job.id, return_view: 'batches', return_id: detail.id})}><code>{job.id}</code></a><span>{statusLabel(job.status)} · 成功 {job.accepted_episodes ?? 0} · 尝试 {job.attempted_candidates ?? 0}</span>{job.retry_of && <span>继承自 <code>{job.retry_of}</code></span>}</li>)}</ol></details>}
-            {!!member.attempts?.length && <details open><summary>模型候选与运行（{member.attempts.length}）</summary><ol className="gb-attempts">{member.attempts.map(attempt => <li key={attempt.id}><span>候选 {attempt.ordinal + 1} · {statusLabel(attempt.status)}{attempt.outcome ? ` · ${statusLabel(attempt.outcome)}` : ''}</span><code>{attempt.id}</code><span>运行 <code>{attempt.run_id}</code></span>{attempt.error && <p className="gb-reasons">{attempt.error}</p>}</li>)}</ol></details>}
-            {!!member.outputs?.length && <div className="gb-outputs"><h5>发布产物</h5>{member.outputs.map((output, outputIndex) => <div key={`${output.dataset_id || output.asset_version_id}:${outputIndex}`}><p>{output.dataset_id && <>数据集 <code>{output.dataset_id}</code><br/></>}{output.asset_id && <>数据资产 <code>{output.asset_id}</code><br/></>}{output.asset_version_id && <>资产版本 <code>{output.asset_version_id}</code><br/></>}摘要 <code>{output.sha256 || '未提供'}</code></p><div className="generation-actions">{output.dataset_id && <><button type="button" className="text-button" onClick={() => onOpenDataset(output.dataset_id!)}>查看轨迹与导出</button><a href={`/api/datasets/${encodeURIComponent(output.dataset_id)}/download`} className="text-button">下载数据集 ZIP</a></>}{member.kind === 'model' && output.asset_version_id && <button type="button" className="text-button" onClick={() => navigateWorkspace('data', 'versions', {asset_id: output.asset_id, version_id: output.asset_version_id, return_view: 'batches', return_id: detail.id})}>查看模型轨迹、预览与下载</button>}</div></div>)}</div>}
-          </article>)}</div>
+          </>}
+          {detailTab === 'members' && <><label className="generation-detail-select">选择批次成员<select aria-label="选择批次成员" value={Math.min(memberIndex, Math.max(0, detail.members.length - 1))} onChange={event => {setMemberIndex(Number(event.target.value)); setRecordPage(1)}}>{detail.members.map((member, index) => <option key={keyOf(member)} value={index}>{index + 1}. {member.name} · {statusLabel(member.status)}</option>)}</select></label>
+          <div className="gb-members">{detail.members.slice(Math.min(memberIndex, Math.max(0, detail.members.length - 1)), Math.min(memberIndex, Math.max(0, detail.members.length - 1)) + 1).map((member) => <article className="gb-member" key={keyOf(member)}><div className="gb-heading"><h4>成员 {memberIndex + 1} · {member.name}</h4><span>{statusLabel(member.status)} · {member.settled ? '无待收尾进程' : '尚未完成收尾'}</span></div><p><code>{member.plan_id}</code></p><p>{unitLabel(member.target_unit)}：{member.kind === 'model' ? member.published_episodes : member.accepted_episodes} / {member.target_episodes} · 缺口 {member.shortfall} · 尝试 {member.attempted_candidates}</p>{member.reason && <p className="gb-reasons">{member.reason}</p>}<details><summary>成员冻结身份、任务与输入</summary><PlanIdentity item={member} onBatch={selectBatch}/></details>
+            {!!member.child_jobs?.length && <details><summary>生成作业与重试链（{member.child_jobs.length}）</summary><ol className="gb-attempts">{member.child_jobs.slice((recordPage - 1) * 10, recordPage * 10).map(job => <li key={job.id}><a href={workspaceHref('data', 'jobs', {...memberReturnParams(), job_id: job.id})}><code>{job.id}</code></a><span>{statusLabel(job.status)} · 成功 {job.accepted_episodes ?? 0} · 尝试 {job.attempted_candidates ?? 0}</span>{job.retry_of && <span>继承自 <code>{job.retry_of}</code></span>}</li>)}</ol></details>}
+            {!!member.attempts?.length && <details><summary>模型候选与运行（{member.attempts.length}）</summary><ol className="gb-attempts">{member.attempts.slice((recordPage - 1) * 10, recordPage * 10).map(attempt => <li key={attempt.id}><span>候选 {attempt.ordinal + 1} · {statusLabel(attempt.status)}{attempt.outcome ? ` · ${statusLabel(attempt.outcome)}` : ''}</span><code>{attempt.id}</code><span>运行 <code>{attempt.run_id}</code></span>{attempt.error && <p className="gb-reasons">{attempt.error}</p>}</li>)}</ol></details>}
+            {!!member.outputs?.length && <div className="gb-outputs"><h5>发布产物</h5>{member.outputs.slice((recordPage - 1) * 10, recordPage * 10).map((output, outputIndex) => <div key={`${output.dataset_id || output.asset_version_id}:${outputIndex}`}><p>{output.dataset_id && <>数据集 <code>{output.dataset_id}</code><br/></>}{output.asset_id && <>数据资产 <code>{output.asset_id}</code><br/></>}{output.asset_version_id && <>资产版本 <code>{output.asset_version_id}</code><br/></>}摘要 <code>{output.sha256 || '未提供'}</code></p><div className="generation-actions">{output.dataset_id && <><button type="button" className="text-button" onClick={() => navigateWorkspace('data', 'datasets', {...memberReturnParams(), dataset_id: output.dataset_id})}>查看轨迹与导出</button><a href={`/api/datasets/${encodeURIComponent(output.dataset_id)}/download`} className="text-button">下载数据集 ZIP</a></>}{member.kind === 'model' && output.asset_version_id && <button type="button" className="text-button" onClick={() => navigateWorkspace('data', 'versions', {...memberReturnParams(), asset_id: output.asset_id, version_id: output.asset_version_id})}>查看模型轨迹、预览与下载</button>}</div></div>)}</div>}
+            <ListPagination page={recordPage} total={Math.max(member.outputs?.length || 0, member.child_jobs?.length || 0, member.attempts?.length || 0)} pageSize={10} onPageChange={setRecordPage}/>
+          </article>)}</div></>}
         </>}
       </section>}
     </div>

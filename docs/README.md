@@ -2,6 +2,7 @@
 
 ## 功能规划（逐项确认）
 
+- [数据合成工作区](data-workspace.md)：新建生成、统一任务、数据集与来源管理四个入口，固定版本详情、历史归属与父关系核对。
 - [任务级数据生产路线索引](generation-route-index.md)：统一查找专家、模型、扩增及已有数据入口，保留任务级证据、阻塞与用户暂缓状态。
 - [模型采集计划历史](model-generation-history.md)：全部历史的分页与筛选、独立加载及所选详情，沿用现有冻结计划和采集账本。
 - [统一数据生产批次工作台](generation-batch-workbench.md)：组合已有冻结子计划，管理有限累计预算、控制权、取消收尾、持久恢复与分单位产量；真实混合批次、双专家并发及模型取消重启恢复已验收并合入主线，见[验收记录](validation/validation-generation-batch-workbench-20261102.json)。

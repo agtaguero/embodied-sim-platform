@@ -1,0 +1,69 @@
+{
+  "date": "2026-11-04",
+  "scope": "First data-workspace implementation following overall review; local only",
+  "base_commit": "7688841",
+  "checkpoint": "checkpoint/2026-11-04-before-data-workspace",
+  "changes": [
+    "Four canonical workspaces: create, tasks, datasets, sources; old routes keep fixed selections",
+    "Unified task traversal and dataset/version browser; explicit subviews, pagination, URL search/return chains and global refresh",
+    "Current-ready model options and explicit ZIP confirmation",
+    "Read-only verified historical Benchmark/parent projection; new bindings persist verified relations; reference/archive/delete protection"
+  ],
+  "verification": {
+    "backend_full": {
+      "passed": 7769,
+      "skipped": 4,
+      "failed": 0,
+      "seconds": 916.35
+    },
+    "fresh_process_source_contracts": {
+      "passed": 2,
+      "note": "Two optional pinned ManiSkill source tests skipped in full-suite process but passed independently; no native engine"
+    },
+    "unique_backend_passed": 7771,
+    "remaining_skips": [
+      "Optional native LIBERO fixture not installed",
+      "Real LIBERO execution requires explicit native opt-in"
+    ],
+    "frontend": {
+      "passed": 346,
+      "failed": 0,
+      "command": "node --test-isolation=none --test apps/web/tests/*.test.cjs",
+      "build": "npm --prefix apps/web run build passed"
+    },
+    "isolated_chrome": {
+      "creation_tasks_checks": 8,
+      "asset_source_checks": 11,
+      "errors": 0,
+      "production_writes": 0,
+      "native_runs": 0,
+      "note": "Final URL search change separately verified in real TSX test; final build includes all changes"
+    },
+    "historical_metadata_read_only": {
+      "assets_verified": 8,
+      "benchmark_counts": {
+        "portable": 4,
+        "robotwin": 2,
+        "maniskill": 2
+      },
+      "augmentation_parents_verified": 2,
+      "frozen_descriptors_and_manifests_rewritten": 0
+    }
+  },
+  "boundaries": [
+    "Model rollouts are discoverable/viewable/downloadable but remain outside success-demonstration managed composition",
+    "No new native generation, model, training or benchmark long run; no runtime worker identity change",
+    "RoboDojo deferred; training and teleoperation remain later phase"
+  ],
+  "cleanup": {
+    "temporary_backend_files_removed": 65724,
+    "temporary_backend_bytes_removed": 1107740236,
+    "temporary_browser_services_closed": true,
+    "original_models_assets_caches_and_production_data_preserved": true
+  },
+  "integration": {
+    "status": "Validated feature awaiting linear local integration and live-service read-only verification",
+    "push": false
+  },
+  "evidence_directory": ".local-data/validation/data-workspace-first-pass-20261104"
+}

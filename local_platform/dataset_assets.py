@@ -252,6 +252,16 @@ class PublishedDatasetAssets:
                     "files": files,
                     "lineage": {"family_ids": sorted({family for group in composition["episodes"] for source in group["sources"] for family in source.get("source_family_ids", [source["source_family_id"]])} if composition else {entry["source_family_id"] for entry in actual["episodes"]}),
                                 "assurance": "VERIFIED_PUBLISHED_FILES", "episode_sha256": [entry["sha256"] for entry in actual["episodes"]]}}
+                # New associations may freeze verified metadata. Existing
+                # descriptors above remain byte-for-byte historical records;
+                # their equivalent relations are exposed as a read projection.
+                from .data_asset_relations import DataAssetRelations
+                resolved = DataAssetRelations(self.data_assets, db).present({"descriptor": descriptor,
+                    "managed_binding": {"dataset_id": dataset_id, "manifest_sha256": manifest_sha256}})
+                if resolved["resolved_scope"]["status"] == "verified":
+                    descriptor["scope"]["benchmark_id"] = resolved["resolved_scope"]["benchmark_id"]
+                descriptor["process"]["parent_version_ids"] = sorted(set(parents) | {
+                    item["version_id"] for item in resolved["resolved_parent_versions"] if item["status"] == "verified"})
                 db.execute("INSERT INTO assets VALUES (?,?,?,?)", (asset_id, name or dataset_id, "已发布数据集的只读托管关联", now()))
                 self.data_assets._insert_version(db, asset_id, version_id, 1, descriptor)
                 db.execute("INSERT INTO managed_bindings VALUES (?,?,?,?,?)",

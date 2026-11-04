@@ -3,11 +3,16 @@ import type { FormEvent } from 'react'
 import { CheckCircle2, Database, Download, GitBranch, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react'
 import { api } from './api'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from './workspace-navigation'
-import { DataReturnLink, useDataDraft } from './data-workspace-state'
+import { DataReturnLink, dataReturnParams, useDataDraft } from './data-workspace-state'
 import './data-workspace.css'
 import PublishedDatasetLinker, { ManagedDatasetStatus } from './PublishedDatasetLinker'
 import type { ManagedVersion } from './PublishedDatasetLinker'
 import './registry.css'
+import { DatasetDetail } from './GenerationCenter'
+import { DatasetRetention } from './DatasetOperations'
+import DataImportPanel from './DataImportPanel'
+import { assetRow, benchmarkName, datasetRows, sourceRows } from './data-asset-browser'
+import type { DatasetRow, PublishedDataset } from './data-asset-browser'
 import OfficialAcquisitionPanel from './OfficialAcquisitionPanel'
 import { RolloutStatus } from './ModelGenerationPanel'
 import type { RolloutVersion } from './ModelGenerationPanel'
@@ -17,11 +22,11 @@ type Purpose = 'PRETRAIN' | 'FINETUNE' | 'VALIDATION' | 'EVALUATION' | 'OTHER'
 type Split = 'TRAIN' | 'DEV' | 'TEST' | ''
 type DataFile = {path: string; sha256: string | null; size_bytes: number | null; format: string}
 type OfficialSource = {id: string; name: string; benchmark_id: string; task_ids: string[]; robot_ids: string[]; control_modes: string[]; release_revision: string | null; publisher: string; source_url: string; files: DataFile[]}
-type Descriptor = {schema_version: string; scope: {kind: string; benchmark_id: string | null; task_ids: string[]; robot_ids: string[]; control_modes: string[]}; publication: {kind: string; publisher: string; source_url: string | null; release_revision: string | null; official_source_id: string | null; claimed_official: boolean; evidence: unknown}; process: {kind: string; method_id: string; parameters: Record<string, unknown>; parent_version_ids: string[]}; usage: {declared_purposes: Purpose[]; platform_purposes: Purpose[]; declared_split: Split | null; platform_split: Split | null}; files: DataFile[]; lineage: {family_ids: string[]; assurance: string}}
-type Version = ManagedVersion & {rollout_binding?: RolloutVersion['rollout_binding']; official_binding?: {file_name: string}; id: string; asset_id: string; version: number; created_at: string; descriptor_sha256: string; archived: boolean; availability: string; integrity: string; readability: string; task_result: string; descriptor: Descriptor; managed_dataset?: {dataset_id: string; manifest_sha256: string}}
+type Descriptor = {schema_version: string; scope: {kind: string; benchmark_id: string | null; task_ids: string[]; robot_ids: string[]; control_modes: string[]}; publication: {kind: string; publisher: string; source_url: string | null; release_revision: string | null; official_source_id: string | null; claimed_official: boolean; evidence: unknown}; process: {kind: string; method_id: string; parameters: Record<string, unknown>; parent_version_ids: string[]}; usage: {declared_purposes: Purpose[]; platform_purposes: Purpose[]; declared_split: Split | null; platform_split: Split | null}; files: DataFile[]; lineage: {family_ids: string[]; assurance: string; episode_sha256?: string[]}}
+type Version = ManagedVersion & {resolved_scope?: Descriptor['scope'] & {status: string; reason?: string | null; evidence?: unknown[]}; resolved_parent_versions?: {relation: string; dataset_id: string | null; version_id: string | null; asset_id: string | null; status: string; reason: string | null}[]; last_official_check?: {integrity: string; readability: string; task_result: string; episodes?: number | null}; rollout_binding?: RolloutVersion['rollout_binding']; official_binding?: {file_name: string}; id: string; asset_id: string; version: number; created_at: string; descriptor_sha256: string; archived: boolean; availability: string; integrity: string; readability: string; task_result: string; descriptor: Descriptor; managed_dataset?: {dataset_id: string; manifest_sha256: string}}
 type DataAsset = {id: string; name: string; description: string; created_at: string; latest_version: Version; versions?: Version[]}
 type Page = {items: DataAsset[]; total: number; page: number; pages: number}
-type Props = {navigation?: GenerationNavigation | null; showNotice: (message: string, error?: boolean) => void; refreshToken?: number}
+type Props = {mode?: 'sources'|'datasets'; navigation?: GenerationNavigation | null; showNotice: (message: string, error?: boolean) => void; refreshToken?: number}
 const purposeNames: Record<Purpose, string> = {PRETRAIN: '预训练', FINETUNE: '微调', VALIDATION: '验证', EVALUATION: '评测', OTHER: '其他'}
 const publicationNames: Record<string, string> = {OFFICIAL_RELEASE: '官方发布来源', CUSTOM_SOURCE: '自定义来源', PLATFORM_DERIVED: '平台派生数据'}
 const processNames: Record<string, string> = {ORIGINAL: '原始来源', REGISTRATION: '来源登记', DIRECT_IMPORT: '直接导入登记', GENERATION: '原生数据生成', CONVERSION: '格式转换', REPLAY: '动作重放', AUGMENTATION: '数据扩增', COMPOSITION: '组合数据'}
@@ -279,120 +284,155 @@ function DerivationForm({asset, parent, busy, onSave}: {asset: DataAsset; parent
   </form>
 }
 
-export default function DataAssetCenter({showNotice, refreshToken = 0, navigation}: Props) {
+function DatasetCards({rows, busy, onOpen}: {rows: DatasetRow[]; busy: boolean; onOpen: (row: DatasetRow) => void}) {
+  return <div className="registry-dataset-grid">{rows.map(row => <button key={row.key} className="registry-dataset-card" disabled={busy} onClick={() => onOpen(row)}>
+    <div className="registry-item-title"><strong>{row.title}</strong><small>{row.version ? `v${row.version}` : '待关联资产'}</small></div>
+    <div className="registry-chips"><span className="registry-chip">{benchmarkName(row.benchmark)}</span><span className="registry-chip">{row.kind === 'rollout' ? '模型采集回合' : row.kind === 'managed' ? '托管轨迹' : '来源登记'}</span>{row.archived && <span className="registry-chip">已归档</span>}</div>
+    <dl><dt>任务</dt><dd>{row.task}</dd><dt>方法</dt><dd>{row.method}</dd><dt>数量</dt><dd>{row.count === null ? '轨迹数量未核实' : `${row.count} 条轨迹`}</dd><dt>状态</dt><dd>{statusNames[row.availability] || ({READY: '已发布', PARTIAL: '部分发布', METADATA_ONLY: '仅保留元数据'} as Record<string, string>)[row.availability] || row.availability}</dd></dl>
+    <p className="registry-card-note">{row.publication ? publicationNames[row.publication] || row.publication : '来源见数据清单'} · {row.kind === 'source' ? '登记信息不等于已获取轨迹' : row.quality}</p>
+    <small className="registry-card-id">{row.datasetId || row.versionId}</small>
+  </button>)}</div>
+}
+
+export default function DataAssetCenter({showNotice, refreshToken = 0, navigation, mode = 'sources'}: Props) {
   const route = useWorkspaceRoute()
-  const isVersions = route.view === 'versions'
-  const selectedId = route.params.get('asset_id') || ''
-  const versionId = route.params.get('version_id') || ''
+  const selectedId = route.params.get('asset_id') || '', versionId = route.params.get('version_id') || '', datasetId = route.params.get('dataset_id') || ''
+  const isDatasets = mode === 'datasets', detail = !!(selectedId || versionId)
   const requestedSourceId = navigation?.entrypoint.kind === 'official_source' ? navigation.entrypoint.source_id : undefined
-  const requestedAction = route.params.get('action') || (requestedSourceId ? 'register' : '')
-  const action = requestedAction === 'browse' ? '' : requestedAction
-  const openVersion = (assetId: string, id?: string) => navigateWorkspace('data', 'versions', {asset_id: assetId, version_id: id, return_view: 'sources'})
-  const selectAction = (value?: string) => navigateWorkspace('data', 'sources', {...Object.fromEntries(route.params), action: value || 'browse'})
-  const [sources, setSources] = useState<OfficialSource[]>([])
-  const [sourceError, setSourceError] = useState('')
-  const [sourceLoading, setSourceLoading] = useState(true)
-  const [list, setList] = useState<Page | null>(null)
-  const [query, setQuery] = useState('')
-  const [benchmark, setBenchmark] = useState('')
-  const [publication, setPublication] = useState('')
-  const [filters, setFilters] = useState({query: '', benchmark: '', publication: ''})
-  const [page, setPage] = useState(1)
-  const [revision, setRevision] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [asset, setAsset] = useState<DataAsset | null>(null)
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState('')
-  const [showDerivation, setShowDerivation] = useState(false)
+  const requestedAction = route.params.get('action') || (!isDatasets && requestedSourceId && !detail ? 'register' : '')
+  const action = ['register', 'link', 'compose', 'derive', 'import', 'retention'].includes(requestedAction) ? requestedAction : ''
+  const tab = ['overview', 'trajectories', 'versions', 'checks'].includes(route.params.get('tab') || '') ? route.params.get('tab')! : 'overview'
+  const [sources, setSources] = useState<OfficialSource[]>([]), [sourceLoading, setSourceLoading] = useState(false), [sourceError, setSourceError] = useState('')
+  const [rows, setRows] = useState<DatasetRow[]>([]), [loading, setLoading] = useState(false), [error, setError] = useState('')
+  const query = route.params.get('q') || '', benchmark = route.params.get('benchmark') || '', kind = route.params.get('type') || ''
+  const requestedPage = Number(route.params.get('list_page') || 1), page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
+  const filter = (values: Record<string, string | number>) => navigateWorkspace('data', mode, {...Object.fromEntries(route.params), ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, String(value)]))})
+  const [revision, setRevision] = useState(0), [busy, setBusy] = useState(false)
+  const [asset, setAsset] = useState<DataAsset | null>(null), [detailLoading, setDetailLoading] = useState(false), [detailError, setDetailError] = useState('')
   const keys = useRef(new Map<string, string>())
-  const version = asset?.versions?.find(item => item.id === versionId)
-  const descriptor = version?.descriptor
+  const version = asset?.versions?.find(item => item.id === versionId), descriptor = version?.descriptor
+  const scope = version?.resolved_scope || descriptor?.scope
   const reload = () => setRevision(value => value + 1)
+  const browse = () => {
+    const previous = route.params.get('return_to') || '', prefix = `#/data/${mode}?`
+    const params = previous.startsWith(prefix) ? new URLSearchParams(previous.slice(prefix.length)) : null
+    if (params && !['asset_id', 'version_id', 'dataset_id'].some(key => params.has(key)) && !['register', 'import', 'link', 'compose', 'derive', 'retention'].includes(params.get('action') || '')) navigateWorkspace('data', mode, Object.fromEntries(params))
+    else navigateWorkspace('data', mode, {action: 'browse'})
+  }
+  const selectAction = (value: string) => navigateWorkspace('data', value === 'register' || value === 'import' ? 'sources' : mode, {...dataReturnParams(route), action: value})
+  const openVersion = (assetId: string, id?: string, destination = mode) => navigateWorkspace('data', destination, {...dataReturnParams(route), asset_id: assetId, version_id: id, tab: id ? 'overview' : 'versions'})
+  const selectTab = (value: string) => navigateWorkspace('data', mode, {...Object.fromEntries(route.params), tab: value, action: undefined})
   useEffect(() => {
-    if (isVersions || action !== 'register') return
+    if (action !== 'register') return
     const controller = new AbortController(); setSourceLoading(true); setSourceError('')
     void api<{items: OfficialSource[]}>('/data-asset-sources', {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setSources(value.items)}).catch(err => {if (!controller.signal.aborted) setSourceError(message(err))}).finally(() => {if (!controller.signal.aborted) setSourceLoading(false)})
     return () => controller.abort()
-  }, [revision, refreshToken, isVersions, action])
+  }, [revision, refreshToken, action])
   useEffect(() => {
-    if (isVersions && (selectedId || versionId) || action) return
-    const controller = new AbortController(); setLoading(true); setError('')
-    const params = new URLSearchParams({query: filters.query, page: String(page), page_size: '20'})
-    if (filters.benchmark) params.set('benchmark_id', filters.benchmark)
-    if (filters.publication) params.set('publication_kind', filters.publication)
-    void api<Page>(`/data-assets?${params}`, {signal: controller.signal}).then(value => {if (controller.signal.aborted) return; if (page > 1 && !value.items.length && value.pages < page) {setPage(Math.max(1, value.pages)); return} setList(value)}).catch(err => {if (!controller.signal.aborted) setError(message(err))}).finally(() => {if (!controller.signal.aborted) setLoading(false)})
+    if (detail || action) return
+    const controller = new AbortController(); setLoading(true); setError(''); setRows([])
+    const options = {signal: controller.signal}
+    const readAssets = async () => {
+      const first = await api<Page>('/data-assets?page=1&page_size=100', options), all = [...first.items]
+      for (let page = 2; page <= first.pages; page++) all.push(...(await api<Page>(`/data-assets?page=${page}&page_size=100`, options)).items)
+      // An unbound derived version must not hide earlier real rollout/managed data.
+      for (let offset = 0; offset < all.length; offset += 8) {
+        const group = all.slice(offset, offset + 8)
+        await Promise.all(group.map(async (item, index) => {if (item.latest_version.version > 1) all[offset + index] = await api<DataAsset>(`/data-assets/${encodeURIComponent(item.id)}`, options)}))
+      }
+      return all
+    }
+    void Promise.allSettled([readAssets(), datasetId ? Promise.resolve({items: [] as PublishedDataset[]}) : api<{items: PublishedDataset[]}>('/datasets', options)]).then(([assets, datasets]) => {
+      if (controller.signal.aborted) return
+      const failures = []
+      if (assets.status === 'rejected') failures.push(`版本资产读取失败，模型采集与来源暂不可见：${message(assets.reason)}`)
+      if (datasets.status === 'rejected') failures.push(`托管数据清单读取失败，未关联产物暂不可见：${message(datasets.reason)}`)
+      const availableAssets = assets.status === 'fulfilled' ? assets.value : [], availableDatasets = datasets.status === 'fulfilled' ? datasets.value.items : []
+      setRows(isDatasets ? datasetRows(availableAssets, availableDatasets) : sourceRows(availableAssets, availableDatasets)); setError(failures.join('；')); setLoading(false)
+    })
     return () => controller.abort()
-  }, [filters, page, revision, refreshToken, isVersions, selectedId, versionId, action])
+  }, [detail, datasetId, action, isDatasets, revision, refreshToken])
   useEffect(() => {
-    setAsset(null); setDetailError(''); setShowDerivation(false)
-    if (!isVersions || (!selectedId && !versionId)) return
+    setAsset(null); setDetailError(''); setDetailLoading(false)
+    if (!detail) return
     const controller = new AbortController(); setDetailLoading(true)
     const load = async () => {
       const fixed = versionId ? await api<Version>(`/data-asset-versions/${encodeURIComponent(versionId)}`, {signal: controller.signal}) : null
-      if (fixed && selectedId && fixed.asset_id !== selectedId) throw new Error('指定版本不属于 URL 中的数据资产，未替换为其他版本')
+      if (fixed && selectedId && fixed.asset_id !== selectedId) throw new Error('指定版本不属于此资产，未替换为其他版本')
       const value = await api<DataAsset>(`/data-assets/${encodeURIComponent(fixed?.asset_id || selectedId)}`, {signal: controller.signal})
-      if (fixed && !value.versions?.some(item => item.id === versionId)) throw new Error('数据资产未列出指定固定版本，未选择最新版本')
-      if (!controller.signal.aborted) setAsset(value)
+      if (fixed && !value.versions?.some(item => item.id === versionId)) throw new Error('资产未列出指定固定版本，未选择最新版本')
+      if (!controller.signal.aborted) setAsset(fixed ? {...value, versions: value.versions?.map(item => item.id === fixed.id ? fixed : item)} : value)
     }
     void load().catch(err => {if (!controller.signal.aborted) setDetailError(message(err))}).finally(() => {if (!controller.signal.aborted) setDetailLoading(false)})
     return () => controller.abort()
-  }, [selectedId, versionId, isVersions, revision, refreshToken])
+  }, [selectedId, versionId, detail, revision, refreshToken])
   const post = async <T,>(path: string, body: unknown) => {
     const serialized = pretty(body), signature = path + serialized
     let key = keys.current.get(signature)
     if (!key) {key = crypto.randomUUID(); keys.current.set(signature, key)}
     const result = await api<T>(path, {method: 'POST', headers: {'Idempotency-Key': key}, body: serialized})
-    keys.current.delete(signature)
-    return result
+    keys.current.delete(signature); return result
   }
   const save = async (body: unknown) => {
     setBusy(true)
-    try {const created = await post<DataAsset>('/data-assets', body); openVersion(created.id, created.latest_version.id); setPage(1); reload(); showNotice('数据来源已登记，尚未下载或检查')} finally {setBusy(false)}
+    try {const created = await post<DataAsset>('/data-assets', body); openVersion(created.id, created.latest_version.id, 'sources'); reload(); showNotice('数据来源已登记，尚未下载或检查')} finally {setBusy(false)}
   }
   const derive = async (body: unknown) => {
     if (!asset) return
     setBusy(true)
-    try {const created = await post<Version>(`/data-assets/${encodeURIComponent(asset.id)}/versions`, body); openVersion(asset.id, created.id); setShowDerivation(false); reload(); showNotice('已登记派生版本说明，尚未执行数据处理')} finally {setBusy(false)}
+    try {const created = await post<Version>(`/data-assets/${encodeURIComponent(asset.id)}/versions`, body); openVersion(asset.id, created.id); reload(); showNotice('已登记派生说明；尚未执行数据处理')} finally {setBusy(false)}
   }
+  const filtered = rows.filter(row => (!benchmark || row.benchmark === benchmark) && (!kind || (isDatasets ? row.kind === kind : row.publication === kind)) && (!query.trim() || [row.title, row.task, row.method, row.datasetId, row.versionId, row.assetId].join(' ').toLowerCase().includes(query.trim().toLowerCase())))
+  const pages = Math.max(1, Math.ceil(filtered.length / 20)), currentPage = Math.min(page, pages)
+  const summary = asset && version ? assetRow(asset, version) : null
+  const title = isDatasets ? '数据集' : '来源管理'
+  const managedId = version ? managedDataset(version)?.dataset_id : undefined
   return <div className="registry-center data-workspace">
     <DataReturnLink/>
-    <div className="registry-heading"><div><h2>{isVersions ? '固定数据版本' : '数据来源'}</h2><p>{isVersions ? '按版本 ID 查看文件、来源与独立检查结果；更新来源不会替换当前版本。' : '浏览来源登记与数据资产；选择资产后查看各个固定版本。'}</p></div><button className="button secondary" disabled={busy} onClick={reload}><RefreshCw size={15}/>刷新</button></div>
-    {!isVersions && <div className="data-workspace-actions">
-      <button className="button secondary" disabled={busy} onClick={() => selectAction('register')}><Plus size={16}/>登记来源</button>
-      <button className="button secondary" disabled={busy} onClick={() => selectAction('link')}>关联已发布数据集</button>
-      <button className="button secondary" disabled={busy} onClick={() => selectAction('compose')}>组合发布</button>
-      {action && <button className="text-button" disabled={busy} onClick={() => selectAction('')}>返回来源列表</button>}
-    </div>}
-    {!isVersions && action && <p className="data-draft-note">配置草稿在本次页面会话内保留；仅提交操作才会登记或发布数据。</p>}
-    {!isVersions && action === 'compose' && <DatasetComposition busy={busy} revision={revision + refreshToken} showNotice={showNotice} onPublished={() => reload()}/>}
-    {!isVersions && action === 'link' && <PublishedDatasetLinker busy={busy} onBusy={setBusy} revision={revision + refreshToken} showNotice={showNotice} onLinked={(assetId, linkedVersionId) => {openVersion(assetId, linkedVersionId); reload()}}/>}
-    {!isVersions && action === 'register' && <>
-      {requestedSourceId && navigation && <p className="generation-entry-notice" role="status">来自四路线索引：{navigation.task_name}。正在登记官方来源 {requestedSourceId}；保存后才能配置获取，当前未下载或重放数据。</p>}
-      {sourceError && <p className="registry-error" role="alert">官方来源目录读取失败：{sourceError}</p>}
-      {sourceLoading ? <p role="status">正在读取来源目录…</p> : <RegistrationForm key={requestedSourceId || 'custom'} requestedSourceId={requestedSourceId} sources={sources} busy={busy} onSave={save} onClose={() => selectAction('')}/>}
+    <div className="registry-heading"><div><h2>{title}</h2><p>{isDatasets ? '统一查看已生成、已导入和模型采集的数据；每个固定版本保留自己的来源与验证结果。' : '登记官方与用户来源，获取原始文件或导入已有数据。来源登记与已产出的轨迹分开管理。'}</p></div><button className="button secondary" disabled={busy || loading || detailLoading} onClick={reload}><RefreshCw size={15}/>刷新</button></div>
+    {(detail || datasetId || action) ? <div className="registry-actions"><button className="text-button" disabled={busy} onClick={browse}>← 返回{title}列表</button></div> : <div className="data-workspace-actions">{isDatasets ? <><button className="button secondary" onClick={() => selectAction('retention')}>数据保留策略</button><button className="button secondary" onClick={() => selectAction('compose')}>组合数据集</button><button className="button secondary" onClick={() => selectAction('link')}>关联已发布数据</button><a className="button secondary" href={workspaceHref('data', 'sources', {...dataReturnParams(route), action: 'import'})}>导入数据</a></> : <><button className="button secondary" onClick={() => selectAction('register')}><Plus size={16}/>登记来源</button><button className="button secondary" onClick={() => selectAction('import')}>导入数据</button></>}</div>}
+    {action === 'retention' && <section className="registry-panel" aria-label="数据保留策略"><div className="registry-panel-header"><h3>数据保留策略</h3></div><DatasetRetention onSelect={id => navigateWorkspace('data', 'datasets', {...dataReturnParams(route), dataset_id: id})}/></section>}
+    {action === 'import' && <DataImportPanel navigation={navigation} showNotice={showNotice}/>}
+    {action === 'compose' && <><p className="registry-section-note">组合支持原生成功已核验、任务与格式兼容的托管轨迹。模型采集回合可独立查看和下载，目前不支持加入此组合。</p><DatasetComposition busy={busy} revision={revision + refreshToken} showNotice={showNotice} onPublished={operation => {if (operation.asset_id) openVersion(operation.asset_id, operation.version_id, 'datasets'); reload()}}/></>}
+    {action === 'link' && <PublishedDatasetLinker busy={busy} onBusy={setBusy} revision={revision + refreshToken} showNotice={showNotice} onLinked={(assetId, id) => {openVersion(assetId, id, 'datasets'); reload()}}/>}
+    {action === 'register' && <>{requestedSourceId && navigation && <p className="generation-entry-notice">登记 {navigation.task_name} 的官方来源；保存后可配置获取。</p>}{sourceError && <p className="registry-error" role="alert">{sourceError}</p>}{sourceLoading ? <p role="status">正在读取来源目录…</p> : <RegistrationForm key={requestedSourceId || 'custom'} requestedSourceId={requestedSourceId} sources={sources} busy={busy} onSave={save} onClose={browse}/>}</>}
+    {!detail && datasetId && !action && <>{error && <p className="registry-error" role="alert">{error}</p>}<div className="registry-actions">{loading ? <span role="status">正在查找关联版本…</span> : rows.filter(row => row.datasetId === datasetId).map(row => <a className="button secondary" key={row.key} href={workspaceHref('data', 'datasets', {...dataReturnParams(route), asset_id: row.assetId, version_id: row.versionId, tab: 'versions'})}>查看来源与版本 · v{row.version}</a>)}</div><DatasetDetail key={datasetId} id={datasetId} refreshToken={refreshToken + revision} onClose={browse} onDeleted={() => {reload(); browse()}}/></>}
+    {!detail && !datasetId && !action && <>
+      <div className="registry-toolbar"><label>搜索任务、名称或 ID<input value={query} onChange={event => filter({q: event.target.value, list_page: 1})} placeholder="搜索数据与来源"/></label><label>Benchmark<select value={benchmark} onChange={event => filter({benchmark: event.target.value, list_page: 1})}><option value="">全部范围</option>{[...new Set(rows.map(row => row.benchmark).filter(Boolean))].sort().map(id => <option key={id} value={id}>{benchmarkName(id)}</option>)}</select></label><label>{isDatasets ? '数据类型' : '来源类型'}<select value={kind} onChange={event => filter({type: event.target.value, list_page: 1})}><option value="">全部类型</option>{Object.entries(isDatasets ? {managed: '生成 / 导入轨迹', rollout: '模型采集回合'} : publicationNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label></div>
+      {error && <p className="registry-error" role="alert">{error}</p>}
+      {loading ? <div className="registry-loading" role="status"><LoaderCircle size={17} className="spin"/>正在读取{title}…</div> : filtered.length ? <DatasetCards rows={filtered.slice((currentPage - 1) * 20, currentPage * 20)} busy={busy} onOpen={row => row.assetId ? openVersion(row.assetId, row.versionId) : navigateWorkspace('data', 'datasets', {...dataReturnParams(route), dataset_id: row.datasetId})}/> : <div className="registry-empty"><Database size={27}/><strong>暂无匹配的{title}</strong><p>{isDatasets ? '生成、导入或模型采集后，实际产物会显示在这里。仅登记来源不会生成轨迹。' : '登记官方或用户来源后，可查看固定版本并获取原文件。'}</p></div>}
+      <div className="registry-pagination"><span>{filtered.length} 项 · 第 {currentPage} / {pages} 页</span><div className="registry-actions"><button className="button secondary" disabled={loading || currentPage <= 1} onClick={() => filter({list_page: currentPage - 1})}>上一页</button><button className="button secondary" disabled={loading || currentPage >= pages} onClick={() => filter({list_page: currentPage + 1})}>下一页</button></div></div>
     </>}
-    {(!isVersions && !action || isVersions && !selectedId && !versionId) && <>
-    <form className="registry-toolbar" onSubmit={event => {event.preventDefault(); setFilters({query, benchmark: benchmark.trim(), publication}); setPage(1)}}><label>搜索名称与说明<input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索数据资产"/></label><label>Benchmark ID<input value={benchmark} onChange={event => setBenchmark(event.target.value)} placeholder="全部，例如 libero"/></label><label>发布来源<select value={publication} onChange={event => setPublication(event.target.value)}><option value="">全部来源</option>{Object.entries(publicationNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><button type="submit" className="button secondary">查询</button></form>
-    {error && <p className="registry-error" role="alert">{error}</p>}
-    <div className="data-single-panel"><section className="registry-panel" aria-label="数据资产列表"><div className="registry-panel-header"><h3>数据资产</h3><span className="registry-count">{list?.total ?? 0} 条登记</span></div>{loading ? <div className="registry-loading" role="status"><LoaderCircle size={17} className="spin"/>正在加载…</div> : list?.items.length ? <div className="registry-list data-source-list">{list.items.map(item => <button key={item.id} className="registry-item" disabled={busy} aria-pressed={selectedId === item.id} onClick={() => {openVersion(item.id)}}><div className="registry-item-title"><strong>{item.name}</strong><small>查看版本 · 最新 v{item.latest_version.version}</small></div><p>{item.description || item.latest_version.descriptor.scope.benchmark_id || '暂无说明'}</p><div className="registry-chips"><span className={`registry-chip ${item.latest_version.descriptor.publication.kind === 'OFFICIAL_RELEASE' ? 'official' : ''}`}>{publicationNames[item.latest_version.descriptor.publication.kind] || item.latest_version.descriptor.publication.kind}</span><span className="registry-chip pending">{statusNames[item.latest_version.availability] || item.latest_version.availability}</span></div></button>)}</div> : <div className="registry-empty"><Database size={27}/><strong>暂无匹配的数据资产</strong><p>选择官方来源或登记自定义数据的来源信息。</p></div>}<div className="registry-pagination"><span>第 {page} / {Math.max(1, list?.pages || 1)} 页</span><div className="registry-actions"><button className="button secondary" disabled={loading || page <= 1} onClick={() => setPage(current => current - 1)}>上一页</button><button className="button secondary" disabled={loading || page >= (list?.pages || 1)} onClick={() => setPage(current => current + 1)}>下一页</button></div></div></section>
-    </div></>}
-    {isVersions && (selectedId || versionId) && <div className="data-single-panel">
-      <section className="registry-panel" aria-label="数据资产详情"><div className="registry-panel-header"><h3>{asset?.name || '来源与版本'}</h3>{version && <span className="registry-chip">v{version.version}</span>}</div><div className="registry-panel-body">{detailError && <p className="registry-error" role="alert">{detailError}</p>}{detailLoading ? <div className="registry-loading" role="status"><LoaderCircle size={17} className="spin"/>正在读取版本…</div> : asset && version && descriptor ? <>
-        <label>查看版本<select value={version.id} disabled={busy} onChange={event => {navigateWorkspace('data', 'versions', {...Object.fromEntries(route.params), asset_id: asset.id, version_id: event.target.value}); setShowDerivation(false)}}>{asset.versions?.map(item => <option key={item.id} value={item.id}>v{item.version} · {date(item.created_at)}</option>)}</select></label>
-        <div className="registry-table-wrap"><table className="registry-table"><thead><tr><th>可用状态</th><th>完整性</th><th>独立读回</th><th>任务结果</th></tr></thead><tbody><tr>{[version.availability, version.integrity, version.readability, version.task_result].map((value, index) => <td key={index}>{statusNames[value] || value}</td>)}</tr></tbody></table></div>
-        <OfficialAcquisitionPanel key={version.id} version={version} onChanged={reload}/>
-        <RolloutStatus version={version} onChanged={reload}/>
-        <ManagedDatasetStatus key={version.id} version={version} busy={busy} onBusy={setBusy} onChecked={reload} showNotice={showNotice}/>
-        <dl className="registry-metadata"><dt>资产 ID</dt><dd><code>{asset.id}</code></dd><dt>版本 ID</dt><dd><code>{version.id}</code></dd><dt>描述摘要</dt><dd><code>{version.descriptor_sha256}</code></dd><dt>发布来源</dt><dd>{publicationNames[descriptor.publication.kind] || descriptor.publication.kind}{descriptor.publication.claimed_official && descriptor.publication.kind !== 'OFFICIAL_RELEASE' && <><br/>含官方来源声明，尚未核实</>}</dd><dt>发布者</dt><dd>{descriptor.publication.publisher || '未声明'}</dd><dt>来源地址</dt><dd>{descriptor.publication.source_url || '未声明'}</dd><dt>发布版本</dt><dd>{descriptor.publication.release_revision || '未声明'}</dd><dt>Benchmark</dt><dd>{descriptor.scope.benchmark_id || '自定义范围'}</dd><dt>任务 / 本体</dt><dd>{descriptor.scope.task_ids.join('、') || '任务未声明'}<br/>{descriptor.scope.robot_ids.join('、') || '本体未声明'}</dd><dt>控制模式</dt><dd>{descriptor.scope.control_modes.join('、') || '未声明'}</dd><dt>处理说明</dt><dd>{processNames[descriptor.process.kind] || descriptor.process.kind} · {descriptor.process.method_id || '未指定方法'}</dd></dl>
-        <div className="registry-table-wrap"><table className="registry-table"><thead><tr><th>维度</th><th>来源声明</th><th>平台计划</th></tr></thead><tbody><tr><th>用途</th><td>{purposesLabel(descriptor.usage.declared_purposes)}</td><td>{purposesLabel(descriptor.usage.platform_purposes)}</td></tr><tr><th>划分</th><td>{splitNames[descriptor.usage.declared_split || ''] || '未指定'}</td><td>{splitNames[descriptor.usage.platform_split || ''] || '未指定'}</td></tr></tbody></table></div>
-        <details><summary>文件描述 · {descriptor.files.length} 项</summary>{descriptor.files.length ? <div className="registry-table-wrap"><table className="registry-table"><thead><tr><th>相对路径 / 格式</th><th>声明字节数</th><th>声明 SHA-256</th></tr></thead><tbody>{descriptor.files.map((file, index) => <tr key={index}><td>{file.path}<br/>{file.format}</td><td>{file.size_bytes?.toLocaleString() ?? '未声明'}</td><td><code>{file.sha256 || '未声明'}</code></td></tr>)}</tbody></table></div> : <p>尚未登记文件描述。</p>}</details>
-        <details><summary>来源证据、处理参数与血缘</summary><pre>{pretty({publication: descriptor.publication, process: descriptor.process, lineage: descriptor.lineage})}</pre></details>
-        <p className="registry-section-note">同源家族与父版本用于划分检查。{version.managed_binding ? '此版本的来源关联已与发布清单及实际文件核对。' : '此版本的血缘来自登记信息，尚未独立核验内容。'}</p>
-        <div><button className="button secondary" disabled={busy} onClick={() => setShowDerivation(value => !value)}><GitBranch size={15}/>{showDerivation ? '收起派生表单' : '登记派生版本'}</button></div>
-        {showDerivation && <DerivationForm key={version.id} asset={asset} parent={version} busy={busy} onSave={derive}/>}
-      </> : !detailError && (asset ? <><p>请选择固定版本；不会自动跳到最新版本。</p><div className="data-version-choice">{asset.versions?.map(item => <a key={item.id} href={workspaceHref('data', 'versions', {asset_id: asset.id, version_id: item.id, return_view: 'sources'})}>v{item.version} · {date(item.created_at)}<br/><code>{item.id}</code></a>)}</div></> : <p>请选择数据资产及固定版本。</p>)}</div></section>
-    </div>}
+    {detail && <section className="registry-panel" aria-label="数据资产详情"><div className="registry-panel-header"><h3>{summary?.title || asset?.name || '固定版本'}</h3>{version && <span className="registry-chip">v{version.version}</span>}</div><div className="registry-panel-body">
+      {detailError && <p className="registry-error" role="alert">{detailError}</p>}{detailLoading && <p role="status">正在读取固定版本…</p>}
+      {!detailLoading && asset && <>
+        <label>固定版本<select value={versionId} disabled={busy} onChange={event => openVersion(asset.id, event.target.value)}><option value="" disabled>选择固定版本</option>{asset.versions?.map(item => <option key={item.id} value={item.id}>v{item.version} · {date(item.created_at)}{item.archived ? ' · 已归档' : ''}</option>)}</select></label>
+        <div className="registry-tabs" aria-label="数据版本详情页签">{Object.entries({overview: '概况', trajectories: isDatasets ? '轨迹与导出' : '获取与文件', versions: '来源与版本', checks: '校验记录'}).map(([id, name]) => <button key={id} type="button" aria-pressed={tab === id && action !== 'derive'} disabled={busy} onClick={() => selectTab(id)}>{name}</button>)}</div>
+        {action === 'derive' && version ? <><h3>登记派生版本</h3><DerivationForm key={version.id} asset={asset} parent={version} busy={busy} onSave={derive}/></> : version && descriptor ? <>
+          {tab === 'overview' && <>
+            <dl className="registry-metadata"><dt>Benchmark</dt><dd>{benchmarkName(scope?.benchmark_id || '')}</dd><dt>任务 / 本体</dt><dd>{scope?.task_ids.join('、') || '任务未声明'}<br/>{scope?.robot_ids.join('、') || '本体未声明'}</dd><dt>处理方法</dt><dd>{summary?.method}</dd><dt>轨迹数量</dt><dd>{summary?.count === null ? '未核实' : summary?.count}</dd><dt>发布来源</dt><dd>{publicationNames[descriptor.publication.kind] || descriptor.publication.kind}</dd><dt>当前文件</dt><dd>{statusNames[version.current_availability || version.availability] || version.current_availability || version.availability}{version.archived ? ' · 已归档' : ''}</dd></dl>
+            {version.resolved_scope && <p className="registry-section-note">范围依据：{({verified: '已核对绑定证据', declared: '来源声明', unresolved: '证据不足', conflict: '证据冲突'} as Record<string, string>)[version.resolved_scope.status] || version.resolved_scope.status}。{version.resolved_scope.reason}</p>}
+            <p className="registry-section-note">{version.rollout_binding ? '此版本保存一个完整模型回合，可查看与下载；任务失败回合保留真实结果，目前不能加入托管数据组合。' : managedId ? '此版本关联托管数据集，可查看轨迹和可用导出；组合发布仍需服务端核验兼容性与原生成功。' : '此版本是来源或处理说明登记；文件获取、可读轨迹与任务成功分别验证。'}</p>
+            <div className="registry-table-wrap"><table className="registry-table"><thead><tr><th>用途</th><th>来源声明</th><th>平台计划</th></tr></thead><tbody><tr><th>用途</th><td>{purposesLabel(descriptor.usage.declared_purposes)}</td><td>{purposesLabel(descriptor.usage.platform_purposes)}</td></tr><tr><th>划分</th><td>{splitNames[descriptor.usage.declared_split || ''] || '未指定'}</td><td>{splitNames[descriptor.usage.platform_split || ''] || '未指定'}</td></tr></tbody></table></div>
+          </>}
+          {tab === 'trajectories' && <>{managedId ? <DatasetDetail key={managedId} id={managedId} refreshToken={refreshToken + revision} onClose={() => selectTab('overview')} onDeleted={reload}/> : version.rollout_binding ? <RolloutStatus key={version.id} version={version} onChanged={reload}/> : <><OfficialAcquisitionPanel key={version.id} version={version} onChanged={reload}/>{descriptor.publication.kind !== 'OFFICIAL_RELEASE' && <p>尚无绑定的可读轨迹。可从来源管理导入数据；登记文件路径不会自动获取文件。</p>}</>}
+            <details><summary>固定文件清单 · {descriptor.files.length} 项</summary><div className="registry-file-list">{descriptor.files.map((file, index) => <div key={index}><strong>{file.path}</strong><span>{file.format} · {file.size_bytes?.toLocaleString() ?? '未声明'} 字节</span><code>{file.sha256 || '未声明摘要'}</code></div>)}</div></details>
+          </>}
+          {tab === 'versions' && <>
+            <dl className="registry-metadata"><dt>资产 ID</dt><dd><code>{asset.id}</code></dd><dt>版本 ID</dt><dd><code>{version.id}</code></dd><dt>描述摘要</dt><dd><code>{version.descriptor_sha256}</code></dd><dt>发布者 / 版本</dt><dd>{descriptor.publication.publisher || '未声明'} · {descriptor.publication.release_revision || '未声明'}</dd><dt>来源地址</dt><dd>{descriptor.publication.source_url || '未声明'}</dd></dl>
+            <h3>父来源与处理关系</h3>{version.resolved_parent_versions?.length ? <ul className="registry-lineage">{version.resolved_parent_versions.map((parent, index) => <li key={index}><strong>{({source_dataset: '源数据集', retry_parent: '接续父批次', declared_parent: '声明父版本'} as Record<string, string>)[parent.relation] || parent.relation}</strong> · {({verified: '关联已核对', unbound: '尚未关联版本', unavailable: '证据不可用', conflict: '证据冲突'} as Record<string, string>)[parent.status] || parent.status}<br/>{parent.version_id ? <a href={workspaceHref('data', 'datasets', {...dataReturnParams(route), version_id: parent.version_id, asset_id: parent.asset_id || undefined, tab: 'versions'})}>{parent.version_id}</a> : parent.dataset_id ? <a href={workspaceHref('data', 'datasets', {...dataReturnParams(route), dataset_id: parent.dataset_id})}>{parent.dataset_id}</a> : '未解析到父版本'}{parent.reason && <p>{parent.reason}</p>}</li>)}</ul> : descriptor.process.parent_version_ids.length ? <ul>{descriptor.process.parent_version_ids.map(id => <li key={id}><a href={workspaceHref('data', 'datasets', {...dataReturnParams(route), version_id: id, tab: 'versions'})}>{id}</a> · 登记关系</li>)}</ul> : <p>未声明父版本。</p>}
+            <details><summary>原始来源、处理参数与血缘</summary><pre>{pretty({scope: descriptor.scope, publication: descriptor.publication, process: descriptor.process, lineage: descriptor.lineage})}</pre></details>
+            <button className="button secondary" disabled={busy || version.archived} onClick={() => navigateWorkspace('data', mode, {...Object.fromEntries(route.params), asset_id: asset.id, version_id: version.id, action: 'derive'})}><GitBranch size={15}/>登记派生说明</button>
+          </>}
+          {tab === 'checks' && <>
+            <div className="registry-table-wrap"><table className="registry-table"><thead><tr><th>文件可用</th><th>完整性</th><th>独立读回</th><th>任务结果</th></tr></thead><tbody><tr>{[version.current_availability || version.availability, version.integrity, version.readability, version.task_result].map((value, index) => <td key={index}>{statusNames[value] || value}</td>)}</tr></tbody></table></div>
+            <p className="registry-section-note">文件可用、格式通过与任务成功是独立结果。官方来源声明不等于官方评测或训练准入。</p>
+            <ManagedDatasetStatus key={version.id} version={version} busy={busy} onBusy={setBusy} onChecked={reload} showNotice={showNotice}/>
+            {version.rollout_binding && <RolloutStatus key={version.id} version={version} onChanged={reload}/>}
+            {descriptor.publication.kind === 'OFFICIAL_RELEASE' && <><p>获取与独立检查操作位于“获取与文件”。</p><details><summary>上次来源文件检查</summary><pre>{pretty(version.last_official_check || {})}</pre></details><button className="button secondary" onClick={() => selectTab('trajectories')}>查看获取与文件</button></>}
+          </>}
+        </> : <><p>请选择固定版本，不会自动替换为最新版本。</p><div className="data-version-choice">{asset.versions?.map(item => <a key={item.id} href={workspaceHref('data', mode, {asset_id: asset.id, version_id: item.id, tab: 'overview'})}>v{item.version} · {date(item.created_at)}</a>)}</div></>}
+      </>}
+    </div></section>}
   </div>
 }

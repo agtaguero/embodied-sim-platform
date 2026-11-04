@@ -21,7 +21,7 @@ import type { Batch, Benchmark, BenchmarkTask, CaptureMode, CreateBatch, CreateR
 const moduleCards = [
   {section: 'resources' as const, view: 'overview', name: '资产与场景', icon: Box, step: '01', summary: '组织可复用的资产、场景和任务', flow: '资产 → 场景模板 → 任务定义 → 任务实例'},
   {section: 'evaluation' as const, view: 'models', name: '模型评测', icon: BrainCircuit, step: '02', summary: '按固定方案评测三个算法', flow: '选择算法 → 评测方案 → 执行 → 对比结果'},
-  {section: 'data' as const, view: 'routes', name: '数据合成', icon: FlaskConical, step: '03', summary: '生成、检查并管理可追溯的数据', flow: '选择路线 → 配置生成 → 生成记录 → 数据集'},
+  {section: 'data' as const, view: 'create', name: '数据合成', icon: FlaskConical, step: '03', summary: '生成、检查并管理可追溯的数据', flow: '新建生成 → 生成任务 → 检查数据 → 版本交付'},
 ]
 const auxiliaryNav = [
   {section: 'runs' as const, view: 'history', name: '运行记录', icon: Activity},
@@ -32,7 +32,7 @@ const sectionDescriptions: Record<WorkspaceSection, string> = {
   overview: '从三个业务入口开始，逐步完成场景准备、模型评测和数据生产。',
   resources: '用固定版本连接资产、场景、任务与实例，让每个任务的组成和来源可见。',
   evaluation: '选择算法和评测方案，在独立页面执行、查看进度和比较结果。',
-  data: '按生成路线组织配置、作业和数据，保留来源与版本关系。',
+  data: '从任务出发生产数据，统一查看进度、数据集及来源版本关系。',
   runs: '查看运行进度、录像和结果，按需进入一条记录。',
   system: '管理运行环境、执行容量及环境检查。',
   capture: '记录真实观测和控制命令，校验后保存示范。',
@@ -189,7 +189,7 @@ export default function App() {
         {invalidGenerationContext && <div className="alert error" role="alert">生成入口的上下文无效，请重新选择任务与路线。<a className="text-button" href={workspaceHref('data', 'routes')}>返回生成路线</a></div>}
         {overviewEnabled && connectionError && <div className="alert error" role="alert"><XCircle size={18}/><div><strong>无法更新工作台数据</strong><p>{connectionError}。请确认本地 API 服务已启动。{overview ? '当前显示上次成功获取的数据。' : ''}</p></div><button className="text-button" onClick={() => void manualRefresh()}>重试</button></div>}
         {invalidGenerationContext ? null : section === 'resources' ? <ResourceCenter navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/>
-          : section === 'data' ? ['sources', 'versions'].includes(view) ? <DataAssetCenter navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : <GenerationCenter view={['datasets', 'import'].includes(view) ? 'datasets' : 'generations'} refreshToken={modelsRefreshToken} showNotice={showNotice} navigation={generationNavigation} onOpenDestination={openGenerationDestination}/>
+          : section === 'data' ? ['sources', 'datasets'].includes(view) ? <DataAssetCenter mode={view === 'datasets' ? 'datasets' : 'sources'} navigation={generationNavigation} showNotice={showNotice} refreshToken={modelsRefreshToken}/> : <GenerationCenter view="generations" refreshToken={modelsRefreshToken} showNotice={showNotice} navigation={generationNavigation} onOpenDestination={openGenerationDestination}/>
           : loading && !overview ? <div className="loading-surface"><LoaderCircle size={26} className="spin"/><strong>正在读取工作台</strong></div>
           : !overview ? <Empty icon={Workflow} title="等待本地服务连接" text="数据连接成功后，将显示真实环境、模型与运行记录。"/>
           : <>

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import {isSingleArmModel} from './external-models'
+import {currentReadyModels, isSingleArmModel} from './external-models'
 import type {ModelOptionIdentity} from './external-models'
 import type { Reference } from './ResourceCenter'
 import { sameReference } from './generation-navigation'
 import type { GenerationNavigation } from './generation-navigation'
 import './model-generation-history.css'
+import Pagination from './Pagination'
 import { navigateWorkspace, useWorkspaceRoute, workspaceHref } from './workspace-navigation'
-import { useDataDraft } from './data-workspace-state'
+import { dataReturnParams, useDataDraft } from './data-workspace-state'
 
 type Options = {models: ModelOptionIdentity[]; instances: {instance: Reference; name: string; task_name: string; max_steps: number; seed_text: string}[]}
 type Attempt = {id: string; ordinal: number; run_id: string; run_status: string; status: string; policy_seed: number; outcome?: string; steps?: number; error?: string; asset_version_id?: string}
@@ -85,11 +86,11 @@ function ModelGenerationHistory({revision, selectedId, selectedName, onSelect}: 
   </section>
 }
 
-export default function ModelGenerationPanel({showNotice, navigation = null}: {showNotice: (message: string, error?: boolean) => void; navigation?: GenerationNavigation | null}) {
+export default function ModelGenerationPanel({showNotice, navigation = null, refreshToken = 0}: {refreshToken?: number; showNotice: (message: string, error?: boolean) => void; navigation?: GenerationNavigation | null}) {
   const route = useWorkspaceRoute()
   const routePlanId = route.params.get('plan_id') || ''
   const draftKey = `model:${navigation?.entrypoint.kind === 'model_collection' ? navigation.entrypoint.instance_ref?.version_id || navigation.task_id : 'manual'}:`
-  const showForm = !routePlanId && (route.params.get('action') === 'new' || (!!navigation && route.params.get('action') !== 'history'))
+  const showForm = !routePlanId && ((route.view === 'create' && route.params.get('method') === 'model') || route.params.get('action') === 'new' || (!!navigation && route.params.get('action') !== 'history'))
   const [options, setOptions] = useState<Options | null>(null), [optionsError, setOptionsError] = useState(''), [optionsLoading, setOptionsLoading] = useState(true)
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [modelId, setModelId] = useDataDraft(draftKey + 'modelId', ''), [instanceId, setInstanceId] = useDataDraft(draftKey + 'instanceId', '')
@@ -99,6 +100,7 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
   const [plan, setPlan] = useState<Plan | null>(null), [preview, setPreview] = useState<{status: string; reasons?: string[]; conditions?: string[]} | null>(null)
   const [selectedPlanId, setSelectedPlanId] = useState(''), [detailLoading, setDetailLoading] = useState(false), [detailError, setDetailError] = useState(''), [pollError, setPollError] = useState('')
   const [optionsRevision, setOptionsRevision] = useState(0), [historyRevision, setHistoryRevision] = useState(0)
+  const [detailTab, setDetailTab] = useState('overview'), [attemptPage, setAttemptPage] = useState(1)
   const keys = useRef(new Map<string, string>())
   const requestedInstance = navigation?.entrypoint.kind === 'model_collection' ? navigation.entrypoint.instance_ref : undefined
   const [entryNotice, setEntryNotice] = useState(navigation ? '正在核对指定固定实例…' : '')
@@ -116,7 +118,7 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
     setOptionsLoading(true); setOptionsError('')
     void api<Options>('/model-generation/options', {signal: controller.signal}).then(value => {
       if (controller.signal.aborted) return
-      const models = value.models.filter(isSingleArmModel)
+      const models = currentReadyModels(value.models).filter(isSingleArmModel)
       setOptions({...value, models}); setPreview(null)
       setModelId(current => models.some(model => model.id === current) ? current : '')
       const previous = selectedReference.current
@@ -131,7 +133,7 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
       else if (previous && !target) setEntryNotice(`无法定位原选固定实例 ${previous.version_id}：实例已移除或完整引用发生变化。已清空选择，请重新核对实例；未替换为其他任务。`)
     }).catch(e => {if (!controller.signal.aborted) setOptionsError(errorMessage(e))}).finally(() => {if (!controller.signal.aborted) setOptionsLoading(false)})
     return () => controller.abort()
-  }, [optionsRevision, showForm]) // History queries never refresh or reselect configuration inputs.
+  }, [optionsRevision, showForm, refreshToken]) // History queries never refresh or reselect configuration inputs.
   const selectPlan = (id: string, known?: Plan, updateRoute = true) => {
     const sequence = ++selectionSequence.current
     detailRequest.current?.abort(); pollRequest.current?.abort()
@@ -146,7 +148,8 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
       if (!controller.signal.aborted && sequence === selectionSequence.current) setDetailLoading(false)
     })
   }
-  useEffect(() => {if (routePlanId !== selectedPlanId) selectPlan(routePlanId, undefined, false)}, [routePlanId])
+  useEffect(() => {selectPlan(routePlanId, undefined, false)}, [routePlanId, refreshToken])
+  useEffect(() => {setDetailTab(route.params.get('detail_tab') === 'attempts' ? 'attempts' : 'overview'); setAttemptPage(Math.max(1, Math.trunc(Number(route.params.get('attempt_page'))) || 1))}, [routePlanId])
   useEffect(() => {
     if (!running(plan) || busy) return
     const controller = new AbortController(); pollRequest.current = controller
@@ -196,9 +199,9 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
     if (sequence === selectionSequence.current) {setPlan(result); setPollError('')}
   }
   return <section id="model-generation-entry" className="section-panel generation-section generation-entry-target">
-    <div className="section-heading"><div><h2>真实模型采集</h2><p>从已保存的 Panda 实例启动已验证模型。成功与正常到达时限的失败回合分别发布；异常和取消仅保留诊断。本地串行。</p></div><button className="text-button" disabled={optionsLoading} onClick={() => setOptionsRevision(x => x + 1)}>刷新模型与实例</button></div>
+    <div className="section-heading"><div><h2>真实模型采集</h2><p>从已保存的 Panda 实例启动已验证模型。成功与正常到达时限的失败回合分别发布；异常和取消仅保留诊断。本地串行。</p></div>{showForm && <button className="text-button" disabled={optionsLoading} onClick={() => setOptionsRevision(x => x + 1)}>刷新模型与实例</button>}</div>
     <div className="generation-body">
-      <div className="data-workspace-actions"><button type="button" className="button secondary" onClick={() => navigateWorkspace('data', 'model', {...Object.fromEntries(route.params), action: showForm ? 'history' : 'new', plan_id: undefined})}>{showForm ? '返回采集计划' : '配置新的采集计划'}</button><a className="text-button" href={workspaceHref('data', 'batches')}>管理生成批次</a></div>
+      <div className="data-workspace-actions"><a className="button secondary" href={workspaceHref('data', 'tasks', {kind: 'model', list_page: route.params.get('list_page') || undefined, q: route.params.get('q') || undefined})}>返回生成任务</a>{showForm ? <a className="text-button" href={workspaceHref('data', 'create')}>重新选择生成方式</a> : <a className="text-button" href={workspaceHref('data', 'model', {action: 'new'})}>配置新的采集计划</a>}</div>
       {showForm && <>
       <p className="data-draft-note">本次页面会话保留配置草稿；切换页面不会继续轮询此页。</p>
       {entryNotice && <p className="generation-entry-notice" role="status">{entryNotice}</p>}
@@ -206,36 +209,46 @@ export default function ModelGenerationPanel({showNotice, navigation = null}: {s
       {optionsError && <p role="alert" className="generation-error">模型与实例读取失败：{optionsError}。<button type="button" className="text-button" onClick={() => setOptionsRevision(value => value + 1)}>重试模型与实例</button></p>}
       {options && (!options.models.length || !options.instances.length) && <p>需要一个已验证 READY 模型和已验证的固定 Panda 实例。可先在模型管理及任务实例中完成准备。</p>}
       <form className="generation-form-grid model-collection-form" onChange={() => setPreview(null)} onSubmit={event => {event.preventDefault(); void act(freeze)}}>
+        <h3 className="generation-stage-heading">1. 选择模型、任务与指令</h3>
         <label>计划名称<input aria-label="计划名称" value={name} maxLength={120} required onChange={e => setName(e.target.value)}/></label>
         <label>已验证模型<select aria-label="已验证模型" value={modelId} required onChange={e => {setModelId(e.target.value); setPreview(null)}}><option value="">选择模型</option>{options?.models.map(m => <option key={m.id} value={m.id}>{m.name || m.id}</option>)}</select></label>
         <label className="generation-wide">固定任务实例<select aria-label="固定任务实例" value={instanceId} required onChange={e => {const item = options?.instances.find(x => x.instance.version_id === e.target.value); selectedReference.current = item?.instance || null; setSavedReference(selectedReference.current); setInstanceId(item?.instance.version_id || ''); setEntryNotice(''); if (item) setSteps(item.max_steps); setPreview(null)}}><option value="">选择已保存实例</option>{options?.instances.map(i => <option key={i.instance.version_id} value={i.instance.version_id}>{i.task_name} · {i.name} · 物理 seed {i.seed_text}</option>)}</select></label>
         <label className="generation-wide">指令<textarea aria-label="指令" value={instruction} required maxLength={2000} onChange={e => setInstruction(e.target.value)}/></label>
         <label>指令语言<select aria-label="指令语言" value={locale} onChange={e => setLocale(e.target.value)}><option value="en">英语</option><option value="zh">中文</option><option value="und">未指定</option></select></label>
+        <h3 className="generation-stage-heading">2. 设置回合目标</h3>
+        <label>完整回合目标（包含正常任务失败）<input aria-label="完整回合目标（包含正常任务失败）" type="number" min={1} max={100} required value={target} onChange={e => setTarget(Number(e.target.value))}/></label>
+        <label>候选尝试上限<input aria-label="候选尝试上限" type="number" min={target} max={100} required value={candidates} onChange={e => setCandidates(Number(e.target.value))}/></label>
         <label>数据划分<select aria-label="数据划分" value={split} onChange={e => setSplit(e.target.value)}><option>TRAIN</option><option>DEV</option><option>TEST</option></select></label>
-        {([
+        <details className="generation-advanced"><summary>高级执行与存储预算 · 单回合 {steps} 步 / 计划 {seconds} 秒</summary><div className="generation-form-grid">{([
           ['起始策略 seed', seed, setSeed, 0, 2147483547], ['每回合控制步上限', steps, setSteps, 1, selected?.max_steps || 600],
-          ['完整回合目标（包含正常任务失败）', target, setTarget, 1, 100], ['候选尝试上限', candidates, setCandidates, 1, 100],
           ['计划累计时间（秒，含模型加载）', seconds, setSeconds, 10, 86400], ['单回合原生时间（秒）', attemptSeconds, setAttemptSeconds, 10, 7200],
           ['累计 rollout 存储（MiB，含独立副本）', storage, setStorage, 2, 65536], ['单候选 rollout（MiB）', attemptStorage, setAttemptStorage, 1, 16384], ['保留空闲存储（MiB）', free, setFree, 0, 1048576],
-        ] as const).map(([label, value, setter, min, max]) => <label key={label}>{label}<input aria-label={label} type="number" value={value} min={min} max={max} step={1} required onChange={e => setter(Number(e.target.value))}/></label>)}
+        ] as const).map(([label, value, setter, min, max]) => <label key={label}>{label}<input aria-label={label} type="number" value={value} min={min} max={max} step={1} required onChange={e => setter(Number(e.target.value))}/></label>)}</div></details>
+        <h3 className="generation-stage-heading">3. 预检并冻结计划</h3>
         <div className="generation-wide generation-actions"><button type="button" className="button secondary" disabled={busy || optionsLoading || !!optionsError || !selected || !options?.models.some(model => model.id === modelId)} onClick={() => void act(async () => setPreview(await api('/model-generation/preview', {method: 'POST', body: JSON.stringify(request)})))}>预检冻结条件</button><button className="button" disabled={busy || optionsLoading || !!optionsError || !selected || !options?.models.some(model => model.id === modelId)}>冻结采集计划</button></div>
       </form>
       {preview && <div><p>{preview.status === 'READY' ? '预检通过；冻结后才能开始采集' : '预检未通过'}</p><ul>{(preview.reasons?.length ? preview.reasons : preview.conditions || []).map(text => <li key={text}>{text}</li>)}</ul></div>}
       </>}
       {error && <p role="alert" className="generation-error">{error}</p>}
       {!showForm && <>
-      <ModelGenerationHistory revision={historyRevision} selectedId={selectedPlanId} selectedName={plan ? String(plan.request.name || plan.id) : undefined} onSelect={selectPlan}/>
+      {!selectedPlanId && <ModelGenerationHistory revision={historyRevision + refreshToken} selectedId={selectedPlanId} selectedName={plan ? String(plan.request.name || plan.id) : undefined} onSelect={selectPlan}/>}
       {selectedPlanId && <div className="model-history-detail-heading"><div><h3>采集计划详情</h3><p>{selectedPlanId}</p></div><button type="button" className="text-button" disabled={detailLoading || busy} onClick={() => selectPlan(selectedPlanId)}>刷新当前计划</button></div>}
       {detailLoading && <p role="status">正在读取所选计划详情…</p>}
       {detailError && <p className="generation-error" role="alert">所选计划详情读取失败：{detailError}。<button type="button" className="text-button" onClick={() => selectPlan(selectedPlanId)}>重试计划详情</button></p>}
       {pollError && <p className="generation-error" role="alert">当前计划状态更新失败：{pollError}。已保留上次状态，正在自动重试。<button type="button" className="text-button" onClick={() => selectPlan(selectedPlanId)}>重试读取当前计划</button></p>}
       {plan && <div className="model-history-detail" aria-label="所选采集计划详情"><h3>{String(plan.request.name)} · {names[plan.status] || plan.status}</h3><p><code>{plan.id}</code></p>
+        <nav className="generation-view-tabs" aria-label="采集计划详情区域">{[['overview', '进度与操作'], ['attempts', '候选与产物'], ['identity', '冻结条件']].map(([value, label]) => <button type="button" key={value} aria-pressed={detailTab === value} onClick={() => setDetailTab(value)}>{label}</button>)}</nav>
+        {detailTab === 'overview' && <>
         <p>已发布 {plan.published_episodes} / {String(plan.request.target_episodes)} · 尝试 {plan.attempts.length} / {String(plan.request.max_candidates)} · 成功 {plan.outcomes.SUCCESS} · 正常失败 {plan.outcomes.TASK_FAILURE} · 异常 {plan.outcomes.EXECUTION_ERROR}</p>
         <p>{plan.unique_source_families} 个物理来源家族 · 累计 {plan.elapsed_seconds.toFixed(1)} 秒 · 已预留 {mib(plan.reserved_storage_bytes)}</p><p>{plan.storage_budget_scope}</p>
         {plan.reason && <p role="status">{plan.reason}</p>}
-        <details><summary>冻结条件与候选策略 seed</summary><pre>{JSON.stringify(plan.request, null, 2)}</pre><p>{plan.candidate_policy_seeds.join('、')}</p><ul>{plan.conditions.map(text => <li key={text}>{text}</li>)}</ul></details>
         <div className="generation-actions">{plan.status === 'READY' && !plan.archived && <button className="button" disabled={busy} onClick={() => void act(() => operate('execute'))}>开始真实模型采集</button>}{running(plan) && <button className="button secondary" disabled={busy} onClick={() => void act(() => operate('cancel'))}>取消并保留诊断</button>}{!running(plan) && !['READY', 'COMPLETE'].includes(plan.status) && !plan.archived && <button className="button secondary" disabled={busy} onClick={() => void act(() => operate('resume'))}>恢复剩余预算</button>}{!running(plan) && !plan.archived && <button className="text-button" disabled={busy} onClick={() => void act(() => operate('archive'))}>归档计划</button>}</div>
-        <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>候选 / 策略 seed</th><th>执行 / 结果</th><th>回合 / 数据资产</th></tr></thead><tbody>{plan.attempts.map(item => <tr key={item.id}><td>#{item.ordinal + 1} / {item.policy_seed}<small>{item.run_id}</small></td><td>{names[item.run_status] || item.run_status} · {names[item.status] || item.status}<br/>{names[item.outcome || ''] || item.outcome}{item.error && <p>{item.error}</p>}</td><td>{item.steps !== undefined && `${item.steps} 步`}{item.asset_version_id && <button className="text-button" onClick={() => navigateWorkspace('data', 'versions', {version_id: item.asset_version_id, return_view: 'model', return_id: plan.id})}>查看发布文件与读回</button>}</td></tr>)}</tbody></table></div>
+        </>}
+        {detailTab === 'identity' && <div className="generation-detail-region"><h4>冻结条件与候选策略 seed</h4><pre>{JSON.stringify(plan.request, null, 2)}</pre><p>{plan.candidate_policy_seeds.join('、')}</p><ul>{plan.conditions.map(text => <li key={text}>{text}</li>)}</ul></div>}
+        {detailTab === 'attempts' && <>
+        <div className="generation-table-scroll"><table className="generation-table"><thead><tr><th>候选 / 策略 seed</th><th>执行 / 结果</th><th>回合 / 数据资产</th></tr></thead><tbody>{plan.attempts.slice((Math.min(attemptPage, Math.max(1, Math.ceil(plan.attempts.length / 20))) - 1) * 20, Math.min(attemptPage, Math.max(1, Math.ceil(plan.attempts.length / 20))) * 20).map(item => <tr key={item.id}><td>#{item.ordinal + 1} / {item.policy_seed}<small>{item.run_id}</small></td><td>{names[item.run_status] || item.run_status} · {names[item.status] || item.status}<br/>{names[item.outcome || ''] || item.outcome}{item.error && <p>{item.error}</p>}</td><td>{item.steps !== undefined && `${item.steps} 步`}{item.asset_version_id && <button className="text-button" onClick={() => navigateWorkspace('data', 'versions', {...dataReturnParams({...route, params: new URLSearchParams({...Object.fromEntries(route.params), detail_tab: 'attempts', attempt_page: String(attemptPage)})}), version_id: item.asset_version_id})}>查看发布文件与读回</button>}</td></tr>)}</tbody></table></div>
+        {!plan.attempts.length && <p>尚无候选尝试或发布产物。</p>}<Pagination page={Math.min(attemptPage, Math.max(1, Math.ceil(plan.attempts.length / 20)))} total={plan.attempts.length} pageSize={20} onPageChange={setAttemptPage}/>
+        </>}
       </div>}
       </>}
     </div>

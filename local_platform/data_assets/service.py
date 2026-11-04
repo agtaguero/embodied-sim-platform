@@ -132,12 +132,27 @@ class DataAssetService:
     def asset(self, asset_id):
         with self._transaction() as db:
             self._refresh_managed(db, asset_id=asset_id)
-            return self._asset(db, asset_id)
+            return self._present_asset(db, self._asset(db, asset_id))
 
     def version(self, version_id):
         with self._transaction() as db:
             self._refresh_managed(db, version_id=version_id)
-            return self._version(db, version_id)
+            return self._present_version(db, self._version(db, version_id))
+
+    def _present_version(self, db, version, resolver=None):
+        from ..data_asset_relations import DataAssetRelations
+        return (resolver or DataAssetRelations(self, db)).present(version)
+
+    def _present_asset(self, db, asset, resolver=None):
+        from ..data_asset_relations import DataAssetRelations
+        resolver = resolver or DataAssetRelations(self, db)
+        asset = dict(asset)
+        if "versions" in asset:
+            asset["versions"] = [self._present_version(db, version, resolver) for version in asset["versions"]]
+            asset["latest_version"] = asset["versions"][0]
+        else:
+            asset["latest_version"] = self._present_version(db, asset["latest_version"], resolver)
+        return asset
 
     def list_assets(self, *, query="", benchmark_id="", publication_kind="", page=1, page_size=20):
         if (type(page) is not int or type(page_size) is not int or page < 1 or not 1 <= page_size <= 100
@@ -148,21 +163,28 @@ class DataAssetService:
         if query.strip():
             clauses.append("instr(lower(a.name || ' ' || a.description || ' ' || v.descriptor),lower(?))>0")
             values.append(query.strip())
-        if benchmark_id:
-            clauses.append("v.benchmark_id=?")
-            values.append(benchmark_id)
         if publication_kind:
             clauses.append("v.publication_kind=?")
             values.append(publication_kind)
         source = " FROM assets a JOIN versions v ON v.asset_id=a.id AND v.version=(SELECT MAX(version) FROM versions WHERE asset_id=a.id)"
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         with self._transaction() as db:
-            total = db.execute("SELECT COUNT(*)" + source + where, values).fetchone()[0]
-            ids = db.execute("SELECT a.id" + source + where + " ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
-                             (*values, page_size, (page - 1) * page_size)).fetchall()
+            from ..data_asset_relations import DataAssetRelations
+            resolver = DataAssetRelations(self, db)
+            if benchmark_id:
+                # Resolve legacy missing columns before pagination. Only frozen
+                # metadata is read here; episode bytes are checked for the page.
+                candidates = db.execute("SELECT a.id,v.id AS version_id" + source + where + " ORDER BY a.created_at DESC,a.id DESC", values).fetchall()
+                matching = [row for row in candidates if resolver.scope(self._version(db, row["version_id"]))["benchmark_id"] == benchmark_id]
+                total = len(matching)
+                ids = matching[(page - 1) * page_size:page * page_size]
+            else:
+                total = db.execute("SELECT COUNT(*)" + source + where, values).fetchone()[0]
+                ids = db.execute("SELECT a.id" + source + where + " ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
+                                 (*values, page_size, (page - 1) * page_size)).fetchall()
             for row in ids:
                 self._refresh_managed(db, asset_id=row[0])
-            items = [self._asset(db, row[0], detailed=False) for row in ids]
+            items = [self._present_asset(db, self._asset(db, row[0], detailed=False), resolver) for row in ids]
         return {"items": items, "total": total, "page": page, "page_size": page_size,
                 "pages": (total + page_size - 1) // page_size}
 
@@ -213,7 +235,7 @@ class DataAssetService:
         with self._transaction() as db:
             previous = self._idempotent(db, "register", key, spec)
             if previous is not None:
-                return previous
+                return self._present_asset(db, previous)
             source_id = spec["official_source_id"]
             if source_id:
                 source = self.registry.get(source_id)
@@ -255,7 +277,7 @@ class DataAssetService:
                 db.execute("INSERT INTO official_registrations VALUES (?,?)", (source_id, version_id))
             result = self._asset(db, asset_id)
             self._remember(db, "register", key, spec, result)
-            return result
+            return self._present_asset(db, result)
 
     def derive(self, asset_id, request, key=None):
         spec = DeriveVersion.model_validate(request).model_dump()
@@ -263,7 +285,7 @@ class DataAssetService:
         with self._transaction() as db:
             previous = self._idempotent(db, operation, key, spec)
             if previous is not None:
-                return previous
+                return self._present_version(db, previous)
             self._asset(db, asset_id, detailed=False)
             if self.dataset_assets is not None:
                 for parent_id in spec["parent_version_ids"]:
@@ -302,19 +324,21 @@ class DataAssetService:
             self._insert_version(db, asset_id, version_id, number, descriptor)
             result = self._version(db, version_id)
             self._remember(db, operation, key, spec, result)
-            return result
+            return self._present_version(db, result)
 
-    @staticmethod
-    def _references(db, version_id):
+    def _references(self, db, version_id):
         children = [{"kind": "DERIVED_VERSION", "id": row[0]} for row in db.execute(
             "SELECT p.child_id FROM parents p JOIN versions v ON v.id=p.child_id WHERE p.parent_id=? AND v.archived=0 ORDER BY p.child_id", (version_id,))]
         external = [{"kind": row[0], "id": row[1]} for row in db.execute(
             "SELECT owner_kind,owner_id FROM external_references WHERE version_id=? ORDER BY owner_kind,owner_id", (version_id,))]
+        from ..data_asset_relations import DataAssetRelations
+        known = {item["id"] for item in children}
+        children.extend({"kind": "DERIVED_VERSION", "id": child}
+                        for child in DataAssetRelations(self, db).children(version_id) if child not in known)
         return children + external
 
     def references(self, version_id):
-        with self.repository.lock:
-            db = self.repository.db
+        with self._transaction() as db:
             self._version(db, version_id)
             return {"version_id": version_id, "items": self._references(db, version_id)}
 
@@ -355,10 +379,13 @@ class DataAssetService:
             if not spec["archived"]:
                 if self.acquisitions is not None:
                     self.acquisitions.require_available(db, version_id)
-                parents = version["descriptor"]["process"]["parent_version_ids"]
+                from ..data_asset_relations import DataAssetRelations
+                parents = set(version["descriptor"]["process"]["parent_version_ids"])
+                parents.update(item["version_id"] for item in DataAssetRelations(self, db).parents(version)
+                               if item.get("identity_verified"))
                 if any(self._version(db, parent)["archived"] for parent in parents):
                     raise HTTPException(409, "请先恢复父版本")
                 if self.dataset_assets is not None:
                     self.dataset_assets.require_available(db, version_id)
             db.execute("UPDATE versions SET archived=? WHERE id=?", (int(spec["archived"]), version_id))
-            return self._version(db, version_id)
+            return self._present_version(db, self._version(db, version_id))
