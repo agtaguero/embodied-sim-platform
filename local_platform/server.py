@@ -1214,6 +1214,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_protocol_execution_api(app, protocol_execution)
     mount_robotwin_execution_api(app, robotwin_execution)
     mount_robocasa_execution_api(app, robocasa_execution)
+    from .evaluation_media import mount_evaluation_media_api
+    app.state.evaluation_media = mount_evaluation_media_api(app, manager)
     mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)
     mount_resource_execution_api(app, resource_execution)

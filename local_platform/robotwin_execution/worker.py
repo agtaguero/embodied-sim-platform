@@ -350,7 +350,8 @@ def execute(request, *, cancelled=lambda: False):
                         break
                     result = run_candidate(ledger, stream, native, policy, root,
                                            cancelled=lambda: cancelled() or time.monotonic() >= deadline,
-                                           max_wall_seconds=min(7200, remaining), capture=request["capture"])
+                                           max_wall_seconds=min(7200, remaining), capture=request["capture"],
+                                           outer_run_id=request["run_id"])
                     state = result["state"]
                 finally:
                     budget.settle(reserved, time.monotonic() - started)

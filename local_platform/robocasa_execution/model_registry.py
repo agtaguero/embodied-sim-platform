@@ -100,6 +100,7 @@ def _input_paths(binding, config, runtimes):
                 if head.startswith("ref: ") and (common / head[5:]).is_file():
                     add([common / head[5:]])
     add([ROOT / "local_platform/benchmark_context.py"])
+    add(ROOT / "local_platform" / name for name in ("native_episode_media.py", "media.py"))
     add((ROOT / "local_platform/robocasa_execution").glob("*.py"))
     add(ROOT / "local_platform/robotwin_execution" / name for name in ("model_registry.py", "policy.py", "worker.py", "io.py"))
     add(ROOT / "local_platform" / name for name in ("model_control.py", "vla/control.py", "runners/robocasa.py"))

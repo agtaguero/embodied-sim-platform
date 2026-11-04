@@ -11,7 +11,8 @@ const seconds = (value: number) => `${Number.isFinite(value) ? value.toFixed(1) 
 export default function RunMedia({run}: {run: Run}) {
   const active = run.status === 'queued' || run.status === 'running'
   const mode = run.capture_mode || 'none'
-  const [media, setMedia] = useState<RunMediaRecord | null>(null)
+  const [mediaState, setMedia] = useState<{runId: string; value: RunMediaRecord | null}>({runId: run.id, value: null})
+  const media = mediaState.runId === run.id ? mediaState.value : null
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [selectedFile, setSelectedFile] = useState('')
@@ -36,7 +37,7 @@ export default function RunMedia({run}: {run: Run}) {
       try {
         const record = await api<RunMediaRecord>(`/runs/${encodeURIComponent(run.id)}/media`, {signal: controller.signal})
         if (stopped) return
-        setMedia(record); setError('')
+        setMedia({runId: run.id, value: record}); setError('')
         again = active || record.status === 'waiting' || record.status === 'recording'
       } catch (reason) {
         if (stopped) return
@@ -47,6 +48,8 @@ export default function RunMedia({run}: {run: Run}) {
     void poll()
     return () => { stopped = true; controller.abort(); if (timer) window.clearTimeout(timer) }
   }, [run.id, active, mode, retry])
+
+  useEffect(() => {setSelectedFile(''); setPreferredView(null); setSpeed(1); setError(''); setFrameError(false); setVideoError(false)}, [run.id])
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = speed

@@ -75,6 +75,12 @@ def _conflict(exc):
 class RoboCasaExecutionService:
     def __init__(self, manager, plans, registry):
         self.manager, self.store, self.plans, self.registry = manager, manager.store, plans, registry
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        except (ImportError, OSError, RuntimeError):
+            ffmpeg = os.environ.get("SIM_PLATFORM_FFMPEG", "")  # Worker records capture failure independently.
+        self.ffmpeg = ffmpeg if Path(ffmpeg).is_absolute() else ""
         self.directory = _ordinary_path(manager.directory.absolute(), directory=True) / "robocasa-executions"
         EpisodeArtifacts(self.directory)
         with self.store.lock:
@@ -430,7 +436,7 @@ class RoboCasaExecutionService:
                 "backend_id": "mujoco", "task_id": cases[state["cursor"]]["task_id"], "model_id": value["model_id"],
                 "purpose": "model_evaluation", "policy_id": "registered", "episodes": stream["requested_cases"],
                 "seed": stream["eval_seed"], "max_steps": max(case["max_steps"] for case in cases),
-                "max_wall_seconds": budget["wall_seconds"], "capture_mode": "preview" if value["capture"] else "none",
+                "max_wall_seconds": budget["wall_seconds"], "capture_mode": "video" if value["capture"] else "none",
                 "execution_binding": {"robocasa_definition_sha256": digest(value), "runtime_sha256": value["runtime_sha256"],
                                       "model_sha256": value["model_binding"]["identity_sha256"]},
                 "_robocasa_budget": budget, "_robocasa_resume": resume}
@@ -538,7 +544,7 @@ class RoboCasaExecutionService:
                     self.store.update(run_id, status="running", started_at=now())
                     process = subprocess.Popen([value["model_binding"]["native_python"], "-u", "-m", "local_platform.robocasa_execution.worker",
                         "--request", str(folder / "request-private.json"), "--parent-pid", str(os.getpid())], cwd=ROOT,
-                        env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"}, stdout=log, stderr=subprocess.STDOUT,
+                        env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1", "SIM_PLATFORM_FFMPEG": self.ffmpeg}, stdout=log, stderr=subprocess.STDOUT,
                         start_new_session=True, pass_fds=tuple(request["lease_fds"]))
                     self.manager.processes[run_id] = process
                 deadline = time.monotonic() + budget["wall_seconds"]
@@ -629,7 +635,7 @@ class RoboCasaExecutionService:
         attempt = self._attempt(identifier, stream_id, attempt_id)
         refs = {item["path"]: item for item in attempt["references"]}
         roles = attempt["metadata"].get("roles", {})
-        permitted = {"initial", "trajectory", "final", "initial_observation", "final_observation"}
+        permitted = {"initial", "trajectory", "final", "initial_observation", "final_observation", "media"}
         if (not isinstance(roles, dict) or set(roles) - permitted or len(refs) != len(attempt["references"])
                 or set(roles.values()) != set(refs)
                 or attempt["completed"] and not {"initial", "trajectory", "final"} <= set(roles)):
@@ -650,7 +656,7 @@ class RoboCasaExecutionService:
                 if role in {"initial", "final"}:
                     if document.get("case_id") != attempt["case_id"] or document.get("attempt_id") != attempt_id:
                         raise ValueError("Boundary evidence belongs to another case attempt")
-                else:
+                elif role != "media":
                     document = io.summary(decode_observation(document))
                 documents[role] = document
         if attempt["completed"] and (trace["records"] != attempt["steps"]

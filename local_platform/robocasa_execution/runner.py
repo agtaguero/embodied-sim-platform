@@ -16,13 +16,15 @@ import time
 import uuid
 
 from . import io
+from ..native_episode_media import EpisodeMedia
 from .artifacts import EpisodeArtifacts
 from .policy import (EXECUTION_HORIZON, _chunk, _digest, _json, _validate_state, _pack_action_chunk,
                      encode_observation)
 
 SOURCE_FILES = ("runner.py", "artifacts.py", "ledger.py", "contract.py", "native.py",
                 "io.py", "process.py", "policy.py", "worker.py", "probe.py",
-                "../robotwin_execution/worker.py", "../robotwin_execution/policy.py")
+                "../robotwin_execution/worker.py", "../robotwin_execution/policy.py",
+                "../native_episode_media.py", "../media.py")
 INITIAL_RNG = {"implementation": "threefry2x32", "key_data": [0, 0]}
 MAX_REPLAY_RENDER_DIAGNOSTICS = 32
 
@@ -341,8 +343,13 @@ class OrderedRunner:
         roles = attempt["metadata"].get("roles", {})
         required = {"initial", "trajectory", "final"}
         captured = {"initial_observation", "final_observation"}
-        if set(roles) not in (required, required | captured) or set(roles.values()) != set(refs):
+        image_roles = set(roles) - {"media"}
+        if image_roles not in (required, required | captured) or set(roles.values()) != set(refs):
             raise ReconstructionError("Completed episode evidence roles are incomplete")
+        if "media" in roles:
+            if attempt["metadata"].get("media", {}).get("manifest") != refs[roles["media"]]:
+                raise ReconstructionError("Episode media reference differs from its ledger metadata")
+            self.store.read_json(refs[roles["media"]])
         initial, final = (self.store.read_json(refs[roles[name]]) for name in ("initial", "final"))
         for value in (initial, final):
             if value.get("case_id") != case["case_id"] or value.get("attempt_id") != attempt["attempt_id"]:
@@ -417,6 +424,8 @@ class OrderedRunner:
         prefix = f"{self.stream_id}/{attempt_id}"
         refs, roles, writer = [], {}, None
         steps, success, outcome, error, phase = 0, False, "error", None, "reset"
+        media = EpisodeMedia(self.store.root / prefix, enabled=self.capture, camera=io.CAMERAS[0],
+                             outer_run_id=self.owner_id, width=256, height=256)
         before = deepcopy(state)
         actions_before = self.actions
 
@@ -427,6 +436,8 @@ class OrderedRunner:
 
         try:
             obs, initial = self._open(case)
+            media.origin = initial.get("simulation_time")
+            media.capture(obs["images"][io.CAMERAS[0]], step=0, simulation_time=media.origin)
             save("initial", {"schema": "robocasa-episode-initial.v1", "case_id": case["case_id"],
                              "attempt_id": attempt_id, "native": initial, "policy_before": before})
             if self.capture:
@@ -453,6 +464,8 @@ class OrderedRunner:
                         row.update(chunk=_pack_action_chunk(chunk), forward=evidence)
                     obs, result = self._step(action, steps + 1, case["max_steps"])
                     steps += 1
+                    media.capture(obs["images"][io.CAMERAS[0]], step=steps,
+                                  simulation_time=result.get("simulation_time"))
                     row["after"] = result
                     writer.append(row)
                     success = result["success"]
@@ -486,8 +499,15 @@ class OrderedRunner:
         finally:
             if writer is not None:
                 writer.close()
+        recorded = media.finish(complete=outcome in {"success", "task_failure"})
+        if recorded is not None and recorded.get("manifest"):
+            ref = {**recorded["manifest"], "path": f"{prefix}/media.json"}
+            recorded["manifest"] = ref
+            refs.append(ref)
+            roles["media"] = ref["path"]
         attempt = self.ledger.finish(token, outcome=outcome, steps=steps, success=success,
                                      metadata={"schema": "robocasa-episode-result.v1", "roles": roles,
+                                               **({"media": recorded} if recorded is not None else {}),
                                                "phase": phase, "error": error,
                                                "attempted_native_actions": self.actions - actions_before,
                                                "reference_pipeline_conformance": "NOT_VERIFIED",

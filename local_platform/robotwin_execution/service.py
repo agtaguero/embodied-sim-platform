@@ -49,6 +49,12 @@ def reference(path):
 class RoboTwinExecutionService:
     def __init__(self, manager, plans, registry):
         self.manager, self.store, self.plans, self.registry = manager, manager.store, plans, registry
+        try:
+            import imageio_ffmpeg
+            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        except (ImportError, OSError, RuntimeError):
+            ffmpeg = os.environ.get("SIM_PLATFORM_FFMPEG", "")  # Worker records capture failure independently.
+        self.ffmpeg = ffmpeg if Path(ffmpeg).is_absolute() else ""
         self.directory = (manager.directory / "robotwin-executions").resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.database = (manager.directory / "platform.sqlite3").resolve()
@@ -405,7 +411,7 @@ class RoboTwinExecutionService:
                    "backend_id": "sapien", "task_id": stream["task_id"], "model_id": value["model_id"],
                    "purpose": "model_evaluation", "policy_id": "registered", "episodes": stream["requested_slots"],
                    "seed": 100000 * (1 + stream["eval_seed"]), "max_steps": stream["max_steps"],
-                   "max_wall_seconds": min(budget["wall_seconds"], 7200), "capture_mode": "preview" if value["capture"] else "none",
+                   "max_wall_seconds": min(budget["wall_seconds"], 7200), "capture_mode": "video" if value["capture"] else "none",
                    "execution_binding": {"robotwin_definition_sha256": digest(value), "runtime_sha256": stream["runtime_sha256"],
                                          "model_sha256": value["model_binding"]["identity_sha256"]},
                    "_robotwin_budget": budget, "_robotwin_resume": bool(resume)}
@@ -480,7 +486,7 @@ class RoboTwinExecutionService:
                     self.store.update(run_id, status="running", started_at=now())
                     process = subprocess.Popen([value["model_binding"]["native_python"], "-u", "-m", "local_platform.robotwin_execution.worker",
                         "--request", str(folder / "request-private.json"), "--parent-pid", str(os.getpid())], cwd=ROOT,
-                        env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"}, stdout=log, stderr=subprocess.STDOUT,
+                        env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1", "SIM_PLATFORM_FFMPEG": self.ffmpeg}, stdout=log, stderr=subprocess.STDOUT,
                         start_new_session=True, pass_fds=tuple(request["lease_fds"]))
                     self.manager.processes[run_id] = process
                 deadline = time.monotonic() + run["max_wall_seconds"] + 30

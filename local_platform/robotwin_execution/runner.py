@@ -14,6 +14,7 @@ import uuid
 
 from . import io
 from .policy import PolicyError, PolicyRemoteError
+from ..native_episode_media import EpisodeMedia
 
 MAX_ARTIFACT_BYTES = 8 * 1024**2
 
@@ -41,11 +42,11 @@ def _artifact(path, value):
 
 
 def run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled=lambda: False,
-                  max_wall_seconds=1800, capture=True):
+                  max_wall_seconds=1800, capture=True, outer_run_id=None):
     """Close the native worker even if pre-dispatch identity/RNG checks fail."""
     try:
         return _run_candidate(ledger, stream_id, native, policy, output_root, cancelled=cancelled,
-                              max_wall_seconds=max_wall_seconds, capture=capture)
+                              max_wall_seconds=max_wall_seconds, capture=capture, outer_run_id=outer_run_id)
     except BaseException as original:
         try:
             native.close()
@@ -70,7 +71,7 @@ def _save_images(output, value, prefix):
     return images
 
 
-def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled, max_wall_seconds, capture):
+def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled, max_wall_seconds, capture, outer_run_id):
     """Attempt only the cursor seed; preserve physical failures as final slots.
 
     native and policy are injected to keep simulators/model imports in their own
@@ -79,6 +80,9 @@ def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled,
     """
     if type(capture) is not bool:
         raise ValueError("Capture must be an explicit boolean")
+    if outer_run_id is not None and (not isinstance(outer_run_id, str) or not 1 <= len(outer_run_id) <= 240):
+        raise ValueError("Invalid outer run identifier")
+    ownership = {"outer_run_id": outer_run_id} if outer_run_id is not None else {}
     if type(max_wall_seconds) not in (int, float) or not 1 <= max_wall_seconds <= 7200:
         raise ValueError("Candidate wall budget must be in [1,7200] seconds")
     output_root = Path(output_root)
@@ -125,10 +129,14 @@ def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled,
             raise ValueError("Policy process did not restore the exact recorded RNG cursor")
     before_ref = _artifact(output / "policy-before.json", current)
     token = ledger.begin_candidate(stream_id, run_id=run_id, key=run_id + ":begin",
-                                   references=[before_ref], expected_sequence=context["state"]["sequence"])
+                                   references=[before_ref], metadata=ownership,
+                                   expected_sequence=context["state"]["sequence"])
     deadline = time.monotonic() + max_wall_seconds
     phase, outcome, error, success, cleanup_error = "expert", None, None, False, None
     references, metadata, returned_actions, images = [before_ref], {}, 0, {}
+    media = EpisodeMedia(output, enabled=capture, camera="cam_high", outer_run_id=outer_run_id,
+                         width=320, height=240)
+    media_time = None
     trace_path = output / "actions.jsonl"
     trace = trace_path.open("xb")
     trace_digest, trace_bytes = hashlib.sha256(), 0
@@ -169,6 +177,7 @@ def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled,
             stage("expert_validated", {"plan_success": True, "check_success": True}, references[-1:])
             phase = "setup"
             reset = native.reset(token["candidate_seed"], token["slot_index"], expert["episode_info"])
+            media.origin = media_time = reset.get("simulation_time")
             references.append(_artifact(output / "initialization.json", reset))
             check()
             if reset["step_lim"] != ledger.state(stream_id)["binding"]["max_steps"]:
@@ -188,6 +197,7 @@ def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled,
             while not native_done:
                 check()
                 obs = io.observation(native.observation(), reset["instruction"])
+                media.capture(obs["images"]["cam_high"], step=returned_actions, simulation_time=media_time)
                 if capture and not images:
                     phase = "evidence"
                     images.update(_save_images(output, obs, "before"))
@@ -201,6 +211,7 @@ def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled,
                     before = io.summary(obs)
                     phase = "rollout"
                     transition = native.step(command)
+                    media_time = transition.get("simulation_time")
                     returned_actions = native.returned_actions
                     success = bool(transition["eval_success"])
                     native_done = success or transition["take_action_cnt"] >= reset["step_lim"]
@@ -214,9 +225,11 @@ def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled,
                     # Native evaluator refreshes observations between chunk actions.
                     if offset + 1 < len(chunk):
                         obs = io.observation(native.observation(), reset["instruction"])
+                        media.capture(obs["images"]["cam_high"], step=returned_actions, simulation_time=media_time)
             phase = "evidence"
             if capture:
                 final_obs = io.observation(native.observation(), reset["instruction"])
+                media.capture(final_obs["images"]["cam_high"], step=returned_actions, simulation_time=media_time)
                 images.update(_save_images(output, final_obs, "after"))
             metadata["returned_policy_chunks"] = forwards
             phase = "rollout"
@@ -278,6 +291,12 @@ def _run_candidate(ledger, stream_id, native, policy, output_root, *, cancelled,
         except Exception as exc:
             outcome, success, error = "worker_error", False, f"Policy cursor persistence failed: {type(exc).__name__}: {exc}"
     references.append({"path": str(trace_path), "sha256": trace_digest.hexdigest(), "size_bytes": trace_bytes})
+    recorded = media.finish(complete=outcome == "task_result")
+    if recorded is not None:
+        metadata["media"] = recorded
+        if recorded.get("manifest"):
+            references.append(recorded["manifest"])
+    metadata.update(ownership)
     metadata.update(error=error[:2000] if error else None, phase=phase, cleanup_error=cleanup_error[:2000] if cleanup_error else None,
                     reference_pipeline_conformance="NOT_VERIFIED")
     result = {"token": token, "outcome": outcome, "success": success, "returned_actions": returned_actions,
@@ -316,6 +335,8 @@ def recover_finished_candidate(ledger, stream_id, output_root):
     if (set(result) != {"token", "outcome", "success", "returned_actions", "metadata", "references", "images"}
             or result["token"] != token):
         raise ValueError("Durable result does not match the active candidate")
+    if result["metadata"].get("outer_run_id") != attempt["begin_document"].get("metadata", {}).get("outer_run_id"):
+        raise ValueError("Durable candidate changed its outer run ownership")
     for reference in result["references"] + list(result["images"].values()):
         file = Path(reference["path"])
         if (file.is_symlink() or file.resolve().parent != directory or reference["size_bytes"] > MAX_ARTIFACT_BYTES):
