@@ -1222,6 +1222,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.dataset_compositions = dataset_compositions
     mount_protocol_execution_api(app, protocol_execution)
     mount_robotwin_execution_api(app, robotwin_execution)
+    from .robotwin_task_dispatch import mount_robotwin_task_dispatch_api
+    app.state.robotwin_task_dispatch = mount_robotwin_task_dispatch_api(app, lifecycle, robotwin_execution)
     mount_robocasa_execution_api(app, robocasa_execution)
     from .evaluation_media import mount_evaluation_media_api
     app.state.evaluation_media = mount_evaluation_media_api(app, manager)
