@@ -1,0 +1,228 @@
+"""Isolated control-plane deletion; fabricated bindings, no engine/model runs."""
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+import threading
+
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+import pytest
+
+from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+from local_platform.protocol_plans import mount_protocol_plans_api
+from test_protocol_execution_service import setup as protocol_setup
+from test_robotwin_execution_service import service as robotwin_service
+from test_robocasa_execution_service import service as robocasa_service
+from test_composed_evaluations import setup as composed_setup
+
+
+@pytest.fixture(params=["protocol", "robotwin", "robocasa"])
+def bound(request):
+    benchmark = request.param
+    if benchmark == "protocol":
+        original, manager, plans, _, payload, _, _ = request.getfixturevalue("protocol_setup")
+        budget = None
+    else:
+        original = request.getfixturevalue(benchmark + "_service")
+        manager, plans, payload, budget = original.manager, original.plans, original.test.payload, original.test.budget
+    services = [original if benchmark == kind else None for kind in ("protocol", "robotwin", "robocasa")]
+    lifecycle, plans, *facades = bind_evaluation_lifecycle(manager, plans, *services)
+    facade = next(item for item in facades if item is not None)
+    setattr(manager, benchmark + "_execution", facade)
+    app = FastAPI()
+    mount_evaluation_lifecycle_api(app, lifecycle)
+    mount_protocol_plans_api(app, plans)
+    if benchmark == "protocol":
+        from local_platform.protocol_execution.api import mount_protocol_execution_api as mount
+    elif benchmark == "robotwin":
+        from local_platform.robotwin_execution.api import mount_robotwin_execution_api as mount
+    else:
+        from local_platform.robocasa_execution.api import mount_robocasa_execution_api as mount
+    mount(app, facade)
+    with TestClient(app) as client:
+        yield lifecycle, plans, facade, original, deepcopy(payload), budget, client
+
+
+def enqueue(service, execution, budget):
+    if service.kind == "protocol_execution":
+        service.execute(execution["id"])
+    else:
+        service.enqueue(execution["id"], execution["streams"][0]["stream_id"], budget)
+
+
+def runs(service, identifier):
+    table = "protocol_case_attempts" if service.kind == "protocol_execution" else service.kind.replace("_execution", "_stream_runs")
+    return service.store.db.execute(f"SELECT run_id FROM {table} WHERE execution_id=?", (identifier,)).fetchall()
+
+
+def ended(service, identifier):
+    for row in runs(service, identifier):
+        service.store.update(row[0], status="succeeded", finished_at="synthetic-end")
+
+
+def test_delete_keeps_frozen_bytes_and_run_artifacts_but_blocks_all_mutations(bound):
+    lifecycle, plans, service, original, payload, budget, client = bound
+    execution = service.create(payload, "saved-key")
+    enqueue(service, execution, budget)
+    url = "/api/" + service.table.replace("_", "-") + "/" + execution["id"]
+    assert client.delete(url).status_code == 409
+    ended(service, execution["id"])
+    run_ids = [row[0] for row in runs(service, execution["id"])]
+    marker = service.manager.directory / "runs" / run_ids[0] / "retained.txt"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("historical evidence")
+    before = tuple(service.store.db.execute(f"SELECT document,sha256 FROM {service.table} WHERE id=?", (execution["id"],)).fetchone())
+    response = client.delete(url)
+    assert response.status_code == 200, response.text
+    assert response.json()["retained_runs"]
+    assert client.delete(url).json() == response.json()
+    historical = client.get(url).json()
+    assert historical["deleted"] and historical["deleted_at"] == response.json()["deleted_at"]
+    assert not historical["can_resume"] and not historical["can_execute"]
+    assert all(not stream["can_resume"] and not stream["can_execute"] for stream in historical.get("streams", []))
+    assert marker.read_text() == "historical evidence"
+    assert all(service.store.get(identifier)["status"] == "succeeded" for identifier in run_ids)
+    assert before == tuple(service.store.db.execute(f"SELECT document,sha256 FROM {service.table} WHERE id=?", (execution["id"],)).fetchone())
+    assert original._load(execution["id"])  # Media/ledger readers still have their binding.
+    assert service.list()["total"] == 0
+    if service.kind == "protocol_execution":
+        assert len(service.cases(execution["id"])["items"]) == len(run_ids)
+        assert service.options(payload["plan_id"])["executions"] == []
+        actions = [lambda: service.execute(execution["id"]), lambda: service.resume(execution["id"])]
+    else:
+        actions = [lambda: service.enqueue(execution["id"], execution["streams"][0]["stream_id"], budget, resume=True)]
+    for action in actions + [lambda: service.create(payload, "saved-key")]:
+        with pytest.raises(HTTPException) as caught:
+            action()
+        assert caught.value.status_code == 409 and "删除" in caught.value.detail
+    if service.kind == "protocol_execution":
+        with pytest.raises(HTTPException, match="相同配置任务已删除"):
+            service.create(payload, "new-key")
+        assert service.store.db.execute("SELECT 1 FROM protocol_execution_keys WHERE key='new-key'").fetchone() is None
+    else:
+        assert service.create(payload, "new-key")["id"] != execution["id"]
+
+
+@pytest.mark.parametrize("owner", ["executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup"])
+def test_terminal_status_does_not_bypass_active_process_or_cleanup(bound, owner):
+    lifecycle, _, service, _, payload, budget, _ = bound
+    execution = service.create(payload)
+    enqueue(service, execution, budget)
+    ended(service, execution["id"])
+    identifier = runs(service, execution["id"])[0][0]
+    owners = getattr(service.manager, owner)
+    if isinstance(owners, set):
+        owners.add(identifier)
+    else:
+        owners[identifier] = object()
+    try:
+        with pytest.raises(HTTPException) as error:
+            lifecycle.delete(service.kind, execution["id"])
+        assert error.value.status_code == 409
+        assert not service.get(execution["id"])["deleted"]
+    finally:
+        if isinstance(owners, set):
+            owners.discard(identifier)
+        else:
+            del owners[identifier]
+
+
+def test_sql_pagination_and_plan_dependency_guard(bound):
+    lifecycle, plans, service, original, payload, _, client = bound
+    identifiers = []
+    for number in range(4):
+        plan = plans.copy(payload["plan_id"], f"page-{number}")
+        identifiers.append(service.create({**payload, "plan_id": plan["id"]})["id"])
+    ordered = service.list()["items"]
+    removed = ordered[0]
+    plan_url = "/api/protocol-plans/" + removed["plan_id"]
+    error = client.delete(plan_url)
+    assert error.status_code == 409 and removed["id"] in error.json()["detail"]
+    lifecycle.delete(service.kind, removed["id"])
+    assert service.list(offset=0, limit=1)["items"][0]["id"] == ordered[1]["id"]
+    assert service.list(offset=2, limit=1)["items"][0]["id"] == ordered[3]["id"]
+    assert service.list(offset=3, limit=1) == {"items": [], "total": 3, "offset": 3, "limit": 1}
+    assert client.delete(plan_url).status_code == 200
+    assert plans.get(removed["plan_id"])["deleted"]
+    assert service.get(removed["id"])["deleted"]
+    assert all(item["id"] != removed["plan_id"] for item in plans.list()["items"])
+    assert plans.list(limit=1)["total"] == 4  # Four copies + fixture source, one deleted.
+    assert original.plans is plans
+    with pytest.raises(HTTPException, match="删除"):
+        service.create({**payload, "plan_id": removed["plan_id"]})
+    with pytest.raises(HTTPException, match="删除"):
+        service.preview({**payload, "plan_id": removed["plan_id"]})
+    for collection in (plans, service):
+        with pytest.raises(HTTPException) as error:
+            collection.list(offset=2**70)
+        assert error.value.status_code == 422
+
+
+@pytest.mark.parametrize("kind,path", [("plan", "protocol-plans"), ("task_set", "protocol-task-sets")])
+def test_plan_and_task_set_deletion_is_readable_and_cannot_replay_keys(protocol_setup, kind, path):
+    original, manager, old_plans, _, payload, _, _ = protocol_setup
+    lifecycle, plans, _, _, _ = bind_evaluation_lifecycle(manager, old_plans, original, None, None)
+    selection = plans.get(payload["plan_id"])["selection"]
+    spec = {"name": "delete-only", "selection": selection}
+    record = plans.create(spec, "create-key", kind=kind)
+    copy = plans.copy(record["id"], "copy", "copy-key", kind=kind)
+    before = old_plans.get(record["id"], kind=kind, full=True)
+    app = FastAPI()
+    mount_protocol_plans_api(app, plans)
+    mount_evaluation_lifecycle_api(app, lifecycle)
+    with TestClient(app) as client:
+        assert client.delete(f"/api/{path}/absent").status_code == 404
+        assert client.delete(f"/api/{path}/{copy['id']}").status_code == 200
+        with pytest.raises(HTTPException, match="删除"):
+            plans.copy(record["id"], "copy", "copy-key", kind=kind)
+        assert client.delete(f"/api/{path}/{record['id']}").status_code == 200
+        assert old_plans.get(record["id"], kind=kind, full=True) == before
+        assert client.get(f"/api/{path}/{record['id']}/cases").status_code == 200
+        assert client.get(f"/api/{path}/{record['id']}/export").status_code == 200
+        for action in (lambda: plans.create(spec, "create-key", kind=kind),
+                       lambda: plans.copy(record["id"], "another", kind=kind),
+                       lambda: plans.archive(record["id"], False, kind=kind),
+                       lambda: plans.create({**spec, "source": {"kind": kind, "id": record["id"], "plan_sha256": record["plan"]["sha256"]}})):
+            with pytest.raises(HTTPException, match="删除"):
+                action()
+        assert not any(item["deleted"] for item in plans.list(kind=kind)["items"])
+
+
+def test_competing_enqueue_and_delete_are_serialized(bound):
+    lifecycle, _, service, _, payload, budget, _ = bound
+    execution = service.create(payload)
+    barrier = threading.Barrier(2)
+    def action(delete):
+        barrier.wait(timeout=3)
+        try:
+            return lifecycle.delete(service.kind, execution["id"]) if delete else enqueue(service, execution, budget)
+        except HTTPException as exc:
+            return exc.status_code
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(action, delete) for delete in (False, True)]
+        results = [future.result(timeout=15) for future in futures]
+    assert results.count(409) == 1
+    if service.get(execution["id"])["deleted"]:
+        assert not runs(service, execution["id"])
+    else:
+        assert runs(service, execution["id"])
+
+
+def test_composed_dependencies_remain_visible_and_deleted_sources_cannot_create_new_batch(composed_setup):
+    composed, manager, old_plans, original, payload, _ = composed_setup
+    lifecycle, plans, service, _, _ = bind_evaluation_lifecycle(manager, old_plans, original, None, None)
+    composed.plans, composed.executions = plans, service
+    composed = lifecycle.bind_composed(composed)
+    definition = composed.create(payload)
+    source = payload["members"][0]["plan_id"]
+    with pytest.raises(HTTPException) as caught:
+        lifecycle.delete("plan", source)
+    assert definition["id"] in caught.value.detail and "组合方案" in caught.value.detail
+    composed.archive(definition["id"])
+    lifecycle.delete("plan", source)
+    assert composed.get(definition["id"])["archived"]
+    for action in (lambda: composed.create(payload), lambda: composed.create_run(definition["id"]),
+                   lambda: composed.copy(definition["id"], {"name": "copy"}),
+                   lambda: composed.archive(definition["id"], False)):
+        with pytest.raises(HTTPException, match="删除"):
+            action()
+    assert composed.list_runs()["total"] == 0

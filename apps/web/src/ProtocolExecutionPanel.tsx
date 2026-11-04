@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
+import {DeletedEvaluationNotice, evaluationActive} from './DeleteEvaluationDialog'
 import type {ModelOptionIdentity} from './external-models'
 import type {CaptureMode, Run} from './api'
 import RunMedia from './RunMedia'
@@ -18,7 +19,7 @@ export type Binding = {
   reference_seed?: number | null; capture_mode?: CaptureMode
   denominators?: {protocol_expected_cases: number; reference_selected_cases: number}
 }
-export type Execution = Binding & {id: string; created_at: string; started: boolean; can_resume: boolean; counts: Partial<Record<Status, number>>; progress: Progress}
+export type Execution = Binding & {deleted?: boolean; deleted_at?: string | null; id: string; created_at: string; started: boolean; can_resume: boolean; counts: Partial<Record<Status, number>>; progress: Progress}
 type Episode = {outcome?: string; success?: boolean | number; steps?: number; termination?: unknown; images?: Record<string, {path: string; sha256?: string}>; error?: unknown
   init_state_index?: number; initial_state_file_sha256?: string; reference_state_sha256?: string
   restored_full_state?: {sha256?: string}; initial_full_state?: {sha256?: string}
@@ -34,7 +35,7 @@ type Case = {
 }
 type Page<T> = {items: T[]; total: number}
 export type Options = {models: ModelOption[]; defaults: {capture: boolean}; supported_protocol_ids: string[]}
-export type Plan = {id: string; name?: string; archived: boolean; protocolId: string; classification: string}
+export type Plan = {deleted?: boolean; id: string; name?: string; archived: boolean; protocolId: string; classification: string}
 
 const referenceProtocol = 'libero-full130-reference.v1'
 const pageSize = 25
@@ -68,7 +69,7 @@ export function Qualification({value}: {value: Binding}) {
   </div>
 }
 
-export default function ProtocolExecutionPanel({plan, onSelectRun, active = true, navigation, onNavigate}: {plan: Plan; onSelectRun?: (run: Run) => void; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
+export default function ProtocolExecutionPanel({plan, onSelectRun, active = true, navigation, onNavigate, onDelete}: {plan: Plan; onDelete?: () => void; onSelectRun?: (run: Run) => void; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const executionId = navigation?.get('execution') || ''
   const area = ['cases', 'evidence'].includes(navigation?.get('area') || '') ? navigation!.get('area')! : 'run'
   const caseId = navigation?.get('case') || ''
@@ -157,7 +158,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
     finally {if (actionController.current === controller) {actionController.current = null; setBusy('')}}
   }
   const command = (action: 'execute' | 'resume' | 'cancel') => act({execute: '启动任务', resume: '恢复任务', cancel: '取消任务'}[action], async signal => {
-    if (!selected || action !== 'cancel' && (plan.archived || !supported || optionsError || detailError)) return
+    if (!selected || selected.deleted || action !== 'cancel' && (plan.deleted || plan.archived || !supported || optionsError || detailError)) return
     const value = await api<Execution>(`/protocol-executions/${encodeURIComponent(executionId)}/${action}`, {method: 'POST', signal})
     if (signal.aborted) return
     setExecution(value); setRevision(old => old + 1)
@@ -196,6 +197,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
     {detailError && <p className="tw-error" role="alert">{detailError}</p>}
     {selected && <div aria-label="冻结执行详情">
       <div className="pe-heading"><div><span className="tw-note">已保存任务 · {selected.id.slice(0, 15)}</span><h2>{plan.name || 'Libero 固定方案任务'}</h2><p>{selected.model_name} · {selected.model_id.slice(0, 12)} · {new Date(selected.created_at).toLocaleString('zh-CN')}</p></div><span className={`badge status-${statusClass(selected.status)}`}>{names[selected.status]}</span></div>
+      {selected.deleted ? <DeletedEvaluationNotice deletedAt={selected.deleted_at}/> : onDelete && <div className="tw-actions"><button className="button danger-outline" disabled={!!busy || evaluationActive(selected)} onClick={onDelete}>删除任务</button></div>}
       <nav className="tw-tabs" aria-label="任务详情区域">{([['run','运行与进度'],['cases','案例与结果'],['evidence','身份与证据']] as const).map(([key,label]) => <button key={key} aria-pressed={area === key} onClick={() => onNavigate?.({execution: executionId, plan: plan.id, area: key})}>{label}</button>)}</nav>
       {notice && <p className="tw-note" role="status">{notice}</p>}
       {error && <p className="tw-error" role="alert">{error}</p>}
@@ -204,12 +206,12 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
         {optionsError && <p className="tw-error" role="alert">执行能力读取失败：{optionsError}</p>}
         {plan.archived && <p className="tw-warning">原方案已归档，不能启动或恢复；可继续查看结果或取消正在执行的任务。</p>}
         {options && !supported && <p className="tw-warning">此历史协议当前未开放执行，记录与结果仍保留。</p>}
-        <div className="tw-actions">
+        {!selected.deleted && !plan.deleted && <div className="tw-actions">
           <button className="button primary" disabled={!!busy || detailLoading || !!detailError || !!optionsError || plan.archived || selected.started || !selected.execution_available || !supported} onClick={() => void command('execute')}>启动任务</button>
           <button className="button secondary" disabled={!!busy || detailLoading || !!detailError || !!optionsError || plan.archived || !selected.can_resume || !supported} onClick={() => void command('resume')}>恢复取消／异常案例</button>
           <button className="button secondary" disabled={!!busy || !isActive(selected.status)} onClick={() => void command('cancel')}>取消任务</button>
           <button className="button secondary" disabled={!!busy} onClick={() => setRevision(value => value + 1)}>刷新状态</button>
-        </div>
+        </div>}
         {progress && <><div className="tw-metrics">{[['固定有效分母',progress.denominator],['已正常完成',progress.completed_cases],['任务成功',progress.successes],['正常任务失败',Math.max(0,progress.completed_cases-progress.successes)]].map(([label,value]) => <div key={label}><span>{label}</span><strong>{count(Number(value))}</strong></div>)}</div><p>执行异常 {selected.counts.failed || 0} · 已取消 {selected.counts.cancelled || 0} · 尚未发起（含阻塞） {Math.max(0,selected.requested_cases-attempted)} · 排队 {selected.counts.queued || 0} · 运行 {selected.counts.running || 0}</p><p>有效结果覆盖率 {percent(progress.coverage)} · 自定义案例成功率 {progress.success_rate == null ? '结果未齐，暂不计算' : percent(progress.success_rate)}</p></>}
         {!!selected.reasons.length && <details><summary>固定资格与限制说明</summary><Qualification value={selected}/></details>}
         <p className="tw-note">恢复仅追加取消或执行异常案例的尝试，正常结束的任务失败仍保留在分母中。启动和恢复会重新核对方案、模型、环境与实现身份。</p>
@@ -265,15 +267,15 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
   </section>
 }
 
-export function ProtocolExecutionWorkspace({planId, active, navigation, onNavigate, onSelectRun}: {planId: string; active: boolean; navigation?: URLSearchParams; onNavigate: (values: Record<string, string | undefined>) => void; onSelectRun?: (run: Run) => void}) {
+export function ProtocolExecutionWorkspace({planId, active, navigation, onNavigate, onSelectRun, onDelete}: {planId: string; onDelete?: () => void; active: boolean; navigation?: URLSearchParams; onNavigate: (values: Record<string, string | undefined>) => void; onSelectRun?: (run: Run) => void}) {
   const [plan, setPlan] = useState<Plan | null>(null), [error, setError] = useState(''), [revision, setRevision] = useState(0)
   useEffect(() => {
     if (!active || !planId) return
     const controller = new AbortController(); setError(''); setPlan(old => old?.id === planId ? old : null)
-    void api<{id: string; name?: string; archived: boolean; plan: {protocol: {id: string}; classification: string}}>(`/protocol-plans/${encodeURIComponent(planId)}`, {signal: controller.signal}).then(value => {
-      if (!controller.signal.aborted) setPlan({id: value.id, name: value.name, archived: value.archived, protocolId: value.plan.protocol.id, classification: value.plan.classification})
+    void api<{id: string; name?: string; archived: boolean; deleted?: boolean; plan: {protocol: {id: string}; classification: string}}>(`/protocol-plans/${encodeURIComponent(planId)}`, {signal: controller.signal}).then(value => {
+      if (!controller.signal.aborted) setPlan({id: value.id, name: value.name, archived: value.archived, deleted: value.deleted, protocolId: value.plan.protocol.id, classification: value.plan.classification})
     }).catch(reason => {if (!controller.signal.aborted) setError(message(reason))})
     return () => controller.abort()
   }, [active, planId, revision])
-  return <>{error ? <p className="tw-error" role="alert">指定计划读取失败：{error}<button className="text-button" onClick={() => setRevision(value => value + 1)}>重新读取方案</button></p> : plan?.id === planId ? <ProtocolExecutionPanel key={`${plan.id}:${navigation?.get('execution') || ''}`} plan={plan} active={active} navigation={navigation} onNavigate={onNavigate} onSelectRun={onSelectRun}/> : <p role="status">正在读取指定方案…</p>}</>
+  return <>{error ? <p className="tw-error" role="alert">指定计划读取失败：{error}<button className="text-button" onClick={() => setRevision(value => value + 1)}>重新读取方案</button></p> : plan?.id === planId ? <ProtocolExecutionPanel onDelete={onDelete} key={`${plan.id}:${navigation?.get('execution') || ''}`} plan={plan} active={active} navigation={navigation} onNavigate={onNavigate} onSelectRun={onSelectRun}/> : <p role="status">正在读取指定方案…</p>}</>
 }

@@ -39,6 +39,7 @@ export type PlanSummary = {
   request?: {configuration_ids: string[]; overrides: Record<string, unknown>; dependency_blockers?: Record<string, string[]>}
 }
 export type SavedPlan = {
+  deleted?: boolean; deleted_at?: string | null
   binding?: {catalog_status: string; planner_status: string; snapshot_preserved?: boolean; execution_available?: boolean}
   id: string; name: string; created_at: string; archived: boolean; selection: Selection; plan: PlanSummary
   kind?: RecordKind; source_plan_id?: string | null; source_task_set_id?: string | null

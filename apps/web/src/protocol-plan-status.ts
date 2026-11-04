@@ -67,6 +67,7 @@ export function protocolInfo(id: string): ProtocolInfo {
 }
 
 type AvailabilityRecord = {
+  deleted?: boolean
   archived: boolean
   binding?: {catalog_status: string; planner_status: string}
   plan: {protocol: {id: string}}
@@ -89,6 +90,7 @@ function identityReason(subject: string, status: string | undefined): string {
 
 export function planAvailability(record: AvailabilityRecord): PlanAvailability {
   const info = protocolInfo(record.plan.protocol.id)
+  if (record.deleted) return {label: '已删除', reason: '此方案已删除，仅保留历史快照，不能再用于创建或启动任务。', canExecute: false, view: null}
   const catalog = record.binding?.catalog_status, planner = record.binding?.planner_status
   const reasons = [
     record.archived ? '此方案已归档；解除归档后仍需重新核对固定身份与执行资格。' : '',

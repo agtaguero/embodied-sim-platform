@@ -386,6 +386,14 @@ class EvaluationComparisonService:
     def __init__(self, store):
         self.store = store
 
+    @staticmethod
+    def _visible(db, table, kind):
+        # Older standalone comparison stores have no lifecycle records.
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='evaluation_deletions'").fetchone():
+            return "1=1"
+        return (f"NOT EXISTS (SELECT 1 FROM evaluation_deletions d "
+                f"WHERE d.kind='{kind}' AND d.id={table}.id)")
+
     @contextmanager
     def _snapshot(self, identifiers):
         # A separate read-only connection avoids committing or rolling back any
@@ -408,6 +416,12 @@ class EvaluationComparisonService:
                         f"SELECT id FROM {table} WHERE id IN ({placeholders})", identifiers))
             if len(found) != len(identifiers):
                 raise HTTPException(404, "协议执行绑定不存在")
+            if identifiers and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='evaluation_deletions'").fetchone():
+                deleted = db.execute(f"SELECT id FROM evaluation_deletions WHERE "
+                    f"kind IN ('protocol_execution','robotwin_execution','robocasa_execution') "
+                    f"AND id IN ({placeholders}) LIMIT 1", identifiers).fetchone()
+                if deleted:
+                    raise HTTPException(409, "已删除的评测任务不可用于新的结果对比")
             yield db
         finally:
             db.close()
@@ -421,6 +435,7 @@ class EvaluationComparisonService:
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='robotwin_executions'").fetchone():
                     return {"items": [], "total": 0, "offset": offset, "limit": limit}
                 where, args = (" WHERE json_extract(document,'$.plan_id')=?", [plan_id]) if plan_id else ("", [])
+                where += (" AND " if where else " WHERE ") + self._visible(db, "robotwin_executions", "robotwin_execution")
                 total = db.execute("SELECT COUNT(*) FROM robotwin_executions" + where, args).fetchone()[0]
                 rows = db.execute("SELECT * FROM robotwin_executions" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset))
                 items = []
@@ -439,6 +454,7 @@ class EvaluationComparisonService:
                 if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='robocasa_executions'").fetchone():
                     return {"items": [], "total": 0, "offset": offset, "limit": limit}
                 where, args = (" WHERE json_extract(document,'$.plan_id')=?", [plan_id]) if plan_id else ("", [])
+                where += (" AND " if where else " WHERE ") + self._visible(db, "robocasa_executions", "robocasa_execution")
                 total = db.execute("SELECT COUNT(*) FROM robocasa_executions" + where, args).fetchone()[0]
                 rows = db.execute("SELECT * FROM robocasa_executions" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, limit, offset))
                 items = []

@@ -1132,9 +1132,16 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     manager.models.legacy.robocasa_registry = robocasa_models
     robocasa_execution = RoboCasaExecutionService(manager, protocol_plans, robocasa_models)
     manager.robocasa_execution = robocasa_execution
+    from .evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+    lifecycle, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution = bind_evaluation_lifecycle(
+        manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)
+    manager.protocol_execution = protocol_execution
+    manager.robotwin_execution = robotwin_execution
+    manager.robocasa_execution = robocasa_execution
     from .composed_evaluations.service import ComposedEvaluationService
     from .composed_evaluations.api import mount_composed_evaluations_api
     composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)
+    composed_evaluations = lifecycle.bind_composed(composed_evaluations)
     from .evaluation_comparison import EvaluationComparisonService
     from .evaluation_comparison_reports import ComparisonReportStore
     from .evaluation_comparison_api import mount_evaluation_comparison_api
@@ -1201,6 +1208,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.generation_batches = generation_batches
     app.state.dataset_assets = dataset_assets
     app.state.protocol_plans = protocol_plans
+    app.state.evaluation_lifecycle = lifecycle
     app.state.protocol_execution = protocol_execution
     app.state.robotwin_execution = robotwin_execution
     app.state.robotwin_models = robotwin_models
@@ -1210,6 +1218,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.evaluation_comparison = evaluation_comparison
     mount_evaluation_comparison_api(app, evaluation_comparison)
     mount_protocol_plans_api(app, protocol_plans)
+    mount_evaluation_lifecycle_api(app, lifecycle)
     app.state.dataset_compositions = dataset_compositions
     mount_protocol_execution_api(app, protocol_execution)
     mount_robotwin_execution_api(app, robotwin_execution)

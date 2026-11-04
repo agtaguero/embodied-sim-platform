@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {ArrowLeft, Plus, RefreshCw} from 'lucide-react'
 import {api} from './api'
+import DeleteEvaluationDialog, {evaluationActive, type EvaluationDeleteTarget} from './DeleteEvaluationDialog'
 import type {CaptureMode, Run} from './api'
 import {currentReadyModels, isSingleArmModel, modelOptionLabel} from './external-models'
 import {ProtocolExecutionWorkspace, Qualification} from './ProtocolExecutionPanel'
@@ -39,21 +40,27 @@ function useTaskRead<T>(path: string, enabled: boolean, revision = 0) {
 export default function LiberoTasksWorkspace({active=true,navigation=new URLSearchParams(),onSelectRun}: {active?:boolean;navigation?:URLSearchParams;onSelectRun?:(run:Run)=>void}) {
   const page=liberoTaskPage(navigation), executionId=navigation.get('execution')||'', requestedPlan=navigation.get('plan')||''
   const offset=taskOffset(navigation.get('offset'))
-  const [revision,setRevision]=useState(0)
+  const [revision,setRevision]=useState(0), [notice,setNotice]=useState(''), [deleteTarget,setDeleteTarget]=useState<EvaluationDeleteTarget|null>(null)
+  const locationKey=navigation.toString()
+  useEffect(() => setDeleteTarget(null), [active, locationKey])
   const records=useTaskRead<Page<Execution>>(`/protocol-executions?offset=${offset}&limit=${size}`,active&&page==='list',revision)
   const selected=useTaskRead<Execution>(executionId?`/protocol-executions/${encodeURIComponent(executionId)}`:'',active&&page==='detail',revision)
   const mismatch=!!selected.data&&!!requestedPlan&&selected.data.plan_id!==requestedPlan
   const go=(values:Record<string,string|undefined>={})=>navigateWorkspace('evaluation','libero',values)
+  const askDelete=(record:Execution)=>setDeleteTarget({id:record.id,name:record.model_name,kind:'任务',path:`/protocol-executions/${encodeURIComponent(record.id)}`,location:locationKey})
+  const deleted=()=>{setDeleteTarget(null);setRevision(value=>value+1);setNotice('已删除任务；已有运行记录和录像保留。');if(page==='detail')go({page:'list'});else if(offset&&records.data?.items.length===1)go({page:'list',offset:String(Math.max(0,offset-size))})}
   const detailPlan=requestedPlan||selected.data?.plan_id||''
   const patchDetail=(patch:Record<string,string|undefined>)=>{const next=Object.fromEntries(navigation);for(const [key,value]of Object.entries(patch)){if(value)next[key]=value;else delete next[key]}go(next)}
   return <section className="task-workspace" aria-label="Libero任务工作区">
     <div className="tw-toolbar"><div>{page==='list'?<><h2>任务记录</h2><p>使用固定方案与模型创建任务，再检查进度和案例结果。</p></>:<button className="text-button" onClick={()=>go()}><ArrowLeft size={16}/>返回任务列表</button>}</div><div className="tw-actions">{page==='list'&&<><button className="button secondary" onClick={()=>go({page:'quick'})}>快速试跑</button><button className="button secondary" aria-label="刷新 Libero 任务" onClick={()=>setRevision(value=>value+1)}><RefreshCw size={15}/></button></>}{page!=='new'&&<button className="button primary" onClick={()=>go({page:'new'})}><Plus size={16}/>新建任务</button>}</div></div>
+    {notice&&<p className="tw-note" role="status">{notice}</p>}
+    {active&&deleteTarget?.location===locationKey&&<DeleteEvaluationDialog key={deleteTarget.path} target={deleteTarget} onClose={()=>setDeleteTarget(null)} onDeleted={deleted}/>}
     {page==='list'&&<>
-      {records.error?<p className="tw-error" role="alert">任务目录读取失败：{records.error}</p>:records.loading?<p role="status">正在读取任务记录…</p>:!records.data?.items.length?<div className="tw-card tw-empty"><h3>{offset?'此页没有任务':'尚无任务记录'}</h3><p>先选择评测方案和固定模型版本，检查资格后创建任务。</p><a className="text-button" href={workspaceHref('evaluation','protocols')}>查看评测方案</a></div>:<div className="tw-table-scroll"><table className="tw-record-table"><thead><tr><th>任务 / 固定模型</th><th>方案与范围</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody>{records.data.items.map(item=><tr key={item.id}><td><button className="text-button" onClick={()=>go({execution:item.id,plan:item.plan_id})}>{item.model_name}</button><small>{short(item.id)} · 模型 {short(item.model_id)}</small></td><td>{protocolInfo(item.protocol.id).title}<small>{item.requested_cases.toLocaleString()} 个案例 · {short(item.plan_id)}</small></td><td><span className={`badge status-${item.status === 'READY' ? 'queued' : item.status === 'BLOCKED' ? 'failed' : item.status}`}>{states[item.status]||item.status}</span></td><td>{time(item.created_at)}</td><td><button className="text-button" onClick={()=>go({execution:item.id,plan:item.plan_id})}>查看详情</button></td></tr>)}</tbody></table></div>}
+      {records.error?<p className="tw-error" role="alert">任务目录读取失败：{records.error}</p>:records.loading?<p role="status">正在读取任务记录…</p>:!records.data?.items.length?<div className="tw-card tw-empty"><h3>{offset?'此页没有任务':'尚无任务记录'}</h3><p>先选择评测方案和固定模型版本，检查资格后创建任务。</p><a className="text-button" href={workspaceHref('evaluation','protocols')}>查看评测方案</a></div>:<div className="tw-table-scroll"><table className="tw-record-table"><thead><tr><th>任务 / 固定模型</th><th>方案与范围</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody>{records.data.items.map(item=><tr key={item.id}><td><button className="text-button" onClick={()=>go({execution:item.id,plan:item.plan_id})}>{item.model_name}</button><small>{short(item.id)} · 模型 {short(item.model_id)}</small></td><td>{protocolInfo(item.protocol.id).title}<small>{item.requested_cases.toLocaleString()} 个案例 · {short(item.plan_id)}</small></td><td><span className={`badge status-${item.status === 'READY' ? 'queued' : item.status === 'BLOCKED' ? 'failed' : item.status}`}>{states[item.status]||item.status}</span></td><td>{time(item.created_at)}</td><td><button className="text-button" onClick={()=>go({execution:item.id,plan:item.plan_id})}>查看详情</button>{!item.deleted&&<button className="text-button delete-run-button" aria-label={`删除任务 ${item.id}`} disabled={evaluationActive(item)} title={evaluationActive(item)?'任务正在执行或清理，结束后可删除':undefined} onClick={()=>askDelete(item)}>删除</button>}</td></tr>)}</tbody></table></div>}
       <div className="tw-pagination"><button className="button secondary" disabled={!offset||records.loading} onClick={()=>go({page:'list',offset:String(Math.max(0,offset-size))})}>上一页任务</button><span>共 {records.data?.total??0} 条 · 第 {offset/size+1} 页</span><button className="button secondary" disabled={records.loading||offset+size>=(records.data?.total||0)} onClick={()=>go({page:'list',offset:String(offset+size)})}>下一页任务</button></div>
     </>}
     {page==='new'&&<LiberoTaskCreator active={active} navigation={navigation} onSaved={value=>go({execution:value.id,plan:value.plan_id,area:'run'})}/>}
-    {page==='detail'&&(selected.error?<p className="tw-error" role="alert">任务读取失败：{selected.error}<button className="text-button" onClick={()=>setRevision(value=>value+1)}>重新读取任务</button></p>:mismatch?<p className="tw-error" role="alert">指定执行不属于链接中的固定方案，请核对方案与任务 ID。</p>:!selected.data?<p role="status">正在读取任务…</p>:<ProtocolExecutionWorkspace planId={detailPlan} active={active} navigation={navigation} onNavigate={patchDetail} onSelectRun={onSelectRun}/>)}
+    {page==='detail'&&(selected.error?<p className="tw-error" role="alert">任务读取失败：{selected.error}<button className="text-button" onClick={()=>setRevision(value=>value+1)}>重新读取任务</button></p>:mismatch?<p className="tw-error" role="alert">指定执行不属于链接中的固定方案，请核对方案与任务 ID。</p>:!selected.data?<p role="status">正在读取任务…</p>:<ProtocolExecutionWorkspace onDelete={()=>selected.data&&askDelete(selected.data)} planId={detailPlan} active={active} navigation={navigation} onNavigate={patchDetail} onSelectRun={onSelectRun}/>)}
   </section>
 }
 
