@@ -394,7 +394,8 @@
     ],
     "independently_verified_initial_state_vectors": 2000,
     "sample_videos_decoded": 12,
-    "video_frames_and_native_action_counts_match": true
+    "video_frames_and_native_action_counts_match": true,
+    "postmerge_helper_tests_passed": 15
   },
   "execution_runner_sha256": "daea67e7e0bd3e6d90b3e8ad6b85ed9ef00499d9b0762e26e56e2a019f03545b",
   "repository_runner_sha256": "3c75e631a7e1f7731285603a22b0da9e768562425ce7b117e65274ca5c42fde9",
@@ -421,10 +422,25 @@
     "sample_videos": 12,
     "original_checkpoint_source_assets_and_installation_caches": "preserved",
     "test_files_cleaned": 65725,
-    "test_bytes_cleaned": 1107740075
+    "test_bytes_cleaned": 1107740075,
+    "final_test_cleanup": [
+      {
+        "root": "/tmp/pi05-regression-final",
+        "files_removed": 4,
+        "bytes_removed": 137
+      },
+      {
+        "root": "/tmp/pi05-regression-main-smoke",
+        "files_removed": 4,
+        "bytes_removed": 147
+      }
+    ],
+    "gpu_processes_released": true,
+    "registered_model_manifest_unchanged": true
   },
   "integration": {
-    "status": "awaiting verified local fast-forward integration",
+    "status": "Fast-forwarded into local main; postmerge helper tests and manifest/lock checks passed",
+    "implementation_commit": "b4f6f58",
     "push": false
   },
   "task_count": 40
