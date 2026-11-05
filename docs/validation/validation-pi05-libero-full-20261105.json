@@ -1,0 +1,431 @@
+{
+  "schema": "pi05-libero-official-regression.v1",
+  "date": "2026-11-05",
+  "base_commit": "c3e8445",
+  "status": "complete",
+  "execution_scope": "Pinned upstream OpenPI evaluation entrypoint with current local pi05_libero checkpoint; not the platform generic per-case executor",
+  "model_registration": "ac8a537d26d14e34",
+  "model_manifest_sha256": "27e1ef0db394222d87944205d65a51fadaebf815c46faa953bd43fdfa18bba62",
+  "openpi_revision": "215abfb217dbac7d5f1273282331b9b1866c0479",
+  "libero_revision": "f78abd68ee283de9f9be3c8f7e2a9ad60246e95c",
+  "reference_url": "https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/examples/libero/README.md#results",
+  "checkpoint_files_verified": 17,
+  "checkpoint_bytes_verified": 12443349504,
+  "episodes": 2000,
+  "tasks": [
+    {
+      "suite": "libero_spatial",
+      "task_index": 0,
+      "task_name": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 1,
+      "task_name": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 2,
+      "task_name": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 3,
+      "task_name": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate",
+      "successes": 48,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 4,
+      "task_name": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate",
+      "successes": 47,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 5,
+      "task_name": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+      "successes": 47,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 6,
+      "task_name": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 7,
+      "task_name": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 8,
+      "task_name": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_spatial",
+      "task_index": 9,
+      "task_name": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 0,
+      "task_name": "pick_up_the_alphabet_soup_and_place_it_in_the_basket",
+      "successes": 47,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 1,
+      "task_name": "pick_up_the_cream_cheese_and_place_it_in_the_basket",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 2,
+      "task_name": "pick_up_the_salad_dressing_and_place_it_in_the_basket",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 3,
+      "task_name": "pick_up_the_bbq_sauce_and_place_it_in_the_basket",
+      "successes": 47,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 4,
+      "task_name": "pick_up_the_ketchup_and_place_it_in_the_basket",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 5,
+      "task_name": "pick_up_the_tomato_sauce_and_place_it_in_the_basket",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 6,
+      "task_name": "pick_up_the_butter_and_place_it_in_the_basket",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 7,
+      "task_name": "pick_up_the_milk_and_place_it_in_the_basket",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 8,
+      "task_name": "pick_up_the_chocolate_pudding_and_place_it_in_the_basket",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_object",
+      "task_index": 9,
+      "task_name": "pick_up_the_orange_juice_and_place_it_in_the_basket",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 0,
+      "task_name": "open_the_middle_drawer_of_the_cabinet",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 1,
+      "task_name": "put_the_bowl_on_the_stove",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 2,
+      "task_name": "put_the_wine_bottle_on_top_of_the_cabinet",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 3,
+      "task_name": "open_the_top_drawer_and_put_the_bowl_inside",
+      "successes": 47,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 4,
+      "task_name": "put_the_bowl_on_top_of_the_cabinet",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 5,
+      "task_name": "push_the_plate_to_the_front_of_the_stove",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 6,
+      "task_name": "put_the_cream_cheese_in_the_bowl",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 7,
+      "task_name": "turn_on_the_stove",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 8,
+      "task_name": "put_the_bowl_on_the_plate",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_goal",
+      "task_index": 9,
+      "task_name": "put_the_wine_bottle_on_the_rack",
+      "successes": 45,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 0,
+      "task_name": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+      "successes": 47,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 1,
+      "task_name": "LIVING_ROOM_SCENE2_put_both_the_cream_cheese_box_and_the_butter_in_the_basket",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 2,
+      "task_name": "KITCHEN_SCENE3_turn_on_the_stove_and_put_the_moka_pot_on_it",
+      "successes": 47,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 3,
+      "task_name": "KITCHEN_SCENE4_put_the_black_bowl_in_the_bottom_drawer_of_the_cabinet_and_close_it",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 4,
+      "task_name": "LIVING_ROOM_SCENE5_put_the_white_mug_on_the_left_plate_and_put_the_yellow_and_white_mug_on_the_right_plate",
+      "successes": 49,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 5,
+      "task_name": "STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 6,
+      "task_name": "LIVING_ROOM_SCENE6_put_the_white_mug_on_the_plate_and_put_the_chocolate_pudding_to_the_right_of_the_plate",
+      "successes": 46,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 7,
+      "task_name": "LIVING_ROOM_SCENE1_put_both_the_alphabet_soup_and_the_cream_cheese_box_in_the_basket",
+      "successes": 50,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 8,
+      "task_name": "KITCHEN_SCENE8_put_both_moka_pots_on_the_stove",
+      "successes": 30,
+      "episodes": 50
+    },
+    {
+      "suite": "libero_10",
+      "task_index": 9,
+      "task_name": "KITCHEN_SCENE6_put_the_yellow_and_white_mug_in_the_microwave_and_close_it",
+      "successes": 46,
+      "episodes": 50
+    }
+  ],
+  "successes": 1933,
+  "failures": 67,
+  "execution_errors": 0,
+  "actual_success_rate_percent": 96.65,
+  "reference_success_rate_percent": 96.85,
+  "difference_percentage_points": -0.2,
+  "suites": [
+    {
+      "suite": "libero_spatial",
+      "completed": 500,
+      "successes": 489,
+      "success_rate_percent": 97.8,
+      "official_reference_percent": 98.8,
+      "difference_percentage_points": -1.0,
+      "ledger_sha256": "062a1ca260cc75efa1ec802cb029cfba06a6635d193e50212639cc9a4848b681",
+      "result_sha256": "ab2a45ff5c10919358166e46c7b3566a1280749da45a01d7a318d02926aa3a6e"
+    },
+    {
+      "suite": "libero_object",
+      "completed": 500,
+      "successes": 492,
+      "success_rate_percent": 98.4,
+      "official_reference_percent": 98.2,
+      "difference_percentage_points": 0.2,
+      "ledger_sha256": "5fa07f3f69e272b3c74a91a9339d39995c3e2135b46367e3ad4e5eb5a5dbf5cd",
+      "result_sha256": "487d84a059aa448d67bf63924d7770c6a84b5684ce6fd01041cabca53f0bf012"
+    },
+    {
+      "suite": "libero_goal",
+      "completed": 500,
+      "successes": 487,
+      "success_rate_percent": 97.4,
+      "official_reference_percent": 98.0,
+      "difference_percentage_points": -0.6,
+      "ledger_sha256": "f6523d8eea98559a87404286ff77ab5db6dbb24061ad653e8ae4aac4ee164dcf",
+      "result_sha256": "42ebc94f3e03255a0679e4e49a7b6563c44673cc4b2390c0a17c2a88c9548d52"
+    },
+    {
+      "suite": "libero_10",
+      "completed": 500,
+      "successes": 465,
+      "success_rate_percent": 93.0,
+      "official_reference_percent": 92.4,
+      "difference_percentage_points": 0.6,
+      "ledger_sha256": "393eb5e420f672cb99fc8b4b91fcb2d27632f4d337d164400ce733144b77dd44",
+      "result_sha256": "74701347013f36e809012ae43488114cb91002bbc8397b62a073b5fec84e74d2"
+    }
+  ],
+  "scored_elapsed_seconds": 9323.65,
+  "seed_contract": {
+    "numpy_seed_per_suite": 7,
+    "environment_seed_per_task": 7,
+    "policy_rng_initial_per_suite": 0,
+    "policy_rng_continuous_within_suite": true,
+    "state_indices_per_task": "0..49",
+    "warmup_steps": 10,
+    "warmup_action": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      -1
+    ],
+    "prediction_horizon": 10,
+    "execution_horizon": 5,
+    "raw_camera_resolution": [
+      256,
+      256
+    ],
+    "model_image_resolution": [
+      224,
+      224
+    ],
+    "platform_action_clipping": false
+  },
+  "environment": {
+    "python": "3.8.20",
+    "robosuite": "1.4.1",
+    "mujoco": "3.2.3",
+    "numpy": "1.22.4",
+    "torch": "1.11.0+cu113",
+    "requirements_sha256": "33eeab896b2f7507332bfdbcbfd7c7d9183fe9ddf1920e48747b995ec4c54c37",
+    "host_os_cuda_base_image_reproduced": false,
+    "host_gpu_driver_changed": false
+  },
+  "validation": {
+    "platform_full_passed": 7732,
+    "platform_full_skipped": 52,
+    "installed_source_followup_passed": 50,
+    "final_helper_tests_passed": 15,
+    "helper_tests_already_in_full": 11,
+    "unique_passed": 7786,
+    "remaining_skips": [
+      "Optional native LIBERO fixture absent",
+      "Explicit native LIBERO test opt-in not enabled"
+    ],
+    "independently_verified_initial_state_vectors": 2000,
+    "sample_videos_decoded": 12,
+    "video_frames_and_native_action_counts_match": true
+  },
+  "execution_runner_sha256": "daea67e7e0bd3e6d90b3e8ad6b85ed9ef00499d9b0762e26e56e2a019f03545b",
+  "repository_runner_sha256": "3c75e631a7e1f7731285603a22b0da9e768562425ce7b117e65274ca5c42fde9",
+  "post_run_hardening": "Added detached campaign launch to survive tool-session restart; evaluation/score path unchanged",
+  "controller_recovery": {
+    "reason": "Controller no longer existed after tool-session host restart; all four suites independently completed and audited",
+    "prior_campaign_sha256": "a9ab5e64bd39b2eaa093e2cc0416f0e2a5d9da997dd35d44071dd4de3a813688",
+    "owned_processes_stopped": [
+      60481
+    ],
+    "all_2000_cases_verified": true,
+    "evaluation_completed_at_unix": 1793890430.0060122,
+    "finalized_at_unix": 1793891829.7891412
+  },
+  "limitations": [
+    "Single run with author default seed; published score is comparison baseline, not a guarantee of identical outcomes",
+    "Host OS/GPU/driver were retained; pinned official source and Python dependency inputs were matched",
+    "Platform generic executor still reseeds per case and clips actions; this regression does not certify that path as author-equivalent",
+    "LIBERO-90 and other models excluded by the chosen pi05 published-comparison scope"
+  ],
+  "evidence_directory": ".local-data/validation/libero-full-regression-20261105",
+  "retention": {
+    "complete_episode_ledgers": 2000,
+    "sample_videos": 12,
+    "original_checkpoint_source_assets_and_installation_caches": "preserved",
+    "test_files_cleaned": 65725,
+    "test_bytes_cleaned": 1107740075
+  },
+  "integration": {
+    "status": "awaiting verified local fast-forward integration",
+    "push": false
+  },
+  "task_count": 40
+}

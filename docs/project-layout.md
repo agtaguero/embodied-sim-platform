@@ -68,6 +68,7 @@ git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar
 | `.local-data/generation/`、`.local-data/datasets/` | 冻结生成计划、候选账本与独立发布的数据集 | 不随评测记录删除；不提交原始轨迹 |
 | `.local-data/runtime-home/` | 工程进程默认使用的 home | 保存第三方库默认的用户配置/数据；与真实 `/home/byd` 分开，不复制个人凭据 |
 | `.runtimes/generation-maniskill/` | 专用 NumPy / SciPy 规划运行环境 | 只读复用原 ManiSkill 其余依赖，不改变评测环境 |
+| `.runtimes/libero-pi05-official/`、`.runtimes/libero-pi05-official-source/` | π0.5 作者入口回归的独立 Python 3.8 客户端与固定 LIBERO 源码 | 固定依赖锁见 `config/runtime-specs/libero-pi05-official/`；原平台 LIBERO 环境保留，运行方式见[作者入口回归](libero-pi05-official-regression.md) |
 | `.cache/uv*`、`.cache/robotwin`、`.cache/robocasa` | 包安装与原生/JIT 构建缓存 | 原位保留，不能按体积直接认定为重复垃圾 |
 | `.cache/conda/`、`.cache/pip/`、`.cache/npm/` | 工程内包安装材料与缓存 | Conda 迁移使用已有归档和离线复制；保留可复用安装包 |
 | `.cache/ov/`、`.cache/nvidia/`、`.cache/{torch*,triton,numba,matplotlib}/` | Hub、GPU、编译及绘图缓存 | 工程进程默认落在这里；不能据此删除其他程序仍使用的 home 缓存 |
