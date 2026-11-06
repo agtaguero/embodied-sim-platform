@@ -66,7 +66,7 @@ export default function LiberoTasksWorkspace({active=true,navigation=new URLSear
 
 export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;navigation:URLSearchParams;onSaved:(value:Execution)=>void}) {
   const planId=navigation.get('plan')||'',modelParam=navigation.get('model')||''
-  const [modelId,setModelId]=useState(modelParam),[captureMode,setCaptureMode]=useState<CaptureMode>('video'),[seed,setSeed]=useState('42'),[step,setStep]=useState(1),[offset,setOffset]=useState(0),[revision,setRevision]=useState(0),[initialConfigurationId,setInitialConfigurationId]=useState('')
+  const [modelId,setModelId]=useState(modelParam),[captureMode,setCaptureMode]=useState<CaptureMode>('video'),[seed,setSeed]=useState<string|null>(null),[step,setStep]=useState(1),[offset,setOffset]=useState(0),[revision,setRevision]=useState(0),[initialConfigurationId,setInitialConfigurationId]=useState('')
   const [preview,setPreview]=useState<{body:string;value:Binding}|null>(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[dirty,setDirty]=useState(false)
   const action=useRef<AbortController|null>(null),requestKey=useRef({body:'',key:''}),dirtyRef=useRef(dirty);dirtyRef.current=dirty
   const plans=useTaskRead<Page<SavedPlan>>(`/protocol-plans?offset=${offset}&limit=${size}&archived=false`,active,revision)
@@ -76,8 +76,10 @@ export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;n
   const available=plan?planAvailability(plan):null
   const supported=!!plan&&protocolInfo(plan.plan.protocol.id).view==='libero'&&!!options.data?.supported_protocol_ids.includes(plan.plan.protocol.id)
   const selectedModel=models.find(item=>item.id===modelId)
-  const reference=plan?.plan.protocol.id==='libero-full130-reference.v1'
-  const numericSeed=seed.trim()===''?null:Number(seed)
+  const benchmarkDefault=plan?.plan.protocol.id==='libero-benchmark-default.v1'
+  const reference=benchmarkDefault||plan?.plan.protocol.id==='libero-full130-reference.v1'
+  const seedValue=seed??(benchmarkDefault?'':'42')
+  const numericSeed=seedValue.trim()===''?null:Number(seedValue)
   const validSeed=!reference||numericSeed===null||Number.isInteger(numericSeed)&&numericSeed>=0&&numericSeed<2**31
   const body=JSON.stringify({plan_id:planId,model_id:modelId,capture_mode:captureMode,...(reference?{reference_seed:numericSeed}:{})})
   const validPreview=preview?.body===body?preview.value:null
@@ -128,7 +130,8 @@ export function LiberoTaskCreator({active,navigation,onSaved}: {active:boolean;n
         {initialConfiguration?<><label>查看任务初态<select aria-label="查看任务初态" value={initialConfiguration.id} onChange={event=>setInitialConfigurationId(event.target.value)}>{configurations.map(item=><option key={item.id} value={item.id}>{item.task_id}</option>)}</select></label><dl className="tw-facts"><div><dt>已固定索引（从 0 开始）</dt><dd>{initialStateIndices(initialConfiguration.initial_state_indices)}</dd></div><div><dt>来源文件初态数</dt><dd>{initialConfiguration.initial_states?.count??'未提供'}</dd></div></dl><details><summary>查看初态文件与摘要</summary><p>来源：<code>{initialConfiguration.initial_states?.path||'未提供'}</code></p><p>SHA-256：<code>{initialConfiguration.initial_states?.sha256||'未提供'}</code></p></details></>:<p className="tw-warning">未读取到方案初态配置，请检查固定方案及执行资格。</p>}
         <a className="text-button" href={workspaceHref('evaluation','protocols',{plan:plan.id,tab:'cases'})}>查看方案固定案例</a>
       </section>}
-      {reference&&<details><summary>高级：策略与环境随机性</summary><label>策略与环境种子<input aria-label="策略与环境种子" value={seed} onChange={event=>{setDirty(true);setSeed(event.target.value)}}/><small>控制策略采样及环境随机性，不选择或替代预存储初态。所有案例共用；留空沿用方案显式种子。</small></label></details>}
+      {benchmarkDefault&&<p className="tw-note">每个任务按固定初态顺序运行，共用环境与策略随机数流；每回合清空模型上下文。协议默认每任务 20 回合，调整回合数等条件后按自定义实验记录。</p>}
+      {reference&&<details><summary>高级：策略与环境随机性</summary><label>策略与环境种子<input aria-label="策略与环境种子" placeholder={benchmarkDefault?'沿用方案（协议默认 10000）':'沿用方案显式种子'} value={seedValue} onChange={event=>{setDirty(true);setSeed(event.target.value)}}/><small>控制策略采样及环境随机性，不选择或替代预存储初态。{benchmarkDefault?'每任务开始时设种一次，任务内回合不重新设种；留空沿用方案，协议默认 10000。':'所有案例共用；留空沿用方案显式种子。'}</small></label></details>}
       <label>画面保存<select aria-label="Libero 画面保存" value={captureMode} onChange={event=>{setDirty(true);setCaptureMode(event.target.value as CaptureMode)}}>{(Object.entries(captureNames) as [CaptureMode,string][]).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><small>{captureMode==='video'?'录制真实原生画面，执行后可在案例证据中回放和下载。':captureMode==='preview'?'保存最新预览与首尾图像，不生成录像。':'不保存预览、首尾图像或录像。'}</small></label>
       {!validSeed&&<p className="tw-error" role="alert">种子须为 0 至 2147483647 的整数，或留空。</p>}
       <div className="tw-actions"><button className="button primary" disabled={!canCheck} onClick={()=>setStep(2)}>下一步：检查资格</button></div>

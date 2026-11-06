@@ -151,6 +151,36 @@ test('creation shows saved state indices and source bytes independently of advan
  const body=JSON.parse(find(h,'/protocol-executions/preview')[0].init.body)
  assert.equal(body.reference_seed,81);assert.equal(body.capture_mode,'video');assert.equal('capture' in body,false);assert.equal('initial_state_indices' in body,false);assert.equal(body.plan_id,'plan');h.unmount()
 })
+
+test('benchmark default execution uses the frozen seed unless explicitly overridden and invalidates qualification',async()=>{
+ const id='libero-benchmark-default.v1'
+ const selectedPlan={...configuredPlan,plan:{...configuredPlan.plan,protocol:{id},configurations:[{...configuredPlan.plan.configurations[0],initial_state_indices:Array.from({length:20},(_,i)=>i)}]}}
+ const h=await creator(undefined,{...opts,supported_protocol_ids:[id]},selectedPlan)
+ const seed=control(h,'input','策略与环境种子')
+ assert.equal(seed.props.value,'');assert.match(seed.props.placeholder,/10000/)
+ assert.match(text(h.tree),/0–19（20 个）/);assert.match(text(h.tree),/每任务开始时设种一次/);assert.match(text(h.tree),/回合不重新设种/)
+ button(h,'下一步：检查资格').props.onClick();await h.flush();button(h,'检查执行资格').props.onClick();await h.flush()
+ assert.equal(JSON.parse(find(h,'/protocol-executions/preview')[0].init.body).reference_seed,null)
+ find(h,'/protocol-executions/preview')[0].resolve({...binding,protocol:{id},reference_seed:10000});await h.flush()
+ button(h,'返回修改').props.onClick();await h.flush();control(h,'input','策略与环境种子').props.onChange({target:{value:'71'}});await h.flush()
+ button(h,'下一步：检查资格').props.onClick();await h.flush();assert.equal(button(h,'下一步：确认创建').props.disabled,true)
+ button(h,'检查执行资格').props.onClick();await h.flush();assert.equal(JSON.parse(find(h,'/protocol-executions/preview')[1].init.body).reference_seed,71)
+ h.unmount()
+})
+
+test('benchmark task resume describes prefix verification and preserves completed case history',async()=>{
+ const id='libero-benchmark-default.v1'
+ const h=harness('ProtocolExecutionPanel.tsx',{active:true,plan:{...leafPlan,protocolId:id},navigation:nav({execution:'execution'})})
+ find(h,'/protocol-executions/options?plan_id=plan')[0].resolve({...opts,supported_protocol_ids:[id]})
+ find(h,'/protocol-executions/execution')[0].resolve({...execution,protocol:{id},started:true,can_resume:true,status:'cancelled'});await h.flush()
+ assert.match(text(h.tree),/从任务起点校验已完成前缀，接续未完成回合/)
+ assert.match(text(h.tree),/前缀校验不重复计分/);assert.match(text(h.tree),/不标记为官方成绩/)
+ assert.equal(button(h,'恢复取消／异常案例'),undefined)
+ button(h,'校验并接续未完成任务').props.onClick();await h.flush()
+ assert.equal(find(h,'/protocol-executions/execution/resume').length,1)
+ assert.equal(h.requests.filter(r=>r.init.method==='POST').length,1)
+ h.unmount()
+})
 test('changing recording mode invalidates qualification and sends explicit preview or none',async()=>{
  const h=await creator(undefined,opts,configuredPlan)
  assert.equal(control(h,'select','Libero 画面保存').props.value,'video')

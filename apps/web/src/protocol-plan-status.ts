@@ -11,15 +11,20 @@ export type ProtocolInfo = {
 
 const liberoModels = '支持 LIBERO Panda 接口的固定模型版本；模型资格需在执行页核对。'
 const protocols: Record<string, ProtocolInfo> = {
-  'libero-full130-reference.v1': {
-    title: 'LIBERO · 130 任务参考协议', benchmark: 'LIBERO', label: '官方参考规则', view: 'libero',
+  'libero-benchmark-default.v1': {
+    title: 'LIBERO · 基准默认协议', benchmark: 'LIBERO', label: '基准作者默认规则', view: 'libero',
     modelScope: liberoModels,
-    reason: '沿用固定参考协议规则；平台执行仍含适配差异，不代表已复现官方评测流水线或排行榜成绩。',
+    reason: '按基准作者评测规则，每任务默认依次运行 20 回合（初态 0–19），使用 128×128 原生相机、5 步零动作等待和 600 步上限；完整目录共 2600 回合。执行资格和官方成绩资格分别核对。',
+  },
+  'libero-full130-reference.v1': {
+    title: 'LIBERO · 历史参考协议（自定义）', benchmark: 'LIBERO', label: '历史自定义实验', view: 'libero',
+    modelScope: liberoModels,
+    reason: '保留旧版参考条件与历史记录，可继续用于自定义实验；不代表已复现官方评测流水线或排行榜成绩。新建基准评测优先使用基准默认协议。',
   },
   'libero-full130-platform-adapter.v2': {
-    title: 'LIBERO · 平台实验适配协议 v2', benchmark: 'LIBERO', label: '平台实验适配', view: 'libero',
+    title: 'LIBERO · 历史平台适配 v2（自定义）', benchmark: 'LIBERO', label: '历史自定义实验', view: 'libero',
     modelScope: liberoModels,
-    reason: '使用平台版本化执行条件；完整目录表示协议覆盖范围，不代表官方排行榜成绩。',
+    reason: '保留旧版平台适配条件与历史记录，可继续用于自定义实验；完整目录表示协议覆盖范围，不代表官方排行榜成绩。',
   },
   'robotwin-easy-hard.v2': {
     title: 'RoboTwin · Easy / Hard v2', benchmark: 'RoboTwin', label: '原生双臂协议', view: 'robotwin',

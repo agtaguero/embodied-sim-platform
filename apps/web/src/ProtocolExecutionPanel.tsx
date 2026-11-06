@@ -37,7 +37,8 @@ type Page<T> = {items: T[]; total: number}
 export type Options = {models: ModelOption[]; defaults: {capture: boolean}; supported_protocol_ids: string[]}
 export type Plan = {deleted?: boolean; id: string; name?: string; archived: boolean; protocolId: string; classification: string}
 
-const referenceProtocol = 'libero-full130-reference.v1'
+const benchmarkProtocol = 'libero-benchmark-default.v1'
+const referenceProtocols = [benchmarkProtocol, 'libero-full130-reference.v1']
 const pageSize = 25
 const names: Record<Status, string> = {READY: '可执行', BLOCKED: '条件待满足', queued: '排队中', running: '执行中', succeeded: '执行完成', failed: '执行异常', cancelled: '已取消'}
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
@@ -63,7 +64,7 @@ export function Qualification({value}: {value: Binding}) {
       ['可执行案例', value.runnable_cases], ['阻塞案例', value.blocked_cases],
     ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{count(Number(value))}</strong></div>)}</div>
     {value.denominators && <p className="pe-muted">协议完整分母 {count(value.denominators.protocol_expected_cases)} · 所选配置参考分母 {count(value.denominators.reference_selected_cases)}</p>}
-    {value.protocol.id === referenceProtocol && <p className="pe-muted">策略与环境种子：{value.reference_seed == null ? '使用计划中的显式种子' : value.reference_seed}；各案例初态仍由固定方案加载。</p>}
+    {referenceProtocols.includes(value.protocol.id) && <p className="pe-muted">策略与环境种子：{value.reference_seed == null ? '使用计划中的显式种子' : value.reference_seed}；各案例初态仍由固定方案加载。{value.protocol.id === benchmarkProtocol && '每任务开始时设种一次，随后顺序执行回合并保留随机数流；默认种子为 10000。'}</p>}
     {!!value.reasons.length && <ul className="pe-reasons">{value.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
     {value.blocked_cases > 0 && <p className="pe-muted">缺项案例保留在冻结绑定和分母中。{value.execution_available ? '仅具备资格的案例进入队列。' : '当前没有可执行案例，可保存 BLOCKED 绑定供审查。'}</p>}
   </div>
@@ -73,6 +74,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
   const executionId = navigation?.get('execution') || ''
   const area = ['cases', 'evidence'].includes(navigation?.get('area') || '') ? navigation!.get('area')! : 'run'
   const caseId = navigation?.get('case') || ''
+  const benchmarkDefault = plan.protocolId === benchmarkProtocol
   const rawOffset = Number(navigation?.get('caseOffset') || 0)
   const offset = Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? Math.floor(rawOffset / pageSize) * pageSize : 0
   const [options, setOptions] = useState<Options | null>(null), [optionsError, setOptionsError] = useState('')
@@ -162,7 +164,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
     const value = await api<Execution>(`/protocol-executions/${encodeURIComponent(executionId)}/${action}`, {method: 'POST', signal})
     if (signal.aborted) return
     setExecution(value); setRevision(old => old + 1)
-    setNotice(action === 'cancel' ? '已请求取消；清理结束后可恢复取消或异常案例。' : '已提交本地队列，可在此查看案例进度。')
+    setNotice(action === 'cancel' ? benchmarkDefault ? '已请求取消；清理结束后可从任务起点校验已完成前缀，接续未完成回合。' : '已请求取消；清理结束后可恢复取消或异常案例。' : '已提交本地队列，可在此查看案例进度。')
   })
   const download = (item: Case) => act('下载案例结果', async signal => {
     if (!item.result) return
@@ -208,13 +210,14 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
         {options && !supported && <p className="tw-warning">此历史协议当前未开放执行，记录与结果仍保留。</p>}
         {!selected.deleted && !plan.deleted && <div className="tw-actions">
           <button className="button primary" disabled={!!busy || detailLoading || !!detailError || !!optionsError || plan.archived || selected.started || !selected.execution_available || !supported} onClick={() => void command('execute')}>启动任务</button>
-          <button className="button secondary" disabled={!!busy || detailLoading || !!detailError || !!optionsError || plan.archived || !selected.can_resume || !supported} onClick={() => void command('resume')}>恢复取消／异常案例</button>
+          <button className="button secondary" disabled={!!busy || detailLoading || !!detailError || !!optionsError || plan.archived || !selected.can_resume || !supported} onClick={() => void command('resume')}>{benchmarkDefault ? '校验并接续未完成任务' : '恢复取消／异常案例'}</button>
           <button className="button secondary" disabled={!!busy || !isActive(selected.status)} onClick={() => void command('cancel')}>取消任务</button>
           <button className="button secondary" disabled={!!busy} onClick={() => setRevision(value => value + 1)}>刷新状态</button>
         </div>}
         {progress && <><div className="tw-metrics">{[['固定有效分母',progress.denominator],['已正常完成',progress.completed_cases],['任务成功',progress.successes],['正常任务失败',Math.max(0,progress.completed_cases-progress.successes)]].map(([label,value]) => <div key={label}><span>{label}</span><strong>{count(Number(value))}</strong></div>)}</div><p>执行异常 {selected.counts.failed || 0} · 已取消 {selected.counts.cancelled || 0} · 尚未发起（含阻塞） {Math.max(0,selected.requested_cases-attempted)} · 排队 {selected.counts.queued || 0} · 运行 {selected.counts.running || 0}</p><p>有效结果覆盖率 {percent(progress.coverage)} · 自定义案例成功率 {progress.success_rate == null ? '结果未齐，暂不计算' : percent(progress.success_rate)}</p></>}
         {!!selected.reasons.length && <details><summary>固定资格与限制说明</summary><Qualification value={selected}/></details>}
-        <p className="tw-note">恢复仅追加取消或执行异常案例的尝试，正常结束的任务失败仍保留在分母中。启动和恢复会重新核对方案、模型、环境与实现身份。</p>
+        <p className="tw-note">{benchmarkDefault ? '每任务共用环境并顺序执行回合。恢复时从任务起点校验已完成前缀，接续未完成回合；校验不一致会停止接续。已完成结果与尝试历史保留，前缀校验不重复计分。' : '恢复仅追加取消或执行异常案例的尝试，正常结束的任务失败仍保留在分母中。'}启动和恢复会重新核对方案、模型、环境与实现身份。</p>
+        {benchmarkDefault && <p className="tw-note">当前结果不标记为官方成绩；完整目录覆盖和正常任务失败均按固定分母记录。</p>}
         <a className="text-button" href={workspaceHref('evaluation','comparisons',{plan:plan.id,source:'protocol_cases',executions:selected.id})}>加入对比</a>
       </>}
       {area === 'cases' && <>

@@ -59,6 +59,22 @@ test('three-step draft separates protocol nature, coverage and opt-in parameters
   h.unmount()
 })
 
+test('new drafts prefer benchmark author defaults while explicit legacy sources keep their identity', async () => {
+  const benchmark = protocol('libero-benchmark-default.v1')
+  const withCurrent = [...catalog, benchmark]
+  const fresh = editor({catalog: withCurrent})
+  assert.equal(find(fresh, '/evaluation-protocols/' + benchmark.id).length, 1)
+  assert.equal(find(fresh, '/evaluation-protocols/' + p.id).length, 0)
+  find(fresh, '/evaluation-protocols/' + benchmark.id)[0].resolve(benchmark); await fresh.flush()
+  assert.equal(input(fresh, '版本化协议').props.value, benchmark.id)
+  assert.match(text(fresh.tree), /基准作者默认规则/)
+  fresh.unmount()
+  const legacy = await loaded({catalog: withCurrent, source: saved()})
+  assert.equal(input(legacy, '版本化协议').props.value, p.id)
+  assert.match(text(legacy.tree), /历史自定义实验/)
+  legacy.unmount()
+})
+
 test('subset begins empty, paginates, filters groups and selects all matching pages', async () => {
   const h = await loaded(); await scope(h)
   radio(h, 1).props.onChange(); await h.flush()

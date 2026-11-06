@@ -12,8 +12,9 @@ const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/pro
 vm.runInNewContext(code, {module: mod, exports: mod.exports}, {filename: 'protocol-plan-status.ts'})
 const {protocolInfo, planAvailability} = mod.exports
 const supported = [
-  ['libero-full130-reference.v1', 'libero', '官方参考规则'],
-  ['libero-full130-platform-adapter.v2', 'libero', '平台实验适配'],
+  ['libero-benchmark-default.v1', 'libero', '基准作者默认规则'],
+  ['libero-full130-reference.v1', 'libero', '历史自定义实验'],
+  ['libero-full130-platform-adapter.v2', 'libero', '历史自定义实验'],
   ['robotwin-easy-hard.v2', 'robotwin', '原生双臂协议'],
   ['robocasa-target50-pretrain.v2', 'robocasa', '原生同划分评测'],
   ['robocasa-target50-target.v2', 'robocasa', '原生迁移测试'],
@@ -105,6 +106,7 @@ test('changed and unavailable identities remain explicit even for archived or hi
 })
 
 test('protocol descriptions preserve reference limitations and native model boundaries', () => {
+  assert.match(protocolInfo('libero-benchmark-default.v1').reason, /20 回合.*0–19.*128×128.*5 步.*600 步.*2600/)
   assert.match(protocolInfo('libero-full130-reference.v1').reason, /不代表已复现官方评测流水线/)
   assert.match(protocolInfo('libero-full130-platform-adapter.v2').reason, /不代表官方排行榜成绩/)
   assert.match(protocolInfo('robotwin-easy-hard.v2').modelScope, /π0.5.*Aloha-AgileX.*独立 checkpoint/)
