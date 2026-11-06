@@ -1,0 +1,260 @@
+"""Synthetic task-driver lifecycle tests; no engine or policy process is loaded."""
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+
+from fastapi import HTTPException
+import pytest
+
+from local_platform.evaluation_protocols import digest, get_protocol
+from local_platform.model_control import atomic_json
+from local_platform.protocol_execution import task_service as tasks
+from local_platform.protocol_execution.contract import REFERENCE_PROFILE
+from local_platform.protocol_plans.service import encoded
+from test_protocol_execution_service import setup
+
+
+@pytest.fixture
+def task_setup(setup, monkeypatch):
+    service, manager, plans, _, request, _, _ = setup
+    reference = get_protocol(REFERENCE_PROFILE)
+    record = plans.create({"name": "Synthetic task controller cases", "selection": {
+        "protocol_id": reference["id"], "expected_sha256": reference["sha256"],
+        "configuration_ids": [c["id"] for c in reference["configurations"][:2]],
+        "overrides": {"initial_state_indices": [7, 19], "eval_seeds": [81, 82]}}})
+    created = service.create({**request, "plan_id": record["id"]})
+    value, _ = service._load(created["id"])
+    # Keep this helper test independent of the new descriptor/worker implementation.
+    # Real protocol admission and native evidence validation have separate tests.
+    value["plan"]["protocol"]["id"] = tasks.BENCHMARK_PROFILE
+    original_new_run, original_policy = service._new_run, service.bindings.policy
+
+    def policy(model, fixed, config, case, profile, seed=None):
+        result = original_policy(model, fixed, config, case, REFERENCE_PROFILE, seed)
+        result["protocol"].update(native_camera_size=128, policy_lifecycle="task_session")
+        result["protocol_sha256"] = digest(result["protocol"])
+        return result
+
+    monkeypatch.setattr(service.bindings, "policy", policy)
+    monkeypatch.setattr(service, "_verify", lambda _: None)
+    with service.store.lock, service.store.db:
+        service.store.db.execute("UPDATE protocol_executions SET document=?,sha256=? WHERE id=?",
+                                (encoded(value), digest(value), value["id"]))
+    checked = []
+
+    def validate(result, run, value, directory):
+        assert result["case_id"] == run["protocol_case_id"]
+        assert result["execution_status"] == "completed"
+        trace = result["episodes"][0]["trace"]
+        path = directory / trace["path"]
+        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != trace["sha256"]:
+            raise RuntimeError("synthetic trace hash mismatch")
+        checked.append(run["id"])
+
+    monkeypatch.setattr(service, "validate_result", validate)
+    return service, manager, value, checked
+
+
+def dispatch(task_setup, *, only_group=False):
+    service, manager, value, _ = task_setup
+    cases = value["plan"]["cases"][:2] if only_group else value["plan"]["cases"]
+    tasks.enqueue(service, value, cases, service._attempts(value["id"], results=False))
+    controllers = []
+    while not manager.queue.empty():
+        controllers.append(manager.store.get(manager.queue.get_nowait(), private=True))
+    return controllers
+
+
+def result_file(manager, run_id, success=True):
+    run = manager.store.get(run_id, private=True)
+    directory = manager.directory / "runs" / run_id
+    directory.mkdir(parents=True, exist_ok=True)
+    data = b'{"action":[0,0,0,0,0,0,0]}\n'
+    (directory / "policy-actions.jsonl").write_bytes(data)
+    result = {"fixture_only": True, "case_id": run["protocol_case_id"], "execution_status": "completed",
+              "success": success, "episodes": [{"case_id": run["protocol_case_id"], "success": success, "steps": 1,
+                "trace": {"path": "policy-actions.jsonl", "sha256": hashlib.sha256(data).hexdigest()}}]}
+    atomic_json(directory / "result.json", result)
+    return result
+
+
+def complete_child(manager, run_id, success=True):
+    result = result_file(manager, run_id, success)
+    manager.store.update(run_id, status="succeeded", result=result)
+    return result
+
+
+def test_task_groups_only_queue_controllers_and_keep_one_attempt_per_case(task_setup):
+    service, manager, value, _ = task_setup
+    controllers = dispatch(task_setup)
+    assert len(controllers) == 4
+    assert len(service._attempts(value["id"])) == 8
+    assert len(manager.store.list()) == 12
+    for controller in controllers:
+        group = tasks.validate_controller(service, controller, value)
+        assert len(group) == controller["episodes"] == 2
+        assert len({(c["configuration_id"], c["eval_seed"]) for c in group}) == 1
+        assert controller["protocol_case_id"] == group[0]["case_id"]
+        assert not controller["protocol_task_prefix"]
+        for child_id in controller["protocol_task_children"].values():
+            child = manager.store.get(child_id, private=True)
+            assert child["protocol_task_controller_id"] == controller["id"]
+            assert child["_policy_epoch"] == controller["_policy_epoch"]
+            assert child["seed"] == controller["seed"]
+            assert child["episodes"] == 1
+
+
+def test_dispatch_rolls_back_without_partial_child_rows(task_setup, monkeypatch):
+    service, manager, value, _ = task_setup
+    original = service._new_run
+    count = 0
+    def broken(*args, **kwargs):
+        nonlocal count
+        count += 1
+        if count == 3:
+            raise RuntimeError("synthetic case build failure")
+        return original(*args, **kwargs)
+    monkeypatch.setattr(service, "_new_run", broken)
+    with pytest.raises(RuntimeError, match="synthetic"):
+        dispatch(task_setup)
+    assert not manager.store.list() and manager.queue.empty()
+    assert not service._attempts(value["id"])
+    assert not service.get(value["id"])["started"]
+
+
+def test_pending_hole_and_completed_nonprefix_are_rejected(task_setup):
+    service, manager, value, _ = task_setup
+    with pytest.raises(HTTPException, match="完整派发"):
+        tasks.enqueue(service, value, value["plan"]["cases"][:1], {})
+    controller = dispatch(task_setup, only_group=True)[0]
+    child_ids = list(controller["protocol_task_children"].values())
+    # Map serialization is canonical; obtain the second child by frozen order.
+    second = controller["protocol_task_children"][value["plan"]["cases"][1]["case_id"]]
+    complete_child(manager, second)
+    tasks.finalize_controller_children(service, controller["id"])
+    pending = [c for c in value["plan"]["cases"][:2] if controller["protocol_task_children"][c["case_id"]] != second]
+    with pytest.raises(HTTPException, match="连续前缀"):
+        tasks.enqueue(service, value, pending, service._attempts(value["id"], results=False))
+    assert all(len(history) == 1 for history in service._attempts(value["id"]).values())
+
+
+def resumed(task_setup):
+    service, manager, value, _ = task_setup
+    controller = dispatch(task_setup, only_group=True)[0]
+    first = value["plan"]["cases"][0]
+    prior_id = controller["protocol_task_children"][first["case_id"]]
+    complete_child(manager, prior_id, success=False)
+    tasks.finalize_controller_children(service, controller["id"])
+    tasks.enqueue(service, value, value["plan"]["cases"][1:2], service._attempts(value["id"], results=False))
+    new = manager.store.get(manager.queue.get_nowait(), private=True)
+    return new, prior_id
+
+
+@pytest.mark.parametrize("change", ["trace", "result", "deleted", "epoch", "ownership", "holes"])
+def test_resume_revalidates_prefix_and_controller_ownership(task_setup, change):
+    service, manager, value, _ = task_setup
+    controller, prior_id = resumed(task_setup)
+    assert len(tasks.validate_controller(service, controller, value)) == 2
+    assert len(controller["protocol_task_children"]) == len(controller["protocol_task_prefix"]) == 1
+    if change == "trace":
+        (manager.directory / "runs" / prior_id / "policy-actions.jsonl").write_text("changed")
+    elif change == "result":
+        atomic_json(manager.directory / "runs" / prior_id / "result.json", {})
+    elif change == "deleted":
+        manager.store.delete(prior_id)
+    elif change == "holes":
+        controller["protocol_task_prefix"] = {}
+    else:
+        child_id = next(iter(controller["protocol_task_children"].values()))
+        manager.store.update(child_id, **({"_policy_epoch": "f" * 32} if change == "epoch" else {"protocol_task_controller_id": "f" * 16}))
+    with pytest.raises((HTTPException, RuntimeError)):
+        tasks.validate_controller(service, controller, value)
+
+
+def test_cancel_and_model_start_failure_finish_children_and_cleanup_blocks_resume(task_setup):
+    service, manager, value, _ = task_setup
+    controller = dispatch(task_setup, only_group=True)[0]
+    manager.executing.add(controller["id"])
+    tasks.cancel_controllers(service, value["id"])
+    assert all(history[-1]["status"] == "cancelled" for history in service._attempts(value["id"]).values())
+    with pytest.raises(HTTPException, match="清理"):
+        tasks.enqueue(service, value, value["plan"]["cases"][:2], service._attempts(value["id"], results=False))
+    manager.executing.clear()
+    tasks.enqueue(service, value, value["plan"]["cases"][:2], service._attempts(value["id"], results=False))
+    controller_id = manager.queue.get_nowait()
+    tasks.finalize_controller_children(service, controller_id)
+    assert manager.store.get(controller_id)["status"] == "failed"
+    assert all(history[-1]["status"] == "failed" and len(history) == 2
+               for history in service._attempts(value["id"]).values())
+
+
+@pytest.mark.parametrize("mode", ["success", "worker_error", "missing_progress", "out_of_order", "cancel", "spawn_error"])
+def test_worker_progress_commits_only_valid_prefix_and_ends_all_pending_children(task_setup, monkeypatch, mode):
+    service, manager, value, checked = task_setup
+    controller = dispatch(task_setup, only_group=True)[0]
+    ids = [case["case_id"] for case in value["plan"]["cases"][:2]]
+    controller_dir = manager.directory / "runs" / controller["id"]
+    config = manager.directory / "policy-config.json"
+    atomic_json(config, {"scope": {"policy_epoch": controller["_policy_epoch"]}})
+    terminated = []
+
+    class Process:
+        returncode = 1 if mode == "worker_error" else 0
+        def poll(self):
+            return self.returncode
+
+    def spawn(command, **kwargs):
+        assert command[3] == "local_platform.protocol_execution.task_worker"
+        assert kwargs["start_new_session"] is True
+        request = json.loads((controller_dir / "request-private.json").read_text())
+        assert [task["case_id"] for task in request["tasks"]] == ids
+        assert all(task["run_id"] and task["replay_result"] is None for task in request["tasks"])
+        if mode == "spawn_error":
+            raise OSError("synthetic Popen failure")
+        if mode == "cancel":
+            manager.store.update(controller["id"], status="cancelled")
+        if mode != "missing_progress":
+            completed = ids[:1] if mode == "worker_error" else ids[::-1] if mode == "out_of_order" else ids
+            for case_id in completed:
+                result_file(manager, controller["protocol_task_children"][case_id], success=case_id == ids[0])
+            atomic_json(controller_dir / "progress.json", {"completed_case_ids": completed,
+                "status": "failed" if mode == "worker_error" else "completed", "error": "synthetic worker failure"})
+        return Process()
+
+    monkeypatch.setattr(tasks.subprocess, "Popen", spawn)
+    monkeypatch.setattr(manager, "terminate", lambda process: terminated.append(process))
+    monkeypatch.setattr(manager, "execution_fds", lambda _: ())
+    if mode in {"out_of_order", "spawn_error"}:
+        with pytest.raises((HTTPException, OSError)):
+            tasks.execute_environment(service, controller["id"], config)
+    else:
+        tasks.execute_environment(service, controller["id"], config)
+    assert not manager.processes
+    assert len(terminated) == (0 if mode == "spawn_error" else 1)
+    histories = service._attempts(value["id"])
+    statuses = [histories[case_id][-1]["status"] for case_id in ids]
+    expected = (["succeeded", "succeeded"] if mode == "success" else ["succeeded", "failed"] if mode == "worker_error"
+                else ["cancelled", "cancelled"] if mode == "cancel" else ["failed", "failed"])
+    assert statuses == expected
+    assert len(checked) == expected.count("succeeded")
+    assert service.get(value["id"])["effective_case_denominator"] == 8
+
+
+def test_request_replay_prefix_is_not_a_new_child_or_score(task_setup):
+    service, manager, value, _ = task_setup
+    controller, prior_id = resumed(task_setup)
+    group = tasks.validate_controller(service, controller, value)
+    directory = tasks._directory(service, controller["id"])
+    directory.mkdir(parents=True)
+    config = manager.directory / "policy-config.json"
+    atomic_json(config, {"scope": {"policy_epoch": controller["_policy_epoch"]}})
+    request = tasks._request(service, controller, value, group, config, directory)
+    prefix, child = request["tasks"]
+    assert prefix["run_id"] is None and prefix["replay_result"]["success"] is False
+    assert Path(prefix["replay_trace_path"]).parent.name == prior_id
+    assert Path(prefix["output_dir"]).parent == directory
+    assert child["run_id"] and child["replay_result"] is None and child["replay_trace_path"] is None
+    assert request["reference_seed"] is None and request["schema_version"] == tasks.REQUEST_SCHEMA
+    assert [task["policy_identity"]["protocol"]["seed"] for task in request["tasks"]] == [81, 81]
+    assert len(service._attempts(value["id"])[prefix["case_id"]]) == 1
