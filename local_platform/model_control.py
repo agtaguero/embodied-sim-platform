@@ -218,9 +218,13 @@ class ModelControl:
             config["binding"]["policy_runtime_release_id"] = "local-vla-policy.v3"
         from .vla.benchmark_policy import PROFILE, RUNTIME_RELEASE
         if fixed["protocol"].get("protocol_execution", {}).get("profile_id") == PROFILE:
+            from .vla.rng_checkpoint import safe_identifier, validate_restore_descriptor
             config["evaluation_protocol"] = fixed["protocol"]
             config["evaluation_protocol_sha256"] = fixed["protocol_sha256"]
             config["binding"]["policy_runtime_release_id"] = RUNTIME_RELEASE
+            config["benchmark_rng_directory"] = str(self.directory / "runs" / safe_identifier(run["id"]) / "policy-rng")
+            if run.get("benchmark_rng_restore") is not None:
+                config["benchmark_rng_restore"] = validate_restore_descriptor(run["benchmark_rng_restore"])
         return config
 
     def start(self):

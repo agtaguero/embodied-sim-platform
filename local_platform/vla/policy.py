@@ -61,6 +61,14 @@ class VLAPolicy:
         """Clear temporal state while keeping the task's random stream alive."""
         self.native.reset_episode()
 
+    def export_rng_state(self):
+        from .rng_state import export_state
+        return export_state(self.native, self.manifest["algorithm"])
+
+    def restore_rng_state(self, state):
+        from .rng_state import restore_state
+        restore_state(self.native, self.manifest["algorithm"], state)
+
     def _native_predict_chunk(self, observation, instruction):
         chunk = np.asarray(self.native.predict_chunk(observation, instruction), dtype="<f4")
         if (chunk.shape != (self.prediction_horizon, 7) or not np.isfinite(chunk).all()

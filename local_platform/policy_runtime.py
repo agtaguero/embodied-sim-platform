@@ -89,6 +89,9 @@ class PolicyCore:
         self.integration_plan = config.get("integration_plan")
         from .vla.benchmark_policy import configuration
         self.benchmark_policy = configuration(config)
+        self.benchmark_rng_directory = config.get("benchmark_rng_directory")
+        if self.benchmark_policy is None and (self.benchmark_rng_directory is not None or config.get("benchmark_rng_restore") is not None):
+            raise ValueError("RNG checkpoints are restricted to the benchmark task lifecycle")
         self.generic_io = bool(self.integration_plan and self.integration_plan.get("input_profile") == "robot-observation-v1")
         if self.integration_plan is not None:
             from .integration import validate_binding
@@ -139,6 +142,22 @@ class PolicyCore:
             # afterwards; opening episodes must never rewind it.
             self.adapter.reset(self.benchmark_policy["seed"])
             self.validation = {**self.validation, "benchmark_policy": self.benchmark_policy}
+        if self.benchmark_rng_directory is not None:
+            from .vla.rng_checkpoint import SCHEMA, binding_for, read_checkpoint, validate_directory
+            if any(not callable(getattr(self.adapter, method, None)) for method in ("export_rng_state", "restore_rng_state")):
+                raise ValueError("Benchmark policy adapter does not support typed RNG checkpoints")
+            self.benchmark_rng_directory = validate_directory(self.benchmark_rng_directory)
+            self.benchmark_rng_binding = binding_for(config, self.adapter, self.benchmark_policy)
+            restore = config.get("benchmark_rng_restore")
+            if restore is not None:
+                document = read_checkpoint(restore, self.benchmark_rng_binding)
+                self.adapter.restore_rng_state(document["state"])
+            self.validation = {**self.validation, "benchmark_rng_checkpoint": {
+                "schema": SCHEMA, "binding": self.benchmark_rng_binding,
+                "directory": self.benchmark_rng_directory, "restored": restore is not None,
+                "restore_sha256": restore["sha256"] if restore is not None else None}}
+        elif config.get("benchmark_rng_restore") is not None:
+            raise ValueError("RNG restore requires a private checkpoint output directory")
         self.lock = threading.Lock()
         self.contexts: dict[str, Episode] = {}
         self.keys: dict[tuple, str] = {}
@@ -335,6 +354,14 @@ class PolicyCore:
             if episode.pending:
                 raise Rejected("BUSY", "An accepted inference is still in progress", recovery="QUERY_RESULT")
             already_closed = episode.closed
+            if not already_closed and self.benchmark_rng_directory is not None:
+                from .vla.rng_checkpoint import write_checkpoint
+                try:
+                    write_checkpoint(self.benchmark_rng_directory, episode.episode_id, self.benchmark_rng_binding,
+                                     self.adapter.export_rng_state())
+                except Exception as exc:
+                    raise Rejected("RNG_CHECKPOINT_FAILED", f"Could not save the episode RNG checkpoint: {type(exc).__name__}",
+                                   recovery="ABORT_EPISODE") from exc
             episode.closed = True
             episode.ledger.clear()
             episode.cached = None

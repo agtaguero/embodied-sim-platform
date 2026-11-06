@@ -152,6 +152,10 @@ def test_registry_carries_frozen_benchmark_marker_without_reusing_old_runtime_re
     assert config["evaluation_protocol_sha256"] == fixed["protocol_sha256"]
     assert config["binding"]["policy_runtime_release_id"] == RUNTIME_RELEASE
     assert configuration(config)["seed"] == 10000
+    assert config["benchmark_rng_directory"] == str(models.directory / "runs/run/policy-rng")
+    restore = {"path": str(models.directory / "prior-case/policy-rng.json"), "sha256": "d" * 64}
+    run["benchmark_rng_restore"] = restore
+    assert models.policy_config(run)["benchmark_rng_restore"] == restore
 
 
 def test_checkpoint_resizing_is_opt_in_model_only_and_preserves_native_pixels_and_raw_action():
