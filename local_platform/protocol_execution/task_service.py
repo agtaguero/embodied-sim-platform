@@ -30,6 +30,81 @@ def _require(condition, message):
         raise HTTPException(409, message)
 
 
+def initialize(service):
+    """Retain task outcomes independently of deletable driver run rows."""
+    with service.store.lock, service.store.db:
+        service.store.db.executescript("""
+            CREATE TABLE IF NOT EXISTS protocol_task_attempts (
+                execution_id TEXT NOT NULL REFERENCES protocol_executions(id),
+                group_case_id TEXT NOT NULL, ordinal INTEGER NOT NULL,
+                run_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL, error TEXT,
+                run_deleted INTEGER NOT NULL DEFAULT 0 CHECK(run_deleted IN (0,1)),
+                PRIMARY KEY(execution_id, group_case_id, ordinal));
+            CREATE TRIGGER IF NOT EXISTS protocol_task_attempt_update AFTER UPDATE ON runs
+            WHEN json_extract(NEW.payload,'$.protocol_task_controller')=1
+            BEGIN
+                UPDATE protocol_task_attempts SET status=NEW.status,
+                    error=json_extract(NEW.payload,'$.error') WHERE run_id=NEW.id;
+            END;
+            CREATE TRIGGER IF NOT EXISTS protocol_task_attempt_delete AFTER DELETE ON runs
+            WHEN json_extract(OLD.payload,'$.protocol_task_controller')=1
+            BEGIN
+                UPDATE protocol_task_attempts SET run_deleted=1 WHERE run_id=OLD.id;
+            END;
+        """)
+
+
+def _owned_controllers(service):
+    owned = set()
+    for name in ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup"):
+        owned.update(getattr(service.manager, name, {}))
+    return owned
+
+
+def controller_rows(db, execution_id):
+    """Read-only projection for report snapshots, including older databases."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='protocol_task_attempts'").fetchone():
+        return []
+    rows = db.execute("""SELECT a.* FROM protocol_task_attempts a
+        WHERE execution_id=? AND ordinal=(SELECT MAX(b.ordinal) FROM protocol_task_attempts b
+            WHERE b.execution_id=a.execution_id AND b.group_case_id=a.group_case_id)
+        ORDER BY group_case_id""", (execution_id,)).fetchall()
+    return [dict(row) | {"run_deleted": bool(row["run_deleted"])} for row in rows]
+
+
+def controller_summary(service, execution_id):
+    """Read latest task attempts; failed/deleted drivers still prevent completion."""
+    with service.manager.proc_lock, service.store.lock:
+        controllers = controller_rows(service.store.db, execution_id)
+        all_ids = {row[0] for row in service.store.db.execute(
+            "SELECT run_id FROM protocol_task_attempts WHERE execution_id=?", (execution_id,))}
+        cleanup = sorted(all_ids & _owned_controllers(service))
+    counts = {status: sum(row["status"] == status for row in controllers)
+              for status in ("queued", "running", "succeeded", "failed", "cancelled")}
+    errors = [{key: row[key] for key in ("group_case_id", "run_id", "status", "error", "run_deleted")}
+              for row in controllers if row["status"] in {"failed", "cancelled"}]
+    return {"controllers": controllers, "counts": counts, "errors": errors,
+            "complete": bool(controllers) and counts["succeeded"] == len(controllers) and not cleanup,
+            "active": bool(counts["queued"] or counts["running"] or cleanup), "cleanup_pending": cleanup}
+
+
+def record_controller_failure(service, run_id, error):
+    """An outer policy-session failure can occur after the run terminal barrier."""
+    message = str(getattr(error, "detail", error))[:2000]
+    with service.store.lock:
+        row = service.store.db.execute("SELECT 1 FROM protocol_task_attempts WHERE run_id=?", (run_id,)).fetchone()
+        if row is None:
+            return
+        try:
+            service.store.update(run_id, status="failed", finished_at=now(), error=message)
+        except HTTPException as exc:
+            if exc.status_code != 404:
+                raise
+        with service.store.db:
+            service.store.db.execute("UPDATE protocol_task_attempts SET status='failed',error=? WHERE run_id=?",
+                                     (message, run_id))
+
+
 def _groups(value):
     plan = value["plan"]
     _require(plan["protocol"]["id"] == BENCHMARK_PROFILE, "任务顺序流需要 LIBERO benchmark 档案")
@@ -115,14 +190,13 @@ def live_controllers(service, execution_id):
         rows = service.store.db.execute(
             "SELECT payload FROM runs WHERE json_extract(payload,'$.protocol_execution_id')=? "
             "AND json_extract(payload,'$.protocol_task_controller')=1", (execution_id,)).fetchall()
-        owned = set()
-        for name in ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup"):
-            owned.update(getattr(service.manager, name, {}))
+        owned = _owned_controllers(service)
     return [run for row in rows if (run := json.loads(row[0]))["status"] not in TERMINAL or run["id"] in owned]
 
 
 def finalize_controller_children(service, run_id):
     """Called after driver exit, including failures before policy startup."""
+    initialize(service)
     run = _run(service, run_id)
     if run.get("protocol_task_controller") is not True:
         return
@@ -147,19 +221,25 @@ def cancel_controllers(service, execution_id):
 
 
 def enqueue(service, value, cases, attempts):
+    initialize(service)
     groups = _groups(value)
-    _require(not live_controllers(service, value["id"]), "任务控制器仍在执行或清理，不能重复派发")
+    _require(not live_controllers(service, value["id"]) and not controller_summary(service, value["id"])["active"],
+             "任务控制器仍在执行或清理，不能重复派发")
     selected = {case["case_id"] for case in cases}
     canonical = {case["case_id"]: case for group in groups.values() for case in group}
     _require(len(selected) == len(cases) and selected <= canonical.keys()
              and all(case == canonical[case["case_id"]] for case in cases), "派发案例与冻结集合不一致")
     latest = _latest(service, value["id"])
+    retry_groups = {row["group_case_id"] for row in controller_summary(service, value["id"])["controllers"]
+                    if row["status"] in {"failed", "cancelled"}}
     _require(all((attempts.get(case_id, [{}])[-1].get("run_id"), attempts.get(case_id, [{}])[-1].get("status"))
                  == (prior["run_id"], prior["status"]) for case_id, prior in latest.items()),
              "派发前案例尝试已变化")
     controllers, children = [], []
     for group in groups.values():
-        if not selected.intersection(case["case_id"] for case in group):
+        replay_only = group[0]["case_id"] in retry_groups and all(
+            latest.get(case["case_id"], {}).get("status") == "succeeded" for case in group)
+        if not selected.intersection(case["case_id"] for case in group) and not replay_only:
             continue
         prefix, pending, evidence = {}, [], {}
         for case in group:
@@ -194,6 +274,12 @@ def enqueue(service, value, cases, attempts):
             service.store.db.execute(
                 "INSERT INTO protocol_case_attempts(execution_id,case_id,ordinal,run_id,status,created_at) VALUES(?,?,?,?,?,?)",
                 (value["id"], run["protocol_case_id"], ordinal, run["id"], "queued", run["created_at"]))
+        for run in controllers:
+            ordinal = service.store.db.execute(
+                "SELECT COALESCE(MAX(ordinal),0)+1 FROM protocol_task_attempts WHERE execution_id=? AND group_case_id=?",
+                (value["id"], run["protocol_case_id"])).fetchone()[0]
+            service.store.db.execute("INSERT INTO protocol_task_attempts VALUES(?,?,?,?,?,?,0)",
+                (value["id"], run["protocol_case_id"], ordinal, run["id"], "queued", None))
         service.store.db.execute("UPDATE protocol_executions SET started=1 WHERE id=?", (value["id"],))
     try:
         for run in controllers:
@@ -217,7 +303,7 @@ def validate_controller(service, run, value):
              "任务策略进程身份无效")
     children, prefix, evidence = (run.get(name) for name in
         ("protocol_task_children", "protocol_task_prefix", "protocol_task_prefix_evidence"))
-    _require(all(isinstance(item, dict) for item in (children, prefix, evidence)) and children,
+    _require(all(isinstance(item, dict) for item in (children, prefix, evidence)) and (children or prefix),
              "任务控制器缺少子运行或前缀映射")
     ids = [case["case_id"] for case in group]
     _require(set(prefix) == set(ids[:len(prefix)]) and set(children) == set(ids[len(prefix):])
@@ -226,7 +312,11 @@ def validate_controller(service, run, value):
     latest = _latest(service, value["id"])
     with service.store.lock:
         own_attempt = service.store.db.execute("SELECT 1 FROM protocol_case_attempts WHERE run_id=?", (run["id"],)).fetchone()
+        task_attempt = service.store.db.execute("SELECT * FROM protocol_task_attempts WHERE run_id=?", (run["id"],)).fetchone()
     _require(own_attempt is None, "任务控制器不能作为计分案例")
+    _require(task_attempt is not None and task_attempt["execution_id"] == value["id"]
+             and task_attempt["group_case_id"] == group[0]["case_id"] and task_attempt["status"] == "queued"
+             and not task_attempt["run_deleted"], "任务控制器与持久尝试账本不一致")
     for case in group:
         case_id = case["case_id"]
         _require(not service._case_reasons(value, case), "任务案例准入条件不再满足")
@@ -273,7 +363,7 @@ def _request(service, run, value, group, policy_config, directory):
 
 
 def execute_environment(service, run_id, policy_config):
-    process = None
+    process = completion = None
     try:
         run = _run(service, run_id)
         if run["status"] != "queued" or service.manager.stop.is_set():
@@ -287,7 +377,7 @@ def execute_environment(service, run_id, policy_config):
         request = _request(service, run, value, group, policy_config, directory)
         atomic_json(directory / "request-private.json", request)
         pending = [case["case_id"] for case in group if case["case_id"] in run["protocol_task_children"]]
-        completed, episodes = [], []
+        completed, episodes, failed_case_id = [], [], None
         env = dict(os.environ, PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""),
                    PYTHONUNBUFFERED="1", OMP_NUM_THREADS="4", MKL_NUM_THREADS="4", MUJOCO_GL="egl")
         if capture_mode(value) == "video":
@@ -295,6 +385,7 @@ def execute_environment(service, run_id, policy_config):
             env["SIM_PLATFORM_FFMPEG"] = imageio_ffmpeg.get_ffmpeg_exe()
 
         def progress():
+            nonlocal failed_case_id
             path = directory / "progress.json"
             if not path.exists():
                 return None
@@ -304,6 +395,15 @@ def execute_environment(service, run_id, policy_config):
             _require(isinstance(observed, list) and observed == pending[:len(observed)]
                      and observed[:len(completed)] == completed
                      and state.get("status") in {"running", "completed", "failed"}, "任务进度重复、倒退或跳过冻结案例")
+            active, replay_active = state.get("active_case_id"), state.get("replay_active_case_id")
+            if active is not None:
+                _require(state["status"] == "running" and len(observed) < len(pending)
+                         and active == pending[len(observed)] and replay_active is None,
+                         "任务当前案例不在已完成前缀之后")
+            if replay_active is not None:
+                _require(state["status"] == "running" and not observed
+                         and replay_active in run["protocol_task_prefix"] and active is None,
+                         "任务重建进度不属于已完成前缀")
             for case_id in observed[len(completed):]:
                 child_id = run["protocol_task_children"][case_id]
                 child = _run(service, child_id)
@@ -317,10 +417,39 @@ def execute_environment(service, run_id, policy_config):
                     _require(service.store.get(run_id)["status"] == "running"
                              and service.store.get(child_id)["status"] not in TERMINAL,
                              "取消或已结束的任务不能发布迟到结果")
-                    service.store.update(child_id, status="succeeded", finished_at=now(), progress=1,
+                    service.store.update(child_id, status="succeeded", started_at=child.get("started_at") or now(),
+                                         finished_at=now(), progress=1,
                                          completed_episodes=1, result=result, error=None)
                 completed.append(case_id)
                 episodes.extend(deepcopy(result["episodes"]))
+            failed = state.get("failed_case_id")
+            if failed is not None:
+                _require(state["status"] == "failed" and len(observed) < len(pending)
+                         and failed == pending[len(observed)] and failed_case_id in {None, failed},
+                         "任务异常案例不在已完成前缀之后")
+                if failed_case_id is None:
+                    child_id = run["protocol_task_children"][failed]
+                    child, child_dir = _run(service, child_id), _directory(service, child_id)
+                    result_path = child_dir / "result.json"
+                    _require(not result_path.is_symlink(), "任务异常结果路径无效")
+                    result = bounded_json(result_path, 4 * 1024**2)
+                    service.validate_result(result, child, value, child_dir)
+                    _require(result["execution_status"] == "failed", "任务异常进度必须对应异常结果")
+                    with service.manager.proc_lock:
+                        _require(service.store.get(run_id)["status"] == "running"
+                                 and service.store.get(child_id)["status"] not in TERMINAL,
+                                 "取消或已结束的任务不能发布迟到异常结果")
+                        service.store.update(child_id, status="failed", finished_at=now(), result=result,
+                            error=json.dumps(result["episodes"][0].get("error") or state.get("error"), ensure_ascii=False))
+                    failed_case_id = failed
+            if active is not None:
+                child_id = run["protocol_task_children"][active]
+                with service.manager.proc_lock:
+                    _require(service.store.get(run_id)["status"] == "running", "已结束的任务不能更新当前案例")
+                    child = service.store.get(child_id)
+                    _require(child["status"] in {"queued", "running"}, "任务当前案例已结束")
+                    if child["status"] == "queued":
+                        service.store.update(child_id, status="running", started_at=now())
             return state
 
         with (directory / "worker.log").open("w") as log:
@@ -328,8 +457,6 @@ def execute_environment(service, run_id, policy_config):
                 if service.store.get(run_id)["status"] != "queued" or service.manager.stop.is_set():
                     return
                 service.store.update(run_id, status="running", started_at=now())
-                for child_id in run["protocol_task_children"].values():
-                    service.store.update(child_id, status="running", started_at=now())
                 process = subprocess.Popen([value["runtime"]["python"], "-u", "-m", "local_platform.protocol_execution.task_worker",
                     "--request", str(directory / "request-private.json"), "--output-dir", str(directory)],
                     cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
@@ -353,10 +480,10 @@ def execute_environment(service, run_id, policy_config):
                       "official_benchmark_score": False, "official_score_available": False, "episodes": episodes,
                       "summary": {"episodes": len(episodes), "successes": sum(episode["success"] for episode in episodes),
                                   "requested_episodes": len(pending), "replayed_episodes": len(group) - len(pending)}}
-            atomic_json(directory / "result.json", result)
-            service.store.update(run_id, status="succeeded" if success else "failed", finished_at=now(),
-                                 progress=len(completed) / len(pending), completed_episodes=len(completed), result=result,
-                                 error=json.dumps(error, ensure_ascii=False) if error is not None else None)
+            completion = {"status": "succeeded" if success else "failed", "finished_at": now(),
+                          "progress": len(completed) / len(pending) if pending else int(success),
+                          "completed_episodes": len(completed), "result": result,
+                          "error": json.dumps(error, ensure_ascii=False) if error is not None else None}
     except Exception as exc:
         service.store.update(run_id, status="failed", finished_at=now(), error=str(getattr(exc, "detail", exc))[:2000])
         raise
@@ -366,5 +493,12 @@ def execute_environment(service, run_id, policy_config):
                 service.manager.terminate(process)
                 with service.manager.proc_lock:
                     service.manager.processes.pop(run_id, None)
+            if completion is not None and service.store.get(run_id)["status"] not in TERMINAL:
+                atomic_json(directory / "result.json", completion["result"])
+                service.store.update(run_id, **completion)
+        except Exception as exc:
+            service.store.update(run_id, status="failed", finished_at=now(),
+                                 error="任务控制器清理或结果发布失败：" + str(exc)[:1600])
+            raise
         finally:
             finalize_controller_children(service, run_id)
