@@ -41,7 +41,8 @@
     "official_evidence_sha256": "4ce00c17905ecdb4be610e33ccca4904c37a4f43e21b7cffc05646a0ceed2e46",
     "platform_evidence_sha256": "4ce00c17905ecdb4be610e33ccca4904c37a4f43e21b7cffc05646a0ceed2e46",
     "model_forward_executed": false,
-    "official_model_score": false
+    "official_model_score": false,
+    "current_runtime_source_files_verified": 46
   },
   "native_pi05_recovery": {
     "passed": true,
@@ -120,7 +121,7 @@
       "cleanup_pending": []
     }
   },
-  "validation_status": "implementation_verified_pending_main_integration",
+  "validation_status": "passed_and_integrated",
   "ui": {
     "protocol_defaults": true,
     "task_progress": true,
@@ -129,7 +130,8 @@
     "browser_page_errors": [],
     "logs": true,
     "episode_number": true,
-    "observation_trajectory_points": 21
+    "observation_trajectory_points": 21,
+    "main_default_benchmark_verified": true
   },
   "boundaries": [
     "Model-side resizing from native128 to checkpoint256 is explicitly recorded.",
@@ -141,8 +143,30 @@
   ],
   "local_evidence_directory": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/benchmark-contract-20261106",
   "git": {
-    "merged_to_main": false,
-    "pushed": false
+    "implementation_commit": "aec378ecca0a9778bb132460549fb19375b970e7",
+    "merged_to_main": true,
+    "pushed": false,
+    "agent_branches_removed": [
+      {
+        "branch": "codex/benchmark-contract-ui",
+        "worktree": "/tmp/sim-platform-benchmark-contract-ui",
+        "patches_already_integrated": 1,
+        "removed": true
+      },
+      {
+        "branch": "codex/libero-benchmark-policy",
+        "worktree": "/tmp/sim-platform-libero-benchmark-policy",
+        "patches_already_integrated": 2,
+        "removed": true
+      },
+      {
+        "branch": "codex/robocasa-benchmark-summary",
+        "worktree": "/tmp/sim-platform-robocasa-benchmark-summary",
+        "patches_already_integrated": 3,
+        "removed": true
+      }
+    ],
+    "final_state_artifact": "final-git.json"
   },
   "tests": {
     "full_regression": {
@@ -171,6 +195,12 @@
       "warnings": 1,
       "seconds": 13.97,
       "exit_code": 0
+    },
+    "postmerge": {
+      "passed": 120,
+      "warnings": 1,
+      "seconds": 40.82,
+      "exit_code": 0
     }
   },
   "cleanup": {
@@ -178,9 +208,77 @@
       "files": 7451,
       "bytes": 503467400,
       "plan_sha256": "18608b3ea94e92cb3c7b53551c925cb05a3f39d83ff6376647da25b7bbe8a0d2",
-      "symlinks": 783,
-      "manifest": "cleanup-intermediate-plan.json",
-      "journal": "cleanup-intermediate-journal.jsonl"
-    }
+      "manifest": "cleanup-intermediate-plan.json.gz"
+    },
+    "final": {
+      "files": 63965,
+      "bytes": 1158551825,
+      "plan_sha256": "c130b4021ef1b2a5dba2f4689a6e905f974ec9950481221d03b870176e3dffd7",
+      "manifest": "cleanup-final-plan.json.gz"
+    },
+    "additional": {
+      "files": 834,
+      "bytes": 93361939,
+      "plan_sha256": "7191b4825ac50291db99b9cd9aa707c24a467b0faaa7bb1f55f174608083719f",
+      "manifest": "cleanup-additional-plan.json.gz"
+    },
+    "build": {
+      "files": 9,
+      "bytes": 1868611,
+      "plan_sha256": "63b9bdca23bac78baafcea26435126b000b1d6891c67dcc2791c9320adb7aa14",
+      "manifest": "cleanup-build-plan.json.gz"
+    },
+    "complete": true,
+    "logical_file_bytes": 1757249775,
+    "named_pipe_fixtures_removed": 7,
+    "full_test_directory_removed": true,
+    "hardlink_replanning_recorded": true,
+    "compressed_audit_index": "cleanup-audit-compression.json",
+    "isolated_retirement": "isolated-retirement.json",
+    "retained": "Current native differential and recovery evidence, required forward-replay failure reproduction, all main model qualification evidence, model/assets/download/build caches"
+  },
+  "main_integration": {
+    "passed": true,
+    "commit": "aec378ecca0a9778bb132460549fb19375b970e7",
+    "pid": 151228,
+    "data_dir": "/home/byd/Projects/sim-platform/.local-data",
+    "build_passed": true,
+    "idle_before_restart": true,
+    "ff_only": true
+  },
+  "main_model_qualification": {
+    "schema": "benchmark-contract-main-qualification.v1",
+    "status": "complete",
+    "items": [
+      {
+        "key": "pi05-libero",
+        "id": "9e6cebc2455346ca",
+        "status": "READY",
+        "error": null,
+        "manifest_sha256": "eee84516bd79474735a06bcbc1c31f9474f46affdc11737c47f5129cba353e3b"
+      },
+      {
+        "key": "oft-libero10",
+        "id": "bce5acd3e2274fdb",
+        "status": "READY",
+        "error": null,
+        "manifest_sha256": "1586ae6a1aae7efadcefbadb55c03b1db877b20225b0e4c66ad03445e6795321"
+      },
+      {
+        "key": "groot17-libero10",
+        "id": "be1b683fa1b145f9",
+        "status": "READY",
+        "error": null,
+        "manifest_sha256": "72a942139cb6f551b00de20d2e2e05f6fb6679498b7d5e2f9047857f86fe75e9"
+      },
+      {
+        "key": "pi05-robocasa",
+        "id": "841224e24a64434a",
+        "status": "READY",
+        "error": null,
+        "manifest_sha256": "d9465bf679f26573c26e0a03e98ee5d394449ef3bcff8de0138420fa938e23ce"
+      }
+    ],
+    "passed": true
   }
 }
