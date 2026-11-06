@@ -142,9 +142,10 @@ def test_frozen_reference_or_ledger_inconsistency_rejected_even_with_local_rehas
     assert error.value.status_code == 409
 
 
-def test_complete_2500_plan_page_export_and_history_ignore_current_runtime(service, bridge, monkeypatch):
+@pytest.mark.parametrize("split", ["pretrain", "target"])
+def test_complete_2500_plan_page_export_and_history_ignore_current_runtime(service, bridge, monkeypatch, split):
     _, core = bridge
-    protocol = get_protocol("robocasa-target50-target.v2")
+    protocol = get_protocol(f"robocasa-target50-{split}.v2")
     plan = service.plans.create({"name": "full 2500 metadata fixture", "selection": {
         "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"]}})
     service.test.payload["plan_id"] = plan["id"]
@@ -162,12 +163,56 @@ def test_complete_2500_plan_page_export_and_history_ignore_current_runtime(servi
         report = json.load(stream)
     assert len(report["executions"][0]["case_refs"]) == 2500
     assert report["executions"][0]["progress"]["denominator"] == 2500
+    groups = report["executions"][0]["group_summaries"]["suites"]
+    assert [(group["id"], group["progress"]["denominator"]) for group in groups] == [
+        ("atomic_seen", 900), ("composite_seen", 800), ("composite_unseen", 800)]
+    assert all(group["progress"]["coverage"] == 0 and group["progress"]["success_rate"] is None
+               for group in groups)
     app = FastAPI();mount_evaluation_comparison_api(app, reports)
     with TestClient(app) as client:
         page = client.get('/api/protocol-comparison-sources/robocasa-native?offset=1&limit=1').json()
         assert page["total"] == 2 and len(page["items"]) == 1
         assert page["items"][0]["source_kind"] == "robocasa_native_stream"
         assert client.get('/api/protocol-comparison-sources/robocasa-native?limit=101').status_code == 422
+
+
+def test_official_task_groups_keep_partial_coverage_failures_and_retry_denominators(service, bridge):
+    _, core = bridge
+    protocol = get_protocol("robocasa-target50-pretrain.v2")
+    task_ids = {}
+    for config in protocol["configurations"]:
+        task_ids.setdefault(config["groups"]["task_group"], config["id"])
+    plan = service.plans.create({"name": "Three task groups, synthetic outcomes", "selection": {
+        "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"],
+        "configuration_ids": list(task_ids.values()), "overrides": {"episodes": 2}}})
+    service.test.payload["plan_id"] = plan["id"]
+    first, second = pair(service)
+    sid = first["streams"][0]["stream_id"]
+    for outcome in ("success", "task_failure", "cancelled"):
+        attempt(service, sid, outcome)
+    partial = core.compare([first["id"], second["id"]])["executions"][0]
+    groups = {group["id"]: group for group in partial["group_summaries"]["suites"]}
+    assert set(groups) == {"atomic_seen", "composite_seen", "composite_unseen"}
+    assert {group["progress"]["denominator"] for group in groups.values()} == {2}
+    assert groups["atomic_seen"]["task_failures"] == 1
+    assert groups["atomic_seen"]["progress"]["success_rate"] == .5
+    assert groups["composite_seen"]["counts"]["cancelled"] == 1
+    assert groups["composite_seen"]["progress"]["completed_cases"] == 0
+    assert groups["composite_seen"]["progress"]["success_rate"] is None
+    assert groups["composite_unseen"]["progress"]["success_rate"] is None
+    assert partial["progress"]["success_rate"] is None
+
+    for outcome in ("task_failure", "task_failure", "success", "success"):
+        attempt(service, sid, outcome)
+    complete = core.compare([first["id"], second["id"]])["executions"][0]
+    groups = {group["id"]: group for group in complete["group_summaries"]["suites"]}
+    assert {key: group["progress"]["success_rate"] for key, group in groups.items()} == {
+        "atomic_seen": .5, "composite_seen": 0., "composite_unseen": 1.}
+    assert all(group["progress"]["coverage"] == 1 and group["progress"]["denominator"] == 2
+               for group in groups.values())
+    assert complete["progress"]["success_rate"] == .5 and complete["task_failures"] == 3
+    assert complete["interrupted_attempts"] == 1
+    assert not complete["official_score_available"]
 
 
 def request(service):

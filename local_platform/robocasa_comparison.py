@@ -227,7 +227,7 @@ def execution(row, db, case_sink=None):
         counts[status] += 1
         success = int(bool(completed and latest["success"]))
         successes += success
-        for name, group_id in (("suites", case["groups"].get("split", "ungrouped")), ("tasks", case["task_id"])):
+        for name, group_id in (("suites", case["groups"]["task_group"]), ("tasks", case["task_id"])):
             group = groups[name].setdefault(group_id, {"counts": dict.fromkeys(counts, 0), "successes": 0})
             group["counts"][status] += 1
             group["successes"] += success
