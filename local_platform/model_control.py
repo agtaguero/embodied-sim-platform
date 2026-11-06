@@ -216,6 +216,11 @@ class ModelControl:
             verify_binding(fixed["integration_plan"], require_current=True)
             config["integration_plan"] = fixed["integration_plan"]
             config["binding"]["policy_runtime_release_id"] = "local-vla-policy.v3"
+        from .vla.benchmark_policy import PROFILE, RUNTIME_RELEASE
+        if fixed["protocol"].get("protocol_execution", {}).get("profile_id") == PROFILE:
+            config["evaluation_protocol"] = fixed["protocol"]
+            config["evaluation_protocol_sha256"] = fixed["protocol_sha256"]
+            config["binding"]["policy_runtime_release_id"] = RUNTIME_RELEASE
         return config
 
     def start(self):

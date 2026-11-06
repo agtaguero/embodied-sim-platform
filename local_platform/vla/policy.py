@@ -17,6 +17,8 @@ class VLAPolicy:
     observation_specs = OBSERVATIONS
 
     def __init__(self, config):
+        from .benchmark_policy import configuration
+        self.benchmark_policy = configuration(config)
         key = config["vla_key"]
         definition, locations = MODELS[key], paths(key)
         self.manifest = read_json(config["manifest_path"])
@@ -55,6 +57,10 @@ class VLAPolicy:
     def reset(self, seed):
         self.native.reset(seed)
 
+    def reset_episode(self):
+        """Clear temporal state while keeping the task's random stream alive."""
+        self.native.reset_episode()
+
     def _native_predict_chunk(self, observation, instruction):
         chunk = np.asarray(self.native.predict_chunk(observation, instruction), dtype="<f4")
         if (chunk.shape != (self.prediction_horizon, 7) or not np.isfinite(chunk).all()
@@ -66,7 +72,11 @@ class VLAPolicy:
         if self.integration_plan is None:
             return self._native_predict_chunk(observation, instruction)
         from .checkpoint_bridge import prepare_observation, decode_actions
-        native_observation = prepare_observation(observation, self.integration_plan)
+        model_observation = observation
+        if getattr(self, "benchmark_policy", None) is not None:
+            from .benchmark_policy import checkpoint_observation
+            model_observation = checkpoint_observation(observation)
+        native_observation = prepare_observation(model_observation, self.integration_plan)
         if instruction is not None and instruction != observation["instruction"]:
             raise ValueError("Instruction differs from the bound robot observation")
         chunk = self._native_predict_chunk(native_observation, observation["instruction"])

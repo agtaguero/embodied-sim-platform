@@ -142,6 +142,10 @@ class Adapter:
         with self._jax.default_device(self._device):
             self._policy._rng = self._jax.random.key(seed)
 
+    def reset_episode(self):
+        """OpenPI has no episode history here; keep its advancing JAX key."""
+        pass
+
     def predict_chunk(self, observation: dict[str, np.ndarray], instruction: str) -> np.ndarray:
         inputs = _prepare_observation(observation, instruction, self._image_tools)
         with self._jax.default_device(self._device):

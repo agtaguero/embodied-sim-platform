@@ -222,6 +222,10 @@ class Adapter:
         torch.cuda.manual_seed_all(seed)
         self.metadata["episode_seed"] = int(seed)
 
+    def reset_episode(self):
+        """OFT keeps no episode history; task RNGs continue across episodes."""
+        pass
+
     def predict_chunk(self, observation: dict, instruction: str):
         import numpy as np
         import torch

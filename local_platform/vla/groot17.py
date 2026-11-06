@@ -206,6 +206,10 @@ class Adapter:
         self._torch.cuda.manual_seed_all(seed)
         self._policy.reset()
 
+    def reset_episode(self) -> None:
+        """Clear GR00T history without reseeding Python, NumPy or Torch."""
+        self._policy.reset()
+
     def predict_chunk(self, observation: dict[str, np.ndarray], instruction: str) -> np.ndarray:
         payload = prepare_observation(observation, instruction, self._policy.language_key)
         with self._torch.inference_mode():

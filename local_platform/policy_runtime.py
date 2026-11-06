@@ -87,6 +87,8 @@ class PolicyCore:
         # stored configuration never select an arbitrary Python import path.
         injected = adapter is not None
         self.integration_plan = config.get("integration_plan")
+        from .vla.benchmark_policy import configuration
+        self.benchmark_policy = configuration(config)
         self.generic_io = bool(self.integration_plan and self.integration_plan.get("input_profile") == "robot-observation-v1")
         if self.integration_plan is not None:
             from .integration import validate_binding
@@ -130,6 +132,13 @@ class PolicyCore:
                 raise ValueError("Injected policy adapter must implement reset, predict_chunk and validation_report")
         # Fixed independent warmup only; no evaluation cases or hidden state.
         self.validation = self.adapter.validation_report()
+        if self.benchmark_policy is not None:
+            if not callable(getattr(self.adapter, "reset_episode", None)):
+                raise ValueError("Benchmark policy requires history-only episode reset support")
+            # Validation consumes RNG independently. Start the task stream only
+            # afterwards; opening episodes must never rewind it.
+            self.adapter.reset(self.benchmark_policy["seed"])
+            self.validation = {**self.validation, "benchmark_policy": self.benchmark_policy}
         self.lock = threading.Lock()
         self.contexts: dict[str, Episode] = {}
         self.keys: dict[tuple, str] = {}
@@ -157,6 +166,8 @@ class PolicyCore:
 
     def open(self, request):
         self.check(request)
+        if self.benchmark_policy is not None and request.policy_seed != self.benchmark_policy["seed"]:
+            raise Rejected("TASK_SEED_CONFLICT", "Episode seed differs from the frozen benchmark task seed")
         key = (request.episode.env_id, request.episode.episode_id)
         if any(not value or len(value) > 128 for value in key):
             raise Rejected("INVALID_EPISODE", "Episode identifiers must contain 1..128 characters")
@@ -254,7 +265,10 @@ class PolicyCore:
         started = time.monotonic_ns()
         try:
             if not episode.adapter_initialized:
-                self.adapter.reset(episode.seed)
+                if self.benchmark_policy is not None:
+                    self.adapter.reset_episode()
+                else:
+                    self.adapter.reset(episode.seed)
                 episode.adapter_initialized = True
             if episode.chunk is None or episode.chunk_offset >= self.execution_horizon:
                 episode.chunk = self.adapter.predict_chunk(observation, task.instruction_text)
