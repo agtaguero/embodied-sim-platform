@@ -19,7 +19,7 @@ export type Binding = {
   reference_seed?: number | null; capture_mode?: CaptureMode
   denominators?: {protocol_expected_cases: number; reference_selected_cases: number}
 }
-export type Execution = Binding & {deleted?: boolean; deleted_at?: string | null; id: string; created_at: string; started: boolean; can_resume: boolean; counts: Partial<Record<Status, number>>; progress: Progress}
+export type Execution = Binding & {deleted?: boolean; deleted_at?: string | null; id: string; created_at: string; started: boolean; can_resume: boolean; counts: Partial<Record<Status, number>>; progress: Progress; task_sessions?: {errors: {run_id: string; error: string | null}[]; cleanup_pending: string[]}}
 type Episode = {outcome?: string; success?: boolean | number; steps?: number; termination?: unknown; images?: Record<string, {path: string; sha256?: string}>; error?: unknown
   init_state_index?: number; initial_state_file_sha256?: string; reference_state_sha256?: string
   restored_full_state?: {sha256?: string}; initial_full_state?: {sha256?: string}
@@ -200,6 +200,8 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
     {selected && <div aria-label="冻结执行详情">
       <div className="pe-heading"><div><span className="tw-note">已保存任务 · {selected.id.slice(0, 15)}</span><h2>{plan.name || 'Libero 固定方案任务'}</h2><p>{selected.model_name} · {selected.model_id.slice(0, 12)} · {new Date(selected.created_at).toLocaleString('zh-CN')}</p></div><span className={`badge status-${statusClass(selected.status)}`}>{names[selected.status]}</span></div>
       {selected.deleted ? <DeletedEvaluationNotice deletedAt={selected.deleted_at}/> : onDelete && <div className="tw-actions"><button className="button danger-outline" disabled={!!busy || evaluationActive(selected)} onClick={onDelete}>删除任务</button></div>}
+      {!!selected.task_sessions?.errors.length && <div className="tw-error" role="alert">任务会话未正常结束，已完成回合保留且不重复计分。{selected.task_sessions.errors.map(item => <p key={item.run_id}>{item.error || '任务会话已取消，可恢复未完成部分。'}</p>)}</div>}
+      {!!selected.task_sessions?.cleanup_pending.length && <p className="tw-note">任务会话正在执行或清理，结束前不能恢复或认定完整成绩。</p>}
       <nav className="tw-tabs" aria-label="任务详情区域">{([['run','运行与进度'],['cases','案例与结果'],['evidence','身份与证据']] as const).map(([key,label]) => <button key={key} aria-pressed={area === key} onClick={() => onNavigate?.({execution: executionId, plan: plan.id, area: key})}>{label}</button>)}</nav>
       {notice && <p className="tw-note" role="status">{notice}</p>}
       {error && <p className="tw-error" role="alert">{error}</p>}

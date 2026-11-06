@@ -20,7 +20,7 @@ ROBOTWIN = "robotwin-easy-hard.v2"
 PRETRAIN = "robocasa-target50-pretrain.v2"
 TARGET = "robocasa-target50-target.v2"
 ROBODOJO = "robodojo-simulation42.v1"
-EXPECTED = {LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
+EXPECTED = {"libero-benchmark-default.v1": (130, 130, 2600), LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
             ROBOTWIN: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
             TARGET: (50, 50, 2500), ROBODOJO: (42, 54, 6300)}
 

@@ -72,7 +72,7 @@ def test_real_source_inspection_uses_only_declared_protocol_roots(tmp_path, prof
 
 def test_execution_options_offer_only_current_platform_and_reference_protocols(setup):
     service, _, _, _, _, _, _ = setup
-    assert set(SUPPORTED_PROTOCOLS) == {REFERENCE_PROFILE, "libero-full130-platform-adapter.v2"}
+    assert set(SUPPORTED_PROTOCOLS) == {REFERENCE_PROFILE, "libero-full130-platform-adapter.v2", "libero-benchmark-default.v1"}
     assert service.options()["supported_protocol_ids"] == list(SUPPORTED_PROTOCOLS)
     with pytest.raises(ValueError, match="pinned LIBERO"):
         configuration_conditions("libero-full130-platform-adapter.v1")

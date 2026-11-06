@@ -1,0 +1,186 @@
+{
+  "schema": "benchmark-owned-contract-validation.v1",
+  "date": "2026-11-06",
+  "base_commit": "c47bb73",
+  "branch": "codex/benchmark-official-contract",
+  "scope": [
+    "LIBERO benchmark-owned serial protocol and session recovery",
+    "RoboTwin official native contract audit",
+    "RoboCasa official task-group summaries"
+  ],
+  "reference": {
+    "libero_revision": "8f1084e3132a39270c3a13ebe37270a43ece2a01",
+    "libero_entrypoint": "libero/lifelong/metric.py:evaluate_one_task_success; use_mp=False",
+    "libero_defaults": {
+      "episodes": 20,
+      "max_steps": 600,
+      "zero_warmup_steps": 5,
+      "native_camera": [
+        128,
+        128
+      ]
+    },
+    "robotwin_revision": "ea8b211",
+    "robocasa_revision": "2ce1aec"
+  },
+  "native_differential": {
+    "passed": true,
+    "reference_sha256": "4fe37407f23cd9c1ceb4c93670f308d2fed6d34b2c2139d86123702c849cabcb",
+    "profile": "libero-benchmark-default.v1",
+    "task_id": "LIVING_ROOM_SCENE2_put_both_the_alphabet_soup_and_the_tomato_sauce_in_the_basket",
+    "seed": 10000,
+    "episodes": 2,
+    "scored_step_limit": 600,
+    "native_camera": [
+      128,
+      128
+    ],
+    "official_transitions": 1214,
+    "platform_transitions": 1214,
+    "first_mismatch": null,
+    "official_evidence_sha256": "4ce00c17905ecdb4be610e33ccca4904c37a4f43e21b7cffc05646a0ceed2e46",
+    "platform_evidence_sha256": "4ce00c17905ecdb4be610e33ccca4904c37a4f43e21b7cffc05646a0ceed2e46",
+    "model_forward_executed": false,
+    "official_model_score": false
+  },
+  "native_pi05_recovery": {
+    "passed": true,
+    "model_id": "5465bb7f7b094ba4",
+    "plan_id": "pp-297376350c784aebb1256541d4349186",
+    "execution_id": "pe-ad039c1b1272463f99b5b4047e84d857",
+    "completed_prefix_run_id": "ed5759b6ce6346db",
+    "policy_rng_restored": true,
+    "restored_rng_sha256": "0df90b6f6f4b390973afc71e12ba52bc1a7387ddfe3321be374b3c5ef2c247df",
+    "replayed_case_ids": [
+      "case-67ac99e45939f8993a0aa2453463749d556312f902a323c9ffa3486603d20a1f"
+    ],
+    "scope": "three custom20-step episodes; cancellation after first case and verified prefix recovery",
+    "cases": [
+      {
+        "case_id": "case-67ac99e45939f8993a0aa2453463749d556312f902a323c9ffa3486603d20a1f",
+        "run_id": "ed5759b6ce6346db",
+        "init_state_index": 0,
+        "steps": 20,
+        "policy_seed": 10000,
+        "environment_pid": 125178,
+        "policy_epoch": "81ced30bec864dfd8a59ce08ed2ccca3",
+        "success": false
+      },
+      {
+        "case_id": "case-41d238788841ed4565c21c8eb244e18d5bd7cd407b824b964f1e19563f363103",
+        "run_id": "35ebd82c10ad48da",
+        "init_state_index": 1,
+        "steps": 20,
+        "policy_seed": 10000,
+        "environment_pid": 126850,
+        "policy_epoch": "0ffe3f2174d649348483863ccb04c51f",
+        "success": false
+      },
+      {
+        "case_id": "case-258dbb59e3f89687af415f193295a2f29304d6e28cfc0f11ff0d954b1c479551",
+        "run_id": "09dd8e4b7f7d4f6a",
+        "init_state_index": 2,
+        "steps": 20,
+        "policy_seed": 10000,
+        "environment_pid": 126850,
+        "policy_epoch": "0ffe3f2174d649348483863ccb04c51f",
+        "success": false
+      }
+    ],
+    "final_progress": {
+      "completed_cases": 3,
+      "finished_cases": 3,
+      "successes": 0,
+      "denominator": 3,
+      "coverage": 1.0,
+      "success_rate": 0.0
+    },
+    "task_sessions": {
+      "controllers": [
+        {
+          "execution_id": "pe-ad039c1b1272463f99b5b4047e84d857",
+          "group_case_id": "case-67ac99e45939f8993a0aa2453463749d556312f902a323c9ffa3486603d20a1f",
+          "ordinal": 2,
+          "run_id": "00689626d632436b",
+          "status": "succeeded",
+          "error": null,
+          "run_deleted": false
+        }
+      ],
+      "counts": {
+        "queued": 0,
+        "running": 0,
+        "succeeded": 1,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "errors": [],
+      "complete": true,
+      "active": false,
+      "cleanup_pending": []
+    }
+  },
+  "validation_status": "implementation_verified_pending_main_integration",
+  "ui": {
+    "protocol_defaults": true,
+    "task_progress": true,
+    "case_results": true,
+    "video_decoded": true,
+    "browser_page_errors": [],
+    "logs": true,
+    "episode_number": true,
+    "observation_trajectory_points": 21
+  },
+  "boundaries": [
+    "Model-side resizing from native128 to checkpoint256 is explicitly recorded.",
+    "Per-task seed10000/session is explicit; not an assertion of training-run cross-task RNG or vector20 batched model equivalence.",
+    "Custom20-step native episodes validate integration/recovery, not a model success benchmark.",
+    "Previous OpenPI 2000-episode scores use model-author conditions and are not evidence for this new profile.",
+    "No new long RoboTwin/RoboCasa campaign. RoboTwin checkpoint training-track eligibility remains unproven.",
+    "RoboDojo deferred with no driver changes; ManiSkill/Simpler official evaluation remains future scope."
+  ],
+  "local_evidence_directory": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/benchmark-contract-20261106",
+  "git": {
+    "merged_to_main": false,
+    "pushed": false
+  },
+  "tests": {
+    "full_regression": {
+      "passed": 7875,
+      "skipped": 3,
+      "warnings": 3,
+      "seconds": 1024.84,
+      "junit": "/home/byd/.codex/worktrees/robocasa-native-protocol/sim-platform/.local-data/validation/benchmark-contract-20261106/full-verified.xml",
+      "outer_exec_status": 143,
+      "note": "pytest completed its full summary and JUnit report with zero failures/errors; outer exec reported143 after completion"
+    },
+    "run_presentation_focused": {
+      "passed": 20,
+      "seconds": 2.21
+    },
+    "frontend_build": {
+      "passed": true,
+      "warning": "existing chunk size warning"
+    },
+    "runtime_source_hash_check": {
+      "files": 46,
+      "mismatches": []
+    },
+    "final_display_and_task_recovery": {
+      "passed": 47,
+      "warnings": 1,
+      "seconds": 13.97,
+      "exit_code": 0
+    }
+  },
+  "cleanup": {
+    "intermediate": {
+      "files": 7451,
+      "bytes": 503467400,
+      "plan_sha256": "18608b3ea94e92cb3c7b53551c925cb05a3f39d83ff6376647da25b7bbe8a0d2",
+      "symlinks": 783,
+      "manifest": "cleanup-intermediate-plan.json",
+      "journal": "cleanup-intermediate-journal.jsonl"
+    }
+  }
+}

@@ -11,7 +11,8 @@ from local_platform.integration.bindings import validate_binding, digest as bind
 
 PROFILE = "libero-full130-platform-adapter.v2"
 REFERENCE_PROFILE = "libero-full130-reference.v1"
-SUPPORTED_PROTOCOLS = (REFERENCE_PROFILE, PROFILE)
+BENCHMARK_PROFILE = "libero-benchmark-default.v1"
+SUPPORTED_PROTOCOLS = (BENCHMARK_PROFILE, REFERENCE_PROFILE, PROFILE)
 REFERENCE_SOURCE_FILES = {
     "libero/lifelong/evaluate.py": "84dea8f168406884e460acd5df9d2dcab5802e297b9a7b4333a5c17fcb24b50f",
     "libero/lifelong/metric.py": "4fe37407f23cd9c1ceb4c93670f308d2fed6d34b2c2139d86123702c849cabcb",
@@ -28,13 +29,18 @@ MAX_RESULT_BYTES = 2 * 1024**2
 def configuration_conditions(profile_id):
     if profile_id not in SUPPORTED_PROTOCOLS:
         raise ValueError("Only the pinned LIBERO reference and platform adapter profiles can execute")
-    reference = profile_id == REFERENCE_PROFILE
+    reference = profile_id in (REFERENCE_PROFILE, BENCHMARK_PROFILE)
     return {"robot_id": "Panda", "controller": "OSC_POSE", "warmup_steps": 5 if reference else 10,
             "warmup_action": [0.] * 6 + [0. if reference else -1.], "control_frequency_hz": 20,
             "max_time_seconds": None}
 
 
 def reference_scope(profile_id):
+    if profile_id == BENCHMARK_PROFILE:
+        return {"reference_pipeline_conformance": "BENCHMARK_SERIAL_CONTRACT",
+                "reference_adaptations": ["explicit_task_session_seed", "model_owned_observation_preprocessing"],
+                "reference_entrypoint": "libero/lifelong/metric.py:evaluate_one_task_success",
+                "reference_parallelism": "use_mp_false"}
     return {"reference_pipeline_conformance": "NOT_VERIFIED" if profile_id == REFERENCE_PROFILE else "N/A",
             "reference_adaptations": ["per_case_policy_and_environment_seed", "post_warmup_observation",
                                       "serial_per_case_policy_reset", "native_camera_256_vs_reference_default_128"]
@@ -46,12 +52,13 @@ def seed_binding(case, profile_id, reference_seed=None):
     configuration_conditions(profile_id)
     if reference_seed is not None and (type(reference_seed) is not int or not 0 <= reference_seed < 2**31):
         raise ValueError("Reference seed must be an explicit integer in [0,2147483647]")
-    if profile_id == REFERENCE_PROFILE:
+    if profile_id in (REFERENCE_PROFILE, BENCHMARK_PROFILE):
         seed = case["eval_seed"]
         if seed is not None and reference_seed is not None and seed != reference_seed:
             raise ValueError("Explicit reference seed conflicts with the frozen evaluation seed")
         seed = reference_seed if seed is None else seed
-        rule = "explicit_reference_seed_per_serial_case"
+        rule = ("task_session_seed_once" if profile_id == BENCHMARK_PROFILE
+                else "explicit_reference_seed_per_serial_case")
     else:
         if reference_seed is not None:
             raise ValueError("Reference seed is only supported by the LIBERO reference profile")
@@ -74,7 +81,7 @@ def execution_conditions(case, configuration, profile_id=PROFILE, reference_seed
     return {"profile_id": profile_id, "protocol_sha256": case["protocol_sha256"],
             "configuration_sha256": case["configuration_sha256"], "case_id": case["case_id"],
             "seed_binding": seed_binding(case, profile_id, reference_seed),
-            "warmup_scored": False, "success_after_warmup_scored": profile_id != REFERENCE_PROFILE,
+            "warmup_scored": False, "success_after_warmup_scored": profile_id == PROFILE,
             **reference_scope(profile_id)}
 
 
@@ -154,4 +161,14 @@ def validate_policy(config, case, configuration, profile_id=PROFILE, reference_s
             or binding.get("io_profile_id") != integration["input_profile"]
             or binding.get("policy_adapter_release_id") != (integration["release_id"] if integration.get("schema_version") == "physical-policy-binding.v1" else integration["algorithm"])):
         raise ValueError("Policy model or native embodiment differs from the frozen case binding")
+    if profile_id == BENCHMARK_PROFILE:
+        from local_platform.vla.benchmark_policy import configuration as benchmark_policy_configuration
+        expected = benchmark_policy_configuration({"evaluation_protocol": protocol,
+            "evaluation_protocol_sha256": fixed["protocol_sha256"], "integration_plan": integration,
+            "max_contexts": 1, "binding": binding})
+        if config.get("benchmark_policy") != expected:
+            raise ValueError("Policy ready evidence does not match the benchmark task lifecycle")
+        from .rng_evidence import ready_evidence
+        if config.get("benchmark_rng_checkpoint") != ready_evidence(config, config.get("benchmark_rng_directory"), config.get("benchmark_rng_restore")):
+            raise ValueError("Policy ready evidence does not match the benchmark RNG checkpoint contract")
     return integration, protocol

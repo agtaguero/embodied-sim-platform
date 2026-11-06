@@ -18,6 +18,7 @@
 - [固定实例的真实模型评测](resource-model-evaluation.md)：恢复原生初态、双相机观测、模型动作闭环、冻结计划与可恢复批次。
 - [官方协议目录与案例计划](evaluation-protocol-catalog.md)：固定来源、完整与子集案例、协议差异和明确的原生执行缺口。
 - [π0.5 的 LIBERO 作者入口回归](libero-pi05-official-regression.md)：固定作者源码、独立仿真环境和四套件 2,000 回合的结果对比口径。
+- [Benchmark 官方规则与模型适配边界](benchmark-owned-execution.md)：各基准拥有的执行条件、LIBERO 原生串行任务会话及中断恢复规则。
 - [固定协议计划与任务集工作台](protocol-plan-workbench.md)：保存、复制、归档、案例分页与完整导出，保留历史版本和全部缺项。
 - [模型版本与独立推理接入](model-version-inference.md)：仅三个算法入口，固定版本、部署修订、真实 I/O 准入、独立会话及原生评测。
 - [固定协议案例的真实执行](protocol-case-execution.md)：精确保存初态与种子、模型绑定、原生结果、持久尝试和取消恢复。

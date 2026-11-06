@@ -134,6 +134,10 @@ def expand_plan(protocol_id: str, *, expected_sha256: str | None = None,
             config["initial_state_indices"] = list(protocol["initialization"]["state_indices"])
         before = copy.deepcopy(config)
         config.update(changes)
+        if saved_states and "episodes" in changes and "initial_state_indices" not in changes:
+            # A custom expansion may intentionally cover all fifty stored states,
+            # even when the benchmark default selects only the first twenty.
+            config["initial_state_indices"] = list(range(config["episodes"]))
         if saved_states and "initial_state_indices" not in changes:
             config["initial_state_indices"] = config["initial_state_indices"][:config["episodes"]]
         if saved_states and len(config["initial_state_indices"]) != config["episodes"]:

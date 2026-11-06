@@ -13,7 +13,7 @@ from ..evaluation_protocols.catalog import inspect_sources, MAX_SOURCE_BYTES
 from ..integration import make_evaluation_protocol, resolve_binding, verify_binding
 from ..model_control import digest as policy_digest
 from .. import runtimes
-from .contract import PROFILE, SUPPORTED_PROTOCOLS, configuration_conditions, execution_conditions
+from .contract import PROFILE, BENCHMARK_PROFILE, SUPPORTED_PROTOCOLS, configuration_conditions, execution_conditions
 
 ROOT = Path(__file__).resolve().parents[2]
 SUPPORTED_PROTOCOL = PROFILE
@@ -104,5 +104,7 @@ class ProtocolExecutionBindings:
         protocol.update(warmup_steps=configuration["warmup_steps"],
                         warmup_action=deepcopy(configuration["warmup_action"]),
                         protocol_execution=conditions)
+        if profile_id == BENCHMARK_PROFILE:
+            protocol.update(native_camera_size=128, policy_lifecycle="task_session")
         return dict(deepcopy(fixed_model), protocol=protocol, protocol_sha256=policy_digest(protocol),
                     integration_plan=integration)

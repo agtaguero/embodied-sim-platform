@@ -10,7 +10,7 @@ import sys
 
 from local_platform.benchmarks.libero import LiberoAdapter
 from local_platform.evaluation_protocols.catalog import digest
-from .contract import REFERENCE_PROFILE, REFERENCE_SOURCE_FILES
+from .contract import REFERENCE_PROFILE, BENCHMARK_PROFILE, REFERENCE_SOURCE_FILES
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -64,6 +64,50 @@ class ReferenceLiberoAdapter(LiberoAdapter):
         return self.observation()
 
 
+class BenchmarkLiberoAdapter(ReferenceLiberoAdapter):
+    """metric.py's serial task environment; the caller owns its RNG lifetime."""
+    camera_size = 128
+    benchmark_defaults = True
+
+    def reset(self, seed, episode):
+        import numpy as np
+        index = self.protocol["initial_state_indices"][episode]
+        state = np.asarray(self.initial_states[index], dtype="<f8")
+        # No env.seed / global reseeding here: metric.py reuses the environment
+        # across resets, including randomness consumed while reconstructing it.
+        self.env.reset()
+        self.obs = self.env.set_init_state(state.copy())
+        restored = full_state_snapshot(self.env.sim.get_state().flatten())
+        if restored["sha256"] != hashlib.sha256(state.tobytes()).hexdigest():
+            raise ValueError("Native state restoration differs from benchmark initial state")
+        self.robot, self.arm = self.env.env.robots[0], self.env.env.robots[0].controller
+        before = float(self.env.sim.data.time)
+        for _ in range(5):
+            self.obs, _, _, _ = self.env.step(np.zeros(7))
+        self.time_origin, self.steps = float(self.env.sim.data.time), 0
+        self.episode_metadata = {"init_state_index": index, "reference_state_sha256": restored["sha256"],
+            "warmup_control_steps": 5, "warmup_simulation_time_seconds": self.time_origin - before,
+            "success_after_warmup": bool(self.env.check_success()), "restored_full_state": restored,
+            "initial_full_state": full_state_snapshot(self.env.sim.get_state().flatten()),
+            "environment_lifecycle": "persistent_task_session", "native_camera_size": 128}
+        return self.observation()
+
+    def step(self, semantic_action):
+        import numpy as np
+        from local_platform.benchmarks.base import NativeStep
+        from local_platform.vla.checkpoint_bridge import SOURCE_ACTION_PROFILE
+        source = semantic_action.get("source", {})
+        action = np.asarray(source.get("values"), dtype=np.float32)
+        if source.get("profile") != SOURCE_ACTION_PROFILE or action.shape != (7,) or not np.isfinite(action).all():
+            raise ValueError("Benchmark execution requires the model's native seven-dimensional command")
+        # Preserve continuous gripper values and avoid physical-unit round trips.
+        self.obs, reward, done, info = self.env.step(action)
+        self.steps += 1
+        elapsed = float(self.env.sim.data.time) - self.time_origin
+        return NativeStep(float(reward), bool(done), bool(done), False, action, elapsed,
+                          round(elapsed / self.env.env.model_timestep), info)
+
+
 def file_hash(path):
     value = hashlib.sha256()
     with Path(path).open("rb") as stream:
@@ -75,8 +119,7 @@ def file_hash(path):
 def runtime_identity(source_path=None):
     """Probe in the selected environment; does not import a simulator or model."""
     from local_platform.runners.libero import source_identity
-    paths = [Path(__file__), Path(__file__).with_name("worker.py"), Path(__file__).with_name("contract.py"),
-             Path(__file__).with_name("capture.py")]
+    paths = list(Path(__file__).parent.glob("*.py"))
     paths += [ROOT / "local_platform" / name for name in (
         "benchmarks/libero.py", "benchmarks/base.py", "runners/libero.py", "runners/robocasa.py",
         "policy_client.py", "evaluation_limits.py", "media.py", "media_api.py", "vla/checkpoint_bridge.py", "vla/profile.py",
@@ -125,7 +168,9 @@ def create_adapter(case, configuration, integration, protocol, output_dir, ident
     check_task_files(configuration, source)
     spec = {"benchmark": "libero", "task": case["task_id"], "backend": "mujoco", "episodes": 1,
             "max_steps": configuration["max_steps"], "source_path": source}
-    adapter_type = ReferenceLiberoAdapter if protocol["protocol_execution"]["profile_id"] == REFERENCE_PROFILE else LiberoAdapter
+    profile = protocol["protocol_execution"]["profile_id"]
+    adapter_type = (BenchmarkLiberoAdapter if profile == BENCHMARK_PROFILE else
+                    ReferenceLiberoAdapter if profile == REFERENCE_PROFILE else LiberoAdapter)
     adapter = adapter_type(spec, integration, protocol, output_dir)
     try:
         if (adapter.details["source"] != identity["source_identity"]

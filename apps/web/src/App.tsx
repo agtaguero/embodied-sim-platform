@@ -527,6 +527,7 @@ function Results({run}: {run: Run}) {
 
 function Trajectory({result}: {result?: RunResult | null}) {
   const points = useMemo(() => (result?.trajectory || []).filter(p => p.values?.length), [result])
+  if (result?.trajectory_error) return <p className="run-error" role="alert">{result.trajectory_error}</p>
   if (!points.length) return <Empty icon={Activity} title="暂无观测轨迹" text="执行器提供数值观测记录后，可在这里查看轨迹变化；不生成模拟曲线。"/>
   const channels = Math.min(6, Math.max(...points.map(p => p.values.length)))
   const colors = ['#7360dd', '#2384cb', '#28a182', '#e9a13d', '#cb5e9d', '#64748b']

@@ -16,7 +16,7 @@ import time
 
 from .contract import (REQUEST_SCHEMA, RESULT_SCHEMA, MAX_REQUEST_BYTES, MAX_RESULT_BYTES,
                        select_case, validate_policy, validate_warmup_evidence, validate_reference_states,
-                       reference_scope, REFERENCE_PROFILE)
+                       reference_scope, REFERENCE_PROFILE, BENCHMARK_PROFILE)
 from .native import runtime_identity, create_adapter
 from .capture import capture_mode
 
@@ -66,7 +66,7 @@ def inputs(request):
     return frozen, case, configuration, descriptor, policy, integration, protocol, identity
 
 
-def observation_summary(observation):
+def observation_summary(observation, camera_size=256):
     import numpy as np
     from local_platform.integration.schema import jsonable
     expected = {"agentview": "front", "robot0_eye_in_hand": "wrist"}
@@ -76,7 +76,7 @@ def observation_summary(observation):
     for name, camera in observation["images"].items():
         pixels = camera["data"]
         if (camera["role"] != expected[name] or camera["orientation"] != "libero_raw"
-                or pixels.shape != (256, 256, 3) or pixels.dtype != np.uint8):
+                or pixels.shape != (camera_size, camera_size, 3) or pixels.dtype != np.uint8):
             raise ValueError("Native LIBERO camera role, convention or dimensions differ")
         images[name] = {"role": camera["role"], "orientation": camera["orientation"], "shape": list(pixels.shape),
                         "raw_pixels_sha256": hashlib.sha256(pixels.tobytes(order="C")).hexdigest()}
@@ -102,7 +102,7 @@ def save_images(observation, output, prefix):
     return files, encoded
 
 
-def execute(request, *, client_factory=None):
+def execute(request, *, client_factory=None, adapter_factory=None, keep_adapter=False):
     """Client injection is for tests; production always uses the existing V2 client."""
     import numpy as np
     from local_platform.evaluation_limits import MAX_ACTION_TRACE_BYTES
@@ -118,6 +118,7 @@ def execute(request, *, client_factory=None):
     deadline = started + budget
     frozen, case, configuration, descriptor, policy, integration, protocol, identity = inputs(request)
     conditions = protocol["protocol_execution"]
+    camera_size = 128 if descriptor["id"] == BENCHMARK_PROFILE else 256
     bound_seed = conditions["seed_binding"]
     output = Path(request["output_dir"])
     if not output.is_absolute() or output.is_symlink():
@@ -136,6 +137,7 @@ def execute(request, *, client_factory=None):
     trace_path = output / "policy-actions.jsonl"
     images, renders, trajectory, metadata = {}, {}, [], {}
     initial_observation = final_observation = None
+    policy_rng_state = None
     native_details = versions = None
 
     def check_budget():
@@ -145,12 +147,12 @@ def execute(request, *, client_factory=None):
     try:
         trace = trace_path.open("xb")
         stage = "capture"
-        media = MediaRecorder(output, mode, fps=20, width=256, height=256,
+        media = MediaRecorder(output, mode, fps=20, width=camera_size, height=camera_size,
                               max_frames=configuration["max_steps"] + 2)
         media.start_episode(1)
         stage = "environment"
         check_budget()
-        adapter = create_adapter(case, configuration, integration, protocol, output, identity)
+        adapter = (adapter_factory or create_adapter)(case, configuration, integration, protocol, output, identity)
         check_budget()
         obs = validate_observation(adapter.reset(bound_seed["policy_seed"], 0))
         metadata = dict(adapter.episode_metadata)
@@ -158,9 +160,9 @@ def execute(request, *, client_factory=None):
                 or metadata["reference_state_sha256"] != adapter.frozen_reference_state_sha256):
             raise ValueError("Native restored state or warmup differs from the frozen case")
         validate_warmup_evidence(metadata, configuration)
-        if descriptor["id"] == REFERENCE_PROFILE:
+        if descriptor["id"] in (REFERENCE_PROFILE, BENCHMARK_PROFILE):
             validate_reference_states(metadata)
-        initial_observation = final_observation = observation_summary(obs)
+        initial_observation = final_observation = observation_summary(obs, camera_size)
         native_details, versions = adapter.details, adapter.versions
         if mode != "none":
             stage = "capture"
@@ -183,7 +185,7 @@ def execute(request, *, client_factory=None):
             if terminated or truncated:
                 break
             check_budget()
-            summary = observation_summary(obs)
+            summary = observation_summary(obs, camera_size)
             remaining = max(.01, deadline - time.monotonic())
             begin = time.monotonic_ns()
             stage = "policy"
@@ -193,7 +195,7 @@ def execute(request, *, client_factory=None):
             elapsed = time.monotonic_ns() - begin
             rpc_ns += elapsed
             prediction_ns += prediction.prediction_compute_ns
-            forwards += int(prediction.chunk_offset == 0)
+            forwards += int(prediction.chunk_offset == 0 and not request.get("replay_prefix"))
             if prediction.action_profile != OUTPUT_PROFILE:
                 raise ValueError("Policy response differs from the frozen semantic action profile")
             command = validate_action(prediction.action)
@@ -217,7 +219,7 @@ def execute(request, *, client_factory=None):
             truncated = bool(step.truncated)
             physics_steps, simulation_time = step.physics_steps, float(step.simulation_time)
             obs = validate_observation(adapter.observation())
-            final_observation = observation_summary(obs)
+            final_observation = observation_summary(obs, camera_size)
             row = {"case_id": case["case_id"], "configuration_id": case["configuration_id"],
                 "step": rows, "inference_seq": prediction.inference_seq,
                 "observation_payload_sha256": prediction.payload_sha256, "observation_summary": summary,
@@ -225,7 +227,7 @@ def execute(request, *, client_factory=None):
                 "chunk_id": prediction.chunk_id, "chunk_offset": prediction.chunk_offset,
                 "prediction_horizon": prediction.prediction_horizon, "execution_horizon": prediction.execution_horizon,
                 "prediction_compute_ns": prediction.prediction_compute_ns, "rpc_elapsed_ns": elapsed,
-                "real_forward_for_this_action": prediction.chunk_offset == 0,
+                "real_forward_for_this_action": prediction.chunk_offset == 0 and not request.get("replay_prefix"),
                 "simulation_time_seconds": simulation_time, "physics_steps": physics_steps,
                 "native_success": native_success, "native_done": bool(adapter.last_native_transition["done"]),
                 "terminated": terminated, "native_truncated": bool(step.truncated), "reward": float(step.reward),
@@ -274,7 +276,7 @@ def execute(request, *, client_factory=None):
             trace.close()
         # Cleanup failure must never turn a failed/cancelled case into success.
         for close in ([lambda: client.close_episode(context, "env-0", episode_id, timeout=5.)]
-                      if client is not None and context is not None else []) + ([client.close] if client is not None else []) + ([adapter.close] if adapter is not None else []):
+                      if client is not None and context is not None else []) + ([client.close] if client is not None else []) + ([adapter.close] if adapter is not None and not keep_adapter else []):
             try:
                 close()
             except Exception as exc:
@@ -289,6 +291,13 @@ def execute(request, *, client_factory=None):
                     media.abort(error["detail"], status="interrupted" if termination == "cancelled" else "error")
             except Exception as exc:
                 execution_status, success, termination = "failed", False, "media_error"
+                error = {"type": type(exc).__name__, "detail": str(exc)[:1000]}
+        if execution_status == "completed" and descriptor["id"] == BENCHMARK_PROFILE and not request.get("replay_prefix"):
+            try:
+                from .rng_evidence import capture
+                policy_rng_state = capture(policy, episode_id, output)
+            except Exception as exc:
+                execution_status, success, termination = "failed", False, "policy_rng_checkpoint_error"
                 error = {"type": type(exc).__name__, "detail": str(exc)[:1000]}
     outcome = "SUCCESS" if success else "TASK_FAILURE" if execution_status == "completed" else "EXECUTION_ERROR"
     episode = {"case_id": case["case_id"], "configuration_id": case["configuration_id"], "task_id": case["task_id"],
@@ -311,6 +320,8 @@ def execute(request, *, client_factory=None):
         plan_sha256=frozen["sha256"], case_set_sha256=frozen["case_set_sha256"],
         environment_pid=os.getpid(), policy_process_separation=True)
     result = {"schema_version": RESULT_SCHEMA, "execution_status": execution_status, "success": success,
+        "policy_rng_state": policy_rng_state,
+        "policy_actions_replayed": bool(request.get("replay_prefix")),
         "classification": frozen["classification"], "official_benchmark_score": False, "official_score_available": False,
         **reference_scope(descriptor["id"]),
         "case_id": case["case_id"], "configuration_id": case["configuration_id"], "plan_sha256": frozen["sha256"],

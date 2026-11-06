@@ -22,7 +22,20 @@ from fastapi import HTTPException
 from .evaluation_protocols import digest
 from .evaluation_protocols.planning import MAX_CASES
 from .integration.bindings import digest as integration_digest
-from .protocol_execution.contract import PROFILE, REFERENCE_PROFILE, seed_binding
+from .protocol_execution.contract import PROFILE, REFERENCE_PROFILE, BENCHMARK_PROFILE, seed_binding
+
+
+def _benchmark_controller_state(db, value):
+    """Read durable task outcomes without importing models or probing runtimes."""
+    from .protocol_execution.task_service import controller_rows
+    rows = controller_rows(db, value["id"])
+    expected = len({(case["configuration_id"], case["eval_seed"]) for case in value["plan"]["cases"]})
+    complete = len(rows) == expected and all(row["status"] == "succeeded" for row in rows)
+    status = ("running" if any(row["status"] == "running" for row in rows) else
+              "queued" if any(row["status"] == "queued" for row in rows) else
+              "failed" if any(row["status"] == "failed" for row in rows) else
+              "cancelled" if any(row["status"] == "cancelled" for row in rows) else "succeeded" if complete else "BLOCKED")
+    return complete, status
 
 
 SCHEMA = "protocol-execution-comparison.v1"
@@ -527,13 +540,16 @@ class EvaluationComparisonService:
                 "BLOCKED" if brief["blocked_cases"] else "succeeded")
         size = brief["effective_case_denominator"]
         completed = counts["succeeded"]
+        controller_complete = True
+        if value["plan"]["protocol"]["id"] == BENCHMARK_PROFILE and row["started"]:
+            controller_complete, status = _benchmark_controller_state(db, value)
         return {**_pick(brief, ("id", "plan_id", "plan_name", "model_id", "model_name", "created_at", "capture",
                     "classification", "protocol", "source_kind", "reference_seed", "denominators")),
             "status": status, "counts": counts,
             "progress": {"completed_cases": completed,
                 "finished_cases": sum(counts[key] for key in ("succeeded", "failed", "cancelled")),
                 "successes": successes, "denominator": size, "coverage": completed / size,
-                "success_rate": successes / size if completed == size else None}}
+                "success_rate": successes / size if completed == size and controller_complete else None}}
 
     def execution_choice(self, identifier):
         """Resolve one frozen historical choice independently of list pagination."""
@@ -566,7 +582,8 @@ class EvaluationComparisonService:
                 or not identity.get("source_identity", {}).get("assets") or not identity.get("sources")
                 or not _hash(identity.get("python_executable_sha256"))):
             issues["冻结记录缺少完整原生 runtime/资产身份"] = None
-        scope = ("reference_saved_protocol_cases" if plan["protocol"]["id"] == REFERENCE_PROFILE else
+        scope = ("benchmark_serial_saved_protocol_cases" if plan["protocol"]["id"] == BENCHMARK_PROFILE else
+                 "reference_saved_protocol_cases" if plan["protocol"]["id"] == REFERENCE_PROFILE else
                  "custom_saved_protocol_cases" if plan["protocol"]["id"] == PROFILE else "frozen_protocol_cases")
         conditions = {"protocol": plan["protocol"], "classification": plan["classification"], "comparison_scope": scope,
             "capture": value["capture"],
@@ -638,6 +655,11 @@ class EvaluationComparisonService:
         issues = list(issues)
         denominator = plan["effective_case_denominator"]
         complete = counts["succeeded"] == denominator
+        if plan["protocol"]["id"] == BENCHMARK_PROFILE:
+            controller_complete, _ = _benchmark_controller_state(db, value)
+            complete = complete and controller_complete
+            if not controller_complete:
+                issues.append("基准任务会话尚未全部完成或清理失败，保留回合证据但不开放完整成绩比较")
         conditions["cases"], conditions_sha256 = condition_hashes.finish()
         fixed = value.get("fixed_model") or {}
         public = {**_pick(value, ("id", "created_at", "plan_id", "plan_name", "model_id", "model_name", "capture", "source_kind")),

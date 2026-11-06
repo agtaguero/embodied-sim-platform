@@ -570,6 +570,9 @@ class Manager:
         self._started = True
         try:
             self.store.recover()
+            if self.protocol_execution is not None:
+                from .protocol_execution.task_service import recover_controllers
+                recover_controllers(self.protocol_execution)
             self.models.start()
             self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-scheduler")
             self.thread.start()
@@ -736,6 +739,8 @@ class Manager:
     def cancel(self, run_id: str) -> dict:
         with self.proc_lock:
             run = self.store.get(run_id)
+            if run.get("protocol_task_controller_id") and run["status"] not in TERMINAL:
+                self.cancel(run["protocol_task_controller_id"])
             if run["status"] in TERMINAL:
                 return run
             # Establish the cancellation barrier before stopping the process.
@@ -747,11 +752,25 @@ class Manager:
             self.terminate(process)
         if policy_process:
             self.terminate(policy_process)
+        if run.get("protocol_task_controller") and self.protocol_execution:
+            from .protocol_execution.task_service import finalize_controller_children
+            finalize_controller_children(self.protocol_execution, run_id)
         return run
 
     def delete(self, run_id: str) -> dict:
         with self.proc_lock:
             run = self.store.get(run_id)
+            if controller := run.get("protocol_task_controller_id"):
+                try:
+                    parent = self.store.get(controller)
+                except HTTPException as exc:
+                    if exc.status_code != 404:
+                        raise
+                    parent = {"status": "succeeded"}  # Terminal controller may already be deleted.
+                if (parent["status"] not in TERMINAL or controller in self.executing or controller in self.processes
+                        or controller in self.policy_processes or controller in self.execution_leases
+                        or controller in self._pending_execution_cleanup):
+                    raise HTTPException(409, "基准任务会话尚未结束，不能删除其回合证据")
             if (run_id in self.executing or run_id in self.processes or run_id in self.policy_processes
                     or run_id in self.execution_leases or run_id in self._pending_execution_cleanup):
                 raise HTTPException(409, "运行进程仍在执行或清理中，请稍后重试")
@@ -835,7 +854,23 @@ class Manager:
                                     or identity.get("input_profile_id") != integration["input_profile"]
                                     or identity.get("output_profile_id") != integration["output_profile"]):
                     raise RuntimeError("就绪策略进程的适配协议或冻结计划不一致")
+                from .vla.benchmark_policy import configuration as benchmark_policy_configuration
+                benchmark_policy = benchmark_policy_configuration(config)
+                if benchmark_policy is not None and identity.get("validation", {}).get("benchmark_policy") != benchmark_policy:
+                    raise RuntimeError("策略进程未证明基准要求的任务级随机流与回合上下文生命周期")
+                if benchmark_policy is not None:
+                    from .protocol_execution.rng_evidence import ready_evidence
+                    expected_rng = ready_evidence({"model_identity": run["execution_binding"]["policy"],
+                        "integration_plan": integration}, config["benchmark_rng_directory"], config.get("benchmark_rng_restore"))
+                    if identity.get("validation", {}).get("benchmark_rng_checkpoint") != expected_rng:
+                        raise RuntimeError("策略进程未证明任务随机状态保存与恢复身份")
                 client_config = {key: config[key] for key in ("scope", "binding", "token")}
+                if benchmark_policy is not None:
+                    client_config["benchmark_policy"] = benchmark_policy
+                    client_config["benchmark_rng_directory"] = config["benchmark_rng_directory"]
+                    client_config["benchmark_rng_checkpoint"] = expected_rng
+                    if config.get("benchmark_rng_restore") is not None:
+                        client_config["benchmark_rng_restore"] = config["benchmark_rng_restore"]
                 client_config.update(endpoint=identity["endpoint"], model_identity=run["execution_binding"]["policy"])
                 if integration:
                     client_config["integration_plan"] = integration
@@ -906,19 +941,34 @@ class Manager:
             status = self.store.get(run_id)["status"]
             outcome = {"succeeded": "completed", "cancelled": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
         except Exception as exc:
+            if source == "protocol_cases" and self.protocol_execution:
+                from .protocol_execution.task_service import record_controller_failure
+                record_controller_failure(self.protocol_execution, run_id, exc)
             from .external_policy import ExternalCleanupPending
             if isinstance(exc, ExternalCleanupPending):
                 self.models.cleanup.hold(lease, exc.session_ids)
                 external_cleanup_pending = True
             raise
         finally:
+            if source == "protocol_cases" and self.protocol_execution:
+                from .protocol_execution.task_service import finalize_controller_children
+                finalize_controller_children(self.protocol_execution, run_id)
             if source in {"robotwin_native", "robocasa_native_stream"}:
                 self._release_native_execution(run_id, outcome)
             else:
                 if not external_cleanup_pending:
-                    lease.release(outcome=outcome)
+                    try:
+                        lease.release(outcome=outcome)
+                    except Exception as exc:
+                        if source == "protocol_cases" and self.protocol_execution:
+                            from .protocol_execution.task_service import record_controller_failure
+                            record_controller_failure(self.protocol_execution, run_id, exc)
+                        raise
                 with self.proc_lock:
                     self.execution_leases.pop(run_id, None)
+                if source == "protocol_cases" and self.protocol_execution and outcome == "completed" and not external_cleanup_pending:
+                    from .protocol_execution.task_service import record_controller_success
+                    record_controller_success(self.protocol_execution, run_id)
 
     def execute_environment(self, run_id: str, policy_config=None):
         run = self.store.get(run_id, private=True)
@@ -1381,7 +1431,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/api/runs/{run_id}")
     def run(run_id: str):
-        return manager.store.get(run_id)
+        from .run_presentation import present_run
+        return present_run(manager.store.get(run_id), manager.directory / "runs")
 
     @app.delete("/api/runs/{run_id}")
     def delete_run(run_id: str):

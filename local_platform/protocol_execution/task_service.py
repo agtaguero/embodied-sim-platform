@@ -40,10 +40,11 @@ def initialize(service):
                 run_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL, error TEXT,
                 run_deleted INTEGER NOT NULL DEFAULT 0 CHECK(run_deleted IN (0,1)),
                 PRIMARY KEY(execution_id, group_case_id, ordinal));
-            CREATE TRIGGER IF NOT EXISTS protocol_task_attempt_update AFTER UPDATE ON runs
+            DROP TRIGGER IF EXISTS protocol_task_attempt_update;
+            CREATE TRIGGER protocol_task_attempt_update AFTER UPDATE ON runs
             WHEN json_extract(NEW.payload,'$.protocol_task_controller')=1
             BEGIN
-                UPDATE protocol_task_attempts SET status=NEW.status,
+                UPDATE protocol_task_attempts SET status=CASE WHEN NEW.status='succeeded' THEN 'running' ELSE NEW.status END,
                     error=json_extract(NEW.payload,'$.error') WHERE run_id=NEW.id;
             END;
             CREATE TRIGGER IF NOT EXISTS protocol_task_attempt_delete AFTER DELETE ON runs
@@ -103,6 +104,26 @@ def record_controller_failure(service, run_id, error):
         with service.store.db:
             service.store.db.execute("UPDATE protocol_task_attempts SET status='failed',error=? WHERE run_id=?",
                                      (message, run_id))
+
+
+def record_controller_success(service, run_id):
+    """Acknowledge completion only after native/policy cleanup and lease release."""
+    with service.store.lock, service.store.db:
+        service.store.db.execute("""UPDATE protocol_task_attempts SET status='succeeded',error=NULL
+            WHERE run_id=? AND status='running' AND EXISTS (
+                SELECT 1 FROM runs WHERE id=? AND status='succeeded')""", (run_id, run_id))
+
+
+def recover_controllers(service):
+    """Startup only, after ownership acquisition and Store recovery.
+
+    A terminal run without its post-cleanup acknowledgement does not prove task
+    completion. Preserve the case results and allow prefix reconstruction.
+    """
+    with service.store.lock, service.store.db:
+        service.store.db.execute("""UPDATE protocol_task_attempts SET status='failed',
+            error='控制服务重启时任务成功确认尚未完成；保留案例结果，可恢复校验前缀'
+            WHERE status IN ('queued','running')""")
 
 
 def _groups(value):
@@ -184,6 +205,20 @@ def _prefix_result(service, value, case, run_id, latest, expected_digest=None):
     return result, trace
 
 
+def _rng_restore(service, value, group, prefix, latest):
+    if not prefix:
+        return None
+    case = group[len(prefix) - 1]
+    result, _ = _prefix_result(service, value, case, prefix[case["case_id"]], latest)
+    from .rng_evidence import binding, verify
+    run = _run(service, prefix[case["case_id"]])
+    policy = run["execution_binding"]["policy"]
+    directory = _directory(service, run["id"])
+    evidence = result.get("policy_rng_state")
+    verify(evidence, directory, binding({"model_identity": policy, "integration_plan": policy["integration_plan"]}), case["case_id"])
+    return {"path": str((directory / evidence["path"]).resolve()), "sha256": evidence["sha256"]}
+
+
 def live_controllers(service, execution_id):
     """Include terminal controllers whose process or lease is still being reaped."""
     with service.manager.proc_lock, service.store.lock:
@@ -259,6 +294,8 @@ def enqueue(service, value, cases, attempts):
         controller.update(protocol_task_controller=True, episodes=len(group),
                           protocol_task_children={run["protocol_case_id"]: run["id"] for run in child_runs},
                           protocol_task_prefix=prefix, protocol_task_prefix_evidence=evidence)
+        if restore := _rng_restore(service, value, group, prefix, latest):
+            controller["benchmark_rng_restore"] = restore
         for child in child_runs:
             child.update(protocol_task_controller_id=controller["id"], _policy_epoch=controller["_policy_epoch"])
         controllers.append(controller)
@@ -282,6 +319,8 @@ def enqueue(service, value, cases, attempts):
                 (value["id"], run["protocol_case_id"], ordinal, run["id"], "queued", None))
         service.store.db.execute("UPDATE protocol_executions SET started=1 WHERE id=?", (value["id"],))
     try:
+        for run in children:
+            service.store.log(run["id"], f"已排入任务顺序流，等待加载保存初态 {run['init_state_index']}。")
         for run in controllers:
             service.store.log(run["id"], "LIBERO 任务按冻结初态顺序执行；完成前缀只重建、不重复计分。")
             service.manager.queue.put(run["id"])
@@ -310,6 +349,8 @@ def validate_controller(service, run, value):
              and set(evidence) == set(prefix) and len(set(children.values()) | set(prefix.values())) == len(group)
              and run["id"] not in set(children.values()) | set(prefix.values()), "任务前缀及子运行存在重复、空洞或越界")
     latest = _latest(service, value["id"])
+    _require(run.get("benchmark_rng_restore") == _rng_restore(service, value, group, prefix, latest),
+             "任务恢复的策略随机状态与已完成前缀不一致")
     with service.store.lock:
         own_attempt = service.store.db.execute("SELECT 1 FROM protocol_case_attempts WHERE run_id=?", (run["id"],)).fetchone()
         task_attempt = service.store.db.execute("SELECT * FROM protocol_task_attempts WHERE run_id=?", (run["id"],)).fetchone()
@@ -420,6 +461,7 @@ def execute_environment(service, run_id, policy_config):
                     service.store.update(child_id, status="succeeded", started_at=child.get("started_at") or now(),
                                          finished_at=now(), progress=1,
                                          completed_episodes=1, result=result, error=None)
+                    service.store.log(child_id, "原生回合正常结束：" + ("任务成功" if result["success"] else "任务失败") + "；结果、动作轨迹和随机状态已保存。")
                 completed.append(case_id)
                 episodes.extend(deepcopy(result["episodes"]))
             failed = state.get("failed_case_id")
@@ -450,6 +492,7 @@ def execute_environment(service, run_id, policy_config):
                     _require(child["status"] in {"queued", "running"}, "任务当前案例已结束")
                     if child["status"] == "queued":
                         service.store.update(child_id, status="running", started_at=now())
+                        service.store.log(child_id, f"开始原生回合，加载保存初态 {child['init_state_index']}，沿用当前任务环境与策略随机流。")
             return state
 
         with (directory / "worker.log").open("w") as log:

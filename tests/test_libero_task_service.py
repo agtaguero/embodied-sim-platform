@@ -77,6 +77,16 @@ def result_file(manager, run_id, success=True):
               "success": success, "episodes": [{"case_id": run["protocol_case_id"], "success": success, "steps": 1,
                 "trace": {"path": "policy-actions.jsonl", "sha256": hashlib.sha256(data).hexdigest()}}]}
     atomic_json(directory / "result.json", result)
+    from local_platform.protocol_execution.rng_evidence import binding, SCHEMA
+    policy = run["execution_binding"]["policy"]
+    identity = binding({"model_identity": policy, "integration_plan": policy["integration_plan"]})
+    rng = {"schema": SCHEMA, "episode_id": run["protocol_case_id"], "binding": identity, "state": {}}
+    raw_rng = json.dumps(rng).encode()
+    (directory / "policy-rng.json").write_bytes(raw_rng)
+    (directory / "policy-rng.json").chmod(0o600)
+    result["policy_rng_state"] = {"path": "policy-rng.json", "sha256": hashlib.sha256(raw_rng).hexdigest(),
+        "size_bytes": len(raw_rng), "schema": SCHEMA, "binding": identity, "episode_id": run["protocol_case_id"]}
+    atomic_json(directory / "result.json", result)
     return result
 
 
@@ -252,6 +262,9 @@ def test_worker_progress_commits_only_valid_prefix_and_ends_all_pending_children
     assert statuses == expected
     assert len(checked) == expected.count("succeeded") + (mode == "case_error")
     assert service.get(value["id"])["effective_case_denominator"] == 8
+    if mode == "success":
+        assert not tasks.controller_summary(service, value["id"])["complete"]
+        tasks.record_controller_success(service, controller["id"])
     summary = tasks.controller_summary(service, value["id"])
     assert summary["complete"] == (mode == "success")
     if mode == "cleanup_error":
@@ -292,6 +305,8 @@ def test_deleted_controller_failure_survives_and_replay_only_retry_adds_no_case_
             complete_child(manager, child_id)
         manager.store.update(controller["id"], status="failed" if controller == failed else "succeeded",
                              error="synthetic close failure" if controller == failed else None)
+        if controller != failed:
+            tasks.record_controller_success(service, controller["id"])
     tasks.initialize(service)
     tasks.initialize(service)
     assert service.get(value["id"])["progress"]["completed_cases"] == 8
@@ -326,6 +341,8 @@ def test_deleted_controller_failure_survives_and_replay_only_retry_adds_no_case_
     monkeypatch.setattr(manager, "terminate", lambda _: None)
     monkeypatch.setattr(manager, "execution_fds", lambda _: ())
     tasks.execute_environment(service, controller_id, config)
+    assert not tasks.controller_summary(service, value["id"])["complete"]
+    tasks.record_controller_success(service, controller_id)
     assert manager.store.get(controller_id)["status"] == "succeeded"
     assert manager.store.get(controller_id)["progress"] == 1
     assert service._attempts(value["id"]) == before
@@ -343,7 +360,8 @@ def test_outer_policy_cleanup_failure_overrides_task_success_without_rewriting_c
     for child_id in controller["protocol_task_children"].values():
         complete_child(manager, child_id)
     manager.store.update(controller["id"], status="succeeded")
-    assert tasks.controller_summary(service, value["id"])["complete"]
+    assert not tasks.controller_summary(service, value["id"])["complete"]
+    assert tasks.controller_summary(service, value["id"])["active"]
     before = service._attempts(value["id"])
     tasks.record_controller_failure(service, controller["id"], RuntimeError("policy process cleanup failed"))
     # The existing Store terminal barrier and completed case evidence stay intact.
@@ -394,3 +412,23 @@ def test_only_worker_active_case_becomes_running(task_setup, monkeypatch):
     monkeypatch.setattr(manager, "execution_fds", lambda _: ())
     tasks.execute_environment(service, controller["id"], config)
     assert [manager.store.get(run_id)["status"] for run_id in children] == ["succeeded", "succeeded"]
+
+
+def test_restart_before_success_ack_retains_scores_and_unblocks_prefix_retry(task_setup):
+    service, manager, value, _ = task_setup
+    controller = dispatch(task_setup, only_group=True)[0]
+    for child_id in controller['protocol_task_children'].values():
+        complete_child(manager, child_id)
+    manager.store.update(controller['id'], status='succeeded')
+    before = service._attempts(value['id'])
+    assert tasks.controller_summary(service, value['id'])['active']
+    manager.store.recover()
+    tasks.recover_controllers(service)
+    summary = tasks.controller_summary(service, value['id'])
+    assert not summary['active'] and not summary['complete']
+    assert summary['errors'][0]['status'] == 'failed'
+    assert service._attempts(value['id']) == before
+    tasks.enqueue(service, value, [], service._attempts(value['id'], results=False))
+    retry = manager.store.get(manager.queue.get_nowait(), private=True)
+    assert retry['protocol_task_children'] == {}
+    assert len(retry['protocol_task_prefix']) == 2

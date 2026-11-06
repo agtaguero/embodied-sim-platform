@@ -21,7 +21,7 @@ from ..model_profiles import native_execution_requirement
 from ..protocol_plans.service import encoded
 from ..vla.catalog import MODELS as VLA_MODELS
 from .bindings import ProtocolExecutionBindings, ROOT, SUPPORTED_PROTOCOLS, implementation_identity
-from .contract import execution_conditions, seed_binding, reference_scope, REFERENCE_PROFILE
+from .contract import execution_conditions, seed_binding, reference_scope, REFERENCE_PROFILE, BENCHMARK_PROFILE
 from .models import ExecutionCreate
 from .capture import capture_mode
 
@@ -68,6 +68,8 @@ class ProtocolExecutionService:
                     UPDATE protocol_case_attempts SET run_deleted=1 WHERE run_id=OLD.id;
                 END;
             """)
+        from .task_service import initialize
+        initialize(self)
 
     def _load(self, identifier):
         with self.store.lock:
@@ -92,6 +94,8 @@ class ProtocolExecutionService:
         if profile_id not in SUPPORTED_PROTOCOLS:
             reasons.append("当前仅支持固定 LIBERO reference 和 platform-adapter 档案")
         model = self.manager.models.model(request["model_id"])
+        if profile_id == BENCHMARK_PROFILE and model.get("model_kind") != "vision_language_action":
+            reasons.append("基准串行协议需要已验证的任务会话生命周期；外部策略暂未适配此生命周期")
         fixed_model, runtime = None, None
         if model.get("status") != "READY" or model.get("model_kind") not in {"vision_language_action", "external_policy_v2"}:
             reasons.append("协议执行需要已验证的 READY VLA 模型")
@@ -154,6 +158,8 @@ class ProtocolExecutionService:
 
     @staticmethod
     def _comparison_scope(plan):
+        if plan["protocol"]["id"] == BENCHMARK_PROFILE:
+            return "benchmark_serial_saved_protocol_cases"
         return "reference_saved_protocol_cases" if plan["protocol"]["id"] == REFERENCE_PROFILE else "custom_saved_protocol_cases"
 
     @staticmethod
@@ -175,7 +181,8 @@ class ProtocolExecutionService:
             "status": "BLOCKED" if blocked else "READY", "reasons": reasons,
             "execution_available": blocked < len(plan["cases"]), "official_benchmark_score": False,
             "official_score_available": False, "comparison_scope": ProtocolExecutionService._comparison_scope(plan),
-            "execution_mode": "local_serial_queue", "metadata_plan_preserved": True}
+            "execution_mode": "persistent_task_session" if plan["protocol"]["id"] == BENCHMARK_PROFILE else "local_serial_queue",
+            "metadata_plan_preserved": True}
 
     def preview(self, request):
         return self._brief(self._build(request))
@@ -279,6 +286,19 @@ class ProtocolExecutionService:
                 "denominator": denominator, "coverage": completed / denominator,
                 "success_rate": successes / denominator if completed == denominator else None},
             can_resume=started and not counts["queued"] and not counts["running"] and bool(counts["failed"] + counts["cancelled"]))
+        if value["plan"]["protocol"]["id"] == BENCHMARK_PROFILE and started:
+            from .task_service import controller_summary
+            tasks = controller_summary(self, identifier)
+            result["task_sessions"] = tasks
+            if tasks["active"]:
+                result.update(status="running", can_resume=False, results_complete=False)
+            elif tasks["errors"]:
+                result.update(status="failed" if tasks["counts"]["failed"] else "cancelled",
+                              can_resume=True, results_complete=False)
+            else:
+                result["results_complete"] = completed == denominator and tasks["complete"]
+            if not result["results_complete"]:
+                result["progress"]["success_rate"] = None
         return result
 
     def list(self, *, plan_id=None, offset=0, limit=50):
@@ -345,6 +365,9 @@ class ProtocolExecutionService:
             execution_binding=binding, _runtime_config=self.manager.config(), _policy_epoch=uuid.uuid4().hex)
 
     def _enqueue(self, value, cases, attempts):
+        if value["plan"]["protocol"]["id"] == BENCHMARK_PROFILE:
+            from .task_service import enqueue
+            return enqueue(self, value, cases, attempts)
         binding_sha256 = digest(value)
         runs = [self._new_run(value, case, binding_sha256=binding_sha256) for case in cases]
         with self.store.lock, self.store.db:
@@ -373,6 +396,9 @@ class ProtocolExecutionService:
     def resume(self, identifier):
         with self.lock, self.manager.proc_lock:
             value, started = self._load(identifier)
+            from .task_service import live_controllers
+            if live_controllers(self, identifier):
+                raise HTTPException(409, "基准任务会话仍在执行或清理，不能恢复")
             if not started:
                 return self.execute(identifier)
             attempts = self._attempts(identifier, results=False)
@@ -383,11 +409,15 @@ class ProtocolExecutionService:
             self._verify(value)
             cases = [case for case in value["plan"]["cases"] if attempts.get(case["case_id"]) and
                      attempts[case["case_id"]][-1]["status"] in {"failed", "cancelled"}]
-            return self._enqueue(value, cases, attempts) if cases else self.get(identifier)
+            from .task_service import controller_summary
+            retry_controller = value["plan"]["protocol"]["id"] == BENCHMARK_PROFILE and controller_summary(self, identifier)["errors"]
+            return self._enqueue(value, cases, attempts) if cases or retry_controller else self.get(identifier)
 
     def cancel(self, identifier):
         with self.lock:
             self._load(identifier)
+            from .task_service import cancel_controllers
+            cancel_controllers(self, identifier)
             for history in self._attempts(identifier, results=False).values():
                 latest = history[-1]
                 if latest["status"] not in TERMINAL:
@@ -396,8 +426,13 @@ class ProtocolExecutionService:
 
     def prepare_run(self, run_id):
         run = self.store.get(run_id, private=True)
+        if run.get("protocol_task_controller_id"):
+            raise HTTPException(409, "基准回合由任务会话执行，禁止单独启动子回合")
         value, _ = self._load(run["protocol_execution_id"])
         self._verify(value)
+        if run.get("protocol_task_controller"):
+            from .task_service import validate_controller
+            validate_controller(self, run, value)
         if run["execution_binding"]["protocol_execution_sha256"] != digest(value):
             raise HTTPException(409, "运行与冻结协议执行绑定不一致")
         case = next((case for case in value["plan"]["cases"] if case["case_id"] == run["protocol_case_id"]), None)
@@ -425,6 +460,9 @@ class ProtocolExecutionService:
 
     def execute_environment(self, run_id, policy_config):
         run = self.store.get(run_id, private=True)
+        if run.get("protocol_task_controller"):
+            from .task_service import execute_environment
+            return execute_environment(self, run_id, policy_config)
         if run["status"] != "queued" or not policy_config:
             return
         value, _ = self._load(run["protocol_execution_id"])
@@ -538,16 +576,22 @@ class ProtocolExecutionService:
                 or (episode["success"] and episode.get("native_success") is not True)):
             raise RuntimeError("案例原生成功证据或执行状态不一致")
         if result["execution_status"] == "completed":
+            if value["plan"]["protocol"]["id"] == BENCHMARK_PROFILE and result.get("policy_actions_replayed") is not False:
+                raise RuntimeError("已完成前缀重放不能发布为新的计分案例")
             from .contract import validate_warmup_evidence, validate_reference_states
             try:
                 validate_warmup_evidence(episode, configuration)
-                if value["plan"]["protocol"]["id"] == REFERENCE_PROFILE:
+                if value["plan"]["protocol"]["id"] in (REFERENCE_PROFILE, BENCHMARK_PROFILE):
                     validate_reference_states(episode)
                     if episode["steps"] == 0:
                         raise ValueError("Reference success must be measured after a scored control action")
             except ValueError as exc:
                 raise RuntimeError("案例预热动作或时长证据不一致") from exc
         if directory is not None:
+            if result["execution_status"] == "completed" and value["plan"]["protocol"]["id"] == BENCHMARK_PROFILE:
+                from .rng_evidence import binding, verify
+                verify(result.get("policy_rng_state"), directory,
+                       binding({"model_identity": policy, "integration_plan": policy["integration_plan"]}), case["case_id"])
             from ..media_api import read_manifest
             from ..evaluation_limits import MAX_ACTION_TRACE_BYTES
             try:

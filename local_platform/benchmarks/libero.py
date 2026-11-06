@@ -10,6 +10,8 @@ from .base import (NativeAdapter, NativeStep, array, observation_envelope, mujoc
 
 
 class LiberoAdapter(NativeAdapter):
+    camera_size = 256
+    benchmark_defaults = False
     action_frame = "world"
     reference_point = "gripper0_grip_site_position_robot0_right_hand_orientation"
     def __init__(self, spec, plan, protocol, output_dir):
@@ -32,11 +34,16 @@ class LiberoAdapter(NativeAdapter):
         indices = protocol["initial_state_indices"]
         if len(indices) != spec["episodes"] or any(i < 0 or i >= len(self.initial_states) for i in indices):
             raise ValueError("LIBERO initial-state indices exceed the native catalog")
-        self.env = OffScreenRenderEnv(bddl_file_name=str(bddl), robots=["Panda"], controller="OSC_POSE",
+        kwargs = dict(bddl_file_name=str(bddl), robots=["Panda"], controller="OSC_POSE",
             initialization_noise=None, control_freq=20,
             horizon=spec["max_steps"] + protocol.get("warmup_steps", 10) + 1,
             use_camera_obs=True, has_offscreen_renderer=True,
-            camera_names=["agentview", "robot0_eye_in_hand"], camera_heights=256, camera_widths=256)
+            camera_names=["agentview", "robot0_eye_in_hand"], camera_heights=self.camera_size, camera_widths=self.camera_size)
+        if self.benchmark_defaults:
+            # metric.py supplies only task and camera dimensions; native defaults
+            # own initialization, controller, horizon and success termination.
+            kwargs = {key: kwargs[key] for key in ("bddl_file_name", "camera_heights", "camera_widths")}
+        self.env = OffScreenRenderEnv(**kwargs)
         low, high = self.env.env.action_spec
         if array(low).shape != (7,) or not (array(low) == -1).all() or not (array(high) == 1).all():
             self.close()

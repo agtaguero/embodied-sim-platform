@@ -2,6 +2,11 @@
   "schema_version": 1,
   "protocols": [
     {
+      "id": "libero-benchmark-default.v1",
+      "file": "libero-benchmark-default.v1.json",
+      "sha256": "4ef2da258350da779fbbf5f83a288f7d2f8c6af321c5d56e72e9e33a9588a6e0"
+    },
+    {
       "id": "libero-full130-reference.v1",
       "file": "libero-full130-reference.v1.json",
       "sha256": "497e79403b3eae56ae667998e9840117e595ddf6be492378e2f627990f566e33"
