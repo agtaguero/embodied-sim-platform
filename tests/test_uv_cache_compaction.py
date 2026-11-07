@@ -256,3 +256,23 @@ def test_replaced_inode_is_rejected_even_with_identical_bytes_and_mtime(cache):
     with pytest.raises(ValueError, match="changed after full SHA"):
         tool.execute(plan, plan_digest(plan), root / "execution.jsonl")
     assert not source.is_symlink()
+
+
+def test_process_exiting_during_permission_check_is_recorded_not_exempted(tmp_path, monkeypatch):
+    proc = tmp_path / "proc"
+    (proc / "1").mkdir(parents=True)
+    (proc / "1/comm").write_text("systemd\n")
+    process = proc / "424242"
+    (process / "fd").mkdir(parents=True)
+    (process / "maps").write_text("")
+    (process / "cmdline").write_bytes(b"short-lived-helper\0")
+    original = Path.read_text
+    def exiting(path, *args, **kwargs):
+        if path == process / "maps":
+            shutil.rmtree(process)
+            raise PermissionError("process exited during permission transition")
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "read_text", exiting)
+    report = tool.process_references([tmp_path / "cache"], proc=proc)
+    assert report["inaccessible_same_user_pids"] == []
+    assert report["transient_exited_pids"] == [424242]

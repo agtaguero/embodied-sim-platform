@@ -295,7 +295,8 @@ def process_references(roots, proc=Path("/proc")):
         pid1 = (proc / "1/comm").read_text().strip()
     except OSError:
         pid1 = "unavailable"
-    matches, inaccessible, other_users = [], [], []
+    matches, inaccessible, other_users, exited = [], [], [], []
+    inaccessible_identities = {}
     ancestors = {os.getpid()}
     pid = os.getpid()
     while pid > 1:
@@ -330,9 +331,33 @@ def process_references(roots, proc=Path("/proc")):
         except (FileNotFoundError, ProcessLookupError):
             continue
         except PermissionError:
-            inaccessible.append(int(entry.name))
-    return {"referencing_pids": sorted(matches), "inaccessible_same_user_pids": sorted(inaccessible),
+            pid = int(entry.name)
+            try:
+                inaccessible_identities[str(pid)] = process_identity(pid, proc)
+            except (OSError, ValueError, IndexError):
+                pass
+            # A short-lived process may disappear during an exec/exit permission
+            # transition. Only observed absence permits this exception.
+            if entry.exists():
+                inaccessible.append(pid)
+            else:
+                exited.append(pid)
+    live_inaccessible = []
+    for pid in inaccessible:
+        entry = proc / str(pid)
+        try:
+            inaccessible_identities[str(pid)] = process_identity(pid, proc)
+        except (OSError, ValueError, IndexError):
+            pass
+        if entry.exists():
+            live_inaccessible.append(pid)
+        else:
+            exited.append(pid)
+    return {"referencing_pids": sorted(matches),
             "other_user_pids": sorted(other_users), "pid1_name": pid1,
+            "inaccessible_same_user_pids": sorted(live_inaccessible),
+            "inaccessible_process_identities": inaccessible_identities,
+            "transient_exited_pids": sorted(set(exited)),
             "host_init_visible": pid1 in {"systemd", "init"}}
 
 
