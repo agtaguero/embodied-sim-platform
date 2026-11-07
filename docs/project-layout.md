@@ -60,14 +60,15 @@ git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar
 | `.venv/` | 控制面 Python 环境 | 启动入口继续使用 |
 | `.runtimes/<名称>/`、`.runtimes/*-source/` | 独立环境、固定版本源码和工具环境 | 保持原路径；源码自带的资产继续跟随源码 |
 | `.runtimes/python/` | 工程内 uv 管理的 Python 基础安装 | 当前保留 CPython 3.11.16、3.12.14 及目录内版本别名；虚拟环境需要其解释器与标准库 |
-| `.runtimes/conda/{alpha-seed-mujoco,robocasa}/` | 工程内复制并重定位的 Conda 环境 | ManiSkill/IsaacLab 解释器基底和 RoboCasa 依赖；不是可丢弃的安装缓存 |
+| `.runtimes/robocasa/` | RoboCasa365 原生运行时（uv venv） | `settings.json` 的 `runtimes.robocasa.python` 与 `robocasa_execution.native_python` 直连它；`.runtimes/generation-robocasa` 是指向它的相对符号链接。由 `scripts/setup/setup_robocasa.sh` 按 `config/runtime-specs/robocasa/requirements.txt` 重建，只含仿真侧 51 个包；模型侧的 lerobot/diffusers/datasets 归 `.runtimes/policy-pi05-robocasa` |
+| `.runtimes/conda/` | （已清空） | 2026-11-07 起工程内不再有 Conda 环境：`alpha-seed-mujoco` 于 11-06 删除，`robocasa` 由 `.runtimes/robocasa` 取代 |
 | `.runtimes/tools/{bin,node,ov-hub}/` | uv/uvx、Node.js/npm、Omniverse Hub 安装 | 工程入口优先使用；缺少工具时明确报错，不自动下载替代解释器 |
 | `.runtimes/assets/` | 独立运行资产 | 当前保留 `maniskill/data`、`maniskill/physx`；缺失标记也是有效状态数据 |
 | `.models/` | 三套预训练模型和安装元数据 | 保持权重与安装摘要 |
 | `.local-data/` | 数据库、模型注册、运行产物、日志、媒体和 fixture | 保持用户记录；普通启动检查使用临时数据目录 |
 | `.local-data/generation/`、`.local-data/datasets/` | 冻结生成计划、候选账本与独立发布的数据集 | 不随评测记录删除；不提交原始轨迹 |
 | `.local-data/runtime-home/` | 工程进程默认使用的 home | 保存第三方库默认的用户配置/数据；与真实 `/home/byd` 分开，不复制个人凭据 |
-| `.runtimes/generation-maniskill/` | 专用 NumPy / SciPy 规划运行环境 | 只读复用原 ManiSkill 其余依赖，不改变评测环境 |
+| `.runtimes/generation-maniskill/` | 专用 NumPy / SciPy 规划运行环境 | 自 2026-11-06 起基底改用 `.runtimes/python/cpython-3.12.14-linux-x86_64-gnu`，自带 NumPy 1.26.4 / SciPy 1.15.3 overlay，不再依赖 Conda 基底 |
 | `.runtimes/libero-pi05-official/`、`.runtimes/libero-pi05-official-source/` | π0.5 作者入口回归的独立 Python 3.8 客户端与固定 LIBERO 源码 | 固定依赖锁见 `config/runtime-specs/libero-pi05-official/`；原平台 LIBERO 环境保留，运行方式见[作者入口回归](libero-pi05-official-regression.md) |
 | `.cache/uv*`、`.cache/robotwin`、`.cache/robocasa` | 包安装与原生/JIT 构建缓存 | 原位保留，不能按体积直接认定为重复垃圾 |
 | `.cache/conda/`、`.cache/pip/`、`.cache/npm/` | 工程内包安装材料与缓存 | Conda 迁移使用已有归档和离线复制；保留可复用安装包 |
@@ -79,7 +80,28 @@ git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar
 | `validation-local/` | 本机历史验收产物 | 保留精简证据及后续明确依赖的数据；清理过时大产物 |
 | `.local-data/validation/` | 隔离验证批次与诊断 | 执行下述测试产物保留规则；不能整目录清空 |
 
-安装诊断资料放在 `.local-data/logs/setup/`。本机 RoboCasa 的设置现指向 `.runtimes/conda/robocasa/bin/python`，源码仍使用 `.runtimes/robocasa-source`；`.runtimes/generation-robocasa` 是指向工程内 `conda/robocasa` 的相对链接。控制面及部分 Python 3.10 环境仍使用 `/usr/bin/python3.10` 与系统标准库；Linux 系统库、OpenGL/EGL/Vulkan 和 GPU 驱动仍由操作系统提供。
+安装诊断资料放在 `.local-data/logs/setup/`。本机 RoboCasa 的设置现指向 `.runtimes/robocasa/bin/python`，源码仍使用 `.runtimes/robocasa-source`；`.runtimes/generation-robocasa` 是指向工程内 `robocasa` 的相对链接。控制面及部分 Python 3.10 环境仍使用 `/usr/bin/python3.10` 与系统标准库；Linux 系统库、OpenGL/EGL/Vulkan 和 GPU 驱动仍由操作系统提供。
+
+### 虚拟环境基底统一（2026-11-06）
+
+原先 `maniskill`、`isaaclab`、`generation-maniskill`、`generation-robocasa-mimicgen` 以 `.runtimes/conda/*` 作为 PEP 405 基底解释器，因此删除 Conda 目录会连带破坏这些环境。现全部基座改为 `.runtimes/python/` 下的 uv CPython：
+
+| 环境 | 新基底 | 说明 |
+|---|---|---|
+| `maniskill`、`isaaclab`、`generation-maniskill` | `cpython-3.12.14-linux-x86_64-gnu` | 与原 Conda 3.12.14 版本完全一致 |
+| `generation-robocasa-mimicgen` | `cpython-3.11.16-linux-x86_64-gnu` | 原 `--system-site-packages` 共享 Conda 基底，已补齐 143 个依赖并置 `include-system-site-packages = false`，现自包含 |
+
+同时回收了 `scp -r` 产生的冗余：4 处 `lib/python3.1` 截断重复目录（`python3.11` 被截为 `python3.1`，源码与真实目录一致、差异仅在 `__pycache__`），以及被解引用成 7.3G 实体目录的 `.runtimes/generation-robocasa`（已恢复为指向 `conda/robocasa` 的符号链接）。
+
+基底改完后 `.runtimes/conda/alpha-seed-mujoco` 已无任何运行时引用（基底、`settings.json`、符号链接、`.pth`、二进制硬编码、进程占用均查空），于同日删除，回收 7.8G。
+
+### 移除最后一个 Conda 运行时（2026-11-07）
+
+`conda/robocasa` 是当时仅存的 Conda 环境，但它在运行时并非必需：所有业务依赖本就用 pip 装在它的 `site-packages` 里，Conda 层只提供解释器和 31 个系统库，与 `alpha-seed-mujoco` 同构。且 `scripts/setup/setup_robocasa.sh`、`docs/benchmarks.md` 从一开始就指定 `.runtimes/robocasa` 才是运行时目录。
+
+改由官方脚本重建：`bash scripts/setup/setup_robocasa.sh`，解释器取 `.runtimes/python/cpython-3.11.16-linux-x86_64-gnu`，依赖按 `config/runtime-specs/robocasa/requirements.txt`（23 个直接依赖，连传递共 51 个）。脚本自带 `link_assets.py`、`generate_catalog.py`、`tasks.json` 比对和 `runtime_status` 校验，退出码 0，365 个任务全部 `available: true`。新环境 749M，比原 Conda 环境的 7.3G 少 89%，差额主要是原环境混入的训练侧包（lerobot、datasets、diffusers、huggingface-hub、aiohttp 等），这些属于 `.runtimes/policy-pi05-robocasa` 模型环境的职责。
+
+随后 `settings.json` 的 `runtimes.robocasa.python` 与 `robocasa_execution.native_python` 改指 `.runtimes/robocasa/bin/python`，`.runtimes/generation-robocasa` 改指同级 `robocasa`，`.runtimes/conda/` 移除。`scripts/dev/localize_python_environments.py` 未改动——它是 2026-11-03 那次从外部 miniconda 收口的历史迁移工具，已完成使命，只在需要从 Conda 重放迁移时才用。
 
 ### Home 依赖收口与恢复（2026-11-03）
 
