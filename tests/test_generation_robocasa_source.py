@@ -28,6 +28,22 @@ def test_asset_relocation_allows_reviewed_internal_parent_path_only():
     with pytest.raises(ValueError):source.relative_path('../outside')
 
 
+def test_fixed_asset_names_use_new_sources_without_legacy_execution_fallback(tmp_path):
+    name = source.ASSET_PREFIX + 'fixtures/sink/model.xml'
+    current = source.manifest_asset_path(name, tmp_path)
+    assert current == tmp_path / '.runtimes/sources/robocasa-source/robocasa/models/assets/fixtures/sink/model.xml'
+    assert source.asset_logical_path(current, tmp_path) == name
+    # A retained historical tree cannot satisfy the new physical installation.
+    historical = tmp_path / name
+    historical.parent.mkdir(parents=True)
+    historical.write_text('<mujoco/>')
+    assert not current.exists()
+    for bad in ('../outside', name.replace('fixtures/', '../'),
+                name.replace('robocasa-source', 'unregistered-source')):
+        with pytest.raises(ValueError):
+            source.manifest_asset_path(bad, tmp_path)
+
+
 class Native:
     def __init__(self,success,done=None,dt=.05):
         self.success,self.done_flags,self.dt=success,done or [False]*len(success),dt
@@ -87,7 +103,7 @@ def bootstrap_fixture(tmp_path, monkeypatch, data=b'<mujoco><worldbody><geom nam
     import hashlib
     import json
     name = source.ASSET_PREFIX + 'fixtures/sink/model' + suffix
-    path = tmp_path/name
+    path = source.manifest_asset_path(name, tmp_path)
     path.parent.mkdir(parents=True)
     path.write_bytes(data)
     item = dict(path=name, size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest())

@@ -31,7 +31,7 @@ def official_example_inputs(raw, instruction):
     preprocessing probe, never an environment evaluation or success metric.
     """
     import numpy as np
-    source = ROOT / ".runtimes/openpi-source"
+    source = ROOT / ".runtimes/sources/openpi-source"
     sys.path.insert(0, str(source / "packages/openpi-client/src"))
     from openpi_client import image_tools
     captured = {}
@@ -104,7 +104,7 @@ def compare_preprocessing():
     axis = tensor_difference(native_axis_angle, namespace["_axis_angle"](raw["robot0_eef_quat"]))
     report = {"kind": "platform_vs_official_cpu_preprocessing", "fixture_sha256": sha256(fixture),
         "platform_source_sha256": sha256(platform_source),
-        "official_example_sha256": sha256(ROOT / ".runtimes/openpi-source/examples/libero/main.py"),
+        "official_example_sha256": sha256(ROOT / ".runtimes/sources/openpi-source/examples/libero/main.py"),
         "diagnostic_source_sha256": sha256(__file__),
         "method": "Original platform _prepare_observation/_axis_angle AST bodies versus unchanged official eval_libero loop over the same tensor fixture; no model or native environment.",
         "versions": {name: importlib.metadata.version(name) for name in ("numpy", "pillow")},
@@ -119,7 +119,7 @@ def native_forwards(output, baseline, reference, inputs):
     import numpy as np
     identity = preflight(baseline, verify_weight_bytes=True)
     checkpoint = ROOT / ".models/pi05-libero"
-    source = ROOT / ".runtimes/openpi-source"
+    source = ROOT / ".runtimes/sources/openpi-source"
     cache = output / "official-openpi-cache"
     token = cache / "big_vision/paligemma_tokenizer.model"
     token.parent.mkdir(parents=True)
@@ -196,7 +196,7 @@ def main():
         raise SystemExit("CPU preprocessing differs; native forward deliberately not started")
     if args.mode == "forward":
         if sys.version_info[:2] != (3, 11):
-            raise ValueError("Use .runtimes/policy-pi05/bin/python for the native model")
+            raise ValueError("Use .runtimes/envs/policy-pi05/bin/python for the native model")
         result = native_forwards(output, args.baseline, args.reference, inputs)
         (output / "forwards.json").write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result["comparisons"], indent=2))

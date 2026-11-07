@@ -44,7 +44,7 @@ def test_unknown_tasks_fail_without_importing_a_native_runtime(value):
 
 
 def test_catalog_matches_pinned_native_task_map_and_all_official_assets():
-    source = libero.ROOT / ".runtimes/libero-source/libero/libero"
+    source = libero.ROOT / ".runtimes/sources/libero-source/libero/libero"
     path = source / "benchmark/libero_suite_task_map.py"
     if not path.exists():
         pytest.skip("Optional pinned LIBERO source is not installed")

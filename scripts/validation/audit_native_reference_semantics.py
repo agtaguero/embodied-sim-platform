@@ -265,7 +265,7 @@ def audit(runtime_root):
         ("robotwin", "robotwin-easy-hard.v2", RW_FILE, "robotwin-source", RW_FUNCTIONS, rw),
         ("robocasa", "robocasa-target50-pretrain.v2", RC_FILE, "openpi-robocasa-source", ("eval_env",), rc)):
         sha, revision = pin(protocol, relative)
-        sources[name] = {**extract(runtime_root / folder / relative, names, namespace, expected_sha256=sha),
+        sources[name] = {**extract(runtime_root / "sources" / folder / relative, names, namespace, expected_sha256=sha),
                          "revision": revision}
     rc["official_default_trials"] = sources["robocasa"]["default_trials"]
     platform_paths = [ROOT / "local_platform" / f"{benchmark}_execution" / name

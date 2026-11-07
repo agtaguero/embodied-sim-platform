@@ -13,14 +13,14 @@ from local_platform.generation.source_replay import file_hash
 def bound_input(tmp_path, monkeypatch):
     definition = json.loads(runtime.DEFINITION.read_text())
     for name, record in definition['sources'].items():
-        directory = tmp_path/'.runtimes'/record['directory']
+        directory = tmp_path/'.runtimes/sources'/record['directory']
         directory.mkdir(parents=True)
         module = directory/name/'__init__.py'
         module.parent.mkdir(parents=True, exist_ok=True)
         module.write_text('# fixed fixture module\n')
-    template = tmp_path/'.runtimes/robocasa-mimicgen-source'/definition['template']
+    template = tmp_path/'.runtimes/sources/robocasa-mimicgen-source'/definition['template']
     template.parent.mkdir(parents=True, exist_ok=True); template.write_text('{}')
-    compat = tmp_path/'.runtimes/robocasa-source'/definition['pretrain_compat']['source']
+    compat = tmp_path/'.runtimes/sources/robocasa-source'/definition['pretrain_compat']['source']
     compat.parent.mkdir(parents=True, exist_ok=True); compat.write_text('# official pretrain fixture\n')
     definition['pretrain_compat']['sha256'] = file_hash(compat)
     raw = tmp_path/'input.hdf5'; raw.write_bytes(b'fixed retained source')

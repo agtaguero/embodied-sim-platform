@@ -22,8 +22,8 @@ SUITE_REVISION = '5ce6643f3092639d08f7b0f90ed1c6a84f50552c'
 def runtime_identity(runtime_root):
     from local_platform.runners.robocasa import verified_source
     root = Path(runtime_root)
-    casa = verified_source('robocasa', root/'.runtimes/robocasa-source')
-    suite = root/'.runtimes/robocasa-robosuite-source'
+    casa = verified_source('robocasa', root/'.runtimes/sources/robocasa-source')
+    suite = root/'.runtimes/sources/robocasa-robosuite-source'
     def git(*args):
         return subprocess.check_output(['git','-C',str(suite),*args], text=True, stderr=subprocess.PIPE, timeout=30).strip()
     if git('rev-parse','HEAD') != SUITE_REVISION or git('status','--porcelain','--untracked-files=no'):

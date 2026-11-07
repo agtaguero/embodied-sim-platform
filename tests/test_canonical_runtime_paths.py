@@ -29,6 +29,7 @@ def test_model_identity_hashes_canonical_contract_and_spec_files(monkeypatch, ke
     identity = control.runtime_identity(key)
     assert len(identity["code_sha256"]) == 64
     assert Path("contracts/policy_v2.proto") in seen
+    assert Path("local_platform/runtime_paths.py") in seen
     assert any(path.parts[:2] == ("config", "runtime-specs") for path in seen)
     assert all(path.parts[0] not in {"runtime-specs", "embodied_platform_v0_6_1"} for path in seen)
     # All model-specific release manifests must be available without a legacy

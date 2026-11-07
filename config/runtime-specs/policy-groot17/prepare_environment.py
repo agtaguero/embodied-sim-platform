@@ -30,8 +30,8 @@ def main():
     parser.add_argument("--connections", type=int, default=8, choices=range(1, 17))
     args = parser.parse_args()
     project = args.project_dir.resolve()
-    runtime = project / ".runtimes/policy-groot17/bin/python"
-    source = project / ".runtimes/groot17-source"
+    runtime = project / ".runtimes/envs/policy-groot17/bin/python"
+    source = project / ".runtimes/sources/groot17-source"
     spec = json.loads((project / "config/runtime-specs/policy-groot17/source.json").read_text())
     revision = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
     if revision != spec["source_revision"]:

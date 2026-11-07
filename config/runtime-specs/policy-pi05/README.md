@@ -1,8 +1,8 @@
 # Official π0.5 LIBERO runtime
 
 Run `./scripts/setup/setup_pi05.sh` from the project root. It creates an isolated Python
-3.11 runtime at `.runtimes/policy-pi05`, pins the official OpenPI checkout at
-`.runtimes/openpi-source`, and downloads `.models/pi05-libero`.
+3.11 runtime at `.runtimes/envs/policy-pi05`, pins the official OpenPI checkout at
+`.runtimes/sources/openpi-source`, and downloads `.models/pi05-libero`.
 
 `source.json` identifies the exact upstream commit and hashes every OpenPI/client
 Python source file plus the official project, lock and LIBERO reference files.

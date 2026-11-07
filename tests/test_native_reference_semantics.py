@@ -32,7 +32,7 @@ def test_changed_official_source_is_rejected_before_execution(tmp_path):
 @pytest.fixture(scope="module")
 def report():
     runtime = Path(os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", audit.ROOT)) / ".runtimes"
-    if not (runtime / "robotwin-source" / audit.RW_FILE).is_file() or not (runtime / "openpi-robocasa-source" / audit.RC_FILE).is_file():
+    if not (runtime / "sources/robotwin-source" / audit.RW_FILE).is_file() or not (runtime / "sources/openpi-robocasa-source" / audit.RC_FILE).is_file():
         pytest.skip("Pinned official sources absent; set SIM_PLATFORM_RUNTIME_ROOT to existing runtime owner")
     return audit.audit(runtime)
 

@@ -23,7 +23,7 @@ def main():
     parser.add_argument("--task", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--runtime-root", type=Path, default=ROOT / ".runtimes",
-                        help="Directory containing native runtime environments (project/.runtimes)")
+                        help="Runtime installation root containing envs/sources/assets (project/.runtimes)")
     parser.add_argument("--target", type=int, default=1)
     parser.add_argument("--max-candidates", type=int, default=3)
     parser.add_argument("--max-steps", type=int, default=500)
@@ -60,7 +60,7 @@ def main():
                    "robotwin_task_config": args.task_config},
         "execution": {"python": sys.executable, "runtime_root": str(runtime_root),
                       "project_root": str(runtime_root.parent),
-                      "source_path": str(runtime_root / (args.benchmark + "-source")),
+                      "source_path": str(runtime_root / "sources" / (args.benchmark + "-source")),
                       "asset_root": str(runtime_root / "assets/maniskill"),
                       "cache_root": str(runtime_root.parent / ".cache")},
     }

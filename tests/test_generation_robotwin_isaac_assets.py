@@ -35,7 +35,7 @@ def test_existing_source_image_without_uv_is_not_bound_as_a_texture():
 
 def test_real_frozen_aloha_usd_authorship_without_simulation():
     root=Path(__file__).resolve().parents[1]
-    runtime=root/'.runtimes/isaaclab'
+    runtime=root/'.runtimes/envs/isaaclab'
     snapshot=root/'.runtimes/assets/generation-native-ports/robotwin-aloha-stack-v6'
     if not runtime.exists() or not snapshot.exists():
         pytest.skip('Pinned Isaac USD libraries and original Aloha snapshot are not installed')

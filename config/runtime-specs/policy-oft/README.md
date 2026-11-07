@@ -15,12 +15,17 @@ source, without executing checkpoint Python files or loading pickle in inference
   `experiments/robot/libero/libero_utils.py`,
   `experiments/robot/openvla_utils.py` at that source commit.
 
-Run `bash scripts/setup/setup_oft.sh` from the project. This creates `.runtimes/policy-oft`,
-`.runtimes/oft-source`, `.runtimes/oft-transformers-source` and
-`.models/oft-libero10`. Set `OFT_PYTHON` to a Python 3.10 interpreter and
-`OFT_CONVERTER_PYTHON` to an existing interpreter with Torch >= 2.6 if the default
-project runtimes are absent. The converter only adds safetensors in its own
-`.runtimes/oft-converter-extra` directory; it does not alter the supplied runtime.
+Run `bash scripts/setup/setup_oft.sh` from the project. This creates `.runtimes/envs/policy-oft`,
+`.runtimes/sources/oft-source`, `.runtimes/sources/oft-transformers-source` and
+`.models/oft-libero10`. The inference environment uses the project Python 3.10
+base. Restricted conversion uses its own `.runtimes/envs/oft-converter` with
+project Python 3.12, CPU Torch 2.7.1, safetensors 0.8.0 and NumPy 1.26.4; NumPy is
+explicitly pinned for safetensors tensor conversion. Neither interpreter
+borrows LIBERO or IsaacLab packages. `scripts/setup/setup_oft_converter.sh`
+tries local wheel/cache inputs with network disabled first, then downloads only
+missing packages from official indexes. Installation uses independent copies.
+IsaacLab remains separately installed. The old `oft-converter-extra` directory
+is historical installation material, no longer a conversion dependency.
 Budget about 16 GB for public inference weights, 7 GB for dependencies, plus
 download cache. No training dataset, optimizer state or redundant LoRA adapter is
 downloaded. When `aria2c` is available, the script uses official HTTPS URLs with

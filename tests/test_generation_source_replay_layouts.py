@@ -183,7 +183,7 @@ def test_robot_asset_roots_and_urdf_references_cannot_escape(tmp_path):
 
 
 def test_pinned_upstream_flatten_wrapper_preserves_all_16_commands():
-    runtime = Path(__file__).resolve().parents[1] / ".runtimes/generation-maniskill/bin/python"
+    runtime = Path(__file__).resolve().parents[1] / ".runtimes/envs/generation-maniskill/bin/python"
     if not runtime.is_file():
         pytest.skip("Pinned ManiSkill runtime is not installed")
     # This imports the installed wrapper but never constructs a simulator/GPU scene.

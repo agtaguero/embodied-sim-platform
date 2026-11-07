@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from .benchmark_catalog import ACTIVE_BENCHMARKS, manifest, manifest_digest, protocol_presets
+from .runtime_paths import runtime_python, runtime_source
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ("numpy", "gymnasium", "mujoco", "robosuite", "robocasa", "libero", "bddl", "gym", "mani-skill", "mani-skill2", "mani-skill2-real2sim", "simpler-env", "sapien", "torch", "mplib", "nvidia-curobo", "toppra", "grpcio", "protobuf")
@@ -25,7 +26,7 @@ DEFINITIONS = {
 
 
 def _paths(config: dict) -> dict[str, str]:
-    defaults = {name: str(ROOT / ".runtimes" / name / "bin/python") for name in ACTIVE_BENCHMARKS}
+    defaults = {name: str(runtime_python(ROOT, name)) for name in ACTIVE_BENCHMARKS}
     for key, value in config.get("runtimes", {}).items():
         if key in defaults:
             defaults[key] = str(value.get("python", "")) if isinstance(value, dict) else str(value)
@@ -36,7 +37,7 @@ def source_path(benchmark_id: str, config: dict) -> str:
     value = config.get("runtimes", {}).get(benchmark_id, {})
     if not isinstance(value, dict):
         value = {}
-    return str(value.get("source_path") or ROOT / ".runtimes" / f"{benchmark_id}-source")
+    return str(value.get("source_path") or runtime_source(ROOT, f"{benchmark_id}-source"))
 
 
 @functools.lru_cache(maxsize=64)

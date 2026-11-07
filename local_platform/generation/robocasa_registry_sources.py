@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 from .dataset import atomic_json, digest, read_json
 from .source_replay import checked_file, file_hash
-from .robocasa_sources import asset_path, read_model, relative_path
+from .robocasa_sources import asset_path, asset_logical_path, manifest_asset_path, read_model, relative_path
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / 'config/generation/robocasa-registry-sources.json'
@@ -61,7 +61,7 @@ def resource_path(name, runtime_root):
     if (str(relative) != name or not name.startswith(ASSET_PREFIXES)
             or relative.suffix.lower() not in RESOURCE_SUFFIXES):
         raise ValueError('Invalid bootstrap asset path')
-    return Path(runtime_root).joinpath(*relative.parts)
+    return manifest_asset_path(name, runtime_root)
 
 
 def semantic_assets(source, runtime_root, *, fresh=False):
@@ -169,7 +169,7 @@ def build_index(directory, runtime_root, source):
         paths.extend(cfg['info']['mjcf_path'] for cfg in metadata['object_cfgs'])
         for value in paths:
             path = Path(os.path.normpath(asset_path(value, root)))
-            relative = path.relative_to(root).as_posix()
+            relative = asset_logical_path(path, root)
             if relative not in assets:
                 if not path.is_file():
                     raise ValueError('Missing reviewed native source asset: '+str(path))

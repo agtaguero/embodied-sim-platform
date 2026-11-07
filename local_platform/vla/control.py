@@ -36,7 +36,7 @@ def runtime_identity(key):
     if not {"numpy", "grpcio", "protobuf"}.issubset(identity["versions"]):
         raise ValueError("策略环境尚未完成 numpy / grpcio / protobuf 安装")
     files = [ROOT / "local_platform" / name for name in (
-        "policy_runtime.py", "policy_client.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
+        "policy_runtime.py", "policy_client.py", "runtime_paths.py", "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py",
         "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py",
         "vla/policy.py", "vla/benchmark_policy.py", "vla/rng_state.py", "vla/rng_checkpoint.py", "vla/checkpoint_bridge.py", "vla/artifacts.py", "vla/profile.py", "vla/catalog.py", "vla/validate.py",
         "vla/" + MODELS[key]["module"] + ".py")]

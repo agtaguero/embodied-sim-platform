@@ -16,15 +16,15 @@ def bound_input(tmp_path, monkeypatch, request):
     definition = json.loads(runtime.DEFINITION.read_text())
     task = definition['tasks'][task_id]
     for name, record in definition['sources'].items():
-        directory = tmp_path / '.runtimes' / record['directory']
+        directory = tmp_path / '.runtimes/sources' / record['directory']
         module = directory / name / '__init__.py'
         module.parent.mkdir(parents=True, exist_ok=True)
         module.write_text('# fixed fixture module\n')
-    template = tmp_path / '.runtimes/robocasa-mimicgen-source' / task['template']
+    template = tmp_path / '.runtimes/sources/robocasa-mimicgen-source' / task['template']
     template.parent.mkdir(parents=True, exist_ok=True)
     template.write_text('{}')
     task['template_sha256'] = file_hash(template)
-    compat = tmp_path / '.runtimes/robocasa-source' / definition['pretrain_compat']['source']
+    compat = tmp_path / '.runtimes/sources/robocasa-source' / definition['pretrain_compat']['source']
     compat.parent.mkdir(parents=True, exist_ok=True)
     compat.write_text('# official pretrain fixture\n')
     definition['pretrain_compat']['sha256'] = file_hash(compat)

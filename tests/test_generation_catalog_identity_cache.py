@@ -301,12 +301,13 @@ def robocasa_tree(tmp_path, monkeypatch):
     directory = tmp_path / '.local-data/source-replay/fixed'
     (directory / 'data/extras/episode_000000').mkdir(parents=True)
     source_file = directory / 'data/original.parquet'; source_file.write_bytes(b'original commands')
-    asset = tmp_path / (source.ASSET_PREFIX + 'textures/object.png')
+    asset = source.manifest_asset_path(source.ASSET_PREFIX + 'textures/object.png', tmp_path)
     asset.parent.mkdir(parents=True); asset.write_bytes(b'original texture')
-    bootstrap = tmp_path / (source.ASSET_PREFIX + 'fixtures/sink/model.xml')
+    bootstrap = source.manifest_asset_path(source.ASSET_PREFIX + 'fixtures/sink/model.xml', tmp_path)
     bootstrap.parent.mkdir(parents=True); bootstrap.write_bytes(b'<mujoco/>')
     def record(path, root):
-        return dict(path=path.relative_to(root).as_posix(), size_bytes=path.stat().st_size, sha256=sha(path))
+        name = source.asset_logical_path(path, root) if root == tmp_path else path.relative_to(root).as_posix()
+        return dict(path=name, size_bytes=path.stat().st_size, sha256=sha(path))
     semantic = code / 'config/generation/robocasa-bootstrap-assets.json'
     atomic_json(semantic, dict(schema_version='robocasa-bootstrap-assets.v1', task_id='PickPlaceCounterToSink',
                               source_episode_count=108, resources=[record(bootstrap, tmp_path)]))

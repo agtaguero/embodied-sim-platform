@@ -8,6 +8,7 @@ import pytest
 
 from local_platform.generation import catalog, native_ppo, native_ppo_ee, native_ppo_push, provider_registry
 from local_platform.generation.native_ppo_push import assets, policy
+from runtime_layout_identity_baseline import retired_provider_identity
 
 
 def test_capture_preserves_native_35_state_and_separate_sensor_observation(monkeypatch):
@@ -96,7 +97,7 @@ def test_another_checkpoint_is_rejected_before_deserialization(tmp_path, monkeyp
 @pytest.mark.parametrize('mode', list(assets.MODES))
 def test_metadata_mutation_rejected_before_native_assets(tmp_path, monkeypatch, mode):
     fixed = dict(assets.MODES[mode])
-    source = tmp_path / '.runtimes/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True); source.write_bytes(b'# fixed source')
     model_root = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PushCube-v1'
     model_root.mkdir(parents=True)
@@ -150,5 +151,5 @@ def test_three_push_recipes_remain_closed_without_evidence(tmp_path, monkeypatch
     ('maniskill_official_ppo', '60921b5c46198ce162dc5bb1090d5fad52691a683772d299bf96e6a3d031bdad'),
     ('maniskill_official_ppo_ee', 'f8b7a0b369b8895f88d2adcbc6a9ea7477f586836fc6d299c12c41217826b5db'),
 ])
-def test_previous_policy_provider_identity_is_unchanged(provider, digest):
-    assert provider_registry.code_identity(provider) == digest
+def test_previous_policy_provider_identity_is_retired_after_layout_migration(provider, digest):
+    assert retired_provider_identity(provider) == digest

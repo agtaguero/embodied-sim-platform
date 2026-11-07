@@ -473,8 +473,8 @@ def test_dependency_identity_pins_numpy_overlay_and_rejects_missing_overlay(tmp_
     from local_platform.generation.source_replay_pullcube_joint import assets
     monkeypatch.setattr(assets, 'DEPENDENCIES', {})
     monkeypatch.setattr(assets, 'DEPENDENCY_METADATA', {'numpy': 'numpy', 'torch': 'torch'})
-    base = tmp_path / '.runtimes/maniskill/lib/python3.12/site-packages'
-    overlay = tmp_path / '.runtimes/generation-maniskill/lib/python3.12/site-packages'
+    base = tmp_path / '.runtimes/envs/maniskill/lib/python3.12/site-packages'
+    overlay = tmp_path / '.runtimes/envs/generation-maniskill/lib/python3.12/site-packages'
     def distribution(directory, name, version):
         metadata = Path(f'{name}-{version}.dist-info/METADATA')
         (directory / metadata).parent.mkdir(parents=True, exist_ok=True)

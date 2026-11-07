@@ -37,7 +37,7 @@ python3 scripts/setup/setup_robocasa_pi05.py --project-root /home/byd/Projects/s
 | --- | --- |
 | 共享下载缓存与恢复状态 | `.cache/downloads/robocasa-pi05/` |
 | 独立模型安装 | `.models/robocasa-pi05-native/` |
-| 独立 fork 源码 | `.runtimes/openpi-robocasa-source/` |
+| 独立 fork 源码 | `.runtimes/sources/openpi-robocasa-source/` |
 
 运行使用非阻塞 cache 锁，单次总时限默认 3600 秒（最多 86400 秒），单网络请求
 超时最多 30 秒。中断保留已验证缓存、`.part` 和 `.part.json`。重复运行只接受
@@ -72,38 +72,30 @@ iniconfig 2.1.0、pluggy 1.6.0、packaging 25.0 及 wheel SHA256；Python 3.11/L
 不需要额外安装 colorama、exceptiongroup 或 tomli。绑定冻结会在加载模型前检查
 这些版本。不要用假模块、修改官方源码或升级现有 `policy-pi05` 环境绕过检查。
 
-现有基础环境满足其余已冻结版本时，可创建独立的 `policy-pi05-robocasa` venv，
-只在新目录安装这四个小包，并通过普通 `.pth` 路径行读取基础包。下面从运行材料
-所在主工程执行，`wheel_dir` 指向已有离线 wheel 目录；四个包必须匹配锁中摘要。
+现有基础环境满足其余已冻结版本时，先将依赖完整复制到独立目录，再按锁文件
+安装本环境的补充包。复制只用于安装时复用本机材料；完成后不保留父环境的
+`site-packages`、解释器或 `.pth` 引用。已存在的旧 overlay 也由相同工具识别并
+补齐实际有效依赖，原有覆盖包的版本优先。
+
+从主工程先生成逐文件计划（以下为预检，不修改环境）：
 
 ```bash
-set -eu
-project_root=$(pwd -P)
-base_runtime="$project_root/.runtimes/policy-pi05"
-rc_runtime="$project_root/.runtimes/policy-pi05-robocasa"
-wheel_dir=/absolute/path/to/offline-wheels
-test ! -e "$rc_runtime"
-PYTHONDONTWRITEBYTECODE=1 "$base_runtime/bin/python" -m venv --without-pip "$rc_runtime"
-base_site=$("$base_runtime/bin/python" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-rc_site=$("$rc_runtime/bin/python" -I -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
-uv pip install --python "$rc_runtime/bin/python" --target "$rc_site" \
-  --offline --no-index --no-deps --require-hashes --link-mode copy \
-  --find-links "$wheel_dir" \
-  -r "$project_root/config/runtime-specs/policy-pi05-robocasa/runtime-extra.lock"
-"$rc_runtime/bin/python" -I -c \
-  'from pathlib import Path; import sys; Path(sys.argv[1], "robocasa-base.pth").write_text(sys.argv[2] + "\n")' \
-  "$rc_site" "$base_site"
+.venv/bin/python scripts/dev/isolate_runtime_environments.py \
+  --env-name policy-pi05-robocasa \
+  --donor "$PWD/.runtimes/envs/policy-pi05" \
+  --plan /tmp/robocasa-runtime-isolation.json
 ```
 
-只写一行基础包目录，不调用 `site.addsitedir()` 重放基础环境的旧 OpenPI editable
-路径或启动钩子。独立 worker 会优先加入并核对固定 RoboCasa fork 的模块来源。
-本机这次复用了现存 wheel 缓存中的普通 Python 包，没有重开 RoboDojo 安装或
-原生任务；共核对 416 个文件，包括基础环境元数据、路径配置及既有 π0.5 manifest，
-字节均保持不变。
+停止使用该环境的任务，核对计划、空间和摘要后，使用工具的 `--execute`、
+`--expect-plan-sha256` 与新的 `--journal` 路径执行；原环境备份保留到验证完成。
+不再创建 `robocasa-base.pth`。新环境所需补充包仍按 `runtime-extra.lock`
+使用本地 wheel/cache 离线安装，明确缺包后才下载；安装采用 `--link-mode copy`。
+完整步骤和恢复边界见[环境独立性](../../../docs/runtime-layout.md)。
+
 新解释器需要重新冻结 binding 并正式准入，不能使用失败记录的旧 binding。
 
 资格快照包含两个解释器的 `pyvenv.cfg` 和参与包发现的 `.pth`；修改或新增路径
-配置会使当前资格失效，同时保留历史 READY。该方式是写入隔离，不提供操作系统
+配置会使当前资格失效，同时保留历史 READY。虚拟环境独立性不提供操作系统
 层面的只读保证；基础环境仍须作为共同依赖维护。容器不能只打包这个 venv：应在
 镜像内固定基础环境、同一 CPython 和上述补充包，或构建独立完整环境；挂载路径
 改变后重新冻结和验证。模型、固定源码与基础包只读，业务输出和 JIT 缓存另行挂载。

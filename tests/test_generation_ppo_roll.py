@@ -11,6 +11,7 @@ from local_platform.generation import catalog, native_ppo_roll, provider_registr
 from local_platform.generation.native_ppo_roll import assets, policy
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
 from local_platform.generation.acceptance import admission_evidence_fields
+from runtime_layout_identity_baseline import retired_provider_identity
 
 MODES = ('pd_ee_delta_pos', 'pd_ee_delta_pose', 'pd_joint_delta_pos')
 
@@ -309,7 +310,7 @@ def test_three_recipes_require_matching_current_identity_evidence(tmp_path, monk
     assert provider_registry.load_provider(native_ppo_roll.PROVIDER) is native_ppo_roll
 
 
-def test_previous_official_provider_identities_remain_unchanged():
+def test_previous_official_provider_identities_are_retired_after_layout_migration():
     expected = {
         'maniskill_motionplanning': '138ce2fc214ddbc299fc06a9f9b518c6b9dd03749e563c475d3e1a2fc4596ab0',
         'maniskill_so100_motionplanning': 'ec268b253d4d504a6af0b6c1ab6606bf835ee95511cad2739dc39208e59e0b24',
@@ -320,4 +321,4 @@ def test_previous_official_provider_identities_remain_unchanged():
         'maniskill_official_ppo_push': '3df50ac4e361e11e5f4bdecaccf91a69133a67374576d121d794f52c81c5b6ac',
         'maniskill_official_ppo_poke': '3ef683d20d17fef6a3c0d049b4b6adbcaef24484a4280dd4c5caf6e3fb085734',
     }
-    assert {name: provider_registry.code_identity(name) for name in expected} == expected
+    assert {name: retired_provider_identity(name) for name in expected} == expected

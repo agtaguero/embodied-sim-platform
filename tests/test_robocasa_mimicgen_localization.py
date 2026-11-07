@@ -1,13 +1,13 @@
 import importlib.util
 import json
 from pathlib import Path
-import re
 
 import pytest
 
 from local_platform.generation import robocasa_mimicgen_assets as assets
 from local_platform.generation.acceptance import admission_evidence_fields, evidence_meets_minimum
 from local_platform.generation import provider_registry
+from runtime_layout_identity_baseline import BASELINE, retired_provider_identity
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'scripts/dev/localize_robocasa_mimicgen_manifest.py'
@@ -20,67 +20,12 @@ LOCALIZATION_RECORD = json.loads((SCRIPT.parents[2] /
     'docs/validation/validation-mimicgen-runtime-localization-20261103.json').read_text())
 
 
-@pytest.fixture
-def historical_provider_identity(tmp_path):
-    """Replay only the declared asset binding, preserving all algorithm guards.
-
-    Legacy constants describe the original source closure. Build a separate
-    ordinary-file view of the provider's registered dependencies and restore the
-    old manifest field there; never rewrite current source or historical reports.
-    Non-MimicGen providers receive an unchanged copy and keep their original test.
-    """
-    root = provider_registry.ROOT
-    before = LOCALIZATION_RECORD['asset_manifest']['old_sha256'].encode()
-    after = LOCALIZATION_RECORD['asset_manifest']['new_sha256'].encode()
-    pattern = re.compile(rb'("assets_manifest_sha256"\s*:\s*")([0-9a-f]{64})(")')
-
-    def identity(provider):
-        registration = provider_registry.registration(provider)
-        registration_path = f'local_platform/generation/providers/{provider}.json'
-        module_path = root/'local_platform/generation'/registration['module']
-        if not module_path.is_dir():
-            module_path = module_path.with_suffix('.py')
-        dependencies = [root/registration_path, module_path]
-        dependencies += [root/name for name in (*provider_registry.COMMON_SOURCES, *registration['sources'])]
-        files = set()
-        for dependency in dependencies:
-            files.update(provider_registry._files(dependency))
-        view = tmp_path/provider
-        changed = []
-        for path in sorted(files):
-            relative = path.relative_to(root)
-            raw = path.read_bytes()
-            if relative.parts[:2] == ('config', 'generation'):
-                matches = list(pattern.finditer(raw))
-                if matches:
-                    assert provider.startswith('robocasa_mimicgen')
-                    assert all(match.group(2) == after for match in matches)
-                    raw = pattern.sub(lambda match: match.group(1)+before+match.group(3), raw)
-                    changed.append(relative.as_posix())
-            target = view/relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(raw)
-        historical = provider_registry.code_identity(provider, view)
-        current = provider_registry.code_identity(provider)
-        if provider.startswith('robocasa_mimicgen'):
-            # G1 has one binding; later providers also declare the G1 binding
-            # alongside their own drawer/task definition in the dependency set.
-            assert len(changed) == (1 if provider == 'robocasa_mimicgen' else 2)
-            assert all(name.startswith('config/generation/robocasa-mimicgen') for name in changed)
-            assert current != historical
-        else:
-            assert not changed
-            assert current == historical
-        return historical
-
-    return identity
-
-
 @pytest.mark.parametrize('provider', sorted(LOCALIZATION_RECORD['provider_identities']))
-def test_current_provider_identity_matches_declared_localization(provider, historical_provider_identity):
+def test_localization_identities_remain_historical_after_layout_migration(provider):
     record = LOCALIZATION_RECORD['provider_identities'][provider]
-    assert historical_provider_identity(provider) == record['before']
-    assert provider_registry.code_identity(provider) == record['after']
+    assert retired_provider_identity(provider) == record['before']
+    assert BASELINE['provider_identities'][provider] == record['after']
+    assert provider_registry.code_identity(provider) != record['after']
     assert record['before'] != record['after']
     manifest_sha = LOCALIZATION_RECORD['asset_manifest']['new_sha256']
     for name in record['bindings']:

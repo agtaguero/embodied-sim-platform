@@ -17,7 +17,7 @@ SCHEMA = "generation-provider.v1"
 NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 FIELDS = {"schema_version", "id", "module", "sources"}
 COMMON_SOURCES = (
-    "local_platform/__init__.py", "local_platform/generation/__init__.py",
+    "local_platform/__init__.py", "local_platform/runtime_paths.py", "local_platform/generation/__init__.py",
     "local_platform/generation/provider_registry.py",
     "local_platform/generation/worker.py", "local_platform/generation/dataset.py",
 )

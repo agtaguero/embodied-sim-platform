@@ -13,10 +13,14 @@ import xml.etree.ElementTree as ET
 
 from .dataset import atomic_json, digest, read_json
 from .source_replay import checked_file, file_hash, selected_episode
+from local_platform.runtime_paths import runtime_source
 
 ROOT = Path(__file__).resolve().parents[2]
 SEMANTIC_ASSETS = ROOT / 'config/generation/robocasa-bootstrap-assets.json'
+# These are immutable logical names in reviewed official source manifests.
+# Physical locations belong to the current runtime layout, below sources/.
 ASSET_PREFIX = '.runtimes/robocasa-source/robocasa/models/assets/'
+ASSET_PREFIXES = (ASSET_PREFIX, '.runtimes/robocasa-robosuite-source/robosuite/models/assets/')
 
 
 def definitions():
@@ -40,6 +44,22 @@ def relative_path(value):
     return path
 
 
+def manifest_asset_path(name, runtime_root):
+    """Locate a fixed asset name; never translate a frozen execution identity."""
+    relative = relative_path(name)
+    if str(relative) != name or not name.startswith(ASSET_PREFIXES):
+        raise ValueError('Invalid reviewed asset name')
+    return runtime_source(runtime_root, relative.parts[1]).joinpath(*relative.parts[2:])
+
+
+def asset_logical_path(path, runtime_root):
+    """Keep source-index content names stable while binding new resolved paths."""
+    relative = Path(os.path.normpath(path)).relative_to(Path(runtime_root) / '.runtimes/sources')
+    name = '.runtimes/' + relative.as_posix()
+    manifest_asset_path(name, runtime_root)
+    return name
+
+
 def asset_path(value, runtime_root):
     """Match the pinned official path relocation, never accept arbitrary paths."""
     root, parts = Path(runtime_root), PurePosixPath(value).parts
@@ -56,7 +76,7 @@ def asset_path(value, runtime_root):
     if suffix[2] in {'fixtures', 'textures', 'objects', 'generative_textures'}:
         package = 'robocasa'
     tree = 'robocasa-source' if package == 'robocasa' else 'robocasa-robosuite-source'
-    package_root = root / '.runtimes' / tree / package
+    package_root = runtime_source(root, tree) / package
     path = package_root / Path(*suffix)
     # The official cabinet XML contains assets/fixtures/cabinets/../../textures.
     # Preserve that reviewed logical name while forbidding escape from assets.
@@ -107,7 +127,7 @@ def semantic_assets(runtime_root, *, fresh=False):
                 or not isinstance(item['sha256'], str) or len(item['sha256']) != 64
                 or any(c not in '0123456789abcdef' for c in item['sha256'])):
             raise ValueError('Invalid or duplicate bootstrap resource')
-        path = Path(runtime_root).joinpath(*relative.parts)
+        path = manifest_asset_path(name, runtime_root)
         resolved = path.resolve(strict=True)
         checked_file(resolved, item, fresh=fresh)
         if fresh:
@@ -177,7 +197,7 @@ def build_index(directory, runtime_root):
         paths.extend(cfg['info']['mjcf_path'] for cfg in metadata['object_cfgs'])
         for value in paths:
             path = asset_path(value, root)
-            relative = path.relative_to(root).as_posix()
+            relative = asset_logical_path(path, root)
             if relative not in assets:
                 if not path.is_file():
                     raise ValueError('Missing reviewed native source asset: '+str(path))
@@ -207,7 +227,7 @@ def source_identity(source_id, runtime_root, *, fresh=False):
     asset_bindings = []
     for item in index['assets']:
         path = asset_path(str(root/item['path']), root)
-        if path.relative_to(root).as_posix() != item['path']:
+        if asset_logical_path(path, root) != item['path']:
             raise ValueError('Reviewed asset path has an unexpected package mapping')
         # Existing runtime asset links are intentional. Verify the final target
         # bytes and include the resolved target in every frozen execution plan.

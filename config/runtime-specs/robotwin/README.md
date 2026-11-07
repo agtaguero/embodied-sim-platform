@@ -9,7 +9,7 @@ Use `ROBOTWIN_CUDA_HOME=/usr/local/cuda-12.8 scripts/setup/setup_robotwin.sh geo
 for the five clean tasks constructed from geometric primitives, or replace
 `geometry` with `assets` to download all objects and background textures.
 Installation needs a CUDA toolkit, NVIDIA GPU access, Git, uv and aria2. It creates
-an independent Python 3.11 environment under `.runtimes/robotwin`, installs the
+an independent Python 3.11 environment under `.runtimes/envs/robotwin`, installs the
 exact versions in `requirements.lock`, and compiles pinned cuRobo 0.7.8 against
 PyTorch 2.7.1. This tested stack uses PyTorch 2.7.1+cu126; it does not claim to be
 the upstream-recommended PyTorch 2.4.1 stack. The source is not patched.

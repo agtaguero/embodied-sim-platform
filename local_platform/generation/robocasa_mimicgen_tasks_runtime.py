@@ -5,6 +5,7 @@ import importlib
 import importlib.metadata
 import os
 from pathlib import Path
+from local_platform.runtime_paths import runtime_source
 import re
 import subprocess
 import sys
@@ -137,7 +138,7 @@ def execution_binding(runtime_root, task_id, *, fresh=False):
         raise ValueError('Official selected source pool differs from the task definition')
     sources = {}
     for name, record in task['sources'].items():
-        path = (root / '.runtimes' / record['directory']).resolve(strict=True)
+        path = (runtime_source(root, record['directory'])).resolve(strict=True)
         def git(*args):
             return subprocess.check_output(['git', '-C', str(path), *args],
                 text=True, stderr=subprocess.PIPE, timeout=15).strip()

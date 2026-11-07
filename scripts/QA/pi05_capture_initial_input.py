@@ -42,7 +42,7 @@ def main():
     output.mkdir(parents=True, exist_ok=False)
     identity = preflight(args.baseline)
     assets = verify_assets(args.baseline)
-    package = ROOT / ".runtimes/libero-source/libero/libero"
+    package = ROOT / ".runtimes/sources/libero-source/libero/libero"
     config = output / "libero-config"
     config.mkdir()
     (output / "unused-datasets").mkdir()
@@ -51,7 +51,7 @@ def main():
     os.environ.update(LIBERO_CONFIG_PATH=str(config), MUJOCO_GL="egl", NUMBA_CACHE_DIR=str(output / "numba-cache"),
                       MPLCONFIGDIR=str(output / "matplotlib-config"))
     sys.dont_write_bytecode = True
-    sys.path.insert(0, str(ROOT / ".runtimes/libero-source"))
+    sys.path.insert(0, str(ROOT / ".runtimes/sources/libero-source"))
     import numpy as np
     import torch
     import libero.libero as native_libero
@@ -70,7 +70,7 @@ def main():
     states = suite.get_task_init_states(0)
     namespace = {"np": np, "math": math, "pathlib": __import__("pathlib"), "get_libero_path": native_libero.get_libero_path,
                  "OffScreenRenderEnv": lambda **kwargs: OffScreenRenderEnv(**kwargs, horizon=531)}
-    official_functions(ROOT / ".runtimes/openpi-source/examples/libero/main.py", {"_get_libero_env"}, namespace)
+    official_functions(ROOT / ".runtimes/sources/openpi-source/examples/libero/main.py", {"_get_libero_env"}, namespace)
     env, instruction = namespace["_get_libero_env"](task, 256, 42)
     try:
         env.reset()

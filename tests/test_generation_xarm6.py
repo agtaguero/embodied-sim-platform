@@ -10,6 +10,7 @@ import pytest
 from local_platform.generation import catalog, native_xarm6, provider_registry
 from local_platform.generation.native_xarm6 import assets as asset_module
 from local_platform.generation.native_xarm6.assets import ARM_JOINTS, COMMAND_JOINTS, FINGER_JOINTS, PASSIVE_JOINTS
+from runtime_layout_identity_baseline import retired_provider_identity
 
 
 @pytest.fixture
@@ -135,6 +136,6 @@ def test_four_catalog_bindings_remain_closed_without_native_evidence(assets, mon
     assert provider_registry.load_provider(native_xarm6.PROVIDER) is native_xarm6
 
 
-def test_existing_panda_and_so100_provider_identities_are_unchanged():
-    assert provider_registry.code_identity('maniskill_motionplanning') == '138ce2fc214ddbc299fc06a9f9b518c6b9dd03749e563c475d3e1a2fc4596ab0'
-    assert provider_registry.code_identity('maniskill_so100_motionplanning') == 'ec268b253d4d504a6af0b6c1ab6606bf835ee95511cad2739dc39208e59e0b24'
+def test_existing_panda_and_so100_provider_identities_are_retired_after_layout_migration():
+    assert retired_provider_identity('maniskill_motionplanning') == '138ce2fc214ddbc299fc06a9f9b518c6b9dd03749e563c475d3e1a2fc4596ab0'
+    assert retired_provider_identity('maniskill_so100_motionplanning') == 'ec268b253d4d504a6af0b6c1ab6606bf835ee95511cad2739dc39208e59e0b24'

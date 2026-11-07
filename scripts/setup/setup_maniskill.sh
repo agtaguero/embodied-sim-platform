@@ -5,7 +5,7 @@ source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../lib/project_roo
 project_dir="$(sim_platform_root "${BASH_SOURCE[0]}")"
 source "$project_dir/scripts/lib/runtime_paths.sh"
 sim_platform_runtime_paths "$project_dir"
-runtime_dir="$project_dir/.runtimes/maniskill"
+runtime_dir="$(sim_platform_env_dir "$project_dir" "maniskill")"
 uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-120}"
 torch_variant=cpu

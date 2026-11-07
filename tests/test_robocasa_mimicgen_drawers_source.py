@@ -62,7 +62,7 @@ def drawer_source(tmp_path, monkeypatch, request):
     # Unselected source records remain provenance and are never opened here.
     episodes.extend(dict(key=f'episode_{i:06d}', steps=1, state_width=4)
                     for i in range(10, definition['episode_count']))
-    asset = tmp_path/'.runtimes/robocasa-source/robocasa/models/assets/test.obj'
+    asset = tmp_path/'.runtimes/sources/robocasa-source/robocasa/models/assets/test.obj'
     asset.parent.mkdir(parents=True)
     asset.write_bytes(b'not-read-by-input-conversion')
     bootstrap = tmp_path/'bootstrap'
@@ -80,7 +80,7 @@ def drawer_source(tmp_path, monkeypatch, request):
                  for p in sorted(data.rglob('*')) if p.is_file()]
         index = dict(schema_version='robocasa-registry-index.v1', files=files, episodes=episodes,
                      bootstrap_assets_sha256=definition['bootstrap_assets_sha256'],
-                     assets=[dict(path=asset.relative_to(tmp_path).as_posix(),
+                     assets=[dict(path=asset.relative_to(tmp_path).as_posix().replace('.runtimes/sources/', '.runtimes/'),
                                   sha256='a'*64, size_bytes=asset.stat().st_size)])
         definition['source_index_sha256'] = expected['source_index_sha256'] = digest(index)
         definition['dataset_meta_sha256'] = expected['dataset_meta_sha256'] = file_hash(data/'extras/dataset_meta.json')
@@ -166,7 +166,7 @@ def test_selected_source_proof_does_not_claim_asset_or_full_pool_rehash(drawer_s
     assert len(identity['episodes']) == f['definition']['episode_count']
     assert identity['verification_scope']['all_retained_episodes_rechecked'] is False
     assert identity['asset_bindings_sha256'] == digest([dict(
-        path=f['asset'].relative_to(f['root']).as_posix(), resolved_path=str(f['asset']), sha256='a'*64)])
+        path=f['asset'].relative_to(f['root']).as_posix().replace('.runtimes/sources/', '.runtimes/'), resolved_path=str(f['asset']), sha256='a'*64)])
 
 
 @pytest.mark.parametrize('change', ['robot', 'task', 'controller', 'split', 'fps'])

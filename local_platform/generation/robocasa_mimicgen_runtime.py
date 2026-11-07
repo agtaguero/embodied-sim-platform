@@ -5,6 +5,7 @@ import importlib
 import importlib.metadata
 import os
 from pathlib import Path
+from local_platform.runtime_paths import runtime_source
 import subprocess
 import sys
 
@@ -24,7 +25,7 @@ def execution_binding(runtime_root, *, fresh=False):
         raise ValueError('Invalid RoboCasa MimicGen binding')
     sources = {}
     for name, record in definition['sources'].items():
-        path = (root/'.runtimes'/record['directory']).resolve(strict=True)
+        path = (runtime_source(root, record['directory'])).resolve(strict=True)
         def git(*args):
             return subprocess.check_output(['git', '-C', str(path), *args],
                 text=True, stderr=subprocess.PIPE, timeout=15).strip()

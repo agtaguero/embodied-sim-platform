@@ -16,6 +16,16 @@ import sys
 
 OPENPI_REVISION = "215abfb217dbac7d5f1273282331b9b1866c0479"
 LIBERO_REVISION = "f78abd68ee283de9f9be3c8f7e2a9ad60246e95c"
+# These are immutable source-manifest names, not executable legacy paths.
+# Only these three dependency inputs may be located in the current source tree.
+DEPENDENCY_INPUT_LOCATIONS = {
+    ".runtimes/openpi-source/examples/libero/requirements.txt":
+        ".runtimes/sources/openpi-source/examples/libero/requirements.txt",
+    ".runtimes/libero-pi05-official-source/requirements.txt":
+        ".runtimes/sources/libero-pi05-official-source/requirements.txt",
+    ".runtimes/openpi-source/packages/openpi-client/pyproject.toml":
+        ".runtimes/sources/openpi-source/packages/openpi-client/pyproject.toml",
+}
 
 
 def sha(path):
@@ -26,6 +36,19 @@ def sha(path):
     return value.hexdigest()
 
 
+def verify_dependency_inputs(root: Path, expected: dict[str, str]) -> dict[str, str]:
+    """Check unchanged source bytes and report their current physical locations."""
+    if not isinstance(expected, dict) or set(expected) != set(DEPENDENCY_INPUT_LOCATIONS):
+        raise RuntimeError("Frozen official dependency input names changed")
+    current = {}
+    for logical_name, location in DEPENDENCY_INPUT_LOCATIONS.items():
+        digest = sha(root / location)
+        if digest != expected[logical_name]:
+            raise RuntimeError("Frozen official dependency input changed: " + logical_name)
+        current[location] = digest
+    return current
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", type=Path, required=True)
@@ -33,10 +56,10 @@ def main():
     root = args.project_root.resolve()
     output = root / ".local-data/validation/libero-full-regression-20261105/environment"
     output.mkdir(parents=True, exist_ok=True)
-    source = root / ".runtimes/libero-pi05-official-source"
-    prior = root / ".runtimes/libero-source"
-    openpi = root / ".runtimes/openpi-source"
-    runtime = root / ".runtimes/libero-pi05-official"
+    source = root / ".runtimes/sources/libero-pi05-official-source"
+    prior = root / ".runtimes/sources/libero-source"
+    openpi = root / ".runtimes/sources/openpi-source"
+    runtime = root / ".runtimes/envs/libero-pi05-official"
     uv = root / ".runtimes/tools/bin/uv"
     env = dict(os.environ, UV_CACHE_DIR=str(root / ".cache/uv"),
                UV_PYTHON_INSTALL_DIR=str(root / ".runtimes/python"),
@@ -92,15 +115,13 @@ def main():
     if not runtime.exists():
         run("venv", [uv, "venv", "--python", "3.8", runtime])
     python = runtime / "bin/python"
-    inputs = [openpi / "examples/libero/requirements.txt", source / "requirements.txt",
-              openpi / "packages/openpi-client/pyproject.toml"]
     lock = output / "requirements.lock"
     profile = Path(__file__).resolve().parents[2] / "config/runtime-specs/libero-pi05-official"
     frozen = json.loads((profile / "source.json").read_text())
     bundled_lock = profile / "requirements.lock.txt"
-    if (sha(bundled_lock) != frozen["requirements_sha256"]
-            or frozen["inputs"] != {str(path.relative_to(root)): sha(path) for path in inputs}):
+    if sha(bundled_lock) != frozen["requirements_sha256"]:
         raise RuntimeError("Frozen official dependency inputs or hash lock changed")
+    verified_inputs = verify_dependency_inputs(root, frozen["inputs"])
     if lock.exists() and sha(lock) != frozen["requirements_sha256"]:
         raise RuntimeError("Existing environment lock differs; use a separately reviewed environment")
     if not lock.exists():
@@ -129,7 +150,7 @@ def main():
               "python": str(python), "runtime": str(runtime), "source": str(source),
               "openpi_revision": OPENPI_REVISION, "libero_revision": LIBERO_REVISION,
               "requirements_sha256": sha(lock), "versions": versions,
-              "inputs": {str(path.relative_to(root)): sha(path) for path in inputs},
+              "inputs": verified_inputs,
               "dockerfile_sha256": sha(openpi / "examples/libero/Dockerfile"),
               "launch_environment": {"LIBERO_CONFIG_PATH": str(config), "MUJOCO_GL": "egl",
                  "PYTHONPATH": str(source) + ":" + str(openpi / "packages/openpi-client/src")},

@@ -1,0 +1,4 @@
+# CPU-only restricted checkpoint conversion; separate from Torch 2.2 inference.
+torch==2.7.1+cpu
+safetensors==0.8.0
+numpy==1.26.4

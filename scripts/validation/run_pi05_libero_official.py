@@ -73,8 +73,8 @@ def summarize(rows, suite, complete=False):
 
 
 def verify_sources(root):
-    source = root / ".runtimes/openpi-source"
-    libero = root / ".runtimes/libero-pi05-official-source"
+    source = root / ".runtimes/sources/openpi-source"
+    libero = root / ".runtimes/sources/libero-pi05-official-source"
     for directory, revision in ((source, OPENPI_REVISION), (libero, LIBERO_REVISION)):
         actual = subprocess.check_output(["git", "-C", str(directory), "rev-parse", "HEAD"], text=True).strip()
         if actual != revision:
@@ -295,7 +295,7 @@ def campaign(args):
                 if check.connect_ex(("127.0.0.1", args.port)) == 0:
                     raise RuntimeError("Policy port already occupied")
             with (folder / "server.log").open("wb") as log:
-                server = subprocess.Popen([str(root / ".runtimes/policy-pi05/bin/python"),
+                server = subprocess.Popen([str(root / ".runtimes/envs/policy-pi05/bin/python"),
                     str(frozen_runner), "--mode", "server", "--port", str(args.port),
                     "--platform-root", str(root), "--output", str(folder)],
                     cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -318,7 +318,7 @@ def campaign(args):
             manifest["server_pid"] = server.pid
             atomic_json(output / "campaign.json", manifest)
             with (folder / "client.log").open("wb") as log:
-                client = subprocess.Popen([str(root / ".runtimes/libero-pi05-official/bin/python"), str(frozen_runner),
+                client = subprocess.Popen([str(root / ".runtimes/envs/libero-pi05-official/bin/python"), str(frozen_runner),
                     "--mode", "suite", "--suite", suite, "--platform-root", str(root), "--output", str(folder),
                     "--port", str(args.port)], cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
             code = client.wait()

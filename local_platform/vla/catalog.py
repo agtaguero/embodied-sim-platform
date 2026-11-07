@@ -1,5 +1,6 @@
 """Fixed local model installations. Never accept executable paths from requests."""
 from pathlib import Path
+from local_platform.runtime_paths import runtime_python, runtime_source
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = {
@@ -21,5 +22,5 @@ MODELS = {
 def paths(key):
     definition = MODELS[key]
     return {"checkpoint_dir": ROOT / ".models" / definition["checkpoint"],
-            "source_path": ROOT / ".runtimes" / definition["source"],
-            "python": ROOT / ".runtimes" / definition["runtime"] / "bin/python"}
+            "source_path": runtime_source(ROOT, definition["source"]),
+            "python": runtime_python(ROOT, definition["runtime"])}

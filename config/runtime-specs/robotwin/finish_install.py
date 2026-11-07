@@ -85,8 +85,8 @@ def main():
         parser.error("Invalid asset or task timeout")
     output = args.output_root.absolute()
     output.mkdir(parents=True, exist_ok=args.resume)
-    source = ROOT / ".runtimes/robotwin-source"
-    interpreter = ROOT / ".runtimes/robotwin/bin/python"
+    source = ROOT / ".runtimes/sources/robotwin-source"
+    interpreter = ROOT / ".runtimes/envs/robotwin/bin/python"
     started = time.monotonic()
     installer_identity = identity(args.installer_pid)
     state = {"benchmark_id": "robotwin", "phase": "pending", "completed": False,

@@ -23,7 +23,7 @@ from .robocasa_mimicgen_source import (
     SCHEMA, _array_record, _metadata, _native_actions, _official_forward, _read_actions,
 )
 from .robocasa_registry_sources import resource_path
-from .robocasa_sources import asset_path, read_model, relative_path
+from .robocasa_sources import asset_logical_path, asset_path, read_model, relative_path
 from .source_replay import checked_file, file_hash
 
 TASK_DIRECTORY = Path(__file__).resolve().parents[2]/'config/generation/robocasa-mimicgen-tasks'
@@ -176,7 +176,7 @@ def build_index(data, runtime_root, source):
         references = [n.get('file') for n in tree.iter() if n.get('file')]
         references.extend(c['info']['mjcf_path'] for c in metadata['object_cfgs'])
         for name in references:
-            relative = Path(os.path.normpath(asset_path(name, root))).relative_to(root).as_posix()
+            relative = asset_logical_path(asset_path(name, root), root)
             if relative not in assets:
                 raise ValueError('Source resource is outside the frozen bootstrap subset: '+relative)
         episodes.append(dict(key=directory.name, steps=len(actions), state_width=states.shape[1],

@@ -3,7 +3,7 @@
 Historical runtime: Cartpole is retired from the active catalog. On 2026-10-23,
 the local Cartpole assets and separate `.runtimes/isaacsim-6.2` installation
 were removed; their build/shader caches and logs were retained. The existing
-`.runtimes/isaaclab` environment and editable source remain because OFT borrows
+`.runtimes/envs/isaaclab` environment and editable source remain because OFT borrows
 its modern Torch interpreter for CPU weight conversion. The specifications and
 commands below are retained for rebuilding that environment and old experiments;
 they do not indicate current benchmark support. See the
@@ -26,7 +26,7 @@ scripts/setup/setup_runtimes.sh isaacsim-6.2
 scripts/setup/setup_isaaclab.sh
 ```
 
-The second command creates `.runtimes/isaaclab-source`, `.runtimes/isaaclab`,
+The second command creates `.runtimes/sources/isaaclab-source`, `.runtimes/envs/isaaclab`,
 and `.runtimes/assets/isaaclab` in this project. It independently copies the
 existing 23 GB Isaac Sim site-packages tree (copy-on-write when supported),
 then adds exact tested dependencies. No hardlinks or shared system-site-packages

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from local_platform.runtime_paths import runtime_source
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -18,7 +19,7 @@ def catalog(benchmark):
 
 def verified_source(benchmark, source_path=None):
     manifest = catalog(benchmark)
-    source = Path(source_path or ROOT / ".runtimes" / f"{benchmark}-source").resolve()
+    source = Path(source_path or runtime_source(ROOT, f"{benchmark}-source")).resolve()
     def git(*args):
         return subprocess.check_output(["git", "-C", str(source), *args], text=True, stderr=subprocess.PIPE, timeout=30).strip()
     try:

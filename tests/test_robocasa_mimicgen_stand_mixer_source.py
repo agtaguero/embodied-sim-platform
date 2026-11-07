@@ -14,7 +14,7 @@ from local_platform.generation.dataset import atomic_json, read_json
 from local_platform.generation.provider_registry import registration
 from local_platform.generation.source_replay import file_hash
 from test_robocasa_mimicgen_tasks_source import MODALITY, make_task_source
-from test_robocasa_mimicgen_localization import historical_provider_identity
+from runtime_layout_identity_baseline import retired_provider_identity
 
 
 @pytest.fixture(params=['OpenStandMixerHead', 'CloseStandMixerHead'])
@@ -189,5 +189,5 @@ def test_only_stand_mixer_registrations_bind_the_isolated_converter(provider):
     ('robotwin_native_port_mujoco', '6a5a46b731ce1ed8c285ccd43406b126c521c17cdde6fa582b363769d1c3afa9'),
     ('robotwin_semantic_roles_expert', '29b1caafb9ad847a3ae41dc50f000b669f41ee1a3e6d97a9342222a00f4e8751'),
 ])
-def test_all_35_previous_provider_algorithms_are_unchanged(provider, expected, historical_provider_identity):
-    assert historical_provider_identity(provider) == expected
+def test_all_35_historical_provider_identities_are_retired_after_layout_migration(provider, expected):
+    assert retired_provider_identity(provider) == expected

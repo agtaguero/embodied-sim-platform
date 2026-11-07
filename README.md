@@ -13,7 +13,7 @@
 | `scripts/setup/`、`scripts/validation/`、`scripts/dev/` | 安装、验收与开发工具 |
 | `docs/`、`docs/validation/` | 说明文档与 JSON 验收报告 |
 
-工程仅使用上表中的当前路径，目录整理期间的 48 个过渡软链接已撤销。本机环境与固定源码保持稳定路径；独立资产归入 `.runtimes/assets/`，安装包和下载暂存分别归入 `.cache/wheels/`、`.cache/downloads/`。构建缓存、模型权重和历史评测记录保留，已核验的无用下载残留单独清理。涉及模型运行身份的变更必须按正式流程验证。详细约定及本机迁移命令见[工程目录](docs/project-layout.md)，日常协作见[Git 版本管理](docs/version-control.md)，文档入口见[文档导航](docs/README.md)。
+工程仅使用上表中的当前路径。虚拟环境、第三方源码和补充包分别放在 `.runtimes/envs/`、`.runtimes/sources/`、`.runtimes/overlays/`；独立资产归入 `.runtimes/assets/`，安装包和下载暂存分别归入 `.cache/wheels/`、`.cache/downloads/`。环境之间不借用彼此的包；固定 Python 基底、源码与资产按职责管理。构建缓存、模型权重和历史记录保留，重复缓存只有逐文件核对一致后才去重。涉及模型运行身份的变更必须按正式流程验证。当前布局、离线复用和恢复方法见[环境独立性](docs/runtime-layout.md)，数据边界见[工程目录](docs/project-layout.md)，日常协作见[Git 版本管理](docs/version-control.md)。
 
 ## 当前基准目录
 

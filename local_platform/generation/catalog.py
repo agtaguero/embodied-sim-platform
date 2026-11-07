@@ -17,6 +17,7 @@ import subprocess
 import time
 
 from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, manifest
+from local_platform.runtime_paths import runtime_python, runtime_source
 from .acceptance import admission_display_fields, evidence_meets_minimum
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -138,12 +139,12 @@ def _runtime(config, runtime_id, packages, source_benchmark=None):
     settings = config.get("runtimes", {}).get(runtime_id, {})
     if not isinstance(settings, dict):
         settings = {"python": str(settings)}
-    default = root / ".runtimes" / runtime_id / "bin/python"
+    default = runtime_python(root, runtime_id)
     if runtime_id == "generation-mujoco":
         default = root / ".venv/bin/python"
     elif runtime_id == "generation-isaacsim":
-        default = root / ".runtimes/isaaclab/bin/python"
-    source = settings.get("source_path", str(root / ".runtimes" / f"{source_benchmark}-source") if source_benchmark else "")
+        default = runtime_python(root, "isaaclab")
+    source = settings.get("source_path", str(runtime_source(root, f"{source_benchmark}-source")) if source_benchmark else "")
     revision = manifest(source_benchmark).get("source", {}).get("revision", "") if source_benchmark else ""
     return probe(str(settings.get("python") or default), tuple(packages), source, revision, int(time.time() / 30))
 

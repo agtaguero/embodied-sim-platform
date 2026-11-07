@@ -58,7 +58,7 @@ def _file(path, root, fresh):
 def asset_identity(runtime_root, package_asset_root, *, fresh=False):
     runtime = Path(runtime_root).absolute()
     package = Path(package_asset_root).absolute().parent
-    source = _file(runtime / '.runtimes/maniskill-ppo-source/v3.0.1' / SOURCE_RELATIVE, runtime, fresh)
+    source = _file(runtime / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / SOURCE_RELATIVE, runtime, fresh)
     model = _file(runtime / '.models/maniskill-ppo' / REVISION / 'PickCube-v1/ppo_pd_joint_delta_pos_ckpt.pt', runtime, fresh)
     if source['sha256'] != SOURCE_SHA256 or model['sha256'] != CHECKPOINT_SHA256 or model['size_bytes'] != CHECKPOINT_BYTES:
         raise ValueError('PPO official source or checkpoint differs from the fixed release')

@@ -20,8 +20,8 @@ page is <https://huggingface.co/nvidia/Cosmos-Reason2-2B>.
 
 Paths relative to the project root:
 
-- Python: `.runtimes/policy-groot17/bin/python`
-- Official source: `.runtimes/groot17-source`
+- Python: `.runtimes/envs/policy-groot17/bin/python`
+- Official source: `.runtimes/sources/groot17-source`
 - Checkpoint: `.models/groot17-libero10/libero_10`
 - Backbone cache: `checkpoint/dependencies/huggingface` (owned regular files)
 - Download staging: `.cache/downloads/groot17` and

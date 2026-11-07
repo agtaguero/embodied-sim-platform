@@ -91,7 +91,7 @@ def dependency_identity(site, runtime_root, *, fresh=False):
     """Freeze native simulation/data imports and conservative transitive registry imports."""
     # generation-maniskill intentionally overlays NumPy 1.x before its read-only
     # ManiSkill base site. Freeze the actual worker import, not the base NumPy.
-    overlay = Path(runtime_root) / '.runtimes/generation-maniskill/lib' / site.parent.name / 'site-packages'
+    overlay = Path(runtime_root) / '.runtimes/envs/generation-maniskill/lib' / site.parent.name / 'site-packages'
     sites = {name: overlay if name == 'numpy' else site
              for name in (*DEPENDENCIES, *DEPENDENCY_METADATA)}
     distributions = {}

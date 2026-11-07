@@ -17,7 +17,7 @@ from _pi05_common import CAMERAS, ROOT, STATE_FIELDS, official_functions, prefli
 
 def prepare_functions():
     import numpy as np
-    source = ROOT / ".runtimes/openpi-source"
+    source = ROOT / ".runtimes/sources/openpi-source"
     sys.path.insert(0, str(source / "packages/openpi-client/src"))
     from openpi_client import image_tools
     namespace = {"np": np, "math": math}
@@ -65,7 +65,7 @@ def main():
             raise RuntimeError("Reference parent exited during child startup")
         identity = preflight(args.baseline)
         checkpoint = ROOT / ".models/pi05-libero"
-        source = ROOT / ".runtimes/openpi-source"
+        source = ROOT / ".runtimes/sources/openpi-source"
         cache = args.output / "official-openpi-cache"
         tokenizer = cache / "big_vision/paligemma_tokenizer.model"
         tokenizer.parent.mkdir(parents=True, exist_ok=True)

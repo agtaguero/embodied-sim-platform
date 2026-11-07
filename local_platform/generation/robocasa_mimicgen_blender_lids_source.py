@@ -19,7 +19,7 @@ import numpy as np
 
 from . import robocasa_mimicgen_tasks_source as base
 from .dataset import atomic_json, canonical, digest, load_arrays, read_json
-from .robocasa_sources import asset_path, read_model
+from .robocasa_sources import asset_logical_path, asset_path, read_model
 from .source_replay import file_hash
 
 SOURCE_IDS = {
@@ -89,7 +89,7 @@ def build_index(data, runtime_root, source):
         episode = dict(key=directory.name)
         raw, actions, states, model, tree, metadata = _payload(data, episode, modality, mapping, forward)
         for name in (n.get('file') for n in tree.iter() if n.get('file')):
-            relative = Path(os.path.normpath(asset_path(name, root))).relative_to(root).as_posix()
+            relative = asset_logical_path(asset_path(name, root), root)
             if relative not in assets:
                 raise ValueError('Source resource is outside the frozen bootstrap subset: '+relative)
         episodes.append(dict(key=directory.name, steps=len(actions), state_width=states.shape[1],

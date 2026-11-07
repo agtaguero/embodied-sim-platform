@@ -69,7 +69,7 @@ def test_material_stem_collisions_cannot_select_a_conflicting_texture(snapshot):
 
 def test_real_usd_authorship_ignores_extra_pngs_without_simulation(tmp_path):
     root = Path(__file__).resolve().parents[1]
-    runtime = root / ".runtimes/isaaclab"
+    runtime = root / ".runtimes/envs/isaaclab"
     installed = root / ".runtimes/assets/generation-native-ports/maniskill-panda-push-v1"
     if not runtime.exists() or not installed.exists():
         pytest.skip("Pinned Isaac USD libraries and original Panda snapshot are not installed")

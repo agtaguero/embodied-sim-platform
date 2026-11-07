@@ -56,7 +56,7 @@ def cpu_preflight(baseline):
     for name in ("libero", "policy-pi05"):
         env = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "PYTHONDONTWRITEBYTECODE": "1",
                "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
-        result = subprocess.run([str(ROOT / ".runtimes" / name / "bin/python"),
+        result = subprocess.run([str(ROOT / ".runtimes/envs" / name / "bin/python"),
             str(HERE / "pi05_reference_policy.py"), "--preprocess-only", str(fixture)],
             env=env, text=True, capture_output=True, check=True, timeout=60)
         outputs[name] = json.loads(result.stdout)
@@ -105,7 +105,7 @@ def run(baseline, output):
     import yaml
 
     if sys.version_info[:2] != (3, 10):
-        raise ValueError("Run the native driver with .runtimes/libero/bin/python (Python 3.10)")
+        raise ValueError("Run the native driver with .runtimes/envs/libero/bin/python (Python 3.10)")
     output.mkdir(parents=True, exist_ok=False)
     summary = {"kind": "independent_official_reference", "errors": [], "shims": SHIMS,
                "qa_source_sha256": source_hashes(), "policy_seed": 42,
@@ -125,7 +125,7 @@ def run(baseline, output):
         if versions != expected["provenance"]["versions"]:
             raise ValueError("Native environment package versions differ from the baseline")
         summary["environment_versions"] = versions
-        source = ROOT / ".runtimes/libero-source"
+        source = ROOT / ".runtimes/sources/libero-source"
         package = source / "libero/libero"
         config = output / "libero-config"
         config.mkdir()
@@ -138,7 +138,7 @@ def run(baseline, output):
                           NUMBA_CACHE_DIR=str(output / "numba-cache"), PYTHONDONTWRITEBYTECODE="1")
         sys.dont_write_bytecode = True
         sys.path.insert(0, str(source))
-        sys.path.insert(0, str(ROOT / ".runtimes/openpi-source/packages/openpi-client/src"))
+        sys.path.insert(0, str(ROOT / ".runtimes/sources/openpi-source/packages/openpi-client/src"))
         import torch
         import libero.libero as native_libero
         from libero.libero import benchmark
@@ -230,7 +230,7 @@ def run(baseline, output):
                     raise
 
         policy_log = (output / "policy.log").open("xb")
-        process = subprocess.Popen([str(ROOT / ".runtimes/policy-pi05/bin/python"), "-u",
+        process = subprocess.Popen([str(ROOT / ".runtimes/envs/policy-pi05/bin/python"), "-u",
             str(HERE / "pi05_reference_policy.py"), "--baseline", str(baseline), "--output", str(output)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=policy_log, bufsize=0,
             start_new_session=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
@@ -295,7 +295,7 @@ def run(baseline, output):
         module = types.ModuleType(namespace["__name__"])
         module.__dict__.update(namespace)
         sys.modules[module.__name__] = module
-        official_functions(ROOT / ".runtimes/openpi-source/examples/libero/main.py",
+        official_functions(ROOT / ".runtimes/sources/openpi-source/examples/libero/main.py",
                            {"Args", "eval_libero", "_get_libero_env", "_quat2axisangle"}, module.__dict__)
         args = module.Args(task_suite_name="libero_10", num_trials_per_task=1, seed=42,
                            num_steps_wait=10, replan_steps=5, resize_size=224, video_out_path=str(output / "video-omitted"))

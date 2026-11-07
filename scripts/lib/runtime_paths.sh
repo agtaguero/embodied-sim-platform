@@ -1,5 +1,16 @@
 #!/usr/bin/env bash
 # Project-owned tools and caches. Sourcing this file performs no installation.
+sim_platform_installation_dir() {
+  local project_root="$1" category="$2" name="$3"
+  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || return 1
+  case "$category" in envs|sources|overlays) ;; *) return 1 ;; esac
+  printf '%s/.runtimes/%s/%s\n' "$project_root" "$category" "$name"
+}
+
+sim_platform_env_dir() { sim_platform_installation_dir "$1" envs "$2"; }
+sim_platform_source_dir() { sim_platform_installation_dir "$1" sources "$2"; }
+sim_platform_overlay_dir() { sim_platform_installation_dir "$1" overlays "$2"; }
+
 sim_platform_runtime_environment() {
   local project_root="$1"
   export HOME="${SIM_PLATFORM_RUNTIME_HOME:-$project_root/.local-data/runtime-home}"

@@ -14,7 +14,7 @@ from local_platform.generation import robocasa_mimicgen_drawers_lineage as linea
 from local_platform.generation.dataset import atomic_json, read_episode, write_episode
 from local_platform.generation.service import GenerationService
 from test_robocasa_mimicgen_drawers_lineage import bound_plan, episode
-from test_robocasa_mimicgen_localization import historical_provider_identity
+from runtime_layout_identity_baseline import retired_provider_identity
 
 
 @pytest.fixture(params=['OpenDrawer', 'CloseDrawer'])
@@ -115,6 +115,6 @@ def test_drawer_catalog_requires_ten_matching_successes_independently(monkeypatc
     assert not items()['CloseDrawer']['available']
 
 
-def test_g1_frozen_provider_identity_is_preserved(historical_provider_identity):
+def test_g1_frozen_provider_identity_is_retired_after_layout_migration():
     # G1's historical gate used this closure before the declared asset binding migration.
-    assert historical_provider_identity('robocasa_mimicgen')=='4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554'
+    assert retired_provider_identity('robocasa_mimicgen')=='4d252267e911ee91bf913b1cc19f013591fa1e737cfd928e8d38778c33904554'

@@ -132,7 +132,7 @@ def _tree_hash(directory):
 
 def source_identity(source_path=None):
     """Read-only source/asset identity; no native simulator or pickle imports."""
-    source = Path(source_path or ROOT / ".runtimes/libero-source").resolve()
+    source = Path(source_path or ROOT / ".runtimes/sources/libero-source").resolve()
     def git(*args):
         return subprocess.check_output(["git", "-C", str(source), *args], text=True, timeout=30).strip()
     revision = git("rev-parse", "HEAD")

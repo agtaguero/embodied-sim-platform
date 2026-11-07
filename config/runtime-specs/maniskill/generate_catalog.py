@@ -1,6 +1,6 @@
 """Rebuild the benchmark catalog from the pinned, installed ManiSkill registry.
 
-Run with .runtimes/maniskill/bin/python config/runtime-specs/maniskill/generate_catalog.py.
+Run with .runtimes/envs/maniskill/bin/python config/runtime-specs/maniskill/generate_catalog.py.
 No native environment is created and no task assets are downloaded.
 """
 import hashlib

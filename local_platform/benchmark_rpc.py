@@ -6,9 +6,10 @@ import importlib.metadata
 import json
 import os
 from pathlib import Path
+from .runtime_paths import runtime_overlay
 
 ROOT = Path(__file__).resolve().parents[1]
-OVERLAY_PATH = ROOT / ".runtimes/benchmark-rpc/cp311"
+OVERLAY_PATH = runtime_overlay(ROOT, "benchmark-rpc") / "cp311"
 VERSIONS = {"grpcio": "1.62.3", "protobuf": "4.25.8"}
 SCHEMA = "benchmark-policy-rpc-overlay.v1"
 

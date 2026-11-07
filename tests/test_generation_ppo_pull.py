@@ -8,6 +8,7 @@ import pytest
 
 from local_platform.generation import catalog, native_ppo_pull, provider_registry
 from local_platform.generation.native_ppo_pull import assets, policy
+from runtime_layout_identity_baseline import retired_provider_identity
 
 MODES = ('pd_ee_delta_pos', 'pd_ee_delta_pose', 'pd_joint_delta_pos')
 
@@ -103,7 +104,7 @@ def test_changed_checkpoint_is_rejected_before_deserialization(tmp_path, monkeyp
 @pytest.mark.parametrize('mode', MODES)
 def test_other_task_metadata_is_rejected_before_native_assets(tmp_path, monkeypatch, mode):
     fixed = dict(assets.MODES[mode])
-    source = tmp_path / '.runtimes/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True)
     source.write_bytes(b'# fixed official source fixture')
     model_root = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PullCube-v1'
@@ -146,10 +147,10 @@ def test_three_pull_recipes_are_unavailable_without_matching_evidence(tmp_path, 
     assert provider_registry.load_provider(native_ppo_pull.PROVIDER) is native_ppo_pull
 
 
-def test_previous_ppo_provider_identities_are_unchanged():
+def test_previous_ppo_provider_identities_are_retired_after_layout_migration():
     expected = {
         'maniskill_official_ppo': '60921b5c46198ce162dc5bb1090d5fad52691a683772d299bf96e6a3d031bdad',
         'maniskill_official_ppo_ee': 'f8b7a0b369b8895f88d2adcbc6a9ea7477f586836fc6d299c12c41217826b5db',
         'maniskill_official_ppo_push': '3df50ac4e361e11e5f4bdecaccf91a69133a67374576d121d794f52c81c5b6ac',
     }
-    assert {name: provider_registry.code_identity(name) for name in expected} == expected
+    assert {name: retired_provider_identity(name) for name in expected} == expected

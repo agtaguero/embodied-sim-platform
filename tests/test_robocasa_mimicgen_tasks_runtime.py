@@ -120,15 +120,15 @@ def make_bound_input(tmp_path, monkeypatch, task_id, *, runtime=runtime):
     task['resolved_gripper_binding'] = dict(selection='official_environment_default',
         robots=[dict(grippers={'right': {'class_name': 'fixture.PandaGripper', 'dof': 1}})])
     for name, record in task['sources'].items():
-        directory = tmp_path / '.runtimes' / record['directory']
+        directory = tmp_path / '.runtimes/sources' / record['directory']
         module = directory / name / '__init__.py'
         module.parent.mkdir(parents=True, exist_ok=True)
         module.write_text('# fixed fixture module\n')
-    template = tmp_path / '.runtimes/robocasa-mimicgen-source' / task['template']
+    template = tmp_path / '.runtimes/sources/robocasa-mimicgen-source' / task['template']
     template.parent.mkdir(parents=True, exist_ok=True)
     template.write_text('{}')
     task['template_sha256'] = file_hash(template)
-    compat = tmp_path / '.runtimes/robocasa-source' / task['pretrain_compat']['source']
+    compat = tmp_path / '.runtimes/sources/robocasa-source' / task['pretrain_compat']['source']
     compat.parent.mkdir(parents=True, exist_ok=True)
     compat.write_text('# official pretrain fixture\n')
     task['pretrain_compat']['sha256'] = file_hash(compat)

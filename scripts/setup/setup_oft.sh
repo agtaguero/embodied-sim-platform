@@ -7,13 +7,12 @@ source "$ROOT/scripts/lib/runtime_paths.sh"
 sim_platform_runtime_paths "$ROOT"
 UV="${UV:-${UV_BIN:-$ROOT/.runtimes/tools/bin/uv}}"
 sim_platform_require_uv "$UV"
-OFT_PYTHON="${OFT_PYTHON:-$ROOT/.runtimes/libero/bin/python}"
-OFT_CONVERTER_PYTHON="${OFT_CONVERTER_PYTHON:-$ROOT/.runtimes/isaaclab/bin/python}"
-RUNTIME="$ROOT/.runtimes/policy-oft"
-SOURCE="$ROOT/.runtimes/oft-source"
-TRANSFORMERS_SOURCE="$ROOT/.runtimes/oft-transformers-source"
+OFT_PYTHON="${OFT_PYTHON:-$ROOT/.runtimes/python/cpython-3.10.12-linux-x86_64-gnu/bin/python3.10}"
+OFT_CONVERTER_PYTHON="$ROOT/.runtimes/envs/oft-converter/bin/python"
+RUNTIME="$(sim_platform_env_dir "$ROOT" "policy-oft")"
+SOURCE="$(sim_platform_source_dir "$ROOT" "oft-source")"
+TRANSFORMERS_SOURCE="$(sim_platform_source_dir "$ROOT" "oft-transformers-source")"
 CHECKPOINT="$ROOT/.models/oft-libero10"
-CONVERTER_EXTRA="$ROOT/.runtimes/oft-converter-extra"
 export HUGGINGFACE_HUB_CACHE="$ROOT/.cache/huggingface/hub"
 export HF_HUB_DISABLE_TELEMETRY=1
 export HF_HUB_DISABLE_XET=1
@@ -31,7 +30,7 @@ checkout() {
   [[ -z "$(git -C "$destination" status --porcelain --untracked-files=no)" ]]
 }
 
-mkdir -p "$ROOT/.runtimes" "$CHECKPOINT"
+mkdir -p "$ROOT/.runtimes/envs" "$ROOT/.runtimes/sources" "$ROOT/.runtimes/overlays" "$CHECKPOINT"
 checkout https://github.com/moojink/openvla-oft.git "$SOURCE" e4287e94541f459edc4feabc4e181f537cd569a8
 checkout https://github.com/moojink/transformers-openvla-oft.git "$TRANSFORMERS_SOURCE" bc339d9ad707454c0c115970db43c260067c61ab
 if [[ ! -x "$RUNTIME/bin/python" ]]; then
@@ -49,12 +48,10 @@ else
   "$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/install_weights.py" "$CHECKPOINT"
 fi
 
-# Do not load .pt with Torch 2.2. Use an existing modern Torch interpreter and
-# install only safetensors into this project's independent conversion directory.
-"$OFT_CONVERTER_PYTHON" -c 'import torch; assert tuple(map(int,torch.__version__.split("+")[0].split(".")[:2])) >= (2,6)'
-"$UV" pip install --python "$OFT_CONVERTER_PYTHON" --target "$CONVERTER_EXTRA" \
-  --no-deps safetensors==0.8.0 --index-url https://pypi.org/simple
-PYTHONPATH="$CONVERTER_EXTRA" "$OFT_CONVERTER_PYTHON" \
+# Restricted .pt loading uses an independent CPU Torch >= 2.6 environment;
+# the inference runtime remains pinned to Torch 2.2 and IsaacLab is unrelated.
+bash "$ROOT/scripts/setup/setup_oft_converter.sh"
+"$OFT_CONVERTER_PYTHON" -I \
   "$ROOT/config/runtime-specs/policy-oft/convert_components.py" "$CHECKPOINT"
 "$RUNTIME/bin/python" "$ROOT/config/runtime-specs/policy-oft/validate_runtime.py" \
   --source "$SOURCE" --checkpoint "$CHECKPOINT" \

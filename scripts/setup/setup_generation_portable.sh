@@ -8,7 +8,7 @@ sim_platform_runtime_paths "$project_dir"
 engine="${1:-}"
 uv_bin="${UV_BIN:-$project_dir/.runtimes/tools/bin/uv}"
 case "$engine" in mujoco|isaacsim) ;; *) echo 'Usage: setup_generation_portable.sh [mujoco|isaacsim]' >&2; exit 2;; esac
-runtime_dir="$project_dir/.runtimes/generation-portable-$engine"
+runtime_dir="$(sim_platform_env_dir "$project_dir" "generation-portable-$engine")"
 sim_platform_require_uv "$uv_bin"
 [[ ! -e "$runtime_dir" ]] || { echo "Refusing to mutate existing runtime: $runtime_dir" >&2; exit 1; }
 "$uv_bin" venv --python 3.12 "$runtime_dir"

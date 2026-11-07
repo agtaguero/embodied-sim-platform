@@ -19,8 +19,8 @@ from .dataset import canonical, digest
 SCHEMA = 'robocasa-mimicgen-assets.v1'
 MANIFEST = '.local-data/generation-inputs/robocasa-mimicgen/assets-manifest.json'
 TREES = {
-    'robocasa': '.runtimes/robocasa-source/robocasa/models/assets',
-    'robosuite': '.runtimes/robocasa-robosuite-source/robosuite/models/assets',
+    'robocasa': '.runtimes/sources/robocasa-source/robocasa/models/assets',
+    'robosuite': '.runtimes/sources/robocasa-robosuite-source/robosuite/models/assets',
 }
 MAX_MANIFEST_BYTES = 128 * 1024**2
 

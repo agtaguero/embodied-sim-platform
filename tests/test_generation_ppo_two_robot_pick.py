@@ -35,7 +35,7 @@ def image(frame):
 def official_action():
     """Use the fixed publisher wrapper method, without importing/starting an engine."""
     runtime = Path(os.environ.get('SIM_PLATFORM_RUNTIME_ROOT', str(catalog.ROOT)))
-    paths = list((runtime / '.runtimes/maniskill/lib').glob('python*/site-packages/mani_skill/utils/wrappers/flatten.py'))
+    paths = list((runtime / '.runtimes/envs/maniskill/lib').glob('python*/site-packages/mani_skill/utils/wrappers/flatten.py'))
     if len(paths) != 1:
         pytest.skip('Pinned ManiSkill source not installed; no native engine is required for this test')
     source = paths[0].read_bytes()

@@ -25,7 +25,7 @@ FIXTURE_RUNTIME = Path(os.environ.get('SIM_PLATFORM_TEST_MANISKILL_RUNTIME_ROOT'
 
 
 def source_methods(relative, class_name, names, namespace):
-    paths = list((FIXTURE_RUNTIME / '.runtimes/maniskill/lib').glob('python*/site-packages/mani_skill/' + relative))
+    paths = list((FIXTURE_RUNTIME / '.runtimes/envs/maniskill/lib').glob('python*/site-packages/mani_skill/' + relative))
     if len(paths) != 1:
         pytest.skip('Pinned ManiSkill source fixture is not installed; no native engine is required')
     source = paths[0].read_bytes()

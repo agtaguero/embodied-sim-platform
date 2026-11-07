@@ -18,7 +18,7 @@ import subprocess
 SYSTEM_ROOTS = (Path('/usr'), Path('/lib'), Path('/lib64'), Path('/bin'), Path('/sbin'))
 SCOPES = ('.venv', '.runtimes', '.models', '.cache', 'apps/web/node_modules')
 UPSTREAM_EXAMPLES = frozenset(
-    f'.runtimes/{source}/XPolicyLab/policy/RISE/data/RoboDojo_sim_v21_video_abot-lerobot'
+    f'.runtimes/sources/{source}/XPolicyLab/policy/RISE/data/RoboDojo_sim_v21_video_abot-lerobot'
     for source in ('robotwin-source', 'robodojo-source'))
 PROBE = '''import json,sys,sysconfig,site,importlib.util
 print(json.dumps(dict(executable=sys.executable,base_prefix=sys.base_prefix,
@@ -87,7 +87,7 @@ def audit(root, *, probe=True):
                 for value in sorted(set(re.findall(r'/home/[^\s\x00\x27\x22;,}\]]+', text))):
                     if not inside(Path(value), root):
                         violations.append(dict(kind='external_import_path', path=relative, target=value))
-    for parent in (root / '.runtimes', root / '.runtimes/conda'):
+    for parent in (root / '.runtimes/envs', root / '.runtimes/conda'):
         if parent.is_dir():
             for child in parent.iterdir():
                 if (child / 'bin/python').is_file():

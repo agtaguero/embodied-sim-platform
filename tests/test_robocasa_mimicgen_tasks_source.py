@@ -45,10 +45,10 @@ def make_task_source(tmp_path, monkeypatch, task):
     atomic_json(data/'extras/dataset_meta.json', metadata)
     atomic_json(data/'meta/modality.json', MODALITY)
     atomic_json(data/'meta/info.json', {'fps': 20})
-    asset = tmp_path/'.runtimes/robocasa-source/robocasa/models/assets/test.obj'
+    asset = tmp_path/'.runtimes/sources/robocasa-source/robocasa/models/assets/test.obj'
     asset.parent.mkdir(parents=True)
     asset.write_bytes(b'source-test-resource')
-    resource = dict(path=asset.relative_to(tmp_path).as_posix(), size_bytes=asset.stat().st_size,
+    resource = dict(path=asset.relative_to(tmp_path).as_posix().replace('.runtimes/sources/', '.runtimes/'), size_bytes=asset.stat().st_size,
                     sha256=file_hash(asset))
     atomic_json(configs/binding['bootstrap_manifest'], dict(
         schema_version='robocasa-mimicgen-task-bootstrap.v1', task_id=task,

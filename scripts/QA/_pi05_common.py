@@ -43,7 +43,7 @@ def verify_assets(baseline_dir):
     expected = read_json(Path(baseline_dir) / "result.json")["provenance"]["source"]
     verified = {}
     for name in ("assets", "bddl_files", "init_files"):
-        directory = ROOT / ".runtimes/libero-source/libero/libero" / name
+        directory = ROOT / ".runtimes/sources/libero-source/libero/libero" / name
         digest = hashlib.sha256()
         files = total = 0
         for path in sorted(directory.rglob("*")):
@@ -92,9 +92,9 @@ def preflight(baseline_dir, *, verify_weight_bytes=False):
     trace_path = baseline_dir / "policy-actions.jsonl"
     if sha256(trace_path) != provenance["action_trace"]["sha256"]:
         raise ValueError("Baseline action trace digest changed")
-    source = ROOT / ".runtimes/openpi-source"
+    source = ROOT / ".runtimes/sources/openpi-source"
     verify_checkout(source, OPENPI_REVISION)
-    verify_checkout(ROOT / ".runtimes/libero-source", LIBERO_REVISION)
+    verify_checkout(ROOT / ".runtimes/sources/libero-source", LIBERO_REVISION)
     specification = read_json(ROOT / "config/runtime-specs/policy-pi05/source.json")
     for name, digest in specification["files_sha256"].items():
         if sha256(source / name) != digest:

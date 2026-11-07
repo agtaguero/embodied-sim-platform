@@ -31,7 +31,7 @@ T 条命令对应 T+1 个状态/RGB/仿真时间。RGB 为 160×120，每帧断�
 
 ## 安装和验证
 
-本机 `.venv/bin/python` 已有 MuJoCo 3.16.0；保留的 `.runtimes/isaaclab/bin/python`
+本机 `.venv/bin/python` 已有 MuJoCo 3.16.0；保留的 `.runtimes/envs/isaaclab/bin/python`
 是独立 Isaac Sim 6.2.0.0 完整快照（不是已清理的 `.runtimes/isaacsim-6.2`）。本实现不
 修改它们、不重建退役评测入口。新机器可按需创建全新的环境：
 
@@ -49,9 +49,9 @@ MUJOCO_GL=egl .venv/bin/python scripts/validation/validate_generation_portable.p
 MUJOCO_GL=egl .venv/bin/python scripts/validation/validate_generation_portable.py \
   --engine mujoco --source-directory /tmp/portable-mujoco-script/dataset \
   --output-dir /tmp/portable-mujoco-augment
-OMNI_KIT_ACCEPT_EULA=YES .runtimes/isaaclab/bin/python scripts/validation/validate_generation_portable.py \
+OMNI_KIT_ACCEPT_EULA=YES .runtimes/envs/isaaclab/bin/python scripts/validation/validate_generation_portable.py \
   --engine isaacsim --output-dir /tmp/portable-isaac-script
-OMNI_KIT_ACCEPT_EULA=YES .runtimes/isaaclab/bin/python scripts/validation/validate_generation_portable.py \
+OMNI_KIT_ACCEPT_EULA=YES .runtimes/envs/isaaclab/bin/python scripts/validation/validate_generation_portable.py \
   --engine isaacsim --source-directory /tmp/portable-isaac-script/dataset \
   --output-dir /tmp/portable-isaac-augment
 ```

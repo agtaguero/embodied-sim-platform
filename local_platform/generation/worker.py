@@ -18,8 +18,10 @@ if str(ROOT) not in sys.path:
 
 def code_identity():
     directory = Path(__file__).parent
-    paths = sorted({*directory.rglob("*.py"), *(directory / "providers").rglob("*.json")})
-    content = {path.relative_to(directory).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
+    root = directory.parents[1]
+    paths = sorted({*directory.rglob("*.py"), *(directory / "providers").rglob("*.json"),
+                    root / "local_platform/runtime_paths.py"})
+    content = {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
     return hashlib.sha256(json.dumps(content, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 

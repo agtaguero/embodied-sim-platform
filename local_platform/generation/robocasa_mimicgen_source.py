@@ -27,7 +27,7 @@ HELPER = 'robocasa/utils/lerobot_utils.py'
 
 def _official_forward(runtime_root):
     """Load just the pinned pure permutation, without importing the simulator."""
-    source = Path(runtime_root) / '.runtimes/robocasa-source'
+    source = Path(runtime_root) / '.runtimes/sources/robocasa-source'
     identity = verified_source('robocasa', source)
     path = source / HELPER
     raw = path.read_bytes()

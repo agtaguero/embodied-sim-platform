@@ -314,7 +314,7 @@ def robocasa_source_identity(reader, source_id, runtime_root):
     for item in index['assets']:
         path = (source_module.resource_path(item['path'], root) if is_registry else
                 source_module.asset_path(str(root / item['path']), root))
-        if path.relative_to(root).as_posix() != item['path']:
+        if source_module.asset_logical_path(path, root) != item['path']:
             raise ValueError('RoboCasa catalog asset mapping changed')
         resolved = path.resolve(strict=True)
         checked_file(resolved, item, fresh=True)
@@ -323,7 +323,7 @@ def robocasa_source_identity(reader, source_id, runtime_root):
         bindings.append({'path': item['path'], 'resolved_path': str(resolved), 'sha256': item['sha256']})
         resolved_paths.append((path, resolved))
     for item in bootstrap['resources']:
-        path = root / source_module.relative_path(item['path'])
+        path = source_module.manifest_asset_path(item['path'], root)
         resolved = path.resolve(strict=True)
         checked_file(resolved, item, fresh=True)
         if path.resolve(strict=True) != resolved:

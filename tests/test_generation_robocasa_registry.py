@@ -19,7 +19,7 @@ from local_platform.generation.native import CandidateStop
 def installed(tmp_path, monkeypatch, payload=b'<mujoco><worldbody><geom size="1 1 1"/></worldbody></mujoco>', suffix='.xml'):
     source_id = 'robocasa-unit-v1'
     asset = source.ASSET_PREFIXES[0]+'fixtures/counter/model'+suffix
-    path = tmp_path/asset
+    path = source.resource_path(asset, tmp_path)
     path.parent.mkdir(parents=True)
     path.write_bytes(payload)
     item = dict(path=asset, size_bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest())

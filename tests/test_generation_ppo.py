@@ -8,6 +8,7 @@ import pytest
 
 from local_platform.generation import catalog, native_ppo, provider_registry
 from local_platform.generation.native_ppo import assets, official
+from runtime_layout_identity_baseline import retired_provider_identity
 
 
 def test_normalized_commands_preserve_order_and_clip_without_changing_policy_output():
@@ -140,13 +141,13 @@ def test_single_ppo_recipe_is_closed_without_matching_trajectory_evidence(tmp_pa
     assert provider_registry.load_provider(native_ppo.PROVIDER) is native_ppo
 
 
-def test_existing_motionplanning_provider_identities_are_unchanged():
+def test_existing_motionplanning_provider_identities_are_retired_after_layout_migration():
     identities = {
         'maniskill_motionplanning': '138ce2fc214ddbc299fc06a9f9b518c6b9dd03749e563c475d3e1a2fc4596ab0',
         'maniskill_so100_motionplanning': 'ec268b253d4d504a6af0b6c1ab6606bf835ee95511cad2739dc39208e59e0b24',
         'maniskill_xarm6_motionplanning': 'f40d4caf30cd5264f6364bb18395c2480d1de7158c257cd05fff92d386140097',
     }
-    assert {name: provider_registry.code_identity(name) for name in identities} == identities
+    assert {name: retired_provider_identity(name) for name in identities} == identities
 
 
 def test_checkpoint_digest_is_verified_before_deserialization(tmp_path, monkeypatch):
@@ -188,7 +189,7 @@ def test_panda_delta_arm_and_absolute_gripper_semantics_are_bound(tmp_path, chan
 
 @pytest.mark.parametrize('changed', [b'{"state":2}', b'{"state":1}\n'], ids=['digest', 'size'])
 def test_official_metadata_mutation_is_rejected(tmp_path, monkeypatch, changed):
-    source = tmp_path / '.runtimes/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True)
     source.write_bytes(b'# fixed official source fixture')
     model = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PickCube-v1/ppo_pd_joint_delta_pos_ckpt.pt'

@@ -11,7 +11,7 @@ import sys
 def main():
     root = next(parent for parent in Path(__file__).resolve().parents if (parent / ".sim-platform-root").is_file())
     specification = json.loads((Path(__file__).with_name("source.json")).read_text())
-    source = root / ".runtimes/openpi-source"
+    source = root / ".runtimes/sources/openpi-source"
     revision = subprocess.check_output(
         ["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
     if revision != specification["revision"]:

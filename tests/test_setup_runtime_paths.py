@@ -14,7 +14,7 @@ INSTALLERS = {
     "setup_local.sh": [], "setup_runtimes.sh": ["cpu"],
     "setup_libero.sh": [], "setup_simpler.sh": [], "setup_robocasa.sh": [],
     "setup_robotwin.sh": [], "setup_maniskill.sh": [], "setup_pi05.sh": [],
-    "setup_oft.sh": [], "setup_groot17.sh": [], "setup_isaaclab.sh": [],
+    "setup_oft.sh": [], "setup_oft_converter.sh": [], "setup_groot17.sh": [], "setup_isaaclab.sh": [],
     "setup_generation_portable.sh": ["mujoco"], "setup_benchmark_rpc.sh": [],
 }
 
@@ -204,3 +204,44 @@ def test_generation_setup_reports_environment_helper_failure(tmp_path, monkeypat
     monkeypatch.setitem(prepare.__globals__, "__file__", str(tmp_path / "scripts/setup/missing.py"))
     with pytest.raises(RuntimeError, match=r"Unable to prepare installation environment.*exit 1"):
         prepare(tmp_path)
+
+
+@pytest.mark.parametrize('offline_available,offline_only', [(True, False), (False, False), (False, True)])
+def test_oft_converter_uses_independent_cpu_environment_and_offline_first(tmp_path, offline_available, offline_only):
+    import sys
+    root = workspace(tmp_path, 'setup_oft_converter.sh')
+    specification = root / 'config/runtime-specs/policy-oft'
+    specification.mkdir(parents=True)
+    shutil.copyfile(ROOT / 'config/runtime-specs/policy-oft/converter-requirements.txt', specification / 'converter-requirements.txt')
+    base = root / '.runtimes/python/cpython-3.12.14-linux-x86_64-gnu/bin/python3.12'
+    executable(base, '#!/bin/sh\nexec "' + sys.executable + '" "$@"\n')
+    log = tmp_path / 'converter-calls.jsonl'
+    recorder = '''#!/usr/bin/python3
+import json,os,sys
+from pathlib import Path
+args=sys.argv[1:]
+with open(os.environ['CALL_LOG'],'a') as stream: stream.write(json.dumps(args)+'\\n')
+if args[0]=='venv':
+    python=Path(args[-1])/'bin/python'; python.parent.mkdir(parents=True)
+    python.write_text('#!/bin/sh\\nexit 0\\n'); python.chmod(0o755)
+if '--offline' in args and os.environ['OFFLINE_AVAILABLE']=='0': sys.exit(1)
+'''
+    executable(root / '.runtimes/tools/bin/uv', recorder)
+    env = environment(tmp_path)
+    env.update(CALL_LOG=str(log), OFFLINE_AVAILABLE=str(int(offline_available)),
+               OFT_CONVERTER_OFFLINE_ONLY=str(int(offline_only)))
+    result = subprocess.run(['bash', str(root / 'scripts/setup/setup_oft_converter.sh')],
+                            env=env, text=True, capture_output=True, timeout=15)
+    assert (result.returncode == 0) == (offline_available or not offline_only), result.stderr
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert calls[0] == ['venv', '--python', str(base), str(root / '.runtimes/envs/oft-converter')]
+    assert '--offline' in calls[1] and '--no-index' not in calls[1]
+    assert all('isaaclab' not in str(call) and 'policy-oft' not in call[call.index('--python') + 1]
+               for call in calls[1:])
+    if not offline_available and not offline_only:
+        assert 'torch==2.7.1+cpu' in calls[2] and calls[2][-1] == 'https://download.pytorch.org/whl/cpu'
+        assert 'safetensors==0.8.0' in calls[3] and calls[3][-1] == 'https://pypi.org/simple'
+        assert 'numpy==1.26.4' in calls[3]
+        assert not any('--extra-index-url' in call for call in calls)
+    else:
+        assert len(calls) == 2

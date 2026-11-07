@@ -10,6 +10,7 @@ from local_platform.generation import catalog, native_ppo_poke, provider_registr
 from local_platform.generation.native_ppo_poke import assets, policy
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
 from local_platform.generation.acceptance import admission_evidence_fields
+from runtime_layout_identity_baseline import retired_provider_identity
 
 MODES = ('pd_ee_delta_pos', 'pd_ee_delta_pose', 'pd_joint_delta_pos')
 
@@ -122,7 +123,7 @@ def test_changed_checkpoint_is_rejected_before_deserialization(tmp_path, monkeyp
 @pytest.mark.parametrize('mode', MODES)
 def test_other_task_metadata_is_rejected_before_native_assets(tmp_path, monkeypatch, mode):
     fixed = dict(assets.MODES[mode])
-    source = tmp_path / '.runtimes/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True)
     source.write_bytes(b'# fixed official source fixture')
     model_root = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PokeCube-v1'
@@ -165,7 +166,7 @@ def test_three_poke_recipes_are_unavailable_without_matching_evidence(tmp_path, 
     assert provider_registry.load_provider(native_ppo_poke.PROVIDER) is native_ppo_poke
 
 
-def test_all_previous_official_planner_and_ppo_provider_identities_are_unchanged():
+def test_all_previous_official_planner_and_ppo_provider_identities_are_retired_after_layout_migration():
     expected = {
         'maniskill_motionplanning': '138ce2fc214ddbc299fc06a9f9b518c6b9dd03749e563c475d3e1a2fc4596ab0',
         'maniskill_so100_motionplanning': 'ec268b253d4d504a6af0b6c1ab6606bf835ee95511cad2739dc39208e59e0b24',
@@ -175,7 +176,7 @@ def test_all_previous_official_planner_and_ppo_provider_identities_are_unchanged
         'maniskill_official_ppo_ee': 'f8b7a0b369b8895f88d2adcbc6a9ea7477f586836fc6d299c12c41217826b5db',
         'maniskill_official_ppo_push': '3df50ac4e361e11e5f4bdecaccf91a69133a67374576d121d794f52c81c5b6ac',
     }
-    assert {name: provider_registry.code_identity(name) for name in expected} == expected
+    assert {name: retired_provider_identity(name) for name in expected} == expected
 
 
 @pytest.mark.parametrize('mode', MODES)

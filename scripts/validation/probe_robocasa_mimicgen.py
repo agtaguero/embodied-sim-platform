@@ -48,7 +48,7 @@ def save(path, value):
 
 def official_pretrain_binding(runtime_root):
     """Read the current official split configuration without importing a scene."""
-    path = runtime_root / ".runtimes/robocasa-source/robocasa/utils/env_utils.py"
+    path = runtime_root / ".runtimes/sources/robocasa-source/robocasa/utils/env_utils.py"
     tree = ast.parse(path.read_text())
     create = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "create_env")
     bindings = []
@@ -134,7 +134,7 @@ def generate(args):
     prepare_report = json.loads((source_dir / "prepare-result.json").read_text())
     if prepare_report["status"] != "passed" or sha(prepared) != prepare_report["sha256"]:
         raise ValueError("Prepared source differs from completed preparation")
-    template = args.runtime_root / ".runtimes/robocasa-mimicgen-source/mimicgen/exps/templates/robocasa/single_stage/kitchen_pnp/PnPCounterToSink.json"
+    template = args.runtime_root / ".runtimes/sources/robocasa-mimicgen-source/mimicgen/exps/templates/robocasa/single_stage/kitchen_pnp/PnPCounterToSink.json"
     external = json.loads(template.read_text())
     config = config_factory(external["name"], config_type=external["type"])
     with config.values_unlocked():
@@ -334,8 +334,8 @@ def main():
     environment = os.environ.copy()
     environment.pop("PYTHONOPTIMIZE", None)
     environment.update(PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1", MUJOCO_GL="egl",
-        PYTHONPATH=os.pathsep.join((str(ROOT), str(args.runtime_root / ".runtimes/robocasa-source"),
-                                  str(args.runtime_root / ".runtimes/robocasa-robosuite-source"))))
+        PYTHONPATH=os.pathsep.join((str(ROOT), str(args.runtime_root / ".runtimes/sources/robocasa-source"),
+                                  str(args.runtime_root / ".runtimes/sources/robocasa-robosuite-source"))))
     try:
         phases = (("generate", 300),) if reuse else (("prepare", 600), ("generate", 300))
         for phase, seconds in phases:

@@ -22,7 +22,7 @@ BACKEND_PRESETS = {"physx": "isaacsim_physx", "newton": "newton_mjwarp"}
 
 def source_identity():
     """Verify pinned source and cached official assets without native imports."""
-    source = ROOT / ".runtimes/isaaclab-source"
+    source = ROOT / ".runtimes/sources/isaaclab-source"
     def git(*args):
         return subprocess.check_output(["git", "-C", str(source), *args], text=True, timeout=30).strip()
     if git("rev-parse", "HEAD") != SOURCE_REVISION:

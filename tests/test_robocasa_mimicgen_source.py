@@ -64,7 +64,7 @@ def retained_source(tmp_path, monkeypatch):
         return copy.deepcopy(fixed)
     monkeypatch.setattr(source.robocasa_sources, 'source_identity', identity)
     monkeypatch.setattr(source, '_read_actions', lambda path: arrays[Path(path).stem].copy())
-    helper = tmp_path/'.runtimes/robocasa-source'/source.HELPER
+    helper = tmp_path/'.runtimes/sources/robocasa-source'/source.HELPER
     helper.parent.mkdir(parents=True)
     # Same pure slice algorithm as the pinned official helper; no simulator import.
     helper.write_text('ACTION_KEY_ORDERING_HDF5 = '+repr(MAPPING)+'\n'+

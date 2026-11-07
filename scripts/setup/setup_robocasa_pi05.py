@@ -415,7 +415,7 @@ def main():
         signal.alarm(args.max_seconds)
         root = canonical(args.project_root)
         report = run(root / '.cache/downloads/robocasa-pi05', root / '.models/robocasa-pi05-native',
-                     root / '.runtimes/openpi-robocasa-source', execute=args.execute,
+                     root / '.runtimes/sources/openpi-robocasa-source', execute=args.execute,
                      offline=args.offline, download_only=args.download_only, max_seconds=args.max_seconds)
         print(json.dumps(report, indent=2))
         return 0

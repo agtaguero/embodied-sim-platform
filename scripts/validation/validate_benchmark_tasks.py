@@ -39,7 +39,7 @@ def main():
         parser.error('--robotwin-task-config only applies to RoboTwin')
     if not 1 <= args.steps <= 20000 or not 10 <= args.timeout <= 7200:
         parser.error('Invalid step or process time budget')
-    interpreter = args.python or ROOT / '.runtimes' / args.benchmark / 'bin/python'
+    interpreter = args.python or ROOT / '.runtimes/envs' / args.benchmark / 'bin/python'
     if not interpreter.is_file():
         parser.error(f'Interpreter missing: {interpreter}')
     # Do not resolve the interpreter symlink: the venv path defines dependencies.

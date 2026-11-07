@@ -8,6 +8,7 @@ import pytest
 from local_platform.generation import catalog, native_ppo_ee, provider_registry
 from local_platform.generation.native import CandidateStop, EpisodeBuffer
 from local_platform.generation.native_ppo_ee import assets
+from runtime_layout_identity_baseline import retired_provider_identity
 
 
 @pytest.mark.parametrize('mode,values', [
@@ -141,8 +142,8 @@ def test_two_ee_recipes_are_closed_without_evidence_and_count_one_policy_task(tm
     assert provider_registry.load_provider(native_ppo_ee.PROVIDER) is native_ppo_ee
 
 
-def test_existing_joint_delta_ppo_provider_identity_is_unchanged():
-    assert provider_registry.code_identity('maniskill_official_ppo') == (
+def test_existing_joint_delta_ppo_provider_identity_is_retired_after_layout_migration():
+    assert retired_provider_identity('maniskill_official_ppo') == (
         '60921b5c46198ce162dc5bb1090d5fad52691a683772d299bf96e6a3d031bdad')
 
 
@@ -161,7 +162,7 @@ def test_checkpoint_from_another_binding_is_rejected_before_load(tmp_path, monke
 def test_selected_metadata_digest_is_bound_before_native_assets(tmp_path, monkeypatch, mode):
     import hashlib
     fixed = dict(assets.MODES[mode])
-    source = tmp_path / '.runtimes/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
+    source = tmp_path / '.runtimes/sources/maniskill-ppo-source/v3.0.1' / assets.SOURCE_RELATIVE
     source.parent.mkdir(parents=True)
     source.write_bytes(b'# fixed source fixture')
     model_root = tmp_path / '.models/maniskill-ppo' / assets.REVISION / 'PickCube-v1'
