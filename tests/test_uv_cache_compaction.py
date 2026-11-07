@@ -276,3 +276,24 @@ def test_process_exiting_during_permission_check_is_recorded_not_exempted(tmp_pa
     report = tool.process_references([tmp_path / "cache"], proc=proc)
     assert report["inaccessible_same_user_pids"] == []
     assert report["transient_exited_pids"] == [424242]
+
+
+@pytest.mark.parametrize("state", ["Z", "X"])
+def test_terminal_process_requires_matching_lifetime_snapshots(tmp_path, monkeypatch, state):
+    entry = tmp_path / "424242"
+    entry.mkdir()
+    def line(ticks, status=state):
+        return "424242 (python) " + " ".join([status, "1", *(["0"] * 17), str(ticks)])
+    (entry / "stat").write_text(line(1234))
+    assert tool.exited_process(entry) == {"state": state, "starttime_ticks": 1234, "matching_terminal_reads": 2}
+    original = Path.read_text
+    values = iter([line(1234), line(4321)])
+    monkeypatch.setattr(Path, "read_text", lambda path, *a, **kw: next(values) if path == entry / "stat" else original(path, *a, **kw))
+    assert tool.exited_process(entry) is None
+
+
+def test_live_process_is_never_classified_as_exited(tmp_path):
+    entry = tmp_path / "424242"
+    entry.mkdir()
+    (entry / "stat").write_text("424242 (python) " + " ".join(["S", "1", *(["0"] * 17), "1234"]))
+    assert tool.exited_process(entry) is None

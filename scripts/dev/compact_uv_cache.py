@@ -284,6 +284,23 @@ def check_pair(root, pair):
     return source, retained
 
 
+def exited_process(entry):
+    """Require disappearance, or two matching Linux zombie/dead snapshots."""
+    try:
+        first = (entry / "stat").read_text().rsplit(")", 1)[1].split()
+        if first[0] not in {"Z", "X", "x"}:
+            return None
+        second = (entry / "stat").read_text().rsplit(")", 1)[1].split()
+        if second[0] in {"Z", "X", "x"} and first[19] == second[19]:
+            return {"state": second[0], "starttime_ticks": int(second[19]), "matching_terminal_reads": 2}
+    except FileNotFoundError:
+        if not entry.exists():
+            return {"process_directory_absent": True}
+    except (PermissionError, ValueError, IndexError):
+        pass
+    return None
+
+
 def process_references(roots, proc=Path("/proc")):
     """Inspect this user's live processes, including mapped libraries and FDs.
 
@@ -297,6 +314,7 @@ def process_references(roots, proc=Path("/proc")):
         pid1 = "unavailable"
     matches, inaccessible, other_users, exited = [], [], [], []
     inaccessible_identities = {}
+    exit_evidence = {}
     ancestors = {os.getpid()}
     pid = os.getpid()
     while pid > 1:
@@ -312,6 +330,11 @@ def process_references(roots, proc=Path("/proc")):
         try:
             if entry.stat().st_uid != os.geteuid():
                 other_users.append(int(entry.name))
+                continue
+            terminal = exited_process(entry)
+            if terminal:
+                exited.append(int(entry.name))
+                exit_evidence[entry.name] = terminal
                 continue
             values = []
             for name in ("cwd", "exe"):
@@ -338,10 +361,12 @@ def process_references(roots, proc=Path("/proc")):
                 pass
             # A short-lived process may disappear during an exec/exit permission
             # transition. Only observed absence permits this exception.
-            if entry.exists():
+            terminal = exited_process(entry)
+            if not terminal:
                 inaccessible.append(pid)
             else:
                 exited.append(pid)
+                exit_evidence[entry.name] = terminal
     live_inaccessible = []
     for pid in inaccessible:
         entry = proc / str(pid)
@@ -349,15 +374,18 @@ def process_references(roots, proc=Path("/proc")):
             inaccessible_identities[str(pid)] = process_identity(pid, proc)
         except (OSError, ValueError, IndexError):
             pass
-        if entry.exists():
+        terminal = exited_process(entry)
+        if not terminal:
             live_inaccessible.append(pid)
         else:
             exited.append(pid)
+            exit_evidence[str(pid)] = terminal
     return {"referencing_pids": sorted(matches),
             "other_user_pids": sorted(other_users), "pid1_name": pid1,
             "inaccessible_same_user_pids": sorted(live_inaccessible),
             "inaccessible_process_identities": inaccessible_identities,
             "transient_exited_pids": sorted(set(exited)),
+            "transient_exit_evidence": exit_evidence,
             "host_init_visible": pid1 in {"systemd", "init"}}
 
 
