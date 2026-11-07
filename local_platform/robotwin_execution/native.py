@@ -117,7 +117,7 @@ def inspect_runtime(source_path, task_id, difficulty):
     implementation = [Path(__file__).with_name(name) for name in
                       ("native.py", "io.py", "runner.py", "ledger.py", "worker.py", "probe.py", "policy.py")]
     implementation += [_ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
-    implementation += [_ROOT / "local_platform" / name for name in ("native_episode_media.py", "media.py")]
+    implementation += [_ROOT / "local_platform" / name for name in ("native_episode_media.py", "media.py", "runtime_paths.py")]
     implementation += sorted((_ROOT / "config/runtime-specs/robotwin").glob("*.json"))
     identity.update(protocol_id=descriptor["id"], protocol_sha256=descriptor["sha256"],
                     protocol_file_sha256=_sha(descriptor_path),

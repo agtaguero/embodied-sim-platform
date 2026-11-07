@@ -103,7 +103,7 @@ def _input_paths(binding, config, runtimes):
     add(ROOT / "local_platform" / name for name in ("native_episode_media.py", "media.py"))
     add((ROOT / "local_platform/robocasa_execution").glob("*.py"))
     add(ROOT / "local_platform/robotwin_execution" / name for name in ("model_registry.py", "policy.py", "worker.py", "io.py"))
-    add(ROOT / "local_platform" / name for name in ("model_control.py", "vla/control.py", "runners/robocasa.py"))
+    add(ROOT / "local_platform" / name for name in ("model_control.py", "vla/control.py", "runners/robocasa.py", "runtime_paths.py"))
     add(ROOT / "local_platform/evaluation_protocols" / name for name in ("__init__.py", "catalog.py", "planning.py"))
     add(policy.SPECIFICATION.glob("*.json"))
     add([ROOT / "config/runtime-specs/robocasa/requirements.txt",

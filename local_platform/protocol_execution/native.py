@@ -122,7 +122,7 @@ def runtime_identity(source_path=None):
     paths = list(Path(__file__).parent.glob("*.py"))
     paths += [ROOT / "local_platform" / name for name in (
         "benchmarks/libero.py", "benchmarks/base.py", "runners/libero.py", "runners/robocasa.py",
-        "policy_client.py", "evaluation_limits.py", "media.py", "media_api.py", "vla/checkpoint_bridge.py", "vla/profile.py",
+        "policy_client.py", "runtime_paths.py", "evaluation_limits.py", "media.py", "media_api.py", "vla/checkpoint_bridge.py", "vla/profile.py",
         "rpc/policy_pb2.py", "rpc/policy_pb2_grpc.py", "rpc/policy_v2_pb2.py", "rpc/policy_v2_pb2_grpc.py")]
     for folder, pattern in (("local_platform/integration", "*.py"), ("local_platform/evaluation_protocols", "*.py"),
                             ("config/runtime-specs/libero", "*.json"), ("config/evaluation-protocols", "*.json")):
