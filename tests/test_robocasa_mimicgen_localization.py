@@ -111,6 +111,19 @@ def migrate(fixture, **kwargs):
                           expected_recipes=2, **kwargs)
 
 
+@pytest.mark.parametrize('execute', [False, True])
+def test_retired_localization_refuses_split_gate_without_writes(relocated_assets, execute):
+    f = relocated_assets
+    current = f['code']/'config/generation/capability-gate.json'
+    current.write_bytes(f['gate_raw'])
+    protected = [current, f['code']/MODULE.GATE, f['runtime']/assets.MANIFEST, *f['configs']]
+    before = {path: path.read_bytes() for path in protected}
+    with pytest.raises(ValueError, match='historical capability gate must remain read-only'):
+        migrate(f, execute=execute)
+    assert not f['record'].exists()
+    assert {path: path.read_bytes() for path in protected} == before
+
+
 def test_localization_rehashes_content_archives_bytes_and_defers_admission(relocated_assets):
     f = relocated_assets
     result = migrate(f, execute=True)

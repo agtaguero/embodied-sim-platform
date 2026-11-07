@@ -18,7 +18,8 @@
 stack_blocks_two 脚本，以及 Portable 推方块在两个引擎上的脚本与扩增。原生批量验收和
 冻结作业链路分别保存证据，不能把历史批次的代码身份替换成新版本。
 
-公开可提交组合以 [当前能力证据](validation/validation-generation-capabilities.json) 为准。
+公开可提交组合以 [当前能力证据](../config/generation/capability-gate.json) 为准。
+迁移前索引保留为[历史记录](validation/validation-generation-capabilities.json)，不再作为当前准入写入目标。
 每项证据绑定任务、方法、后端、机器人、控制方式、实现摘要、解释器与依赖版本。
 变化后配方会回到待验证状态；用户不能通过提交任意 Python 模块或脚本路径绕过登记。
 真实轨迹数量及验收范围见 [本轮验收记录](validation/validation-data-generation.json)。

@@ -101,7 +101,8 @@ proprio 复算，不能据此直接准入**。还必须用对应原生解释器�
 逐个数据集核对全部初末态的 fresh BDDL 与六类 proprio、来源、provider 和 dataset 摘要。
 本次使用冻结的外部监督器强制原生→数组→保存态三阶段通过后才进入下一批。
 只有正式 20 条的当前身份和两种审计均通过，才按具体任务更新
-`docs/validation/validation-generation-capabilities.json`，同时绑定保存态审计路径与 SHA。
+`config/generation/capability-gate.json`，同时绑定保存态审计路径与 SHA。
+迁移前的 `docs/validation/validation-generation-capabilities.json` 保持只读。
 `partial` 或只有通用验证结果的任务继续保持阻止。历史证据与失败输出不改写；
 全 124 项登记不能当作全 124 项原生验收。
 

@@ -4,6 +4,8 @@
 The original manifest and capability gate are archived byte-for-byte. New asset
 content must match the previous digest; no old native report is edited or reused
 as proof that the relocated execution identity has been validated.
+This historical migration refuses repositories that already split the current
+admission index from the preserved historical gate.
 """
 from __future__ import annotations
 
@@ -82,6 +84,10 @@ def migrate(runtime_root, code_root, record_dir, expected_sha256, *, execute=Fal
     record_dir = Path(record_dir).absolute()
     if record_dir.exists():
         raise FileExistsError(f'Use a new migration record directory: {record_dir}')
+    current_gate = code_root / 'config/generation/capability-gate.json'
+    if current_gate.exists() or current_gate.is_symlink():
+        raise ValueError('Historical localization is retired after the admission index split; '
+                         'the historical capability gate must remain read-only')
     manifest = runtime_root / assets.MANIFEST
     original = manifest.read_bytes()
     if sha(original) != expected_sha256:
