@@ -14,7 +14,7 @@ import time
 import numpy as np
 
 from .native import CandidateStop, EpisodeBuffer, generation_loop
-from .native_robotwin import (RecordingScene, _activate, drive_command,
+from .native_robotwin import (RecordingScene, _activate, _setup_demo, _unstable_error_type, drive_command,
                               observation_frame, robot_entities)
 
 PROVIDER = "robotwin_semantic_roles_expert"
@@ -191,13 +191,15 @@ def generate(spec, output_dir, emit):
         args.update(eval_mode=False, need_plan=True, save_data=False, collect_data=False, save_freq=None,
                     save_path=str(Path(output_dir).resolve() / "native-scratch"))
         native_class = getattr(importlib.import_module("envs." + task["native_id"]), task["native_id"])
+        unstable_error = _unstable_error_type(source)
 
         def run_candidate(index, seed, deadline, remaining_bytes):
             env = None
             buffer = EpisodeBuffer(request["max_steps"], remaining_bytes, deadline)
             try:
                 env = native_class()
-                env.setup_demo(now_ep_num=index, seed=seed, is_test=False, **args)
+                _setup_demo(env, unstable_error, emit, index,
+                            now_ep_num=index, seed=seed, is_test=False, **args)
                 if time.monotonic() >= deadline:
                     raise CandidateStop("wall_time_budget")
                 entities = robot_entities(env.robot)

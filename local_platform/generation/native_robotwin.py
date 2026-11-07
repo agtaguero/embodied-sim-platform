@@ -116,6 +116,38 @@ def _activate(source, cache):
         raise RuntimeError("RoboTwin generation imported a different native checkout")
 
 
+def _unstable_error_type(source):
+    """Resolve the actual exception from the already verified native checkout."""
+    module = importlib.import_module("envs.utils.create_actor")
+    expected = Path(source).resolve() / "envs/utils/create_actor.py"
+    if Path(module.__file__).resolve() != expected:
+        raise RuntimeError("RoboTwin initialization exception came from a different native checkout")
+    error = module.UnStableError
+    if (not isinstance(error, type) or not issubclass(error, Exception)
+            or error.__module__ != module.__name__):
+        raise RuntimeError("RoboTwin initialization exception is not its native declaration")
+    return error
+
+
+def _setup_demo(env, unstable_error, emit, candidate_index, **kwargs):
+    """Only the official unstable-initial-scene outcome is a candidate rejection.
+
+    Cleanup stays with the caller's existing finally block. Errors in recording,
+    planning, success checks or cleanup are never converted by this boundary.
+    """
+    try:
+        env.setup_demo(**kwargs)
+    except unstable_error as exc:
+        if type(exc) is not unstable_error:
+            raise
+        # CandidateStop intentionally carries only a stable reason. Preserve the
+        # bounded native detail in the existing worker log without changing the
+        # shared candidate schema or the global exception policy.
+        emit("diagnostic", candidate_id=f"candidate-{candidate_index:06d}", phase="setup_demo",
+             reason="unstable_initial_scene", error_type=type(exc).__name__, detail=str(exc)[:1000])
+        raise CandidateStop("unstable_initial_scene") from exc
+
+
 def generate(spec, output_dir, emit):
     from local_platform.runners.robotwin import source_identity, asset_reason, _configuration
     from local_platform.runners.robocasa import catalog
@@ -148,13 +180,15 @@ def generate(spec, output_dir, emit):
         args.update(eval_mode=False, need_plan=True, save_data=False, collect_data=False, save_freq=None,
                     save_path=str(Path(output_dir).resolve() / "native-scratch"))
         native_class = getattr(importlib.import_module("envs." + task["native_id"]), task["native_id"])
+        unstable_error = _unstable_error_type(source)
 
         def run_candidate(index, seed, deadline, remaining_bytes):
             env = None
             buffer = EpisodeBuffer(request["max_steps"], remaining_bytes, deadline)
             try:
                 env = native_class()
-                env.setup_demo(now_ep_num=index, seed=seed, is_test=False, **args)
+                _setup_demo(env, unstable_error, emit, index,
+                            now_ep_num=index, seed=seed, is_test=False, **args)
                 if time.monotonic() >= deadline:
                     raise CandidateStop("wall_time_budget")
                 require_unsolved_initial_state(env)

@@ -263,6 +263,7 @@ def test_generate_records_native_expert_and_closes_even_on_late_cache_change(mon
     monkeypatch.setattr(robotwin,'_configuration',lambda *a:({},'aloha-agilex'))
     monkeypatch.setattr(robocasa,'catalog',lambda *a:{'tasks':[{'id':'place_container_plate','native_id':'place_container_plate'}]})
     monkeypatch.setattr(native,'_activate',lambda *a:None)
+    monkeypatch.setattr(native,'_unstable_error_type',lambda source:type('OfficialUnstable',(Exception,),{}))
     monkeypatch.setattr(native,'robot_entities',lambda *a:[entity])
     calls=[]
     def command(*a):

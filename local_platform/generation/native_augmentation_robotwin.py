@@ -11,7 +11,7 @@ import numpy as np
 
 from .native import CandidateStop, EpisodeBuffer, array, generation_loop, isolated_seed
 from .native_augmentation import lineage
-from .native_robotwin import (_activate, drive_command, observation_frame, RecordingScene,
+from .native_robotwin import (_activate, _setup_demo, _unstable_error_type, drive_command, observation_frame, RecordingScene,
                               require_unsolved_initial_state, robot_entities)
 from .robotwin_augmentation import (ADAPTER, END_CONDITION, TASK, compare_checkpoint, compare_initial, dense_commands, home_blend,
                                    load_source, scene_translation, source_segments)
@@ -56,6 +56,7 @@ def generate(spec, output_dir, emit):
         args.update(eval_mode=False, need_plan=True, save_data=False, collect_data=False, save_freq=None,
                     save_path=str(Path(output_dir).resolve() / "native-scratch"))
         native_class = getattr(importlib.import_module("envs." + TASK), TASK)
+        unstable_error = _unstable_error_type(source_path)
 
         def run_candidate(index, seed, deadline, remaining_bytes):
             metadata, arrays = load_source(spec, index)
@@ -70,8 +71,9 @@ def generate(spec, output_dir, emit):
                 # Original recordings lack object velocities. Reconstruct their
                 # fixed-seed native setup; do not invent missing hidden state.
                 with isolated_seed(metadata["provenance"]["seed"], torch):
-                    env.setup_demo(now_ep_num=metadata["provenance"]["candidate_index"],
-                                   seed=metadata["provenance"]["seed"], is_test=False, **copy.deepcopy(args))
+                    _setup_demo(env, unstable_error, emit, index,
+                                now_ep_num=metadata["provenance"]["candidate_index"],
+                                seed=metadata["provenance"]["seed"], is_test=False, **copy.deepcopy(args))
                 buffer.check()
                 require_unsolved_initial_state(env)
                 entities, actors = robot_entities(env.robot), list(env.scene.get_all_actors())
