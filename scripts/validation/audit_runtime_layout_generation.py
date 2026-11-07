@@ -274,7 +274,9 @@ def audit_task(task, reviewed, frozen, current, inputs):
             Path(planid).name == planid and planid.startswith('gplan-'), 'Invalid job/plan ID')
     plan = inputs.json(data / 'generation/plans' / (planid + '.json'))
     require(plan['sha256'] == digest({k: v for k, v in plan.items() if k != 'sha256'}), 'Plan checksum differs')
-    require(plan['request'] == task['new_request'] and plan['request']['target_episodes'] >= 10 and
+    from local_platform.generation.models import GenerationRequest
+    expected_request = GenerationRequest.model_validate(task['new_request']).model_dump()
+    require(plan['request'] == expected_request and plan['request']['target_episodes'] >= 10 and
             plan['status'] == 'READY', 'Plan request/formal scope differs')
     require(plan['recipe']['id'] == rid and plan['recipe']['provider'] == provider_name and
             plan['recipe']['identity_sha256'] == frozen['identity_sha256'] and
@@ -317,10 +319,9 @@ def audit_task(task, reviewed, frozen, current, inputs):
     families = inputs.json(data / 'generation/source-families.json')
     aliases = inputs.json(data / 'generation/source-family-aliases.json')
     by_id = {row['candidate_id']: row for row in accepted}
-    require(len(manifest['episodes']) == len(by_id) and
-            {e['candidate_id'] for e in manifest['episodes']} == set(by_id), 'Episode membership differs')
+    require([e['candidate_id'] for e in manifest['episodes']] == list(by_id), 'Episode membership/order differs')
     source_by_sha = {e['sha256']: e for e in spec.get('source', {}).get('manifest', {}).get('episodes', [])}
-    rows, total_bytes = [], 0
+    rows, total_bytes, expected_aliases = [], 0, {}
     for entry in manifest['episodes']:
         cid = entry['candidate_id']; candidate = by_id[cid]
         require(entry['path'] == candidate['episode_path'] == f'episodes/{cid}.json', 'Candidate path differs')
@@ -363,6 +364,9 @@ def audit_task(task, reviewed, frozen, current, inputs):
             expected_family = 'family-' + digest({'recipe_id': rid, 'release': plan['recipe'].get('release'),
                 'task_id': plan['recipe']['task_id'], 'seed': candidate['seed']})
         fingerprint = source_fingerprint(meta, arrays)
+        if not source:
+            # Publishing identical bytes keeps the first candidate's family.
+            expected_family = expected_aliases.setdefault(fingerprint, expected_family)
         require(meta['source_family_id'] == expected_family and aliases.get(fingerprint) == expected_family and
                 families.get(expected_family) == families.get('source-' + fingerprint) == plan['request']['split'],
                 'Source family reservation/alias differs')

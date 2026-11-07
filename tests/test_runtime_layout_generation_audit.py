@@ -20,7 +20,9 @@ SPEC.loader.exec_module(AUDIT)
 
 @pytest.fixture
 def run(tmp_path, request):
-    count = getattr(request, 'param', 10)
+    parameter = getattr(request, 'param', 10)
+    duplicate = parameter == 'identical-byte-alias'
+    count = 10 if duplicate else parameter
     partial = count < 10
     stopped = 'wall_time_budget' if partial else 'target_reached'
     out = tmp_path / 'batch' / 'recipe'; data = out / 'data'
@@ -28,7 +30,8 @@ def run(tmp_path, request):
     publication = raw / 'publication'
     request = dict(recipe_id='maniskill.PickCube-v1.script.v1', target_episodes=10,
                    max_candidates=12, max_wall_seconds=600, max_steps=10,
-                   max_bytes=10_000_000, seed=42, split='TRAIN', source_dataset_id=None)
+                   max_bytes=10_000_000, seed=42, split='TRAIN', source_dataset_id=None,
+                   resource_instances=[])
     execution = {'code_sha256': 'a' * 64}
     recipe = dict(id=request['recipe_id'], provider='maniskill_motionplanning',
                   task_id='PickCube-v1', method='SCRIPT_PLANNER', release='1.0.0',
@@ -37,7 +40,8 @@ def run(tmp_path, request):
     plan = dict(id='gplan-test', status='READY', request=request, recipe=recipe,
                 execution=execution, worker_code_sha256='c' * 64)
     plan['sha256'] = digest(plan)
-    task = dict(recipe_id=recipe['id'], provider=recipe['provider'], new_request=request,
+    task = dict(recipe_id=recipe['id'], provider=recipe['provider'],
+                new_request={k: v for k, v in request.items() if k != 'resource_instances'},
                 output_directory=str(out), worker_code_sha256='c' * 64,
                 provider_code_sha256='a' * 64, input_source_key=None,
                 execution_identity_sha256='b' * 64)
@@ -51,7 +55,7 @@ def run(tmp_path, request):
                   'obs__qpos': np.zeros((3, 9), np.float32),
                   'obs__qvel': np.zeros((3, 9), np.float32),
                   'obs__rgb_camera': (np.arange(3 * 128 * 128 * 3).reshape(3, 128, 128, 3)
-                                      + i + np.arange(3)[:, None, None, None]).astype(np.uint8),
+                                      + (0 if duplicate else i) + np.arange(3)[:, None, None, None]).astype(np.uint8),
                   'rewards': np.zeros(2, np.float32), 'terminated': np.array([False, True]),
                   'truncated': np.zeros(2, bool), 'sim_time_ns': np.arange(3) * 50_000_000}
         quality = dict(accepted=True, native_success=True, initial_state_success=False,
@@ -67,8 +71,9 @@ def run(tmp_path, request):
         path = write_episode(raw, cid, arrays, meta)
         family = 'family-' + digest(dict(recipe_id=recipe['id'], release='1.0.0',
                                         task_id=recipe['task_id'], seed=seed))
-        write_episode(publication, cid, arrays, dict(meta, source_family_id=family))
         fingerprint = source_fingerprint(meta, arrays)
+        family = aliases.get(fingerprint, family)
+        write_episode(publication, cid, arrays, dict(meta, source_family_id=family))
         families[family] = families['source-' + fingerprint] = 'TRAIN'
         aliases[fingerprint] = family
         candidates.append(dict(candidate_id=cid, index=i, seed=seed, status='accepted',
@@ -131,6 +136,8 @@ def test_complete_fresh_publication_audit(run):
     assert result['status'] == 'passed'
     assert result['accepted_episodes'] == 10 and result['commands'] == 20
     assert not result['hdf5_required']
+    # Current service normalizes a historical CLI request with this new empty default.
+    assert 'resource_instances' not in run['task']['new_request']
 
 
 @pytest.mark.parametrize('run', [3], indirect=True)
@@ -141,6 +148,13 @@ def test_genuine_partial_preserves_original_target_and_counts(run):
     assert result['target_episodes'] == 10 and result['accepted_episodes'] == 3
     assert result['admission_scope']['status'] == 'accepted_partial'
     assert before == {str(p): p.read_bytes() for p in run['output'].rglob('*.json')}
+
+
+@pytest.mark.parametrize('run', ['identical-byte-alias'], indirect=True)
+def test_byte_identical_native_candidates_keep_first_published_family(run):
+    result = invoke(run)
+    assert result['accepted_episodes'] == 10
+    assert len({row['source_family_id'] for row in result['episodes']}) == 1
 
 
 @pytest.mark.parametrize('run', [3], indirect=True)
