@@ -1,0 +1,98 @@
+{
+  "schema_version": "runtime-layout-mimicgen-assets.v1",
+  "migration_id": "runtime-layout-20261107",
+  "status": "assets_prepared_generation_pending_revalidation",
+  "asset_manifest": {
+    "previous_sha256": "03929dc7f3138d786481a6ccf37976d044c3c517e2513ca7bc858c329ab0975a",
+    "new_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed",
+    "content_digest": "d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1",
+    "file_count": 124376,
+    "size_bytes": 24613429560,
+    "complete_file_sha256_read": true,
+    "per_file_content_identity_unchanged": true,
+    "symbolic_links": 0,
+    "trees": {
+      "robocasa": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-source/robocasa/models/assets",
+        "relative_path": ".runtimes/sources/robocasa-source/robocasa/models/assets",
+        "resolved_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-source/robocasa/models/assets"
+      },
+      "robosuite": {
+        "path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-robosuite-source/robosuite/models/assets",
+        "relative_path": ".runtimes/sources/robocasa-robosuite-source/robosuite/models/assets",
+        "resolved_path": "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-robosuite-source/robosuite/models/assets"
+      }
+    },
+    "old_bytes_archive": ".local-data/maintenance/runtime-layout-20261107/mimicgen-manifest/assets-manifest.before.json",
+    "new_bytes_archive": ".local-data/maintenance/runtime-layout-20261107/mimicgen-manifest/assets-manifest.after.json"
+  },
+  "current_definition_bindings": {
+    "count": 42,
+    "only_asset_manifest_sha256_changed": true,
+    "paths": [
+      "config/generation/robocasa-mimicgen-drawers.json",
+      "config/generation/robocasa-mimicgen-tasks/AdjustToasterOvenTemperature.json",
+      "config/generation/robocasa-mimicgen-tasks/AdjustWaterTemperature.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseBlenderLid.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseCabinet.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseDishwasher.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseElectricKettleLid.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseFridge.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseFridgeDrawer.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseMicrowave.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseOven.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseStandMixerHead.json",
+      "config/generation/robocasa-mimicgen-tasks/CloseToasterOvenDoor.json",
+      "config/generation/robocasa-mimicgen-tasks/CoffeeServeMug.json",
+      "config/generation/robocasa-mimicgen-tasks/CoffeeSetupMug.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenBlenderLid.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenCabinet.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenDishwasher.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenElectricKettleLid.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenFridge.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenFridgeDrawer.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenMicrowave.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenOven.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenStandMixerHead.json",
+      "config/generation/robocasa-mimicgen-tasks/OpenToasterOvenDoor.json",
+      "config/generation/robocasa-mimicgen-tasks/PreheatOven.json",
+      "config/generation/robocasa-mimicgen-tasks/SlideDishwasherRack.json",
+      "config/generation/robocasa-mimicgen-tasks/SlideOvenRack.json",
+      "config/generation/robocasa-mimicgen-tasks/SlideToasterOvenRack.json",
+      "config/generation/robocasa-mimicgen-tasks/StartCoffeeMachine.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOffMicrowave.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOffSinkFaucet.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOffStove.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOnBlender.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOnElectricKettle.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOnMicrowave.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOnSinkFaucet.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOnStove.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOnToaster.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnOnToasterOven.json",
+      "config/generation/robocasa-mimicgen-tasks/TurnSinkSpout.json",
+      "config/generation/robocasa-mimicgen.json"
+    ]
+  },
+  "capability_gate": {
+    "before_sha256": "7df9626d1147883edbe67f4aeb712e7348bf2867820593da732f14024ebd2e5c",
+    "after_sha256": "7df9626d1147883edbe67f4aeb712e7348bf2867820593da732f14024ebd2e5c",
+    "byte_identical": true,
+    "written": false,
+    "pending_recipe_count": 43,
+    "historical_counters_reports_and_revalidation_metadata_unchanged": true
+  },
+  "native_generation_started": false,
+  "formal_generation_revalidation_performed": false,
+  "identity_boundary": "This record prepares the relocated asset identity only. All 43 existing MimicGen recipes remain pending_revalidation; historical acceptance evidence does not qualify this execution identity.",
+  "recovery": {
+    "journal": ".local-data/maintenance/runtime-layout-20261107/mimicgen-manifest/migration-result.json",
+    "tool": "scripts/dev/migrate_mimicgen_asset_layout.py",
+    "tool_sha256": "b8fde1935ef1d01c14bd66e96bc14739b6e0262e8699a3c3834c8fbb39dcddb3",
+    "scope": "Restore original manifest and definition bytes only; physical runtime layout recovery uses its separate journal."
+  },
+  "tool_validation": {
+    "passed": 15,
+    "file": "tests/test_mimicgen_asset_layout_migration.py"
+  }
+}

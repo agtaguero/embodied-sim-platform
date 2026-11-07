@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 
@@ -18,6 +19,8 @@ SPEC.loader.exec_module(MODULE)
 
 LOCALIZATION_RECORD = json.loads((SCRIPT.parents[2] /
     'docs/validation/validation-mimicgen-runtime-localization-20261103.json').read_text())
+LAYOUT_ASSET_RECORD = json.loads((SCRIPT.parents[2] /
+    'docs/validation/validation-runtime-layout-mimicgen-assets-20261107.json').read_text())
 
 
 @pytest.mark.parametrize('provider', sorted(LOCALIZATION_RECORD['provider_identities']))
@@ -27,11 +30,21 @@ def test_localization_identities_remain_historical_after_layout_migration(provid
     assert BASELINE['provider_identities'][provider] == record['after']
     assert provider_registry.code_identity(provider) != record['after']
     assert record['before'] != record['after']
-    manifest_sha = LOCALIZATION_RECORD['asset_manifest']['new_sha256']
+    assert LAYOUT_ASSET_RECORD['asset_manifest']['previous_sha256'] == LOCALIZATION_RECORD['asset_manifest']['new_sha256']
+    manifest_sha = LAYOUT_ASSET_RECORD['asset_manifest']['new_sha256']
+    assert manifest_sha != LOCALIZATION_RECORD['asset_manifest']['new_sha256']
     for name in record['bindings']:
         definition = json.loads((provider_registry.ROOT/name).read_text())
         binding = definition.get('runtime', definition)
         assert binding['assets_manifest_sha256'] == manifest_sha
+
+
+def test_layout_asset_preparation_preserves_pending_gate_bytes():
+    gate_raw = (provider_registry.ROOT / MODULE.GATE).read_bytes()
+    gate = LAYOUT_ASSET_RECORD['capability_gate']
+    assert hashlib.sha256(gate_raw).hexdigest() == gate['before_sha256'] == gate['after_sha256']
+    assert gate['written'] is False
+    assert LAYOUT_ASSET_RECORD['formal_generation_revalidation_performed'] is False
 
 
 def test_localized_recipe_gate_preserves_history_without_current_admission():
