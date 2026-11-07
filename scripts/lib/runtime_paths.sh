@@ -64,6 +64,12 @@ sim_platform_runtime_environment() {
 
 sim_platform_runtime_paths() {
   local project_root="$1"
+  # A cached package must never share mutable file inodes with an environment.
+  # Reflink clones have independent inodes; hardlinks and symlinks do not.
+  case "${UV_LINK_MODE:-copy}" in
+    copy|clone) export UV_LINK_MODE="${UV_LINK_MODE:-copy}" ;;
+    *) echo "UV_LINK_MODE must be copy or clone; shared hardlink/symlink installs are forbidden." >&2; return 2 ;;
+  esac
   sim_platform_runtime_environment "$project_root"
   export UV_CACHE_DIR="${UV_CACHE_DIR:-$project_root/.cache/uv}"
   export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$project_root/.runtimes/python}"

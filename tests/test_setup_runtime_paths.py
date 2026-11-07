@@ -71,7 +71,7 @@ def test_local_setup_uses_project_tools_and_cache_environment(tmp_path):
     log = tmp_path / "calls.jsonl"
     recorder = '''#!/usr/bin/python3
 import json,os,sys
-keys = ['UV_CACHE_DIR','UV_PYTHON_INSTALL_DIR','UV_PYTHON_DOWNLOADS','UV_MANAGED_PYTHON',
+keys = ['UV_CACHE_DIR','UV_PYTHON_INSTALL_DIR','UV_PYTHON_DOWNLOADS','UV_MANAGED_PYTHON','UV_LINK_MODE',
         'PIP_CACHE_DIR','npm_config_cache','HF_HUB_CACHE','HUGGINGFACE_HUB_CACHE','HF_XET_CACHE',
         'XDG_CACHE_HOME','MPLCONFIGDIR','TORCH_HOME','NUMBA_CACHE_DIR','CUDA_CACHE_PATH',
         'PYTHONPATH','PYTHONNOUSERSITE','OMNICLIENT_HUB_EXE','OMNICLIENT_HUB_MODE',
@@ -95,6 +95,7 @@ with open(os.environ['CALL_LOG'],'a') as stream:
         assert values["PYTHONNOUSERSITE"] == "1"
         assert values["UV_PYTHON_DOWNLOADS"] == "never"
         assert values["UV_MANAGED_PYTHON"] == "false"
+        assert values["UV_LINK_MODE"] == "copy"
         assert values["HF_HUB_CACHE"] is None
         assert values["UV_PYTHON_INSTALL_DIR"] == str(root / ".runtimes/python")
         assert values["OMNICLIENT_HUB_MODE"] == "exclusive"
@@ -125,6 +126,23 @@ def test_runtime_paths_preserve_explicit_cache_overrides(tmp_path):
     assert values["HUGGINGFACE_HUB_CACHE"] == env["HF_HUB_CACHE"]
     assert values["PATH"].endswith('/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin')
     assert str(Path(env["HOME"])) not in values["PATH"]
+
+
+@pytest.mark.parametrize("mode,allowed", [(None, True), ("copy", True), ("clone", True),
+                                         ("hardlink", False), ("symlink", False)])
+def test_installation_link_mode_never_shares_environment_inodes(tmp_path, monkeypatch, mode, allowed):
+    module = runpy.run_path(str(ROOT / "scripts/setup/setup_generation_maniskill.py"))
+    env = environment(tmp_path)
+    if mode is not None:
+        env["UV_LINK_MODE"] = mode
+    monkeypatch.setattr(os, "environ", env)
+    if allowed:
+        settings = module["installation_environment"](tmp_path / "project")
+        assert settings["UV_LINK_MODE"] == (mode or "copy")
+    else:
+        with pytest.raises(RuntimeError, match="UV_LINK_MODE must be copy or clone"):
+            module["installation_environment"](tmp_path / "project")
+    assert not (tmp_path / "project").exists()
 
 
 @pytest.mark.parametrize("explicit", [False, True])
