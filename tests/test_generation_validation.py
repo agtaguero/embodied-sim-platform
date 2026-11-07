@@ -57,6 +57,36 @@ def test_validation_cli_refuses_live_control_directory(tmp_path):
     assert result.value.code == 2
 
 
+@pytest.mark.parametrize("gate_kind", ["current", "historical"])
+@pytest.mark.parametrize("argument", ["--evidence-output", "--report"])
+@pytest.mark.parametrize("alias", [False, True])
+def test_validation_cli_cannot_write_current_or_historical_gate(tmp_path, monkeypatch, gate_kind, argument, alias):
+    from local_platform.generation import catalog, service
+    project = tmp_path / "project"
+    current = project / "config/generation/capability-gate.json"
+    historical = project / "docs/validation/validation-generation-capabilities.json"
+    for path in (current, historical):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'original immutable gate bytes\n')
+    monkeypatch.setattr(validation, "ROOT", project)
+    monkeypatch.setattr(catalog, "EVIDENCE_PATH", current)
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(project))
+    def forbidden(*args, **kwargs):
+        pytest.fail("Protected output must be rejected before catalog probes or worker creation")
+    monkeypatch.setattr(catalog, "get_catalog", forbidden)
+    monkeypatch.setattr(service, "GenerationService", forbidden)
+    output = current if gate_kind == "current" else historical
+    if alias:
+        link = tmp_path / "gate-alias.json"
+        link.symlink_to(output)
+        output = link
+    data = tmp_path / "data"
+    with pytest.raises(SystemExit) as result:
+        validation.main(["--recipe-id", "test-task", "--data-dir", str(data), argument, str(output)])
+    assert result.value.code == 2 and not data.exists()
+    assert current.read_bytes() == historical.read_bytes() == b'original immutable gate bytes\n'
+
+
 @pytest.mark.parametrize("count", [1, 2, 9])
 def test_diagnostics_cannot_emit_formal_admission_evidence(tmp_path, count):
     with pytest.raises(SystemExit) as result:

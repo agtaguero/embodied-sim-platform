@@ -21,7 +21,7 @@ from local_platform.runtime_paths import runtime_python, runtime_source
 from .acceptance import admission_display_fields, evidence_meets_minimum
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE_PATH = ROOT / "docs/validation/validation-generation-capabilities.json"
+EVIDENCE_PATH = ROOT / "config/generation/capability-gate.json"
 SOLVERS = ("PickCube-v1", "PushCube-v1", "StackCube-v1", "PegInsertionSide-v1",
            "PlugCharger-v1", "PlaceSphere-v1", "PullCubeTool-v1", "LiftPegUpright-v1",
            "PullCube-v1", "DrawTriangle-v1", "DrawSVG-v1", "StackPyramid-v1")

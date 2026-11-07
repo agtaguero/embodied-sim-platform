@@ -1,4 +1,10 @@
 {
+  "pending_mimicgen_gate_subset": {
+    "canonical_encoding": "json sort_keys=true, separators=(comma,colon), ensure_ascii=false, UTF-8; full selected recipe rows keyed by recipe ID",
+    "canonical_sha256": "2779fb6c7f7f8bfa8fed0378f7155e8d400b04b4fb1b3cd07e9e36a147818c58",
+    "recipe_count": 43,
+    "source": "docs/validation/validation-generation-capabilities.json"
+  },
   "protected_evidence_sha256": {
     "docs/validation/validation-generation-capabilities.json": "7df9626d1147883edbe67f4aeb712e7348bf2867820593da732f14024ebd2e5c",
     "docs/validation/validation-mimicgen-runtime-localization-20261103.json": "1e47601b658c1564de8d381369f0e7c5d056ac48831a73a1837730e35ad62133"

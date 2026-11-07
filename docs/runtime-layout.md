@@ -68,6 +68,12 @@ OFT 推理保持其原 Torch 版本。受限权重转换使用独立的 `envs/of
 已保存的旧 manifest、原生结果、评测分母及报告保持原字节，不能修改摘要让旧资格
 继续通过。原生功能的验证范围与完整长测成绩分别记录；既有 RoboDojo 暂缓决定不变。
 
+当前生成准入索引为 `config/generation/capability-gate.json`。它先复制迁移前索引，
+仅在本轮新执行身份完成实际生成与适用审计后更新对应条目。
+`docs/validation/validation-generation-capabilities.json` 保留迁移前原字节，作为历史
+记录；新报告、计划和数据单独保存，不回写历史条目。43 项既有 MimicGen 待重验
+状态在新旧索引中都继续保留。
+
 ## 缓存和数据精简
 
 复制迁移可能把 uv 的目录链接解引用为重复实体树。`scripts/dev/compact_uv_cache.py`

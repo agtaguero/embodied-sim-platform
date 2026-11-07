@@ -114,8 +114,12 @@ def main(argv=None):
     from local_platform.generation import catalog
     from local_platform.generation.dataset import atomic_json, digest, read_json
     from local_platform.generation.service import GenerationService, TERMINAL
-    if args.evidence_output and args.evidence_output.resolve() == catalog.EVIDENCE_PATH.resolve():
-        parser.error("Evidence output must be separate from the repository capability gate; review it before merging")
+    protected_gates = {catalog.EVIDENCE_PATH.resolve(),
+                       (ROOT / "docs/validation/validation-generation-capabilities.json").resolve()}
+    for output in (args.evidence_output, args.report):
+        if output is not None and output.resolve() in protected_gates:
+            parser.error("Validation outputs must be separate from both the current capability gate "
+                         "and the read-only historical gate; review new evidence before merging")
     data_dir.mkdir(parents=True, exist_ok=True)
     report_path = args.report or data_dir / ("validation-" + args.recipe_id.replace("/", "_") + ".json")
     started = datetime.now(timezone.utc).isoformat()

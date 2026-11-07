@@ -7,7 +7,8 @@ import pytest
 
 from local_platform.generation import robocasa_mimicgen_assets as assets
 from local_platform.generation.acceptance import admission_evidence_fields, evidence_meets_minimum
-from local_platform.generation import provider_registry
+from local_platform.generation.dataset import canonical
+from local_platform.generation import catalog, provider_registry
 from runtime_layout_identity_baseline import BASELINE, retired_provider_identity
 
 
@@ -45,6 +46,12 @@ def test_layout_asset_preparation_preserves_pending_gate_bytes():
     assert hashlib.sha256(gate_raw).hexdigest() == gate['before_sha256'] == gate['after_sha256']
     assert gate['written'] is False
     assert LAYOUT_ASSET_RECORD['formal_generation_revalidation_performed'] is False
+    current = json.loads(catalog.EVIDENCE_PATH.read_bytes())['recipes']
+    affected = {key: row for key, row in current.items()
+                if key.startswith('robocasa.') and key.endswith('.mimicgen.v1')}
+    frozen = BASELINE['pending_mimicgen_gate_subset']
+    assert len(affected) == frozen['recipe_count'] == 43
+    assert hashlib.sha256(canonical(affected)).hexdigest() == frozen['canonical_sha256']
 
 
 def test_localized_recipe_gate_preserves_history_without_current_admission():
