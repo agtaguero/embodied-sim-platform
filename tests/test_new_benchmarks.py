@@ -23,7 +23,7 @@ def spec(benchmark, task, **changes):
 
 @pytest.mark.parametrize("benchmark,count", [("robocasa", 365), ("robotwin", 50), ("simpler", 72)])
 def test_frozen_catalog_matches_complete_pinned_source(benchmark, count):
-    source = ROOT / ".runtimes" / f"{benchmark}-source"
+    source = ROOT / ".runtimes/sources" / f"{benchmark}-source"
     if not source.exists():
         pytest.skip("Optional official source checkout unavailable")
     generator = ROOT / "config/runtime-specs" / benchmark / "generate_catalog.py"
