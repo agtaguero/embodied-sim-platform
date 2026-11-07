@@ -1,6 +1,7 @@
 """Official initialization rejection boundaries without a native engine."""
 import random
 import sys
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import numpy as np
@@ -174,3 +175,23 @@ def test_successful_setup_keeps_original_arguments_and_returns_no_diagnostic(off
                          4, seed=123, now_ep_num=5, is_test=False)
     assert calls == [{'seed': 123, 'now_ep_num': 5, 'is_test': False}]
     assert events == []
+
+
+@pytest.mark.parametrize('provider', [recorder, semantic])
+@pytest.mark.parametrize('binding', ['explicit_cache', 'runtime_root', 'repository_default'])
+def test_cache_location_does_not_depend_on_source_directory_depth(tmp_path, monkeypatch, official, provider, binding):
+    spec, envs, calls, events, emit = harness(tmp_path, monkeypatch, official, provider, 'unstable_setup_always')
+    spec['execution']['runtime_root'] = str(tmp_path / 'separate-runtime-root')
+    if binding == 'explicit_cache':
+        expected = tmp_path / 'explicit-cache'
+        spec['execution']['cache_root'] = str(expected)
+    else:
+        spec['execution'].pop('cache_root')
+        expected = tmp_path / 'separate-runtime-root/.cache'
+        if binding == 'repository_default':
+            spec['execution'].pop('runtime_root')
+            expected = Path(provider.__file__).resolve().parents[2] / '.cache'
+    observed = []
+    monkeypatch.setattr(provider, '_activate', lambda source, cache: observed.append((source, cache)))
+    provider.generate(spec, tmp_path / 'output', emit)
+    assert observed == [(tmp_path, expected)]

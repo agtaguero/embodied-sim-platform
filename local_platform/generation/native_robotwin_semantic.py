@@ -177,7 +177,8 @@ def generate(spec, output_dir, emit):
     reason = asset_reason(source, task, kind)
     if reason:
         raise RuntimeError(reason)
-    cache = Path(execution.get("cache_root", source.parent.parent / ".cache"))
+    runtime_root = Path(execution.get("runtime_root", Path(__file__).resolve().parents[2]))
+    cache = Path(execution.get("cache_root", runtime_root / ".cache"))
     previous_cwd = Path.cwd()
     os.chdir(source)
     try:
