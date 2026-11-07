@@ -103,7 +103,8 @@ def installation_text(path, environment):
     return (path.name == "pyvenv.cfg" or relative.parts[0] == "bin"
             or path.suffix in (".pth", ".egg-link", ".pc", ".la")
             or path.name.startswith("__editable__") and path.suffix == ".py"
-            or path.name in ("sitecustomize.py", "direct_url.json"))
+            or path.name in ("sitecustomize.py", "direct_url.json")
+            or relative == Path("generation-runtime.json"))
 
 
 def build_plan(root):
@@ -173,7 +174,16 @@ def apply(plan, journal, expected):
     if sha(json_bytes(plan)) != expected:
         raise ValueError("Plan digest mismatch")
     root = Path(plan["root"])
-    if journal.exists():
+    journal = Path(journal).absolute()
+    # A journal must survive every move, including paths reached through links.
+    # Creating it under a moved tree would also change the reviewed installation.
+    for move in plan["moves"]:
+        for name in ("source", "destination"):
+            tree = Path(move[name])
+            for candidate in (journal, journal.resolve()):
+                if candidate == tree or tree in candidate.parents:
+                    raise ValueError("Journal must be outside every moving runtime tree")
+    if journal.exists() or journal.is_symlink():
         raise ValueError("Journal already exists; inspect or roll back the interrupted migration")
     # Rebuild before any write so stale inode/content/targets cannot be applied.
     if build_plan(root) != plan:
@@ -212,66 +222,126 @@ def apply(plan, journal, expected):
         path = Path(link["destination"])
         if not path.is_symlink() or os.readlink(path) != link["before"]:
             raise ValueError(f"Changed installation link: {path}")
-        state["links"].append(index); save()
         temporary = path.with_name(path.name + ".runtime-layout-new")
         if temporary.exists() or temporary.is_symlink():
             raise ValueError(f"Link staging collision: {temporary}")
+        state["links"].append(index)
+        state.setdefault("link_staging", []).append(index)
+        save()
         temporary.symlink_to(link["after"])
         temporary.replace(path)
+        state["link_staging"].remove(index); save()
     state["status"] = "relocated_requires_validation"; save()
     return state
 
 
 def rollback(journal):
+    journal = Path(journal).absolute()
     plan = json.loads((journal / "plan.json").read_text())
     state = json.loads((journal / "state.json").read_text())
     if state.get("plan_sha256") != sha(json_bytes(plan)):
         raise ValueError("Journal plan digest mismatch")
     if state["status"] == "rolled_back":
         return state
-    # Reject a changed installation or damaged backup before the first reversal.
-    for index in state["links"]:
-        link = plan["links"][index]; path = Path(link["destination"])
-        if not path.is_symlink() or os.readlink(path) not in (link["before"], link["after"]):
-            raise ValueError(f"Refusing to overwrite changed link: {path}")
-    for index in state["edits"]:
-        edit = plan["edits"][index]; path = Path(edit["destination"])
-        if sha(path.read_bytes()) not in (edit["before_sha256"], edit["after_sha256"]):
-            raise ValueError(f"Refusing to overwrite changed installation file: {path}")
-        if sha((journal / "originals" / str(index)).read_bytes()) != edit["before_sha256"]:
-            raise ValueError("Rollback backup digest mismatch")
-    for move in state["moves"]:
+    root = Path(plan["root"])
+
+    def save():
+        atomic(journal / "state.json", json_bytes(state))
+
+    def move_location(move):
         source, destination = Path(move["source"]), Path(move["destination"])
-        present = source if source.exists() and not destination.exists() else destination
-        if (source.exists() and destination.exists() or not present.is_dir()
-                or present.is_symlink() or identity(present)["inode"] != move["identity"]["inode"]):
-            raise ValueError(f"Rollback path collision or changed directory: {source}")
-    for index in reversed(state["links"]):
-        link = plan["links"][index]; path = Path(link["destination"])
+        source_present = source.exists() or source.is_symlink()
+        destination_present = destination.exists() or destination.is_symlink()
+        if source_present == destination_present:
+            raise ValueError(f"Rollback path collision or missing directory: {source}")
+        present = source if source_present else destination
+        safe_parents(present, root)
+        if not present.is_dir() or present.is_symlink():
+            raise ValueError(f"Changed rollback directory: {present}")
+        current = identity(present)
+        if any(current[field] != move["identity"][field] for field in ("device", "inode")):
+            raise ValueError(f"Changed rollback directory: {present}")
+        return present
+
+    def current_path(item):
+        original = Path(item["source"])
+        for move in sorted(state["moves"], key=lambda value: -len(value["source"])):
+            source = Path(move["source"])
+            if original == source or source in original.parents:
+                return move_location(move) / original.relative_to(source)
+        return original
+
+    def verify_link(index):
+        link = plan["links"][index]
+        path = current_path(link)
+        safe_parents(path, root)
         if not path.is_symlink() or os.readlink(path) not in (link["before"], link["after"]):
             raise ValueError(f"Refusing to overwrite changed link: {path}")
-        temporary = path.with_name(path.name + ".runtime-layout-rollback")
-        if temporary.exists() or temporary.is_symlink():
-            raise ValueError(f"Rollback staging collision: {temporary}")
-        temporary.symlink_to(link["before"]); temporary.replace(path)
-    for index in reversed(state["edits"]):
-        edit = plan["edits"][index]; path = Path(edit["destination"])
-        if sha(path.read_bytes()) not in (edit["before_sha256"], edit["after_sha256"]):
+        for suffix, expected, owners in (
+            (".runtime-layout-new", link["after"], state.get("link_staging", [])),
+            (".runtime-layout-rollback", link["before"], state.get("rollback_link_staging", [])),
+        ):
+            temporary = path.with_name(path.name + suffix)
+            if temporary.exists() or temporary.is_symlink():
+                if index not in owners or not temporary.is_symlink() or os.readlink(temporary) != expected:
+                    raise ValueError(f"Unowned or changed link staging file: {temporary}")
+        return path
+
+    def verify_edit(index):
+        edit = plan["edits"][index]
+        path = current_path(edit)
+        safe_parents(path, root)
+        if (path.is_symlink() or not path.is_file()
+                or stat.S_IMODE(path.stat().st_mode) != edit["mode"]
+                or sha(path.read_bytes()) not in (edit["before_sha256"], edit["after_sha256"])):
             raise ValueError(f"Refusing to overwrite changed installation file: {path}")
-        atomic(path, (journal / "originals" / str(index)).read_bytes(), edit["mode"])
+        original = journal / "originals" / str(index)
+        if original.is_symlink() or sha(original.read_bytes()) != edit["before_sha256"]:
+            raise ValueError("Rollback backup digest mismatch")
+        return path
+
+    # Validate the entire current state before any reversal. Locations are inferred
+    # from directory identities, so a crash after rename but before save is safe.
+    for move in state["moves"]:
+        move_location(move)
+    for index in state["links"]:
+        verify_link(index)
+    for index in state["edits"]:
+        verify_edit(index)
+    state["status"] = "rolling_back"; save()
+    for index in reversed(state["links"]):
+        link = plan["links"][index]; path = verify_link(index)
+        pending_apply = path.with_name(path.name + ".runtime-layout-new")
+        if pending_apply.is_symlink():
+            pending_apply.unlink()  # Its journal ownership and exact target were verified.
+        if index in state.get("link_staging", []):
+            state["link_staging"].remove(index); save()
+        temporary = path.with_name(path.name + ".runtime-layout-rollback")
+        if not temporary.is_symlink() and os.readlink(path) == link["before"]:
+            if index in state.get("rollback_link_staging", []):
+                state["rollback_link_staging"].remove(index); save()
+            continue
+        if not temporary.is_symlink():
+            if index not in state.setdefault("rollback_link_staging", []):
+                state["rollback_link_staging"].append(index)
+            save()
+            temporary.symlink_to(link["before"])
+        temporary.replace(path)
+        state["rollback_link_staging"].remove(index); save()
+    for index in reversed(state["edits"]):
+        edit = plan["edits"][index]; path = verify_edit(index)
+        if sha(path.read_bytes()) != edit["before_sha256"]:
+            atomic(path, (journal / "originals" / str(index)).read_bytes(), edit["mode"])
     for move in reversed(state["moves"]):
         source, destination = Path(move["source"]), Path(move["destination"])
-        if source.exists() and not destination.exists():
-            if identity(source)["inode"] != move["identity"]["inode"]:
-                raise ValueError(f"Changed rollback source: {source}")
+        if move_location(move) == source:
             continue
-        if source.exists() or source.is_symlink() or not destination.is_dir():
-            raise ValueError(f"Rollback path collision: {source}")
-        if identity(destination)["inode"] != move["identity"]["inode"]:
-            raise ValueError(f"Changed rollback destination: {destination}")
+        state["rollback_move_intent"] = move["source"]; save()
         destination.rename(source)
+        state.setdefault("rollback_moves", []).append(move["source"])
+        state.pop("rollback_move_intent", None); save()
     state["status"] = "rolled_back"
-    atomic(journal / "state.json", json_bytes(state))
+    save()
     return state
 
 
