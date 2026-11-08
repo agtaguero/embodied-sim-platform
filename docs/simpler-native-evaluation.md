@@ -58,6 +58,12 @@ sim_platform_runtime_environment "$PWD"
 
 证据根 `.local-data/maintenance/native-modules-20261108/simpler-native/`：
 
+- `octo-bridge-native-invocations.json`：用原脚本的 shell 变量/循环展开并用原始参数定义解析，
+  Python执行器替换成只打印argv的函数，没有运行模型或模拟器。
+  共4任务×2权重×3策略RNG（0、2、4）=24次独立调用，每次原生episode范围[0,24)，
+  合计576例；保留脚本调用顺序、机器人、场景、四元数和全部参数，不把策略RNG当环境seed。
+  三个桌面任务原生horizon=60，茄子入篮任务=120；控制5Hz、仿真500Hz。
+  这是锁定脚本的静态协议证据，不是已完成576例评测。
 - `compile-offline.log`：缓存缺失；`compile-online.log`：旧栈依赖冲突，未安装。
 - `compile-online-fixed.log`、`compile-cudnn8.log`：兼容约束解析；
   `compile-final.log`：最终锁使用已有元数据离线生成。
