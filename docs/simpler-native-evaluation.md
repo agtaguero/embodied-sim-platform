@@ -198,3 +198,23 @@ Linux路径长度限制。策略随最终RPC关闭正常退出；两进程均成
 清理两轮无引用fixture 254文件、892,928字节，
 清单 `../simpler-supervision-completed-tests-files.jsonl.gz`，日志/JUnit保留。
 Octo环境安装与RoboDojo第六轮资产下载仍有实际I/O，未重复启动。
+
+## 冻结预检基础（2026-11-09）
+
+新增无GPU的输入冻结：核对两个独立解释器、Python基座、固定依赖、sys.path、editable
+模块实际解析位置及本环境metadata；拒绝其他环境/源码映射。读取当前模型和tokenizer字节，
+安装锁持有时立即拒绝，不把旧installation报告当当前证明。固定原生源码、实际资产、SAPIEN、
+编码器及执行实现摘要；其余依赖绑定安装metadata，明确不是整个venv/操作系统逐字节审计。
+原生worker显式绑定当前ManiSkill2_real2sim/data，避免继承外部资产环境变量。
+
+文件/树/驱动身份助手由ManiSkill提取为共享 `native_input_identity.py`，其内容核验行为不变，
+ManiSkill冻结将新共享实现纳入摘要，后续仍需重启隔离服务并生成新身份。
+预检/原生委托定向最终21 passed，`preflight-final.log/xml`；此前16项为重叠覆盖。
+真实Simpler环境50项固定依赖检查通过、65项已安装metadata及两处editable源码位置已记录，
+`preflight-simulator-runtime.json`。这不是Octo环境完成、模型前向或整个执行准入。
+清理两轮fixture 360文件、1,921,024字节，
+清单 `../simpler-preflight-completed-tests-files.jsonl.gz`。模型安装尚在进行，冻结/队列接线未完成。
+
+补充拒绝源码目录软链接后，最终覆盖22 passed（`preflight-canonical.log/xml`），包含上述21项；
+新增一轮fixture 221文件、1,220,608字节已清理，
+清单 `../simpler-preflight-canonical-completed-tests-files.jsonl.gz`。服务第9轮尚未为本次共享预检实现重启。

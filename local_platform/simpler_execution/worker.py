@@ -21,6 +21,7 @@ def run(config, socket_path, policy_identity, output):
     if (output / "native-results").exists() or (output / "native-result.json").exists():
         raise FileExistsError("Use a fresh output directory for each native invocation")
     os.environ["DISPLAY"] = ""
+    os.environ["MS2_REAL2SIM_ASSET_DIR"] = str(source / "ManiSkill2_real2sim/data")
     os.chdir(source)  # The original recipe resolves its overlay assets from this checkout.
     tools = native_tools(root, "simpler")
     os.environ["PATH"] = str(Path(tools["ffmpeg"]["command"]).parent) + os.pathsep + os.environ["PATH"]

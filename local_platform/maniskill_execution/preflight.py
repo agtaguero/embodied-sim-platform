@@ -1,60 +1,14 @@
 """Freeze native input bytes outside queue locks, without initializing a GPU."""
-import hashlib
 import json
-import os
 from pathlib import Path
 import subprocess
 
 from ..evaluation_protocols import digest, get_protocol, inspect_sources
+from ..native_input_identity import file_identity, tree_identity, driver_identity
 from ..runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
 from .contract import PROTOCOL_IDS
 from .native import CATALOG, verified_bytes
-
-
-def _stamp(value):
-    return (value.st_dev, value.st_ino, value.st_mode, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
-
-
-def file_identity(path):
-    path = Path(path)
-    if path.is_symlink() or not path.is_file():
-        raise ValueError(f"Native identity requires a regular file: {path}")
-    before = path.stat()
-    checksum = hashlib.sha256()
-    with path.open("rb") as stream:
-        if _stamp(os.fstat(stream.fileno())) != _stamp(before):
-            raise ValueError(f"Native input was replaced before reading: {path}")
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            checksum.update(block)
-        if _stamp(os.fstat(stream.fileno())) != _stamp(before):
-            raise ValueError(f"Native input changed while being read: {path}")
-    if _stamp(before) != _stamp(path.stat()):
-        raise ValueError(f"Native input changed while being frozen: {path}")
-    return {"size_bytes": before.st_size, "sha256": checksum.hexdigest()}
-
-
-def tree_identity(root):
-    root = Path(root)
-    if not root.is_dir() or root.is_symlink():
-        raise ValueError(f"Missing independent native input tree: {root}")
-    entries = {}
-    for base, directories, files in os.walk(root, followlinks=False):
-        directories[:] = sorted(name for name in directories if name != "__pycache__")
-        for name in directories:
-            if (Path(base) / name).is_symlink():
-                raise ValueError(f"Unbound native directory link: {Path(base) / name}")
-        for name in sorted(files):
-            path = Path(base) / name
-            if name.endswith((".pyc", ".pyo")):
-                continue
-            entries[str(path.relative_to(root))] = file_identity(path)
-            if len(entries) > 10_000:
-                raise ValueError("Native input tree exceeds the explicit preflight file budget")
-    if not entries:
-        raise ValueError(f"Empty native input tree: {root}")
-    return {"root": str(root), "files": len(entries), "size_bytes": sum(v["size_bytes"] for v in entries.values()),
-            "sha256": digest(entries)}
 
 
 def inspect_interpreter(project, specification):
@@ -81,15 +35,6 @@ def inspect_interpreter(project, specification):
     value.update(import_paths=paths, metadata_sha256=digest({path: file_identity(path) for path in metadata}),
                  venv_config=file_identity(environment / "pyvenv.cfg"))
     return value
-
-
-def driver_identity():
-    path = Path("/proc/driver/nvidia/version")
-    with path.open("rb") as stream:
-        value = stream.read(16 * 1024 + 1)
-    if len(value) > 16 * 1024 or not value.startswith(b"NVRM version:"):
-        raise ValueError("Unable to identify the loaded NVIDIA driver")
-    return {"loaded_version": value.decode("utf-8").strip(), "sha256": hashlib.sha256(value).hexdigest()}
 
 
 def freeze(project, *, protocol_id, configurations):
@@ -138,7 +83,7 @@ def freeze(project, *, protocol_id, configurations):
     implementation_names = ["local_platform/maniskill_execution/" + name for name in
                             ("__init__.py", "native.py", "results.py", "contract.py", "preflight.py", "process.py", "models.py", "service.py")]
     implementation_names += ["local_platform/runtime_identity.py", "local_platform/runtime_paths.py",
-                             "local_platform/native_processes.py", "local_platform/native_execution_service.py", "scripts/lib/runtime_paths.sh",
+                             "local_platform/native_processes.py", "local_platform/native_input_identity.py", "local_platform/native_execution_service.py", "scripts/lib/runtime_paths.sh",
                              CATALOG, "config/runtime-specs/maniskill/tasks.json",
                              "config/runtime-specs/maniskill/native-evaluation.json"]
     value = {"schema_version": "maniskill-native-preflight.v1", "protocol_id": protocol_id,
