@@ -5,6 +5,7 @@ import grpc
 import numpy as np
 import pytest
 
+from local_platform.integration.bindings import digest
 from local_platform.integration import INPUT_PROFILE, OUTPUT_PROFILE, resolve_binding
 from local_platform.policy_client import PolicyClient, PolicyClientV2, PolicyError
 from local_platform.policy_runtime import PolicyCore, PolicyServiceV2, Rejected
@@ -47,7 +48,11 @@ class ExplicitSyntheticAdapter:
 def bound_client(monkeypatch):
     monkeypatch.setattr("local_platform.vla.policy.VLAPolicy", ExplicitSyntheticAdapter)
     model = {"id": "test-v2", "algorithm": "pi05-libero", "status": "READY", "model_kind": "vision_language_action"}
-    plan = resolve_binding(model, {"benchmark_id": "robotwin", "id": "test-task", "suite": "bimanual"})
+    plan = resolve_binding(model, {"benchmark_id": "libero", "id": "test-task", "suite": "libero_10"})
+    # Exercise single-command transport with a synthetic policy, independently
+    # of the real checkpoint's default chunk length.
+    plan["execution_horizon"] = 1
+    plan["sha256"] = digest({key: value for key, value in plan.items() if key != "sha256"})
     config = {"vla_key": "pi05-libero", "max_contexts": 1, "token": "test-only-private-token-v2",
         "integration_plan": plan,
         "scope": {"project_id": "local", "run_id": "test-run", "attempt_id": "attempt", "shard_id": "shard", "policy_epoch": "epoch"},
@@ -74,7 +79,7 @@ def observation():
                               "frame": "world", "reference_point": "tool", "units": "m,xyzw"},
                       "gripper": {"kind": "gripper_opening", "values": [.1], "units": "fraction"}},
             "frames": {"world_from_robot_base": np.eye(4).tolist()}, "instruction": "move a block",
-            "provenance": {"benchmark": "robotwin", "robot": "aloha-agilex", "controlled_arm": "left"}}
+            "provenance": {"benchmark": "libero", "robot": "Panda", "controlled_arm": "right"}}
 
 
 def test_v2_real_rpc_replays_without_consuming_and_replans_each_trajectory(bound_client):

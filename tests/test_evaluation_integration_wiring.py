@@ -74,7 +74,7 @@ def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", r
         manager.models.db.close()
 
 
-@pytest.mark.parametrize("benchmark", ["libero", "maniskill", "robocasa", "robotwin", "simpler"])
+@pytest.mark.parametrize("benchmark", ["libero"])
 def test_frozen_plan_reaches_worker_v2_dispatch(tmp_path, monkeypatch, benchmark):
     spec, client_path, client = policy_handoff(tmp_path, monkeypatch, benchmark)
     spec["source_path"] = str(tmp_path / "configured native source")

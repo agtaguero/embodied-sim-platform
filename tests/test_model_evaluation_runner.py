@@ -13,7 +13,7 @@ from local_platform.integration.bindings import digest, resolve_binding, make_ev
 from local_platform.runners import model_evaluation as runner
 
 
-def inputs(benchmark="robotwin", episodes=2, task_id="test-task"):
+def inputs(benchmark="libero", episodes=2, task_id="test-task"):
     model = dict(id="test-model", algorithm="pi05-libero", status="READY", model_kind="vision_language_action")
     task = dict(id=task_id, benchmark_id=benchmark, suite="libero_spatial" if benchmark == "libero" else "test",
                 max_episode_steps=3, supported_robots=["panda"], default_robot="panda")
@@ -132,9 +132,9 @@ def test_native_success_stops_and_does_not_invent_extra_actions(harness):
     assert episodes[0]["steps"] == provenance["action_trace"]["row_count"] == 2
 
 
-def test_maniskill_once_success_keeps_final_success_separate(harness):
+def test_transient_success_keeps_final_success_separate(harness):
     harness.success_step, harness.stop_on_success = 1, False
-    episodes, _, _, _ = harness.run(*inputs("maniskill", episodes=1))
+    episodes, _, _, _ = harness.run(*inputs("libero", episodes=1))
     assert episodes[0]["success"] and not episodes[0]["success_at_end"]
     assert episodes[0]["steps"] == 3
 
@@ -152,7 +152,7 @@ def test_policy_error_after_transient_native_success_preserves_evidence(harness)
     from local_platform.rpc import policy_pb2 as p
     harness.success_step, harness.stop_on_success, harness.error_after = 1, False, 1
     harness.policy_error = policy_client.PolicyError(p.Error(code="POLICY_ERROR", detail="second inference fails", command_accepted=True))
-    episodes, _, _, _ = harness.run(*inputs("maniskill", episodes=1))
+    episodes, _, _, _ = harness.run(*inputs("libero", episodes=1))
     assert episodes[0]["outcome"] == "POLICY_ERROR" and not episodes[0]["success"]
     assert episodes[0]["native_success"] and episodes[0]["success_at_end"]
     assert episodes[0]["steps"] == 1
@@ -188,11 +188,11 @@ def test_frozen_protocol_and_binding_cannot_drift(change):
     spec, config = inputs()
     if change == "spec": spec["max_steps"] += 1
     elif change == "protocol": config["model_identity"]["protocol"]["seed"] += 1
-    elif change == "plan": config["integration_plan"]["controlled_arm"] = "right"
+    elif change == "plan": config["integration_plan"]["controlled_arm"] = "left"
     elif change == "protocol_profile":
         config["model_identity"]["protocol"]["io_profile_id"] = "libero-model-input-v1"
         config["model_identity"]["protocol_sha256"] = digest(config["model_identity"]["protocol"])
-    else: config["model_identity"]["integration_plan"]["controlled_arm"] = "right"
+    else: config["model_identity"]["integration_plan"]["controlled_arm"] = "left"
     with pytest.raises(ValueError): runner._validate_protocol(spec, config)
 
 

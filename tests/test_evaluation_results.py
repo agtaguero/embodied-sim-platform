@@ -57,8 +57,8 @@ def evidence(benchmark="libero", *, legacy=False):
     return result, spec, fixed, content
 
 
-@pytest.mark.parametrize("benchmark", ["libero", "maniskill", "simpler", "robocasa", "robotwin"])
-def test_native_failure_is_a_valid_zero_score_for_every_benchmark(tmp_path, benchmark):
+@pytest.mark.parametrize("benchmark", ["libero"])
+def test_native_failure_is_a_valid_zero_score(tmp_path, benchmark):
     result, spec, fixed, content = evidence(benchmark)
     validate_integrated_score(result, spec, fixed)
     path = tmp_path / "policy-actions.jsonl"
@@ -81,7 +81,7 @@ def test_incomplete_or_inconsistent_cases_are_rejected(section, patch):
 
 
 def test_accepted_policy_error_counts_as_failed_case_even_after_native_success():
-    result, spec, fixed, _ = evidence("maniskill")
+    result, spec, fixed, _ = evidence("libero")
     result["episodes"][0].update(outcome="POLICY_ERROR", policy_error="inference failed", native_success=True)
     result["provenance"]["policy_error_cases"] = 1
     validate_integrated_score(result, spec, fixed)

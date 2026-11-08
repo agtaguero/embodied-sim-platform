@@ -1,15 +1,8 @@
-"""Historical LIBERO v1 conversion helpers and numerical geometry primitives.
-
-New evaluations exchange integration.schema contracts. Checkpoint-specific
-encoding and action decoding live in vla.checkpoint_bridge. The legacy helpers
-below remain solely to inspect historical v1 behavior; they must not be used by
-the generic runner or native benchmark adapters.
-"""
+"""Shared physical geometry and native LIBERO tensor validation."""
 from __future__ import annotations
 
 import numpy as np
 
-from .bindings import validate_binding
 from local_platform.vla.profile import OBSERVATIONS
 
 
@@ -61,78 +54,6 @@ def compose_delta_pose(position, quaternion, delta_position, delta_rotation, fra
     else:
         raise ValueError("Unknown delta pose reference frame")
     return result_position.astype(np.float32), unit_quaternion(result_rotation).astype(np.float32)
-
-
-def decode_source_action(action):
-    """Decode LIBERO OSC controller units, not model-normalized latent actions.
-
-Pinned robosuite osc_pose.json: xyz scale .05 m, axis-angle scale .5 rad.
-The installed model adapters have already applied their official normalization
-and gripper transform. Native Panda -1 means open and +1 means close.
-"""
-    action = _finite(action, (7,), "LIBERO source command")
-    if np.any(np.abs(action) > 1.000001):
-        raise ValueError("Source command exceeds its registered [-1,1] bounds")
-    action = np.clip(action, -1., 1.)
-    return {"delta_position": (action[:3] * .05).astype(np.float32),
-            "delta_rotation": (action[3:6] * .5).astype(np.float32),
-            "gripper_open": float((1. - action[6]) / 2.)}
-
-
-def _image(value, orientation):
-    image = np.asarray(value)
-    if image.dtype != np.uint8 or image.ndim != 3 or image.shape[2] != 3 or min(image.shape[:2]) < 1:
-        raise ValueError("Camera must be a real uint8 HWC RGB image")
-    if image.shape[:2] != (256, 256):
-        from PIL import Image
-        image = np.asarray(Image.fromarray(image).resize((256, 256), Image.Resampling.BILINEAR))
-    if orientation == "upright":
-        # The original adapters rotate native LIBERO pixels by 180 degrees.
-        # Invert that input convention here so unrelated cameras remain upright.
-        image = image[::-1, ::-1]
-    elif orientation != "libero_raw":
-        raise ValueError("Camera orientation must be declared, not guessed")
-    return np.ascontiguousarray(image)
-
-
-def encode_observation(observation, plan):
-    """Map actual robot observations into the frozen checkpoint input profile.
-
-The optional wrist fallback reuses real pixels and is declared in BindingPlan.
-No object/goal truth, synthetic image, or missing robot state is invented.
-"""
-    validate_binding(plan)
-    if not isinstance(observation, dict):
-        raise ValueError("Canonical observation must be a dictionary")
-    images = observation.get("images")
-    if not isinstance(images, dict) or "front" not in images:
-        raise ValueError("A real front camera is required")
-    wrist = images.get("wrist")
-    if wrist is None:
-        if plan.get("camera_fallback") != "reuse_real_camera":
-            raise ValueError("A wrist camera or registered real-camera fallback is required")
-        wrist = images["front"]
-    orientation = observation.get("image_orientation")
-    position = _finite(observation.get("ee_position"), (3,), "ee_position")
-    quaternion = unit_quaternion(observation.get("ee_quaternion"))
-    if "gripper_qpos" in observation:
-        if orientation != "libero_raw":
-            raise ValueError("Raw Panda joint positions are only accepted from declared LIBERO observations")
-        gripper = _finite(observation["gripper_qpos"], (2,), "Panda gripper_qpos")
-    else:
-        opening = observation.get("gripper_open")
-        if (isinstance(opening, (bool, np.bool_)) or not isinstance(opening, (int, float, np.integer, np.floating))
-                or not np.isfinite(opening) or not 0 <= opening <= 1):
-            raise ValueError("Measured gripper opening fraction must be in [0,1]")
-        # Explicit virtual Panda input encoding, derived from measured opening.
-        gripper = np.array([.04 * opening, -.04 * opening])
-    result = {"agentview_image": _image(images["front"], orientation),
-              "robot0_eye_in_hand_image": _image(wrist, orientation),
-              "robot0_eef_pos": position.astype(np.float32),
-              "robot0_eef_quat": quaternion.astype(np.float32),
-              "robot0_gripper_qpos": gripper.astype(np.float32)}
-    validate_model_observation(result)
-    return result
 
 
 def validate_model_observation(observation):

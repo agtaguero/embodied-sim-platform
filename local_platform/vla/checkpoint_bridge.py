@@ -1,10 +1,9 @@
 """The three frozen LIBERO checkpoints' boundary to physical robot IO.
 
-Simulator adapters never construct these checkpoint tensors or decode LIBERO
-controller units. Native LIBERO observations remain byte-identical. Transfers
-use an explicitly frozen *virtual* Panda frame; identifying another robot's
-control point with the Panda observation point is an experimental assumption,
-not a claim of camera or tool calibration.
+Simulator adapters do not construct checkpoint tensors or decode controller
+units. Only native LIBERO observations are registered; no virtual robot transfer
+or replacement camera is accepted. The measured reference remains shared with
+the separate resource-evaluation contract.
 """
 from __future__ import annotations
 
@@ -53,39 +52,21 @@ SOURCE_REFERENCE = {
 
 
 def mapping_for_benchmark(benchmark, robot_id=None, controlled_arm=None):
-    """Pure-data binding descriptor, including every lossy transfer choice.
-
-    Unknown targets get a descriptor so the catalog can explain pending support;
-    they cannot pass the runtime bridge's source/target validation.
-    """
-    robot_id = robot_id if isinstance(robot_id, str) else None
-    reference_points = {
-        "libero": SOURCE_REFERENCE_POINT,
-        "maniskill": {"panda": "panda_hand_tcp", "panda_wristcam": "panda_hand_tcp",
-                      "fetch": "gripper_link"}.get(robot_id, "unsupported_controller"),
-        "simpler": {"google_robot_static": "link_gripper_tcp", "widowx": "ee_gripper_link",
-                    "widowx_sink_camera_setup": "ee_gripper_link"}.get(robot_id, "unsupported_controller"),
-        "robocasa": "gripper0_right_grip_site" if robot_id == "PandaOmron" else "unsupported_controller",
-        "robotwin": f"native_{controlled_arm}_ee_reference" if controlled_arm in {"left", "right"}
-                    and robot_id == "aloha-agilex" else "unsupported_controller",
-    }
-    native = benchmark == "libero"
+    """Descriptor for the registered native LIBERO Panda boundary."""
+    if benchmark != "libero" or robot_id != "Panda" or controlled_arm != "right":
+        raise ValueError("LIBERO checkpoint mapping requires native LIBERO Panda/right")
     return {
         "arm_state": "arm", "gripper_state": "gripper", "gripper_joints_state": "gripper_joints",
         "front_camera_role": "front", "wrist_camera_role": "wrist",
-        "camera_fallback": "forbidden" if native else "reuse_real_camera",
-        "image_resize": "native_256_exact" if native else "preserve_aspect_pad_256",
-        "frame_strategy": "native_libero_world" if native else "virtual_libero_world_from_target_base",
-        "target_frame": "world" if benchmark in {"libero", "robotwin"} else "robot_base",
-        "target_reference_point": reference_points.get(benchmark, "unsupported_controller"),
-        "source_reference_point": SOURCE_REFERENCE_POINT,
-        "reference_point_strategy": "native_exact" if native else "experimental_identity_tcp",
-        "quaternion_strategy": "native_exact" if native else "nearest_source_reference_hemisphere",
-        "gripper_strategy": "native_joint_positions" if native else "virtual_panda_from_measured_opening",
+        "camera_fallback": "forbidden", "image_resize": "native_256_exact",
+        "frame_strategy": "native_libero_world", "target_frame": "world",
+        "target_reference_point": SOURCE_REFERENCE_POINT, "source_reference_point": SOURCE_REFERENCE_POINT,
+        "reference_point_strategy": "native_exact", "quaternion_strategy": "native_exact",
+        "gripper_strategy": "native_joint_positions",
         "source_reference": copy.deepcopy(SOURCE_REFERENCE),
         "source_world_from_robot_base": copy.deepcopy(SOURCE_REFERENCE["world_from_robot_base"]),
         "quaternion_reference_xyzw": list(SOURCE_REFERENCE["quaternion_reference_xyzw"]),
-        "calibration": "native_source" if native else "virtual_frame_and_tcp_assumption_not_physical_calibration",
+        "calibration": "native_source",
     }
 
 
@@ -111,8 +92,6 @@ def _checked_mapping(observation, plan):
     expected = mapping_for_benchmark(plan.get("benchmark_id"), plan.get("robot_id"), plan.get("controlled_arm"))
     if plan.get("observation_mapping") != expected or plan.get("action_mapping") != action_mapping():
         raise ValueError("Checkpoint mapping differs from its frozen physical semantics")
-    if expected["target_reference_point"] == "unsupported_controller":
-        raise ValueError("Checkpoint mapping has no registered target reference point")
     provenance = observation["provenance"]
     for source_key, target_key in (("benchmark", "benchmark_id"), ("robot", "robot_id"),
                                    ("controlled_arm", "controlled_arm")):
@@ -125,100 +104,38 @@ def _checked_mapping(observation, plan):
         raise ValueError("Observation arm frame/reference point differs from the checkpoint mapping")
     if gripper.get("kind") != "gripper_opening":
         raise ValueError("Checkpoint requires a measured gripper opening")
-    if not expected["frame_strategy"] == "native_libero_world" and "world_from_robot_base" not in observation["frames"]:
-        raise ValueError("Transfer requires a measured world_from_robot_base transform")
     return expected
 
 
-def _multiply(left, right):
-    import numpy as np
-    lv, lw, rv, rw = left[:3], left[3], right[:3], right[3]
-    return np.r_[lw * rv + rw * lv + np.cross(lv, rv), lw * rw - np.dot(lv, rv)]
-
-
-def _matrix_quaternion(matrix):
-    """Unit xyzw quaternion from a proper rotation, with no hemisphere choice."""
-    import numpy as np
-    m = np.asarray(matrix, dtype=np.float64)
-    # The symmetric eigenproblem is stable at pi, unlike trace-only formulas.
-    k = np.array([[m[0, 0]-m[1, 1]-m[2, 2], m[0, 1]+m[1, 0], m[0, 2]+m[2, 0], m[2, 1]-m[1, 2]],
-                  [m[0, 1]+m[1, 0], m[1, 1]-m[0, 0]-m[2, 2], m[1, 2]+m[2, 1], m[0, 2]-m[2, 0]],
-                  [m[0, 2]+m[2, 0], m[1, 2]+m[2, 1], m[2, 2]-m[0, 0]-m[1, 1], m[1, 0]-m[0, 1]],
-                  [m[2, 1]-m[1, 2], m[0, 2]-m[2, 0], m[1, 0]-m[0, 1], np.trace(m)]])
-    _, vectors = np.linalg.eigh(k)
-    return vectors[:, -1]
-
-
-def _source_from_observation_frame(observation, mapping):
-    import numpy as np
-    if mapping["frame_strategy"] == "native_libero_world":
-        return np.eye(4)
-    source_from_base = np.asarray(mapping["source_world_from_robot_base"], dtype=np.float64)
-    if observation["state"][mapping["arm_state"]]["frame"] == "robot_base":
-        return source_from_base
-    world_from_base = np.asarray(observation["frames"]["world_from_robot_base"], dtype=np.float64)
-    return source_from_base @ np.linalg.inv(world_from_base)
-
-
-def _image(camera, native):
+def _image(camera):
     import numpy as np
     pixels = camera["data"]
-    if native:
-        if camera["orientation"] != "libero_raw" or pixels.shape != (256, 256, 3):
-            raise ValueError("Native LIBERO checkpoint input requires its exact raw 256 RGB cameras")
-        return np.ascontiguousarray(pixels)
-    if camera["orientation"] != "upright":
-        raise ValueError("Transferred cameras must explicitly provide upright RGB pixels")
-    if pixels.shape[:2] != (256, 256):
-        from PIL import Image
-        height, width = pixels.shape[:2]
-        scale = 256 / max(height, width)
-        size = (max(1, int(width * scale)), max(1, int(height * scale)))
-        resized = Image.fromarray(pixels).resize(size, Image.Resampling.BILINEAR)
-        canvas = Image.new("RGB", (256, 256), (0, 0, 0))
-        canvas.paste(resized, ((256 - size[0]) // 2, (256 - size[1]) // 2))
-        pixels = np.asarray(canvas)
-    # Existing native model adapters each own their documented 180-degree flip.
-    return np.ascontiguousarray(pixels[::-1, ::-1])
+    if camera["orientation"] != "libero_raw" or pixels.shape != (256, 256, 3):
+        raise ValueError("Native LIBERO checkpoint input requires its exact raw 256 RGB cameras")
+    return np.ascontiguousarray(pixels)
 
 
 def prepare_observation(observation, plan):
     """Construct checkpoint tensors only at the algorithm process boundary."""
     import numpy as np
     mapping = _checked_mapping(observation, plan)
-    native = mapping["frame_strategy"] == "native_libero_world"
     cameras = {camera["role"]: camera for camera in observation["images"].values()}
     front = cameras.get(mapping["front_camera_role"])
     if front is None:
         raise ValueError("Checkpoint requires a real front camera")
     wrist = cameras.get(mapping["wrist_camera_role"])
     if wrist is None:
-        if mapping["camera_fallback"] != "reuse_real_camera":
-            raise ValueError("Checkpoint requires a real wrist camera")
-        wrist = front
+        raise ValueError("Checkpoint requires a real wrist camera")
     state = observation["state"]
     pose = np.asarray(state[mapping["arm_state"]]["values"], dtype=np.float64)
     position, quaternion = pose[:3], pose[3:]
-    if not native:
-        transform = _source_from_observation_frame(observation, mapping)
-        position = transform[:3, :3] @ position + transform[:3, 3]
-        quaternion = _multiply(_matrix_quaternion(transform[:3, :3]), quaternion)
-        quaternion /= np.linalg.norm(quaternion)
-        reference = np.asarray(mapping["quaternion_reference_xyzw"])
-        alignment = float(np.dot(quaternion, reference))
-        if alignment < 0 or (alignment == 0 and quaternion[np.argmax(np.abs(quaternion))] < 0):
-            quaternion = -quaternion
-    if native:
-        joints = state.get(mapping["gripper_joints_state"], {})
-        if (joints.get("kind") != "joint_position" or joints.get("units") != "m"
-                or joints.get("joint_names") != SOURCE_GRIPPER_JOINTS):
-            raise ValueError("Native LIBERO requires its ordered measured Panda finger joints")
-        gripper = np.asarray(joints["values"], dtype=np.float32)
-    else:
-        opening = state[mapping["gripper_state"]]["values"][0]
-        gripper = np.asarray([.04 * opening, -.04 * opening], dtype=np.float32)
-    return {"agentview_image": _image(front, native),
-            "robot0_eye_in_hand_image": _image(wrist, native),
+    joints = state.get(mapping["gripper_joints_state"], {})
+    if (joints.get("kind") != "joint_position" or joints.get("units") != "m"
+            or joints.get("joint_names") != SOURCE_GRIPPER_JOINTS):
+        raise ValueError("Native LIBERO requires its ordered measured Panda finger joints")
+    gripper = np.asarray(joints["values"], dtype=np.float32)
+    return {"agentview_image": _image(front),
+            "robot0_eye_in_hand_image": _image(wrist),
             "robot0_eef_pos": position.astype(np.float32),
             "robot0_eef_quat": quaternion.astype(np.float32),
             "robot0_gripper_qpos": gripper}
@@ -233,13 +150,12 @@ def decode_actions(chunk, observation, plan):
     if (actions.ndim != 2 or actions.shape[1] != 7 or not 1 <= actions.shape[0] <= 100
             or not np.isfinite(actions).all() or np.any(np.abs(actions) > 1.000001)):
         raise ValueError("Invalid finite bounded LIBERO action chunk")
-    target_from_source = _source_from_observation_frame(observation, mapping)[:3, :3].T
     arm = observation["state"][mapping["arm_state"]]
     conversion = plan["action_mapping"]
     result = []
     for action in actions:
-        position = target_from_source @ (action[:3].astype(np.float64) * conversion["source_translation_scale_m"])
-        rotation = target_from_source @ (action[3:6].astype(np.float64) * conversion["source_rotation_scale_rad"])
+        position = action[:3].astype(np.float64) * conversion["source_translation_scale_m"]
+        rotation = action[3:6].astype(np.float64) * conversion["source_rotation_scale_rad"]
         command = {"schema_version": "robot-action.v1", "groups": [
             {"name": "arm", "kind": "ee_delta_pose", "values": np.r_[position, rotation].tolist(),
              "frame": arm["frame"], "reference": "measured", "reference_point": arm["reference_point"], "units": "m,rad"},

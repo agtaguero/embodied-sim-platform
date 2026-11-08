@@ -1,13 +1,12 @@
 """Versioned, deterministic bindings for the locally registered VLA checkpoints.
 
-Training domains are provenance, never a compatibility gate. A binding selects a
-controller with defined semantics; runtime probes check the actual native space.
+These checkpoints are registered only for LIBERO Panda. Other benchmarks use
+their own matched checkpoints and native policy services.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 
 INPUT_PROFILE = "robot-observation-v1"
 OUTPUT_PROFILE = "robot-action-v1"
@@ -22,9 +21,7 @@ ALGORITHMS = {
     "groot17-libero10": {"family": "groot17", "prediction_horizon": 16, "execution_horizon": 8},
     "oft-libero10": {"family": "oft", "prediction_horizon": 8, "execution_horizon": 8},
 }
-BENCHMARKS = {"libero", "maniskill", "simpler", "robocasa", "robotwin"}
-SIMPLER_GOOGLE_CONTROL = "arm_pd_ee_delta_pose_align_interpolate_by_planner_gripper_pd_joint_target_delta_pos_interpolate_by_planner"
-SIMPLER_WIDOWX_CONTROL = "arm_pd_ee_target_delta_pose_align2_gripper_pd_joint_pos"
+BENCHMARKS = {"libero"}
 
 
 def digest(value):
@@ -41,7 +38,7 @@ def _semantic_mapping(benchmark, robot, arm):
 def _validate_semantic_mapping(plan):
     if plan.get("checkpoint_profile") != CHECKPOINT_PROFILE:
         raise ValueError("Unregistered checkpoint-private IO mapping")
-    if plan["benchmark_id"] != "robotwin" and plan["controlled_arm"] != "right":
+    if plan["controlled_arm"] != "right":
         raise ValueError("This single-arm benchmark requires controlled_arm=right")
     observation, action = _semantic_mapping(plan["benchmark_id"], plan["robot_id"], plan["controlled_arm"])
     if plan.get("observation_mapping") != observation or plan.get("action_mapping") != action:
@@ -74,14 +71,12 @@ def validate_binding(plan, *, require_current=False):
     if plan.get("compatibility") == "INCOMPATIBLE" or not plan.get("runnable"):
         raise ValueError("Integration binding is not executable: " + "; ".join(plan.get("reasons", [])))
     if plan.get("benchmark_id") not in BENCHMARKS:
-        raise ValueError("Unregistered integration benchmark")
+        raise ValueError("LIBERO checkpoints cannot execute retired cross-benchmark bindings")
     horizon = plan.get("execution_horizon")
     if type(horizon) is not int or not 1 <= horizon <= ALGORITHMS[plan["algorithm"]]["prediction_horizon"]:
         raise ValueError("Invalid integration execution horizon")
     if plan.get("prediction_horizon") != ALGORITHMS[plan["algorithm"]]["prediction_horizon"]:
         raise ValueError("Integration prediction horizon differs from its checkpoint adapter")
-    if plan["benchmark_id"] != "libero" and horizon != 1:
-        raise ValueError("Transferred controllers require a fresh observation after each native command")
     if plan.get("chunk_owner") != "policy_runtime":
         raise ValueError("Unregistered action chunk owner")
     target = plan.get("target", {})
@@ -95,41 +90,6 @@ def validate_binding(plan, *, require_current=False):
     return plan
 
 
-def _robot_candidates(task):
-    robots = task.get("supported_robots") or [task.get("default_robot", "panda")]
-    if isinstance(robots, str):
-        robots = [robots]
-    return [value for value in robots if isinstance(value, str)]
-
-
-def _simpler_target(task, options):
-    native_id = task.get("native_id", task.get("id", ""))
-    widowx = ("widowx" in task.get("id", "") or "put_on_in_scene.py" in task.get("source_file", "")
-              or native_id.startswith(("PutSpoon", "PutCarrot", "StackGreenCube", "PutEggplant")))
-    robot = "widowx_sink_camera_setup" if native_id.startswith("PutEggplant") else "widowx" if widowx else "google_robot_static"
-    preset_id = options.get("simpler_preset")
-    if preset_id:
-        manifest = Path(__file__).resolve().parents[2] / "config/runtime-specs/simpler/protocol-presets.json"
-        preset = next((p for p in json.loads(manifest.read_text())["presets"] if p["id"] == preset_id), None)
-        if preset is None or preset["native_id"] != native_id:
-            raise ValueError("Simpler preset must belong to the selected native task")
-        robot = preset["env_kwargs"]["robot"]
-    if task.get("prepackaged_config") and not preset_id and options.get("robot_id") not in (None, robot):
-        raise ValueError("Prepackaged Simpler task fixes its native robot")
-    robot = options.get("robot_id") or robot
-    if robot == "google_robot_static":
-        control = SIMPLER_GOOGLE_CONTROL
-    elif robot in {"widowx", "widowx_sink_camera_setup"}:
-        control = SIMPLER_WIDOWX_CONTROL
-    else:
-        raise ValueError("Simpler policy bridge requires a registered Google Robot or WidowX")
-    if options.get("control_mode") not in (None, control):
-        raise ValueError("Simpler policy bridge requires the native robot-specific control mode")
-    if preset_id and options.get("robot_id") not in (None, preset["env_kwargs"]["robot"]):
-        raise ValueError("Official Simpler preset fixes its robot")
-    return robot, control
-
-
 def resolve_binding(model, benchmark_task, options=None):
     if model.get("model_kind") == "external_policy_v2":
         from .external_bindings import resolve_physical_binding
@@ -139,74 +99,28 @@ def resolve_binding(model, benchmark_task, options=None):
     benchmark = options.get("benchmark_id") or task.get("benchmark_id")
     if task.get("benchmark_id") and benchmark != task["benchmark_id"]:
         raise ValueError("Requested benchmark differs from the selected task")
+    if benchmark != "libero":
+        raise ValueError("LIBERO checkpoints require LIBERO; use the benchmark-specific native policy service")
     algorithm = model.get("algorithm")
     known = ALGORITHMS.get(algorithm)
     notes, reasons = [], []
-    level, readiness = "ADAPTED", "NEEDS_PROBE"
-    robot = options.get("robot_id")
-    control = options.get("control_mode")
-    arm = options.get("controlled_arm", options.get("active_arm", "left" if benchmark == "robotwin" else "right"))
+    level, readiness = "DIRECT", "NEEDS_PROBE"
+    robot, control = "Panda", "OSC_POSE"
+    arm = options.get("controlled_arm", options.get("active_arm", "right"))
     if arm not in {"left", "right"}:
         raise ValueError("controlled_arm must be left or right")
-    if benchmark in BENCHMARKS - {"robotwin"} and arm != "right":
-        raise ValueError("This single-arm benchmark uses controlled_arm=right; only RoboTwin supports selecting left")
+    if arm != "right":
+        raise ValueError("This single-arm benchmark uses controlled_arm=right")
     if options.get("arm_mode", "single_arm") != "single_arm":
         raise ValueError("Only isolated single-arm policy sessions are currently implemented")
-    if benchmark not in BENCHMARKS:
-        level, readiness = "INCOMPATIBLE", "ADAPTER_PENDING"
-        reasons.append("未登记该 Benchmark 的观测与控制接口")
+    if options.get("robot_id") not in (None, robot) or options.get("control_mode") not in (None, control):
+        raise ValueError("LIBERO uses its native Panda OSC_POSE controller")
+    if task.get("suite") not in {"libero_spatial", "libero_object", "libero_goal", "libero_90", "libero_10"}:
+        level = "INCOMPATIBLE"
+        reasons.append("未登记的 LIBERO 套件")
     if not known or model.get("model_kind") != "vision_language_action":
         level, readiness = "INCOMPATIBLE", "ADAPTER_PENDING"
         reasons.append("算法尚无已定义的本地输入输出适配器")
-    timing = "one_source_command_per_native_step"
-    if benchmark == "libero":
-        robot, control, level, timing = "Panda", "OSC_POSE", "DIRECT", "source_control_steps"
-        if options.get("robot_id") not in (None, "Panda") or options.get("control_mode") not in (None, "OSC_POSE"):
-            raise ValueError("LIBERO uses its native Panda OSC_POSE controller")
-        if task.get("suite") not in {"libero_spatial", "libero_object", "libero_goal", "libero_90", "libero_10"}:
-            level = "INCOMPATIBLE"
-            reasons.append("未登记的 LIBERO 套件")
-    elif benchmark == "maniskill":
-        candidates = _robot_candidates(task)
-        preferred = [r for r in ("panda_wristcam", "panda") if r in candidates]
-        robot = robot or (preferred[0] if preferred else task.get("default_robot"))
-        if not isinstance(robot, str):
-            readiness = "ADAPTER_PENDING"
-            notes.append("多机器人控制布局需要单独的保持控制适配")
-        elif robot not in candidates:
-            raise ValueError("Requested robot is not a legal task robot")
-        elif robot not in {"panda", "panda_wristcam", "fetch"}:
-            readiness = "ADAPTER_PENDING"
-            notes.append("该机器人控制转换尚待实现；不依据训练任务限制")
-            if any(token in robot for token in ("anymal", "locomotion", "simplified_legs", "trifinger", "dclaw", "allegro", "ability_hand")):
-                level = "INCOMPATIBLE"
-                reasons.append("当前单臂末端与平行夹爪输出尚无该执行器的语义映射")
-        control = control or "pd_ee_delta_pose"
-        if control != "pd_ee_delta_pose":
-            readiness = "ADAPTER_PENDING"
-            notes.append("当前桥接仅实现原生 pd_ee_delta_pose")
-        level = "EXPERIMENTAL" if level != "INCOMPATIBLE" else level
-        notes.append("缺腕部相机时复用真实外部相机并记录；每个原生控制步重新推理")
-    elif benchmark == "simpler":
-        robot, control = _simpler_target(task, options)
-        level = "EXPERIMENTAL"
-        notes.extend(["复用真实任务相机作为模型两路视觉输入", "按原生控制周期逐步重新推理，不宣称保持模型训练频率"])
-    elif benchmark == "robocasa":
-        robot, control = robot or "PandaOmron", control or "OSC_POSE"
-        level = "EXPERIMENTAL"
-        notes.append("仅控制操作臂；底盘、躯干按原生控制器保持，移动任务仍允许评测")
-        if robot != "PandaOmron" or control != "OSC_POSE":
-            readiness = "ADAPTER_PENDING"
-            notes.append("当前 RoboCasa 桥接仅实现 PandaOmron 原生复合控制器")
-    elif benchmark == "robotwin":
-        robot, control = robot or "aloha-agilex", control or "native_ee"
-        level, timing = "EXPERIMENTAL", "trajectory_command"
-        notes.extend([f"仅控制{arm}臂，另一臂保持当前回合初始位姿与夹爪", "每次轨迹命令完成后重新观测并推理；执行时长取原生模拟时间"])
-        if control != "native_ee" or robot != "aloha-agilex":
-            readiness = "ADAPTER_PENDING"
-            notes.append("当前模型桥接仅实现 aloha-agilex 的原生末端轨迹控制入口")
-    if not known or model.get("model_kind") != "vision_language_action":
-        level, readiness = "INCOMPATIBLE", "ADAPTER_PENDING"
     if model.get("status") != "READY":
         readiness = "ADAPTER_PENDING"
         reasons.append("模型尚未注册成功，需先通过真实前向验证")
@@ -221,10 +135,10 @@ def resolve_binding(model, benchmark_task, options=None):
                 controlled_arm=arm, compatibility=level, readiness=readiness, reasons=reasons, notes=notes,
                 runnable=level != "INCOMPATIBLE" and readiness in {"READY", "NEEDS_PROBE"},
                 input_profile=INPUT_PROFILE, output_profile=OUTPUT_PROFILE,
-                source_control_frequency_hz=20, timing_mode=timing, chunk_owner="policy_runtime",
-                execution_horizon=known["execution_horizon"] if known and benchmark == "libero" else 1,
+                source_control_frequency_hz=20, timing_mode="source_control_steps", chunk_owner="policy_runtime",
+                execution_horizon=known["execution_horizon"] if known else 1,
                 prediction_horizon=known["prediction_horizon"] if known else 0,
-                uncommanded_actuators="hold", camera_fallback="reuse_real_camera",
+                uncommanded_actuators="hold", camera_fallback="forbidden",
                 image_size=[256, 256], network_downloads=False)
     plan["target"] = {key: plan[key] for key in ("benchmark_id", "task_id", "robot_id", "control_mode")}
     plan["target"]["active_arm"] = arm
