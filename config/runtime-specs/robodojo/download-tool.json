@@ -1,0 +1,11 @@
+{
+  "source": "Ubuntu noble/universe apt package index",
+  "version": "1.37.0+debian-1build3",
+  "packages": {
+    "aria2_1.37.0+debian-1build3_amd64.deb": "693a587e27898f8de0b69fc6a814cdac3acac01566656a4e0acefd46c453e727",
+    "libaria2-0_1.37.0+debian-1build3_amd64.deb": "1abd3db320f0717597f65b7d2fb4fa16aa6ff80f45c143478717b46b96303e25",
+    "libssh2-1t64_1.11.0-4.1ubuntu0.24.04.4_amd64.deb": "c3008467513498b6db729b142ea01d766379797e67f9b9348c131d132678253c"
+  },
+  "destination": ".runtimes/tools/aria2/1.37.0-debian-1build3",
+  "system_install": false
+}
