@@ -19,6 +19,11 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import sys
+
+if str(Path(__file__).resolve().parents[2]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.dev.compact_uv_cache import load_exemptions, process_identity, process_references
 
 SCHEMA = "runtime-environment-isolation.v1"
 FIELDS = ("st_dev", "st_ino", "st_mode", "st_size", "st_mtime_ns", "st_ctime_ns")
@@ -184,19 +189,34 @@ def _rewrite_text(content, source_env, target, *, bin_file=False):
     return content
 
 
-def _check_python_hook(root, content, target, envs):
+def _check_python_hook(root, content, target, envs, *, site=None):
     for env in envs:
         if env == target:
             continue
         if re.search(re.escape(str(env)) + r"(?:/|[\s'\"]|$)", content):
             raise ValueError(f"Python import hook refers to sibling environment: {env}")
-    # Data-only .pth paths must be canonical project-owned locations.
+    # Python resolves data-only .pth entries relative to their site directory.
+    # Resolve symlink ancestors too: lexical project membership is insufficient.
+    if site is None:
+        return
     for line in content.splitlines():
         value = line.strip()
         if not value or value.startswith(("#", "import ", "import\t")):
             continue
-        if value.startswith("/") and not _allowed_reference(root, Path(value), target):
-            raise ValueError(f"Unapproved absolute import path: {value}")
+        location = (site / value).resolve()
+        if not _allowed_reference(root, location, target):
+            raise ValueError(f"Unapproved import path: {value} -> {location}")
+
+
+def _check_existing_hooks(root, target, envs):
+    site = _sites(target)
+    for hook in sorted(site.iterdir()):
+        if not hook.is_file():
+            continue
+        data_only = hook.suffix in {".pth", ".egg-link"}
+        if data_only or hook.name.startswith("__editable__") and hook.suffix == ".py":
+            _check_python_hook(root, hook.read_text(), target, envs,
+                               site=site if data_only else None)
 
 
 def _donor_from_pth(root, target, site, envs):
@@ -297,6 +317,7 @@ def build_environment_plan(root, target, donor=None):
             "dropped_parent_hooks": dropped, "detach_shared_inodes": shared,
             "changed": changed, "files": [], "inventories": {}}
     if not changed:
+        _check_existing_hooks(root, target, envs)
         return plan
     selected = {}
     own_names = {}; owners = {}; roots = {}
@@ -375,7 +396,9 @@ def build_environment_plan(root, target, donor=None):
                         marker["independent_runtime"] = True
                         content = json.dumps(marker, indent=2) + "\n"
                     if path.suffix in {".pth", ".egg-link"} or path.name.startswith("__editable__"):
-                        _check_python_hook(root, content, target, envs)
+                        _check_python_hook(root, content, target, envs,
+                                           site=(target / relative).parent
+                                           if path.suffix in {".pth", ".egg-link"} else None)
                     # Console launchers may refer only to the new target or base.
                     if relative.startswith("bin/"):
                         for other in envs:
@@ -411,29 +434,36 @@ def _verify_inventory(plan):
 
 
 def _active_references(paths):
-    hits = []
-    for entry in Path("/proc").iterdir():
-        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+    return process_references(paths)
+
+
+def _require_idle(paths, exemptions=None):
+    report = _active_references(paths)
+    if not report.get("host_init_visible"):
+        raise ValueError("Host process inventory unavailable; run outside the PID-isolated sandbox")
+    exempt = {entry["identity"]["pid"]: entry for entry in (exemptions or {}).get("entries", [])}
+    unknown, applied = [], []
+    for pid in report["inaccessible_same_user_pids"]:
+        entry = exempt.get(pid)
+        if entry is None:
+            unknown.append(pid)
             continue
         try:
-            exe = os.readlink(entry / "exe")
-            cwd = os.readlink(entry / "cwd")
-            args = (entry / "cmdline").read_bytes().split(b"\0")
-            opened = []
-            try:
-                opened.extend(os.readlink(fd) for fd in (entry / "fd").iterdir())
-                opened.extend(line.split(None, 5)[-1] for line in (entry / "maps").read_text().splitlines() if len(line.split(None, 5)) == 6)
-            except (OSError, PermissionError):
-                pass
-        except (OSError, PermissionError):
-            continue
-        if any(value == str(path) or value.startswith(str(path) + "/")
-               for path in paths for value in [exe, cwd, *opened, *[os.fsdecode(arg) for arg in args]]):
-            hits.append(int(entry.name))
-    return hits
+            identity = process_identity(pid)
+        except (OSError, ValueError, IndexError) as exc:
+            raise ValueError(f"Cannot recheck audited process identity: {pid}") from exc
+        if identity != entry["identity"]:
+            raise ValueError(f"Audited process identity changed: {pid}")
+        applied.append(entry)
+    report = {**report, "inaccessible_same_user_pids": unknown,
+              "applied_process_exemptions": applied,
+              "process_exemptions_sha256": (exemptions or {}).get("sha256")}
+    if report["referencing_pids"] or unknown:
+        raise ValueError("Stop referencing or unaudited processes before isolation: " + _json(report))
+    return report
 
 
-def execute_environment_plan(plan, expected_sha256, journal):
+def execute_environment_plan(plan, expected_sha256, journal, *, exemptions=None):
     """Execute a freshly verified plan; keep original environment for rollback."""
     digest = plan_sha256(plan)
     if plan.get("schema_version") != SCHEMA or digest != expected_sha256:
@@ -446,9 +476,7 @@ def execute_environment_plan(plan, expected_sha256, journal):
     if not plan["changed"]:
         return {"changed": False, "plan_sha256": digest}
     root, target = Path(plan["root"]), Path(plan["target"])
-    active = _active_references([target, *[Path(p) for p in plan["inventories"]]])
-    if active:
-        raise ValueError(f"Stop referencing processes before isolation: {active}")
+    process_check = _require_idle([target, *[Path(p) for p in plan["inventories"]]], exemptions)
     stage = target.parent / ("." + target.name + ".isolate-" + digest[:12])
     backup = root / ".local-data/runtime-isolation-backups" / (target.name + "-" + digest[:12])
     journal = Path(journal).absolute()
@@ -463,7 +491,8 @@ def execute_environment_plan(plan, expected_sha256, journal):
     with journal.open("x", encoding="utf-8") as stream:
         def record(value):
             stream.write(_json(value) + "\n"); stream.flush()
-        record({"event": "start", "plan_sha256": digest, "target": str(target), "stage": str(stage), "backup": str(backup)})
+        record({"event": "start", "plan_sha256": digest, "target": str(target), "stage": str(stage), "backup": str(backup),
+                "process_check": process_check})
         stage.mkdir()
         try:
             for item in plan["files"]:
@@ -490,10 +519,9 @@ def execute_environment_plan(plan, expected_sha256, journal):
                         raise ValueError("Copy unexpectedly shares source inode")
                 record({"event": "staged", "path": item["path"], "source": item.get("source"), "kind": item["kind"]})
             _verify_inventory(plan)
-            if _active_references([target, *[Path(p) for p in plan["inventories"]]]):
-                raise ValueError("A referencing process started during isolation")
+            process_check = _require_idle([target, *[Path(p) for p in plan["inventories"]]], exemptions)
             backup.parent.mkdir(parents=True, exist_ok=True)
-            record({"event": "replace_intent"}); os.fsync(stream.fileno())
+            record({"event": "replace_intent", "process_check": process_check}); os.fsync(stream.fileno())
             if plan["original"] is not None:
                 target.rename(backup); moved = True
             stage.rename(target)
@@ -518,6 +546,9 @@ def main():
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--expect-plan-sha256")
     parser.add_argument("--journal", type=Path)
+    parser.add_argument("--process-exemptions", type=Path,
+                        help="Explicitly reviewed same-user process identities, using the cache guard schema")
+    parser.add_argument("--expect-process-exemptions-sha256")
     args = parser.parse_args()
     if not re.fullmatch(r"(?:[a-zA-Z0-9][a-zA-Z0-9_-]*|\.venv)", args.env_name):
         parser.error("Invalid environment name")
@@ -534,7 +565,8 @@ def main():
     if args.execute:
         if not args.expect_plan_sha256 or not args.journal:
             parser.error("Execution requires --expect-plan-sha256 and a new --journal")
-        result = execute_environment_plan(plan, args.expect_plan_sha256, args.journal)
+        exemptions = load_exemptions(args.process_exemptions, args.expect_process_exemptions_sha256)
+        result = execute_environment_plan(plan, args.expect_plan_sha256, args.journal, exemptions=exemptions)
     else:
         result = {"preview_only": True, "plan_sha256": digest, "changed": plan["changed"],
                   "target": str(target), "donor": plan["donor"], "files": len(plan["files"]),

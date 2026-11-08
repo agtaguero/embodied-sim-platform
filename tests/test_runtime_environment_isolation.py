@@ -57,8 +57,13 @@ def package(env, name, version, files):
 
 
 def apply(plan, tmp_path, monkeypatch):
-    monkeypatch.setattr(isolation, "_active_references", lambda paths: [])
+    monkeypatch.setattr(isolation, "_active_references", lambda paths: idle_report())
     return isolation.execute_environment_plan(plan, isolation.plan_sha256(plan), tmp_path / "journal.jsonl")
+
+
+def idle_report(**changes):
+    return {"host_init_visible": True, "referencing_pids": [],
+            "inaccessible_same_user_pids": [], "other_user_pids": [], **changes}
 
 
 def test_overlay_preserves_versions_libs_and_unregistered_files(project, tmp_path, monkeypatch):
@@ -213,7 +218,7 @@ def test_failed_install_restores_original_environment(project, tmp_path, monkeyp
 def test_active_process_prevents_copy(project, tmp_path, monkeypatch):
     donor, _ = environment(project, "libero")
     plan = isolation.build_environment_plan(project, donor.parent / "new", donor)
-    monkeypatch.setattr(isolation, "_active_references", lambda paths: [123])
+    monkeypatch.setattr(isolation, "_active_references", lambda paths: idle_report(referencing_pids=[123]))
     with pytest.raises(ValueError, match="Stop referencing"):
         isolation.execute_environment_plan(plan, isolation.plan_sha256(plan), tmp_path / "journal.jsonl")
     assert not (donor.parent / "new").exists()
@@ -262,3 +267,112 @@ def test_different_regenerable_bytecode_is_not_a_source_collision(project, tmp_p
     apply(isolation.build_environment_plan(project, target), tmp_path, monkeypatch)
     assert (site / "_virtualenv.py").read_text() == "shared-source"
     assert not (site / "__pycache__/_virtualenv.cpython-311.pyc").exists()
+
+
+@pytest.mark.parametrize("clone", [False, True])
+def test_relative_sibling_pth_rejected_in_clone_and_noop(project, clone):
+    donor, site = environment(project, "base")
+    sibling, sibling_site = environment(project, "other")
+    (site / "cross.pth").write_text(os.path.relpath(sibling_site, site) + "\n")
+    target = donor.parent / "new" if clone else donor
+    with pytest.raises(ValueError, match="Unapproved import path"):
+        isolation.build_environment_plan(project, target, donor if clone else None)
+    assert (site / "cross.pth").is_file()
+    assert not (project / ".local-data/runtime-isolation-backups").exists()
+
+
+def test_noop_checks_editable_sibling_references(project):
+    target, site = environment(project, "target")
+    _, other_site = environment(project, "other")
+    (site / "__editable___bad_finder.py").write_text(f"MAPPING = {{'package': '{other_site}/package'}}\n")
+    with pytest.raises(ValueError, match="sibling environment"):
+        isolation.build_environment_plan(project, target)
+
+
+def test_relative_fixed_source_pth_is_allowed_but_link_to_sibling_is_not(project):
+    target, site = environment(project, "target")
+    _, other_site = environment(project, "other")
+    source = project / ".runtimes/sources/fixed-source"
+    source.mkdir(parents=True)
+    hook = site / "source.pth"
+    hook.write_text(os.path.relpath(source, site) + "\n")
+    assert isolation.build_environment_plan(project, target)["changed"] is False
+    source.rmdir()
+    source.symlink_to(other_site)
+    with pytest.raises(ValueError, match="Unapproved import path"):
+        isolation.build_environment_plan(project, target)
+
+
+def test_unreadable_same_user_process_is_unknown_not_idle(project, tmp_path, monkeypatch):
+    from scripts.dev import compact_uv_cache
+    donor, _ = environment(project, "base")
+    target = donor.parent / "new"
+    plan = isolation.build_environment_plan(project, target, donor)
+    proc = tmp_path / "proc"
+    (proc / "1").mkdir(parents=True)
+    (proc / "1/comm").write_text("systemd\n")
+    process = proc / "424242"
+    (process / "fd").mkdir(parents=True)
+    (process / "stat").write_text("424242 (worker) " + " ".join(["S", "1", *(["0"] * 17), "1234"]))
+    (process / "cmdline").write_bytes(b"worker\0")
+    original = Path.read_text
+    def denied(path, *args, **kwargs):
+        if path == process / "maps":
+            raise PermissionError("live same-user process maps inaccessible")
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "read_text", denied)
+    monkeypatch.setattr(isolation, "process_references", lambda paths: compact_uv_cache.process_references(paths, proc=proc))
+    with pytest.raises(ValueError, match="unaudited processes"):
+        isolation.execute_environment_plan(plan, isolation.plan_sha256(plan), tmp_path / "blocked.jsonl")
+    assert not target.exists()
+    assert not (tmp_path / "blocked.jsonl").exists()
+
+
+def test_isolated_process_inventory_cannot_authorize_environment_copy(project, tmp_path, monkeypatch):
+    donor, _ = environment(project, "base")
+    plan = isolation.build_environment_plan(project, donor.parent / "new", donor)
+    monkeypatch.setattr(isolation, "_active_references", lambda paths: idle_report(host_init_visible=False))
+    with pytest.raises(ValueError, match="Host process inventory unavailable"):
+        isolation.execute_environment_plan(plan, isolation.plan_sha256(plan), tmp_path / "blocked.jsonl")
+
+
+def test_process_exemption_is_identity_bound_recorded_and_cannot_hide_reference(project, tmp_path, monkeypatch):
+    donor, _ = environment(project, "base")
+    plan = isolation.build_environment_plan(project, donor.parent / "new", donor)
+    identity = {"pid": 424242, "uid": os.geteuid(), "starttime_ticks": 123,
+                "boot_id": "boot", "comm": "session-helper", "cmdline": [],
+                "cmdline_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    path = tmp_path / "exemptions.json"
+    path.write_text(json.dumps({"schema_version": "uv-cache-process-exemptions.v1",
+                               "entries": [{"identity": identity, "reason": "Audited unrelated session helper"}]}))
+    with pytest.raises(ValueError, match="reviewed SHA"):
+        isolation.load_exemptions(path, "wrong")
+    exemptions = isolation.load_exemptions(path, isolation._sha(path))
+    monkeypatch.setattr(isolation, "_active_references", lambda paths: idle_report(inaccessible_same_user_pids=[424242]))
+    monkeypatch.setattr(isolation, "process_identity", lambda pid: {**identity, "starttime_ticks": 456})
+    with pytest.raises(ValueError, match="identity changed"):
+        isolation.execute_environment_plan(plan, isolation.plan_sha256(plan), tmp_path / "changed.jsonl", exemptions=exemptions)
+    monkeypatch.setattr(isolation, "process_identity", lambda pid: identity)
+    monkeypatch.setattr(isolation, "_active_references", lambda paths: idle_report(referencing_pids=[424242]))
+    with pytest.raises(ValueError, match="Stop referencing"):
+        isolation.execute_environment_plan(plan, isolation.plan_sha256(plan), tmp_path / "reference.jsonl", exemptions=exemptions)
+    monkeypatch.setattr(isolation, "_active_references", lambda paths: idle_report(inaccessible_same_user_pids=[424242]))
+    journal = tmp_path / "allowed.jsonl"
+    isolation.execute_environment_plan(plan, isolation.plan_sha256(plan), journal, exemptions=exemptions)
+    records = [json.loads(line) for line in journal.read_text().splitlines()]
+    for row in (records[0], next(r for r in records if r['event'] == 'replace_intent')):
+        assert row['process_check']['applied_process_exemptions'][0]['identity'] == identity
+        assert row['process_check']['process_exemptions_sha256'] == isolation._sha(path)
+
+
+def test_process_becoming_unknown_before_swap_keeps_original(project, tmp_path, monkeypatch):
+    donor, donor_site = environment(project, "base")
+    target, site = environment(project, "target")
+    (site / "parent.pth").write_text(str(donor_site))
+    plan = isolation.build_environment_plan(project, target)
+    checks = iter([idle_report(), idle_report(inaccessible_same_user_pids=[424242])])
+    monkeypatch.setattr(isolation, "_active_references", lambda paths: next(checks))
+    with pytest.raises(ValueError, match="unaudited processes"):
+        isolation.execute_environment_plan(plan, isolation.plan_sha256(plan), tmp_path / "guard.jsonl")
+    assert (site / "parent.pth").exists()
+    assert not (project / ".local-data/runtime-isolation-backups").exists()

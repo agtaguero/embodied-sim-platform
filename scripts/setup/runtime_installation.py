@@ -4,11 +4,9 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
-
-from scripts.dev.isolate_runtime_environments import (
-    build_environment_plan, execute_environment_plan, plan_sha256,
-)
+import sys
 
 
 def installation_environment(root):
@@ -46,6 +44,9 @@ def project_uv(root, environment):
 
 def materialize_runtime(root, target, donor):
     """Copy effective dependencies; never add a sibling site-packages path."""
+    from scripts.dev.isolate_runtime_environments import (
+        build_environment_plan, execute_environment_plan, load_exemptions, plan_sha256,
+    )
     plan = build_environment_plan(root, target, None if target.exists() else donor)
     checksum = plan_sha256(plan)
     if not plan["changed"]:
@@ -55,4 +56,53 @@ def materialize_runtime(root, target, donor):
     stem = target.name + "-isolation-" + checksum[:16]
     with (records / (stem + ".plan.json")).open("x") as stream:
         json.dump(plan, stream, indent=2); stream.write("\n")
-    return execute_environment_plan(plan, checksum, records / (stem + ".jsonl"))
+    exemptions = load_exemptions(os.environ.get("SIM_PLATFORM_PROCESS_EXEMPTIONS"),
+                                os.environ.get("SIM_PLATFORM_PROCESS_EXEMPTIONS_SHA256"))
+    return execute_environment_plan(plan, checksum, records / (stem + ".jsonl"), exemptions=exemptions)
+
+
+def offline_cache_miss(stderr):
+    """Accept explicit uv cache-miss diagnostics, never generic resolver failures."""
+    text = re.sub(r"\x1b\[[0-9;]*m", "", stderr or "").lower()
+    missing = ("not found in the cache", "not available in the cache", "not cached",
+               "needs to be downloaded from a registry")
+    return ("no solution found" in text and any(message in text for message in missing)
+            or "network connectivity is disabled" in text
+            and any(message in text for message in ("failed to download", "failed to fetch")))
+
+
+def install_from_cache(command, *, environment=None):
+    """Resolve without writes first; return False only for an explicit cache miss.
+
+    A subsequent installation failure is always raised, even if its error mentions
+    downloading. Never switch a partly attempted install to an online retry.
+    """
+    result = subprocess.run([*command, "--offline", "--dry-run"], env=environment,
+                            text=True, capture_output=True)
+    if result.returncode:
+        if offline_cache_miss(result.stderr):
+            return False
+        raise subprocess.CalledProcessError(result.returncode, result.args,
+                                            output=result.stdout, stderr=result.stderr)
+    subprocess.run([*command, "--offline"], env=environment, check=True)
+    return True
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Install from cache; exit 3 only for a confirmed missing cached package.")
+    parser.add_argument("--install-from-cache", nargs=argparse.REMAINDER, required=True)
+    args = parser.parse_args()
+    if not args.install_from_cache:
+        parser.error("An installation command is required")
+    try:
+        return 0 if install_from_cache(args.install_from_cache) else 3
+    except subprocess.CalledProcessError as exc:
+        if exc.stderr:
+            print(exc.stderr, file=sys.stderr, end="")
+        print(f"Offline setup failed (exit {exc.returncode}); no online retry.", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

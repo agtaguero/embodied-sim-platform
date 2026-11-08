@@ -25,7 +25,13 @@ done < <("$base_python" -I -c 'from pathlib import Path; import sys
 root=Path(sys.argv[1])
 directories={p.parent for scope in (root/".cache/wheels",root/".cache/downloads") if scope.is_dir() for p in scope.rglob("*.whl") if p.is_file()}
 for path in sorted(directories): sys.stdout.buffer.write(str(path).encode()+b"\0")' "$project_dir")
-if ! "$uv_bin" pip install --python "$runtime_dir/bin/python" --offline "${links[@]}" -r "$requirements"; then
+cache_status=0
+"$base_python" -I "$project_dir/scripts/setup/runtime_installation.py" --install-from-cache \
+  "$uv_bin" pip install --python "$runtime_dir/bin/python" "${links[@]}" -r "$requirements" || cache_status=$?
+if [[ "$cache_status" != 0 ]]; then
+  # The helper reserves exit 3 for an explicit missing cached package. Resolver,
+  # permission, disk and install failures must never turn into network attempts.
+  [[ "$cache_status" == 3 ]] || exit "$cache_status"
   if [[ "${OFT_CONVERTER_OFFLINE_ONLY:-0}" == 1 ]]; then
     echo "Converter dependencies are incomplete in the local cache; offline-only setup stopped." >&2
     exit 1

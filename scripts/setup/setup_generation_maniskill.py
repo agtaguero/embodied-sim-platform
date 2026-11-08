@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.setup.runtime_installation import installation_environment, materialize_runtime, project_uv
+from scripts.setup.runtime_installation import install_from_cache, installation_environment, materialize_runtime, project_uv
 
 
 
@@ -65,9 +65,7 @@ def main():
     else:
         command = [uv, "pip", "install", "--python", str(python), "--no-deps", "--link-mode", "copy",
                    "numpy==1.26.4", "scipy==1.15.3"]
-        try:
-            subprocess.run(command + ["--offline"], check=True, env=environment)
-        except subprocess.CalledProcessError:
+        if not install_from_cache(command, environment=environment):
             subprocess.run(command, check=True, env=environment)
     marker.write_text(json.dumps({"materialized_from": str(base.parent.parent),
                                  "independent_site_packages": str(site),

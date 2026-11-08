@@ -27,6 +27,8 @@ def workspace(tmp_path, script):
     for name in ("project_root.sh", "runtime_paths.sh"):
         shutil.copyfile(ROOT / "scripts/lib" / name, root / "scripts/lib" / name)
     shutil.copyfile(ROOT / "scripts/setup" / script, root / "scripts/setup" / script)
+    if script == "setup_oft_converter.sh":
+        shutil.copyfile(ROOT / "scripts/setup/runtime_installation.py", root / "scripts/setup/runtime_installation.py")
     return root
 
 
@@ -242,7 +244,9 @@ with open(os.environ['CALL_LOG'],'a') as stream: stream.write(json.dumps(args)+'
 if args[0]=='venv':
     python=Path(args[-1])/'bin/python'; python.parent.mkdir(parents=True)
     python.write_text('#!/bin/sh\\nexit 0\\n'); python.chmod(0o755)
-if '--offline' in args and os.environ['OFFLINE_AVAILABLE']=='0': sys.exit(1)
+if '--offline' in args and os.environ['OFFLINE_AVAILABLE']=='0':
+    print('No solution found: torch needs to be downloaded from a registry',file=sys.stderr)
+    sys.exit(1)
 '''
     executable(root / '.runtimes/tools/bin/uv', recorder)
     env = environment(tmp_path)
@@ -254,6 +258,7 @@ if '--offline' in args and os.environ['OFFLINE_AVAILABLE']=='0': sys.exit(1)
     calls = [json.loads(line) for line in log.read_text().splitlines()]
     assert calls[0] == ['venv', '--python', str(base), str(root / '.runtimes/envs/oft-converter')]
     assert '--offline' in calls[1] and '--no-index' not in calls[1]
+    assert '--dry-run' in calls[1]
     assert all('isaaclab' not in str(call) and 'policy-oft' not in call[call.index('--python') + 1]
                for call in calls[1:])
     if not offline_available and not offline_only:
@@ -261,5 +266,75 @@ if '--offline' in args and os.environ['OFFLINE_AVAILABLE']=='0': sys.exit(1)
         assert 'safetensors==0.8.0' in calls[3] and calls[3][-1] == 'https://pypi.org/simple'
         assert 'numpy==1.26.4' in calls[3]
         assert not any('--extra-index-url' in call for call in calls)
+    elif offline_available:
+        assert len(calls) == 3 and '--offline' in calls[2] and '--dry-run' not in calls[2]
     else:
         assert len(calls) == 2
+
+
+@pytest.mark.parametrize('error', ['Permission denied', 'No space left on device',
+                                 'No solution found: conflicting requirements'])
+def test_converter_offline_errors_never_trigger_network(tmp_path, error):
+    import sys
+    root = workspace(tmp_path, 'setup_oft_converter.sh')
+    specification = root / 'config/runtime-specs/policy-oft'
+    specification.mkdir(parents=True)
+    shutil.copyfile(ROOT / 'config/runtime-specs/policy-oft/converter-requirements.txt', specification / 'converter-requirements.txt')
+    base = root / '.runtimes/python/cpython-3.12.14-linux-x86_64-gnu/bin/python3.12'
+    executable(base, '#!/bin/sh\nexec "' + sys.executable + '" "$@"\n')
+    log = tmp_path / 'calls.jsonl'
+    executable(root / '.runtimes/tools/bin/uv', '''#!/usr/bin/python3
+import json,os,sys
+from pathlib import Path
+args=sys.argv[1:]
+with open(os.environ['CALL_LOG'],'a') as f:f.write(json.dumps(args)+'\\n')
+if args[0]=='venv':
+    p=Path(args[-1])/'bin/python';p.parent.mkdir(parents=True);p.write_text('#!/bin/sh\\nexit 0\\n');p.chmod(0o755)
+else:
+    print(os.environ['OFFLINE_ERROR'],file=sys.stderr);sys.exit(1)
+''')
+    env = environment(tmp_path)
+    env.update(CALL_LOG=str(log), OFFLINE_ERROR=error)
+    result = subprocess.run(['bash', str(root / 'scripts/setup/setup_oft_converter.sh')],
+                            env=env, capture_output=True, text=True, timeout=15)
+    assert result.returncode != 0 and 'no online retry' in result.stderr
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert len(calls) == 2 and '--offline' in calls[1] and '--dry-run' in calls[1]
+
+
+@pytest.mark.parametrize('error', ['Permission denied', 'No space left on device',
+                                 'No solution found: conflicting requirements',
+                                 'No solution found: there is no version of numpy==99'])
+def test_offline_install_helper_rejects_non_cache_errors(monkeypatch, error):
+    from scripts.setup import runtime_installation as installer
+    calls = []
+    def run(command, **kwargs):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 1, '', error)
+    monkeypatch.setattr(installer.subprocess, 'run', run)
+    with pytest.raises(subprocess.CalledProcessError):
+        installer.install_from_cache(['uv', 'pip', 'install', 'numpy==1.26.4'])
+    assert len(calls) == 1 and calls[0][-2:] == ['--offline', '--dry-run']
+
+
+def test_cache_miss_is_distinct_from_failed_offline_install(monkeypatch):
+    from scripts.setup import runtime_installation as installer
+    command = ['uv', 'pip', 'install', 'numpy==1.26.4']
+    calls = []
+    missing = 'No solution found: numpy needs to be downloaded from a registry'
+    def run_missing(argv, **kwargs):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 1, '', missing)
+    monkeypatch.setattr(installer.subprocess, 'run', run_missing)
+    assert installer.install_from_cache(command) is False
+    assert len(calls) == 1
+    calls.clear()
+    def run_install_failure(argv, **kwargs):
+        calls.append(argv)
+        if '--dry-run' in argv:
+            return subprocess.CompletedProcess(argv, 0, '', '')
+        raise subprocess.CalledProcessError(1, argv, stderr=missing)
+    monkeypatch.setattr(installer.subprocess, 'run', run_install_failure)
+    with pytest.raises(subprocess.CalledProcessError):
+        installer.install_from_cache(command)
+    assert len(calls) == 2 and all('--offline' in argv for argv in calls)
