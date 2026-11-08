@@ -1,0 +1,73 @@
+"""Supervise one original PPO invocation and retain operational failures."""
+import os
+from pathlib import Path
+import time
+
+from ..native_processes import OwnedProcesses
+from .native import prepare_workspace
+from .results import collect
+
+
+def execute(spec, *, wall_seconds=3600, log_bytes=8 * 1024**2, cancelled=lambda: False,
+            phase=lambda value: None, lease_fds=(), ownership=None):
+    for name, value in (("wall_seconds", wall_seconds), ("log_bytes", log_bytes)):
+        if type(value) is not int or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+    output = Path(spec["cwd"])
+    prepare_workspace(spec)
+    log = output / "native.log"
+    owner = OwnedProcesses(output / "processes.json", context=ownership)
+    environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
+                   "PYTHONDONTWRITEBYTECODE": "1"}
+    deadline, process, stop_reason, status = time.monotonic() + wall_seconds, None, None, "failed"
+    offset, evaluating = 0, False
+    try:
+        with log.open("xb") as stream:
+            phase("initializing_native")
+            if cancelled():
+                status, stop_reason = "cancelled", "Native evaluation cancelled before launch"
+            else:
+                process = owner.start(spec["argv"], cwd=spec["cwd"], env=environment,
+                                      stdout=stream, pass_fds=lease_fds)
+                while True:
+                    if cancelled():
+                        status, stop_reason = "cancelled", "Native evaluation cancelled"
+                        break
+                    if time.monotonic() >= deadline:
+                        stop_reason = "Native invocation wall budget exhausted"
+                        break
+                    if log.stat().st_size > log_bytes:
+                        stop_reason = "Native invocation log budget exhausted"
+                        break
+                    if not evaluating:
+                        with log.open("rb") as reader:
+                            reader.seek(max(0, offset - 32))
+                            chunk = reader.read(64 * 1024)
+                            offset = reader.tell()
+                        if b"\nEvaluating\n" in chunk:
+                            evaluating = True
+                            phase("evaluating")
+                    if process.poll() is not None:
+                        break
+                    time.sleep(.1)
+    finally:
+        try:
+            phase("cleaning_up")
+        finally:
+            # Reaping errors must escape so the manager retains the capacity lease.
+            owner.close()
+    result = {"status": status, "cases": [], "metrics": {}, "requested_cases": spec["requested_cases"],
+              "completed_cases": 0, "execution_errors": 0, "official_score_comparable": False,
+              "video_decode_verified": False, "catalog_sha256": spec["catalog_sha256"]}
+    if stop_reason is None:
+        try:
+            result = collect(spec, log, exit_code=process.returncode)
+        except (OSError, ValueError, KeyError) as exc:
+            stop_reason = str(exc)
+    if stop_reason is not None:
+        result["execution_errors"] = 0 if status == "cancelled" else 1
+    result.update(cleanup_complete=True, phase="finished", stop_reason=stop_reason,
+                  native_returncode=process.returncode if process is not None else None,
+                  logs={"native": {"path": str(log), "size_bytes": log.stat().st_size}})
+    phase("finished")
+    return result

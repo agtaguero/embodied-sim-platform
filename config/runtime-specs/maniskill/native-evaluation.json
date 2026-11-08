@@ -1,0 +1,17 @@
+{
+  "schema_version": "maniskill-native-evaluation.v1",
+  "python_version": "3.12.14",
+  "packages": {
+    "mani-skill": "3.0.1",
+    "sapien": "3.0.3",
+    "torch": "2.9.0+cu128",
+    "numpy": "2.5.4",
+    "gymnasium": "1.4.0",
+    "h5py": "3.16.0",
+    "tensorboard": "2.20.0",
+    "imageio": "2.38.1",
+    "imageio-ffmpeg": "0.6.0"
+  },
+  "native_package_trees": ["mani_skill", "sapien", "imageio_ffmpeg"],
+  "identity_scope": "Fresh content hashes of native simulator/package assets/encoder, selected external robot assets, checkpoint, protocol sources and platform execution files; installed metadata binds other dependencies. This is not a whole-OS or whole-venv byte audit."
+}
