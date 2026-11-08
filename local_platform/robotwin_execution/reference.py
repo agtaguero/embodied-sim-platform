@@ -37,8 +37,9 @@ class PolicyClient:
 
     _robotwin_protocol = "ws"
 
-    def __init__(self, policy):
+    def __init__(self, policy, environment=None):
         self.policy = policy
+        self.environment = environment
         self.observation = None
         self.trials = []
         self.callback_errors = []
@@ -67,9 +68,42 @@ class PolicyClient:
             # clipping, chunk slicing, padding, gripper or coordinate mapping.
             return actions
         elif func_name == "trial_end":
-            self.trials.append(dict(obs))
+            try:
+                trial = dict(obs)
+                if self.environment is not None:
+                    trial.update(episode_index=self.environment.test_num,
+                                 native_action_counter=self.environment.take_action_cnt,
+                                 native_step_limit=self.environment.step_lim,
+                                 instruction=self.environment.get_instruction())
+                self.trials.append(trial)
+            except Exception as error:
+                self.callback_errors.append(f"trial_end: {type(error).__name__}: {error}")
+                raise
         else:
             raise NotImplementedError(f"Unsupported native policy operation: {func_name}")
+
+
+def admitted_trials(trials, completed, successes):
+    """Read native episode indexes; do not independently classify exceptions.
+
+    Upstream notifies trial_end before excluding a zero-returned-action error.
+    The next attempt then reports the same native episode index and overwrites
+    its native video. Only the last trial at each completed index is admitted.
+    """
+    episodes = {}
+    for trial in trials:
+        index = trial["episode_index"]
+        if type(index) is not int or not 0 <= index < completed:
+            raise ValueError("Native trial index lies outside completed episodes")
+        if type(trial["success"]) is not bool:
+            raise ValueError("Native trial success must be boolean")
+        episodes[index] = trial
+    if set(episodes) != set(range(completed)):
+        raise ValueError("Native callbacks do not cover every completed episode")
+    selected = [episodes[index] for index in range(completed)]
+    if sum(row["success"] for row in selected) != successes:
+        raise ValueError("Native trial outcomes differ from the evaluator aggregate")
+    return selected
 
 
 @contextmanager
@@ -106,7 +140,6 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
     from ..runners import robotwin
 
     source, _, identity, _ = inspect_runtime(source_path, task_id, difficulty)
-    client = PolicyClient(policy)
     with source_directory(source):
         robotwin._activate(source)
         evaluator = load_evaluator(source)
@@ -121,6 +154,7 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
         camera = evaluator.get_camera_config(args["camera"]["head_camera_type"])
         video_size = f"{camera['w']}x{camera['h']}"
         env = evaluator.class_decorator(task_id)
+        client = PolicyClient(policy, env)
         try:
             next_seed, successes = evaluator.eval_remote_policy(
                 task_id, env, args, client, 100000 * (1 + eval_seed),
@@ -141,4 +175,6 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
             env.close_env(clear_cache=True)
         if client.callback_errors:
             raise RuntimeError("Native policy callbacks failed: " + "; ".join(client.callback_errors))
+        result["episodes"] = admitted_trials(client.trials, env.test_num, successes)
+        result["excluded_rollouts"] = len(client.trials) - len(result["episodes"])
         return result

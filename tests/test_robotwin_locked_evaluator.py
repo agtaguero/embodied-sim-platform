@@ -13,7 +13,7 @@ from types import ModuleType, SimpleNamespace
 import numpy as np
 import pytest
 
-from local_platform.robotwin_execution.reference import PolicyClient, load_evaluator
+from local_platform.robotwin_execution.reference import PolicyClient, admitted_trials, load_evaluator
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -92,7 +92,7 @@ class Environment:
 def run(evaluator, env, episodes=1, *, reset=None):
     policy = SimpleNamespace(prepare_case=lambda **_: None, reset=reset or (lambda: None),
                              predict_chunk=lambda _: np.zeros((50, 14), np.float32))
-    client = PolicyClient(policy)
+    client = PolicyClient(policy, env)
     args = {"task_name": "stack_blocks_two", "policy_name": "pi05", "clear_cache_freq": 5,
             "render_freq": 0, "task_config": "demo_clean", "ckpt_setting": "official"}
     result = evaluator.eval_remote_policy("stack_blocks_two", env, args, client, 100000,
@@ -112,6 +112,7 @@ def test_native_rejection_close_order_chunk_observations_and_counters(evaluator)
         ("observe", 100002, 0), ("observe", 100002, 1)]
     assert [row["seed"] for row in client.trials] == [100001, 100002]
     assert client.forward_count == 2
+    assert len(admitted_trials(client.trials, env.test_num, env.suc)) == 2
     assert env.instruction == "stack_blocks_two:2:100002"
 
 
@@ -128,7 +129,26 @@ def test_native_error_after_returned_action_consumes_failure(evaluator):
     env = Environment(action_error_at=1)
     result, client = run(evaluator, env)
     assert result == (100001, 0) and env.test_num == 1
-    assert client.trials == [{"task_name": "stack_blocks_two", "seed": 100000, "success": False}]
+    assert len(client.trials) == 1
+    assert client.trials[0] == {"task_name": "stack_blocks_two", "seed": 100000, "success": False,
+                                "episode_index": 0, "native_action_counter": 1,
+                                "native_step_limit": 3, "instruction": "stack_blocks_two:1:100000"}
+
+
+def test_native_episode_index_distinguishes_excluded_and_counted_trials(evaluator):
+    class OneRendererFailure(Environment):
+        def get_obs(self):
+            if self.seed == 100000:
+                raise RuntimeError("first candidate renderer error")
+            return super().get_obs()
+
+    env = OneRendererFailure()
+    result, client = run(evaluator, env, episodes=2)
+    assert result == (100003, 2)
+    assert [row["episode_index"] for row in client.trials] == [0, 0, 1]
+    selected = admitted_trials(client.trials, env.test_num, env.suc)
+    assert [row["seed"] for row in selected] == [100001, 100002]
+    assert [row["native_action_counter"] for row in selected] == [2, 2]
 
 
 def test_native_reset_error_is_not_a_task_failure(evaluator):

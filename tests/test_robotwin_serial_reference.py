@@ -102,6 +102,8 @@ def test_delegates_one_full_configuration_and_cleans_up(tmp_path, monkeypatch, f
         events.append(("native", task))
         if fail:
             raise RuntimeError("native evaluator failed")
+        client.trials.extend([{"episode_index": 0, "seed": seed + 2, "success": False},
+                              {"episode_index": 1, "seed": seed + 3, "success": True}])
         return seed + 4, 1
 
     evaluator = SimpleNamespace(load_task_args=lambda _: (args, "aloha-agilex"),
@@ -124,3 +126,23 @@ def test_delegates_one_full_configuration_and_cleans_up(tmp_path, monkeypatch, f
         assert result["next_seed"] == 300004
     assert events == [("native", "stack_blocks_two"), ("close", {"clear_cache": True})]
     assert Path.cwd() == cwd
+
+
+def test_native_indexes_resolve_excluded_rollouts_without_reclassifying_errors():
+    trials = [{"episode_index": 0, "seed": 100000, "success": False},
+              {"episode_index": 0, "seed": 100001, "success": True},
+              {"episode_index": 1, "seed": 100002, "success": False}]
+    assert reference.admitted_trials(trials, 2, 1) == trials[1:]
+    with pytest.raises(ValueError, match="aggregate"):
+        reference.admitted_trials(trials, 2, 2)
+    with pytest.raises(ValueError, match="cover"):
+        reference.admitted_trials(trials[:2], 2, 1)
+    with pytest.raises(ValueError, match="outside"):
+        reference.admitted_trials(trials, 1, 1)
+
+
+def test_trial_evidence_failure_cannot_be_silently_accepted():
+    client = reference.PolicyClient(object(), SimpleNamespace())
+    with pytest.raises(AttributeError):
+        client.call(func_name="trial_end", obs={"seed": 100000, "success": True})
+    assert client.callback_errors[0].startswith("trial_end: AttributeError:")
