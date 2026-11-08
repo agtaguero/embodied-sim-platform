@@ -1,0 +1,1523 @@
+{
+  "schema_version": "robodojo-native-task-catalog.v1",
+  "source_revision": "f57e1633ffed59761bc8e568cfe7530c4b33381c",
+  "protocol_id": "robodojo-simulation42.v1",
+  "expected_base_tasks": 42,
+  "expected_configurations": 54,
+  "expected_cases": 6300,
+  "validation_scope": "static source identities and AST limits; native imports and execution not admitted",
+  "tasks": [
+    {
+      "configuration_id": "align_blocks",
+      "task_id": "align_blocks",
+      "groups": {
+        "dimension": "open",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 200,
+      "source_path": "task/RoboDojo/tasks/align_blocks.py",
+      "source_sha256": "c8597e96132cd7c9d30f3ae101f7bbe8ac28597b629599d75d442bbea4c6e74c",
+      "config_path": "task/RoboDojo/config/align_blocks.yml",
+      "config_sha256": "082c9d7a32968052b8ce954bee212c7ec0a96b756150701d4b531abdea59be2b",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "arrange_largest_number",
+      "task_id": "arrange_largest_number",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1050,
+      "source_path": "task/RoboDojo/tasks/arrange_largest_number.py",
+      "source_sha256": "277acd20ae4345dc71267762e588b7b0343387c71685183890f044a4808b7a20",
+      "config_path": "task/RoboDojo/config/arrange_largest_number.yml",
+      "config_sha256": "3bf6b7e286ea328fb1e4a994a8d30af9afb4b0b4dcd7ceafed43cc6160c9978f",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "arrange_largest_number_random",
+      "task_id": "arrange_largest_number",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1050,
+      "source_path": "task/RoboDojo/tasks/arrange_largest_number_random.py",
+      "source_sha256": "01757509978663bf7c0c95059e8ae18d45b8fe0953f6b54540e2bd6bf141182e",
+      "config_path": "task/RoboDojo/config/arrange_largest_number_random.yml",
+      "config_sha256": "145b26eb5c8ed7d084a4ddc6e21694c542f4a86150756188ea38dcf66e565603",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "build_tower",
+      "task_id": "build_tower",
+      "groups": {
+        "dimension": "precision",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1050,
+      "source_path": "task/RoboDojo/tasks/build_tower.py",
+      "source_sha256": "814cf6ffb459871e5cf49f4e127903dbfbc30926f33db71de0b84a71ab235d6e",
+      "config_path": "task/RoboDojo/config/build_tower.yml",
+      "config_sha256": "e1bab8756bbc5664e3171e2389c060a79a3fbbf92a6af4ef555dcaf59fce275c",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "classify_objects",
+      "task_id": "classify_objects",
+      "groups": {
+        "dimension": "long-horizon",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1100,
+      "source_path": "task/RoboDojo/tasks/classify_objects.py",
+      "source_sha256": "aef4333c088766375e21a928d53a9a93aaee285fecae41e22385acdc74dd11ac",
+      "config_path": "task/RoboDojo/config/classify_objects.yml",
+      "config_sha256": "80a754d2aedd6a89f58185eae36f5b2eb1a28250f40a67325f576fde34650384",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "classify_objects_by_language",
+      "task_id": "classify_objects_by_language",
+      "groups": {
+        "dimension": "open",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1100,
+      "source_path": "task/RoboDojo/tasks/classify_objects_by_language.py",
+      "source_sha256": "242a8f048f487eb174ef246be78613bbb5f153549ee11a2650412718cf3b36c9",
+      "config_path": "task/RoboDojo/config/classify_objects_by_language.yml",
+      "config_sha256": "ac6c739ca82a64b53c799af79b44363db1a88246f76d867f8830729e5613507b",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "cover_blocks",
+      "task_id": "cover_blocks",
+      "groups": {
+        "dimension": "memory",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 800,
+      "source_path": "task/RoboDojo/tasks/cover_blocks.py",
+      "source_sha256": "9d14931b16842b93bea8abf9a07991a93a7e663b93c5fd1695108c8b922ab862",
+      "config_path": "task/RoboDojo/config/cover_blocks.yml",
+      "config_sha256": "68f90c85fad2b152cf7853cf48888d09ce74bb27a692ff2feacd11160771c5a7",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "deposit_coin",
+      "task_id": "deposit_coin",
+      "groups": {
+        "dimension": "precision",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 300,
+      "source_path": "task/RoboDojo/tasks/deposit_coin.py",
+      "source_sha256": "f9868ef827ec17b8db6c4650cc5d9a9e593d20d00ee822e2212ce229ec01fb61",
+      "config_path": "task/RoboDojo/config/deposit_coin.yml",
+      "config_sha256": "f547b12216fb9a5dfe2e7d7e882d89e1e53ee1a805c943ba09a3c2cdea8c17a3",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "fasten_screws",
+      "task_id": "fasten_screws",
+      "groups": {
+        "dimension": "precision",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1900,
+      "source_path": "task/RoboDojo/tasks/fasten_screws.py",
+      "source_sha256": "2e187a28e33e44efb87baae6463b3ec35264ccd41e35c21a1be44f6361675185",
+      "config_path": "task/RoboDojo/config/fasten_screws.yml",
+      "config_sha256": "5fbe4cf5b3ee2eafc2771137b13176f01617f8b2131f02503e676a7b62e2eabf",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "fill_egg_holder",
+      "task_id": "fill_egg_holder",
+      "groups": {
+        "dimension": "long-horizon",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 700,
+      "source_path": "task/RoboDojo/tasks/fill_egg_holder.py",
+      "source_sha256": "506dfb772f8882ae53966e3580affde19c3c0f11591c78cc5f5b1d997ba04f7e",
+      "config_path": "task/RoboDojo/config/fill_egg_holder.yml",
+      "config_sha256": "d79129278c9a5488d63bb1d3865f2c6b39f21f85957ec94ace091af9ae29e31f",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 5,
+        "robot_self_collision": false,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "fill_pen_holder",
+      "task_id": "fill_pen_holder",
+      "groups": {
+        "dimension": "long-horizon",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1100,
+      "source_path": "task/RoboDojo/tasks/fill_pen_holder.py",
+      "source_sha256": "8706dce239487e078b21af0b95bcc5cd4eabdcdadcdcbc6400d6b138d982f1e6",
+      "config_path": "task/RoboDojo/config/fill_pen_holder.yml",
+      "config_sha256": "ac72e5582495e8757c547997b317e2fe990370009527b1faa6bfbf4e1275537c",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "fold_clothes",
+      "task_id": "fold_clothes",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 500,
+      "source_path": "task/RoboDojo/tasks/fold_clothes.py",
+      "source_sha256": "ecea9c287d0579605330168e6f36734704fb14a6b1e5dec82b6f2ee3a56ec20a",
+      "config_path": "task/RoboDojo/config/fold_clothes.yml",
+      "config_sha256": "56447e3f592e0db388ebb7482ec758ecd5485ec81b9227c2dffe5390bd7d8c8e",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "fold_clothes_random",
+      "task_id": "fold_clothes",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 500,
+      "source_path": "task/RoboDojo/tasks/fold_clothes_random.py",
+      "source_sha256": "9e40abe3f7201a8c13961edc1ca8075260c315584d3d6b93fa1df966d13d1e88",
+      "config_path": "task/RoboDojo/config/fold_clothes_random.yml",
+      "config_sha256": "eafe52c0abcc1889069383b008cbe95c6af2d18ceafb1aecc78f0fae3b491b04",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "general_pickup",
+      "task_id": "general_pickup",
+      "groups": {
+        "dimension": "open",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 200,
+      "source_path": "task/RoboDojo/tasks/general_pickup.py",
+      "source_sha256": "1a9eef7fe518f9d2c6805ad1a8f97c1045fa83726f84b9c63f67ffdfabbc40a7",
+      "config_path": "task/RoboDojo/config/general_pickup.yml",
+      "config_sha256": "35de68117cb0ed596b30db1c62f1f9090f2cd1237242a03d5aaeb7186e791d93",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "hang_mugs",
+      "task_id": "hang_mugs",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 800,
+      "source_path": "task/RoboDojo/tasks/hang_mugs.py",
+      "source_sha256": "4bc6586bd87de030b9c580fea2a45e7977c3b6a4d75cf3c43b546d349d42e906",
+      "config_path": "task/RoboDojo/config/hang_mugs.yml",
+      "config_sha256": "0086d374d3f7e82abb85e43a17cdfa437e1ac645a0171fb47496c2b81427dce9",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "hang_mugs_random",
+      "task_id": "hang_mugs",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 800,
+      "source_path": "task/RoboDojo/tasks/hang_mugs_random.py",
+      "source_sha256": "ebfa4a95deb954aa7a9063a07fe366cb5ea1835d3f52342b10d531225dfeee92",
+      "config_path": "task/RoboDojo/config/hang_mugs_random.yml",
+      "config_sha256": "847dfd39059275a671b5beff0243bf7bbaeebd9e5c0612a1877cdf12b9007dc6",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "imitate_sorting_sequence",
+      "task_id": "imitate_sorting_sequence",
+      "groups": {
+        "dimension": "memory",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1600,
+      "source_path": "task/RoboDojo/tasks/imitate_sorting_sequence.py",
+      "source_sha256": "18400cb3c5f5103492819df2dcdf05a77916106e8a503cb62b4ee6cdbaa9305b",
+      "config_path": "task/RoboDojo/config/imitate_sorting_sequence.yml",
+      "config_sha256": "d9e194d8c742288601c641ccb75052a67da46e536c0b06c7fb7311d9e2c61a42",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5_and_franka_competition",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "insert_key",
+      "task_id": "insert_key",
+      "groups": {
+        "dimension": "precision",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 300,
+      "source_path": "task/RoboDojo/tasks/insert_key.py",
+      "source_sha256": "180978a2915744f0596fbca4ea0ad6dcb47dce005d43f06807249bc8b4d1a828",
+      "config_path": "task/RoboDojo/config/insert_key.yml",
+      "config_sha256": "c0b409d5c020e0ad706c378b6f63b39dfe7bed4682d978907c40e1cfa7623335",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "insert_tubes",
+      "task_id": "insert_tubes",
+      "groups": {
+        "dimension": "precision",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 500,
+      "source_path": "task/RoboDojo/tasks/insert_tubes.py",
+      "source_sha256": "9a68795ddbd0b816ffd7627e673390ecd83594c0e9d374d4e3abf3435ad439e1",
+      "config_path": "task/RoboDojo/config/insert_tubes.yml",
+      "config_sha256": "5c070e5c764a2ea93f8de0b52e6a664a23c717963fe09fe3af17918a4a1ee9ef",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "make_kong",
+      "task_id": "make_kong",
+      "groups": {
+        "dimension": "long-horizon",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 600,
+      "source_path": "task/RoboDojo/tasks/make_kong.py",
+      "source_sha256": "b9266689d65f9213b05219ad952344f9fd63be8892097ec0103af99791b245d5",
+      "config_path": "task/RoboDojo/config/make_kong.yml",
+      "config_sha256": "8a33c9e57b6e6c719c4800911c37272ba055ad0f4cda2f1de9d531ee2910351a",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5_and_franka_competition",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "make_toast",
+      "task_id": "make_toast",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1400,
+      "source_path": "task/RoboDojo/tasks/make_toast.py",
+      "source_sha256": "1047f484a73d1f92304393879b51f87e33d661b6ad7937198352fe37a0d3233d",
+      "config_path": "task/RoboDojo/config/make_toast.yml",
+      "config_sha256": "d190a26233db174538ff0052b4c2958a3b107f0ccc63d0fdfe28da4c7f5dc57b",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": false,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "make_toast_random",
+      "task_id": "make_toast",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1400,
+      "source_path": "task/RoboDojo/tasks/make_toast_random.py",
+      "source_sha256": "69fb879b89e98f7369971834eb6d1b95c5a65f5ffe978b2cffae0b12c6b756ca",
+      "config_path": "task/RoboDojo/config/make_toast_random.yml",
+      "config_sha256": "ca2c1e55a0975c8b019523710e90131504d8d2afeb829be362e4d7927fe97b48",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": false,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "match_and_pick_from_conveyor",
+      "task_id": "match_and_pick_from_conveyor",
+      "groups": {
+        "dimension": "memory",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 700,
+      "source_path": "task/RoboDojo/tasks/match_and_pick_from_conveyor.py",
+      "source_sha256": "53110b8a0c971bd3ae8878bfb7d0dcd9626bd9b610d4e7fc91772313b435a5c0",
+      "config_path": "task/RoboDojo/config/match_and_pick_from_conveyor.yml",
+      "config_sha256": "0ae1c2537d9b1880748316928cfd7ba4c6421ecccfedb85c4c5395a7a86c5361",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "conveyor",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "organize_table",
+      "task_id": "organize_table",
+      "groups": {
+        "dimension": "long-horizon",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1000,
+      "source_path": "task/RoboDojo/tasks/organize_table.py",
+      "source_sha256": "9e3057e70b8ad0b8cb553be6dec00d2b71fada6f4087edcb38fc56508f572dbd",
+      "config_path": "task/RoboDojo/config/organize_table.yml",
+      "config_sha256": "9ffa15dd279060d4f042285a2c53a341c7208e2f89a2f3dd36ee08b22aa453fa",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "pack_objects_into_box",
+      "task_id": "pack_objects_into_box",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1300,
+      "source_path": "task/RoboDojo/tasks/pack_objects_into_box.py",
+      "source_sha256": "84a1cf1dd5e166f36291130f9d8cb5dfe4b3f4732a46674bef6374a7ea2d66be",
+      "config_path": "task/RoboDojo/config/pack_objects_into_box.yml",
+      "config_sha256": "e232962b8394d08c04c5da14deb88d7b233afa00ab99af8001c084218951d7ca",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "pack_objects_into_box_random",
+      "task_id": "pack_objects_into_box",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1300,
+      "source_path": "task/RoboDojo/tasks/pack_objects_into_box_random.py",
+      "source_sha256": "4db259a1b97cdcc39ebc9794244fadc79d31c4ae64069c9b11a233356fcb655c",
+      "config_path": "task/RoboDojo/config/pack_objects_into_box_random.yml",
+      "config_sha256": "7ac7f034fcb169e33a7f0a03b2b77e54d0206ed715409359b579055a701196ef",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "pick_from_conveyor_by_image",
+      "task_id": "pick_from_conveyor_by_image",
+      "groups": {
+        "dimension": "open",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 700,
+      "source_path": "task/RoboDojo/tasks/pick_from_conveyor_by_image.py",
+      "source_sha256": "a0d29576d0aab8232d2fd3ebcc8c510e81c70b4cc04602a5be3e99ee2275e01d",
+      "config_path": "task/RoboDojo/config/pick_from_conveyor_by_image.yml",
+      "config_sha256": "6b310b70a0ead9d09e7c221c6bbc952140a44b1d43034613bf02e954eebcf9dd",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "conveyor",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "play_Xylophone",
+      "task_id": "play_Xylophone",
+      "groups": {
+        "dimension": "precision",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 500,
+      "source_path": "task/RoboDojo/tasks/play_Xylophone.py",
+      "source_sha256": "b7a4b0bc0457bcf55d714ca1867476fc4aabc53084adfc78d3ff5d1437bf7847",
+      "config_path": "task/RoboDojo/config/play_Xylophone.yml",
+      "config_sha256": "28adedb0f03c49693af32cea37855f3f95ec3f76f031bfd571fb8bfffb2ec59c",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "play_stacking_toy",
+      "task_id": "play_stacking_toy",
+      "groups": {
+        "dimension": "long-horizon",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1200,
+      "source_path": "task/RoboDojo/tasks/play_stacking_toy.py",
+      "source_sha256": "23361329ee7efe330da1f1c241415205bafed2b6c082a913659d868a80d338c3",
+      "config_path": "task/RoboDojo/config/play_stacking_toy.yml",
+      "config_sha256": "a09afc106161064a2ea6a40882d717f7872bd4875309a97431d6863a9b7ffa1c",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "play_tic_tac_toe",
+      "task_id": "play_tic_tac_toe",
+      "groups": {
+        "dimension": "long-horizon",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1100,
+      "source_path": "task/RoboDojo/tasks/play_tic_tac_toe.py",
+      "source_sha256": "8f75ebfe55c997ad9bd3b342db46e843e87397db94356f31cadcbe0cb483bca7",
+      "config_path": "task/RoboDojo/config/play_tic_tac_toe.yml",
+      "config_sha256": "63f863a7fb81a040f65803c64f97c4e9577d4fe32cd0f92563bdc72d1aa336d2",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5_and_franka_competition",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "plug_in_charger",
+      "task_id": "plug_in_charger",
+      "groups": {
+        "dimension": "precision",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 400,
+      "source_path": "task/RoboDojo/tasks/plug_in_charger.py",
+      "source_sha256": "aaa59ade46dc54f430e1148e3f6fae487970cd29eb2c07b5ff7b4045edb831b6",
+      "config_path": "task/RoboDojo/config/plug_in_charger.yml",
+      "config_sha256": "2046b47112049e038ecfa24a8c8044fb1db84f629a4a32eeb24822157d2d4dcb",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "pour_balls_into_vase",
+      "task_id": "pour_balls_into_vase",
+      "groups": {
+        "dimension": "precision",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 600,
+      "source_path": "task/RoboDojo/tasks/pour_balls_into_vase.py",
+      "source_sha256": "eae388b93ec196c401f76bbab3b0119cb2164f90bece0225d4fb925d3f2b73ab",
+      "config_path": "task/RoboDojo/config/pour_balls_into_vase.yml",
+      "config_sha256": "084a707af61d24123912777b417fe0c0b230eb9653e686af42570791e924ff8b",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "pour_by_language",
+      "task_id": "pour_by_language",
+      "groups": {
+        "dimension": "open",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 800,
+      "source_path": "task/RoboDojo/tasks/pour_by_language.py",
+      "source_sha256": "f7a15a7fca2c649a7918d68960ede27e667f409a339b668dd9876db890724cfb",
+      "config_path": "task/RoboDojo/config/pour_by_language.yml",
+      "config_sha256": "efb2e3c3cb08dd6d2d2ae011b3e9a218b5f1f0a92f025b8e3b9e8abd7011c250",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "pour_liquid_into_cup",
+      "task_id": "pour_liquid_into_cup",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 400,
+      "source_path": "task/RoboDojo/tasks/pour_liquid_into_cup.py",
+      "source_sha256": "73f8c91b57c352fdc1e7ba3fe5354b3c10e4156d8e5ba777762ad0fa1aff5663",
+      "config_path": "task/RoboDojo/config/pour_liquid_into_cup.yml",
+      "config_sha256": "32092b11667b3306579b04225303610c061585ace28531fa9996afc339c5a2ba",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "pour_liquid_into_cup_random",
+      "task_id": "pour_liquid_into_cup",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 400,
+      "source_path": "task/RoboDojo/tasks/pour_liquid_into_cup_random.py",
+      "source_sha256": "a1c4097b6e34b2c62885b3a9c7d2584a93d9e296dc41d311a80c2e6d541d53af",
+      "config_path": "task/RoboDojo/config/pour_liquid_into_cup_random.yml",
+      "config_sha256": "1603feeab6f0f7dc9c4897e7f40f322b86112b6ab987dad0598f42ac1b35db69",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "press_by_number",
+      "task_id": "press_by_number",
+      "groups": {
+        "dimension": "memory",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 700,
+      "source_path": "task/RoboDojo/tasks/press_by_number.py",
+      "source_sha256": "006f969087c00c417a63875a9de153f698c52d1f1ca0caf0aa16076aa15059c5",
+      "config_path": "task/RoboDojo/config/press_by_number.yml",
+      "config_sha256": "b784643495bcbca933f5a5fbc91b7dad3465fe888239b358d516977c78c38f63",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": false,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "push_T",
+      "task_id": "push_T",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 600,
+      "source_path": "task/RoboDojo/tasks/push_T.py",
+      "source_sha256": "a01d753bc320ffbf492ccc29e5f7ab3b39e6c7d255cd25804db1934a30fa5b41",
+      "config_path": "task/RoboDojo/config/push_T.yml",
+      "config_sha256": "b55ea11002ff3e5dc63982ca8c1247fd7bee4f4a607f4d674e220b86cf120a25",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "push_T_random",
+      "task_id": "push_T",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 600,
+      "source_path": "task/RoboDojo/tasks/push_T_random.py",
+      "source_sha256": "dc8d9c8e0d2e8dfffa2b7d433a8278c0eaf707cc4861b15035364c2e70061dab",
+      "config_path": "task/RoboDojo/config/push_T_random.yml",
+      "config_sha256": "07609ec20cea40afa1d5720e895fb1b445411f261b2e5b6850e75d0f1930d32d",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "put_bottles_into_dustbin",
+      "task_id": "put_bottles_into_dustbin",
+      "groups": {
+        "dimension": "long-horizon",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 700,
+      "source_path": "task/RoboDojo/tasks/put_bottles_into_dustbin.py",
+      "source_sha256": "3ba6e19df0c5ff19ba961092f031ce14e91e72a9a4a5934eece6000a1ffa1c48",
+      "config_path": "task/RoboDojo/config/put_bottles_into_dustbin.yml",
+      "config_sha256": "7eddf43e287b6e8aea686c6d686fb87e13ac1be1cb5aac16a8a2b0d2e9eb976e",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "solve_equation",
+      "task_id": "solve_equation",
+      "groups": {
+        "dimension": "open",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 300,
+      "source_path": "task/RoboDojo/tasks/solve_equation.py",
+      "source_sha256": "e287a2f36b82b28e8ca7824f63b1b723b02972ea6dfc115ff32b2882729751f7",
+      "config_path": "task/RoboDojo/config/solve_equation.yml",
+      "config_sha256": "bdaad2ff1cc8b7ec6413a3715d49ea9cefd664e7e204544977832e18785f1e75",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "sort_nesting_dolls_by_size",
+      "task_id": "sort_nesting_dolls_by_size",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1050,
+      "source_path": "task/RoboDojo/tasks/sort_nesting_dolls_by_size.py",
+      "source_sha256": "1838fa6b515bad3796895cb5c1883c6a42789b7dada5434765764600e70beb49",
+      "config_path": "task/RoboDojo/config/sort_nesting_dolls_by_size.yml",
+      "config_sha256": "8927cb2ebb18449554d851e629bd7d568e12e46c5c3c636c8e7122f4fab1ed1f",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "sort_nesting_dolls_by_size_random",
+      "task_id": "sort_nesting_dolls_by_size",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1050,
+      "source_path": "task/RoboDojo/tasks/sort_nesting_dolls_by_size_random.py",
+      "source_sha256": "b793ab5bd32bd2c10bd46874440904837f9c4e290e7508b06426e2e96425709a",
+      "config_path": "task/RoboDojo/config/sort_nesting_dolls_by_size_random.yml",
+      "config_sha256": "f895d3ce7eaae99454706afccd09011f56d077998bcc1e95840116658b78f139",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "stack_blocks",
+      "task_id": "stack_blocks",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 550,
+      "source_path": "task/RoboDojo/tasks/stack_blocks.py",
+      "source_sha256": "50bd388f9e47002966fbb0146742467a820295b8686e0f86379f0efbcfffcc1b",
+      "config_path": "task/RoboDojo/config/stack_blocks.yml",
+      "config_sha256": "2802e88ebc3e2d3d05ce345d75e9ad6151a6690e4ef1e0021a5223d291a402d2",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "stack_blocks_by_language",
+      "task_id": "stack_blocks_by_language",
+      "groups": {
+        "dimension": "open",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 400,
+      "source_path": "task/RoboDojo/tasks/stack_blocks_by_language.py",
+      "source_sha256": "36a83925f35c7a4caac5add328dd35cb1d346bad833d3064f455d88221e7a41e",
+      "config_path": "task/RoboDojo/config/stack_blocks_by_language.yml",
+      "config_sha256": "4fbfed4f7fc49120831087e709a8dbdfdb4504eb143196000d5790b54eb3bc40",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "stack_blocks_random",
+      "task_id": "stack_blocks",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 550,
+      "source_path": "task/RoboDojo/tasks/stack_blocks_random.py",
+      "source_sha256": "19d4e5cd693e068ad64de75cbcd24977ab8d39e22fa17362a391dcd733bc9bb5",
+      "config_path": "task/RoboDojo/config/stack_blocks_random.yml",
+      "config_sha256": "e25d2a096601da30abdcfe1256a464eaf48c0c8f844eb2c737232626d49639d5",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "stack_bowls",
+      "task_id": "stack_bowls",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 800,
+      "source_path": "task/RoboDojo/tasks/stack_bowls.py",
+      "source_sha256": "022c129ec3493183b1a26688a0402f5a00a1546ae011999e9c19f4c0029e2b7d",
+      "config_path": "task/RoboDojo/config/stack_bowls.yml",
+      "config_sha256": "4e2aaa12b8b0f58ca801f1a93638c46d3b49ebad809c5a8011382ccda846dcb1",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "stack_bowls_random",
+      "task_id": "stack_bowls",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 800,
+      "source_path": "task/RoboDojo/tasks/stack_bowls_random.py",
+      "source_sha256": "a0e20469eb44a9ee98650d09386814c1df5264c68ec139f06aabf0c86f092514",
+      "config_path": "task/RoboDojo/config/stack_bowls_random.yml",
+      "config_sha256": "5c08af1bcc925d958d53de51e8ebd336006203f1bc81e4ef68f3719eadfabb49",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "store_laptop_and_headphones",
+      "task_id": "store_laptop_and_headphones",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 800,
+      "source_path": "task/RoboDojo/tasks/store_laptop_and_headphones.py",
+      "source_sha256": "2bee4e31f0594900629fe7f43266e16fecb310b152930ce51524507136809a92",
+      "config_path": "task/RoboDojo/config/store_laptop_and_headphones.yml",
+      "config_sha256": "0fdaab803a9370a9e2d1fc8d86a5788daa3940c08fd6f767334f625642fca3e2",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 5,
+        "robot_self_collision": false,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "store_laptop_and_headphones_random",
+      "task_id": "store_laptop_and_headphones",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 800,
+      "source_path": "task/RoboDojo/tasks/store_laptop_and_headphones_random.py",
+      "source_sha256": "58c3c5113054a379214d64ae406ed8dde99603cf684ce9cd8c7bcb72ed334382",
+      "config_path": "task/RoboDojo/config/store_laptop_and_headphones_random.yml",
+      "config_sha256": "93f0ca39bc8bb32df94e84a02f22ed4d7860f37cdc0b9dd17e44721445849576",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 5,
+        "robot_self_collision": false,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "store_tools_in_toolbox",
+      "task_id": "store_tools_in_toolbox",
+      "groups": {
+        "dimension": "open",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 900,
+      "source_path": "task/RoboDojo/tasks/store_tools_in_toolbox.py",
+      "source_sha256": "2969fc3eb171560b3c0bcea62b9f38b8b35f3aecc9bcc7085c3b1cec365b48fc",
+      "config_path": "task/RoboDojo/config/store_tools_in_toolbox.yml",
+      "config_sha256": "641c8ef92393bd986e408d26a84b1cfcdac27466a5ac5f0b3ebe4bb84430c527",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "swap_T",
+      "task_id": "swap_T",
+      "groups": {
+        "dimension": "memory",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 400,
+      "source_path": "task/RoboDojo/tasks/swap_T.py",
+      "source_sha256": "57fc289b3957caa454e1d8e005e3a57c973d6ab40121845c94799e61e4bfafdf",
+      "config_path": "task/RoboDojo/config/swap_T.yml",
+      "config_sha256": "1daf769911e13714b4aeabd208292931e32f4dd39968893152bb7bb477c46c9b",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "swap_blocks",
+      "task_id": "swap_blocks",
+      "groups": {
+        "dimension": "memory",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 50,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 700,
+      "source_path": "task/RoboDojo/tasks/swap_blocks.py",
+      "source_sha256": "08ed24ae9dff27f4e5c850161a02f62ce237859c096d9b06a853a7890e0ad4ed",
+      "config_path": "task/RoboDojo/config/swap_blocks.yml",
+      "config_sha256": "b6bb2a9df494719f26c6b1aab2e7576107ae76e2fbac8b63a5770f21e0e9f05f",
+      "native_settings": {
+        "data_source": "datagen",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": false,
+        "eval_nums": 50
+      }
+    },
+    {
+      "configuration_id": "sweep_blocks",
+      "task_id": "sweep_blocks",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "standard"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1000,
+      "source_path": "task/RoboDojo/tasks/sweep_blocks.py",
+      "source_sha256": "65786217e199c1e2b26ec8e2c232bf98ecb304a20939d0908fe12bc41e990614",
+      "config_path": "task/RoboDojo/config/sweep_blocks.yml",
+      "config_sha256": "98aa25ac39be9d335c71b2b586bbba372789e9d61e652e1147152c87febbf1f5",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    },
+    {
+      "configuration_id": "sweep_blocks_random",
+      "task_id": "sweep_blocks",
+      "groups": {
+        "dimension": "generalization",
+        "variant": "random"
+      },
+      "episodes_per_seed": 25,
+      "eval_seeds": [
+        0,
+        1,
+        2
+      ],
+      "native_step_limit": 1000,
+      "source_path": "task/RoboDojo/tasks/sweep_blocks_random.py",
+      "source_sha256": "68b6127038322cf001d5f614060b8a1d96e64a49efddfcdcae91127d5c206bc5",
+      "config_path": "task/RoboDojo/config/sweep_blocks_random.yml",
+      "config_sha256": "4ebff5e2cad07f958dc4b2793b86b1aa803c0809394818ee3752d300e58b6187",
+      "native_settings": {
+        "data_source": "teleop",
+        "scene_config": "default",
+        "robot_config": "dual_x5",
+        "camera_config": "camera_config",
+        "render_interval": 10,
+        "robot_self_collision": true,
+        "eval_nums": 25
+      }
+    }
+  ]
+}

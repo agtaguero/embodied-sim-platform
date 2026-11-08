@@ -1,0 +1,64 @@
+"""Launch the pinned upstream evaluator; it owns the complete evaluation loop."""
+from pathlib import Path
+import re
+
+from ..runtime_paths import runtime_env, runtime_source
+from .contracts import ASSET_REVISION, integer, task_record
+
+# Use the upstream shell's native restart policy and Kit extensions as well as
+# main.py. This entrypoint does not edit source or camera implementations.
+BOOTSTRAP = '''source "$1"
+sim_platform_runtime_environment "$2"
+export PATH="$3/bin:$PATH"
+export ROBODOJO_RUN_ID="$4" EVAL_NUM="$5"
+unset ROBODOJO_USD_ASSET_PREFIX ROBODOJO_MAX_BASH_RETRIES
+exec bash "$6" "${@:7}"
+'''
+
+
+def invocation(project, output, *, task, seed, run_id, policy_port, episodes=None, device=0):
+    """Build an engine invocation. This does not qualify a model or enqueue work.
+
+    The caller must verify source, assets and policy identity before launch, own
+    the local policy process, and supervise the evaluator's whole process group.
+    """
+    project, output = Path(project).resolve(), Path(output).resolve()
+    record = task_record(task)
+    integer(seed, "eval seed", 0, 2)
+    integer(device, "device", 0, 15)
+    integer(policy_port, "policy port", 1, 65535)
+    if not isinstance(run_id, str) or re.fullmatch(r"[A-Za-z0-9_-]{1,80}", run_id) is None:
+        raise ValueError("Invalid native run identifier")
+    if episodes is not None:
+        integer(episodes, "custom episodes", 1, record["episodes_per_seed"])
+    source = runtime_source(project, "robodojo-source")
+    environment = runtime_env(project, "robodojo")
+    if not output.is_relative_to(project / ".local-data"):
+        raise ValueError("Native outputs must be in the project's private data directory")
+    assets = project / ".runtimes/assets/robodojo" / ASSET_REVISION / "Assets"
+    if (source / "Assets").resolve(strict=True) != assets.resolve(strict=True):
+        raise ValueError("Native Assets binding differs from the fixed asset revision")
+    command = ["bash", "-c", BOOTSTRAP, "robodojo-native",
+               str(project / "scripts/lib/runtime_paths.sh"), str(project), str(environment),
+               run_id, "native" if episodes is None else str(episodes),
+               str(source / "scripts/eval_policy.sh"),
+               "--root_dir", str(output), "--task_name", task, "--env_cfg_type", "arx_x5",
+               "--device_id", str(device), "--policy_name", "Pi_05", "--port", str(policy_port),
+               "--host", "127.0.0.1", "--protocol", "ws", "--policy_server_url", f"ws://127.0.0.1:{policy_port}",
+               "--additional_info", "sim-platform", "--seed", str(seed)]
+    return {"argv": command, "cwd": str(output), "source": str(source),
+            "run_id": run_id, "configuration_id": task, "eval_seed": seed,
+            "requested_cases": record["episodes_per_seed"] if episodes is None else episodes,
+            "native_cases": record["episodes_per_seed"], "native_step_limit": record["native_step_limit"],
+            "budget_kind": "native" if episodes is None else "custom",
+            "official_score_available": False,
+            "result_directory": str(output / "eval_result/RoboDojo" / task / "Pi_05/arx_x5" /
+                                    f"{seed}_sim-platform" / run_id)}
+
+
+def prepare_workspace(spec):
+    """Give the unmodified shell its read-only source paths and private outputs."""
+    output, source = Path(spec["cwd"]), Path(spec["source"])
+    output.mkdir(parents=True, exist_ok=False)
+    for name in ("env_cfg", "src", "XPolicyLab"):
+        (output / name).symlink_to(source / name, target_is_directory=True)

@@ -1,0 +1,36 @@
+{
+  "schema": "sim-platform.robodojo-source.v1",
+  "python": "3.11",
+  "repository": "https://github.com/RoboDojo-Benchmark/RoboDojo.git",
+  "revision": "f57e1633ffed59761bc8e568cfe7530c4b33381c",
+  "submodules": {
+    "third_party/IsaacLab": {
+      "repository": "https://github.com/yuechen0614/IsaacLab.git",
+      "revision": "afca7b09d60d8beb9c1cb28b43066499940b969b"
+    },
+    "third_party/curobo": {
+      "repository": "https://github.com/yuechen0614/curobo.git",
+      "revision": "d17b54ce32cba095c0b000c4c58777075d11de0e"
+    },
+    "XPolicyLab": {
+      "repository": "https://github.com/XPolicyLab/XPolicyLab.git",
+      "revision": "5d0be1499634d3176258c8f2e31f5fe816497b0a"
+    }
+  },
+  "asset_repository": "https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo",
+  "asset_revision": "63fcc045f2e974902eb7800d29de48004cf86016",
+  "upstream_install": "scripts/install.sh",
+  "runtime_packages": {
+    "isaacsim": "5.1.0.0",
+    "torch": "2.7.0+cu128",
+    "torchvision": "0.22.0+cu128",
+    "torchaudio": "2.7.0+cu128",
+    "numpy": "1.26.0",
+    "scipy": "1.15.3"
+  },
+  "notes": [
+    "Fixed gitlinks replace upstream submodule update --remote.",
+    "The simulation venv is independent; policy environment and assets require separate setup.",
+    "Package installation does not confer native execution readiness."
+  ]
+}
