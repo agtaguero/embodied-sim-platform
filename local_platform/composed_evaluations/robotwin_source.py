@@ -70,10 +70,10 @@ class RoboTwinSource:
         return value
 
     def _verify(self, value):
-        self.service._verify(value)
+        return self.service._verify(value)
 
-    def dispatch(self, member, operation, save):
-        dispatch_streams(self.service, member, operation, save)
+    def dispatch(self, member, operation, save, *, preflight=None):
+        dispatch_streams(self.service, member, operation, save, preflight=preflight)
 
     def cancel(self, identifier):
         for stream in self.service.get(identifier)["streams"]:

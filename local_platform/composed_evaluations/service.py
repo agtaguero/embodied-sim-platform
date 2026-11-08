@@ -5,7 +5,7 @@ member scores retain their original denominators and are never added together.
 An OS file lock serializes local mutations across threads/processes. It is not a
 multi-node scheduler. External-store intents commit before each side effect.
 """
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from copy import deepcopy
 import fcntl
 import json
@@ -97,7 +97,8 @@ class ComposedEvaluationService:
 
     @contextmanager
     def mutation(self):
-        with self.lock, (self.directory / "control.lock").open("a+b") as handle:
+        lifecycle = self.lifecycle.lock if self.lifecycle is not None else nullcontext()
+        with lifecycle, self.lock, (self.directory / "control.lock").open("a+b") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
             try:
                 yield
@@ -108,12 +109,11 @@ class ComposedEvaluationService:
     def definition_mutation(self, source_ids):
         # Match the public facade's lock order while fencing plan deletion
         # only for the short definition commit, never for native previews.
-        with self.lifecycle.lock if self.lifecycle is not None else nullcontext():
+        with self.mutation():
             if self.lifecycle is not None:
                 for identifier in source_ids:
                     self.lifecycle.assert_available("plan", identifier)
-            with self.mutation():
-                yield
+            yield
 
     @staticmethod
     def _decode(row, expected_id=None):
@@ -458,9 +458,11 @@ class ComposedEvaluationService:
             raise HTTPException(409, "子执行与组合冻结版本/案例身份不一致")
         return value
 
-    def _preflight(self, run, definition, allow_partial):
+    def _preflight(self, run, definition, allow_partial, pending, cancelled):
+        from ..evaluation_lifecycle import ExecutionPreflight
         self.check_export(definition["id"])
         eligible, problems, corrupt = [], [], []
+        prepared = {}
         for member in run["members"]:
             try:
                 self._verify_member(definition, member)
@@ -471,7 +473,12 @@ class ComposedEvaluationService:
                 except ERRORS:
                     corrupt.append(member["member_id"])
                     raise
-                self._backend(member["selection"])._verify(value)
+                if self.lifecycle is not None:
+                    kind = {"robotwin_native": "robotwin_execution", "robocasa_native_stream": "robocasa_execution"}.get(
+                        member["selection"].get("source_kind"), "protocol_execution")
+                    cancelled.append(pending.enter_context(self.lifecycle.preflight(kind, member["execution_id"])))
+                verification = self._backend(member["selection"])._verify(value)
+                prepared[member["member_id"]] = ExecutionPreflight(value, verification)
                 child = self._backend(member["selection"]).get(member["execution_id"])
                 member["error"] = None
                 if child["blocked_cases"]:
@@ -481,17 +488,20 @@ class ComposedEvaluationService:
             except ERRORS as exc:
                 member["error"] = error_text(exc)
                 problems.append(member["member_id"])
-        self._save_run(run)
         if corrupt:
             raise HTTPException(409, "成员冻结记录完整性校验失败，禁止执行：" + ", ".join(corrupt))
         if problems and not allow_partial:
             raise HTTPException(409, "组合含阻塞成员；原分母保留。仅显式 allow_partial=true 可执行可用部分：" + ", ".join(problems))
         if not eligible:
             raise HTTPException(409, "组合没有可执行成员；原分母保留")
-        return eligible
+        return eligible, prepared
 
     def _dispatch(self, identifier, kind, allow_partial):
         Dispatch.model_validate({"allow_partial": allow_partial})
+        with ExitStack() as pending:
+            return self._dispatch_staged(identifier, kind, allow_partial, pending)
+
+    def _dispatch_staged(self, identifier, kind, allow_partial, pending):
         with self.mutation():
             run = self._load(identifier, run=True)
             definition = self.get(run["plan_id"])
@@ -509,9 +519,23 @@ class ComposedEvaluationService:
             if op and not op["complete"]:
                 if op["allow_partial"] != allow_partial:
                     raise HTTPException(409, "未完成的分发须使用原 allow_partial 设置恢复")
-                eligible = self._preflight(run, definition, allow_partial)
-            else:
-                eligible = self._preflight(run, definition, allow_partial)
+            before = digest(run)
+        cancelled, failure = [], None
+        try:
+            eligible, prepared = self._preflight(run, definition, allow_partial, pending, cancelled)
+        except ERRORS as exc:
+            failure = exc
+        with self.mutation():
+            # A cancellation, resumed dispatch or creation repair wins over a
+            # late preflight. Never overwrite the newer durable operation.
+            if digest(self._load(identifier, run=True)) != before or any(event.is_set() for event in cancelled):
+                raise HTTPException(409, "预检期间组合运行已改变或取消，本次不再派发")
+            if self.get(run["plan_id"])["archived"]:
+                raise HTTPException(409, "预检期间组合计划已归档，本次不再派发")
+            self._save_run(run)
+            if failure is not None:
+                raise failure
+            if not op or op["complete"]:
                 op = {"id": uuid.uuid4().hex, "kind": kind, "allow_partial": allow_partial, "complete": False}
                 run.update(operation=op, started=True, cancel_requested=False)
                 for member in run["members"]:
@@ -520,12 +544,14 @@ class ComposedEvaluationService:
             for member in run["members"]:
                 if member["member_id"] not in eligible:
                     continue
+                self._verify_member(definition, member)
                 intent = member["dispatch"]
                 if intent and intent["operation_id"] == op["id"] and intent["complete"]:
                     continue
                 if member["selection"].get("source_kind") in {"robotwin_native", "robocasa_native_stream"}:
                     try:
-                        self._backend(member["selection"]).dispatch(member, op, lambda: self._save_run(run))
+                        self._backend(member["selection"]).dispatch(
+                            member, op, lambda: self._save_run(run), preflight=prepared[member["member_id"]])
                         member["error"] = None
                     except ERRORS as exc:
                         member["error"] = error_text(exc)
@@ -544,7 +570,7 @@ class ComposedEvaluationService:
                     # A committed new attempt proves an interrupted side effect happened.
                     # Even if it already failed, replay must not create another attempt.
                     if intent["action"] and self._attempt_identity(execution_id) == intent["before_attempts"]:
-                        getattr(self.executions, intent["action"])(execution_id)
+                        getattr(self.executions, intent["action"])(execution_id, _preflight=prepared[member["member_id"]])
                     intent["complete"] = True
                     member["error"] = None
                 except ERRORS as exc:

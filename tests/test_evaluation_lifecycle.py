@@ -312,6 +312,52 @@ def test_composed_late_preview_cannot_revive_deleted_source(composed_setup, monk
     assert raw.list()["total"] == 1
 
 
+@pytest.mark.parametrize("interruption", ["cancel_parent", "cancel_child", "archive", "cancel_other"])
+def test_composed_native_preflight_does_not_block_stop_or_revive_cancelled_work(composed_setup, monkeypatch, interruption):
+    raw, manager, old_plans, original, payload, _ = composed_setup
+    lifecycle, plans, executions, _, _ = bind_evaluation_lifecycle(manager, old_plans, original, None, None)
+    raw.plans, raw.executions = plans, executions
+    composed = lifecycle.bind_composed(raw)
+    definition = composed.create(payload)
+    run = composed.create_run(definition["id"])
+    other = composed.create_run(definition["id"], "other") if interruption == "cancel_other" else None
+    entered, release = threading.Event(), threading.Event()
+    verify, calls = original._verify, []
+
+    def slow(value):
+        calls.append(value["id"])
+        if len(calls) == 1:
+            entered.set()
+            assert release.wait(10)
+        return verify(value)
+
+    monkeypatch.setattr(original, "_verify", slow)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(composed.execute, run["id"])
+        try:
+            assert entered.wait(5)
+            if interruption == "cancel_child":
+                stop = pool.submit(executions.cancel, run["members"][0]["execution_id"])
+            elif interruption == "archive":
+                stop = pool.submit(composed.archive, definition["id"])
+            else:
+                stop = pool.submit(composed.cancel, (other or run)["id"])
+            stop.result(timeout=3)
+        finally:
+            release.set()
+        if interruption == "cancel_other":
+            pending.result(timeout=5)
+            assert manager.queue.qsize() == 4
+            assert len(calls) == 2, "Enqueue must reuse each member's completed native verification"
+        else:
+            with pytest.raises(HTTPException, match="预检期间"):
+                pending.result(timeout=5)
+            assert manager.queue.qsize() == 0
+    assert not lifecycle.preflights
+    if interruption == "cancel_parent":
+        assert composed.get_run(run["id"])["status"] == "cancelled"
+
+
 def test_preview_rechecks_deleted_plan_after_slow_probe(bound, monkeypatch):
     lifecycle, _, facade, original, payload, _, _ = bound
     entered, release = threading.Event(), threading.Event()

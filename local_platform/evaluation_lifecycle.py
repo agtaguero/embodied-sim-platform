@@ -301,7 +301,12 @@ class ExecutionFacade(_Facade):
             method == "execute" and self.kind == "protocol_execution" and loaded[1])
         guard = self.lifecycle.preflight(self.kind, identifier) if preflight else nullcontext(None)
         with guard as cancelled:
-            prepared = ExecutionPreflight(value, self.service._verify(value)) if preflight else None
+            prepared = kwargs.pop("_preflight", None)
+            if preflight:
+                if prepared is None:
+                    prepared = ExecutionPreflight(value, self.service._verify(value))
+                else:
+                    prepared.check(value)
             with self.lifecycle.mutation(self.service):
                 self.lifecycle.assert_available(self.kind, identifier)
                 self.lifecycle.assert_available("plan", value["plan_id"])
@@ -316,14 +321,14 @@ class ExecutionFacade(_Facade):
                     self.lifecycle.cancel_preflights(self.kind, identifier)
                 return self.lifecycle.decorate(self.kind, result)
 
-    def execute(self, identifier):
-        return self._mutate("execute", identifier)
+    def execute(self, identifier, *, _preflight=None):
+        return self._mutate("execute", identifier, _preflight=_preflight)
 
-    def resume(self, identifier):
-        return self._mutate("resume", identifier)
+    def resume(self, identifier, *, _preflight=None):
+        return self._mutate("resume", identifier, _preflight=_preflight)
 
-    def enqueue(self, identifier, stream_id, budget, *, resume=False):
-        return self._mutate("enqueue", identifier, stream_id, budget, resume=resume)
+    def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None):
+        return self._mutate("enqueue", identifier, stream_id, budget, resume=resume, _preflight=_preflight)
 
     def cancel(self, identifier, *args):
         return self._mutate("cancel", identifier, *args)
@@ -335,6 +340,10 @@ class _ComposedFacade(_Facade):
         if name not in {"preview", "create", "copy", "archive", "create_run", "execute", "resume", "cancel"}:
             return method
         def guarded(*args, **kwargs):
+            if name in {"execute", "resume", "cancel"}:
+                # The service fences short commits. Native preflight happens
+                # outside both composition and lifecycle locks.
+                return method(*args, **kwargs)
             if name in {"preview", "create", "copy"}:
                 with self.lifecycle.lock:
                     selections = args[0].get("members", []) if name != "copy" else args[1].get("members")

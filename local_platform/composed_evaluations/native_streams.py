@@ -1,7 +1,7 @@
 """Durable enqueue intents shared by native sources; no scoring semantics."""
 
 
-def dispatch_streams(service, member, operation, save):
+def dispatch_streams(service, member, operation, save, *, preflight=None):
     """Each stream has its own durable intent before enqueue, including replay."""
     intent = member["dispatch"]
     if not intent or intent["operation_id"] != operation["id"]:
@@ -21,7 +21,8 @@ def dispatch_streams(service, member, operation, save):
             intent["streams"][sid] = unit
             save()
         if unit["action"] and current == unit["before_run_id"]:
-            service.enqueue(member["execution_id"], sid, member["selection"]["native_budget"], resume=unit["action"] == "resume")
+            service.enqueue(member["execution_id"], sid, member["selection"]["native_budget"],
+                            resume=unit["action"] == "resume", _preflight=preflight)
         unit["complete"] = True
         save()
     intent["complete"] = True

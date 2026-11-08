@@ -279,8 +279,8 @@ def test_dispatch_crash_recovers_without_duplicate_attempts(setup, monkeypatch):
     _, run = freeze(setup)
     original = executions.execute
     calls = []
-    def after_enqueue(identifier):
-        result = original(identifier)
+    def after_enqueue(identifier, **kwargs):
+        result = original(identifier, **kwargs)
         calls.append(identifier)
         if len(calls) == 1:
             raise KeyboardInterrupt("fabricated death after enqueue")
@@ -304,8 +304,8 @@ def test_resume_crash_never_retries_already_completed_task_failure(setup, monkey
     second_id = run["members"][1]["execution_id"]
     finish(manager, executions, second_id, status="failed")
     original = executions.resume
-    def crash_after_retry(identifier):
-        original(identifier)
+    def crash_after_retry(identifier, **kwargs):
+        original(identifier, **kwargs)
         finish(manager, executions, identifier, status="failed")
         raise KeyboardInterrupt("retry completed before parent acknowledgement")
     monkeypatch.setattr(executions, "resume", crash_after_retry)
@@ -382,10 +382,10 @@ def test_local_mutation_lock_serializes_cancel_after_dispatch(setup, monkeypatch
     _, run = freeze(setup)
     entered, release = threading.Event(), threading.Event()
     original = executions.execute
-    def paused(identifier):
+    def paused(identifier, **kwargs):
         entered.set()
         assert release.wait(5)
-        return original(identifier)
+        return original(identifier, **kwargs)
     monkeypatch.setattr(executions, "execute", paused)
     errors = []
     def dispatch():
