@@ -42,7 +42,7 @@ def listening(pid, port):
 
 def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
             startup_seconds=600, log_bytes=128 * 1024**2, cancelled=lambda: False,
-            phase=lambda value: None, lease_fds=()):
+            phase=lambda value: None, lease_fds=(), ownership=None):
     """Run one configuration/seed with one continuous native policy RNG stream.
 
     This is an internal execution primitive. Its caller must verify frozen
@@ -59,7 +59,7 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
     deadline = time.monotonic() + wall_seconds
     policy = engine = None
     failure = None
-    owner = OwnedProcesses(output / "processes.json")
+    owner = OwnedProcesses(output / "processes.json", context=ownership)
     environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
                    "PYTHONDONTWRITEBYTECODE": "1"}
 

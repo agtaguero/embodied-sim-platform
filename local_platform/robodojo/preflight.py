@@ -35,7 +35,7 @@ def inspect_runtimes(project):
 def _implementation(project):
     names = ["local_platform/robodojo/" + name for name in (
         "__init__.py", "contracts.py", "sources.py", "layouts.py", "artifacts.py", "preflight.py",
-        "native.py", "process.py", "results.py")]
+        "native.py", "process.py", "results.py", "contract.py", "models.py", "service.py")]
     names += ["local_platform/" + name for name in ("__init__.py", "native_processes.py", "runtime_paths.py", "runtime_identity.py")]
     names += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/robodojo/source.json",
               "config/runtime-specs/robodojo/tasks.json", "config/runtime-specs/robodojo/asset-source.json",

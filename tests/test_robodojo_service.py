@@ -1,0 +1,198 @@
+"""SQLite/HTTP/lifecycle fixtures; substitute native execution, never qualify it."""
+from copy import deepcopy
+from pathlib import Path
+import threading
+
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+import pytest
+
+from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+from local_platform.evaluation_protocols import expand_plan, get_protocol
+from local_platform.protocol_plans.service import ProtocolPlanService
+from local_platform.robodojo import service as module
+from local_platform.robodojo.api import mount_robodojo_execution_api
+from local_platform.robodojo.contract import execution_contract
+from local_platform.robodojo.contracts import ASSET_REVISION, PROTOCOL_ID, sealed
+from local_platform.server import Manager
+
+
+@pytest.fixture
+def fixture(tmp_path, monkeypatch):
+    data = tmp_path / ".local-data"
+    manager = Manager(data)
+    plans = ProtocolPlanService(data)
+    protocol = get_protocol(PROTOCOL_ID)
+    plan = plans.create({"name": "Synthetic native service", "selection": {"protocol_id": PROTOCOL_ID,
+        "expected_sha256": protocol["sha256"], "configuration_ids": ["stack_bowls"],
+        "overrides": {"episodes": 1, "eval_seeds": [0]}}})
+    source = tmp_path / ".runtimes/sources/robodojo-source"
+    source.mkdir(parents=True)
+    assets = tmp_path / ".runtimes/assets/robodojo" / ASSET_REVISION / "Assets"
+    assets.mkdir(parents=True)
+    (source / "Assets").symlink_to(assets)
+    frozen = sealed({"asset_component": "assets-stack-bowls-seed0", "checkpoint_path": str(tmp_path / "checkpoint"),
+                     "layouts": {"stack_bowls": {"fixture": True}}, "fixture_only": True})
+    calls = []
+
+    def freeze(project, **kwargs):
+        calls.append(kwargs)
+        return deepcopy(frozen)
+
+    monkeypatch.setattr(module, "freeze", freeze)
+    raw = module.RoboDojoExecutionService(manager, plans, project=tmp_path)
+    lifecycle, plans, _, _, _, service = bind_evaluation_lifecycle(manager, plans, None, None, None, raw)
+    manager.robodojo_execution = service
+    app = FastAPI()
+    mount_robodojo_execution_api(app, service)
+    mount_evaluation_lifecycle_api(app, lifecycle)
+    manager.compute_lock.start()
+    yield manager, service, raw, plans, plan, frozen, calls, TestClient(app)
+    manager.compute_lock.close()
+    manager.store.db.close()
+
+
+def create(fixture):
+    _, service, _, _, plan, *_ = fixture
+    return service.create({"plan_id": plan["id"], "asset_component": "assets-stack-bowls-seed0"}, "fixture-create")
+
+
+def test_contract_keeps_native_settings_and_marks_reduced_scope():
+    plan = expand_plan(PROTOCOL_ID, configuration_ids=["stack_bowls"], overrides={"eval_seeds": [0], "episodes": 1})
+    contract = execution_contract(plan)
+    assert contract["streams"][0]["requested_cases"] == 1
+    assert contract["streams"][0]["native_cases"] == 25
+    assert contract["streams"][0]["max_steps"] == 800
+    assert contract["streams"][0]["budget_kind"] == "custom"
+    assert not contract["official_score_available"]
+
+
+@pytest.mark.parametrize("overrides", [{"eval_seeds": [1]}, {"eval_seeds": [0], "max_steps": 5},
+                                      {"eval_seeds": [0], "episodes": 26}])
+def test_contract_rejects_unmatched_checkpoint_or_changed_native_rules(overrides):
+    with pytest.raises(ValueError):
+        execution_contract(expand_plan(PROTOCOL_ID, configuration_ids=["stack_bowls"], overrides=overrides))
+
+
+def test_create_is_idempotent_and_get_never_repeats_preflight(fixture, monkeypatch):
+    _, service, _, _, _, _, calls, client = fixture
+    first = create(fixture)
+    assert len(calls) == 1
+    assert create(fixture) == first and len(calls) == 1
+    monkeypatch.setattr(module, "freeze", lambda *_a, **_k: pytest.fail("GET must not inspect runtimes"))
+    assert client.get("/api/robodojo-executions/" + first["id"]).status_code == 200
+    assert service.list()["items"][0]["id"] == first["id"]
+    assert client.get("/api/robodojo-executions/options").json()["models"]["items"][0]["status"] == "NATIVE_VALIDATION_PENDING"
+
+
+def test_cancellation_invalidates_in_progress_enqueue(fixture, monkeypatch):
+    manager, service, raw, *_ = fixture
+    value = create(fixture)
+    stream = value["streams"][0]["stream_id"]
+    entered, release = threading.Event(), threading.Event()
+    original = raw._verify
+    errors = []
+
+    def slow(value):
+        entered.set()
+        assert release.wait(5)
+        return original(value)
+
+    monkeypatch.setattr(raw, "_verify", slow)
+
+    def enqueue():
+        try:
+            service.enqueue(value["id"], stream, {})
+        except HTTPException as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=enqueue)
+    thread.start()
+    try:
+        assert entered.wait(5)
+        service.cancel(value["id"], stream)
+    finally:
+        release.set()
+        thread.join(5)
+    assert not thread.is_alive() and len(errors) == 1 and errors[0].status_code == 409
+    assert manager.queue.empty()
+
+
+def fake_execution(fixture, monkeypatch, *, cancel=False, fail=False):
+    manager = fixture[0]
+
+    def execute(spec, command, inventory, **kwargs):
+        run_id = spec["run_id"]
+        assert run_id in manager.execution_leases and kwargs["lease_fds"]
+        assert kwargs["ownership"]["run_id"] == run_id
+        assert spec["requested_cases"] == 1 and spec["native_step_limit"] == 800
+        Path(spec["cwd"]).mkdir(parents=True)
+        if cancel:
+            manager.cancel(run_id)
+        kwargs["phase"]("finished")
+        return {"status": "cancelled" if cancel else "execution_failed" if fail else "completed",
+                "run_id": run_id, "requested_cases": 1, "evaluated_cases": 0 if cancel or fail else 1,
+                "successes": 0 if cancel or fail else 1, "task_failures": 0,
+                "cases": [] if cancel or fail else [{"episode_index": 0, "success": True, "videos": {}}],
+                "stop_reason": "fixture failure" if fail else None, "cleanup_complete": True,
+                "official_score_available": False}
+
+    monkeypatch.setattr(module, "execute", execute)
+
+
+def test_manager_dispatches_frozen_native_attempt_and_retains_case_identity(fixture, monkeypatch):
+    manager, service, *_ = fixture
+    fake_execution(fixture, monkeypatch)
+    value = create(fixture)
+    stream = value["streams"][0]
+    queued = service.enqueue(value["id"], stream["stream_id"], {})
+    run_id = queued["streams"][0]["run_id"]
+    manager.execute(run_id)
+    result = service.attempt(value["id"], stream["stream_id"], run_id)["result"]
+    assert result["cases"][0]["case_id"] == stream["case_ids"][0]
+    assert service.get(value["id"])["results_complete"]
+    assert not result["official_score_available"] and not manager.execution_leases
+    with pytest.raises(HTTPException, match="结果和录像"):
+        manager.delete(run_id)
+
+
+def test_retry_keeps_cancelled_attempt_and_restarts_whole_configuration(fixture, monkeypatch):
+    manager, service, *_ = fixture
+    fake_execution(fixture, monkeypatch, cancel=True)
+    value = create(fixture)
+    stream_id = value["streams"][0]["stream_id"]
+    first = service.enqueue(value["id"], stream_id, {})["streams"][0]["run_id"]
+    manager.execute(first)
+    assert service.get(value["id"])["streams"][0]["can_resume"]
+    assert manager.store.get(first)["status"] == "cancelled"
+    fake_execution(fixture, monkeypatch)
+    second = service.enqueue(value["id"], stream_id, {}, resume=True)["streams"][0]["run_id"]
+    assert second != first
+    manager.execute(second)
+    assert service.attempts(value["id"], stream_id)["total"] == 2
+    assert service.get(value["id"])["results_complete"]
+    assert service.attempt(value["id"], stream_id, first)["result"]["evaluated_cases"] == 0
+
+
+def test_changed_runtime_rejects_dispatch_before_engine_start(fixture):
+    manager, service, _, _, _, frozen, *_ = fixture
+    value = create(fixture)
+    run_id = service.enqueue(value["id"], value["streams"][0]["stream_id"], {})["streams"][0]["run_id"]
+    frozen["fixture_only"] = "changed"
+    with pytest.raises(HTTPException, match="已改变"):
+        manager.execute(run_id)
+    assert not manager.execution_leases
+
+
+def test_deletion_requires_idle_and_prevents_future_runs(fixture):
+    manager, service, _, _, _, _, _, client = fixture
+    value = create(fixture)
+    stream_id = value["streams"][0]["stream_id"]
+    queued = service.enqueue(value["id"], stream_id, {})
+    path = "/api/robodojo-executions/" + value["id"]
+    assert client.delete(path).status_code == 409
+    service.cancel(value["id"], stream_id)
+    assert client.delete(path).status_code == 200
+    assert client.post(path + "/streams/" + stream_id + "/resume", json={}).status_code == 409
+    manager.delete(queued["streams"][0]["run_id"])
+    assert service.attempts(value["id"], stream_id)["items"][0]["run_deleted"]

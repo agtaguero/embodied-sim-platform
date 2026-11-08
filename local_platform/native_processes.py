@@ -160,14 +160,14 @@ def reap_owned_processes(path, *, timeout=5):
 class OwnedProcesses:
     """Own native command sessions and their durable pre-start registration."""
 
-    def __init__(self, path):
+    def __init__(self, path, *, context=None):
         self.path = Path(path)
         if not self.path.is_absolute() or self.path.parent.resolve(strict=True) != self.path.parent:
             raise ValueError("Process registry must have a canonical absolute parent")
         if self.path.exists():
             raise FileExistsError("Use a fresh process registry for each invocation")
         self.registry = {"schema": "native-owned-processes.v1", "worker_identity": process_identity(os.getpid()),
-                         "processes": [], "pending_gates": []}
+                         "processes": [], "pending_gates": [], "context": context or {}}
         self.handles = []
         self.closed = False
         self._persist()
