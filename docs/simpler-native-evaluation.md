@@ -2,14 +2,15 @@
 
 当前不授予原生评测准入。独立策略通信、原生 evaluator 委托、冻结预检、队列与生命周期、
 前端入口和按尝试查看日志已接入，并有控制面/传输测试及部分真实浏览器证据。
-环境及权重安装仍在进行，模型前向、原生闭环和完整回归尚未完成；运行/完成状态的
-真实 Octo 浏览器验收也未完成。下文带日期的早期状态是开发记录，最新状态见
+独立 Octo 环境与 small 权重已安装，small 的真实前向及独立通信对照通过；base 权重仍在下载。
+原生闭环和完整回归尚未完成；运行/完成状态的真实 Octo 浏览器验收也未完成。下文带日期的早期状态是开发记录，最新状态见
 [模块进度](native-modules-progress.md)，不能将接口已接入当作模型或基准验收通过。
 
 真实策略对照入口为 `scripts/validation/validate_octo_policy_transport.py`，复用四项已保存
 首帧。它依次加载原生直接调用与平台独立 worker，核对输入摘要、初始 RNG、连续历史帧、
-reset 及原始/处理后动作；严格保存数值差异，不放宽容差。当前仅完成输入读回、CLI与
-比较器检查，GPU对照尚未执行，不能据此授予接口等价或闭环资格。
+reset 及原始/处理后动作；严格保存数值差异，不放宽容差。Octo-small 的 GPU 对照已覆盖
+四项首帧、每条路径12次推理，原始和处理后动作逐值一致；
+这只证明本组输入/seed 的传输一致，不授予原生闭环或完整评测资格。
 
 ## 固定来源与独立环境
 
@@ -258,3 +259,17 @@ SimplerExecutionService复用共享原生账本/API，接入Manager容量租约�
 不修改OFT环境、不向Octo添加任何库路径引用。`model-download-tool.json`记录用途，
 `install-octo-models.log`记录缓存优先下载。T5 tokenizer三个固定文件和私有离线映射已完成，
 两个checkpoint仍在下载；Octo执行环境仍由自己的100包锁独立安装。RoboDojo第七轮下载继续。
+
+## 当前环境与首次真实策略对照（2026-11-09）
+
+缓存续装第2轮完成：100个锁定依赖加独立 editable Octo，共101个distribution；
+`uv pip check`通过，`-I`路径检查未引用其他venv且user site关闭。首次检查因未指定项目
+缓存而被沙箱只读目录拒绝；指定`.cache/uv`后通过，未写用户缓存。
+证据 `octo-installed-isolation.json`、`octo-installed-pip-check-project-cache.log`。
+Small 固定8文件完成，安装清单SHA为
+`9051e704f0b29de3007b8cdaeb4d25ee2f9f80d77e921e6a70790b27a5350a01`；base仍在断点下载。
+
+`octo-small-transport-1/summary.json`记录真实GPU对照通过：seed0，四项原生480×640首帧，
+每项两次连续推理、reset后再一次，共12次/路径。原生direct与独立worker的初始RNG、
+原始动作和处理后动作逐值一致，无容差、额外warmup或推理重试；两组进程均已回收。
+保留首次真实对照的小型输出和日志供后续原生闭环比较；尚未执行base、其他seed或闭环。

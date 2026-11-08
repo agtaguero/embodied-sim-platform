@@ -638,3 +638,38 @@ Node默认隔离输出曾仅报告文件级通过，最终用 `--test-isolation=
 核对通过。证据 `retired-vla-cli-tests.{log,xml}`；测试结束后清理138个临时fixture文件、
 8,503,293字节，逐文件清单和清理摘要 `retired-vla-cli-completed-tests-files.jsonl.gz`、
 `retired-vla-cli-cleanup.json`。本次未运行全量回归。
+
+2026-11-09 迁移后模型资格重验：仅在隔离 `robodojo-live/settings.json` 接入主设置的
+runtimes、RoboTwin、RoboCasa路径；主设置不变，摘要与备份见 `native-qualification-settings*`。
+从前端提交的 LIBERO 三检查点真实前向均通过：π0.5 `4fac43f115aa4044`（10/5），
+GR00T `0f47942f55dd48c8`（16/8），OFT `ffcb73b623fb4bcb`（8/8）；证据
+`libero-current-forward-summary.json`、`libero-current-forward-browser.png`。仍不是闭环或全量验收。
+旧 RoboTwin/RoboCasa 绑定因桥接代码摘要改变被拒绝，失败记录保留。使用正式绑定生成器
+重新验证文件完整性、发布新文件；只有 RoboTwin bridge、RoboCasa transport_helpers
+摘要改变，其他权重/归一化/解释器身份未改写。记录 `native-qualification-binding-refresh.json`。
+RoboCasa 新记录 `ec9449ddc38e49f6`完成原生三相机/state16和50×12前向并READY；
+`robocasa-current-qualification.json`保留资格，尚未证明原生控制或完整成绩。
+RoboTwin `a7fdeb460d9e4d7f`在原生采集时出现OIDN非法显存访问，进程CPU时间不再推进、
+未生成原生观测报告；通过前端取消后PID658539退出，未修改上游相机/去噪或驱动。
+`robotwin-current-qualification-cancelled.json`记录故障及环境；当前是未通过，不能沿用历史READY。
+下一步在空闲GPU上用最小未改动SAPIEN渲染检查定位，特别核对进程动态库解析；
+主服务继承系统CUDA13的LD_LIBRARY_PATH只是排查线索，尚未证明因果。参考
+[SAPIEN故障讨论](https://github.com/haosulab/SAPIEN/issues/258)和
+[RoboTwin官方问题说明](https://robotwin-platform.github.io/doc/common-issue/)，不据此擅自换驱动。
+
+从前端新建 LIBERO 开发方案 `pp-1498c239f06543a6b2cfa9895107f980`：基准默认协议，
+LIBERO-10第0任务/初态0，回合数20→1并固定初态列表为[0]，保留600步/5步等待/seed10000。
+这是自定义子集。OFT执行 `pe-74c470b3d0fe479a8884b87c14e306ac`已完成，案例运行
+`c55b8cc027a6405e`原生成功，287控制步；控制器 `2ea9085695c74736`正常结束。
+287条动作形状/有限值/模拟时间及288帧128×128/20fps录像完整读回通过，前端案例证据关联
+同一录像且readyState=4、时长14.4秒。证据 `libero-oft-current-{execution,case-readback}.json`、
+`libero-oft-current-case-browser.png`。GR00T/π0.5同方案闭环尚未执行；保留小型真实案例
+供后续接口与结果关联验收，不将该1例计作正式全量成绩。
+
+Octo独立环境续装完成，101包兼容性和路径隔离检查通过；small权重完整、base仍下载。
+GPU空闲后执行 `simpler-native/octo-small-transport-1`：四个原生首帧、seed0、每路径12次
+调用，direct与实际独立worker的原始/处理后动作逐值一致，两个进程组均回收。
+尚未验证其他seed、base、Simpler闭环或576例全量；详见[Simpler记录](simpler-native-evaluation.md)。
+RoboDojo下载PID641141、Octo-base下载PID647736仍在运行，继续复用断点；无需重启已完成的
+Octo安装。隔离服务仍为PID653415、第15轮；本轮未改实现身份，当前仍无正式全量回归。
+G1及依赖链未完成，继续保留功能分支，不合入main或推送；完成G1后自动转G2。
