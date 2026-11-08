@@ -329,6 +329,8 @@ class ComposedEvaluationService:
 
     def _verify_member(self, definition, member):
         saved = member["source"]
+        if self.lifecycle is not None:
+            self.lifecycle.assert_available("plan", saved["plan_id"])
         frozen_source = self._source(definition["id"], saved["plan_id"])
         source = self.plans.get(saved["plan_id"], full=True)
         if (source["archived"] or source["plan"] != frozen_source["plan"] or
@@ -346,6 +348,9 @@ class ComposedEvaluationService:
         with self.mutation():
             prior = self._replay("run:create", key, fingerprint)
             definition = self.get(identifier)
+            if self.lifecycle is not None:
+                for member in definition["members"]:
+                    self.lifecycle.assert_available("plan", member["source"]["plan_id"])
             if prior:
                 run = self._load(prior, run=True)
                 if run["creation_complete"]:
@@ -361,38 +366,75 @@ class ComposedEvaluationService:
                 with self.connection(write=True) as db:
                     db.execute("INSERT INTO runs VALUES(?,?,?,?,?)", (run["id"], identifier, run["created_at"], encoded(run), digest(run)))
                     self._save_key(db, "run:create", key, fingerprint, run["id"])
-            self._finish_creation(run, definition)
-            return self.get_run(run["id"])
+        self._finish_creation(run["id"], definition)
+        return self.get_run(run["id"])
 
-    def _finish_creation(self, run, definition):
-        for member in run["members"]:
-            if member["create_status"] == "created":
-                continue
-            try:
-                self._verify_member(definition, member)
-                source_id = member["source"]["plan_id"]
-                # These deterministic keys bridge crashes between independent stores.
-                if source_id not in run["source_copies"]:
-                    copied = self.plans.copy(source_id, "组合运行 " + run["id"], "composed-copy-" + digest([run["id"], source_id]))
-                    run["source_copies"][source_id] = copied["id"]
+    def _finish_creation(self, identifier, definition, *, accepted_cancel=None):
+        for index in range(len(definition["members"])):
+            with self.mutation():
+                run = self._load(identifier, run=True)
+                if run["cancel_requested"] and run["operation"] != accepted_cancel:
+                    break
+                member = run["members"][index]
+                if member["create_status"] == "created":
+                    continue
+                try:
+                    self._verify_member(definition, member)
+                    if self.get(definition["id"])["archived"]:
+                        raise HTTPException(409, "组合计划已归档，不能创建子执行")
+                    source_id = member["source"]["plan_id"]
+                    # Deterministic keys recover a crash between the two stores.
+                    if source_id not in run["source_copies"]:
+                        copied = self.plans.copy(source_id, "组合运行 " + identifier,
+                                                 "composed-copy-" + digest([identifier, source_id]))
+                        run["source_copies"][source_id] = copied["id"]
+                        self._save_run(run)
+                    member["copied_plan_id"] = run["source_copies"][source_id]
                     self._save_run(run)
-                member["copied_plan_id"] = run["source_copies"][source_id]
-                self._save_run(run)
-                execution = self._backend(member["selection"]).create({**member["selection"], "plan_id": member["copied_plan_id"]},
-                    "composed-binding-" + digest([run["id"], member["member_id"]]))
-                member["execution_id"] = execution["id"]
-                self._verify_member(definition, member)
-                self._verify_child(member)
-                member.update(create_status="created", error=None,
-                    status=execution["status"], reasons=execution["reasons"],
-                    runnable_cases=execution["runnable_cases"], blocked_cases=execution["blocked_cases"])
+                except ERRORS as exc:
+                    self._creation_error(member, exc)
+                    self._save_run(run)
+                    continue
+                selection = deepcopy(member)
+            # Binding creation performs slow runtime probes. It owns an
+            # idempotency key but neither of the composition's control locks.
+            execution, failure = None, None
+            try:
+                execution = self._backend(selection["selection"]).create(
+                    {**selection["selection"], "plan_id": selection["copied_plan_id"]},
+                    "composed-binding-" + digest([identifier, selection["member_id"]]))
             except ERRORS as exc:
-                member.update(create_status="error", error=error_text(exc), status="BLOCKED", reasons=[error_text(exc)],
-                    runnable_cases=0, blocked_cases=member["source"]["denominators"]["effective_case_denominator"])
+                failure = exc
+            with self.mutation():
+                run = self._load(identifier, run=True)
+                member = run["members"][index]
+                if member["create_status"] == "created":
+                    continue  # Another creator committed the same keyed child.
+                try:
+                    if failure is not None:
+                        raise failure
+                    # Retain the binding identity even if cancellation or
+                    # source changes happened while it was being created.
+                    member["execution_id"] = execution["id"]
+                    self._verify_member(definition, member)
+                    self._verify_child(member)
+                    if self.get(definition["id"])["archived"]:
+                        raise HTTPException(409, "创建期间组合计划已归档")
+                    member.update(create_status="created", error=None,
+                        status=execution["status"], reasons=execution["reasons"],
+                        runnable_cases=execution["runnable_cases"], blocked_cases=execution["blocked_cases"])
+                except ERRORS as exc:
+                    self._creation_error(member, exc)
+                self._save_run(run)
+        with self.mutation():
+            run = self._load(identifier, run=True)
+            run["creation_complete"] = all(member["create_status"] == "created" for member in run["members"])
             self._save_run(run)
-        # Errors remain recoverable with the same create key; successful members survive.
-        run["creation_complete"] = all(member["create_status"] == "created" for member in run["members"])
-        self._save_run(run)
+
+    @staticmethod
+    def _creation_error(member, exc):
+        member.update(create_status="error", error=error_text(exc), status="BLOCKED", reasons=[error_text(exc)],
+                      runnable_cases=0, blocked_cases=member["source"]["denominators"]["effective_case_denominator"])
 
     def get_run(self, identifier):
         run = self._load(identifier, run=True)
@@ -512,13 +554,21 @@ class ComposedEvaluationService:
                 return self.get_run(identifier)
             if kind == "execute" and run["started"] and (not op or op["complete"]):
                 return self.get_run(identifier)
-            if not run["creation_complete"]:
-                self._finish_creation(run, definition)
             if op and not op["complete"] and op["kind"] == "cancel":
                 raise HTTPException(409, "取消尚未完成，请重试取消后恢复")
             if op and not op["complete"]:
                 if op["allow_partial"] != allow_partial:
                     raise HTTPException(409, "未完成的分发须使用原 allow_partial 设置恢复")
+            needs_creation = not run["creation_complete"]
+        if needs_creation:
+            self._finish_creation(identifier, definition, accepted_cancel=op if kind == "resume" else None)
+        with self.mutation():
+            run = self._load(identifier, run=True)
+            if run["operation"] != op:
+                raise HTTPException(409, "创建修复期间组合运行已改变或取消，本次不再派发")
+            op = run["operation"]
+            if self.get(run["plan_id"])["archived"]:
+                raise HTTPException(409, "组合计划已归档，本次不再派发")
             before = digest(run)
         cancelled, failure = [], None
         try:

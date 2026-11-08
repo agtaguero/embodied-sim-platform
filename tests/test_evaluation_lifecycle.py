@@ -358,6 +358,77 @@ def test_composed_native_preflight_does_not_block_stop_or_revive_cancelled_work(
         assert composed.get_run(run["id"])["status"] == "cancelled"
 
 
+@pytest.mark.parametrize("cancel_other", [False, True])
+def test_composed_binding_creation_keeps_stop_responsive(composed_setup, monkeypatch, cancel_other):
+    raw, manager, old_plans, original, payload, _ = composed_setup
+    lifecycle, plans, executions, _, _ = bind_evaluation_lifecycle(manager, old_plans, original, None, None)
+    raw.plans, raw.executions = plans, executions
+    composed = lifecycle.bind_composed(raw)
+    definition = composed.create(payload)
+    other = composed.create_run(definition["id"], "other") if cancel_other else None
+    entered, release = threading.Event(), threading.Event()
+    build, calls = original._build, []
+
+    def slow(body):
+        calls.append(body["model_id"])
+        if len(calls) == 1:
+            entered.set()
+            assert release.wait(10)
+        return build(body)
+
+    monkeypatch.setattr(original, "_build", slow)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(composed.create_run, definition["id"], "slow-create")
+        try:
+            assert entered.wait(5)
+            created = next(item for item in composed.list_runs()["items"] if other is None or item["id"] != other["id"])
+            stopped = pool.submit(composed.cancel, (other or created)["id"]).result(timeout=3)
+            assert stopped["status"] == "cancelled"
+        finally:
+            release.set()
+        result = pending.result(timeout=5)
+    assert manager.queue.qsize() == 0
+    if cancel_other:
+        assert result["creation_complete"] and not result["cancel_requested"]
+    else:
+        assert result["cancel_requested"] and not result["creation_complete"]
+        assert result["members"][0]["execution_id"] and result["members"][1]["execution_id"] is None
+        assert calls == ["version-one"]
+        # An explicit resume repairs the remaining binding and dispatches once.
+        resumed = composed.resume(result["id"])
+        assert resumed["creation_complete"] and manager.queue.qsize() == 4
+
+
+def test_concurrent_composed_binding_creators_preserve_one_keyed_child(composed_setup, monkeypatch):
+    raw, manager, old_plans, original, payload, _ = composed_setup
+    lifecycle, plans, executions, _, _ = bind_evaluation_lifecycle(manager, old_plans, original, None, None)
+    raw.plans, raw.executions = plans, executions
+    composed = lifecycle.bind_composed(raw)
+    definition = composed.create(payload)
+    entered, release = threading.Event(), threading.Event()
+    build, calls = original._build, []
+
+    def slow(body):
+        calls.append(body["model_id"])
+        if len(calls) == 1:
+            entered.set()
+            assert release.wait(10)
+        return build(body)
+
+    monkeypatch.setattr(original, "_build", slow)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(composed.create_run, definition["id"], "same-creation")
+        try:
+            assert entered.wait(5)
+            second = pool.submit(composed.create_run, definition["id"], "same-creation").result(timeout=5)
+        finally:
+            release.set()
+        recovered = first.result(timeout=5)
+    assert recovered["id"] == second["id"] and recovered["creation_complete"]
+    assert executions.list()["total"] == 2 and plans.list()["total"] == 2
+    assert [member["execution_id"] for member in recovered["members"]] == [member["execution_id"] for member in second["members"]]
+
+
 def test_preview_rechecks_deleted_plan_after_slow_probe(bound, monkeypatch):
     lifecycle, _, facade, original, payload, _, _ = bound
     entered, release = threading.Event(), threading.Event()

@@ -340,7 +340,7 @@ class _ComposedFacade(_Facade):
         if name not in {"preview", "create", "copy", "archive", "create_run", "execute", "resume", "cancel"}:
             return method
         def guarded(*args, **kwargs):
-            if name in {"execute", "resume", "cancel"}:
+            if name in {"create_run", "execute", "resume", "cancel"}:
                 # The service fences short commits. Native preflight happens
                 # outside both composition and lifecycle locks.
                 return method(*args, **kwargs)
@@ -361,8 +361,7 @@ class _ComposedFacade(_Facade):
                             self.lifecycle.assert_available("plan", identifier)
                 return result
             with self.lifecycle.lock:
-                if name == "create_run" or (name == "archive" and
-                        (args[1] if len(args) > 1 else kwargs.get("archived", True)) is False):
+                if name == "archive" and (args[1] if len(args) > 1 else kwargs.get("archived", True)) is False:
                     definition = self.service.get(args[0])
                     identifiers = [member["source"]["plan_id"] for member in definition["members"]]
                     for identifier in identifiers:
