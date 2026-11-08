@@ -812,3 +812,33 @@ Easy/Hard两项均原生成功、执行异常0、排除rollout为0；原生动�
 下一单元清理。已结束fixture清理793文件60,497,740字节，逐文件清单
 `robotwin-serial-completed-fixtures.jsonl.gz`、摘要 `robotwin-serial-fixtures-cleanup.json`；
 真实原生证据与安装缓存保留。此单元可提交，整个G1依赖链未验收，不合入main。
+
+### RoboTwin v2 公共写入口退役（2026-11-09）
+
+- 删除未再挂载的 `RobotwinEvaluationsPanel.tsx`、旧整任务派发器及其专用测试。
+  CSS仍由RoboCasa使用，保留。旧HTTP新建、预检、逐流执行/恢复、整任务执行路由移除；
+  共享模型资格、历史证据读取、取消和生命周期删除接口保留，读响应明确retired且不可执行。
+- 退役协议仍可读；HTTP预览、新建方案/任务集及复制返回410。旧批量成员从新建请求
+  类型和来源选项移除；旧定义新运行、未完成创建重放、执行/恢复（含allow_partial）
+  均在产生子执行前阻断。Manager也拒绝遗留v2队列启动，仍按所有权完成清理。
+  历史结果/批量链接转到只读方案，避免将旧ID送进v3执行页。
+- 队列故障测试迁到 `test_native_queue_integration.py`，覆盖现行串行来源的租约、取消、
+  清理失败和遗留队列拒绝。RoboCasa改为直接引用 `native_processes`，移除对旧RoboTwin
+  worker的间接导入及源身份依赖；这会改变RoboCasa执行身份，旧资格不是当前验收。
+- 后端首轮202通过/5失败（退役协议预期仍旧）；更新后215通过/1个fixture遗漏父记录字段。
+  补全当前队列fixture，最后相关56项全部通过（与主批次重叠），无未解决失败。
+  日志 `robotwin-retirement-tests{,-2,-3}.log`；前端58项及追加34项通过（有重叠），
+  `robotwin-retirement-web-tests-{2,3}.log`。首次构建暴露已移除类型的旧预算分支，删除后
+  `robotwin-retirement-web-build-2.log`通过。仅定向检查，不替代最终平台全量回归。
+- 隔离服务第20轮PID696235：旧PID689069的49条运行全部终态、无子进程后正常退出。
+  `robotwin-retirement-live-routes.json`核对旧POST路由消失、资格与v3创建仍存在；真实浏览器
+  观察v3结果读取、旧批量选项disabled并显示退役，截图 `robotwin-retirement-browser.jpg`。
+  未新跑GPU，不把旧原生证据重标为本轮身份验证。
+- 清理已结束测试fixture4905文件330,433,653字节；逐文件摘要
+  `robotwin-retirement-fixtures.jsonl.gz`、摘要 `robotwin-retirement-cleanup.json`。
+  原生证据、环境、模型、下载缓存及真实历史记录保留。
+
+尚未完成：旧service内的候选创建/执行核心、worker/runner和依赖它们生成历史fixture的
+测试仍需拆除；当前公共入口已断开，不因此宣称旧代码清理完成。历史只读账本/录像模块
+需与仍在用的RoboCasa媒体及生命周期代码区分。继续原生LIBERO/RoboCasa边界审计、
+RoboDojo下载/数值对照、全部支持组合和最终全量验收；G1未完成，不合入main，G2随后接续。

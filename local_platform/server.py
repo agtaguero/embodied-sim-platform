@@ -949,6 +949,8 @@ class Manager:
                 resource = self.protocol_execution
                 if resource is None:
                     raise RuntimeError("协议案例执行服务未装配")
+            if source == "robotwin_native":
+                raise RuntimeError("旧 RoboTwin v2 执行已退役，请使用原生串行 v3 新任务")
             if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native"}:
                 native_service = self._native_execution_service(source)
                 if native_service is None:
@@ -1318,8 +1320,6 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.dataset_compositions = dataset_compositions
     mount_protocol_execution_api(app, protocol_execution)
     mount_robotwin_execution_api(app, robotwin_execution)
-    from .robotwin_task_dispatch import mount_robotwin_task_dispatch_api
-    app.state.robotwin_task_dispatch = mount_robotwin_task_dispatch_api(app, lifecycle, robotwin_execution)
     mount_robocasa_execution_api(app, robocasa_execution)
     mount_robodojo_execution_api(app, robodojo_execution)
     mount_maniskill_execution_api(app, maniskill_execution)

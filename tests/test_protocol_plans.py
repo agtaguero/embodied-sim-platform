@@ -10,7 +10,7 @@ from local_platform.protocol_plans import ProtocolPlanService, mount_protocol_pl
 from local_platform.protocol_plans.service import encoded
 from local_platform.protocol_plans.service import MAX_OFFSET
 
-ROBOTWIN = "robotwin-easy-hard.v2"
+ROBOTWIN = "robotwin-serial-native.v3"
 LIBERO = "libero-full130-reference.v1"
 ROBODOJO = "robodojo-simulation42.v1"
 
@@ -325,3 +325,15 @@ def test_persisted_identity_or_case_tampering_cannot_be_read(api, mutation):
                    (encoded(record), digest(record), saved["id"]))
     assert client.get("/api/protocol-plans/" + saved["id"]).status_code == 409
     assert client.get("/api/protocol-plans/" + saved["id"] + "/export").status_code == 409
+
+
+def test_retired_protocol_cannot_be_previewed_created_or_copied_over_http(api):
+    client, service = api
+    chosen = selection("robotwin-easy-hard.v2", full=True)
+    historical = service.create({"name": "Historical fixture", "selection": chosen})
+    for path, body in (("/api/protocol-plans/preview", chosen),
+                       ("/api/protocol-plans", {"name": "new", "selection": chosen}),
+                       ("/api/protocol-task-sets", {"name": "new", "selection": chosen}),
+                       (f"/api/protocol-plans/{historical['id']}/copy", {"name": "copy"})):
+        assert client.post(path, json=body).status_code == 410
+    assert client.get(f"/api/protocol-plans/{historical['id']}").status_code == 200

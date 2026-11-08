@@ -475,7 +475,7 @@ class RoboCasaExecutionService:
     def assert_stopped(self, run_id):
         """Keep the lease registered until native group, policy groups and gates exit."""
         from .worker import reap_owned_processes
-        from ..robotwin_execution.worker import _live_group
+        from ..native_processes import _live_group
         record = self._run_record(run_id)
         path = self.manager.directory / "runs" / run_id / "processes.json"
         with self.manager.proc_lock:

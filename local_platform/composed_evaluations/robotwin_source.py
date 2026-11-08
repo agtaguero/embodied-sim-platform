@@ -1,8 +1,7 @@
-"""Thin orchestration adapter; native worker, ledger and budgets stay authoritative."""
+"""Historical v2 evidence adapter; new execution is retired."""
 from fastapi import HTTPException
 
 from ..robotwin_execution.service import read_file
-from .native_streams import dispatch_streams
 
 
 class RoboTwinSource:
@@ -12,15 +11,6 @@ class RoboTwinSource:
     @staticmethod
     def request(selection):
         return {key: selection[key] for key in ("plan_id", "model_id", "capture")}
-
-    def preview(self, selection):
-        value = self.service.preview(self.request(selection))
-        return {**value, "runnable_cases": value["requested_cases"] if value["ready"] else 0,
-                "blocked_cases": 0 if value["ready"] else value["requested_cases"]}
-
-    def create(self, selection, key):
-        value = self.service.create(self.request(selection), key)
-        return self.get(value["id"])
 
     def get(self, identifier):
         value = self.service.get(identifier)
@@ -68,12 +58,6 @@ class RoboTwinSource:
         # Current qualification/runtime availability is checked separately by
         # preflight, so explicit partial dispatch can retain unavailable members.
         return value
-
-    def _verify(self, value):
-        return self.service._verify(value)
-
-    def dispatch(self, member, operation, save, *, preflight=None):
-        dispatch_streams(self.service, member, operation, save, preflight=preflight)
 
     def cancel(self, identifier):
         for stream in self.service.get(identifier)["streams"]:

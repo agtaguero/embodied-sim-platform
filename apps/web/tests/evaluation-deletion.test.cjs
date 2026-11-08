@@ -19,7 +19,6 @@ const starts=[
  {file:'ProtocolPlansPanel.tsx',view:'protocols',kind:'方案',label:'方案名称',endpoint:'/protocol-plans',size:12,record:plan,listLabel:'删除方案 方案名称'},
  {file:'ProtocolPlansPanel.tsx',view:'protocols',kind:'任务集',label:'方案名称',endpoint:'/protocol-task-sets',size:12,record:plan,listLabel:'删除任务集 方案名称',params:{kind:'task_set'}},
  {file:'LiberoTasksWorkspace.tsx',view:'libero',kind:'任务',endpoint:'/protocol-executions',size:20,record:{...execution,status:'READY'},listLabel:'删除任务 e'},
- {file:'RobotwinEvaluationsPanel.tsx',view:'robotwin',kind:'任务',endpoint:'/robotwin-executions',size:20,record:execution,listLabel:'删除任务 任务名称'},
  {file:'RobocasaEvaluationsPanel.tsx',view:'robocasa',kind:'任务',endpoint:'/robocasa-executions',size:20,record:execution,listLabel:'删除任务 任务名称'},
 ]
 

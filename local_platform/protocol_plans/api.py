@@ -5,6 +5,7 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
+from ..evaluation_protocols.catalog import protocol_retired
 from .models import Archive, Create, Named, Selection
 from .service import MAX_CASE_PAGE, MAX_OFFSET, MAX_PAGE
 
@@ -38,6 +39,11 @@ class BoundedRoute(APIRoute):
         return bounded
 
 
+def _require_current(protocol_id):
+    if protocol_retired(protocol_id):
+        raise HTTPException(410, "该协议已退役；旧方案仅供读取，请选择当前协议创建新方案")
+
+
 def mount_protocol_plans_api(app, service):
     router = APIRouter(tags=["protocol-planning"], route_class=BoundedRoute)
 
@@ -51,6 +57,7 @@ def mount_protocol_plans_api(app, service):
 
     @router.post("/api/protocol-plans/preview")
     def preview(spec: Selection):
+        _require_current(spec.protocol_id)
         return service.preview(spec.model_dump())
 
     def mount_records(prefix, kind):
@@ -61,6 +68,7 @@ def mount_protocol_plans_api(app, service):
 
         @router.post(prefix, status_code=201)
         def create(spec: Create, idempotency_key: str | None = Header(default=None)):
+            _require_current(spec.selection.protocol_id)
             return service.create(spec.model_dump(), idempotency_key, kind=kind)
 
         @router.get(prefix + "/{record_id}")
@@ -79,6 +87,8 @@ def mount_protocol_plans_api(app, service):
 
         @router.post(prefix + "/{record_id}/copy", status_code=201)
         def copy(record_id: str, spec: Named, idempotency_key: str | None = Header(default=None)):
+            record = service.get(record_id, kind=kind)
+            _require_current(record["plan"]["protocol"]["id"])
             return service.copy(record_id, spec.name, idempotency_key, kind=kind)
 
         @router.post(prefix + "/{record_id}/archive")

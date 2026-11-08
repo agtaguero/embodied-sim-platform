@@ -23,7 +23,7 @@ from .policy import (EXECUTION_HORIZON, _chunk, _digest, _json, _validate_state,
 
 SOURCE_FILES = ("runner.py", "artifacts.py", "ledger.py", "contract.py", "native.py",
                 "io.py", "process.py", "policy.py", "worker.py", "probe.py",
-                "../robotwin_execution/worker.py", "../robotwin_execution/policy.py", "../native_processes.py",
+                "../robotwin_execution/policy.py", "../native_processes.py",
                 "../native_episode_media.py", "../media.py")
 INITIAL_RNG = {"implementation": "threefry2x32", "key_data": [0, 0]}
 MAX_REPLAY_RENDER_DIAGNOSTICS = 32

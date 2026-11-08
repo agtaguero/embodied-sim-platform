@@ -140,61 +140,10 @@ def native_request(service, two_streams=False):
         model_id=service.test.model["id"], capture=capture, native_budget=service.test.budget) for capture in (True, False)]}
 
 
-def test_native_composition_independent_runs_dispatch_cancel_resume_and_versions(service, bridge):
-    composition, _ = bridge
-    request = native_request(service)
-    definition = composition.create(request, "definition")
-    assert definition["status"] == "READY"
-    assert composition.options()["models"][0]["execution_profile"] == "robotwin-aloha-agilex-joint.v1"
-    first = composition.create_run(definition["id"], "run-one")
-    second = composition.create_run(definition["id"], "run-two")
-    assert first["members"][0]["execution_id"] != second["members"][0]["execution_id"]
-    queued = composition.execute(first["id"])
-    assert queued["status"] == "queued" and service.manager.queue.qsize() == 2
-    composition.execute(first["id"])
-    assert service.manager.queue.qsize() == 2
-    cancelled = composition.cancel(first["id"])
-    assert cancelled["status"] == "cancelled" and cancelled["can_resume"]
-    composition.resume(first["id"])
-    assert service.manager.queue.qsize() == 4
-    assert composition.get_run(first["id"])["aggregate_score"] is None
-    service.test.model["manifest_sha256"] = "f" * 64
-    with pytest.raises(HTTPException, match="阻塞"):
-        composition.execute(second["id"])
-    assert service.manager.queue.qsize() == 4
 
 
-def test_native_dispatch_recovers_each_stream_after_enqueue_before_intent_commit(service, bridge, monkeypatch):
-    composition, _ = bridge
-    definition = composition.create(native_request(service, two_streams=True))
-    run = composition.create_run(definition["id"])
-    original = service.enqueue
-    calls = []
-    def interrupted(*args, **kwargs):
-        result = original(*args, **kwargs)
-        calls.append(args[1])
-        if len(calls) == 1:
-            raise OSError("crash after durable enqueue")
-        return result
-    monkeypatch.setattr(service, "enqueue", interrupted)
-    with pytest.raises(HTTPException, match="分发中断"):
-        composition.execute(run["id"])
-    resumed = composition.resume(run["id"])
-    assert resumed["operation"]["complete"]
-    assert len(calls) == len(set(calls)) == 4 and service.manager.queue.qsize() == 4
 
 
-def test_native_budget_strict_and_blocked_member_retains_denominator(service, bridge):
-    composition, _ = bridge
-    request = native_request(service)
-    request["members"][1]["model_id"] = "missing-model"
-    definition = composition.create(request)
-    assert definition["members"][1]["blocked_cases"] == 2
-    run = composition.create_run(definition["id"])
-    with pytest.raises(HTTPException, match="阻塞"):
-        composition.execute(run["id"])
-    partial = composition.execute(run["id"], allow_partial=True)
-    assert service.manager.queue.qsize() == 1 and partial["members"][1]["source"]["denominators"]["effective_case_denominator"] == 2
 
 from test_evaluation_comparison import saved
 from fastapi import FastAPI
@@ -229,7 +178,11 @@ def test_unconnected_robocasa_profile_cannot_fall_through_generic_composition(se
     composition, _ = bridge
     service.test.model[field] = "robocasa-pandaomron-pi05.v1"
     assert composition.options()["models"] == []
-    preview = composition.preview(native_request(service))
+    payload = native_request(service)
+    for member in payload["members"]:
+        member.pop("source_kind")
+        member.pop("native_budget")
+    preview = composition.preview(payload)
     assert all(member["status"] == "BLOCKED" and member["runnable_cases"] == 0 for member in preview["members"])
     assert all("RoboCasa" in member["reasons"][0] for member in preview["members"])
 
@@ -247,17 +200,6 @@ def test_complete_native_catalog_keeps_all_ten_thousand_requested_slots(service,
     assert report["executions"][0]["progress"]["success_rate"] is None
 
 
-def test_live_qualification_failure_is_availability_not_child_corruption(service, bridge):
-    composition, _ = bridge
-    definition = composition.create(native_request(service))
-    run = composition.create_run(definition["id"])
-    service.test.binding["qualification_sha256"] = "e" * 64
-    # Frozen child is intact; availability must fail in preflight, not as corruption.
-    member = composition._load(run["id"], run=True)["members"][0]
-    composition._verify_child(member)
-    with pytest.raises(HTTPException, match="阻塞成员"):
-        composition.execute(run["id"])
-    assert service.manager.queue.empty()
 
 
 def test_counted_native_rollout_error_is_not_a_normal_task_failure(service, bridge):
@@ -275,3 +217,26 @@ def test_counted_native_rollout_error_is_not_a_normal_task_failure(service, brid
     assert report["cases"][0]["result"]["native_outcome"] == "rollout_error"
     assert "native_outcome" not in report["cases"][0]["conditions"]["actual"]
     assert composition.robotwin.get(first["id"])["counts"]["READY"] == 1
+
+
+def test_retired_native_composition_cannot_be_created_or_replayed(service, bridge, monkeypatch):
+    from pydantic import ValidationError
+    composition, _ = bridge
+    request = native_request(service)
+    assert "robotwin_native" not in composition.options()["source_kinds"]
+    with pytest.raises(ValidationError):
+        composition.create(request)
+    definition = {"id": "old-composition", "members": [{"selection": row} for row in request["members"]]}
+    monkeypatch.setattr(composition, "get", lambda _: definition)
+    with pytest.raises(HTTPException) as caught:
+        composition.create_run(definition["id"])
+    assert caught.value.status_code == 410
+    with pytest.raises(HTTPException) as caught:
+        composition._finish_creation("old-run", definition)
+    assert caught.value.status_code == 410
+    monkeypatch.setattr(composition, "_load", lambda *args, **kwargs: {"plan_id": definition["id"]})
+    for operation in (composition.execute, composition.resume):
+        with pytest.raises(HTTPException) as caught:
+            operation("old-run", allow_partial=True)
+        assert caught.value.status_code == 410
+    assert service.manager.queue.empty()

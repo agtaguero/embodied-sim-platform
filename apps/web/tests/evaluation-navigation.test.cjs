@@ -99,7 +99,6 @@ test('a URL execution belonging to another plan is never displayed under the req
 })
 
 for (const [entry, base, name, protocol] of [
-  ['RobotwinEvaluationsPanel.tsx', '/robotwin-executions', 'RoboTwin', 'robotwin-easy-hard.v2'],
   ['RobocasaEvaluationsPanel.tsx', '/robocasa-executions', 'RoboCasa', 'robocasa-target50-pretrain.v2'],
 ]) {
   test(`${name} rejects a mismatched native execution and clears it when Back removes its URL id`, async () => {

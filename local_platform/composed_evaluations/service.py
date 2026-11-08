@@ -180,9 +180,9 @@ class ComposedEvaluationService:
         return {"models": [self._model(model) for model in self.manager.models.list()
                            if model.get("algorithm") in VLA_MODELS
                            and (self.robocasa is not None or "robocasa-pandaomron-pi05.v1" not in (model.get("execution_profile"), model.get("io_profile_id")))
-                           and (self.robotwin is not None or "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id")))],
+                           and "robotwin-aloha-agilex-joint.v1" not in (model.get("execution_profile"), model.get("io_profile_id"))],
                 "source_plans": self.plans.list(offset=offset, limit=limit, archived=False),
-                "source_kinds": ["protocol_cases"] + (["robotwin_native"] if self.robotwin else []) + (["robocasa_native_stream"] if self.robocasa else []),
+                "source_kinds": ["protocol_cases"] + (["robocasa_native_stream"] if self.robocasa else []),
                 "defaults": {"capture": True}, "min_members": 2, "max_members": 32, **self._policy()}
 
     def _build(self, request):
@@ -284,6 +284,8 @@ class ComposedEvaluationService:
         if prior:
             return self.get(prior)
         original = self.get(identifier)
+        if request["members"] is None:
+            self._require_current_members(original)
         prepared = self._build(request) if request["members"] is not None else None
         source_ids = prepared[1] if prepared is not None else [member["source"]["plan_id"] for member in original["members"]]
         with self.definition_mutation(source_ids):
@@ -343,11 +345,17 @@ class ComposedEvaluationService:
         if model["status"] != "READY":
             raise HTTPException(409, "冻结模型当前不是 READY")
 
+    @staticmethod
+    def _require_current_members(definition):
+        if any(row["selection"].get("source_kind") == "robotwin_native" for row in definition["members"]):
+            raise HTTPException(410, "旧 RoboTwin v2 组合已退役；请在 RoboTwin 原生串行 v3 入口新建任务")
+
     def create_run(self, identifier, key=None):
         fingerprint = digest({"plan_id": identifier})
         with self.mutation():
             prior = self._replay("run:create", key, fingerprint)
             definition = self.get(identifier)
+            self._require_current_members(definition)
             if self.lifecycle is not None:
                 for member in definition["members"]:
                     self.lifecycle.assert_available("plan", member["source"]["plan_id"])
@@ -370,6 +378,7 @@ class ComposedEvaluationService:
         return self.get_run(run["id"])
 
     def _finish_creation(self, identifier, definition, *, accepted_cancel=None):
+        self._require_current_members(definition)
         for index in range(len(definition["members"])):
             with self.mutation():
                 run = self._load(identifier, run=True)
@@ -547,6 +556,7 @@ class ComposedEvaluationService:
         with self.mutation():
             run = self._load(identifier, run=True)
             definition = self.get(run["plan_id"])
+            self._require_current_members(definition)
             if definition["archived"]:
                 raise HTTPException(409, "归档组合计划不可启动或恢复")
             op = run["operation"]

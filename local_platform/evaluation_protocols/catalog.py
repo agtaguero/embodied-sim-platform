@@ -121,6 +121,10 @@ def get_protocol(protocol_id: str, *, expected_sha256: str | None = None) -> dic
     return protocol
 
 
+def protocol_retired(protocol_id: str) -> bool:
+    return any(entry["id"] == protocol_id and entry.get("retired", False) for entry in _index())
+
+
 def list_protocols() -> list[dict]:
     """Only inspect the tiny checked-in metadata catalog, never installed runtimes."""
     result = []

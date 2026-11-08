@@ -45,7 +45,7 @@ FIELDS = {"schema", "execution_id", "plan", "seed", "stream_id", "ledger_path", 
 
 def reap_owned_processes(path, **kwargs):
     """Reuse the PID/start-time/boot/session and pending-gate ownership checks."""
-    from ..robotwin_execution.worker import reap_owned_processes as reap
+    from ..native_processes import reap_owned_processes as reap
     return reap(path, **kwargs)
 
 

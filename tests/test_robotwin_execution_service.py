@@ -82,21 +82,20 @@ def test_options_matches_browser_catalog_wrapper_and_real_plan_shape(service):
     assert isinstance(options["models"]["reasons"], list)
 
 
-def test_api_preview_create_list_and_strict_request_contracts(service):
+def test_legacy_api_is_read_only_and_shared_qualification_routes_remain(service):
     app = FastAPI()
     mount_robotwin_execution_api(app, service)
+    execution, stream = created(service)  # Historical schema fixture, not an API creation.
     with TestClient(app) as client:
-        preview = client.post("/api/robotwin-executions/preview", json=service.test.payload)
-        assert preview.status_code == 200, preview.text
-        assert preview.json()["ready"] is True
-        assert preview.json()["requested_cases"] == 2 and preview.json()["official_denominator"] == 100
-        response = client.post("/api/robotwin-executions", json=service.test.payload)
-        assert response.status_code == 201, response.text
-        identifier = response.json()["id"]
-        assert client.get("/api/robotwin-executions").json()["total"] == 1
-        assert client.get(f"/api/robotwin-executions/{identifier}").json()["unexecuted"] == 2
-        assert client.post("/api/robotwin-executions", json={**service.test.payload, "model_command": ["fake"]}).status_code == 422
-        assert client.get("/api/robotwin-executions?limit=1000").status_code == 422
+        for path in ("", "/preview", f"/{execution['id']}/streams/{stream}/execute",
+                     f"/{execution['id']}/streams/{stream}/resume"):
+            assert client.post("/api/robotwin-executions" + path, json=service.test.payload).status_code in (404, 405)
+        value = client.get(f"/api/robotwin-executions/{execution['id']}").json()
+        assert value["retired"] and not value["can_execute"] and not value["can_resume"]
+        assert all(not row["can_execute"] and not row["can_resume"] for row in value["streams"])
+        assert not client.get("/api/robotwin-executions/options").json()["plans"]["items"][0]["executable"]
+        assert client.get("/api/robotwin-executions/models/test-model").status_code == 200
+
 
 
 def test_idempotent_definition_freezes_plan_model_and_runtime(service, monkeypatch):

@@ -27,6 +27,9 @@ class SyntheticService:
         self.manager, self.calls, self.blocked = manager, [], False
         self.prepare_error = None
 
+    def get(self, identifier):
+        return {"deleted": False}
+
     def prepare_run(self, run_id):
         self.calls.append(("prepare", run_id))
         assert len(self.manager.execution_fds(run_id)) == 2
@@ -51,7 +54,7 @@ def manager(tmp_path, monkeypatch):
     value = Manager(tmp_path)
     value.compute_lock.start()
     value._started = True
-    value.robotwin_execution = SyntheticService(value)
+    value.robotwin_serial_execution = SyntheticService(value)
     # Neither a generic policy RPC nor a legacy environment may serve RoboTwin.
     monkeypatch.setattr(value, "policy_session", lambda *_: pytest.fail("Legacy policy_session was entered"))
     monkeypatch.setattr(value, "execute_environment", lambda *_: pytest.fail("Legacy environment was entered"))
@@ -59,14 +62,14 @@ def manager(tmp_path, monkeypatch):
     try:
         yield value
     finally:
-        value.robotwin_execution.blocked = False
+        value.robotwin_serial_execution.blocked = False
         value.close()
         value.store.db.close()
         value.models.db.close()
 
 
 def queued(manager):
-    run, _ = manager.store.create({"source_kind": "robotwin_native", "purpose": "model_evaluation",
+    run, _ = manager.store.create({"source_kind": "robotwin_serial_native", "robotwin_serial_execution_id": "synthetic", "purpose": "model_evaluation",
                                   "benchmark_id": "robotwin", "task_id": "synthetic-task"}, {}, None)
     return run["id"]
 
@@ -82,7 +85,7 @@ def test_native_cleanup_retries_inherited_lease_without_holding_control_lock(man
         children.append(child)
         manager.store.update(run_id, status="cancelled")
 
-    manager.robotwin_execution.execute_environment = execute
+    manager.robotwin_serial_execution.execute_environment = execute
 
     def run():
         try:
@@ -117,7 +120,7 @@ def test_native_cleanup_retries_inherited_lease_without_holding_control_lock(man
 def test_bilateral_queue_routes_directly_and_holds_exclusive_lease_through_cleanup(manager):
     run_id = queued(manager)
     manager.execute(run_id)
-    assert manager.robotwin_execution.calls == [("prepare", run_id), ("execute", run_id), ("cleanup", run_id)]
+    assert manager.robotwin_serial_execution.calls == [("prepare", run_id), ("execute", run_id), ("cleanup", run_id)]
     assert manager.store.get(run_id)["status"] == "succeeded"
     assert not manager.execution_leases and not manager._pending_execution_cleanup
     assert manager.compute_lock.snapshot()["active"] == []
@@ -125,17 +128,17 @@ def test_bilateral_queue_routes_directly_and_holds_exclusive_lease_through_clean
 
 def test_prepare_failure_before_spawn_releases_lease_after_empty_cleanup(manager):
     run_id = queued(manager)
-    manager.robotwin_execution.prepare_error = ValueError("Synthetic changed frozen binding")
+    manager.robotwin_serial_execution.prepare_error = ValueError("Synthetic changed frozen binding")
     with pytest.raises(ValueError, match="changed frozen"):
         manager.execute(run_id)
-    assert manager.robotwin_execution.calls == [("prepare", run_id), ("cleanup", run_id)]
+    assert manager.robotwin_serial_execution.calls == [("prepare", run_id), ("cleanup", run_id)]
     assert not manager.execution_leases and not manager._pending_execution_cleanup
     assert not manager.processes and not manager.compute_lock.snapshot()["active"]
 
 
 def test_reap_failure_retains_lease_owner_and_delete_barrier_until_close_retry(manager):
     run_id = queued(manager)
-    service = manager.robotwin_execution
+    service = manager.robotwin_serial_execution
     service.blocked = True
     with pytest.raises(RuntimeError, match="cleanup"):
         manager.execute(run_id)
@@ -164,7 +167,7 @@ def test_reap_failure_retains_lease_owner_and_delete_barrier_until_close_retry(m
 
 def test_cleanup_failure_blocks_next_queued_run_but_waiting_cancel_stays_terminal(manager):
     first = queued(manager)
-    service = manager.robotwin_execution
+    service = manager.robotwin_serial_execution
     service.blocked = True
     with pytest.raises(RuntimeError, match="cleanup"):
         manager.execute(first)
@@ -211,7 +214,7 @@ def test_active_cancel_is_persisted_before_stop_and_cannot_publish_success(manag
         process.terminated = True
         stopped.set()
 
-    monkeypatch.setattr(manager.robotwin_execution, "execute_environment", execute_native)
+    monkeypatch.setattr(manager.robotwin_serial_execution, "execute_environment", execute_native)
     monkeypatch.setattr(manager, "terminate", terminate)
 
     def execute():
@@ -268,7 +271,7 @@ def test_external_cleanup_retains_its_lease_without_entering_robotwin_cleanup(ma
         assert len(held) == 1 and held[0][1] == ("synthetic-external-session",)
         held[0][0].assert_current()
         assert not manager.execution_leases and not manager._pending_execution_cleanup
-        assert manager.robotwin_execution.calls == []
+        assert manager.robotwin_serial_execution.calls == []
         assert manager.compute_lock.claim("run", "blocked-until-external-close", timeout=0) is None
         with pytest.raises(RuntimeError, match="external close is unconfirmed"):
             manager.close()
@@ -278,4 +281,15 @@ def test_external_cleanup_retains_its_lease_without_entering_robotwin_cleanup(ma
         confirmed = True
         manager.close()
     assert not held and not manager._started
-    assert manager.robotwin_execution.calls == []
+    assert manager.robotwin_serial_execution.calls == []
+
+
+def test_retired_native_queue_item_cannot_launch_old_evaluator(manager):
+    old = SyntheticService(manager)
+    manager.robotwin_execution = old
+    run, _ = manager.store.create({"source_kind": "robotwin_native", "purpose": "model_evaluation",
+                                  "benchmark_id": "robotwin", "task_id": "historical"}, {}, None)
+    with pytest.raises(RuntimeError, match="已退役"):
+        manager.execute(run["id"])
+    assert old.calls == [("cleanup", run["id"])]
+    assert not manager.execution_leases

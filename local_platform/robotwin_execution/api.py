@@ -1,8 +1,14 @@
-from fastapi import APIRouter, Header, Query
+"""Read-only v2 evidence and shared model qualification; no legacy execution routes."""
+from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 
 from ..protocol_plans.api import BoundedRoute
-from .models import ExecutionCreate, ModelValidation, RunBudget
+from .models import ModelValidation
+
+
+def _historical(value):
+    return {**value, "retired": True, "can_execute": False, "can_resume": False,
+            "streams": [{**row, "can_execute": False, "can_resume": False} for row in value.get("streams", [])]}
 
 
 def mount_robotwin_execution_api(app, service):
@@ -10,7 +16,10 @@ def mount_robotwin_execution_api(app, service):
 
     @router.get("/options")
     def options(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
-        return service.options(offset=offset, limit=limit)
+        value = service.options(offset=offset, limit=limit)
+        for row in value["plans"]["items"]:
+            row["executable"] = False
+        return {**value, "retired": True}
 
     @router.post("/models/validate", status_code=202)
     def validate_model(spec: ModelValidation):
@@ -24,29 +33,16 @@ def mount_robotwin_execution_api(app, service):
     def cancel_model(model_id: str):
         return service.registry.cancel(model_id)
 
-    @router.post("/preview")
-    def preview(spec: ExecutionCreate):
-        return service.preview(spec.model_dump())
-
-    @router.post("", status_code=201)
-    def create(spec: ExecutionCreate, idempotency_key: str | None = Header(default=None)):
-        return service.create(spec.model_dump(), idempotency_key)
 
     @router.get("")
     def records(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
-        return service.list(offset=offset, limit=limit)
+        value = service.list(offset=offset, limit=limit)
+        return {**value, "items": [_historical(row) for row in value["items"]]}
 
     @router.get("/{execution_id}")
     def detail(execution_id: str):
-        return service.get(execution_id)
+        return _historical(service.get(execution_id))
 
-    @router.post("/{execution_id}/streams/{stream_id}/execute")
-    def execute(execution_id: str, stream_id: str, spec: RunBudget):
-        return service.enqueue(execution_id, stream_id, spec.model_dump(), resume=False)
-
-    @router.post("/{execution_id}/streams/{stream_id}/resume")
-    def resume(execution_id: str, stream_id: str, spec: RunBudget):
-        return service.enqueue(execution_id, stream_id, spec.model_dump(), resume=True)
 
     @router.post("/{execution_id}/streams/{stream_id}/cancel")
     def cancel(execution_id: str, stream_id: str):

@@ -130,7 +130,7 @@ test('native NOT_VERIFIED boundary is disclosed before selection and prevents di
   assert.match(text(r.tree), /本报告不展示分差/); assert.doesNotMatch(text(r.tree), /个百分点/)
   assert.equal(nodes(r.tree).some(n => n?.type?.name === 'CaseTable'), false)
   const href = nodes(r.tree).find(n => n?.type === 'a' && text(n) === '返回具体任务').props.href
-  assert.equal(href, '#/evaluation/robotwin?plan=p&execution=old-120'); r.unmount()
+  assert.equal(href, '#/evaluation/protocols?plan=p'); r.unmount()
 })
 
 test('case evidence is lazy and exact, while pagination and hiding cancel stale page requests', async () => {
