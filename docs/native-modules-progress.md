@@ -629,3 +629,12 @@ Node默认隔离输出曾仅报告文件级通过，最终用 `--test-isolation=
 `native-batch-completed-tests-files.jsonl.gz`清理，三次真实尝试作为当前功能证据保留。
 隔离API第14/15轮均确认无活动运行/子进程后重启，当前PID653415加载最终实现。
 共享原生服务/生命周期代码身份改变，其他执行须新冻结；G1仍未完成，不合入main。
+
+2026-11-09 旧 VLA HTTP 验收入口补清：`validate_vla_http.py` 仍调用已退役的
+`/api/evaluations`，且未被其他模块或测试导入；已删除其214行独立旧流程。
+模型说明改为前端固定方案入口，修正两个旧环境路径；共同案例协议和旧案例成绩
+明确标为历史资料。新原生执行、动作证据及共享 RPC 实现未改动。
+`tests/test_retired_evaluation_entrypoints.py` **5 passed，1 warning**；差异和文档链接
+核对通过。证据 `retired-vla-cli-tests.{log,xml}`；测试结束后清理138个临时fixture文件、
+8,503,293字节，逐文件清单和清理摘要 `retired-vla-cli-completed-tests-files.jsonl.gz`、
+`retired-vla-cli-cleanup.json`。本次未运行全量回归。

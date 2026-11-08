@@ -5,7 +5,7 @@
 新版验收状态见[改造进度](native-modules-progress.md)。以下旧版本协议和验收记录仅作历史资料，
 不代表当前代码、环境或新版完整评测已通过。更新执行身份后须正式重新验证本地权重。
 
-当前开发版本 `0.10.0-dev` 提供三套官方模型适配器、独立运行环境安装脚本、异步前向验证和原生 LIBERO 评测。GR00T N1.7、π0.5 和 OpenVLA-OFT 均已完成本机真实 GPU 前向、同案例原生闭环、录像与动作记录验收，在前端显示“可评测”。工作台按实际文件与验证结果开放入口；当前结果是指定案例的功能验收，不是公开榜单或完整套件能力排名。
+平台提供三套面向 LIBERO 的模型适配器、独立环境安装脚本和异步真实前向验证。前向通过后生成固定模型版本；新版评测从固定方案创建，执行资格和任务成绩分别检查。当前身份的验证进度见 [模块改造记录](native-modules-progress.md)，下方旧案例记录仅供历史排查。
 
 | 模型 | 官方检查点 / 来源 | 推理方式 | 动作预测 / 执行长度 |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ GR00T 所需 [Cosmos-Reason2-2B](https://huggingface.co/nvidia/Cosmos-Reason2-2B
 若 Cosmos 的 Hub 下载过慢，可先停止该下载进程，再使用可选并行路径恢复已有部分文件：
 
 ```bash
-.runtimes/policy-groot17/bin/python config/runtime-specs/policy-groot17/prepare_assets.py \
+.runtimes/envs/policy-groot17/bin/python config/runtime-specs/policy-groot17/prepare_assets.py \
   --cosmos --cosmos-aria2 --cosmos-connections 16 --migrate-cosmos-partial
 ```
 
@@ -33,7 +33,7 @@ GR00T 所需 [Cosmos-Reason2-2B](https://huggingface.co/nvidia/Cosmos-Reason2-2B
 生成真实输入样本：
 
 ```bash
-.runtimes/libero/bin/python scripts/dev/create_vla_fixture.py
+.runtimes/envs/libero/bin/python scripts/dev/create_vla_fixture.py
 ```
 
 在“模型评测 → 待评测算法 → 安装与验证”中查看对应算法的安装命令。GR00T 先执行
@@ -57,21 +57,20 @@ RoboTwin / RoboCasa 适配版本使用独立验证记录，不由此处的 LIBER
 运行环境探测或权重扫描。展示逻辑须与参与原生资格文件身份的验证控制模块分开。
 已保存任务仍使用各自冻结身份，在执行时完成严格准入检查。
 
-`READY` 后选择一个 LIBERO-10 任务、官方初态索引 `0–49`、连续 `1–10` 个案例以及录像模式。初态索引加回合数不能超过 50。环境与模型保持独立进程，原始图像和状态经过 loopback gRPC 传递；模型进程负责各自官方预处理、归一化、夹爪映射和动作序列缓存，环境每次只执行一个已确认动作。重试和查询不会重复消费动作，也不会推进物理。
+`READY` 后在“评测方案”选择锁定的 LIBERO 协议，保存任务范围、初态和每任务次数，
+再进入“Libero任务”选择固定模型版本、检查资格并创建任务。官方方案与自定义方案的
+范围、统计口径和差异见 [协议目录](evaluation-protocol-catalog.md)。本轮正式回归必须从前端
+创建新方案及执行记录，旧快速试跑入口和调用旧 `/api/evaluations` 的验收脚本已退役。
 
-也可通过本地 HTTP API 顺序验收已安装模型，保存真实前向报告、同案例评测结果和完整视频解码证据：
+环境与模型保持独立进程，原始图像和状态经过 loopback gRPC 传递；模型进程负责
+各自官方预处理、归一化、夹爪映射和动作序列缓存，环境每次只执行一个已确认动作。
+重试和查询不会重复消费动作，也不会推进物理。
 
-```bash
-.venv/bin/python scripts/validation/validate_vla_http.py \
-  --model groot17-libero10 --model pi05-libero --model oft-libero10 \
-  --output-dir .local-data/vla-validation/public-comparison
-```
+评测完成后，运行详情的“回合结果”提供逐步动作记录下载。`policy-actions.jsonl` 每行对应一次已成功返回的原生 `env.step`，包含任务案例、控制步、7 维指令、动作块位置、请求指纹、原生时间/奖励及执行后状态；预热、未执行的预测和通信重试不产生记录。文件行数必须等于实际控制步数，大小与 SHA256 写入运行来源，未完成或被修改的文件不开放下载。读回验收须同时核对行数、案例、动作范围和模拟时间；该记录不是完整的图像训练数据集。
 
-输出目录必须不存在。默认使用任务 0、初态 0、种子 42、单回合 520 步上限；可指定 `--task-index` 和 `--init-state-index`。`--wait-install-seconds` 可以等待正在独立进行的安装。脚本不安装权重，不读取凭证，也不重试已失败的真实前向。模型未完成任务会保留原生失败成绩；策略执行错误会使验收明确失败。`report.json` 记录模型和运行 ID，录像检查包含完整帧解码与 HTTP Range 拖动播放支持。
+## 历史共同案例协议
 
-评测完成后，运行详情的“回合结果”提供逐步动作记录下载。`policy-actions.jsonl` 每行对应一次已成功返回的原生 `env.step`，包含任务案例、控制步、7 维指令、动作块位置、请求指纹、原生时间/奖励及执行后状态；预热、未执行的预测和通信重试不产生记录。文件行数必须等于实际控制步数，大小与 SHA256 写入运行来源，未完成或被修改的文件不开放下载。验收脚本同时核对行数、案例、动作范围和模拟时间；该记录不是完整的图像训练数据集。
-
-## 比较协议
+以下描述旧共同案例协议，不能用于创建新版评测，也不能替代当前锁定的官方原生流程。
 
 `libero10-local-comparison.v1` 固定每例最多 520 控制步、20 Hz、10 步张开夹爪预热；种子从 42 起、初态从所选索引起递增。输入为两个原始 256×256 RGB 相机、末端位置、xyzw 四元数、夹爪关节位置和任务语言。原生 BDDL 成功条件决定成功率；录像来自实际仿真相机。预热不计入动作数、奖励或成绩。
 
@@ -79,7 +78,7 @@ RoboTwin / RoboCasa 适配版本使用独立验证记录，不由此处的 LIBER
 
 注册清单冻结全部推理文件、运行时和验证样本的图像/状态/语言身份。仅元数据匹配不会使未验证权重成为 `READY`；每次策略进程启动仍校验实际文件内容。OFT 的官方辅助 `.pt` 只在受限、现代 PyTorch 转换器中使用 `weights_only=True`，运行时读取转换后的 safetensors。
 
-## 当前验证范围
+## 历史验证范围
 
 - 已完成：三适配器预处理实现、原始输入与动作序列的 RPC 契约、注册/取消/评分边界测试、前端状态与评测入口。
 - 已完成：原生 LIBERO 双相机 → 独立测试策略错误端点，收到错误后零次策略步进；五个输入张量逐项 SHA 与固定真实样本一致。这项只验证环境/通信链路，**不是模型推理成绩**。
