@@ -29,6 +29,14 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
     def detail(execution_id: str):
         return service.get(execution_id)
 
+    @router.post("/{execution_id}/execute-pending")
+    def execute_pending(execution_id: str, spec: budget_schema):
+        return service.enqueue_pending(execution_id, spec.model_dump())
+
+    @router.post("/{execution_id}/cancel")
+    def cancel_all(execution_id: str):
+        return service.cancel(execution_id)
+
     @router.post("/{execution_id}/streams/{stream_id}/execute")
     def execute(execution_id: str, stream_id: str, spec: budget_schema):
         return service.enqueue(execution_id, stream_id, spec.model_dump())

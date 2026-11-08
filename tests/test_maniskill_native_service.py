@@ -210,3 +210,87 @@ def test_mutated_evidence_is_rejected_by_detail_and_attempt(fixture, monkeypatch
         service.get(value['id'])
     with pytest.raises(HTTPException, match='摘要'):
         service.attempt(value['id'], stream['stream_id'], run_id)
+
+
+def multi_seed_execution(fixture):
+    protocol = get_protocol(PROTOCOL)
+    plan = fixture[3].create({"name": "Synthetic three-seed queue", "selection": {
+        "protocol_id": PROTOCOL, "expected_sha256": protocol["sha256"],
+        "overrides": {"episodes": 2, "eval_seeds": [1, 2, 3]}}})
+    return fixture[1].create({"plan_id": plan["id"]})
+
+
+def test_execute_pending_queues_once_without_retrying_failed_attempts(fixture):
+    manager, service, raw, _, _, _, calls, client = fixture
+    value = multi_seed_execution(fixture)
+    first = service.enqueue(value["id"], value["streams"][0]["stream_id"], {"wall_seconds": 100})
+    old = first["streams"][0]["run_id"]
+    manager.store.update(old, status="failed", error="synthetic previous failure")
+    before = len(calls)
+    response = client.post(f"/api/maniskill-executions/{value['id']}/execute-pending", json={"wall_seconds": 200})
+    assert response.status_code == 200
+    assert len(calls) == before + 1, "All streams share one current-input preflight"
+    result = response.json()
+    assert result["streams"][0]["run_id"] == old
+    assert [row["status"] for row in result["streams"]] == ["failed", "queued", "queued"]
+    summary = client.get("/api/maniskill-executions").json()["items"][0]
+    assert "streams" not in summary and summary["active_streams"] == 2
+    ids = [row["run_id"] for row in result["streams"]]
+    again = service.enqueue_pending(value["id"], {"wall_seconds": 300})
+    assert [row["run_id"] for row in again["streams"]] == ids
+    assert manager.queue.qsize() == 3
+    assert manager.store.get(ids[1], private=True)["_maniskill_budget"]["wall_seconds"] == 200
+    response = client.post(f"/api/maniskill-executions/{value['id']}/cancel")
+    assert response.status_code == 200
+    assert [row["status"] for row in response.json()["streams"]] == ["failed", "cancelled", "cancelled"]
+    assert response.json()["active_streams"] == 0
+
+
+def test_pending_batch_rolls_back_before_queue_publication(fixture):
+    import sqlite3
+    manager, service, *_ = fixture
+    value = multi_seed_execution(fixture)
+    with manager.store.db:
+        manager.store.db.execute("""CREATE TRIGGER fail_third_fixture BEFORE INSERT ON runs
+            WHEN json_extract(NEW.payload,'$.seed')=3
+            BEGIN SELECT RAISE(ABORT,'synthetic queue failure'); END""")
+    with pytest.raises(sqlite3.IntegrityError, match="synthetic queue failure"):
+        service.enqueue_pending(value["id"], {"wall_seconds": 100})
+    assert manager.queue.empty()
+    for table in ("runs", "maniskill_stream_runs", "maniskill_attempt_state"):
+        assert manager.store.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
+
+
+def test_stop_all_cancels_slow_batch_preflight_without_late_dispatch(fixture, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    manager, service, raw, *_ = fixture
+    value = multi_seed_execution(fixture)
+    entered, release = Event(), Event()
+    original = raw._verify
+    def slow(current):
+        entered.set()
+        assert release.wait(5)
+        return original(current)
+    monkeypatch.setattr(raw, "_verify", slow)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(service.enqueue_pending, value["id"], {"wall_seconds": 100})
+        assert entered.wait(5)
+        try:
+            service.cancel(value["id"])
+        finally:
+            release.set()
+        with pytest.raises(HTTPException, match="预检期间已取消"):
+            pending.result(timeout=5)
+    assert manager.queue.empty()
+
+
+def test_concurrent_pending_batches_do_not_duplicate_streams(fixture):
+    from concurrent.futures import ThreadPoolExecutor
+    manager, service, *_ = fixture
+    value = multi_seed_execution(fixture)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = [pool.submit(service.enqueue_pending, value["id"], {"wall_seconds": 100}) for _ in range(2)]
+        results = [future.result(timeout=5) for future in pending]
+    assert manager.queue.qsize() == 3
+    assert [row["run_id"] for row in results[0]["streams"]] == [row["run_id"] for row in results[1]["streams"]]

@@ -331,6 +331,9 @@ class ExecutionFacade(_Facade):
     def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None):
         return self._mutate("enqueue", identifier, stream_id, budget, resume=resume, _preflight=_preflight)
 
+    def enqueue_pending(self, identifier, budget, *, _preflight=None):
+        return self._mutate("enqueue_pending", identifier, budget, _preflight=_preflight)
+
     def cancel(self, identifier, *args):
         return self._mutate("cancel", identifier, *args)
 

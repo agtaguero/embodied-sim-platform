@@ -172,6 +172,7 @@ class NativeExecutionService:
         return {**{key: value[key] for key in ("id", "created_at", "name", "plan_id", "model_id", "protocol_id",
                                              "classification", "requested_cases", "model_ids") if key in value}, "streams": streams,
                 "results_complete": all(row["results_complete"] for row in streams),
+                "active_streams": sum(row["can_cancel"] or row["status"] == "cleaning_up" for row in streams),
                 "protocol_expected_cases": value["plan"]["protocol_expected_cases"], "deviations": value["plan"]["deviations"],
                 "retry_rule": value["contract"]["retry_rule"], **DISCLOSURE}
 
@@ -215,27 +216,51 @@ class NativeExecutionService:
                     current = self.get(identifier)
                     if self._stream(current, stream_id)["results_complete"]:
                         return current
-            run_id = uuid.uuid4().hex[:16]
-            run = {"id": run_id, "status": "queued", "created_at": now(), "source_kind": self.source,
-                   f"{self.namespace}_execution_id": identifier, f"{self.namespace}_stream_id": stream_id,
-                   **self.run_fields(stream), "purpose": "model_evaluation", "policy_id": "registered",
-                   "episodes": stream["requested_cases"], "seed": stream["eval_seed"], "max_steps": stream["max_steps"],
-                   "max_wall_seconds": budget["wall_seconds"], "capture_mode": "video", f"_{self.namespace}_budget": budget,
-                   "execution_binding": {f"{self.namespace}_definition_sha256": digest(value)}}
-            with self.store.lock, self.store.db:
-                self.store.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run_id, "queued", run["created_at"], encode(run)))
-                self.store.db.execute(f"INSERT INTO {self.namespace}_stream_runs(run_id,execution_id,stream_id,created_at,status) VALUES(?,?,?,?,?)",
-                                      (run_id, identifier, stream_id, run["created_at"], "queued"))
-                self.store.db.execute(f"INSERT INTO {self.namespace}_attempt_state(run_id,phase) VALUES(?,?)", (run_id, "queued"))
-            self.store.log(run_id, f"{self.label} 原生配置入队；重试从首例重新运行，不续接旧策略随机流。")
-            self.manager.queue.put(run_id)
-            return self.get(identifier)
+            return self._queue_streams(value, [stream], budget)
 
-    def cancel(self, identifier, stream_id):
-        self._stream(self._load(identifier), stream_id)
-        latest = self._latest(stream_id)
-        if latest and latest["status"] not in TERMINAL:
-            self.manager.cancel(latest["run_id"])
+    def enqueue_pending(self, identifier, budget, *, _preflight=None):
+        """Atomically enqueue untouched configurations; never retry an attempt."""
+        budget = self.Budget.model_validate(budget).model_dump()
+        value = self._load(identifier)
+        if _preflight is None:
+            self._verify(value)
+        else:
+            _preflight.check(value)
+        with self.lock, self.manager.proc_lock:
+            streams = [stream for stream in value["streams"] if self._latest(stream["stream_id"]) is None]
+            return self._queue_streams(value, streams, budget)
+
+    def _queue_streams(self, value, streams, budget):
+        # Both callers hold service/proc locks. Persist the entire selection
+        # before publishing queue entries, so a failed transaction adds none.
+        runs = []
+        for stream in streams:
+            run_id = uuid.uuid4().hex[:16]
+            runs.append({"id": run_id, "status": "queued", "created_at": now(), "source_kind": self.source,
+                f"{self.namespace}_execution_id": value["id"], f"{self.namespace}_stream_id": stream["stream_id"],
+                **self.run_fields(stream), "purpose": "model_evaluation", "policy_id": "registered",
+                "episodes": stream["requested_cases"], "seed": stream["eval_seed"], "max_steps": stream["max_steps"],
+                "max_wall_seconds": budget["wall_seconds"], "capture_mode": "video", f"_{self.namespace}_budget": budget,
+                "execution_binding": {f"{self.namespace}_definition_sha256": digest(value)}})
+        with self.store.lock, self.store.db:
+            for run in runs:
+                self.store.db.execute("INSERT INTO runs VALUES(?,?,?,?)",
+                    (run["id"], "queued", run["created_at"], encode(run)))
+                self.store.db.execute(f"INSERT INTO {self.namespace}_stream_runs(run_id,execution_id,stream_id,created_at,status) VALUES(?,?,?,?,?)",
+                    (run["id"], value["id"], run[f"{self.namespace}_stream_id"], run["created_at"], "queued"))
+                self.store.db.execute(f"INSERT INTO {self.namespace}_attempt_state(run_id,phase) VALUES(?,?)", (run["id"], "queued"))
+        for run in runs:
+            self.store.log(run["id"], f"{self.label} 原生配置入队；重试从首例重新运行，不续接旧策略随机流。")
+            self.manager.queue.put(run["id"])
+        return self.get(value["id"])
+
+    def cancel(self, identifier, stream_id=None):
+        value = self._load(identifier)
+        streams = [self._stream(value, stream_id)] if stream_id is not None else value["streams"]
+        for stream in streams:
+            latest = self._latest(stream["stream_id"])
+            if latest and latest["status"] not in TERMINAL:
+                self.manager.cancel(latest["run_id"])
         return self.get(identifier)
 
     def _run(self, run_id):

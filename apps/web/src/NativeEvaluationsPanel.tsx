@@ -27,7 +27,7 @@ type Stream = {stream_id: string; configuration_id: string; eval_seed: number; r
   max_steps: number; status: string; phase: string; run_id: string | null; evaluated_cases: number; successes: number;
   task_failures: number; metrics?: Record<string, number>; execution_errors?: number; can_execute: boolean; can_resume: boolean; can_cancel: boolean; error: string | null}
 type Execution = {id: string; name: string; plan_id: string; created_at: string; classification: string; requested_cases: number;
-  protocol_expected_cases: number; streams: Stream[]; results_complete: boolean; deleted?: boolean; deviations: unknown[]}
+  protocol_expected_cases: number; streams: Stream[]; active_streams: number; results_complete: boolean; deleted?: boolean; deviations: unknown[]}
 type Options = {plans: Page<{id: string; name: string; protocol_id: string; archived: boolean}>}
 type Attempt = {run_id: string; status: string; created_at: string; error: string | null; run_deleted: boolean}
 type RoboDojoResult = {status: string; evaluated_cases: number; successes: number; task_failures: number; video_decode_validated: boolean;
@@ -83,7 +83,7 @@ export function NativeEvidence({result, path}: {result: Result; path: string}) {
 }
 
 const hasActiveStreams = (execution: Execution) => execution.streams.some(row => row.can_cancel || row.status === 'cleaning_up')
-const hasActiveExecutions = (page: Page<Execution>) => page.items.some(hasActiveStreams)
+const hasActiveExecutions = (page: Page<Omit<Execution, 'streams'>>) => page.items.some(row => row.active_streams > 0)
 
 type LogTail = {run_id: string; channel: string; available: boolean; size_bytes: number;
   tail_bytes: number; truncated: boolean; text: string}
@@ -171,7 +171,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
   useEffect(() => setPreview(null), [refreshToken])
   const stamp = `${refreshToken}:${revision}`
   const options = useResource<Options>(`${base}/options?offset=${planOffset}&limit=${pageSize}`, active && creating, stamp)
-  const records = useResource<Page<Execution>>(`${base}?offset=${listOffset}&limit=${pageSize}`, active && !creating && !id, stamp, hasActiveExecutions)
+  const records = useResource<Page<Omit<Execution, 'streams'>>>(`${base}?offset=${listOffset}&limit=${pageSize}`, active && !creating && !id, stamp, hasActiveExecutions)
   const detail = useResource<Execution>(id ? `${base}/${encode(id)}` : '', active && !!id, stamp, hasActiveStreams)
   const stream = detail.data?.streams.find(row => row.stream_id === navigation.get('stream')) || detail.data?.streams[0]
   const streamPath = stream ? `${base}/${encode(id)}/streams/${encode(stream.stream_id)}` : ''
@@ -209,13 +209,13 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
     void action<{id: string}>('正在冻结任务…', base, JSON.parse(body), data => onNavigate({execution: data.id, page: undefined,
       plan: undefined, stream: undefined, attempt: undefined}), key.current.value)
   }
-  const execute = (row: Stream, method: 'execute' | 'resume' | 'cancel') => {
+  const execute = (row: Stream | null, method: 'execute' | 'resume' | 'cancel' | 'execute-pending') => {
     if (method === 'cancel') {pending.current?.abort(); pending.current = null; setBusy('')}
     if (method !== 'cancel' && (!Number.isInteger(Number(wall)) || Number(wall) < 1 || Number(wall) > 86400)) {
       setError('墙钟预算须为1–86400秒的整数'); return
     }
     void action(method === 'cancel' ? '正在请求停止…' : '正在核验并入队…',
-      `${base}/${encode(id)}/streams/${encode(row.stream_id)}/${method}`,
+      `${base}/${encode(id)}${row ? `/streams/${encode(row.stream_id)}` : ''}/${method}`,
       method === 'cancel' ? {} : {wall_seconds: Number(wall)}, () => {})
   }
   const issues = [error, options.error, records.error, detail.error, history.error, attempt.error].filter(Boolean)
@@ -249,6 +249,13 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
         <p><a href={workspaceHref('evaluation', 'protocols', {plan: detail.data.plan_id})}>查看锁定协议、条件和方案差异</a></p>
         <p className="native-eval-note">重试将从所选配置首例重新执行，重新加载策略。旧尝试保留供诊断，不计入新尝试的汇总。</p>
         <label className="native-eval-budget">每次调用墙钟预算（秒）<input type="number" min="1" max="86400" step="1" value={wall} onChange={e => setWall(e.target.value)}/></label>
+        <div className="native-eval-actions">
+          <button className="button primary" disabled={!!busy || !detail.data.streams.some(row => row.can_execute)}
+            onClick={() => execute(null, 'execute-pending')}>执行全部未开始配置</button>
+          <button className="button secondary" disabled={!busy && !detail.data.streams.some(row => row.can_cancel)}
+            onClick={() => execute(null, 'cancel')}>停止全部</button>
+        </div>
+        <p className="native-eval-note">仅将没有尝试记录的配置入队；已有成功、失败或取消记录的配置不会自动重跑。每项按上方预算和平台资源队列执行。</p>
         <div className="native-eval-grid">{detail.data.streams.map(row => <article className="native-eval-stream" key={row.stream_id}>
           <h4>{row.configuration_id}</h4><p>{benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} · {row.requested_cases}例{benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} · 步数上限 {row.max_steps}</p>
           <p role="status">{names[row.status] || row.status} · {names[row.phase] || row.phase}</p><p>已记录 {row.evaluated_cases}例{row.metrics

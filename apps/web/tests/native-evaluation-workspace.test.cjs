@@ -137,3 +137,47 @@ test('deleted native attempt does not expose logs or pretend results are still p
   assert.match(text(h.tree),/运行产物已删除/);assert.doesNotMatch(text(h.tree),/本次尚无已发布结果/)
   assert.equal(nodes(h.tree).some(node=>node?.type?.name==='NativeAttemptLogs'),false);h.unmount()
 })
+
+const pendingDetail={id:'e',name:'Full native plan',plan_id:'p',classification:'custom',requested_cases:4,streams:[
+  {stream_id:'new',configuration_id:'new-task',eval_seed:1,requested_cases:2,max_steps:50,status:'pending',phase:'pending',can_execute:true,can_cancel:false,evaluated_cases:0},
+  {stream_id:'old',configuration_id:'failed-task',eval_seed:2,requested_cases:2,max_steps:50,status:'failed',phase:'finished',can_execute:false,can_resume:true,can_cancel:false,evaluated_cases:0},
+]}
+test('batch queue uses one bounded request and stop aborts a slow dispatch response',async()=>{
+  const h=start('maniskill',{execution:'e'})
+  find(h,'/maniskill-executions/e')[0].resolve(pendingDetail);await h.flush()
+  assert.equal(button(h,'执行全部未开始配置').props.disabled,false)
+  assert.equal(button(h,'停止全部').props.disabled,true)
+  assert.match(text(h.tree),/已有成功、失败或取消记录的配置不会自动重跑/)
+  button(h,'执行全部未开始配置').props.onClick();await h.flush()
+  const queued=find(h,'/maniskill-executions/e/execute-pending')[0]
+  assert.ok(Number.isInteger(JSON.parse(queued.init.body).wall_seconds))
+  assert.equal(button(h,'执行全部未开始配置').props.disabled,true)
+  assert.equal(button(h,'停止全部').props.disabled,false)
+  button(h,'停止全部').props.onClick();await h.flush()
+  assert.equal(queued.init.signal.aborted,true)
+  const stopped=find(h,'/maniskill-executions/e/cancel')[0]
+  assert.deepEqual(JSON.parse(stopped.init.body),{})
+  stopped.resolve(pendingDetail);queued.resolve(pendingDetail);await h.flush()
+  assert.equal(h.moves.length,0)
+  h.unmount()
+})
+test('batch start is unavailable when every configuration already has an attempt',async()=>{
+  const h=start('simpler',{execution:'e'})
+  find(h,'/simpler-executions/e')[0].resolve({...pendingDetail,streams:pendingDetail.streams.slice(1)});await h.flush()
+  assert.equal(button(h,'执行全部未开始配置').props.disabled,true)
+  assert.equal(button(h,'从首例重试').props.disabled,false)
+  h.unmount()
+})
+
+test('list summaries poll active work without requiring omitted stream details',async()=>{
+  const h=start('maniskill',{})
+  const {streams,...summary}=pendingDetail
+  h.requests[0].resolve({items:[{...summary,active_streams:1}],total:1});await h.flush()
+  assert.match(text(h.tree),/Full native plan/)
+  assert.doesNotMatch(text(h.tree),/Cannot read properties/)
+  await h.advance(2500)
+  assert.equal(h.requests.length,2)
+  h.requests[1].resolve({items:[{...summary,active_streams:0,results_complete:true}],total:1});await h.flush()
+  await h.advance(2500);assert.equal(h.requests.length,2)
+  h.unmount()
+})
