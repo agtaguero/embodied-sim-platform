@@ -33,6 +33,12 @@ _ARCHIVES = {
 }
 
 
+def renderer_environment(environment):
+    return {key: environment.get(key) for key in
+            ("CUDA_VISIBLE_DEVICES", "CUDA_DEVICE_ORDER", "DISPLAY", "LD_LIBRARY_PATH",
+             "VK_ICD_FILENAMES", "SAPIEN_DISABLE_RAY_TRACING")}
+
+
 def _sha(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -124,6 +130,7 @@ def inspect_runtime(source_path, task_id, difficulty):
                     platform_source_sha256={str(path.relative_to(_ROOT)): _sha(path) for path in implementation},
                     python=sys.executable, python_version=sys.version.split()[0],
                     python_executable_sha256=_sha(Path(sys.executable).resolve()),
+                    renderer_environment=renderer_environment(os.environ),
                     installed_versions={dist.metadata["Name"].lower(): dist.version
                                         for dist in importlib.metadata.distributions()},
                     protocol_source_files_verified=len(frozen["files"]),

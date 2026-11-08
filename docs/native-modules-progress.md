@@ -673,3 +673,17 @@ GPU空闲后执行 `simpler-native/octo-small-transport-1`：四个原生首帧�
 RoboDojo下载PID641141、Octo-base下载PID647736仍在运行，继续复用断点；无需重启已完成的
 Octo安装。隔离服务仍为PID653415、第15轮；本轮未改实现身份，当前仍无正式全量回归。
 G1及依赖链未完成，继续保留功能分支，不合入main或推送；完成G1后自动转G2。
+
+2026-11-09 RoboTwin OIDN故障定位与GPU冻结：最小探针复用未修改上游
+`scripts/test_render.py` 的光追32采样/8深度/OIDN设置，增加几何体和三次取帧。
+双GPU可见、去掉系统LD路径、先初始化CUDA、仅PCI排序四种检查均在第一帧报错并超时；
+仅设置`CUDA_VISIBLE_DEVICES=0`即可正常取得三帧，带PCI排序的单GPU也通过。
+6个诊断进程均已退出，摘要 `robotwin-render-diagnosis.json`；未改上游、去噪或580驱动。
+据此新增服务端可选非负整数 `robotwin_execution.cuda_device`，冻结到资格请求和执行绑定，
+资格四阶段、批量身份探针、执行worker及其策略进程使用同一选择。未设置时仍继承启动环境。
+渲染环境同时写入原生身份和资格请求；配置或动态库搜索环境改变会撤销当前资格投影，
+保留历史记录。RoboCasa继承的通用进程生命周期继续保持原行为；不默认将其他服务固定到GPU0。
+定向初版156 passed，最终资格/派发/共享RoboCasa/原生边界/探针/worker **192 passed**
+（1 warning，重叠组不相加）。日志/JUnit `robotwin-gpu-{tests,final}.*`；4043个fixture文件、
+170,732,487字节已清理，清单 `robotwin-gpu-completed-tests-files.jsonl.gz`。
+仍需在新服务中显式设置GPU0并通过前端重新资格验证；这不是完整RoboTwin验收。

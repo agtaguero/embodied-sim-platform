@@ -52,7 +52,11 @@ OpenVLA-OFT 三个算法；RoboTwin 是 π0.5 下的独立 checkpoint，算法 I
 
 服务端 `settings.json` 的 `robotwin_execution` 配置使用以下绝对路径：
 `binding_path`、`native_python`、`model_python`、`native_source`；可选
-`validation_timeout` 为30–3600秒。解释器保留虚拟环境入口路径并核验实际
+`validation_timeout` 为30–3600秒。多GPU主机可显式设置非负整数 `cuda_device`，例如
+`"cuda_device": 0`：资格验证、CPU身份探针、原生执行及其策略子进程统一使用
+`CUDA_VISIBLE_DEVICES=0`。未配置时沿用启动环境，不默认更换设备。该选择写入冻结
+请求及执行绑定；渲染相关环境变量也写入身份，改变设备或库搜索环境后必须重新验证。
+解释器保留虚拟环境入口路径并核验实际
 二进制摘要。HTTP不接收命令、解释器或用户上传的资格报告。配置/文件缺失时
 页面保持阻塞；资格任务必须采集新的真实原生观测并完成真实模型前向，才能登记READY。
 READY只证明已验证输入与前向，不代表原生完整回合或Benchmark成绩。

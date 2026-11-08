@@ -286,6 +286,8 @@ def test_media_symlink_to_same_bytes_is_rejected(service):
 @pytest.mark.parametrize("execution_status", ["completed", "budget_exhausted", "halted", "cancelled"])
 @pytest.mark.parametrize("mutation", [None, "score", "summary", "exit", "crash", "state", "model", "status"])
 def test_worker_publication_recomputes_slots_and_fences_after_cleanup(service, monkeypatch, mutation, execution_status):
+    service.test.binding["cuda_device"] = 0
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "1,2")
     first, stream = created(service)
     queued = service.enqueue(first["id"], stream, service.test.budget)
     run = queued["streams"][0]["run_id"]
@@ -298,6 +300,7 @@ def test_worker_publication_recomputes_slots_and_fences_after_cleanup(service, m
                       if mutation == "exit" else int(execution_status != "completed"))
         def poll(self): return self.returncode
     def popen(command, **kwargs):
+        assert kwargs["env"]["CUDA_VISIBLE_DEVICES"] == "0"
         assert kwargs["start_new_session"] and kwargs["pass_fds"] == ()
         assert command[3] == "local_platform.robotwin_execution.worker"
         request = json.loads(Path(command[command.index("--request") + 1]).read_text())
@@ -363,3 +366,20 @@ def test_service_reports_durable_cumulative_consumption_after_run_deletion(servi
     service.store.delete(run)
     state = service.get(first["id"])["streams"][0]["budget"]
     assert state == {**service.test.budget, "used_candidates": 1, "charged_wall_seconds": 12.5}
+
+
+def test_runtime_probe_uses_frozen_gpu_selection(service, monkeypatch):
+    from local_platform.robotwin_execution import service as module
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "1,2")
+    binding = {**service.test.binding, "cuda_device": 0}
+    configs = [{"task_id": "stack_blocks_two", "groups": {"difficulty": "easy"}}]
+    identities = [{"renderer_environment": {"CUDA_VISIBLE_DEVICES": "0"}}]
+
+    def probe(command, **kwargs):
+        assert kwargs["env"]["CUDA_VISIBLE_DEVICES"] == "0"
+        assert kwargs["timeout"] == 125
+        return SimpleNamespace(stdout=json.dumps({"items": identities}))
+
+    monkeypatch.setattr(module.subprocess, "run", probe)
+    assert RoboTwinExecutionService._probe(service, binding, configs) == identities
+    assert not list(service.directory.glob("probe-*.json"))

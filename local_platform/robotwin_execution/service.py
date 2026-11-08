@@ -20,6 +20,7 @@ from ..benchmark_context import benchmark_context, frozen_context
 from ..model_control import atomic_json, now
 from .ledger import RoboTwinAdmissionLedger, LedgerError
 from .models import ExecutionCreate, RunBudget
+from .model_registry import process_environment
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = "robotwin-easy-hard.v2"
@@ -120,7 +121,7 @@ class RoboTwinExecutionService:
         try:
             result = subprocess.run([binding["native_python"], "-m", "local_platform.robotwin_execution.probe",
                                      "--batch", str(path), "--timeout", "120"],
-                                    cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"},
+                                    cwd=ROOT, env=process_environment(binding),
                                     capture_output=True, text=True, timeout=125, check=True)
             if len(result.stdout) > 32 * 1024**2:
                 raise ValueError("Runtime probe exceeds its bounded result limit")
@@ -489,7 +490,7 @@ class RoboTwinExecutionService:
                     self.store.update(run_id, status="running", started_at=now())
                     process = subprocess.Popen([value["model_binding"]["native_python"], "-u", "-m", "local_platform.robotwin_execution.worker",
                         "--request", str(folder / "request-private.json"), "--parent-pid", str(os.getpid())], cwd=ROOT,
-                        env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1", "SIM_PLATFORM_FFMPEG": self.ffmpeg}, stdout=log, stderr=subprocess.STDOUT,
+                        env={**process_environment(value["model_binding"]), "SIM_PLATFORM_FFMPEG": self.ffmpeg}, stdout=log, stderr=subprocess.STDOUT,
                         start_new_session=True, pass_fds=tuple(request["lease_fds"]))
                     self.manager.processes[run_id] = process
                 deadline = time.monotonic() + run["max_wall_seconds"] + 30

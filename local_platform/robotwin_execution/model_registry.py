@@ -25,6 +25,7 @@ import uuid
 from datetime import datetime, timezone
 
 from . import io, policy
+from .native import renderer_environment
 
 from ..benchmark_context import training_provenance
 from ..runtime_identity import runtime_identity as _runtime_identity
@@ -34,6 +35,16 @@ ALGORITHM = "pi05-libero"
 PROFILE = io.PROFILE
 PATH_FIELDS = ("binding_path", "model_python", "native_python", "native_source")
 MAX_FILES = 20000
+
+
+def process_environment(config):
+    """Use the same explicit GPU for qualification, probing and execution."""
+    environment = {**os.environ, "PYTHONPATH": str(ROOT), "HF_HUB_OFFLINE": "1",
+                   "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false",
+                   "PYTHONDONTWRITEBYTECODE": "1"}
+    if "cuda_device" in config:
+        environment["CUDA_VISIBLE_DEVICES"] = str(config["cuda_device"])
+    return environment
 
 
 def owns_model(model):
@@ -175,6 +186,11 @@ class RoboTwinModelRegistry:
         if type(timeout) is not int or not 30 <= timeout <= 3600:
             raise ValueError("RoboTwin validation_timeout must be an integer in [30, 3600]")
         result["validation_timeout"] = timeout
+        if "cuda_device" in config:
+            device = config["cuda_device"]
+            if type(device) is not int or device < 0:
+                raise ValueError("RoboTwin cuda_device must be a nonnegative CUDA device index")
+            result["cuda_device"] = device
         return result
 
     def _folder(self, identifier):
@@ -239,6 +255,7 @@ class RoboTwinModelRegistry:
                 atomic_json(frozen_binding, binding)
                 request = {"schema": "robotwin-qualification-request.v1", "model_id": identifier,
                            "config": config, "binding_sha256": _sha(frozen_binding),
+                           "renderer_environment": renderer_environment(process_environment(config)),
                            "source_binding_sha256": _sha(config["binding_path"]),
                            "identity_sha256": policy.binding_identity(binding)}
                 atomic_json(folder / "robotwin-request.json", request)
@@ -267,6 +284,8 @@ class RoboTwinModelRegistry:
         request = bounded_json(folder / "robotwin-request.json")
         if digest(request) != model["request_sha256"] or request["config"] != self._config():
             raise ValueError("Server configuration or frozen qualification request changed")
+        if request.get("renderer_environment") != renderer_environment(process_environment(request["config"])):
+            raise ValueError("RoboTwin renderer environment changed; requalification is required")
         if (_sha(folder / "robotwin-binding.json") != request["binding_sha256"]
                 or _sha(request["config"]["binding_path"]) != request["source_binding_sha256"]):
             raise ValueError("Frozen model binding changed")
@@ -300,6 +319,7 @@ class RoboTwinModelRegistry:
                 "identity_sha256": model["identity_sha256"], "binding_path": model["binding_path"],
                 "binding": bounded_json(Path(model["binding_path"]), maximum=4 * 1024**2),
                 "qualification_sha256": model["qualification_sha256"],
+                **({"cuda_device": config["cuda_device"]} if "cuda_device" in config else {}),
                 **{key: config[key] for key in ("native_python", "model_python", "native_source")}}
 
     def start(self):
@@ -331,7 +351,7 @@ class RoboTwinModelRegistry:
             except Exception:
                 logging.getLogger(__name__).exception("RoboTwin qualification failed: %s", identifier)
 
-    def _run(self, identifier, command, lease, deadline, cancelled, log):
+    def _run(self, identifier, command, lease, deadline, cancelled, log, environment=None):
         from local_platform.model_control import _execution_pass_fds
         with self.models.lock:
             lease.assert_current()
@@ -339,9 +359,7 @@ class RoboTwinModelRegistry:
                 raise RuntimeError("Qualification cancelled")
             process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                 start_new_session=True, pass_fds=_execution_pass_fds(self.compute_lock, lease),
-                env={**os.environ, "PYTHONPATH": str(ROOT), "HF_HUB_OFFLINE": "1",
-                     "TRANSFORMERS_OFFLINE": "1", "XLA_PYTHON_CLIENT_PREALLOCATE": "false",
-                     "PYTHONDONTWRITEBYTECODE": "1"})
+                env=process_environment({}) if environment is None else environment)
             self.processes[identifier] = process
         while process.poll() is None:
             if cancelled():
@@ -371,6 +389,7 @@ class RoboTwinModelRegistry:
             lease.assert_current()
             request = self._request(model)
             config, folder = request["config"], self._folder(identifier)
+            environment = process_environment(config)
             binding = bounded_json(folder / "robotwin-binding.json", maximum=4 * 1024**2)
             runtimes = {key: _runtime_identity(config[key + "_python"]) for key in ("model", "native")}
             if (runtimes["model"]["python_version"] != binding["python_version"]
@@ -388,13 +407,13 @@ class RoboTwinModelRegistry:
                                   "validate-binding", "--binding", str(folder / "robotwin-binding.json"),
                                   "--parent-pid", str(os.getpid())]
                 self._update(identifier, lease, validation_stage="installation_identity")
-                self._run(identifier, verify_command, lease, deadline, cancelled, log)
+                self._run(identifier, verify_command, lease, deadline, cancelled, log, environment)
                 self._update(identifier, lease, validation_stage="native_observation")
                 self._run(identifier, [config["native_python"], "-u", "-m",
                     "local_platform.robotwin_execution.model_registry", "capture", "--source", config["native_source"],
                     "--output", str(folder / "robotwin-observation.json"), "--report", str(folder / "robotwin-native.json"),
                     "--parent-pid", str(os.getpid())],
-                    lease, deadline, cancelled, log)
+                    lease, deadline, cancelled, log, environment)
                 native = bounded_json(folder / "robotwin-native.json", maximum=4 * 1024**2)
                 observation = bounded_json(folder / "robotwin-observation.json", maximum=policy.MAX_PACKET)
                 policy.decode_observation(observation)
@@ -411,6 +430,7 @@ class RoboTwinModelRegistry:
                         or native["identity"].get("task_id") != "stack_blocks_two"
                         or native["identity"].get("difficulty") != "easy"
                         or native["identity"].get("protocol_id") != "robotwin-easy-hard.v2"
+                        or native["identity"].get("renderer_environment") != renderer_environment(environment)
                         or {k.lower().replace("_", "-"): v for k, v in
                             native["identity"].get("installed_versions", {}).items()} != runtimes["native"]["versions"]):
                     raise ValueError("Controlled native observation provenance mismatch")
@@ -418,8 +438,8 @@ class RoboTwinModelRegistry:
                 self._run(identifier, [config["model_python"], "-u", "-m", "local_platform.robotwin_execution.policy",
                     "forward", "--binding", str(folder / "robotwin-binding.json"),
                     "--observation", str(folder / "robotwin-observation.json"),
-                    "--report", str(folder / "robotwin-forward.json"), "--parent-pid", str(os.getpid())], lease, deadline, cancelled, log)
-                self._run(identifier, verify_command, lease, deadline, cancelled, log)
+                    "--report", str(folder / "robotwin-forward.json"), "--parent-pid", str(os.getpid())], lease, deadline, cancelled, log, environment)
+                self._run(identifier, verify_command, lease, deadline, cancelled, log, environment)
             report = bounded_json(folder / "robotwin-forward.json")
             _verify_forward(report, binding, observation)
             self._request(model)

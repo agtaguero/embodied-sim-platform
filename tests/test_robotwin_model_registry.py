@@ -103,6 +103,7 @@ def stage(service, identifier, command):
                   "real_native_observation": True, "seed": 100000, "expert_valid": True,
                   "task_id": "stack_blocks_two", "difficulty": "easy", "cleanup_complete": True,
                   "identity": {"profile": io.PROFILE, "python_version": "test-python",
+                               "renderer_environment": registry.renderer_environment(registry.process_environment(service._config())),
                                "source_path": str(service.test.paths["native_source"]),
                                "task_id": "stack_blocks_two", "difficulty": "easy",
                                "protocol_id": "robotwin-easy-hard.v2", "installed_versions": binding["runtime_packages"],
@@ -351,7 +352,8 @@ def test_fenced_execution_cannot_publish_ready(service, monkeypatch):
     service.close()
 
 
-def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service, tmp_path, monkeypatch):
+@pytest.mark.parametrize("device", [None, 0])
+def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service, tmp_path, monkeypatch, device):
     captured = {}
     class Process:
         returncode = 0
@@ -363,13 +365,16 @@ def test_controlled_process_inherits_capacity_descriptors_and_is_reaped(service,
     monkeypatch.setattr(registry.subprocess, "Popen", popen)
     service.compute_lock.owner_pass_fds = (17,)
     service.test.capacity.lease.pass_fds = (19,)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "1,2")
+    environment = registry.process_environment({"cuda_device": device}) if device is not None else None
     with (tmp_path / "process.log").open("w") as log:
         registry.RoboTwinModelRegistry._run(service, "a" * 16, [sys.executable, "fixed-cli"],
-            service.test.capacity.lease, float("inf"), lambda: False, log)
+            service.test.capacity.lease, float("inf"), lambda: False, log, environment)
     assert captured["pass_fds"] == (17, 19)
     assert captured["start_new_session"] is True
     assert captured["env"]["HF_HUB_OFFLINE"] == "1"
     assert captured["env"]["PYTHONPATH"] == str(registry.ROOT)
+    assert captured["env"]["CUDA_VISIBLE_DEVICES"] == ("0" if device == 0 else "1,2")
     assert len(service.test.terminated) == 1
     assert not service.processes
 
@@ -451,3 +456,46 @@ def test_failed_descendant_cleanup_keeps_qualification_lease_until_close_retry(s
     service.close()
     assert service.test.capacity.lease.released == ["failed"]
     assert not service.processes and not service._pending_execution_cleanup
+
+
+def test_explicit_gpu_is_frozen_across_all_qualification_stages(service, monkeypatch):
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "1,2")
+    service.test.config["cuda_device"] = 0
+    environments = []
+
+    def run(identifier, command, lease, deadline, cancelled, log, environment):
+        environments.append(environment["CUDA_VISIBLE_DEVICES"])
+        stage(service, identifier, command)
+
+    monkeypatch.setattr(service, "_run", run)
+    model = ready(service)
+    assert model["status"] == "READY"
+    assert environments == ["0"] * 4
+    assert service.binding(model["id"])["cuda_device"] == 0
+    request = registry.bounded_json(service._folder(model["id"]) / "robotwin-request.json")
+    assert request["config"]["cuda_device"] == 0
+    service.test.config["cuda_device"] = 1
+    current = service.model(model["id"])
+    assert current["status"] == "BLOCKED"
+    assert "configuration" in current["error"]
+    assert service.models.model(model["id"])["status"] == "READY"
+
+
+@pytest.mark.parametrize("device", [-1, True, "0", "0,1", None])
+def test_invalid_gpu_setting_never_queues_qualification(service, device):
+    service.test.config["cuda_device"] = device
+    model = service.submit()
+    assert model["status"] == "BLOCKED"
+    assert "cuda_device" in model["error"]
+    assert service.queue.empty()
+
+
+@pytest.mark.parametrize('field', ['CUDA_DEVICE_ORDER', 'LD_LIBRARY_PATH'])
+def test_renderer_environment_drift_revokes_current_qualification(service, monkeypatch, field):
+    service.test.config['cuda_device'] = 0
+    model = ready(service)
+    monkeypatch.setenv(field, 'changed-after-qualification')
+    current = service.model(model['id'])
+    assert current['status'] == 'BLOCKED'
+    assert 'renderer environment changed' in current['error']
+    assert service.models.model(model['id'])['status'] == 'READY'
