@@ -222,7 +222,10 @@ class ExecutionFacade(_Facade):
     def preview(self, payload):
         with self.lifecycle.lock:
             self.lifecycle.assert_available("plan", payload["plan_id"])
-            return self.service.preview(payload)
+        result = self.service.preview(payload)
+        with self.lifecycle.lock:
+            self.lifecycle.assert_available("plan", payload["plan_id"])
+        return result
 
     def create(self, payload, key=None):
         with self.lifecycle.mutation(self.service):

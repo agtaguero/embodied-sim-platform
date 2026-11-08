@@ -226,3 +226,44 @@ def test_composed_dependencies_remain_visible_and_deleted_sources_cannot_create_
         with pytest.raises(HTTPException, match="删除"):
             action()
     assert composed.list_runs()["total"] == 0
+
+
+def test_slow_preview_does_not_hold_cancellation_lock(bound, monkeypatch):
+    lifecycle, _, facade, original, payload, budget, _ = bound
+    execution = facade.create(payload)
+    enqueue(facade, execution, budget)
+    entered, release = threading.Event(), threading.Event()
+    def slow_preview(_):
+        entered.set()
+        assert release.wait(5)
+        return {'fixture': True}
+    monkeypatch.setattr(original, 'preview', slow_preview)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        preview = pool.submit(facade.preview, payload)
+        try:
+            assert entered.wait(2)
+            args = (execution['id'],) if budget is None else (execution['id'], execution['streams'][0]['stream_id'])
+            pool.submit(facade.cancel, *args).result(timeout=2)
+            assert all(original.store.get(row[0])['status'] == 'cancelled' for row in runs(facade, execution['id']))
+        finally:
+            release.set()
+        assert preview.result(timeout=2) == {'fixture': True}
+
+
+def test_preview_rechecks_deleted_plan_after_slow_probe(bound, monkeypatch):
+    lifecycle, _, facade, original, payload, _, _ = bound
+    entered, release = threading.Event(), threading.Event()
+    def slow_preview(_):
+        entered.set()
+        assert release.wait(5)
+        return {'fixture': True}
+    monkeypatch.setattr(original, 'preview', slow_preview)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        preview = pool.submit(facade.preview, payload)
+        try:
+            assert entered.wait(2)
+            pool.submit(lifecycle.delete, 'plan', payload['plan_id']).result(timeout=2)
+        finally:
+            release.set()
+        with pytest.raises(HTTPException, match='删除'):
+            preview.result(timeout=2)

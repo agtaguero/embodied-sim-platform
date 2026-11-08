@@ -70,14 +70,27 @@ class RoboTwinTaskDispatch:
 
     def execute(self, identifier, payload):
         requested = RunBudget.model_validate(payload).model_dump()
+        self.lifecycle.assert_available("robotwin_execution", identifier)
+        value = self.service._load(identifier)
+        self.lifecycle.assert_available("plan", value["plan_id"])
+        if self.manager.stop.is_set():
+            raise HTTPException(409, "平台正在停止，不能启动评测任务")
+        # Native probes and asset checks must not own the global mutation or
+        # process lock: another execution may need cancellation while they run.
+        try:
+            self.service._verify(value)
+        except (ValueError, OSError, KeyError, TypeError, RuntimeError) as exc:
+            raise HTTPException(409, "任务预检失败，本次未新增入队：" + str(exc)) from exc
         with self.lifecycle.mutation(self.service):
             self.lifecycle.assert_available("robotwin_execution", identifier)
-            value = self.service._load(identifier)
+            if self.service._load(identifier) != value:
+                raise HTTPException(409, "预检期间冻结执行身份改变，请重新检查")
             self.lifecycle.assert_available("plan", value["plan_id"])
+            if self.service.plans.get(value["plan_id"])["archived"]:
+                raise HTTPException(409, "预检期间方案已归档，不能启动评测任务")
             if self.manager.stop.is_set():
                 raise HTTPException(409, "平台正在停止，不能启动评测任务")
             try:
-                self.service._verify(value)
                 self.service._bind_streams(value)
                 runs, skipped = [], []
                 for stream in value["streams"]:
