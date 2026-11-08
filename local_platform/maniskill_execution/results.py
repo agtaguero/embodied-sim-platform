@@ -65,6 +65,11 @@ def collect(spec, log_path, *, exit_code):
     episodes = metadata["episodes"]
     if len(episodes) != spec["requested_cases"]:
         raise ValueError("Native trajectory count differs from completed metrics")
+    # MultiAgent records each native agent's controller, while env_kwargs retains
+    # the common CLI mode. Keep exact robot order and keys from the fixed binding.
+    robots = binding["robot_ids"]
+    episode_control_mode = (binding["control_mode"] if len(robots) == 1 else
+                            {f"{robot}-{i}": binding["control_mode"] for i, robot in enumerate(robots)})
     cases = []
     with h5py.File(h5_path, "r") as h5:
         expected_keys = {f"traj_{i}" for i in range(len(episodes))}
@@ -73,7 +78,7 @@ def collect(spec, log_path, *, exit_code):
         for i, episode in enumerate(episodes):
             steps = binding["max_episode_steps"]
             if (episode["episode_id"] != i or episode["elapsed_steps"] != steps
-                    or episode["control_mode"] != binding["control_mode"]):
+                    or episode["control_mode"] != episode_control_mode):
                 raise ValueError("Native episode identity or horizon differs")
             group = h5[f"traj_{i}"]
             actions, obs = group["actions"][:], group["obs"][:]

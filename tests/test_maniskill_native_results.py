@@ -11,7 +11,7 @@ from local_platform.maniskill_execution.results import collect
 @pytest.fixture
 def result(tmp_path):
     binding = {"task_id": "PushCube-v1", "max_episode_steps": 50,
-               "control_mode": "pd_joint_delta_pos", "action_dimension": 8, "observation_dimension": 35}
+               "robot_ids": ["panda"], "control_mode": "pd_joint_delta_pos", "action_dimension": 8, "observation_dimension": 35}
     spec = {"binding": binding, "result_directory": str(tmp_path), "requested_cases": 1,
             "num_eval_steps": 50, "catalog_sha256": "fixture"}
     metadata = {"env_info": {"env_id": "PushCube-v1", "max_episode_steps": 50,
@@ -71,3 +71,25 @@ def test_incomplete_or_inconsistent_execution_is_not_a_task_failure(result, brok
         (root / "0.mp4").unlink()
     with pytest.raises(ValueError):
         collect(spec, log, exit_code=1 if broken == "exit" else 0)
+
+
+@pytest.mark.parametrize("mutation", [None, "missing_arm", "different_controller", "different_robot"])
+def test_multi_agent_episode_requires_exact_native_controller_map(result, mutation):
+    spec, log = result
+    spec["binding"]["robot_ids"] = ["panda_wristcam", "panda_wristcam"]
+    mode = {"panda_wristcam-0": "pd_joint_delta_pos", "panda_wristcam-1": "pd_joint_delta_pos"}
+    if mutation == "missing_arm":
+        del mode["panda_wristcam-1"]
+    elif mutation == "different_controller":
+        mode["panda_wristcam-1"] = "pd_ee_delta_pose"
+    elif mutation == "different_robot":
+        mode["panda-1"] = mode.pop("panda_wristcam-1")
+    path = log.parent / "trajectory.json"
+    metadata = json.loads(path.read_text())
+    metadata["episodes"][0]["control_mode"] = mode
+    path.write_text(json.dumps(metadata))
+    if mutation:
+        with pytest.raises(ValueError, match="episode identity"):
+            collect(spec, log, exit_code=0)
+    else:
+        assert collect(spec, log, exit_code=0)["completed_cases"] == 1
