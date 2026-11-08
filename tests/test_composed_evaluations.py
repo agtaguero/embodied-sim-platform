@@ -408,6 +408,69 @@ def test_local_mutation_lock_serializes_cancel_after_dispatch(setup, monkeypatch
     assert all(member["execution"]["counts"]["cancelled"] == 2 for member in other.get_run(run["id"])["members"])
 
 
+@pytest.mark.parametrize("operation", ["create", "copy"])
+def test_slow_definition_preview_does_not_block_cancelling_existing_run(setup, monkeypatch, operation):
+    service, _, _, executions, request, _ = setup
+    plan, run = freeze(setup)
+    entered, release, stopped = threading.Event(), threading.Event(), threading.Event()
+    original = service._build
+    outcomes, errors = [], []
+
+    def slow_build(body):
+        entered.set()
+        assert release.wait(10)
+        return original(body)
+
+    def create():
+        try:
+            outcomes.append(service.create(request, "slow-plan") if operation == "create"
+                            else service.copy(plan["id"], request, "slow-copy"))
+        except BaseException as exc:
+            errors.append(exc)
+
+    other = ComposedEvaluationService(service.manager, service.plans, executions)
+
+    def cancel():
+        try:
+            other.cancel(run["id"])
+        except BaseException as exc:
+            errors.append(exc)
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr(service, "_build", slow_build)
+    creating = threading.Thread(target=create)
+    creating.start()
+    cancelling = None
+    try:
+        assert entered.wait(5)
+        cancelling = threading.Thread(target=cancel)
+        cancelling.start()
+        assert stopped.wait(3), "Slow preview retained the cross-process mutation lock"
+    finally:
+        release.set()
+        creating.join(10)
+        if cancelling:
+            cancelling.join(10)
+    assert not errors and len(outcomes) == 1
+    assert other.get_run(run["id"])["status"] == "cancelled"
+
+
+def test_concurrent_create_rechecks_key_after_preview(setup, monkeypatch):
+    service, _, _, executions, request, _ = setup
+    original = service._build
+    other = ComposedEvaluationService(service.manager, service.plans, executions)
+    inserted = []
+
+    def concurrent_build(body):
+        inserted.append(other.create(request, "shared-key"))
+        return original(body)
+
+    monkeypatch.setattr(service, "_build", concurrent_build)
+    result = service.create(request, "shared-key")
+    assert result["id"] == inserted[0]["id"] and service.list()["total"] == 1
+
+
 def test_resume_completes_creation_without_original_idempotency_key(setup, monkeypatch):
     service, manager, _, executions, request, _ = setup
     plan = service.create(request)

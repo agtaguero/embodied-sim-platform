@@ -158,6 +158,7 @@ class EvaluationLifecycle:
 
     def bind_composed(self, service):
         self.composed = service
+        service.lifecycle = self
         return _ComposedFacade(self, service)
 
 
@@ -334,16 +335,27 @@ class _ComposedFacade(_Facade):
         if name not in {"preview", "create", "copy", "archive", "create_run", "execute", "resume", "cancel"}:
             return method
         def guarded(*args, **kwargs):
+            if name in {"preview", "create", "copy"}:
+                with self.lifecycle.lock:
+                    selections = args[0].get("members", []) if name != "copy" else args[1].get("members")
+                    identifiers = ([member["plan_id"] for member in selections] if selections is not None else
+                                   [member["source"]["plan_id"] for member in self.service.get(args[0])["members"]])
+                    for identifier in identifiers:
+                        self.lifecycle.assert_available("plan", identifier)
+                result = method(*args, **kwargs)
+                # Create/copy check deletion atomically at definition commit.
+                # Preview has no commit, but a late response must still reject
+                # sources removed during the native probe.
+                if name == "preview":
+                    with self.lifecycle.lock:
+                        for identifier in identifiers:
+                            self.lifecycle.assert_available("plan", identifier)
+                return result
             with self.lifecycle.lock:
-                if name in {"create", "preview"}:
-                    for member in args[0].get("members", []):
-                        self.lifecycle.assert_available("plan", member["plan_id"])
-                elif name in {"copy", "create_run"} or (name == "archive" and
+                if name == "create_run" or (name == "archive" and
                         (args[1] if len(args) > 1 else kwargs.get("archived", True)) is False):
                     definition = self.service.get(args[0])
-                    selections = args[1].get("members") if name == "copy" else None
-                    identifiers = ([member["plan_id"] for member in selections] if selections is not None else
-                                   [member["source"]["plan_id"] for member in definition["members"]])
+                    identifiers = [member["source"]["plan_id"] for member in definition["members"]]
                     for identifier in identifiers:
                         self.lifecycle.assert_available("plan", identifier)
                 return method(*args, **kwargs)

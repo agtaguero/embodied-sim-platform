@@ -5,7 +5,7 @@ member scores retain their original denominators and are never added together.
 An OS file lock serializes local mutations across threads/processes. It is not a
 multi-node scheduler. External-store intents commit before each side effect.
 """
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 import fcntl
 import json
@@ -50,6 +50,7 @@ def legacy_request_fingerprint(request):
 class ComposedEvaluationService:
     def __init__(self, manager, plans, executions, robotwin=None, robocasa=None):
         self.manager, self.plans, self.executions = manager, plans, executions
+        self.lifecycle = None
         from .robotwin_source import RoboTwinSource
         self.robotwin = RoboTwinSource(robotwin) if robotwin is not None else None
         from .robocasa_source import RoboCasaSource
@@ -102,6 +103,17 @@ class ComposedEvaluationService:
                 yield
             finally:
                 fcntl.flock(handle, fcntl.LOCK_UN)
+
+    @contextmanager
+    def definition_mutation(self, source_ids):
+        # Match the public facade's lock order while fencing plan deletion
+        # only for the short definition commit, never for native previews.
+        with self.lifecycle.lock if self.lifecycle is not None else nullcontext():
+            if self.lifecycle is not None:
+                for identifier in source_ids:
+                    self.lifecycle.assert_available("plan", identifier)
+            with self.mutation():
+                yield
 
     @staticmethod
     def _decode(row, expected_id=None):
@@ -239,12 +251,17 @@ class ComposedEvaluationService:
     def create(self, request, key=None):
         request = Create.model_validate(request).model_dump()
         fingerprint = digest(request)
-        with self.mutation():
-            prior = self._replay("plan:create", key, fingerprint,
-                                 legacy_fingerprint=legacy_request_fingerprint(request))
+        legacy = legacy_request_fingerprint(request)
+        prior = self._replay("plan:create", key, fingerprint, legacy_fingerprint=legacy)
+        if prior:
+            return self.get(prior)
+        # Runtime previews can hash large assets. They do not mutate the
+        # composition store and must not delay cancellation of existing runs.
+        value, sources = self._build(request)
+        with self.definition_mutation(sources):
+            prior = self._replay("plan:create", key, fingerprint, legacy_fingerprint=legacy)
             if prior:
                 return self.get(prior)
-            value, sources = self._build(request)
             return self._insert(value, sources, "plan:create", key, fingerprint)
 
     def get(self, identifier):
@@ -262,9 +279,15 @@ class ComposedEvaluationService:
     def copy(self, identifier, request, key=None):
         request = Copy.model_validate(request).model_dump()
         scope, fingerprint = "plan:copy:" + identifier, digest(request)
-        with self.mutation():
-            prior = self._replay(scope, key, fingerprint,
-                                 legacy_fingerprint=legacy_request_fingerprint(request))
+        legacy = legacy_request_fingerprint(request)
+        prior = self._replay(scope, key, fingerprint, legacy_fingerprint=legacy)
+        if prior:
+            return self.get(prior)
+        original = self.get(identifier)
+        prepared = self._build(request) if request["members"] is not None else None
+        source_ids = prepared[1] if prepared is not None else [member["source"]["plan_id"] for member in original["members"]]
+        with self.definition_mutation(source_ids):
+            prior = self._replay(scope, key, fingerprint, legacy_fingerprint=legacy)
             if prior:
                 return self.get(prior)
             original = self.get(identifier)
@@ -274,7 +297,7 @@ class ComposedEvaluationService:
                 value["name"] = request["name"]
                 value["copy_mode"] = "preserve_frozen_versions"
             else:
-                value, sources = self._build(request)
+                value, sources = prepared
                 value["copy_mode"] = "reselect_versions"
             value["source_plan_id"] = identifier
             return self._insert(value, sources, scope, key, fingerprint)

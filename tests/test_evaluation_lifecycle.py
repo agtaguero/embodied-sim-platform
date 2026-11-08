@@ -250,6 +250,68 @@ def test_slow_preview_does_not_hold_cancellation_lock(bound, monkeypatch):
         assert preview.result(timeout=2) == {'fixture': True}
 
 
+@pytest.mark.parametrize("operation", ["preview", "create", "copy"])
+def test_composed_slow_preview_releases_outer_lifecycle_lock(composed_setup, monkeypatch, operation):
+    raw, manager, old_plans, original, payload, _ = composed_setup
+    lifecycle, plans, executions, _, _ = bind_evaluation_lifecycle(manager, old_plans, original, None, None)
+    raw.plans, raw.executions = plans, executions
+    composed = lifecycle.bind_composed(raw)
+    definition = composed.create(payload)
+    run = composed.create_run(definition["id"])
+    composed.execute(run["id"])
+    entered, release = threading.Event(), threading.Event()
+    build = raw._build
+
+    def slow(body):
+        result = build(body)
+        entered.set()
+        assert release.wait(10)
+        return result
+
+    monkeypatch.setattr(raw, "_build", slow)
+    args = (definition["id"], payload) if operation == "copy" else (payload,)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(getattr(composed, operation), *args)
+        try:
+            assert entered.wait(5)
+            cancelled = pool.submit(composed.cancel, run["id"]).result(timeout=3)
+            assert cancelled["status"] == "cancelled"
+        finally:
+            release.set()
+        pending.result(timeout=5)
+
+
+@pytest.mark.parametrize("operation", ["preview", "create", "copy"])
+def test_composed_late_preview_cannot_revive_deleted_source(composed_setup, monkeypatch, operation):
+    raw, manager, old_plans, original, payload, _ = composed_setup
+    lifecycle, plans, executions, _, _ = bind_evaluation_lifecycle(manager, old_plans, original, None, None)
+    raw.plans, raw.executions = plans, executions
+    composed = lifecycle.bind_composed(raw)
+    definition = composed.create(payload)
+    composed.archive(definition["id"])
+    entered, release = threading.Event(), threading.Event()
+    build = raw._build
+
+    def slow(body):
+        result = build(body)
+        entered.set()
+        assert release.wait(10)
+        return result
+
+    monkeypatch.setattr(raw, "_build", slow)
+    args = (definition["id"], payload) if operation == "copy" else (payload,)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(getattr(composed, operation), *args)
+        try:
+            assert entered.wait(5)
+            pool.submit(lifecycle.delete, "plan", payload["members"][0]["plan_id"]).result(timeout=3)
+        finally:
+            release.set()
+        with pytest.raises(HTTPException, match="删除"):
+            pending.result(timeout=5)
+    assert raw.list()["total"] == 1
+
+
 def test_preview_rechecks_deleted_plan_after_slow_probe(bound, monkeypatch):
     lifecycle, _, facade, original, payload, _, _ = bound
     entered, release = threading.Event(), threading.Event()
