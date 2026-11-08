@@ -471,6 +471,7 @@ class Manager:
         self.robotwin_execution = None
         self.robocasa_execution = None
         self.robodojo_execution = None
+        self.maniskill_execution = None
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -752,8 +753,10 @@ class Manager:
     def delete(self, run_id: str) -> dict:
         with self.proc_lock:
             run = self.store.get(run_id)
-            if run.get("source_kind") == "robodojo_native":
-                if self.robodojo_execution is None or not self.robodojo_execution.get(run["robodojo_execution_id"]).get("deleted"):
+            if run.get("source_kind") in {"robodojo_native", "maniskill_native"}:
+                native = self._native_execution_service(run["source_kind"])
+                namespace = "robodojo" if run["source_kind"] == "robodojo_native" else "maniskill"
+                if native is None or not native.get(run[f"{namespace}_execution_id"]).get("deleted"):
                     raise HTTPException(409, "原生评测仍引用这次尝试的结果和录像；请先删除所属评测任务")
             if run.get("protocol_task_controller") or run.get("protocol_task_controller_id"):
                 # A stopped controller can still own the prefix and RNG evidence
@@ -889,7 +892,8 @@ class Manager:
     def _native_execution_service(self, source):
         return {"robotwin_native": self.robotwin_execution,
                 "robocasa_native_stream": self.robocasa_execution,
-                "robodojo_native": self.robodojo_execution}.get(source)
+                "robodojo_native": self.robodojo_execution,
+                "maniskill_native": self.maniskill_execution}.get(source)
 
     def _release_native_execution(self, run_id, outcome):
         # Failed cleanup retains the lease and the owner FD until an explicit
@@ -941,7 +945,7 @@ class Manager:
                 resource = self.protocol_execution
                 if resource is None:
                     raise RuntimeError("协议案例执行服务未装配")
-            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native"}:
+            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native"}:
                 native_service = self._native_execution_service(source)
                 if native_service is None:
                     raise RuntimeError("独立原生执行服务未装配")
@@ -971,7 +975,7 @@ class Manager:
             if source == "protocol_cases" and self.protocol_execution:
                 from .protocol_execution.task_service import finalize_controller_children
                 finalize_controller_children(self.protocol_execution, run_id)
-            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native"}:
+            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native"}:
                 self._release_native_execution(run_id, outcome)
             else:
                 if not external_cleanup_pending:
@@ -1203,13 +1207,17 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .robodojo.service import RoboDojoExecutionService
     from .robodojo.api import mount_robodojo_execution_api
     robodojo_execution = RoboDojoExecutionService(manager, protocol_plans)
+    from .maniskill_execution.service import ManiSkillExecutionService
+    from .maniskill_execution.api import mount_maniskill_execution_api
+    maniskill_execution = ManiSkillExecutionService(manager, protocol_plans)
     from .evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
-    lifecycle, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution = bind_evaluation_lifecycle(
-        manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution)
+    lifecycle, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution = bind_evaluation_lifecycle(
+        manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution)
     manager.protocol_execution = protocol_execution
     manager.robotwin_execution = robotwin_execution
     manager.robocasa_execution = robocasa_execution
     manager.robodojo_execution = robodojo_execution
+    manager.maniskill_execution = maniskill_execution
     from .composed_evaluations.service import ComposedEvaluationService
     from .composed_evaluations.api import mount_composed_evaluations_api
     composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)
@@ -1286,6 +1294,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.robotwin_models = robotwin_models
     app.state.robocasa_execution = robocasa_execution
     app.state.robodojo_execution = robodojo_execution
+    app.state.maniskill_execution = maniskill_execution
     app.state.robocasa_models = robocasa_models
     app.state.composed_evaluations = composed_evaluations
     app.state.evaluation_comparison = evaluation_comparison
@@ -1299,6 +1308,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.robotwin_task_dispatch = mount_robotwin_task_dispatch_api(app, lifecycle, robotwin_execution)
     mount_robocasa_execution_api(app, robocasa_execution)
     mount_robodojo_execution_api(app, robodojo_execution)
+    mount_maniskill_execution_api(app, maniskill_execution)
     from .evaluation_media import mount_evaluation_media_api
     app.state.evaluation_media = mount_evaluation_media_api(app, manager)
     mount_composed_evaluations_api(app, composed_evaluations)

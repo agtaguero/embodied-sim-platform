@@ -104,4 +104,19 @@ grpcio 1.62.3 / protobuf 4.25.8 / Torch 2.9.0+cu128。`wandb` 仅用于训练分
 - `test_maniskill_native_preflight.py` 与 `test_maniskill_native_process.py` 最终 **14 passed**
   （1.85秒，`supervision-final.log/xml`）。覆盖资产内容变化但mtime恢复、目录链接、
   跨环境导入、取消时序及清理失败。临时fixture清单与清理结果记录于
-  `maniskill-supervision-completed-tests-*`。尚未接入服务/队列，不是正式评测验收。
+  `maniskill-supervision-completed-tests-*`。这一组只验证监督器与输入冻结，不是正式评测验收。
+
+原生服务和队列接入（2026-11-09）：
+
+- `/api/maniskill-executions` 提供预检、幂等创建、逐配置/seed入队、取消、从首例重试、
+  历史尝试和案例录像。模型由协议内checkpoint绑定决定，不接受任意替换模型。
+- 与RoboDojo共享原生执行账本和HTTP路由；各自保留原生调用、预检、指标与相机语义。
+  两者都使用现有计算容量租约与OwnedProcesses，不新增独立调度器。
+- 删除子运行须先删除所属评测，保护未完成恢复和录像关联；慢输入检查仍在控制锁之外。
+  读取结果校验摘要、方案、运行及案例范围；仅有成功状态但缺少封存结果不算完成，
+  可显式重试，不能在恢复时误报成功。ManiSkill的两个成功指标分别显示，不换算成一项成功率。
+- 最终服务/生命周期/两基准预检定向组 **118 passed**（20.58秒，`ledger-final.log/xml`）；
+  此前19、102项是重叠验证，不相加。全部为合成控制面fixture，不能授予原生准入。
+  当前26组再次完成输入冻结（`preflight-service-all-candidates.json`）；仍待真实队列闭环和前端。
+- 三轮临时fixture已核验无进程引用并清理1886文件、131,227,648字节，
+  逐文件清单见 `native-ledger-completed-tests-*`；真实两回合录像和轨迹继续保留。

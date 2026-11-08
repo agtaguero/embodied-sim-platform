@@ -136,9 +136,9 @@ def freeze(project, *, protocol_id, configurations):
                 assets[item["path"]] = tree_identity(path)
         selected[identifier] = binding
     implementation_names = ["local_platform/maniskill_execution/" + name for name in
-                            ("__init__.py", "native.py", "results.py", "contract.py", "preflight.py", "process.py")]
+                            ("__init__.py", "native.py", "results.py", "contract.py", "preflight.py", "process.py", "models.py", "service.py")]
     implementation_names += ["local_platform/runtime_identity.py", "local_platform/runtime_paths.py",
-                             "local_platform/native_processes.py", "scripts/lib/runtime_paths.sh",
+                             "local_platform/native_processes.py", "local_platform/native_execution_service.py", "scripts/lib/runtime_paths.sh",
                              CATALOG, "config/runtime-specs/maniskill/tasks.json",
                              "config/runtime-specs/maniskill/native-evaluation.json"]
     value = {"schema_version": "maniskill-native-preflight.v1", "protocol_id": protocol_id,
