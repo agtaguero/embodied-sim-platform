@@ -102,6 +102,15 @@ def test_callback_failure_still_cleans_processes(invocation):
     assert len(assert_reaped(invocation[0])["processes"]) == 2
 
 
+def test_native_startup_exit_is_reported_even_without_upstream_exception_marker(invocation):
+    invocation[0]["argv"] = [sys.executable, "-u", "-c", "print('fixture bootstrap error'); raise SystemExit(3)"]
+    result = run(invocation)
+    assert result["status"] == "execution_failed" and result["execution_errors"]["count"] == 1
+    assert "code=3" in result["stop_reason"] and "fixture bootstrap error" in result["stop_reason"]
+    assert result["task_failures"] == 0 and result["evaluated_cases"] == 0
+    assert_reaped(invocation[0])
+
+
 def test_readiness_requires_socket_ownership():
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))

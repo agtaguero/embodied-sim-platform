@@ -272,6 +272,34 @@ RoboDojo独立分支 `codex/robodojo-native` 尚保留三个未合入提交：
 `e06b7c4`、`5bb0650`、`a67a118`；原 worktree 已不存在，已从 Git 读取 bootstrap/策略验证/下载器及固定身份，
 不直接合并旧路径及旧595驱动结论。主树已恢复 RoboDojo 下载组件、源身份/布局冻结及原生启动桥；执行服务与前端仍待接入。
 
+2026-11-09 RoboDojo 前端与案例录像：新增固定方案绑定、安装预览、冻结、排队、
+停止、从配置首例重试及历史尝试页面；接入全局刷新、任务/方案/尝试分页，终态停止轮询。
+展示自定义预算、原生范围、步骤/seed、阶段与案例，不宣称官方原生验收通过。
+录像接口绑定执行→流→尝试→案例→相机，验证封存文件大小与摘要；未完整解码仍明确提示。
+进程非零退出保存诊断，避免仅显示失败而丢失原因。
+定向 service/process/results **34 passed**，前端构建通过（保留既有大 chunk 警告）。
+证据 `robodojo-media-{pytest.log,junit.xml}`、`robodojo-workspace-build-pagination.log`。
+已清理无进程引用的临时测试140文件、2,211,840字节，清单 `robodojo-media-completed-tests-*`。
+
+匹配 seed0 权重18文件共12,440,992,402字节已下载并校验，恢复断点未重新下载完整文件。
+安装摘要 `a9fe75523dad2f53f96a1c58acebea6d4d7d60317b7b15d34449062bf55362bd`。
+源码 Assets 新建相对链接到固定资产目录；无修改原生脚本或相机实现。
+通过真实前端创建方案 `pp-53eccaff99204c9d92f3ea82a64c899d`：stack_bowls、seed0、1例，
+属于自定义冒烟，不能替代25例配置或6,300例官方范围。
+隔离数据根 `robodojo-live`，未删除历史正式数据。
+首执行 `rdj-3479089a8e7f4c4495bd03a6f401d80d` / run `35ba4918fc3047eb`：
+策略服务启动，Isaac Sim 因无人值守许可提示 EOF 退出，无案例、无录像。
+查明已有 IsaacLab 环境的 LICENSE 与许可检查脚本分别与 RoboDojo 包逐字节相同；
+将其已存在的 EULA_ACCEPTED 记录复制为独立普通文件，未接受新条款或建立环境间引用。
+逐项摘要见 `robodojo-minimal/existing-license-record-migration.json`。
+第二次通过前端重新冻结 `rdj-f09c5cfe0d6b430cabfb217f68f16d8b` / run `a9f9c3647deb44b9`：
+当前580.178.04驱动下原生 Isaac Sim 5.1 成功启动，随后缺少官方安装步骤派生的
+`Assets/Robots/x5/curobo.yml`，尚未执行案例。上游打印 traceback 但返回0，当前平台记录
+未完成而漏计执行异常；下一项修复该诊断及资产初始化预检，不能视为通过。
+两次拥有的子进程均已退出，记录 `robodojo-minimal/first-ui-attempts.json`。
+真实浏览器验证创建、核验、运行、清理和失败状态；390×844窄屏无横向溢出，长标题换行。
+截图 `robodojo-live-second-failed.jpg`；完整缩放矩阵、成功结果和真实三相机录像仍待验证。
+
 ## G2：benchmark 原生数据合成（G1完成后自动继续）
 
 1. 仅专家脚本/专家策略、示范回放、示范扩增；移除自研能力、旧配置/入口及未用代码。

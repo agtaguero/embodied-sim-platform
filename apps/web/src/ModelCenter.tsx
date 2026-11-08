@@ -10,6 +10,7 @@ import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
 import RobotwinEvaluationsPanel from './RobotwinEvaluationsPanel'
 import RobocasaEvaluationsPanel from './RobocasaEvaluationsPanel'
+import RobodojoEvaluationsPanel from './RobodojoEvaluationsPanel'
 import ProtocolComparisonPanel from './ProtocolComparisonPanel'
 import LiberoTasksWorkspace from './LiberoTasksWorkspace'
 import {useWorkspaceRoute, navigateWorkspace} from './workspace-navigation'
@@ -151,6 +152,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     {visited.current.has('protocols') && <div hidden={view !== 'protocols'}><ProtocolPlansPanel active={view === 'protocols'} navigation={navigation('protocols')} refreshToken={refreshToken} onNavigate={patch => updateLocation('protocols', patch)}/></div>}
     {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><RobotwinEvaluationsPanel refreshToken={refreshToken} active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
     {visited.current.has('robocasa') && <div hidden={view !== 'robocasa'}><RobocasaEvaluationsPanel refreshToken={refreshToken} active={view === 'robocasa'} navigation={navigation('robocasa')} onNavigate={patch => updateLocation('robocasa', patch)}/></div>}
+    {visited.current.has('robodojo') && <div hidden={view !== 'robodojo'}><RobodojoEvaluationsPanel refreshToken={refreshToken} active={view === 'robodojo'} navigation={navigation('robodojo')} onNavigate={patch => updateLocation('robodojo', patch)}/></div>}
     {visited.current.has('composed') && <div hidden={view !== 'composed'}><ComposedEvaluationsPanel refreshToken={refreshToken} active={view === 'composed'} navigation={navigation('composed')} onNavigate={patch => updateLocation('composed', patch)} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/></div>}
     {visited.current.has('comparisons') && <div hidden={view !== 'comparisons'}><ProtocolComparisonPanel refreshToken={refreshToken} active={view === 'comparisons'} planId={navigation('comparisons').get('plan') || ''} navigation={navigation('comparisons')} onNavigate={(patch, replace = false) => updateLocation('comparisons', patch, replace)}/></div>}
   </div>

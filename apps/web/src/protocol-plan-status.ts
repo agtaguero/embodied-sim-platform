@@ -1,4 +1,4 @@
-export type ProtocolExecutionView = 'libero' | 'robotwin' | 'robocasa'
+export type ProtocolExecutionView = 'libero' | 'robotwin' | 'robocasa' | 'robodojo'
 
 export type ProtocolInfo = {
   title: string
@@ -53,11 +53,11 @@ const historical: Record<string, {title: string; benchmark: string}> = {
 /** Exact protocol IDs define navigation capability, never runtime admission. */
 export function protocolInfo(id: string): ProtocolInfo {
   if (Object.prototype.hasOwnProperty.call(protocols, id)) return {...protocols[id]}
-  if (id.startsWith('robodojo-')) return {
-    title: id === 'robodojo-simulation42.v1' ? 'RoboDojo · 42 基础任务' : id,
-    benchmark: 'RoboDojo', label: '暂缓接入', view: null,
-    modelScope: '当前未开放 RoboDojo 模型与原生执行入口。',
-    reason: 'RoboDojo 原生接入暂缓；已保存方案保留为历史快照。',
+  if (id === 'robodojo-simulation42.v1') return {
+    title: 'RoboDojo · 42 基础任务',
+    benchmark: 'RoboDojo', label: '原生验收待完成', view: 'robodojo',
+    modelScope: '固定 Pi05 / arx_x5 / seed 0 检查点；仅匹配机器人、相机与14维双臂关节动作。',
+    reason: '保留官方参考范围；当前执行仅支持seed 0子集及减少案例预算。环境、原生闭环和录像仍需验收，不提供官方成绩。',
   }
   if (Object.prototype.hasOwnProperty.call(historical, id)) return {
     ...historical[id], label: '历史协议', view: null,

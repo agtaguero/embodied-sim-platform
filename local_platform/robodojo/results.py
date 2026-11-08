@@ -1,5 +1,6 @@
 """Read native outcomes without turning execution errors into task failures."""
 import math
+import hashlib
 from pathlib import Path
 import stat
 
@@ -74,7 +75,14 @@ def collect(spec, inventory, *, returncode, errors):
                 info = path.lstat()
                 if not stat.S_ISREG(info.st_mode) or info.st_size == 0:
                     raise ValueError("Native video must be a nonempty regular file")
-                videos[camera] = {"path": str(path), "size_bytes": info.st_size}
+                content = hashlib.sha256()
+                with path.open("rb") as video:
+                    for block in iter(lambda: video.read(1024**2), b""):
+                        content.update(block)
+                after = path.lstat()
+                if any(getattr(info, key) != getattr(after, key) for key in ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")):
+                    raise ValueError("Native video changed during result collection")
+                videos[camera] = {"path": str(path), "size_bytes": info.st_size, "sha256": content.hexdigest()}
             cases.append({"episode_index": index, "layout_id": layout_id,
                           "layout_path": layout["relative_path"], "layout_sha256": layout["sha256"],
                           "success": success, "score": score, "videos": videos, "missing_cameras": missing})

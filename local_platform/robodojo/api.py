@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Header, Query
+from fastapi.responses import FileResponse
 
 from ..protocol_plans.api import BoundedRoute
 from .models import ExecutionCreate, RunBudget
@@ -46,6 +47,10 @@ def mount_robodojo_execution_api(app, service):
     @router.get("/{execution_id}/streams/{stream_id}/attempts/{run_id}")
     def attempt(execution_id: str, stream_id: str, run_id: str):
         return service.attempt(execution_id, stream_id, run_id)
+
+    @router.get("/{execution_id}/streams/{stream_id}/attempts/{run_id}/cases/{case_id}/videos/{camera}")
+    def video(execution_id: str, stream_id: str, run_id: str, case_id: str, camera: str):
+        return FileResponse(service.video(execution_id, stream_id, run_id, case_id, camera), media_type="video/mp4")
 
     app.include_router(router)
     return router

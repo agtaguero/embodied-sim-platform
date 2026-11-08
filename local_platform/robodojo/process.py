@@ -95,6 +95,11 @@ def execute(spec, policy_command, inventory, *, policy_port, wall_seconds,
                     check()
                     time.sleep(.1)
                 check()
+                if engine.returncode:
+                    with logs["native"].open("rb") as stream:
+                        stream.seek(max(0, logs["native"].stat().st_size - 2048))
+                        detail = stream.read(2048).decode("utf-8", "replace").strip()
+                    raise NativeProcessError(f"Native evaluator exited (code={engine.returncode}): {detail}")
             except (InterruptedError, TimeoutError, NativeProcessError) as exc:
                 failure = exc
     finally:

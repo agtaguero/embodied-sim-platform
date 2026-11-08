@@ -1,5 +1,6 @@
 """SQLite/HTTP/lifecycle fixtures; substitute native execution, never qualify it."""
 from copy import deepcopy
+import hashlib
 from pathlib import Path
 import threading
 
@@ -118,7 +119,7 @@ def test_cancellation_invalidates_in_progress_enqueue(fixture, monkeypatch):
     assert manager.queue.empty()
 
 
-def fake_execution(fixture, monkeypatch, *, cancel=False, fail=False):
+def fake_execution(fixture, monkeypatch, *, cancel=False, fail=False, video=False):
     manager = fixture[0]
 
     def execute(spec, command, inventory, **kwargs):
@@ -127,13 +128,19 @@ def fake_execution(fixture, monkeypatch, *, cancel=False, fail=False):
         assert kwargs["ownership"]["run_id"] == run_id
         assert spec["requested_cases"] == 1 and spec["native_step_limit"] == 800
         Path(spec["cwd"]).mkdir(parents=True)
+        videos = {}
+        if video:
+            data = b"synthetic video bytes, not decodable media"
+            path = Path(spec["cwd"]) / "case-fixture.mp4"
+            path.write_bytes(data)
+            videos["cam_head"] = {"path": str(path), "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
         if cancel:
             manager.cancel(run_id)
         kwargs["phase"]("finished")
         return {"status": "cancelled" if cancel else "execution_failed" if fail else "completed",
                 "run_id": run_id, "requested_cases": 1, "evaluated_cases": 0 if cancel or fail else 1,
                 "successes": 0 if cancel or fail else 1, "task_failures": 0,
-                "cases": [] if cancel or fail else [{"episode_index": 0, "success": True, "videos": {}}],
+                "cases": [] if cancel or fail else [{"episode_index": 0, "success": True, "videos": videos}],
                 "stop_reason": "fixture failure" if fail else None, "cleanup_complete": True,
                 "official_score_available": False}
 
@@ -196,3 +203,28 @@ def test_deletion_requires_idle_and_prevents_future_runs(fixture):
     assert client.post(path + "/streams/" + stream_id + "/resume", json={}).status_code == 409
     manager.delete(queued["streams"][0]["run_id"])
     assert service.attempts(value["id"], stream_id)["items"][0]["run_deleted"]
+
+
+def test_video_route_binds_case_and_current_bytes(fixture, monkeypatch):
+    manager, service, _, _, _, _, _, client = fixture
+    fake_execution(fixture, monkeypatch, video=True)
+    value = create(fixture)
+    stream = value["streams"][0]
+    run_id = service.enqueue(value["id"], stream["stream_id"], {})["streams"][0]["run_id"]
+    manager.execute(run_id)
+    prefix = f'/api/robodojo-executions/{value["id"]}/streams/{stream["stream_id"]}/attempts/{run_id}/cases/'
+    url = prefix + stream["case_ids"][0] + '/videos/cam_head'
+    response = client.get(url)
+    assert response.status_code == 200 and response.content.startswith(b'synthetic video')
+    assert client.get(prefix + 'foreign-case/videos/cam_head').status_code == 404
+    path = manager.directory / 'runs' / run_id / 'native/case-fixture.mp4'
+    path.write_bytes(b'x' * len(response.content))
+    assert client.get(url).status_code == 409
+    path.unlink()
+    assert client.get(url).status_code == 409
+
+
+def test_other_checkpoint_is_rejected_before_preflight(fixture):
+    *_, calls, client = fixture
+    response = client.post('/api/robodojo-executions/preview', json={'plan_id': fixture[4]['id'], 'model_id': 'libero-only'})
+    assert response.status_code == 422 and not calls

@@ -1,5 +1,6 @@
 """Durable native configuration attempts on the platform's existing run queue."""
 from copy import deepcopy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -159,14 +160,22 @@ class RoboDojoExecutionService:
             active = self._active(latest)
             complete = bool(latest and latest["status"] == "succeeded" and not latest["run_deleted"] and not active)
             status = "cleaning_up" if active and latest["status"] in TERMINAL else latest["status"] if latest else "ready"
+            with self.store.lock:
+                state = self.store.db.execute("SELECT phase,result FROM robodojo_attempt_state WHERE run_id=?",
+                                              (latest["run_id"],)).fetchone() if latest else None
+            result = json.loads(state["result"]) if state and state["result"] else {}
             streams.append({**stream, "status": status,
                             "run_id": latest["run_id"] if latest else None, "results_complete": complete,
-                            "state": {}, "can_execute": latest is None, "can_resume": latest is not None and not active and not complete,
+                            "state": {}, "phase": state["phase"] if state else "not_started",
+                            "evaluated_cases": result.get("evaluated_cases", 0), "successes": result.get("successes", 0),
+                            "task_failures": result.get("task_failures", 0),
+                            "can_execute": latest is None, "can_resume": latest is not None and not active and not complete,
                             "can_cancel": active and latest["status"] not in TERMINAL,
                             "error": latest["error"] if latest else None})
         return {**{key: value[key] for key in ("id", "created_at", "name", "plan_id", "model_id", "protocol_id",
                                              "classification", "requested_cases")}, "streams": streams,
                 "results_complete": all(row["results_complete"] for row in streams),
+                "protocol_expected_cases": value["plan"]["protocol_expected_cases"], "deviations": value["plan"]["deviations"],
                 "retry_rule": value["contract"]["retry_rule"], **DISCLOSURE}
 
     def list(self, *, offset=0, limit=50):
@@ -339,3 +348,23 @@ class RoboDojoExecutionService:
                     or result["run_id"] != run_id or result["execution_id"] != identifier or result["stream_id"] != stream_id):
                 raise HTTPException(409, "结果与冻结执行身份不符")
         return {**dict(row), "phase": state["phase"], "result": result, **DISCLOSURE}
+
+    def video(self, identifier, stream_id, run_id, case_id, camera):
+        detail = self.attempt(identifier, stream_id, run_id)
+        result = detail["result"]
+        case = next((row for row in result["cases"] if row["case_id"] == case_id), None) if result else None
+        video = case["videos"].get(camera) if case else None
+        if video is None:
+            raise HTTPException(404, "此案例没有已登记的相机录像")
+        path = Path(video["path"])
+        root = self.manager.directory / "runs" / run_id / "native"
+        if (path.resolve() != path or not path.is_relative_to(root) or not path.is_file()
+                or path.stat().st_size != video["size_bytes"]):
+            raise HTTPException(409, "录像路径或大小与案例证据不符")
+        sha = hashlib.sha256()
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024**2), b""):
+                sha.update(block)
+        if sha.hexdigest() != video["sha256"]:
+            raise HTTPException(409, "录像内容已变化")
+        return path
