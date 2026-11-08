@@ -1,5 +1,7 @@
+from typing import Literal
+
 from fastapi import APIRouter, Header, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .protocol_plans.api import BoundedRoute
 
@@ -46,6 +48,11 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
     @router.get("/{execution_id}/streams/{stream_id}/attempts/{run_id}")
     def attempt(execution_id: str, stream_id: str, run_id: str):
         return service.attempt(execution_id, stream_id, run_id)
+
+    @router.get("/{execution_id}/streams/{stream_id}/attempts/{run_id}/logs")
+    def logs(execution_id: str, stream_id: str, run_id: str, channel: Literal["native", "policy"] = "native"):
+        return JSONResponse(service.log_tail(execution_id, stream_id, run_id, channel),
+                            headers={"Cache-Control": "no-store"})
 
     @router.get("/{execution_id}/streams/{stream_id}/attempts/{run_id}/cases/{case_id}/videos/{camera}")
     def video(execution_id: str, stream_id: str, run_id: str, case_id: str, camera: str):

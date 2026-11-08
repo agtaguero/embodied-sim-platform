@@ -97,3 +97,43 @@ test('Simpler evidence reports native final done and the exact third-view video'
   assert.equal(nodes(h.tree).find(n=>n?.type==='video').props.src,'/api/simpler-executions/e/streams/s/attempts/r/cases/case%2Fa/videos/3rd_view_camera')
   h.unmount()
 })
+
+const logPath='/simpler-executions/e/streams/s/attempts/r'
+const logValue={run_id:'r',channel:'native',available:true,size_bytes:80000,tail_bytes:65536,truncated:true,text:'native case output'}
+function logs(props={}) {
+  return harness('NativeEvaluationsPanel.tsx',{path:logPath,active:true,polling:true,revision:'0',policy:true,...props},undefined,'NativeAttemptLogs')
+}
+test('native logs load only on demand, poll while active, and stop when collapsed',async()=>{
+  const h=logs();assert.equal(h.requests.length,0)
+  button(h,'查看原生日志').props.onClick();await h.flush()
+  assert.equal(h.requests[0].url,logPath+'/logs?channel=native')
+  h.requests[0].resolve({...logValue,text:'\u001b[33mnative case output\u001b[0m'});await h.flush()
+  assert.match(text(h.tree),/仅显示尾部/);assert.match(text(h.tree),/日志不用于成功判定/)
+  assert.equal(text(nodes(h.tree).find(node=>node?.type==='pre')),'native case output')
+  await h.advance(2500);assert.equal(h.requests.length,2)
+  button(h,'收起原生日志').props.onClick();await h.flush();assert.equal(h.requests[1].init.signal.aborted,true)
+  h.requests[1].resolve({...logValue,text:'late log'});await h.flush();await h.advance(10000)
+  assert.equal(h.requests.length,2);assert.doesNotMatch(text(h.tree),/late log/);h.unmount()
+})
+test('switching log channel rejects late native text and completed attempts do not poll',async()=>{
+  const h=logs({polling:false});button(h,'查看原生日志').props.onClick();await h.flush();const native=h.requests[0]
+  button(h,'策略日志').props.onClick();await h.flush();assert.equal(native.init.signal.aborted,true)
+  h.requests[1].resolve({...logValue,channel:'policy',text:'policy current'});await h.flush()
+  native.resolve({...logValue,text:'old native'});await h.flush();assert.match(text(h.tree),/policy current/);assert.doesNotMatch(text(h.tree),/old native/)
+  await h.advance(10000);assert.equal(h.requests.length,2);h.unmount()
+})
+test('log errors are distinct from missing output and global refresh retries',async()=>{
+  const h=logs({policy:false,polling:false});button(h,'查看原生日志').props.onClick();await h.flush()
+  assert.equal(button(h,'策略日志'),undefined)
+  h.requests[0].reject(new Error('read failed'));await h.flush();assert.match(text(h.tree),/read failed/)
+  h.update({revision:'1'});h.requests[1].resolve({...logValue,available:false,text:''});await h.flush()
+  assert.match(text(h.tree),/此通道尚未生成日志/);assert.doesNotMatch(text(h.tree),/read failed/);h.unmount()
+})
+test('deleted native attempt does not expose logs or pretend results are still pending',async()=>{
+  const h=start('simpler',{execution:'e'})
+  h.requests[0].resolve({id:'e',name:'fixture',plan_id:'p',classification:'custom',requested_cases:1,
+    streams:[{stream_id:'s',configuration_id:'task',eval_seed:0,requested_cases:1,max_steps:60,status:'failed',phase:'finished',run_id:'r',evaluated_cases:0}]})
+  await h.flush();find(h,logPath)[0].resolve({run_id:'r',status:'failed',phase:'finished',run_deleted:true,result:null});await h.flush()
+  assert.match(text(h.tree),/运行产物已删除/);assert.doesNotMatch(text(h.tree),/本次尚无已发布结果/)
+  assert.equal(nodes(h.tree).some(node=>node?.type?.name==='NativeAttemptLogs'),false);h.unmount()
+})

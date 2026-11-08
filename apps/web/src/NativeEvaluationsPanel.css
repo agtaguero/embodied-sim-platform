@@ -18,4 +18,8 @@
 .native-eval-videos figure { margin: 0; min-width: 0; }
 .native-eval-videos video { display: block; width: 100%; aspect-ratio: 4 / 3; background: #101828; border-radius: 8px; }
 .native-eval-videos figcaption { padding-top: 6px; color: #667085; font-size: 13px; }
+.native-eval-log-panel { display: grid; gap: 12px; justify-items: start; min-width: 0; margin-top: 16px; }
+.native-eval-log { box-sizing: border-box; width: 100%; max-height: 340px; overflow: auto; margin: 0;
+  padding: 14px; border-radius: 8px; background: #101828; color: #eef2f6; font: 12px/1.6 monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .native-eval-card { padding: 14px; } .native-eval-actions .button { white-space: normal; } }

@@ -565,3 +565,21 @@ dist-info；已通过同一setup脚本缓存优先恢复，日志`simpler-native
 最终58 passed，构建通过，日志`legacy-evaluation-tests-{before,final}.log`及
 `legacy-evaluation-build.log`。前端源码/测试中`EvaluationWorkbench`和旧`/evaluation-plans`
 引用已无；`page=quick`仅留在拒绝旧入口的回归测试中。本单元无文件fixture需清理。
+
+2026-11-09 原生尝试诊断日志：ManiSkill/Simpler/RoboDojo共用按执行/配置/尝试绑定的
+只读尾部接口，固定native/policy通道，每次最多64 KiB并禁用HTTP缓存。拒绝错误尝试、
+已删除产物、路径软链接与非普通文件。日志读取只核对尝试身份，不读取/授予结果资格；
+结果摘要损坏仍由结果接口拒绝，诊断日志可读。前端按需展开，运行时轮询，收起/离开即停；
+已删除尝试不再误称等待结果，终端颜色码仅在显示时去除，不改原生日志。
+三个原生服务定向32 passed；最终no-store标头后的11项为重叠复验。前端12 passed，
+显示修正后的同组12项及构建通过。日志/JUnit `native-log-tests.*`、`native-log-final-tests.*`、
+`native-log-web-{tests-final,display-tests,display-build}.log`。301个fixture文件9,625,600字节
+已按`native-log-completed-tests-files.jsonl.gz`清理，真实日志/缓存/资产保留。
+真实浏览器只读检查历史开发尝试：ManiSkill日志2065字节；RoboDojo原生日志611789字节
+仅返回末65536字节，策略日志367字节可切换。390px窄屏无横向溢出，最终日志无ANSI杂字符。
+截图`native-log-robodojo-narrow.png`和记录`native-log-browser.json`保留；首张ManiSkill
+桌面截图用于记录发现的颜色码问题。运行中浏览器轮询仍待真实新任务，不冒充本轮原生验收。
+第12/13轮隔离API重启前均检查精确PID/数据目录、零活动运行与零子进程；当前第13轮
+PID 649420加载最终实现。共享服务改动会改变三类执行冻结身份，后续必须重新冻结，旧记录
+只供历史查看。RoboDojo下载仍按原PID观察；Octo模型第三轮已实际触发有界断点续传事件，
+环境/权重安装仍未完成。G1未完成，不合入整条未验收依赖链，G2仍按原顺序随后自动推进。

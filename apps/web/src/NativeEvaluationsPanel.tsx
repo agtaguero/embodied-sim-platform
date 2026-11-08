@@ -85,6 +85,32 @@ export function NativeEvidence({result, path}: {result: Result; path: string}) {
 const hasActiveStreams = (execution: Execution) => execution.streams.some(row => row.can_cancel || row.status === 'cleaning_up')
 const hasActiveExecutions = (page: Page<Execution>) => page.items.some(hasActiveStreams)
 
+type LogTail = {run_id: string; channel: string; available: boolean; size_bytes: number;
+  tail_bytes: number; truncated: boolean; text: string}
+
+function NativeAttemptLogs({path, active, polling, revision, policy}: {
+  path: string; active: boolean; polling: boolean; revision: string; policy: boolean;
+}) {
+  const [open, setOpen] = useState(false)
+  const [channel, setChannel] = useState('native')
+  const log = useResource<LogTail>(`${path}/logs?channel=${channel}`, active && open, revision, polling)
+  return <div className="native-eval-log-panel">
+    <button className="button secondary" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? '收起原生日志' : '查看原生日志'}</button>
+    {open && <><div className="native-eval-actions" aria-label="日志通道">
+      <button className="button secondary" aria-pressed={channel === 'native'} onClick={() => setChannel('native')}>模拟器日志</button>
+      {policy && <button className="button secondary" aria-pressed={channel === 'policy'} onClick={() => setChannel('policy')}>策略日志</button>}
+    </div>
+      <p className="native-eval-note">按需显示本次尝试日志末尾，最多64 KiB。运行中自动更新；日志不用于成功判定或计分。</p>
+      {log.loading && !log.data && <p role="status">正在读取日志…</p>}
+      {log.error && <p role="alert" className="alert error">{log.error}</p>}
+      {log.data && (!log.data.available ? <p>此通道尚未生成日志。</p> : <>
+        <p>{log.data.truncated ? '仅显示尾部' : '当前全部日志'} · 已读取 {log.data.tail_bytes} / {log.data.size_bytes} 字节</p>
+        <pre className="native-eval-log">{log.data.text.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '') || '日志文件尚无内容。'}</pre>
+      </>)}
+    </>}
+  </div>
+}
+
 function Pagination({offset, total, loading, onChange}: {
   offset: number; total: number; loading: boolean; onChange: (offset: number) => void
 }) {
@@ -153,7 +179,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
   useEffect(() => setAttemptOffset(0), [streamPath])
   const runId = navigation.get('attempt') || stream?.run_id || ''
   const attemptPath = streamPath && runId ? streamPath + '/attempts/' + encode(runId) : ''
-  const attempt = useResource<{phase: string; result: Result | null}>(attemptPath, active && !!attemptPath, stamp,
+  const attempt = useResource<Attempt & {phase: string; result: Result | null}>(attemptPath, active && !!attemptPath, stamp,
     !!stream && ['queued', 'running', 'cleaning_up'].includes(stream.status))
   const body = JSON.stringify({plan_id: planId, name: name.trim(), ...(benchmark === 'robodojo' ? {asset_component: asset} : {})})
   const validPreview = preview?.key === body ? preview : null
@@ -237,7 +263,10 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
           {history.data?.items.map(row => <button className="button secondary" key={row.run_id} aria-pressed={runId === row.run_id}
             onClick={() => onNavigate({attempt: row.run_id})}>{names[row.status] || row.status} · {new Date(row.created_at).toLocaleString()}</button>)}</div>
           {history.data && <Pagination offset={attemptOffset} total={history.data.total} loading={history.loading} onChange={setAttemptOffset}/>}
-          {attempt.data?.result ? <NativeEvidence result={attempt.data.result} path={attemptPath}/> :
+          {attempt.data && !attempt.data.run_deleted && <><p>尝试 {runId} · {names[attempt.data.phase] || attempt.data.phase}</p>
+            <NativeAttemptLogs key={attemptPath} path={attemptPath} active={active} revision={stamp} policy={benchmark !== 'maniskill'}
+              polling={['queued', 'running'].includes(attempt.data.status) || attempt.data.phase === 'cleaning_up'}/></>}
+          {attempt.data?.run_deleted ? <p>此尝试的运行产物已删除，日志和案例媒体不可用。</p> : attempt.data?.result ? <NativeEvidence result={attempt.data.result} path={attemptPath}/> :
             <p>本次尚无已发布结果。正在执行或清理时可查看上方阶段；完成后显示原生案例与关联录像。</p>}</article>}</>}
     </>}
   </section>

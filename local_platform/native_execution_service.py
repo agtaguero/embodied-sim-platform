@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import threading
 import uuid
 
@@ -15,6 +16,7 @@ from .native_processes import _read_registry, process_identity, reap_owned_proce
 ROOT = Path(__file__).resolve().parents[1]
 TERMINAL = {"succeeded", "failed", "cancelled"}
 DISCLOSURE = {"official_score_available": False, "reference_pipeline_conformance": "NOT_VERIFIED"}
+LOG_TAIL_BYTES = 64 * 1024
 
 
 def encode(value):
@@ -317,7 +319,7 @@ class NativeExecutionService:
                                         (stream_id, limit, offset)).fetchall()
         return {"items": [dict(row) for row in rows], "total": total, "offset": offset, "limit": limit}
 
-    def attempt(self, identifier, stream_id, run_id):
+    def _attempt_record(self, identifier, stream_id, run_id):
         value = self._load(identifier)
         self._stream(value, stream_id)
         with self.store.lock:
@@ -325,6 +327,10 @@ class NativeExecutionService:
                                         (identifier, stream_id, run_id)).fetchone()
         if row is None:
             raise HTTPException(404, "原生尝试不存在")
+        return value, row
+
+    def attempt(self, identifier, stream_id, run_id):
+        value, row = self._attempt_record(identifier, stream_id, run_id)
         if row["run_deleted"]:
             return {**dict(row), "evidence_state": "deleted", "result": None}
         with self.store.lock:
@@ -367,3 +373,31 @@ class NativeExecutionService:
         if sha.hexdigest() != video["sha256"]:
             raise HTTPException(409, "录像内容已变化")
         return path
+
+    def log_tail(self, identifier, stream_id, run_id, channel):
+        """Read a bounded diagnostic snapshot, never a scoring/progress source."""
+        if channel not in {"native", "policy"}:
+            raise HTTPException(404, "未知原生日志通道")
+        _, detail = self._attempt_record(identifier, stream_id, run_id)
+        if detail["run_deleted"]:
+            raise HTTPException(410, "此尝试的运行产物已删除")
+        path = self.manager.directory / "runs" / run_id / "native" / f"{channel}.log"
+        if path.resolve() != path or path.is_symlink():
+            raise HTTPException(409, "原生日志路径无效")
+        response = {"run_id": run_id, "channel": channel, "available": False,
+                    "size_bytes": 0, "tail_bytes": 0, "truncated": False, "text": ""}
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            return response
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                raise HTTPException(409, "原生日志必须为普通文件")
+            start = max(0, info.st_size - LOG_TAIL_BYTES)
+            stream.seek(start)
+            # Snapshot size bounds reads even while the child appends output.
+            content = stream.read(min(info.st_size, LOG_TAIL_BYTES))
+        return {**response, "available": True, "size_bytes": info.st_size,
+                "tail_bytes": len(content), "truncated": start > 0,
+                "text": content.decode("utf-8", errors="replace")}

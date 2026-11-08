@@ -61,6 +61,78 @@ def create(fixture):
     return fixture[1].create({"plan_id": fixture[2]["id"]}, "fixture-create")
 
 
+def log_attempt(fixture):
+    manager, service, _, _, client, _ = fixture
+    value = create(fixture)
+    stream = value["streams"][0]["stream_id"]
+    run_id = service.enqueue(value["id"], stream, {})["streams"][0]["run_id"]
+    directory = manager.directory / "runs" / run_id / "native"
+    directory.mkdir(parents=True)
+    url = f"/api/simpler-executions/{value['id']}/streams/{stream}/attempts/{run_id}/logs"
+    return directory, url, run_id
+
+
+def test_native_log_tail_is_bounded_current_and_separate_from_scores(fixture):
+    from local_platform.native_execution_service import LOG_TAIL_BYTES
+    manager, _, _, _, client, _ = fixture
+    directory, url, run_id = log_attempt(fixture)
+    assert client.get(url).json()["available"] is False
+    content = b"earlier\n" * 20000 + b"native case 4\n"
+    (directory / "native.log").write_bytes(content)
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    value = response.json()
+    assert value["text"].encode() == content[-LOG_TAIL_BYTES:]
+    assert value["truncated"] and value["tail_bytes"] == LOG_TAIL_BYTES
+    assert value["size_bytes"] == len(content) and value["run_id"] == run_id
+    with (directory / "native.log").open("ab") as stream:
+        stream.write(b"next native event\n")
+    assert client.get(url).json()["text"].endswith("next native event\n")
+    (directory / "policy.log").write_text("policy loading\n")
+    assert client.get(url, params={"channel": "policy"}).json()["text"] == "policy loading\n"
+    assert manager.store.get(run_id)["status"] == "queued", "Log text must not change scoring or execution state"
+
+
+def test_log_access_requires_exact_attempt_and_fixed_channel(fixture):
+    manager, _, _, _, client, _ = fixture
+    directory, url, run_id = log_attempt(fixture)
+    (directory / "native.log").write_text("diagnostic\n")
+    assert client.get(url.replace(run_id, "unrelated-run")).status_code == 404
+    assert client.get(url, params={"channel": "../../secret"}).status_code == 422
+    with manager.store.lock, manager.store.db:
+        manager.store.db.execute("UPDATE simpler_stream_runs SET run_deleted=1 WHERE run_id=?", (run_id,))
+    assert client.get(url).status_code == 410
+
+
+@pytest.mark.parametrize("kind", ["file_symlink", "directory_symlink", "fifo"])
+def test_native_logs_refuse_redirects_and_nonregular_files(fixture, tmp_path, kind):
+    import os
+    _, _, _, _, client, _ = fixture
+    directory, url, _ = log_attempt(fixture)
+    outside = tmp_path / "outside-log"
+    outside.write_text("must not expose")
+    if kind == "file_symlink":
+        (directory / "native.log").symlink_to(outside)
+    elif kind == "directory_symlink":
+        directory.rmdir()
+        directory.symlink_to(tmp_path, target_is_directory=True)
+    else:
+        os.mkfifo(directory / "native.log")
+    assert client.get(url).status_code == 409
+
+
+def test_diagnostic_log_does_not_parse_or_accept_corrupted_result(fixture):
+    manager, _, _, _, client, _ = fixture
+    directory, url, run_id = log_attempt(fixture)
+    (directory / "native.log").write_text("diagnostic still available\n")
+    with manager.store.lock, manager.store.db:
+        manager.store.db.execute("UPDATE simpler_attempt_state SET result=?,sha256=? WHERE run_id=?",
+                                 ('{"sha256":"bad"}', "bad", run_id))
+    assert client.get(url).json()["text"] == "diagnostic still available\n"
+    assert client.get(url.removesuffix("/logs")).status_code == 409
+
+
 def test_options_and_creation_keep_fixed_checkpoints_and_custom_rng_scope(fixture):
     _, service, plan, _, client, config = fixture
     options = client.get('/api/simpler-executions/options').json()
