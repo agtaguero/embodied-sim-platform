@@ -1,7 +1,8 @@
 # Simpler 原生 Octo 接入进度
 
 当前为开发准备，不授予原生评测准入。环境安装正在进行；权重安装、模型前向、
-独立策略通信、原生 evaluator、生命周期、前端与完整回归尚未完成。
+原生闭环、生命周期、前端与完整回归尚未完成。独立策略通信及原生 evaluator 调用基础已实现，
+目前仅有控制面/传输测试证据，不能授予模型或基准准入。
 
 ## 固定来源与独立环境
 
@@ -78,3 +79,27 @@ sim_platform_runtime_environment "$PWD"
 保留脚本定义的任务、场景、初态、相机、控制频率、horizon、seed及统计。
 不采用上游 `OctoServerInference` 的远程公共服务入口：该入口对 WidowX 明确
 抛出未实现异常，也不能保持本机固定版本与独立执行身份。
+
+## 独立进程调用基础（2026-11-09）
+
+[`native_policy_rpc.py`](../local_platform/native_policy_rpc.py) 提供单连接、顺序调用的本地
+Unix socket 通信，仅传送原生 `reset`、`step`、`visualize_epoch` 的参数与返回值。
+数值数组保留dtype、形状及原始字节，图像不压缩、不补图、不缩放；不使用pickle或动态远程导入。
+就绪检测不发送warmup或reset，异常保留原始traceback并终止该策略流，不重试不确定推理调用。
+256MiB消息上限用于原生回合末动作图；超限为执行异常，不改变回合或录像配置。
+
+[`octo_worker.py`](../local_platform/vla/octo_worker.py) 每调用创建一个原始Octo实例。
+[`simpler_execution/worker.py`](../local_platform/simpler_execution/worker.py) 在模拟器环境中
+直接运行原始 `get_args()` 和 `maniskill2_evaluator()`，仅将模型对象替换为上述代理。
+控制模式、原生环境/相机、初态、循环、终止、成功及视频/动作图均仍由原始代码执行；
+保持main_inference的输出checkpoint标签处理，不引入平台评测循环。
+仅在原生返回全部布尔案例后写结果；异常或缺少案例不写成功结果。
+
+调用构造的24组完整argv及顺序与此前原脚本捕获逐项一致，
+`native-invocation-parity.json` 记录对照；自定义次数只允许从episode零开始的1..24例，
+不改变任务原生horizon。模拟器独立解释器的worker `--help` 导入通过。
+通信/原生委托定向组13 passed；最终原生委托4 passed为重叠覆盖，不相加。
+证据 `policy-rpc.*`、`native-foundation.*`、`native-invocation-final.*`；
+12个无引用临时fixture文件、8192字节已清理，清单
+`../octo-native-foundation-completed-tests-files.jsonl.gz`。
+这些测试使用控制面fixture，不是Octo模型前向或真实模拟器闭环。
