@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from . import io, policy
 
 from ..benchmark_context import training_provenance
+from ..runtime_identity import runtime_identity as _runtime_identity
 
 ROOT = Path(__file__).resolve().parents[2]
 ALGORITHM = "pi05-libero"
@@ -88,23 +89,6 @@ def _snapshot(paths):
     return {path: _stamp(path) for path in unique}
 
 
-def _runtime_identity(python):
-    # Metadata only, in isolated Python: do not import jax/torch/SAPIEN here.
-    code = ("import importlib.metadata as m,json,sys,pathlib; "
-            "ds=list(m.distributions()); "
-            "print(json.dumps({'python':sys.executable,'python_version':sys.version.split()[0],"
-            "'versions':{d.metadata['Name'].lower().replace('_','-'):d.version for d in ds},"
-            "'metadata_files':sorted({str(pathlib.Path(d._path)/n) for d in ds "
-            "for n in ('METADATA','RECORD','direct_url.json') if (pathlib.Path(d._path)/n).is_file()})}))")
-    result = subprocess.run([str(python), "-I", "-c", code], capture_output=True, text=True,
-                            timeout=30, check=True)
-    if len(result.stdout) > 2 * 1024**2:
-        raise ValueError("Runtime metadata exceeds qualification budget")
-    value = json.loads(result.stdout)
-    value["executable_sha256"] = _sha(Path(value["python"]).resolve())
-    return value
-
-
 def _input_paths(binding, config, runtimes):
     source, model = Path(binding["source_root"]), Path(binding["model_root"])
     paths = [config["binding_path"], config["native_python"], config["model_python"],
@@ -115,7 +99,7 @@ def _input_paths(binding, config, runtimes):
     paths += [ROOT / "local_platform/robotwin_execution" / name
               for name in ("model_registry.py", "policy.py", "io.py", "native.py", "runner.py", "ledger.py")]
     paths.append(ROOT / "local_platform/benchmark_context.py")
-    paths += [ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py")]
+    paths += [ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py", "runtime_identity.py")]
     paths += [ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
     assets = Path(config["native_source"]) / "assets"
     paths += [assets / "runtime-assets.json", assets / "embodiments.zip.revision", assets / "objects.zip.revision"]
