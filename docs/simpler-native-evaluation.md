@@ -2,8 +2,9 @@
 
 当前不授予原生评测准入。独立策略通信、原生 evaluator 委托、冻结预检、队列与生命周期、
 前端入口和按尝试查看日志已接入，并有控制面/传输测试及部分真实浏览器证据。
-独立 Octo 环境与 small 权重已安装，small 的真实前向及独立通信对照通过；base 权重仍在下载。
-原生闭环和完整回归尚未完成；运行/完成状态的真实 Octo 浏览器验收也未完成。下文带日期的早期状态是开发记录，最新状态见
+独立 Octo 环境及两个 checkpoint 已安装，small 的真实前向、独立通信对照和四任务各一例
+原生闭环已完成；base 的接口对照正在执行。small 的运行、完成状态和案例录像已在浏览器核对。
+完整回归及其他策略 RNG 尚未完成。下文带日期的早期状态是开发记录，最新状态见
 [模块进度](native-modules-progress.md)，不能将接口已接入当作模型或基准验收通过。
 
 真实策略对照入口为 `scripts/validation/validate_octo_policy_transport.py`，复用四项已保存
@@ -36,7 +37,7 @@ Simpler revision `eddb5690749a1e34267807c0f7b5eede323918d7` 的 README
 依赖锁包含100个包，使用工程 CPython 3.10.12；JAX 0.4.20、CUDA jaxlib 0.4.20、
 Flax 0.8.1、TensorFlow 2.15.0。原始旧依赖范围会选择不兼容的新 Orbax/TensorStore
 及 cuDNN 9，因此固定 Orbax 0.4.4、TensorStore 0.1.45、cuDNN 8.9.7.29。
-依赖解析成功不代表 GPU 运行兼容；真实导入与前向仍待验证。
+依赖解析成功本身不代表 GPU 运行兼容；本机真实导入、small 前向和四任务开发闭环已另行验证。
 
 ```bash
 bash scripts/setup/setup_octo.sh
@@ -61,7 +62,7 @@ sim_platform_runtime_environment "$PWD"
 `.cache/huggingface/octo-native` 快照映射到固定 revision。缓存内三份小文件逐字节核验，
 不改写 checkpoint config 或共享 Hub 的 main 引用；推理设置 offline。
 加载前检查源码版本、checkpoint 和 tokenizer 当前内容，不以安装报告代替字节核验。
-这只是加载入口，尚无真实推理验证，不宣称与原生输出等价。
+加载入口本身不授予等价性；已执行的真实对照范围和限制见文末。
 
 ## 当前证据
 
@@ -273,3 +274,24 @@ Small 固定8文件完成，安装清单SHA为
 每项两次连续推理、reset后再一次，共12次/路径。原生direct与独立worker的初始RNG、
 原始动作和处理后动作逐值一致，无容差、额外warmup或推理重试；两组进程均已回收。
 保留首次真实对照的小型输出和日志供后续原生闭环比较；尚未执行base、其他seed或闭环。
+
+## 四任务首次原生闭环（2026-11-09）
+
+前端创建方案 `pp-9bc6cf9784ac4c12a356cc2140800d43` 和执行
+`spl-7725f15338224c979ab30e765cfb4f2c`：small、策略RNG 0、四任务各取原生episode 0，
+显式自定义子集，保留原生horizon、频率、场景和动作处理；每配置墙钟预算600秒。
+批量入队后四项均正常完成，执行异常0：积木/胡萝卜原生失败，勺子/茄子原生成功。
+三个桌面任务各60步，茄子120步；共300步。未因提前观察到成功而截断原生循环。
+
+`small-four-case-execution.json` 保存控制面结果，`small-four-case-readback.json`
+核对原生结果、连续步号和对应录像摘要；四份640×480、5fps录像完整读回，共304帧，
+各为步数+1。未改写封存结果的读回标记。全部登记进程组已退出，
+`small-four-case-cleanup.json` 保留确认；四例作为当前开发证据保留，无重复大数组副本。
+实际浏览器1280×900核对结果和勺子案例录像，播放后readyState=4，时长12.2秒；
+截图 `small-four-case-browser.png`。未将初始preload=none时的未加载状态判作录像失败。
+
+base第4轮断点下载完成，固定8文件安装清单SHA为
+`534bf7112893678a0bb8a7139c2955ddf0d22bf77d4a33ec649708416d705f90`，
+见 `install-octo-models-4.log`。接口对照首次命令参数格式错误，未启动模型；
+改为重复 `--input-directory` 后开始真实对照。安装完成不代表base模型或闭环已通过。
+上述4例不是576例全量验收，也不是可与官方成绩比较的结果。

@@ -687,3 +687,20 @@ G1及依赖链未完成，继续保留功能分支，不合入main或推送；�
 （1 warning，重叠组不相加）。日志/JUnit `robotwin-gpu-{tests,final}.*`；4043个fixture文件、
 170,732,487字节已清理，清单 `robotwin-gpu-completed-tests-files.jsonl.gz`。
 仍需在新服务中显式设置GPU0并通过前端重新资格验证；这不是完整RoboTwin验收。
+
+2026-11-09 当前小规模闭环接续：隔离服务第16轮PID667380，RoboTwin显式GPU0；
+前端新资格 `511e966c96164a6a` 已READY，原生三相机采集和50×14真实模型前向完成。
+模型子进程668140退出，GPU计算占用清空；仍未证明原生控制/完整成绩。
+`robotwin-gpu-current-qualification.json`、`robotwin-gpu-current-qualification-browser.png`
+和 `native-gpu-server-restart-16.json` 保存当前证据。共享资格实现摘要改变，因此前轮
+RoboCasa资格需重新生成，不把历史READY当作当前通过。
+
+Simpler前端创建small四任务各1例的开发方案/执行，均正常结束，任务成功2、失败2、
+执行异常0。共300控制步、304帧，四份录像完整读回，浏览器实际播放案例录像并核对关联；
+全部登记进程组退出。详见[Simpler闭环记录](simpler-native-evaluation.md)，
+`simpler-native/small-four-case-*.json/png`。不是576例完整验收。
+Octo-base固定8文件已下载完成，开始真实接口对照；环境无须重装。
+RoboDojo第7轮下载进程退出后以相同固定目录续传第8轮，PID666863仍有下载I/O；
+原缓存和断点全部复用。官方固定revision的1MiB Range探针返回206、8.93秒，
+不将此前错误命名空间的401误报为权限阻塞；临时探针已留摘要后清理。
+G1及依赖链仍未完成，不合入main，不运行正式全量回归；完成后继续G2。
