@@ -113,6 +113,15 @@ def _prune_replay(directory):
 
 
 def execute_stream(request, output, *, execute_case=None, adapter_factory=None):
+    from local_platform.runners.libero import asset_hash_session
+    # inputs(), adapter construction and end-of-case checks share this scope.
+    # They still rescan paths/metadata and reject content drift. Nothing is
+    # cached between task processes or later resume invocations.
+    with asset_hash_session():
+        return _execute_stream(request, output, execute_case=execute_case, adapter_factory=adapter_factory)
+
+
+def _execute_stream(request, output, *, execute_case=None, adapter_factory=None):
     import numpy as np
     import torch
     execute_case = execute_case or worker.execute

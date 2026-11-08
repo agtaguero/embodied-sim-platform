@@ -6,6 +6,8 @@ https://github.com/Lifelong-Robot-Learning/LIBERO/blob/8f1084e3132a39270c3a13ebe
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 import hashlib
 import importlib.metadata
 import json
@@ -23,6 +25,32 @@ WARMUP_STEPS = 5
 CONTROL_FREQUENCY = 20
 SUITE_COUNTS = {"libero_10": 10, "libero_spatial": 10, "libero_object": 10,
                 "libero_goal": 10, "libero_90": 90}
+_asset_hashes = ContextVar("libero_asset_hashes", default=None)
+
+
+@contextmanager
+def asset_hash_session():
+    """Reuse unchanged asset bytes only within one native task invocation."""
+    token = _asset_hashes.set({})
+    try:
+        yield
+    finally:
+        _asset_hashes.reset(token)
+
+
+def _asset_hash(path):
+    cache = _asset_hashes.get()
+    if cache is None:
+        return _sha256(path)
+    before = path.stat()
+    fingerprint = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+    entry = cache.get(path)
+    value = entry[1] if entry is not None and entry[0] == fingerprint else _sha256(path)
+    after = path.stat()
+    if fingerprint != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+        raise RuntimeError(f"LIBERO asset changed while verifying: {path}")
+    cache[path] = (fingerprint, value)
+    return value
 
 
 def _load_tasks():
@@ -121,7 +149,7 @@ def _tree_hash(directory):
     for path in sorted(Path(directory).rglob("*")):
         if path.is_file() and "__pycache__" not in path.parts:
             relative = path.relative_to(directory).as_posix()
-            digest.update(relative.encode() + b"\0" + _sha256(path).encode() + b"\n")
+            digest.update(relative.encode() + b"\0" + _asset_hash(path).encode() + b"\n")
             count += 1
             total_bytes += path.stat().st_size
     if count == 0:
