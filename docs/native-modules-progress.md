@@ -300,6 +300,22 @@ RoboDojo独立分支 `codex/robodojo-native` 尚保留三个未合入提交：
 真实浏览器验证创建、核验、运行、清理和失败状态；390×844窄屏无横向溢出，长标题换行。
 截图 `robodojo-live-second-failed.jpg`；完整缩放矩阵、成功结果和真实三相机录像仍待验证。
 
+2026-11-09 原生启动修复：预检新增派生机器人配置身份，拒绝缺失、内容修改或跨环境
+符号链接。安装器 `--initialize-native` 仅处理验证过的模板，保留模板、拒绝覆盖不一致文件；
+完全离线支持已下载资产。实际使用锁定上游 `utils/update_embodiment_config_path.py`
+生成 x5/curobo.yml，并与平台生成规则逐字节比对，证据
+`robodojo-minimal/official-robot-configuration.{json,log}` 与 `initialize-native-offline.log`。
+未改变机器人运动规则、相机或原生评测脚本。
+异常扫描现识别没有 Eval 标记的 Python traceback，包含 Kit 返回0的情况；有原生标记的
+traceback及异常链不重复计数。重新只读解析第二次原始日志得到1次 FileNotFoundError，
+保留原封存结果不追写历史。新的执行身份必须重新创建。
+定向 **48 passed**，覆盖资产派生/预检/结果/真实进程fixture/安装器；
+证据 `robodojo-bootstrap-config-{pytest.log,junit.xml}`。128个临时fixture文件、495,616字节
+已按清单清理，清单同前缀 `completed-tests-*`。
+证据维护失误：本轮最初使用了旧 `robodojo-bootstrap-*` 输出名，替换了早前同名原始
+pytest/JUnit日志；已将本轮日志移到独立名称。早前提交中的验收摘要与清理清单仍在，
+不能把本轮48项日志当作早前 bootstrap 验证原始证据。后续新证据文件先检查名称未占用。
+
 ## G2：benchmark 原生数据合成（G1完成后自动继续）
 
 1. 仅专家脚本/专家策略、示范回放、示范扩增；移除自研能力、旧配置/入口及未用代码。

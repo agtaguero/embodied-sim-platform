@@ -24,6 +24,7 @@ import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from local_platform.robodojo.artifacts import canonical, safe_target, validate_inventory, verify_file
+from local_platform.robodojo.asset_config import robot_configurations
 
 SPEC_PATH = Path(__file__).resolve().parents[2] / "config/runtime-specs/robodojo/asset-source.json"
 
@@ -166,7 +167,11 @@ def main():
     parser.add_argument("--transport", choices=("https", "aria2"), default="https",
                         help="Optional segmented large-file transfer; total connections are bounded at 16")
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--initialize-native", action="store_true",
+                        help="Create missing robot configs from verified templates using the native path substitution")
     args = parser.parse_args()
+    if args.initialize_native and args.component == "pi05-seed0":
+        parser.error("--initialize-native applies to asset components, not model weights")
     if not 1 <= args.workers <= 16:
         parser.error("workers must be in [1,16]")
     if args.transport == "aria2" and not shutil.which("aria2c"):
@@ -216,6 +221,9 @@ def main():
                         "files": sorted(verified, key=lambda item: item["path"]),
                         "native_execution_validated": False, "model_inference_validated": False}
         atomic_json(safe_target(root, args.component + ".installation.json"), installation)
+        if args.initialize_native:
+            configs = robot_configurations(root, installation["files"], initialize=True)
+            print(json.dumps({"event": "native_robot_configurations_verified", "files": configs}), flush=True)
         print(json.dumps({"event": "installation_verified", "component": args.component,
                           "sha256": hashlib.sha256(canonical(installation)).hexdigest()}), flush=True)
 

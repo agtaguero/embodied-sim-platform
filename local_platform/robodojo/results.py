@@ -11,14 +11,42 @@ EXCEPTION_MARKER = "[Eval] unhandled exception during reset/run_eval:"
 
 
 def execution_errors(log_path):
-    """Count upstream exceptions without loading the whole log into memory."""
+    """Count native exceptions, including Kit shutdowns that return exit code 0.
+
+    The evaluator prints a marker followed by a traceback for caught episode
+    exceptions. Count that pair once; startup exceptions only have a traceback.
+    Chained Python tracebacks also describe one failure, not multiple episodes.
+    """
     count, examples = 0, []
+    covered = False
+    in_traceback = False
+    example_index = None
     with Path(log_path).open(errors="replace") as stream:
         for line in stream:
             if EXCEPTION_MARKER in line:
                 count += 1
+                covered = True
+                in_traceback = False
+                example_index = None
                 if len(examples) < 16:
                     examples.append(line.split(EXCEPTION_MARKER, 1)[1].strip()[:1000])
+            elif line.startswith("Traceback (most recent call last):"):
+                if not covered:
+                    count += 1
+                    example_index = len(examples) if len(examples) < 16 else None
+                    if example_index is not None:
+                        examples.append("Native Python traceback (no terminal exception line)")
+                covered = False
+                in_traceback = True
+            elif line.startswith(("During handling of the above exception,", "The above exception was the direct cause")):
+                covered = True
+            elif in_traceback:
+                if line.strip() and not line[0].isspace():
+                    if example_index is not None:
+                        examples[example_index] = line.strip()[:1000]
+                    in_traceback = False
+            elif line.strip():
+                covered = False
     return {"count": count, "examples": examples}
 
 

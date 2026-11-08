@@ -20,6 +20,21 @@ sim_platform_runtime_environment "$PWD"
 组件或实际 USD 加载检查。完成后发布 installation 清单仍明确标记模型推理、原生
 执行未验证。不要在另一个下载进程运行时检查、移动或删除其临时文件。
 
+资产下载后还需完成原生机器人配置初始化。锁定版本的
+`utils/update_embodiment_config_path.py` 将机器人 `*_tmp.yml` 中的资产根路径
+替换后生成同目录 `.yml`。平台遵循同一替换规则，只处理已验证清单中的模板，
+不修改模板或覆盖不一致的已有配置；预检会核对派生内容并纳入执行身份。
+已下载最小组件可完全离线补齐：
+
+```bash
+.venv/bin/python scripts/setup/setup_robodojo_assets.py assets-stack-bowls-seed0 \
+  --destination .runtimes/assets/robodojo/63fcc045f2e974902eb7800d29de48004cf86016 \
+  --verify-only --initialize-native
+```
+
+完整资产使用同一选项、组件名改为 `assets`。目录再次迁移后如派生配置指向旧根路径，
+先按迁移恢复安排保存旧派生文件，再重新初始化；工具不会默默重写已有配置。
+
 默认 HTTPS 传输使用 Python 标准库。`--transport aria2` 能复用原先的分段控制文件，
 但要求 PATH 中存在 aria2。本机没有可用程序或缓存包，因此从 Ubuntu 软件包索引
 下载约1.6 MB固定工具及缺失依赖，仅解包到 `.runtimes/tools/aria2/1.37.0-debian-1build3/`，

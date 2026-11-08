@@ -111,6 +111,21 @@ def test_native_startup_exit_is_reported_even_without_upstream_exception_marker(
     assert_reaped(invocation[0])
 
 
+def test_native_traceback_with_zero_exit_is_an_execution_error(invocation):
+    # Kit can shut down normally after its Python entrypoint raises.
+    invocation[0]["argv"] = [sys.executable, "-u", "-c", """import traceback
+try:
+    raise FileNotFoundError('curobo.yml')
+except FileNotFoundError:
+    traceback.print_exc()
+"""]
+    result = run(invocation)
+    assert result["status"] == "execution_failed"
+    assert result["execution_errors"] == {"count": 1, "examples": ["FileNotFoundError: curobo.yml"]}
+    assert result["task_failures"] == 0 and result["evaluated_cases"] == 0
+    assert_reaped(invocation[0])
+
+
 def test_readiness_requires_socket_ownership():
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))

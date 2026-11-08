@@ -5,6 +5,7 @@ from pathlib import Path
 from ..runtime_identity import runtime_identity
 from ..runtime_paths import runtime_python, runtime_source
 from .artifacts import verify_installation
+from .asset_config import robot_configurations
 from .contracts import ASSET_REVISION, digest, integer, read_json, regular_bytes, sealed, task_record
 from .layouts import freeze_layout_inventory
 from .sources import verify_sources
@@ -34,7 +35,7 @@ def inspect_runtimes(project):
 
 def _implementation(project):
     names = ["local_platform/robodojo/" + name for name in (
-        "__init__.py", "contracts.py", "sources.py", "layouts.py", "artifacts.py", "preflight.py",
+        "__init__.py", "contracts.py", "sources.py", "layouts.py", "artifacts.py", "asset_config.py", "preflight.py",
         "native.py", "process.py", "results.py", "contract.py", "models.py", "service.py")]
     names += ["local_platform/" + name for name in ("__init__.py", "native_processes.py", "runtime_paths.py", "runtime_identity.py")]
     names += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/robodojo/source.json",
@@ -80,6 +81,7 @@ def freeze(project, *, configurations, seed=0, asset_component="assets"):
     if (source / "Assets").resolve(strict=True) != asset_root / "Assets":
         raise ValueError("Native Assets binding differs from the fixed asset revision")
     assets = verify_installation(asset_root, asset_component)
+    robot_configs = robot_configurations(asset_root, assets["files"])
     expected_files = {item["path"]: item for item in assets["files"]}
     layouts = {task: freeze_layout_inventory(asset_root / "Assets", task, seed, expected_files=expected_files)
                for task in configurations}
@@ -98,7 +100,7 @@ def freeze(project, *, configurations, seed=0, asset_component="assets"):
                    "source": source_identity, "runtimes": runtimes, "implementation": _implementation(project),
                    "policy_source_sha256": digest(policy_spec), "tokenizer_sha256": policy_spec["tokenizer"]["sha256"],
                    "checkpoint_path": str(checkpoint_path), "checkpoint_sha256": checkpoint["sha256"],
-                   "assets_sha256": assets["sha256"], "asset_component": asset_component,
+                   "assets_sha256": assets["sha256"], "asset_component": asset_component, "robot_configs": robot_configs,
                    "tasks": tasks, "layouts": layouts, "seed": seed,
                    "native_execution_validated": False, "model_inference_validated": False,
                    "official_score_available": False})

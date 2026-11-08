@@ -82,6 +82,7 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
     monkeypatch.setattr(preflight, "verify_sources", lambda _: {"revisions": {".": "fixed"}})
     monkeypatch.setattr(preflight, "inspect_runtimes", lambda _: {"fixture": True})
     monkeypatch.setattr(preflight, "_implementation", lambda _: {"fixture": "0" * 64})
+    monkeypatch.setattr(preflight, "robot_configurations", lambda *_: {"fixture": "1" * 64})
     verified = []
 
     def installation(root, component):
@@ -103,3 +104,4 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
     assert len(queues) == 2 and queues[0][2] is queues[1][2]
     assert not result["native_execution_validated"] and not result["official_score_available"]
     assert result["checkpoint_path"].endswith("ckpt/pinned")
+    assert result["robot_configs"] == {"fixture": "1" * 64}

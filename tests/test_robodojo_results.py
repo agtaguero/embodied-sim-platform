@@ -111,3 +111,27 @@ def test_exception_examples_are_bounded_without_losing_count(tmp_path):
     result = execution_errors(log)
     assert result["count"] == 20 and len(result["examples"]) == 16
     assert result["examples"][0] == "ValueError: x"
+
+
+def test_marker_and_chained_traceback_count_once(tmp_path):
+    log = tmp_path / "native.log"
+    log.write_text("""[Eval] unhandled exception during reset/run_eval: RuntimeError: native error
+Traceback (most recent call last):
+  File "native.py", line 1, in reset
+    read_asset()
+FileNotFoundError: missing asset
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "native.py", line 2, in reset
+    raise RuntimeError('native error')
+RuntimeError: native error
+[Warning] ordinary Kit shutdown warning
+Traceback (most recent call last):
+  File "native.py", line 3, in close
+    close()
+OSError: independent shutdown failure
+""")
+    assert execution_errors(log) == {"count": 2, "examples": [
+        "RuntimeError: native error", "OSError: independent shutdown failure"]}
