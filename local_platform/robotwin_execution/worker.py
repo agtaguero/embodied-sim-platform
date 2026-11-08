@@ -18,6 +18,7 @@ import signal
 import sqlite3
 import time
 
+from ..native_processes import _live_group, reap_owned_processes
 from .ledger import RoboTwinAdmissionLedger
 from .native import NativeRoboTwin
 from .policy import JsonPolicyProcess, binding_identity, process_identity, bind_parent_lifetime
@@ -194,85 +195,6 @@ class ConfigurationBudget:
         with sqlite3.connect(self.path, timeout=30) as db:
             db.execute("UPDATE robotwin_configuration_budgets SET seconds=MAX(0,seconds+?) WHERE stream_id=?",
                        (elapsed - reserved, self.stream))
-
-
-def _live_group(identity):
-    if identity["boot_id"] != Path("/proc/sys/kernel/random/boot_id").read_text().strip():
-        return []
-    try:
-        current = process_identity(identity["pid"])
-    except FileNotFoundError:
-        current = None
-    if current is not None and current != identity:
-        raise RuntimeError("Recorded worker PID has been reused; refusing to signal it")
-    members = []
-    for path in Path("/proc").iterdir():
-        if not path.name.isdigit():
-            continue
-        try:
-            raw = (path / "stat").read_text()
-            fields = raw[raw.rfind(")") + 2:].split()
-            if int(fields[2]) == identity["pgrp"] and fields[0] != "Z":
-                if int(fields[3]) != identity["session"] or int(fields[19]) < identity["start_ticks"]:
-                    raise RuntimeError("Worker group no longer matches its recorded process identity")
-                members.append(int(path.name))
-        except (FileNotFoundError, ProcessLookupError):
-            pass
-    return members
-
-
-def reap_owned_processes(path, *, timeout=5):
-    """After outer termination, reap recorded worker and model groups.
-
-    A pending gate is persisted before fork, closing the Popen-to-registration
-    crash gap. Its unique pipe inode identifies an unregistered child. The
-    supervisor must first stop/reap its Popen outer process/group.
-    """
-    path = Path(path)
-    if not path.exists():
-        return {"reaped": True, "registered": False}
-    registry = _read(path, 64 * 1024)
-    if registry.get("schema") != "robotwin-owned-processes.v1":
-        raise ValueError("Invalid owned process registry")
-    groups = registry["processes"]
-    gates = {(item["device"], item["inode"]) for item in registry.get("pending_gates", [])}
-    if gates:
-        for process in Path("/proc").iterdir():
-            if not process.name.isdigit():
-                continue
-            try:
-                identity = process_identity(int(process.name))
-                if identity in groups:
-                    continue
-                for fd in (process / "fd").iterdir():
-                    try:
-                        stat = fd.stat()
-                    except FileNotFoundError:
-                        continue
-                    if (stat.st_dev, stat.st_ino) in gates:
-                        if identity["pid"] == identity["pgrp"] == identity["session"]:
-                            groups.append(identity)
-                        else:
-                            # A fork caught before setsid still belongs to the
-                            # already-owned outer group and will be reaped there.
-                            if not any(item["pgrp"] == identity["pgrp"] for item in groups):
-                                raise RuntimeError("Pending child left its owned supervisor group")
-                        break
-            except (FileNotFoundError, ProcessLookupError, PermissionError):
-                continue
-    if any(item["pid"] != item["pgrp"] or item["pgrp"] != item["session"] for item in groups):
-        raise ValueError("Every registered worker must own a separate process session")
-    for sig in (signal.SIGTERM, signal.SIGKILL):
-        for identity in groups:
-            if _live_group(identity):
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(identity["pgrp"], sig)
-        deadline = time.monotonic() + min(timeout, 1 if sig == signal.SIGTERM else timeout)
-        while any(_live_group(item) for item in groups) and time.monotonic() < deadline:
-            time.sleep(.02)
-    if any(_live_group(item) for item in groups):
-        raise RuntimeError("Owned RoboTwin process group still lives; capacity cannot be released")
-    return {"reaped": True, "registered": True}
 
 
 def execute(request, *, cancelled=lambda: False):

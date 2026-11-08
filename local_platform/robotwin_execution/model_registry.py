@@ -115,7 +115,7 @@ def _input_paths(binding, config, runtimes):
     paths += [ROOT / "local_platform/robotwin_execution" / name
               for name in ("model_registry.py", "policy.py", "io.py", "native.py", "runner.py", "ledger.py")]
     paths.append(ROOT / "local_platform/benchmark_context.py")
-    paths += [ROOT / "local_platform" / name for name in ("native_episode_media.py", "media.py", "runtime_paths.py")]
+    paths += [ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py")]
     paths += [ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
     assets = Path(config["native_source"]) / "assets"
     paths += [assets / "runtime-assets.json", assets / "embodiments.zip.revision", assets / "objects.zip.revision"]
