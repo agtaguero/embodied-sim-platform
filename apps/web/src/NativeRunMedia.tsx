@@ -21,10 +21,10 @@ function imageLabel(name: string) {
   return phase && camera ? `${phase} · ${camera}` : name
 }
 
-function useMediaResource<T>(path: string, refresh: number, status: Run['status']) {
+function useMediaResource<T>(path: string, refresh: number | string, status: Run['status'], enabled = true) {
   const [state, setState] = useState<{path: string; data: T | null; error: string; loading: boolean}>({path, data: null, error: '', loading: true})
   useEffect(() => {
-    if (!path) return
+    if (!path || !enabled) return
     const controller = new AbortController()
     let timer: number | undefined
     setState(old => ({path, data: old.path === path ? old.data : null, error: '', loading: true}))
@@ -39,7 +39,7 @@ function useMediaResource<T>(path: string, refresh: number, status: Run['status'
     }
     void read()
     return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [path, refresh, status])
+  }, [path, refresh, status, enabled])
   return state.path === path ? state : {path, data: null, error: '', loading: true}
 }
 
@@ -63,6 +63,21 @@ export default function NativeRunMedia({run}: {run: Run}) {
       </> : <div className="media-empty"><Camera size={28}/><strong>{offset ? '此页没有案例' : '暂无案例画面'}</strong><p>{record.reason || unavailable[record.availability] || '运行开始并保存案例产物后，可在这里查看。'}</p>{offset > 0 && <button className="button secondary" onClick={() => changePage(0)}>返回第一页</button>}</div>}
       {record.detail_url && <a className="text-button native-media-workspace" href={record.detail_url}>打开任务详情<ArrowUpRight size={14}/></a>}
     </>}
+  </section>
+}
+
+export function NativeAttemptMedia({benchmark, execution, stream, caseId, running = false, active = true, refreshToken = 0}: {
+  benchmark: 'robotwin' | 'robocasa'; execution: string; stream: string; caseId: string;
+  running?: boolean; active?: boolean; refreshToken?: string | number
+}) {
+  const [refresh, setRefresh] = useState(0)
+  const path = `/native-evaluation-media/${benchmark}/${encodeURIComponent(execution)}/streams/${encodeURIComponent(stream)}/cases/${encodeURIComponent(caseId)}`
+  const detail = useMediaResource<EvaluationMediaDetail>(path, `${refreshToken}:${refresh}`, running ? 'running' : 'succeeded', active)
+  return <section className="native-run-media" aria-label="所选案例画面与回放">
+    <div className="media-heading"><h3><Film size={17}/>案例画面与回放</h3><button className="icon-button" aria-label="刷新所选案例媒体" onClick={() => setRefresh(value => value + 1)}><RefreshCw size={15}/></button></div>
+    {detail.error ? <p className="media-warning" role="alert">案例媒体读取失败：{detail.error}<button className="text-button" onClick={() => setRefresh(value => value + 1)}>重新读取案例媒体</button></p>
+      : !detail.data ? <p role="status">正在读取此案例媒体…</p>
+        : <NativeCaseMedia key={`${path}:${refreshToken}:${refresh}`} record={detail.data}/>}
   </section>
 }
 

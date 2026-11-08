@@ -1,4 +1,4 @@
-"""Read-only, paginated media for one evaluation invocation.
+"""Read-only media for an evaluation invocation or one exact retained attempt.
 
 Native recordings are bound through the candidate/attempt ledger, then through
 the media manifest. No directory scan adopts orphaned or unfinished recordings.
@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 import re
 import sqlite3
+from typing import Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query
@@ -175,10 +176,11 @@ class EvaluationMedia:
             raise HTTPException(404, "媒体案例不属于本次运行")
         return items[0], rows[0]
 
-    def _native_detail(self, run, binding, item, row):
+    def _native_detail(self, run, binding, item, row, detail=None):
         benchmark, service, execution, stream = binding
         if benchmark == "robotwin":
-            detail = service.candidate(execution, stream, row["candidate_seed"], row["attempt"])
+            if detail is None:
+                detail = service.candidate(execution, stream, row["candidate_seed"], row["attempt"])
             result = detail["result"] or {}
             metadata = result.get("metadata", {})
             if item["scope"] == "run" and result and metadata.get("outer_run_id") != run["id"]:
@@ -195,7 +197,8 @@ class EvaluationMedia:
             import json
             manifest = json.loads(service._candidate_bytes(reference, folder, maximum=1024**2))
         else:
-            detail = service.attempt(execution, stream, row["attempt_id"])
+            if detail is None:
+                detail = service.attempt(execution, stream, row["attempt_id"])
             attempt = detail["attempt"]
             media = attempt["metadata"].get("media")
             if not media or not media.get("manifest"):
@@ -233,11 +236,56 @@ class EvaluationMedia:
                         "url": f"/api/runs/{run_id}/artifacts/{clip['file']}"}], "metadata": {},
                     "availability": "available", "reason": None}
         item, row = self._selected(run, binding, case_id)
+        base = f"/api/runs/{run_id}/evaluation-media/cases/{case_id}"
+        return self._render_native(run, binding, item, row, base, file_name=file_name)
+
+    def native_case(self, benchmark, execution, stream, case_id, *, file_name=None):
+        """Read an exact retained attempt without requiring its outer run row.
+
+        The execution, ledger and sealed artifacts remain authoritative after a
+        completed run is deleted. Never select the stream's most recent attempt.
+        """
+        if benchmark not in {"robotwin", "robocasa"}:
+            raise HTTPException(404, "此基准没有此类案例媒体")
+        match = (_RW if benchmark == "robotwin" else _RC).fullmatch(case_id)
+        if not match:
+            raise HTTPException(404, "案例标识无效")
+        service = getattr(self.manager, benchmark + "_execution")
+        frozen = service._load(execution)
+        configuration = service._stream(frozen, stream)
+        if benchmark == "robotwin":
+            seed, attempt = map(int, match.groups())
+            detail = service.candidate(execution, stream, seed, attempt)
+            owner = detail["events"][0].get("metadata", {}).get("outer_run_id")
+        else:
+            detail = service.attempt(execution, stream, match[1])
+            owner = detail["attempt"]["owner_id"]
+        if not owner:
+            if file_name is not None:
+                raise HTTPException(404, "历史案例没有已登记的录像归属")
+            row = detail["attempt"]
+            return {"id": case_id, "label": "历史案例", "scope": "stream", "detail_url": None,
+                    "task_id": configuration.get("task_id", ""), "attempt": row.get("attempt"),
+                    "slot_index": row.get("slot_index"), "status": row["outcome"] or row["status"],
+                    "success": None if row["success"] is None else bool(row["success"]),
+                    "steps": row.get("returned_actions"),
+                    "images": detail["media"], "videos": [], "metadata": {},
+                    "availability": "not_recorded", "reason": LEGACY_REASON}
+        # This is ledger ownership context, not a reconstructed live run. The
+        # original capture setting is unknown when its run row has been removed.
+        context = {"id": owner, "task_id": configuration.get("task_id"),
+                   "status": "running" if detail["attempt"]["status"] == "running" else "succeeded"}
+        binding = benchmark, service, execution, stream
+        item, row = self._selected(context, binding, case_id)
+        base = f"/api/native-evaluation-media/{benchmark}/{execution}/streams/{stream}/cases/{case_id}"
+        return self._render_native(context, binding, item, row, base, file_name=file_name, detail=detail)
+
+    def _render_native(self, run, binding, item, row, base, *, file_name=None, detail=None):
         response = {**item, "images": [], "videos": [], "metadata": {}, "availability": "not_recorded", "reason": None}
         try:
-            images, media, manifest, folder = self._native_detail(run, binding, item, row)
+            images, media, manifest, folder = self._native_detail(run, binding, item, row, detail)
             response["images"] = [{"name": image["name"], "url": image["url"]} for image in images]
-            response["metadata"] = {"capture_mode": run.get("capture_mode", "none"), "recording_status": (media or {}).get("status")}
+            response["metadata"] = {"capture_mode": run.get("capture_mode"), "recording_status": (media or {}).get("status")}
             if manifest is not None:
                 clips = manifest.get("clips")
                 if not isinstance(clips, list) or len(clips) > 1:
@@ -254,7 +302,7 @@ class EvaluationMedia:
                         return path
                     response["videos"].append({**{key: clip[key] for key in ("frames", "fps", "duration_seconds", "width", "height", "sha256", "size_bytes")},
                         "name": clip["file"], "status": "interrupted" if manifest["partial"] else "complete",
-                        "url": f"/api/runs/{run_id}/evaluation-media/cases/{case_id}/videos/{clip['file']}"})
+                        "url": f"{base}/videos/{clip['file']}"})
                 response["metadata"].update(camera=manifest.get("camera"), partial=manifest["partial"])
                 if manifest.get("latest_frame"):
                     frame = manifest["latest_frame"]
@@ -264,14 +312,14 @@ class EvaluationMedia:
                     path = _checked_file(folder, frame, "preview.jpg")
                     if file_name == "preview.jpg":
                         return path
-                    response["images"].append({"name": "video_preview", "url": f"/api/runs/{run_id}/evaluation-media/cases/{case_id}/preview"})
+                    response["images"].append({"name": "video_preview", "url": f"{base}/preview"})
             if file_name is not None:
                 raise HTTPException(404, "已登记的录像文件不存在")
             if (media or {}).get("status") == "error" or (manifest or {}).get("status") == "error":
                 response.update(availability="error", reason="本次录像失败；保留已经登记的可用画面。")
             elif response["videos"] or response["images"]:
                 response.update(availability="available", reason=LEGACY_REASON if item["scope"] == "stream" else None)
-            elif run.get("capture_mode", "none") == "none":
+            elif run.get("capture_mode") == "none":
                 response.update(availability="disabled", reason="本次运行未启用画面采集。")
             elif row.get("status") == "running":
                 response.update(availability="pending", reason="此案例的媒体尚未完成登记。")
@@ -330,4 +378,36 @@ def mount_evaluation_media_api(app, manager):
                             headers={"Cache-Control": "no-store"})
 
     app.include_router(router)
+
+    native = APIRouter(prefix="/api/native-evaluation-media/{benchmark}/{execution}/streams/{stream}/cases/{case_id}")
+    Benchmark = Literal["robotwin", "robocasa"]
+
+    @native.get("")
+    def native_case(benchmark: Benchmark, execution: str, stream: str, case_id: str):
+        try:
+            value = service.native_case(benchmark, execution, stream, case_id)
+        except (ValueError, OSError, KeyError, TypeError, IndexError, sqlite3.DatabaseError) as exc:
+            raise HTTPException(409, "案例媒体归属校验失败") from exc
+        return JSONResponse(value, headers={"Cache-Control": "no-store"})
+
+    @native.get("/videos/{name}")
+    def native_video(benchmark: Benchmark, execution: str, stream: str, case_id: str, name: str):
+        if name != "episode-0001.mp4":
+            raise HTTPException(404, "录像名称无效")
+        try:
+            path = service.native_case(benchmark, execution, stream, case_id, file_name=name)
+        except (ValueError, OSError, KeyError, TypeError, IndexError, sqlite3.DatabaseError) as exc:
+            raise HTTPException(409, "案例媒体归属校验失败") from exc
+        return FileResponse(path, media_type="video/mp4", filename=f"{case_id}-{name}",
+                            content_disposition_type="inline", headers={"Cache-Control": "no-store"})
+
+    @native.get("/preview")
+    def native_preview(benchmark: Benchmark, execution: str, stream: str, case_id: str):
+        try:
+            path = service.native_case(benchmark, execution, stream, case_id, file_name="preview.jpg")
+        except (ValueError, OSError, KeyError, TypeError, IndexError, sqlite3.DatabaseError) as exc:
+            raise HTTPException(409, "案例媒体归属校验失败") from exc
+        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    app.include_router(native)
     return service

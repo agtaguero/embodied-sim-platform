@@ -5,6 +5,7 @@ import {ArrowLeft, ArrowRight, Camera, FileCheck2, LoaderCircle, Play, Plus, Ref
 import {api} from './api'
 import DeleteEvaluationDialog, {DeletedEvaluationNotice, evaluationActive, type EvaluationDeleteTarget} from './DeleteEvaluationDialog'
 import {isRobocasaModel, requestError} from './external-models'
+import {NativeAttemptMedia} from './NativeRunMedia'
 import './RobotwinEvaluationsPanel.css'
 import './RobocasaEvaluationsPanel.css'
 import './task-workspace.css'
@@ -25,7 +26,6 @@ const protocols = ['robocasa-target50-pretrain.v2', 'robocasa-target50-target.v2
 const labels: Record<string, string> = {READY: '待执行', BLOCKED: '条件待满足', VALIDATING: '真实前向验证中', NOT_INSTALLED: '未完整安装', REJECTED: '验证未通过', RUNNING: '执行中', QUEUED: '排队中', CANCELLING: '取消与清理中', COMPLETE: '已完成', STOPPED: '已停止', INCOMPLETE: '尚未完成', ready: '待执行', running: '执行中', completed: '已完成', interrupted: '中断待重试', success: '任务成功', task_failure: '任务失败', error: '执行异常', cancelled: '已取消', budget_exhausted: '达到本次预算', SUCCEEDED: '执行结束 · 清理中', FAILED: '异常结束 · 清理中', CANCELLED: '取消结束 · 清理中'}
 const count = (value?: number | null) => value == null ? '—' : value.toLocaleString('zh-CN')
 const activeStream = (stream: Stream) => !['READY', 'STOPPED', 'BLOCKED', 'COMPLETE'].includes(stream.status)
-const cameras: Record<string, string> = {'video.robot0_agentview_left': '左视角', 'video.robot0_agentview_right': '右视角', 'video.robot0_eye_in_hand': '腕部相机'}
 
 async function request<T>(path: string, init: RequestInit = {}, timeout = 30000): Promise<T> {
   const controller = new AbortController(), abort = () => controller.abort()
@@ -259,7 +259,20 @@ export default function RobocasaEvaluationsPanel({refreshToken = 0, active = tru
         </>}
         {area === 'evidence' && <>
           <dl className="tw-facts"><div><dt>任务 ID</dt><dd><code>{executionData.id}</code></dd></div><div><dt>固定模型 ID</dt><dd><code>{executionData.model_id || '—'}</code></dd></div><div><dt>固定方案</dt><dd>{executionData.plan_id ? <a href={workspaceHref('evaluation','protocols',{plan:executionData.plan_id})}>{executionData.plan_id}</a> : '—'}</dd></div><div><dt>协议版本</dt><dd><code>{executionData.protocol_id}</code></dd></div></dl><Evidence title="执行身份与原始分母" value={{id:executionData.id,model_id:executionData.model_id,plan_id:executionData.plan_id,protocol_id:executionData.protocol_id,classification:executionData.classification,official_denominator:executionData.official_denominator,requested_cases:executionData.requested_cases}}/>{stream && <Evidence title="种子流进度与最近一次预算" value={{progress:stream.state,budget:stream.budget,interrupted_attempts:stream.interrupted}}/>}
-          {!attemptId && <p className="tw-note">在“案例与结果”中选择一次尝试，查看首尾相机和状态证据。</p>}{evidence.loading && attemptId && <p role="status">正在读取案例证据…</p>}{evidence.error && <p className="tw-error" role="alert">案例证据读取失败：{evidence.error}</p>}{evidence.data && <div aria-label="RoboCasa 案例证据"><h3>案例 {evidence.data.attempt.case_index + 1} · {labels[evidence.data.attempt.outcome || evidence.data.attempt.status] || evidence.data.attempt.status}</h3>{evidence.data.media.length ? <div className="rw-media">{evidence.data.media.map(item => <figure key={item.name}><a href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={`${item.phase === 'initial' ? '初始' : '最终'} · ${cameras[item.camera] || item.camera}`} loading="lazy"/></a><figcaption>{item.phase === 'initial' ? '初始' : '最终'} · {cameras[item.camera] || item.camera}</figcaption></figure>)}</div> : <p className="tw-note">本次尝试没有可读取的相机图像。</p>}<div className="rc-boundaries"><BoundarySummary title="初始边界" value={evidence.data.initial}/><BoundarySummary title="最终边界" value={evidence.data.final}/></div><Evidence title="观测、轨迹首尾与尝试标识" value={{attempt:evidence.data.attempt,observations:evidence.data.observations,trajectory:evidence.data.trajectory}}/></div>}
+          {!attemptId && <p className="tw-note">在“案例与结果”中选择一次尝试，查看录像、首尾相机和状态证据。</p>}
+          {evidence.loading && attemptId && <p role="status">正在读取案例证据…</p>}
+          {evidence.error && <p className="tw-error" role="alert">案例证据读取失败：{evidence.error}</p>}
+          {evidence.data && <div aria-label="RoboCasa 案例证据">
+            <h3>案例 {evidence.data.attempt.case_index + 1} · {labels[evidence.data.attempt.outcome || evidence.data.attempt.status] || evidence.data.attempt.status}</h3>
+            <NativeAttemptMedia benchmark="robocasa" execution={executionId} stream={streamId}
+              caseId={`rc-${evidence.data.attempt.attempt_id}`} running={evidence.data.attempt.status === 'running'}
+              active={active} refreshToken={`${refreshToken}:${revision}`}/>
+            <div className="rc-boundaries">
+              <BoundarySummary title="初始边界" value={evidence.data.initial}/>
+              <BoundarySummary title="最终边界" value={evidence.data.final}/>
+            </div>
+            <Evidence title="观测、轨迹首尾与尝试标识" value={{attempt: evidence.data.attempt, observations: evidence.data.observations, trajectory: evidence.data.trajectory}}/>
+          </div>}
         </>}
       </article>}
     </div>}

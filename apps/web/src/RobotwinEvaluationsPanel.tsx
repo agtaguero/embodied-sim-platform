@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from 'react'
 import {ArrowLeft, Camera, FileCheck2, LoaderCircle, Play, Plus, RefreshCw, ShieldCheck, Square} from 'lucide-react'
 import DeleteEvaluationDialog, {DeletedEvaluationNotice, evaluationActive, type EvaluationDeleteTarget} from './DeleteEvaluationDialog'
 import {isRobotwinModel} from './external-models'
+import {NativeAttemptMedia} from './NativeRunMedia'
 import './RobotwinEvaluationsPanel.css'
 import './task-workspace.css'
 
@@ -364,7 +365,27 @@ export default function RobotwinEvaluationsPanel({refreshToken = 0, active = tru
       {!stream && <p className="tw-warning">请明确选择属于此任务的配置。</p>}
       {area === 'run' && <>{stream && <div aria-label="RoboTwin 配置详情"><div className="tw-actions"><Status value={stream.status}/><span>已计分 {count(stream.scored)} / {count(stream.requested_slots)} · 成功 {count(stream.success)} · 失败 {count(stream.failure)}</span></div><Reasons items={stream.reasons}/>{!selectedExecution.deleted && <fieldset disabled={!!busy || !!executionError || executionLoading}><legend>配置预算</legend><div className="rw-form rw-budget"><label>候选总预算<input aria-label="候选总预算" type="number" min={stream.budget ? frozenBudget.candidate_budget : 1} max="100000" step="1" value={budget} onChange={event => setBudget(event.target.value)}/></label><label>配置累计时间上限（秒）<input aria-label="配置累计时间上限" type="number" min={stream.budget ? frozenBudget.wall_seconds : 10} max="2592000" step="1" value={wallSeconds} onChange={event => setWallSeconds(event.target.value)}/></label><label>单候选时间上限（秒）<input aria-label="单候选时间上限" type="number" disabled={!!stream.budget} min="10" max="7200" step="1" value={candidateWallSeconds} onChange={event => setCandidateWallSeconds(event.target.value)}/></label></div>{stream.budget && <p className="tw-note">已用候选 {count(Number(stream.budget.used_candidates ?? 0))} / 已保存上限 {count(frozenBudget.candidate_budget)}；累计计费时间 {count(Number(stream.budget.charged_wall_seconds ?? 0))} / {count(frozenBudget.wall_seconds)} 秒。恢复只可提高累计上限，单候选时间保持不变。</p>}<div className="tw-actions"><button className="button primary" disabled={!stream.can_execute} onClick={() => void command('execute')}><Play size={14}/>启动此配置</button><button className="button secondary" disabled={!stream.can_resume} onClick={() => void command('resume')}><RefreshCw size={14}/>恢复此配置</button><button className="button secondary" disabled={!stream.can_cancel} onClick={() => void command('cancel')}><Square size={14}/>取消此配置</button></div></fieldset>}<details><summary>计分与恢复规则</summary><p>拒绝候选不消耗有效位置。普通失败及首次动作返回后的策略异常计为失败；未执行位置保留在原分母中。五次连续零返回动作异常不能通过恢复绕过。取消后须等待旧进程退出。</p></details></div>}<Metrics value={selectedExecution}/><Reasons items={selectedExecution.reasons}/></>}
       {area === 'cases' && <><p className="tw-note">按当前配置查看候选与尝试。任务失败与执行异常分别记录。</p>{candidatesError ? <p className="tw-error" role="alert">候选读取失败：{candidatesError}</p> : candidatesLoading ? <p role="status">正在读取候选…</p> : <div className="rw-table-scroll"><table><thead><tr><th>种子 / 尝试</th><th>目标位置</th><th>状态</th><th>结果</th><th>动作数</th><th>证据</th></tr></thead><tbody>{candidates.items.map(item => <tr key={`${item.candidate_seed}/${item.attempt}`}><td>{item.candidate_seed}<small>尝试 {item.attempt}</small></td><td>{item.slot_index + 1}</td><td><Status value={item.status}/></td><td>{item.status === 'counted' ? item.success ? '任务成功' : '任务失败' : labels[item.outcome || ''] || item.outcome || '等待结果'}</td><td>{count(item.returned_actions)}</td><td><button className="text-button" aria-label={`查看种子 ${item.candidate_seed} 尝试 ${item.attempt} 证据`} onClick={() => detailGo({area: 'evidence', candidate: `${item.candidate_seed}/${item.attempt}`})}>查看证据</button></td></tr>)}</tbody></table></div>}{!candidatesLoading && !candidatesError && !candidates.items.length && <p className="tw-empty">当前配置暂无候选记录。</p>}<Pager offset={candidateOffset} total={candidates.total} loading={candidatesLoading} label="候选" onChange={offset => detailGo({caseOffset: String(offset), candidate: undefined})}/></>}
-      {area === 'evidence' && <><dl className="tw-facts"><div><dt>任务 ID</dt><dd><code>{selectedExecution.id}</code></dd></div><div><dt>固定模型 ID</dt><dd><code>{selectedExecution.model_id}</code></dd></div><div><dt>固定方案</dt><dd><a href={workspaceHref('evaluation', 'protocols', {plan: selectedExecution.plan_id})}>{selectedExecution.plan_id}</a></dd></div><div><dt>配置 ID</dt><dd><code>{streamId || '尚未选择'}</code></dd></div></dl><JsonEvidence title="任务与固定身份" value={selectedExecution}/>{stream && <JsonEvidence title="配置预算与运行身份" value={stream}/>}{candidateLoading && <p role="status">正在读取候选证据…</p>}{candidateError && <p className="tw-error" role="alert">候选证据读取失败：{candidateError}</p>}{!candidateKey && <p className="tw-note">在“案例与结果”选择候选，即可查看首尾相机与尝试证据。</p>}{candidateDetail && !candidateLoading && <div aria-label="RoboTwin 候选证据"><h3>种子 {candidateDetail.attempt.candidate_seed} · 尝试 {candidateDetail.attempt.attempt}</h3>{candidateDetail.media.length ? <div className="rw-media">{candidateDetail.media.map(item => <figure key={item.name}><a href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={`候选 ${candidateDetail.attempt.candidate_seed} ${item.name}`} loading="lazy"/></a><figcaption>{item.name}</figcaption></figure>)}</div> : <p className="tw-empty">本次候选没有可读取的首尾图像。</p>}<JsonEvidence title="候选结果、来源和 RNG 状态" value={{attempt: candidateDetail.attempt, result: candidateDetail.result}}/><JsonEvidence title="候选事件与阶段证据" value={candidateDetail.events}/></div>}</>}
+      {area === 'evidence' && <>
+        <dl className="tw-facts">
+          <div><dt>任务 ID</dt><dd><code>{selectedExecution.id}</code></dd></div>
+          <div><dt>固定模型 ID</dt><dd><code>{selectedExecution.model_id}</code></dd></div>
+          <div><dt>固定方案</dt><dd><a href={workspaceHref('evaluation', 'protocols', {plan: selectedExecution.plan_id})}>{selectedExecution.plan_id}</a></dd></div>
+          <div><dt>配置 ID</dt><dd><code>{streamId || '尚未选择'}</code></dd></div>
+        </dl>
+        <JsonEvidence title="任务与固定身份" value={selectedExecution}/>
+        {stream && <JsonEvidence title="配置预算与运行身份" value={stream}/>}
+        {candidateLoading && <p role="status">正在读取候选证据…</p>}
+        {candidateError && <p className="tw-error" role="alert">候选证据读取失败：{candidateError}</p>}
+        {!candidateKey && <p className="tw-note">在“案例与结果”选择候选，即可查看录像、首尾相机与尝试证据。</p>}
+        {candidateDetail && !candidateLoading && <div aria-label="RoboTwin 候选证据">
+          <h3>种子 {candidateDetail.attempt.candidate_seed} · 尝试 {candidateDetail.attempt.attempt}</h3>
+          <NativeAttemptMedia benchmark="robotwin" execution={selectedExecution.id} stream={streamId}
+            caseId={`rw-${candidateDetail.attempt.candidate_seed}-${candidateDetail.attempt.attempt}`}
+            running={candidateDetail.attempt.status === 'running'} active={active} refreshToken={`${refreshToken}:${revision}`}/>
+          <JsonEvidence title="候选结果、来源和 RNG 状态" value={{attempt: candidateDetail.attempt, result: candidateDetail.result}}/>
+          <JsonEvidence title="候选事件与阶段证据" value={candidateDetail.events}/>
+        </div>}
+      </>}
       </>}
     </article>}
   </section>

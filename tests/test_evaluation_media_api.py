@@ -136,6 +136,53 @@ def test_paginated_cases_belong_only_to_this_run_and_video_supports_range(native
     assert client.get(base, params={"limit": 101}).status_code == 422
 
 
+def test_exact_case_video_survives_outer_run_deletion(native, monkeypatch):
+    service, benchmark, execution, stream, run, other, create, client = native
+    own, _ = create(run)
+    foreign, _ = create(other)
+    base = f"/api/native-evaluation-media/{benchmark}/{execution['id']}/streams/{stream}/cases/"
+    # The terminal run and its ordinary outputs are removable; the evaluation
+    # ledger and candidate directory remain. A media read must not consult runs.
+    with service.store.lock, service.store.db:
+        service.store.db.execute("DELETE FROM runs WHERE id=?", (run,))
+    def no_run_read(*args, **kwargs):
+        pytest.fail("Case media must not require a deleted outer run")
+    monkeypatch.setattr(service.store, "get", no_run_read)
+    before = list(service.store.db.iterdump())
+    response = client.get(base + own)
+    assert response.status_code == 200, response.text
+    detail = response.json()
+    assert detail["id"] == own and detail["availability"] == "available"
+    assert detail["videos"][0]["url"] == base + own + "/videos/episode-0001.mp4"
+    video = client.get(detail["videos"][0]["url"], headers={"Range": "bytes=30-59"})
+    assert video.status_code == 206 and video.content == bytes(range(30, 60))
+    assert client.get(detail["images"][-1]["url"]).content == b"synthetic-jpeg-transport"
+    assert client.get(base + foreign).json()["id"] == foreign
+    assert client.get(base + "unregistered").status_code == 404
+    assert client.get(base + own + "/videos/unknown.mp4").status_code == 404
+    assert client.get(base.replace(stream, "wrong-stream") + own).status_code == 404
+    assert before == list(service.store.db.iterdump())
+
+
+@pytest.mark.parametrize("damage", ["changed", "missing", "symlink"])
+def test_direct_case_media_rejects_damaged_retained_video(native, damage, tmp_path):
+    _, benchmark, execution, stream, run, _, create, client = native
+    identifier, folder = create(run)
+    file = folder / "episode-0001.mp4"
+    file.unlink()
+    if damage == "changed":
+        file.write_bytes(bytes(reversed(range(256))))
+    elif damage == "symlink":
+        outside = tmp_path / "outside.mp4"
+        outside.write_bytes(bytes(range(256)))
+        file.symlink_to(outside)
+    base = f"/api/native-evaluation-media/{benchmark}/{execution['id']}/streams/{stream}/cases/{identifier}"
+    result = client.get(base)
+    assert result.status_code == 200 and result.json()["availability"] == "error"
+    assert result.json()["videos"] == []
+    assert client.get(base + "/videos/episode-0001.mp4").status_code == 409
+
+
 @pytest.mark.parametrize("damage", ["changed", "missing", "symlink"])
 def test_corrupt_video_is_an_explicit_error_without_eager_index_reads(native, damage, tmp_path):
     _, _, _, _, run, _, create, client = native
@@ -171,6 +218,12 @@ def test_rw_legacy_scope_excludes_other_owned_runs_and_preserves_history(robotwi
         assert result["scope"] == "stream" and "不能归属于本次" in result["reason"]
         assert [case["id"] for case in result["items"]] == [legacy]
         assert client.get(f"/api/runs/{old}/evaluation-media/cases/{owned}").status_code == 404
+        base = f"/api/native-evaluation-media/robotwin/{execution['id']}/streams/{stream}/cases/{legacy}"
+        retained = client.get(base).json()
+        assert retained["id"] == legacy and retained["scope"] == "stream"
+        assert retained["attempt"] == 1 and retained["videos"] == []
+        assert retained["images"] and "不能归属于本次" in retained["reason"]
+        assert client.get(base + "/videos/episode-0001.mp4").status_code == 404
     assert before == list(service.store.db.iterdump())
 
 

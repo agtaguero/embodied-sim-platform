@@ -704,3 +704,39 @@ RoboDojo第7轮下载进程退出后以相同固定目录续传第8轮，PID6668
 原缓存和断点全部复用。官方固定revision的1MiB Range探针返回206、8.93秒，
 不将此前错误命名空间的401误报为权限阻塞；临时探针已留摘要后清理。
 G1及依赖链仍未完成，不合入main，不运行正式全量回归；完成后继续G2。
+
+2026-11-09 当前闭环与精确案例媒体：前端创建RoboTwin方案
+`pp-fe5d2778ef784a57aaad0d18ba2f4fb4`、执行 `rwe-c8394175bc3d4467bc1332795d4660d7`，
+`stack_blocks_two`双条件各请求1有效位置，保留800步和seed100000。每配置候选5、
+累计1800秒、单候选1200秒；Easy 283步/6次前向，Hard 306步/7次前向，均原生成功。
+未拒绝候选、未出现执行异常。动作14维/有限值/步号/模拟时间、12份首尾相机图及录像
+摘要检查通过；两份320×240、10fps录像完整读回817/877帧，按模拟时间重采样，
+不把编码帧数当动作数。证据 `robotwin-gpu-two-case-{execution,readback}.json`、
+`robotwin-gpu-{easy,hard}-candidate.json`。两配置仍分别缺少99个官方位置。
+
+Octo-base接口对照12次/路径逐值一致，四任务首回合原生闭环正常结束，1成功/3任务失败，
+执行异常0；300步/304帧全部读回。详见[Simpler记录](simpler-native-evaluation.md)。
+六项闭环的全部登记进程组已退出，`current-closedloops-cleanup.json`；保留真实证据。
+
+真实页面暴露RoboTwin/RoboCasa证据页只有首尾图片的遗漏，现复用已有播放器，按精确
+执行/流/尝试提供直接媒体入口；其归属来自已核验账本，不依赖可清理的普通运行记录。
+保留摘要、范围请求、错误状态和历史归属说明，不改原生执行身份或封存结果。
+后端媒体/生命周期/删除兼容检查 **102 passed，1 warning**（包含初版26项），
+前端交互 **31 passed**、最终生产构建通过。沙箱首轮TestClient没有进展，精确中止并
+确认PID677385退出，未计通过；宿主有时限检查通过。日志 `case-media-{host,final}.*`、
+`case-media-web-final-{tests,build}.log`。清理1378个fixture文件76,917,126字节，
+清单 `case-media-completed-tests-files.jsonl.gz` 和 `case-media-tests-cleanup.json`。
+补齐旧候选只读响应字段和缺归属录像拒绝后，本媒体API文件 **20 passed**，为上述重叠覆盖；
+日志 `case-media-legacy.*`，追加fixture清单 `case-media-legacy-files.jsonl.gz`，已清理。
+
+隔离服务第17轮PID677872在47条运行均无活动、无子进程后替换第16轮。
+真实浏览器核对Easy/Hard切换不会保留旧录像，二者播放readyState=4；1280×900与
+390×844截图 `case-media-desktop-final.png`、`case-media-narrow.png`，窄屏scrollWidth375。
+修正录像参数9px浅字为12px深色文字，未观察到重叠。Ctrl+plus没有产生可确认的浏览器缩放，
+已恢复Ctrl+0和临时视口，因此仍不宣称缩放验收通过。RoboCasa当前真实案例展示待后续重验。
+
+后续优先项：RoboTwin当前runner仍由平台组织原生环境步骤，而不是直接委托锁定的
+`eval_remote_policy`；现有结果继续 `reference_pipeline_conformance=NOT_VERIFIED`。
+必须完成原生evaluator责任边界与同配置流程对照，并审查LIBERO/RoboCasa对应边界，
+不能仅跑完10000例就称为官方原生通过。RoboDojo完整资产仍续传，其他原生流程和正式
+全量验收尚未完成。G1继续，整条分支不合入main；G2仍按原顺序自动接续。
