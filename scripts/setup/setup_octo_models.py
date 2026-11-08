@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -16,10 +17,23 @@ from local_platform.robodojo.artifacts import canonical, safe_target, verify_fil
 def cached_download(**kwargs):
     from huggingface_hub import hf_hub_download
     from huggingface_hub.utils import LocalEntryNotFoundError
+    from requests.exceptions import ChunkedEncodingError
     try:
         return hf_hub_download(**kwargs, local_files_only=True)
     except LocalEntryNotFoundError:
-        return hf_hub_download(**kwargs, local_files_only=False)
+        pass
+    # Hub retains its .incomplete file, but this response-body error is not
+    # retried by the pinned downloader. Re-enter the same download so it resumes
+    # that file; acquisition still verifies the complete fixed object afterward.
+    for attempt in range(1, 6):
+        try:
+            return hf_hub_download(**kwargs, local_files_only=False)
+        except ChunkedEncodingError:
+            if attempt == 5:
+                raise
+            print(json.dumps({"event": "resume_interrupted_response", "file": kwargs.get("filename"),
+                              "attempt": attempt, "maximum_attempts": 5}), file=sys.stderr, flush=True)
+            time.sleep(attempt)
 
 
 def acquire(project, component):

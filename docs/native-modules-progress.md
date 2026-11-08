@@ -537,3 +537,17 @@ Octo首次模型下载连接中断退出1，确认原进程结束/锁释放后�
 保留截图/日志为必要验证材料。无后端执行身份改动，不需重启第11轮隔离服务。
 Octo环境和RoboDojo资产安装继续；Octo模型第二轮再次连接中断退出1，断点保留待续传。
 原生闭环和正式完整评测仍待完成，依赖链不合入main。
+
+Octo断点续传修复：两次真实`ChunkedEncodingError`均来自Hub响应中断。安装器现在只针对
+这一异常最多重进同一个固定下载5次，复用Hub保留的`.incomplete`文件；缓存命中不联网，
+其他HTTP错误/本地异常不进入重试，完整文件仍执行原有固定摘要验证。10项定向测试通过；
+首轮4失败是控制面测试环境未模拟独立下载环境的requests异常类，修正fixture后通过，
+未向控制面或其他环境补装依赖。实际下载环境requests 2.34.2 / Hub 0.36.2导入核对通过。
+清理两轮36个fixture文件、122,880字节，逐文件清单`octo-resume-completed-tests-files.jsonl.gz`；
+日志/JUnit `octo-resume-tests[-final].*`保留。第二轮退出/锁释放后，第三轮从230,686,720字节
+已有片段继续small/base，日志`simpler-native/install-octo-models-3.log`，墙钟上限7200秒。
+这是恢复下载的机制检查，尚不代表第三轮下载、Octo GPU或完整安装通过。
+
+接续重点：等待原任务安装/下载的同时，清理其他前端测试中仍引用已退役
+`EvaluationWorkbench`/quick模式的旧断言（已发现`libero-task-workspace.test.cjs`和
+`polling.test.cjs`），保留当前执行/恢复/停止等共享行为覆盖。代码完成前不重复全量扫描。

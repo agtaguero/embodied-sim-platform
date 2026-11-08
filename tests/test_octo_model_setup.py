@@ -15,7 +15,21 @@ def component(data=b"fixed public checkpoint", *, lfs=True):
     return {"id": "octo-small", "repository": "rail-berkeley/octo-small", "revision": "a" * 40, "files": [record]}
 
 
-def test_only_explicit_cache_miss_enables_network(monkeypatch):
+@pytest.fixture
+def download_errors(monkeypatch):
+    # The control-plane test environment intentionally has no Hub/requests.
+    # Model setup runs with the download environment's real transport packages.
+    class ChunkedEncodingError(Exception):
+        pass
+    class HTTPError(Exception):
+        pass
+    errors = SimpleNamespace(ChunkedEncodingError=ChunkedEncodingError, HTTPError=HTTPError)
+    monkeypatch.setitem(sys.modules, "requests", SimpleNamespace(exceptions=errors))
+    monkeypatch.setitem(sys.modules, "requests.exceptions", errors)
+    return errors
+
+
+def test_only_explicit_cache_miss_enables_network(monkeypatch, download_errors):
     class Miss(Exception):
         pass
     calls = []
@@ -33,6 +47,46 @@ def test_only_explicit_cache_miss_enables_network(monkeypatch):
     monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(hf_hub_download=other_failure))
     with pytest.raises(OSError, match="corruption"):
         setup.cached_download(revision="fixed")
+
+
+def test_interrupted_response_resumes_same_fixed_download(monkeypatch, download_errors):
+    class Miss(Exception):
+        pass
+    calls, waits = [], []
+    def fetch(**kwargs):
+        calls.append(kwargs)
+        if kwargs["local_files_only"]:
+            raise Miss()
+        if len(calls) < 4:
+            raise download_errors.ChunkedEncodingError("incomplete response")
+        return "retained-partial-now-complete"
+    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(hf_hub_download=fetch))
+    monkeypatch.setitem(sys.modules, "huggingface_hub.utils", SimpleNamespace(LocalEntryNotFoundError=Miss))
+    monkeypatch.setattr(setup.time, "sleep", waits.append)
+    args = {"revision": "fixed", "filename": "checkpoint", "local_dir": "same-root", "token": False}
+    assert setup.cached_download(**args) == "retained-partial-now-complete"
+    assert calls == [{**args, "local_files_only": True}, *[{**args, "local_files_only": False}] * 3]
+    assert waits == [1, 2]
+
+
+@pytest.mark.parametrize("failure,network_calls", [("incomplete", 5), ("http", 1)])
+def test_download_retry_is_bounded_and_does_not_mask_other_failures(monkeypatch, failure, network_calls, download_errors):
+    class Miss(Exception):
+        pass
+    error = download_errors.ChunkedEncodingError("incomplete") if failure == "incomplete" else download_errors.HTTPError("forbidden")
+    calls = []
+    def fetch(**kwargs):
+        if kwargs["local_files_only"]:
+            raise Miss()
+        calls.append(kwargs)
+        raise error
+    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(hf_hub_download=fetch))
+    monkeypatch.setitem(sys.modules, "huggingface_hub.utils", SimpleNamespace(LocalEntryNotFoundError=Miss))
+    monkeypatch.setattr(setup.time, "sleep", lambda seconds: None)
+    with pytest.raises(type(error)) as caught:
+        setup.cached_download(revision="fixed")
+    assert caught.value is error
+    assert len(calls) == network_calls
 
 
 @pytest.mark.parametrize("lfs", [True, False])
