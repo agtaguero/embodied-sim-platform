@@ -139,6 +139,7 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
     return distinct.length === 1 ? distinct[0] : distinct.length ? `按配置分别取值（${distinct.length} 种）` : displayValue(protocol?.defaults?.[field])
   }
   const fields = parameterFields.filter(([key]) => key !== 'initial_state_indices' || protocol?.benchmark_id === 'libero')
+    .map(([key, label]) => [key, key === 'eval_seeds' && protocolId === 'simpler-octo-bridge.v1' ? '策略 RNG' : label] as const)
   const overrideFields = fields.filter(([key]) => !protocol?.allowed_overrides || protocol.allowed_overrides.includes(key))
   const info = protocolInfo(protocolId)
   const origin = sourceAttached ? initialSource.current : undefined

@@ -42,8 +42,11 @@ def inspect_interpreter(project, runtime, allowed_sources):
     value = runtime_identity(python)
     pins = required_packages(project, runtime)
     mismatches = [name for name, version in pins.items() if value["versions"].get(name) != version]
-    if value["python"] != str(python) or value["python_version"] != "3.10.12" or mismatches:
-        raise ValueError(f"Independent {runtime} interpreter or fixed dependencies differ: {', '.join(mismatches)}")
+    if value["python"] != str(python) or value["python_version"] != "3.10.12":
+        raise ValueError(f"{runtime} 未使用独立的 Python 3.10.12 解释器")
+    if mismatches:
+        examples = ", ".join(mismatches[:6]) + (" 等" if len(mismatches) > 6 else "")
+        raise ValueError(f"{runtime} 独立环境有 {len(mismatches)} 项固定依赖未就绪（{examples}）；请检查对应环境安装后重试")
     modules = ({"simpler_env": allowed_sources[0] / "simpler_env",
                 "mani_skill2_real2sim": allowed_sources[1] / "mani_skill2_real2sim"}
                if runtime == "simpler" else {"octo": allowed_sources[0] / "octo"})
@@ -129,10 +132,10 @@ def freeze(project, *, configurations):
                     native / "mani_skill2_real2sim/envs", native / "mani_skill2_real2sim/utils", octo / "octo",
                     project / ".runtimes/envs/simpler/lib/python3.10/site-packages/sapien")}
     implementation = ["local_platform/simpler_execution/" + name for name in
-                      ("native.py", "worker.py", "results.py", "process.py", "contract.py", "preflight.py")]
+                      ("native.py", "worker.py", "results.py", "process.py", "contract.py", "preflight.py", "models.py", "service.py")]
     implementation += ["local_platform/" + name for name in
         ("vla/octo.py", "vla/octo_worker.py", "native_policy_rpc.py", "native_processes.py", "native_input_identity.py",
-         "native_runtime_tools.py", "runtime_identity.py", "runtime_paths.py", "robodojo/artifacts.py")]
+         "native_runtime_tools.py", "native_execution_service.py", "runtime_identity.py", "runtime_paths.py", "robodojo/artifacts.py")]
     implementation += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/simpler/source.json",
                        "config/runtime-specs/policy-octo/source.json", *LOCKS["simpler"], *LOCKS["policy-octo"]]
     value = {"schema_version": "simpler-native-preflight.v1", "protocol_id": PROTOCOL_ID,

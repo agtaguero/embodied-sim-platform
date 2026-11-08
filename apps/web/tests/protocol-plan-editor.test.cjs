@@ -64,11 +64,11 @@ test('pending native execution still permits planning while fixed controls remai
     allowed_overrides:['episodes','eval_seeds']}
   const h = editor({catalog:[ms]})
   find(h, '/evaluation-protocols/' + ms.id)[0].resolve(ms); await h.flush()
-  assert.match(text(h.tree), /官方脚本 · 接入验证中/)
+  assert.match(text(h.tree), /官方脚本 · 待原生验收/)
   await scope(h); await parameters(h)
   assert.match(text(h.tree), /评分步数上限 600/)
   checkbox(h).props.onChange({target:{checked:true}}); await h.flush()
-  assert.ok(input(h, '调整每配置回合数') && input(h, '调整评测种子'))
+  assert.ok(input(h, '调整每配置回合数') && input(h, '调整策略 RNG'))
   assert.equal(input(h, '调整评分步数上限'), undefined)
   assert.equal(input(h, '调整机器人本体'), undefined)
   assert.equal(input(h, '调整控制方式'), undefined)

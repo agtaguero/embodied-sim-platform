@@ -218,3 +218,36 @@ ManiSkill冻结将新共享实现纳入摘要，后续仍需重启隔离服务�
 补充拒绝源码目录软链接后，最终覆盖22 passed（`preflight-canonical.log/xml`），包含上述21项；
 新增一轮fixture 221文件、1,220,608字节已清理，
 清单 `../simpler-preflight-canonical-completed-tests-files.jsonl.gz`。服务第9轮尚未为本次共享预检实现重启。
+
+## 队列、生命周期与真实前端（2026-11-09）
+
+SimplerExecutionService复用共享原生账本/API，接入Manager容量租约、取消、清理、显式重试、
+父任务删除与子记录保护。每配置/策略RNG创建独立调用，重试从episode 0和新策略开始。
+结果保留原生成功口径，按case ID提供3rd_view_camera录像并在读取时核对摘要。
+执行仍标记原生资格未验证，不将固定输入检查等同于模型或官方流水线通过。
+
+共享前端新增Simpler页，方案入口指向当前预检；参数和案例清单明确区分策略RNG与环境seed，
+原生episode ID独立展示。结果展示最终done成功率，不混用ManiSkill的success_once/success_at_end。
+核验环境未完成时保持创建禁用；实际浏览器发现100包错误列表过长后，改为总数及前6项示例。
+
+队列/API/生命周期/预检定向110 passed（1 warning），`service-tests.log/xml`；
+结果类型标记后的服务子集5 passed（`service-final.*`）和提示修正后预检11 passed
+（`preflight-ui.*`）为重叠验证。前端40 passed（`service-web-tests.log`），固定参数表改动后
+方案详情11 passed（`plan-detail-ui.log`）；生产构建通过（最终 `service-web-final-build.log`），
+保留已有chunk大小提示。测试只使用控制面fixture，不授予模型资格。
+已确认进程退出后清理957个fixture文件、58,040,320字节，
+清单 `../simpler-service-completed-tests-files.jsonl.gz`，日志/JUnit保留。
+
+隔离服务无活动任务时依次重启第10/11轮；当前第11轮加载最新实现，日志
+`../robodojo-live-server-11.log`。真实前端新建开发方案
+`pp-e74956b7327744c1958079ec958d022d`：8配置×1例、策略RNG 0，共8例，明确自定义。
+已核对创建、案例ID语义、空列表、预览加载及预检失败/禁止创建；1280×900与390×844
+截图和DOM检查无重叠，窄屏scrollWidth=390。记录 `frontend-service-check.json`，
+截图 `frontend-preflight-desktop.png`、`frontend-preflight-narrow.png`、
+`frontend-preflight-narrow-controls.png`。全页截图能力失败，改为实际视口截图并滚动检查底部。
+未验收浏览器缩放、Simpler运行/完成状态或模型闭环；本方案不是576例全量验收。
+
+为并行获取固定模型文件，复用OFT环境中已有的huggingface-hub 0.36.2作为独立下载工具，
+不修改OFT环境、不向Octo添加任何库路径引用。`model-download-tool.json`记录用途，
+`install-octo-models.log`记录缓存优先下载。T5 tokenizer三个固定文件和私有离线映射已完成，
+两个checkpoint仍在下载；Octo执行环境仍由自己的100包锁独立安装。RoboDojo第七轮下载继续。

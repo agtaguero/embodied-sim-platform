@@ -78,3 +78,22 @@ test('failed resource loading remains explicit and global refresh retries',async
   h.requests[1].resolve({items:[],total:0});await h.flush();assert.match(text(h.tree),/尚无新任务/)
   h.unmount()
 })
+
+test('Simpler keeps policy RNG and episode IDs distinct from environment seeds',async()=>{
+  const h=start('simpler');h.requests[0].resolve({plans:{items:[{id:'p',name:'Octo Bridge',protocol_id:'simpler-octo-bridge.v1',archived:false}],total:1}});await h.flush()
+  assert.match(text(h.tree),/576例/);assert.match(text(h.tree),/不是环境reset seed/)
+  assert.doesNotMatch(text(h.tree),/已安装资产范围|state 观测/)
+  button(h,'核验安装与方案').props.onClick();await h.flush()
+  assert.deepEqual(JSON.parse(find(h,'/simpler-executions/preview')[0].init.body),{plan_id:'p',name:'Simpler 原生评测'})
+  h.unmount()
+})
+
+test('Simpler evidence reports native final done and the exact third-view video',()=>{
+  const result={benchmark_id:'simpler',status:'completed',completed_cases:1,execution_errors:0,
+    metrics:{success:0},video_decode_verified:false,cases:[{case_id:'case/a',episode_index:0,native_episode_id:0,success:false,video:{size_bytes:99}}]}
+  const h=harness('NativeEvaluationsPanel.tsx',{result,path:'/simpler-executions/e/streams/s/attempts/r'},undefined,'NativeEvidence')
+  assert.match(text(h.tree),/原生成功率.*0.0%/);assert.match(text(h.tree),/最后一步的 done/)
+  assert.match(text(h.tree),/episode ID.*0/);assert.doesNotMatch(text(h.tree),/success_once|回报|原生得分/)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='video').props.src,'/api/simpler-executions/e/streams/s/attempts/r/cases/case%2Fa/videos/3rd_view_camera')
+  h.unmount()
+})

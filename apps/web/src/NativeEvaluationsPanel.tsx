@@ -3,7 +3,7 @@ import {api} from './api'
 import {workspaceHref} from './workspace-navigation'
 import './NativeEvaluationsPanel.css'
 
-type Benchmark = 'robodojo' | 'maniskill'
+type Benchmark = 'robodojo' | 'maniskill' | 'simpler'
 const benchmarks = {
   robodojo: {label: 'RoboDojo', eyebrow: 'arx_x5 双臂 · Pi05', protocols: ['robodojo-simulation42.v1'],
     instructions: '选择 RoboDojo、任务范围和 seed 0，再核验当前安装。',
@@ -11,7 +11,10 @@ const benchmarks = {
   maniskill: {label: 'ManiSkill', eyebrow: '原生 PPO · state 观测 · 固定 checkpoint',
     protocols: ['maniskill-ppo-readme-example.v1', 'maniskill-ppo-checkpoints.v1'],
     instructions: '选择官方 PushCube 调用示例或固定 PPO 权重自定义方案，再核验当前安装。',
-    disclosure: '每个 checkpoint 仅用于绑定的任务、机器人与控制模式。官方示例是 PushCube 的20回合调用，26组共520回合属于平台自定义范围。候选组合尚未全部完成原生闭环验收，不提供官方成绩。'},
+    disclosure: '每个 checkpoint 仅用于绑定的任务、机器人与控制模式。官方示例是 PushCube 的20回合调用，26组共520回合属于平台自定义范围。26组已有单回合开发冒烟，完整验收仍待完成，不提供官方成绩。'},
+  simpler: {label: 'Simpler', eyebrow: 'Octo 1.0 · WidowX Bridge · 第三视角 RGB',
+    protocols: ['simpler-octo-bridge.v1'], instructions: '选择 Octo Bridge 四任务及匹配的 small/base 权重，再核验当前安装。',
+    disclosure: '原生脚本范围为4任务×2权重×3个策略RNG×24个episode ID，共576例。策略RNG跨回合连续，不是环境reset seed；自定义次数仅取从episode 0开始的前缀。原生模型闭环及完整验收仍待完成，不提供官方成绩。'},
 }
 const encode = encodeURIComponent
 const pageSize = 25
@@ -35,10 +38,25 @@ type ManiSkillResult = {status: string; completed_cases: number; execution_error
   metrics: Record<string, number>; video_decode_verified: boolean; stop_reason: string | null;
   cases: {case_id: string; episode_index: number; native_episode_seed: number; success_once: boolean;
     success_at_end: boolean; steps: number; return: number; video: {size_bytes: number}}[]}
-type Result = RoboDojoResult | ManiSkillResult
+type SimplerResult = {benchmark_id: 'simpler'; status: string; completed_cases: number; execution_errors: number;
+  metrics: Record<string, number>; video_decode_verified: boolean; stop_reason: string | null;
+  cases: {case_id: string; episode_index: number; native_episode_id: number; success: boolean; video: {size_bytes: number}}[]}
+type Result = RoboDojoResult | ManiSkillResult | SimplerResult
 const metric = (value: number | undefined) => value === undefined ? '尚无结果' : `${(value * 100).toFixed(1)}%`
 
 export function NativeEvidence({result, path}: {result: Result; path: string}) {
+  if ('benchmark_id' in result) return <>
+    <p>原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常 {result.execution_errors} 次</p>
+    <p>原生成功率：{metric(result.metrics.success)}</p>
+    <p className="native-eval-note">成功采用原生 evaluator 最后一步的 done。统计仅覆盖本任务、checkpoint 和策略 RNG 的当前调用；执行异常不计入任务失败。</p>
+    {result.stop_reason && <p className="alert error">{result.stop_reason}</p>}
+    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；完整解码校验尚未完成。</p>}
+    {result.cases.length === 0 && <p>此次尚未产出完整原生案例结果或录像。</p>}
+    {result.cases.map(row => <article className="native-eval-case" key={row.case_id}><h4>案例 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}</h4>
+      <p>原生 episode ID {row.native_episode_id}（不是环境 seed）</p>
+      <div className="native-eval-videos"><figure><video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/3rd_view_camera`}/>
+        <figcaption>原生第三视角 RGB · 3rd_view_camera</figcaption></figure></div></article>)}
+  </>
   if ('completed_cases' in result) return <>
     <p>原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常 {result.execution_errors} 次</p>
     <p>回合内曾成功（success_once）：{metric(result.metrics.success_once)} · 回合结束成功（success_at_end）：{metric(result.metrics.success_at_end)}</p>
@@ -206,9 +224,9 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
         <p className="native-eval-note">重试将从所选配置首例重新执行，重新加载策略。旧尝试保留供诊断，不计入新尝试的汇总。</p>
         <label className="native-eval-budget">每次调用墙钟预算（秒）<input type="number" min="1" max="86400" step="1" value={wall} onChange={e => setWall(e.target.value)}/></label>
         <div className="native-eval-grid">{detail.data.streams.map(row => <article className="native-eval-stream" key={row.stream_id}>
-          <h4>{row.configuration_id}</h4><p>seed {row.eval_seed} · {row.requested_cases}例{benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} · 步数上限 {row.max_steps}</p>
+          <h4>{row.configuration_id}</h4><p>{benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} · {row.requested_cases}例{benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} · 步数上限 {row.max_steps}</p>
           <p role="status">{names[row.status] || row.status} · {names[row.phase] || row.phase}</p><p>已记录 {row.evaluated_cases}例{row.metrics
-            ? ` · 回合内曾成功 ${metric(row.metrics.success_once)} · 回合结束成功 ${metric(row.metrics.success_at_end)} · 执行异常 ${row.execution_errors ?? 0}次`
+            ? benchmark === 'simpler' ? ` · 原生成功率 ${metric(row.metrics.success)} · 执行异常 ${row.execution_errors ?? 0}次` : ` · 回合内曾成功 ${metric(row.metrics.success_once)} · 回合结束成功 ${metric(row.metrics.success_at_end)} · 执行异常 ${row.execution_errors ?? 0}次`
             : `：成功 ${row.successes}，任务失败 ${row.task_failures}`}</p>
           {row.error && <p className="alert error">{row.error}</p>}<div className="native-eval-actions">
             {row.can_execute && <button disabled={!!busy} className="button primary" onClick={() => execute(row, 'execute')}>执行此配置</button>}
