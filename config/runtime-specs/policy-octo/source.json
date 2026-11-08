@@ -1,0 +1,139 @@
+{
+  "schema_version": "octo-native-policy-source.v1",
+  "repository": "https://github.com/octo-models/octo.git",
+  "revision": "653c54acde686fde619855f2eac0dd6edad7116b",
+  "source_directory": ".runtimes/sources/policy-octo-source",
+  "files": {
+    "requirements.txt": "18b8969bb2abaa33fbc59939f1830b8d41082973764f7737210b06694221d847",
+    "octo/model/octo_model.py": "e462b30cb91ef8361dd51be6f9924288a2fc1a9b27d4732d05f560703abbac37",
+    "octo/model/octo_module.py": "960bd1c8271f824ef670475b177c0d9cbc33c30b0bb9699d2f4bcf064bbc843b",
+    "octo/model/components/action_heads.py": "7d6232e4b21420853d57d93d0367f87772bbcf720eca0b89d275be2d3f20e7ba",
+    "octo/data/utils/text_processing.py": "c865a85ea0c249c547868c5eb44817be50c689c003a704a3d7a3d4a717f08230"
+  },
+  "native_policy": {
+    "repository": "https://github.com/simpler-env/SimplerEnv.git",
+    "revision": "eddb5690749a1e34267807c0f7b5eede323918d7",
+    "path": "simpler_env/policies/octo/octo_model.py",
+    "sha256": "240d6c2311fe1cf313d871b191d567fdb89584a5674195165eafdfde2aa37ddb"
+  },
+  "checkpoints": [
+    {
+      "id": "octo-small",
+      "repository": "rail-berkeley/octo-small",
+      "revision": "03d88976c54a58e10480d2043a8c762b35bc2611",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "size_bytes": 1581,
+          "git_blob_sha1": "2fe950a9c567465f337dd09f01ebc22d06ba2747"
+        },
+        {
+          "path": "270000/commit_success.txt",
+          "size_bytes": 101,
+          "git_blob_sha1": "a94d2fd7bb205405f63de3d67a525aef2804090e"
+        },
+        {
+          "path": "270000/default/checkpoint",
+          "size_bytes": 546696551,
+          "sha256": "590df097f8a37bbc1c3aac2a488c0fb08e72bae8abaedfb89f0685677d848962"
+        },
+        {
+          "path": "270000/default/commit_success.txt",
+          "size_bytes": 109,
+          "git_blob_sha1": "fa5e3272156c53cb0ffe5b7aff94dba05bd3d3f5"
+        },
+        {
+          "path": "README.md",
+          "size_bytes": 3319,
+          "git_blob_sha1": "70aaf65b707602d8f62b636507edcceb85d9b485"
+        },
+        {
+          "path": "config.json",
+          "size_bytes": 3628,
+          "git_blob_sha1": "f4a5a91be9076ac761514e17f2ebfddd8e0b12c0"
+        },
+        {
+          "path": "dataset_statistics.json",
+          "size_bytes": 30905,
+          "git_blob_sha1": "6aed8b80763a2737bd108b04c71176e074f89ed1"
+        },
+        {
+          "path": "example_batch.msgpack",
+          "size_bytes": 738368,
+          "sha256": "0ce74dd8e433ce4a8a1534c4ab9687d9fc3e444b3eece750047dcb22125d73ff"
+        }
+      ]
+    },
+    {
+      "id": "octo-base",
+      "repository": "rail-berkeley/octo-base",
+      "revision": "39d6c88fdbbcf6f841481a7d732f68c612d04609",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "size_bytes": 1581,
+          "git_blob_sha1": "0a7d438d1a5b51d839a2af7fe8a1e60ee29afca7"
+        },
+        {
+          "path": "300000/commit_success.txt",
+          "size_bytes": 100,
+          "git_blob_sha1": "82de332956f1575fe2a2e97c7a5491571d938296"
+        },
+        {
+          "path": "300000/default/checkpoint",
+          "size_bytes": 809848679,
+          "sha256": "a16e66b6aac743afca4d9a830e32291362237212c50843d1ac0895270ea441fe"
+        },
+        {
+          "path": "300000/default/commit_success.txt",
+          "size_bytes": 108,
+          "git_blob_sha1": "7478f26e0f995f7c64b2900afc63300bddad9d31"
+        },
+        {
+          "path": "README.md",
+          "size_bytes": 3317,
+          "git_blob_sha1": "d854caead199ac58b624ceea761a6b85300bd324"
+        },
+        {
+          "path": "config.json",
+          "size_bytes": 3646,
+          "git_blob_sha1": "4600629bf313b2d30bc63490ff1e98ca0bf56b65"
+        },
+        {
+          "path": "dataset_statistics.json",
+          "size_bytes": 30905,
+          "git_blob_sha1": "6aed8b80763a2737bd108b04c71176e074f89ed1"
+        },
+        {
+          "path": "example_batch.msgpack",
+          "size_bytes": 738368,
+          "sha256": "0ce74dd8e433ce4a8a1534c4ab9687d9fc3e444b3eece750047dcb22125d73ff"
+        }
+      ]
+    }
+  ],
+  "validation_status": "NOT_VERIFIED",
+  "tokenizer": {
+    "id": "t5-base",
+    "repository": "google-t5/t5-base",
+    "revision": "a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1",
+    "files": [
+      {
+        "path": "config.json",
+        "size_bytes": 1208,
+        "git_blob_sha1": "c360f5f4046ca9d7f2ea7d098126ecabc596fbe5"
+      },
+      {
+        "path": "spiece.model",
+        "size_bytes": 791656,
+        "git_blob_sha1": "4e28ff6ebdf584f5372d9de68867399142435d9a"
+      },
+      {
+        "path": "tokenizer.json",
+        "size_bytes": 1389353,
+        "git_blob_sha1": "41911369be79611d82d152725113e66206bd7b79"
+      }
+    ],
+    "encode_with_model": false
+  }
+}

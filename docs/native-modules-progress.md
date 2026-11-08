@@ -449,3 +449,8 @@ JAX采样RNG、动作集成与夹爪语义，不把当前HF默认权重版本未
 确认进程退出后启动第五轮同清单、HTTPS、4 workers，日志 `robodojo-full-assets-download-5.log`。
 第五轮仍在进行；不在持锁期间运行同资产预检。Simpler策略环境独立安装正在进行，
 固定Octo 1.0、两套权重revision及T5 tokenizer清单，不引用现有Simpler模拟器环境。
+
+Simpler独立Octo准备已形成固定来源清单、100包依赖锁、缓存优先安装器与原始策略加载入口。
+详见[Simpler原生接入](simpler-native-evaluation.md)。7项定向测试通过，两个源码版本检查通过；
+27个临时fixture文件、90,112字节已按清单清理。环境安装仍在下载缺失包，真实推理与闭环未验证；
+本单元按WIP保存，不标记官方原生通过。尚未接入策略通信、冻结/队列及前端执行。

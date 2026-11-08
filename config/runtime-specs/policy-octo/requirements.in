@@ -1,0 +1,27 @@
+# Original Octo 1.0 JAX; Simpler's fixed installation uses Flax 0.8.1.
+--find-links https://storage.googleapis.com/jax-releases/jax_cuda_releases.html
+jax[cuda12_pip]==0.4.20
+numpy==1.24.3
+scipy==1.12.0
+ml-dtypes==0.2.0
+flax==0.8.1
+chex==0.1.85
+optax==0.1.5
+orbax-checkpoint==0.4.4
+tensorstore==0.1.45
+# TensorFlow owns the native Lanczos3 image preprocessing.
+tensorflow==2.15.0
+tensorflow-probability==0.23.0
+distrax==0.1.5
+transformers==4.37.2
+tokenizers==0.15.2
+huggingface-hub==0.24.7
+sentencepiece==0.1.99
+ml-collections==0.1.1
+matplotlib==3.8.3
+einops==0.7.0
+transforms3d==0.4.2
+# The pinned JAX wheel targets cuDNN 8.9; the old extra has no upper bound.
+nvidia-cudnn-cu12==8.9.7.29
+setuptools==69.5.1
+wheel==0.44.0
