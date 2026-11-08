@@ -18,6 +18,7 @@ const supported = [
   ['robotwin-easy-hard.v2', 'robotwin', '原生双臂协议'],
   ['robocasa-target50-pretrain.v2', 'robocasa', '原生同划分评测'],
   ['robocasa-target50-target.v2', 'robocasa', '原生迁移测试'],
+  ['robodojo-simulation42.v1', 'robodojo', '原生验收待完成'],
 ]
 const record = (id = supported[0][0], overrides = {}) => ({
   archived: false, binding: {catalog_status: 'current', planner_status: 'current'},
@@ -43,7 +44,7 @@ test('only exact current protocols offer their own qualification workspace', () 
   }
 })
 
-test('historical, paused and unknown protocols never fall back to LIBERO', () => {
+test('historical and unknown protocols never fall back to LIBERO', () => {
   for (const id of ['libero-full130-platform-adapter.v1', 'robotwin-easy-hard.v1',
     'robocasa-target50-pretrain.v1', 'robocasa-target50-target.v1']) {
     assert.equal(protocolInfo(id).label, '历史协议')
@@ -53,17 +54,25 @@ test('historical, paused and unknown protocols never fall back to LIBERO', () =>
     assert.equal(status.view, null)
     assert.match(status.reason, /不能自动升级/)
   }
-  for (const id of ['robodojo-simulation42.v1', 'robodojo-simulation42.v2']) {
-    assert.equal(protocolInfo(id).label, '暂缓接入')
-    assert.match(protocolInfo(id).reason, /暂缓/)
-    assert.equal(planAvailability(record(id)).view, null)
-    assert.equal(planAvailability(record(id)).canExecute, false)
-  }
-  for (const id of ['', 'future.v1', 'libero-full130-reference.v2', 'constructor', '__proto__']) {
+  for (const id of ['', 'future.v1', 'libero-full130-reference.v2', 'robodojo-simulation42.v2', 'constructor', '__proto__']) {
     assert.equal(protocolInfo(id).label, '未知协议')
+    assert.equal(protocolInfo(id).canCreatePlan, false)
     assert.equal(planAvailability(record(id)).view, null)
     assert.equal(planAvailability(record(id)).canExecute, false)
   }
+})
+
+test('ManiSkill metadata distinguishes the official example from custom candidates without granting execution', () => {
+  for (const id of ['maniskill-ppo-readme-example.v1', 'maniskill-ppo-checkpoints.v1']) {
+    const info = protocolInfo(id)
+    assert.equal(info.benchmark, 'ManiSkill')
+    assert.equal(info.canCreatePlan, true)
+    assert.equal(info.view, null)
+    assert.equal(planAvailability(record(id)).canExecute, false)
+    assert.match(info.label, /执行接入中/)
+  }
+  assert.match(protocolInfo('maniskill-ppo-readme-example.v1').label, /官方示例/)
+  assert.match(protocolInfo('maniskill-ppo-checkpoints.v1').label, /自定义/)
 })
 
 test('archive and any missing or noncurrent binding close qualification navigation', () => {

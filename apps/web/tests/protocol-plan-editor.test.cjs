@@ -43,7 +43,7 @@ async function preview(h, value = summary()) {
 test('three-step draft separates protocol nature, coverage and opt-in parameters', async () => {
   const h = await loaded()
   assert.match(text(h.tree), /未保存草稿/)
-  for (const id of ['robodojo-simulation42.v1', 'robocasa-target50-pretrain.v1']) {
+  for (const id of ['robocasa-target50-pretrain.v1']) {
     assert.equal(nodes(h.tree).find(node => node?.type === 'option' && node.props.value === id).props.disabled, true)
   }
   await scope(h)
@@ -56,6 +56,25 @@ test('three-step draft separates protocol nature, coverage and opt-in parameters
   const body = JSON.parse(find(h, '/protocol-plans/preview')[0].init.body)
   assert.equal(body.configuration_ids, undefined); assert.equal(body.overrides, undefined)
   assert.ok(button(h, '保存为新方案')); assert.ok(button(h, '保存为任务集'))
+  h.unmount()
+})
+
+test('pending native execution still permits planning while fixed controls remain visible and immutable', async () => {
+  const ms = {...protocol('maniskill-ppo-readme-example.v1'), benchmark_id:'maniskill',
+    allowed_overrides:['episodes','eval_seeds']}
+  const h = editor({catalog:[ms]})
+  find(h, '/evaluation-protocols/' + ms.id)[0].resolve(ms); await h.flush()
+  assert.match(text(h.tree), /官方示例 · 执行接入中/)
+  await scope(h); await parameters(h)
+  assert.match(text(h.tree), /评分步数上限 600/)
+  checkbox(h).props.onChange({target:{checked:true}}); await h.flush()
+  assert.ok(input(h, '调整每配置回合数') && input(h, '调整评测种子'))
+  assert.equal(input(h, '调整评分步数上限'), undefined)
+  assert.equal(input(h, '调整机器人本体'), undefined)
+  assert.equal(input(h, '调整控制方式'), undefined)
+  input(h, '调整每配置回合数').props.onChange({target:{value:'2'}}); await h.flush()
+  button(h, '生成确认预览').props.onClick()
+  assert.deepEqual(JSON.parse(find(h, '/protocol-plans/preview')[0].init.body).overrides, {episodes:2})
   h.unmount()
 })
 

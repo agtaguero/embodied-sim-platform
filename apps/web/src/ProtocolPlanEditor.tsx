@@ -37,13 +37,13 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
   useEffect(() => {
     if (protocolId || !active) return
     const preferred = catalog.find(item => item.id === 'libero-benchmark-default.v1')
-    const first = preferred || catalog.find(item => protocolInfo(item.id).view !== null)
+    const first = preferred || catalog.find(item => protocolInfo(item.id).canCreatePlan)
     if (first) setProtocolId(first.id)
   }, [active, catalog, protocolId])
 
   useEffect(() => {
     if (!active || !protocolId || protocol?.id === protocolId) return
-    if (protocolInfo(protocolId).view === null) {setError('该协议仅供历史查阅，不能用于新建方案。请选择当前支持的协议。'); return}
+    if (!protocolInfo(protocolId).canCreatePlan) {setError('该协议仅供历史查阅，不能用于新建方案。请选择当前支持的协议。'); return}
     const controller = new AbortController()
     setLoading(true); setError('')
     void (async () => {
@@ -88,7 +88,7 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
     if (dirty) {setPendingProtocolId(id); return}
     applyProtocol(id)
   }
-  const canCreate = !!protocol && protocolInfo(protocol.id).view !== null
+  const canCreate = !!protocol && protocolInfo(protocol.id).canCreatePlan
   const canPreview = canCreate && (coverage === 'complete' || selected.length > 0)
   const previewDraft = async () => {
     if (!active || !protocol || !canPreview || actionRequest.current) return
@@ -139,6 +139,7 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
     return distinct.length === 1 ? distinct[0] : distinct.length ? `按配置分别取值（${distinct.length} 种）` : displayValue(protocol?.defaults?.[field])
   }
   const fields = parameterFields.filter(([key]) => key !== 'initial_state_indices' || protocol?.benchmark_id === 'libero')
+  const overrideFields = fields.filter(([key]) => !protocol?.allowed_overrides || protocol.allowed_overrides.includes(key))
   const info = protocolInfo(protocolId)
   const origin = sourceAttached ? initialSource.current : undefined
 
@@ -152,11 +153,11 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
     {loading && <p role="status">读取协议与默认参数…</p>}
     <fieldset disabled={!!busy} className="protocol-editor-fields"><legend className="sr-only">评测方案草稿</legend>
       {step === 1 && <div className="protocol-step-panel">
-        <label>版本化协议<select aria-label="版本化协议" value={protocolId} onChange={event => chooseProtocol(event.target.value)}><option value="" disabled>请选择协议版本</option>{catalog.map(item => <option key={item.id} value={item.id} disabled={protocolInfo(item.id).view === null}>{protocolInfo(item.id).title || item.name}{protocolInfo(item.id).view === null ? ' · 仅历史查阅' : ''}</option>)}</select></label>
+        <label>版本化协议<select aria-label="版本化协议" value={protocolId} onChange={event => chooseProtocol(event.target.value)}><option value="" disabled>请选择协议版本</option>{catalog.map(item => <option key={item.id} value={item.id} disabled={!protocolInfo(item.id).canCreatePlan}>{protocolInfo(item.id).title || item.name}{!protocolInfo(item.id).canCreatePlan ? ' · 仅历史查阅' : ''}</option>)}</select></label>
         {pendingProtocolId && <div className="protocol-note" role="alert" aria-label="确认放弃当前协议草稿"><strong>切换到 {protocolInfo(pendingProtocolId).title}？</strong><p>切换将放弃当前协议的任务范围、参数调整和预览；草稿名称会保留。</p><div className="protocol-actions"><button type="button" className="button secondary" onClick={() => setPendingProtocolId('')}>保留当前草稿</button><button type="button" className="button danger" onClick={() => applyProtocol(pendingProtocolId)}>放弃范围与参数并切换协议</button></div></div>}
         {protocolId && <div className="protocol-note"><strong>协议性质：{info.label}</strong><p>{info.reason}</p><p>模型范围：{info.modelScope}</p><p>下一步可选择完整目录或任务子集，覆盖范围将单独记录。</p></div>}
         {protocol && <div className="protocol-metrics"><div><span>协议配置</span><strong>{protocol.expected_configurations ?? configurations.length}</strong></div><div><span>基础任务</span><strong>{protocol.expected_base_tasks ?? new Set(configurations.map(item => item.task_id)).size}</strong></div><div><span>协议参考案例</span><strong>{protocol.expected_cases.toLocaleString()}</strong></div></div>}
-        {!protocol && !loading && protocolId && info.view !== null && <button type="button" className="button secondary" onClick={() => setRetry(value => value + 1)}>重试读取协议</button>}
+        {!protocol && !loading && protocolId && info.canCreatePlan && <button type="button" className="button secondary" onClick={() => setRetry(value => value + 1)}>重试读取协议</button>}
         <div className="protocol-actions"><button type="button" className="button primary" disabled={!canCreate || loading || !!pendingProtocolId} onClick={() => setStep(2)}>下一步：范围与参数</button></div>
       </div>}
       {step === 2 && protocol && <div className="protocol-step-panel">
@@ -181,7 +182,7 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
         <dl className="protocol-defaults">{fields.filter(([field]) => ['episodes', 'max_steps', 'eval_seeds', 'warmup_steps'].includes(field)).map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{defaultValue(field)}</dd></div>)}</dl>
         <details><summary>其他默认参数与初态规则</summary><dl className="protocol-defaults">{fields.filter(([field]) => !['episodes', 'max_steps', 'eval_seeds', 'warmup_steps'].includes(field)).map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{defaultValue(field)}</dd></div>)}</dl></details>
         <label className="protocol-adjust-toggle"><input type="checkbox" checked={adjust} onChange={event => {setAdjust(event.target.checked); changed()}}/>调整协议参数</label>
-        {adjust && <div className="protocol-overrides"><p>只填写需要覆盖的参数；留空沿用协议。参数改变会记录为自定义条件。</p><div className="protocol-form">{fields.map(([field, label]) => <label key={field}>{label}<input aria-label={`调整${label}`} value={values[field] || ''} placeholder="留空沿用协议" onChange={event => {setValues(old => ({...old, [field]: event.target.value})); changed()}}/><small>协议默认：{defaultValue(field)}{field === 'eval_seeds' || field === 'initial_state_indices' ? '；多个值用逗号分隔' : ''}</small></label>)}</div></div>}
+        {adjust && <div className="protocol-overrides"><p>只填写需要覆盖的参数；留空沿用协议。参数改变会记录为自定义条件。</p><div className="protocol-form">{overrideFields.map(([field, label]) => <label key={field}>{label}<input aria-label={`调整${label}`} value={values[field] || ''} placeholder="留空沿用协议" onChange={event => {setValues(old => ({...old, [field]: event.target.value})); changed()}}/><small>协议默认：{defaultValue(field)}{field === 'eval_seeds' || field === 'initial_state_indices' ? '；多个值用逗号分隔' : ''}</small></label>)}</div></div>}
         </div>}
       </div>}
       {step === 3 && preview && <div className="protocol-step-panel protocol-preview" aria-label="草稿确认预览">

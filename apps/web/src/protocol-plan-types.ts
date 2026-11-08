@@ -15,6 +15,7 @@ export type ProtocolSummary = {
 }
 export type Protocol = ProtocolSummary & {
   configurations: Configuration[]; defaults?: Record<string, unknown>
+  allowed_overrides?: string[]
   initialization?: {kind: string; state_indices?: number[]; [field: string]: unknown}
 }
 export type Selection = {
@@ -69,6 +70,7 @@ export function buildSelection(protocol: Protocol, coverage: 'complete' | 'subse
   if (adjust) for (const [field, raw] of Object.entries(values)) {
     const value = raw.trim()
     if (!value) continue
+    if (protocol.allowed_overrides && !protocol.allowed_overrides.includes(field)) throw new Error('该协议不允许调整此参数：' + field)
     if (field === 'robot_id' || field === 'controller') {overrides[field] = value; continue}
     if (field === 'eval_seeds' || field === 'initial_state_indices') {
       const parts = value.split(',').map(item => item.trim())

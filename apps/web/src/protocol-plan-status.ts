@@ -5,12 +5,13 @@ export type ProtocolInfo = {
   benchmark: string
   label: string
   view: ProtocolExecutionView | null
+  canCreatePlan: boolean
   modelScope: string
   reason: string
 }
 
 const liberoModels = '支持 LIBERO Panda 接口的固定模型版本；模型资格需在执行页核对。'
-const protocols: Record<string, ProtocolInfo> = {
+const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
   'libero-benchmark-default.v1': {
     title: 'LIBERO · 基准默认协议', benchmark: 'LIBERO', label: '基准作者默认规则', view: 'libero',
     modelScope: liberoModels,
@@ -41,6 +42,16 @@ const protocols: Record<string, ProtocolInfo> = {
     modelScope: 'π0.5 · RoboCasa PandaOmron 专属 pretrain checkpoint；target 使用该版本做迁移测试。',
     reason: 'target 使用 pretrain checkpoint 做迁移测试；不表示已使用 target 专属训练权重。',
   },
+  'maniskill-ppo-readme-example.v1': {
+    title: 'ManiSkill · 官方 PPO 调用示例', benchmark: 'ManiSkill', label: '官方示例 · 执行接入中', view: null,
+    modelScope: '固定 PushCube / Panda / 关节增量 PPO 权重；state 观测，无图像输入。',
+    reason: '锁定 v3.0.1 README 的单环境、1000步、seed 1 示例，即20个原生回合。不是通用榜单协议；原生小规模冒烟已有证据，预检、队列和前端执行仍待接入。',
+  },
+  'maniskill-ppo-checkpoints.v1': {
+    title: 'ManiSkill · 固定 PPO 权重自定义验证', benchmark: 'ManiSkill', label: '自定义 · 执行接入中', view: null,
+    modelScope: '11个任务、26组任务/机器人/原生控制模式专属权重，不能互换。',
+    reason: '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；26组候选组合尚未全部通过原生闭环。',
+  },
 }
 
 const historical: Record<string, {title: string; benchmark: string}> = {
@@ -52,20 +63,20 @@ const historical: Record<string, {title: string; benchmark: string}> = {
 
 /** Exact protocol IDs define navigation capability, never runtime admission. */
 export function protocolInfo(id: string): ProtocolInfo {
-  if (Object.prototype.hasOwnProperty.call(protocols, id)) return {...protocols[id]}
+  if (Object.prototype.hasOwnProperty.call(protocols, id)) return {...protocols[id], canCreatePlan: true}
   if (id === 'robodojo-simulation42.v1') return {
     title: 'RoboDojo · 42 基础任务',
-    benchmark: 'RoboDojo', label: '原生验收待完成', view: 'robodojo',
+    benchmark: 'RoboDojo', label: '原生验收待完成', view: 'robodojo', canCreatePlan: true,
     modelScope: '固定 Pi05 / arx_x5 / seed 0 检查点；仅匹配机器人、相机与14维双臂关节动作。',
     reason: '保留官方参考范围；当前执行仅支持seed 0子集及减少案例预算。环境、原生闭环和录像仍需验收，不提供官方成绩。',
   }
   if (Object.prototype.hasOwnProperty.call(historical, id)) return {
-    ...historical[id], label: '历史协议', view: null,
+    ...historical[id], label: '历史协议', view: null, canCreatePlan: false,
     modelScope: '历史协议不提供当前模型执行入口。',
     reason: '保留原协议身份与案例快照；不能自动升级为当前版本或重新执行。',
   }
   return {
-    title: id || '未知协议', benchmark: '未识别', label: '未知协议', view: null,
+    title: id || '未知协议', benchmark: '未识别', label: '未知协议', view: null, canCreatePlan: false,
     modelScope: '尚未确认此协议的模型与执行能力。',
     reason: '此协议版本未列入当前能力范围；仅保留记录，不推断执行入口。',
   }

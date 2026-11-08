@@ -44,7 +44,7 @@ def create(client, *, selected=None, name="Frozen subset", path="/api/protocol-p
 def test_catalog_resolves_configuration_defaults_without_execution(api):
     client, _ = api
     catalog = client.get("/api/evaluation-protocols").json()["items"]
-    assert len(catalog) == 7 and all(not item["executable"] for item in catalog)
+    assert len(catalog) == 9 and all(not item["executable"] for item in catalog)
     assert [item["id"] for item in catalog if item["benchmark_id"] == "robotwin"] == [ROBOTWIN]
     assert client.get("/api/evaluation-protocols/robotwin-easy-hard.v1").status_code == 404
     protocol = client.get("/api/evaluation-protocols/" + LIBERO).json()

@@ -124,6 +124,8 @@ def expand_plan(protocol_id: str, *, expected_sha256: str | None = None,
     selected = _select(configs, task_ids, configuration_ids, groups)
     saved_states = protocol["initialization"]["kind"] == "saved_initial_states"
     changes = _overrides({} if overrides is None else overrides, saved_states=saved_states)
+    if "allowed_overrides" in protocol and set(changes) - set(protocol["allowed_overrides"]):
+        raise ProtocolError("Protocol only permits overrides: " + ", ".join(protocol["allowed_overrides"]))
     missing = _missing_reasons({} if dependency_blockers is None else dependency_blockers,
                                {item["id"] for item in selected})
     reference_count = sum(item["episodes"] * len(item["eval_seeds"]) for item in selected)
@@ -165,6 +167,8 @@ def expand_plan(protocol_id: str, *, expected_sha256: str | None = None,
                     _integer(candidate_seed_start, "candidate_seed_start", 0,
                              protocol["initialization"]["candidate_seed_max"])
                     scenario.update(candidate_seed_start=candidate_seed_start, actual_seed=None)
+                elif scenario["kind"] == "native_rng_stream":
+                    scenario["actual_episode_seed"] = None
                 else:
                     scenario["actual_layout_id"] = None
                 policy_seed = None

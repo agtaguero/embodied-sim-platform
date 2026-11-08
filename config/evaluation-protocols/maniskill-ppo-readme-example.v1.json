@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "version": 1,
+  "benchmark_id": "maniskill",
+  "executable": false,
+  "sources": [
+    {
+      "id": "maniskill",
+      "repository": "https://github.com/mani-skill/ManiSkill",
+      "revision": "a4a4f9272ad64b1564035874b605ceb687b63ed8",
+      "files": [
+        {
+          "path": "mani_skill/envs/tasks/quadruped/quadruped_reach.py",
+          "sha256": "14efe31beee47bb2c9eb0c28ca5c3c736dfcf03a081df8ab8cf840f4c2caa44f",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/quadruped/quadruped_reach.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/lift_peg_upright.py",
+          "sha256": "3c8679d25368418edd3a7bd5d43d2122cdd209369350e91f8d471ab9f6fb8063",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/lift_peg_upright.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/pick_cube.py",
+          "sha256": "6f881f11151bd124a4ec6d1189e86e20b17d366aa1cbcc6e2f751f1f5bb03ed1",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/pick_cube.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/poke_cube.py",
+          "sha256": "d44ba52e03747e8acc9739ef0b7e871e482b79a7072fdcb26ebaa70690f8a0ed",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/poke_cube.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/pull_cube.py",
+          "sha256": "8aad0889a6dc40f693299467da01f42efea396a7b7889027d74c182a4a82723f",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/pull_cube.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/push_cube.py",
+          "sha256": "8ae1536c13fae2fe8f5c84be0c60ff40a6acd625e738dfafc056ec333a16e0d8",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/push_cube.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/push_t.py",
+          "sha256": "8d72c32f1d5c6bae4b661098dbd25a3b415016f35dfb0be7124e13bcf40c4561",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/push_t.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/roll_ball.py",
+          "sha256": "ab8085ab8981bcedc711ebfa0f9cd3893e7f26bf0c5a66b68059e4ea7f97ba1a",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/roll_ball.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/stack_cube.py",
+          "sha256": "ff14d7a4a1822da564f3bdbdbd95a7486cbc3832f722e8f18a80421a8fc8b697",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/stack_cube.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/two_robot_pick_cube.py",
+          "sha256": "a9d04870547320e56f9185bd8b3a6f1dc789213fe3b3a0c213b894aece617782",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/two_robot_pick_cube.py"
+        },
+        {
+          "path": "mani_skill/envs/tasks/tabletop/two_robot_stack_cube.py",
+          "sha256": "811245f627469b4da1265ee90648421df5c8a1c60331147a48a4a8b917b25d9e",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/tasks/tabletop/two_robot_stack_cube.py"
+        },
+        {
+          "path": "mani_skill/vector/wrappers/gymnasium.py",
+          "sha256": "66784e43ea5def67c265a5b716716f3e19d723c05c39640046bce7ec073decca",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/vector/wrappers/gymnasium.py"
+        },
+        {
+          "path": "mani_skill/utils/wrappers/record.py",
+          "sha256": "014c549f972ac0ff38942883e055abaab8ca468e88beff2f5cd6740947d80d9a",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/utils/wrappers/record.py"
+        },
+        {
+          "path": "mani_skill/utils/wrappers/flatten.py",
+          "sha256": "a85c59d8e3aa59d5de29f73ae82f6ddff2611e8bdf955e3799b11c76783c8cae",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/utils/wrappers/flatten.py"
+        },
+        {
+          "path": "mani_skill/utils/structs/types.py",
+          "sha256": "86451c45e986ce7f789e01edecaa9ba6c3f89a08c3960ddb212ca0cf4499e156",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/utils/structs/types.py"
+        },
+        {
+          "path": "mani_skill/envs/sapien_env.py",
+          "sha256": "459196c275764eaf53ccba8e154e3207036399e54c8bdd45f9e7d0919970464b",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/mani_skill/envs/sapien_env.py"
+        }
+      ]
+    },
+    {
+      "id": "maniskill_ppo",
+      "repository": "https://github.com/mani-skill/ManiSkill",
+      "revision": "a4a4f9272ad64b1564035874b605ceb687b63ed8",
+      "files": [
+        {
+          "path": "examples/baselines/ppo/ppo.py",
+          "sha256": "3fa4818861d428480244aae889bc679b2c8e89b59d6289014003c266a84dbab0",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/examples/baselines/ppo/ppo.py"
+        },
+        {
+          "path": "examples/baselines/ppo/ppo_fast.py",
+          "sha256": "ffe4f019513de92d2d2e6638126422865bf24e06390f77df68e71a1d2e237f77",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/examples/baselines/ppo/ppo_fast.py"
+        },
+        {
+          "path": "examples/baselines/ppo/README.md",
+          "sha256": "5554ddc43a52c325ccae8d4e706c18445559a8076085f482880b781e00addc6e",
+          "url": "https://raw.githubusercontent.com/mani-skill/ManiSkill/a4a4f9272ad64b1564035874b605ceb687b63ed8/examples/baselines/ppo/README.md"
+        }
+      ]
+    },
+    {
+      "id": "platform",
+      "repository": "local:sim-platform",
+      "revision": "45349327023a81ac8890bb3c35035410ef3b0df8",
+      "files": [
+        {
+          "path": "config/runtime-specs/maniskill/ppo-checkpoints.json",
+          "sha256": "68f148b74e9c961aaff96b28857c696b6aacf878e60dd2a3c68febd70fa8e02b"
+        }
+      ]
+    }
+  ],
+  "defaults": {
+    "episodes": 20,
+    "eval_seeds": [
+      1
+    ],
+    "max_time_seconds": null,
+    "warmup_steps": 0,
+    "warmup_action": null,
+    "control_frequency_hz": 20,
+    "simulation_frequency_hz": 100
+  },
+  "initialization": {
+    "kind": "native_rng_stream",
+    "scenario_resolution": "unresolved_native_episode_seed",
+    "seed_rule": "native_reset_stream",
+    "sampling": "Original ppo.py seeds Python/NumPy/Torch and both environments once; its subsequent reset and autoreset advance the native stream. Never reseed per episode. Geometry reconfiguration frequency is 1."
+  },
+  "success": {
+    "signals": [
+      "episode.success_once",
+      "episode.success_at_end"
+    ],
+    "source": "mani_skill/vector/wrappers/gymnasium.py",
+    "termination": "Original eval_partial_reset=False ignores native terminations until the registered task horizon; retain both success metrics."
+  },
+  "statistics": {
+    "metrics": [
+      "success_once",
+      "success_at_end",
+      "return",
+      "episode_len",
+      "reward"
+    ],
+    "denominator": "All requested complete native episodes per fixed checkpoint/task/control/seed binding; execution exceptions are not task failures.",
+    "aggregation": "Native arithmetic mean within each invocation. Keep different checkpoints and controllers separate; no published cross-checkpoint aggregate is claimed.",
+    "incomplete_rule": "Missing, partial, inconsistent or exceptional execution cannot become a completed binding or silently reduce its denominator."
+  },
+  "execution_contract": {
+    "entrypoint": "examples/baselines/ppo/ppo.py",
+    "num_eval_envs": 1,
+    "num_eval_steps_rule": "episodes * registered native task horizon",
+    "observation": "original state vector, no reordering, added images or preprocessing",
+    "action": "original deterministic Agent output into the native controller; multi-robot flattening remains upstream",
+    "reset": "native seed/reset/autoreset sequence, no platform per-case reset",
+    "recording": "original RecordEpisode writes trajectories and one native rendered video per episode",
+    "robot_and_controller_overrides": false,
+    "recorded_video_frequency_hz": 30,
+    "warmup": "No extra platform warmup; the original environment reset retains its internal initialization steps."
+  },
+  "track": {
+    "status": "no_comparable_published_score",
+    "requirement": "The README recipe and published demonstration checkpoints do not establish a matching official leaderboard score."
+  },
+  "blockers": [
+    {
+      "code": "native_lifecycle_pending",
+      "detail": "Small native PushCube smoke tests do not grant scheduling, model admission or full regression qualification."
+    },
+    {
+      "code": "frozen_runtime_and_assets_pending",
+      "detail": "Complete current runtime, task/robot/asset and execution identity preflight is required."
+    }
+  ],
+  "id": "maniskill-ppo-readme-example.v1",
+  "scope_basis": "official_reference",
+  "name": "ManiSkill PPO · 官方 PushCube 调用示例",
+  "configurations": [
+    {
+      "id": "maniskill-ppo.PushCube-v1.pd_joint_delta_pos",
+      "task_id": "PushCube-v1",
+      "groups": {
+        "control_mode": "pd_joint_delta_pos",
+        "robot": "panda"
+      },
+      "robot_id": "panda",
+      "controller": "pd_joint_delta_pos",
+      "max_steps": 50,
+      "checkpoint_id": "maniskill-ppo.PushCube-v1.pd_joint_delta_pos",
+      "checkpoint_sha256": "3651c85eb5635e80aa39c5775fb238f0f5b0ae85a5eefb75dcf4ed6226e56d2a",
+      "robot_ids": [
+        "panda"
+      ],
+      "observation_dimension": 35,
+      "action_dimension": 8,
+      "task_definition": {
+        "path": "mani_skill/envs/tasks/tabletop/push_cube.py",
+        "sha256": "8ae1536c13fae2fe8f5c84be0c60ff40a6acd625e738dfafc056ec333a16e0d8"
+      }
+    }
+  ],
+  "expected_base_tasks": 1,
+  "expected_configurations": 1,
+  "expected_cases": 20,
+  "reference_scope": {
+    "official_recipe": "README PushCube evaluation example: num_eval_envs=1, num_eval_steps=1000, default seed=1 and joint-delta controller",
+    "platform_selection": "Fixed demonstration checkpoint selection is platform-bound; other tasks/controllers and their 20-episode budgets are custom",
+    "official_score_available": false
+  },
+  "allowed_overrides": [
+    "episodes",
+    "eval_seeds"
+  ]
+}

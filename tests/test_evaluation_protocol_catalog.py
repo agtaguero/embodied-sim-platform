@@ -20,9 +20,12 @@ ROBOTWIN = "robotwin-easy-hard.v2"
 PRETRAIN = "robocasa-target50-pretrain.v2"
 TARGET = "robocasa-target50-target.v2"
 ROBODOJO = "robodojo-simulation42.v1"
+MANISKILL = "maniskill-ppo-readme-example.v1"
+MANISKILL_CUSTOM = "maniskill-ppo-checkpoints.v1"
 EXPECTED = {"libero-benchmark-default.v1": (130, 130, 2600), LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
             ROBOTWIN: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
-            TARGET: (50, 50, 2500), ROBODOJO: (42, 54, 6300)}
+            TARGET: (50, 50, 2500), ROBODOJO: (42, 54, 6300),
+            MANISKILL: (1, 1, 20), MANISKILL_CUSTOM: (11, 26, 520)}
 
 
 @pytest.fixture(scope="module")
@@ -44,7 +47,7 @@ def test_complete_reference_case_counts_keep_every_blocked_member(identifier, fu
     assert len({case["case_id"] for case in plan["cases"]}) == count
     assert all(case["status"] == "BLOCKED" and case["blockers"] for case in plan["cases"])
     assert not plan["official_execution_ready"]
-    assert plan["classification"] == ("custom" if identifier == ADAPTER else "complete")
+    assert plan["classification"] == ("custom" if identifier in {ADAPTER, MANISKILL_CUSTOM} else "complete")
 
 
 def test_catalog_lists_only_pinned_metadata_and_returns_independent_snapshots():
