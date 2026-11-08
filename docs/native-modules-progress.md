@@ -551,3 +551,10 @@ Octo断点续传修复：两次真实`ChunkedEncodingError`均来自Hub响应中
 接续重点：等待原任务安装/下载的同时，清理其他前端测试中仍引用已退役
 `EvaluationWorkbench`/quick模式的旧断言（已发现`libero-task-workspace.test.cjs`和
 `polling.test.cjs`），保留当前执行/恢复/停止等共享行为覆盖。代码完成前不重复全量扫描。
+
+异步任务状态核对：Octo原安装工具会话返回143，旧uv PID 637434确已退出，环境仍为0个
+dist-info；已通过同一setup脚本缓存优先恢复，日志`simpler-native/install-octo-cache-resume-2.log`。
+新日志只下载cuDNN，已完成TensorFlow无需重下；未完成UV临时目录保留，未称为有效安装包。
+恢复记录`simpler-native/install-octo-resume-2.json`。RoboDojo旧工具会话也返回143，但
+宿主timeout PID 641140/下载PID 641141仍存活，故第七轮继续原进程，绝不因外层退出重启。
+后续应按这两个PID和下载锁观察其真正终态。Octo模型第三轮进程继续，独立API PID 642507仍活着。
