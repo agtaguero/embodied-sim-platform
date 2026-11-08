@@ -161,6 +161,15 @@ refreshToken，已修正；失败与最终构建日志均保留。现有打包�
 RoboDojo 首轮30分钟续传以124退出，已确认宿主无残留 aria2/python 下载进程；
 保留 partial/control 文件后启动第二轮，日志 `robodojo-minimal/checkpoint-resume-2.log`。
 
+
+2026-11-08 真实浏览器小验证：使用已修复组件和隔离 fake API 的 RoboCasa fixture，
+观察“案例1·执行中”自动变为“任务成功”，全局刷新后证据请求由6增至7。
+390×844视口下 document/clientWidth 与 scrollWidth 均为375，无横向溢出。
+保留截图 `robocasa-refresh-narrow.jpg` 与 fixture 源文件/摘要清单于 maintenance；
+Vite 临时服务已退出143，临时入口已移出 apps/web，未写入真实评测数据。
+首次 fixture 样式路径错误已修正，底层 screenshot API 失败后通过 CUA 截图接口成功。
+这不是完整浏览器验收：其余工作台、实际API、缩放、失败/加载组合仍待覆盖。
+
 1. 统一新版入口；移除旧创建/执行 API、页面、深链接、模型默认快速试跑及过期代码；
    先区分共享依赖，避免影响训练、资源管理或合成。
 2. 盘点评测计划、结果、录像及数据库关联，生成具体删除范围等待用户确认。
