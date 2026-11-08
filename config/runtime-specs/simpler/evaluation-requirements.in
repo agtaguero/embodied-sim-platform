@@ -1,0 +1,6 @@
+# Native simpler_env.utils.visualization imports these even for evaluation.
+matplotlib==3.8.3
+mediapy==1.2.2
+# Preserve the already installed simulator's numerical and image packages.
+numpy==1.24.4
+pillow==12.3.0

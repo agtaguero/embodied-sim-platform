@@ -12,11 +12,38 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLERS = {
     "setup_local.sh": [], "setup_runtimes.sh": ["cpu"],
-    "setup_libero.sh": [], "setup_simpler.sh": [], "setup_robocasa.sh": [],
+    "setup_libero.sh": [], "setup_simpler.sh": [], "setup_octo.sh": [], "setup_robocasa.sh": [],
     "setup_robotwin.sh": [], "setup_maniskill.sh": [], "setup_pi05.sh": [],
     "setup_oft.sh": [], "setup_oft_converter.sh": [], "setup_groot17.sh": [], "setup_isaaclab.sh": [],
     "setup_generation_portable.sh": ["mujoco"], "setup_benchmark_rpc.sh": [],
 }
+
+
+@pytest.mark.parametrize("cache_miss", [False, True])
+def test_simpler_evaluation_only_uses_cache_before_network(tmp_path, cache_miss):
+    root = workspace(tmp_path, "setup_simpler.sh")
+    shutil.copyfile(ROOT / "scripts/setup/runtime_installation.py", root / "scripts/setup/runtime_installation.py")
+    executable(root / ".venv/bin/python", '#!/bin/sh\nexec /usr/bin/python3 "$@"\n')
+    executable(root / ".runtimes/envs/simpler/bin/python", "#!/bin/sh\nexit 91\n")
+    recorder = '''#!/usr/bin/python3
+import json, os, sys
+with open(os.environ['CALL_LOG'], 'a') as stream:
+    stream.write(json.dumps({'argv': sys.argv[1:], 'link_mode': os.environ['UV_LINK_MODE']}) + '\\n')
+if '--dry-run' in sys.argv and os.environ['CACHE_MISS'] == '1':
+    print('Would download 1 package', file=sys.stderr)
+'''
+    executable(root / ".runtimes/tools/bin/uv", recorder)
+    env = environment(tmp_path)
+    log = tmp_path / "calls.jsonl"
+    env.update(CALL_LOG=str(log), CACHE_MISS=str(int(cache_miss)))
+    subprocess.run(["bash", str(root / "scripts/setup/setup_simpler.sh"), "--evaluation-only"],
+                   env=env, cwd=tmp_path, check=True, capture_output=True, timeout=10)
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert len(calls) == 2 and calls[0]["argv"][-2:] == ["--offline", "--dry-run"]
+    assert ("--offline" in calls[1]["argv"]) is not cache_miss
+    assert all(row["link_mode"] == "copy" for row in calls)
+    assert all(str(root / ".runtimes/envs/simpler/bin/python") in row["argv"] for row in calls)
+    assert all(any(arg.endswith("simpler/evaluation-requirements.lock") for arg in row["argv"]) for row in calls)
 
 
 def workspace(tmp_path, script):

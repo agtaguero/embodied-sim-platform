@@ -103,3 +103,34 @@ Unix socket 通信，仅传送原生 `reset`、`step`、`visualize_epoch` 的参
 12个无引用临时fixture文件、8192字节已清理，清单
 `../octo-native-foundation-completed-tests-files.jsonl.gz`。
 这些测试使用控制面fixture，不是Octo模型前向或真实模拟器闭环。
+
+## 原生首帧与安装缓存修正（2026-11-09）
+
+首帧诊断首次因缺少matplotlib而在原生evaluator导入阶段失败，日志
+`first-camera/native.log`保留。原始visualization还依赖mediapy；新增固定
+`evaluation-requirements.in/lock`及 `bash scripts/setup/setup_simpler.sh --evaluation-only`。
+安装器先检查缓存，只在明确缺包时联网；默认完整安装也使用同一缓存助手，editable构建
+使用本环境已有构建工具且不联网。实际新增27包，numpy 1.24.4、scipy 1.10.1、
+Pillow 12.3.0、SAPIEN 2.2.2、Gymnasium 0.29.1均保持原值。
+
+新目录 `first-camera-retry` 的原始evaluator初始化和reset成功，随后在第一次策略step
+保存图像并主动结束诊断，没有发出任何动作。叠方块任务、WidowX、3rd_view_camera，
+uint8 RGB 480×640×3，画面已目视检查。它仅证明此任务首帧可取得，不是模型或回合成功。
+`evaluator-runtime-imports.json`核验导入仅来自本模拟器环境及其固定源码，没有导入TF/JAX/Octo。
+首帧NPY/PNG保留供后续真实模型前向使用。宿主PATH没有ffmpeg；本环境已有
+imageio-ffmpeg 0.5.1的4.2.2静态编码器，后续须固定其摘要与原生录像调用路径，不能跳过录像。
+
+安装器定向4 passed（42 deselected）；32个无引用fixture文件、131,072字节已清理，
+清单 `../simpler-evaluator-setup-completed-tests-files.jsonl.gz`。`install-evaluator.log`
+记录真实缓存优先安装；`compile-evaluator-offline.log`保留mediapy元数据缓存缺失原因。
+
+随后发现uv缓存以外的wheelhouse保留了可兼容旧JAX的6个CUDA大包，约1.75GB。
+原Octo安装尚未向site-packages写入任何依赖；先在独立候选锁中离线验证100包解析，
+再核对本任务uv PID身份并发送SIGINT，原会话明确退出130。
+新锁仅改变cuBLAS、cuFFT、cuSOLVER、cuSPARSE、NCCL、NVRTC六个版本，复用
+`.cache/wheels/robodojo-pi05`中的安装包；这不是跨环境引用，安装仍使用copy模式。
+缓存目录不存在时可联网获取同一固定版本。编译输出中可选本地find-links移交安装器按存在性添加，
+锁文件保留JAX官方wheel索引，不绑定其他机器未必存在的本机缓存目录。
+证据 `octo-cache-candidate-comparison.json`、`octo-install-cached-replan.json`、
+`compile-cache-reuse.log`；新安装 `install-octo-cache-reuse.log`仅需下载cuDNN 8和TensorFlow，
+当前尚未完成或执行模型前向。候选dry-run曾因未带JAX专用索引失败，最终锁已保留该索引。

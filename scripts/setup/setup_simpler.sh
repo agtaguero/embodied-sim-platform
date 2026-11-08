@@ -9,6 +9,23 @@ sim_platform_require_uv "$uv_bin"
 source_dir="$(sim_platform_source_dir "$project_dir" "simpler-source")"
 runtime_dir="$(sim_platform_env_dir "$project_dir" "simpler")"
 revision="eddb5690749a1e34267807c0f7b5eede323918d7"
+install_cached() {
+  local status=0
+  "$project_dir/.venv/bin/python" "$project_dir/scripts/setup/runtime_installation.py" --install-from-cache "$@" || status=$?
+  if [[ "$status" -eq 3 ]]; then
+    "$@"
+  elif [[ "$status" -ne 0 ]]; then
+    return "$status"
+  fi
+}
+if [[ "${1:-}" == '--evaluation-only' && "$#" -eq 1 ]]; then
+  [[ -x "$runtime_dir/bin/python" ]] || { echo 'Prepare the independent Simpler environment first.' >&2; exit 1; }
+  install_cached "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/simpler/evaluation-requirements.lock"
+  exit
+elif [[ "$#" -ne 0 ]]; then
+  echo 'Usage: setup_simpler.sh [--evaluation-only]' >&2
+  exit 2
+fi
 if [[ ! -d "$source_dir/.git" ]]; then
   git clone --no-checkout https://github.com/simpler-env/SimplerEnv.git "$source_dir"
   git -C "$source_dir" checkout --detach "$revision"
@@ -16,8 +33,9 @@ fi
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$revision" ]] || { echo 'Simpler source revision mismatch; refusing to overwrite.' >&2; exit 1; }
 git -C "$source_dir" submodule update --init --depth 1
 [[ -x "$runtime_dir/bin/python" ]] || "$uv_bin" venv --python "${SIMPLER_PYTHON:-3.10}" "$runtime_dir"
-"$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/simpler/requirements.txt"
-"$uv_bin" pip install --python "$runtime_dir/bin/python" --no-deps --editable "$source_dir/ManiSkill2_real2sim" --editable "$source_dir"
+install_cached "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/simpler/requirements.txt"
+install_cached "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/simpler/evaluation-requirements.lock"
+"$uv_bin" pip install --python "$runtime_dir/bin/python" --offline --no-deps --no-build-isolation --editable "$source_dir/ManiSkill2_real2sim" --editable "$source_dir"
 cd "$project_dir"
 "$runtime_dir/bin/python" config/runtime-specs/simpler/generate_catalog.py "$source_dir" "$runtime_dir/tasks.generated.json"
 cmp config/runtime-specs/simpler/tasks.json "$runtime_dir/tasks.generated.json"

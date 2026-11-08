@@ -17,6 +17,12 @@ git -C "$source_dir" diff --quiet HEAD -- || { echo 'Octo tracked source has mod
 "$runtime_dir/bin/python" -I -c 'import sys; assert sys.version_info[:3] == (3,10,12), sys.version'
 export UV_LINK_MODE=copy
 install_command=("$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/policy-octo/requirements.lock")
+# This is an installation-package cache, not another environment's libraries.
+# The large compatible CUDA wheels are already retained here after cache slimming.
+wheelhouse="$project_dir/.cache/wheels/robodojo-pi05"
+if [[ -d "$wheelhouse" ]]; then
+  install_command+=(--find-links "$wheelhouse")
+fi
 offline_status=0
 "$project_dir/.venv/bin/python" "$project_dir/scripts/setup/runtime_installation.py" --install-from-cache "${install_command[@]}" || offline_status=$?
 if [[ "$offline_status" -eq 3 ]]; then
