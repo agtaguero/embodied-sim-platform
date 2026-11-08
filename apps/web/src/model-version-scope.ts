@@ -34,10 +34,10 @@ export function modelVersionScope(model: ScopedModel): ModelVersionScope {
     view: 'libero', benchmarkIds: ['libero'],
   }
   return {
-    label: '单臂检查点', robot: 'Panda；其他机器人按任务适配',
+    label: 'LIBERO 检查点', robot: 'Panda',
     io: '双相机 + 状态 + 指令 → 7 维单臂动作',
-    description: 'LIBERO 使用原生 Panda 接口；ManiSkill、SIMPLER、RoboTwin、RoboCasa 使用实验适配。RoboTwin 仅控制一臂，RoboCasa 保持底盘与躯干；实际可运行任务需检查资源与运行条件。',
-    view: 'libero', benchmarkIds: ['libero', 'maniskill', 'simpler', 'robotwin', 'robocasa'],
+    description: '此检查点针对 LIBERO Panda；选择固定评测方案后检查任务、初态和执行资格。',
+    view: 'libero', benchmarkIds: ['libero'],
   }
 }
 
@@ -49,7 +49,7 @@ export function modelExecutionHref(model: ScopedModel & Pick<Model, 'id'>, bench
   return workspaceHref('evaluation', scope.view, {
     algorithm: model.algorithm,
     model: model.id,
-    ...(scope.view === 'libero' ? {benchmark} : {}),
+    ...(scope.view === 'libero' ? {page: 'new'} : {}),
   })
 }
 

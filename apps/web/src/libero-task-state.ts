@@ -1,11 +1,8 @@
-export type LiberoTaskPage = 'list' | 'new' | 'detail' | 'quick'
+export type LiberoTaskPage = 'list' | 'new' | 'detail'
 
 export function liberoTaskPage(params: URLSearchParams): LiberoTaskPage {
-  if (params.get('page') === 'quick') return 'quick'
   if (params.get('execution')) return 'detail'
   if (params.get('page') === 'new' || params.get('plan')) return 'new'
-  // Model-target links used the benchmark parameter before explicit task modes.
-  if (!params.get('page') && params.get('benchmark')) return 'quick'
   if (!params.get('page') && params.get('model')) return 'new'
   return 'list'
 }

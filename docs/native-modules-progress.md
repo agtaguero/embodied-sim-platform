@@ -36,6 +36,19 @@
 
 ## G1：评测模块（进行中：入口与依赖盘点）
 
+2026-11-08 第一项实现：删除 ModelCenter 内的旧快速试跑表单、批次轮询与创建代码，
+移除任务页按钮和 quick 路由模式；模型入口指向固定方案新建。三个 LIBERO 检查点
+仅显示 LIBERO，不再给出控制单侧双臂或固定底盘等跨基准实验入口。删除6个无引用
+的前端旧类型。`npm --prefix apps/web run build` 通过；实际 TypeScript 函数执行检查
+覆盖三个检查点的固定方案链接、四种跨基准拒绝以及旧 quick 参数不再进入执行表单。
+真实浏览器验收尚未执行，待新版工作台完整后覆盖，不能以构建代替浏览器验证。
+
+共享依赖发现：`resource_evaluation/service.py` 仍保存到 evaluation_plans 表；
+`resource_evaluation` 测试和运行历史仍使用 evaluation-batches 读取接口。
+因此下一步先拆分这些读取/资源执行职责，再删除旧计划创建与执行 API。
+`integration.make_evaluation_protocol` 仍供新版 protocol_execution 和模型准入使用，
+不能随旧快速试跑一并删除。`POST /api/evaluations` 尚待删除，旧后端未全部退役。
+
 1. 统一新版入口；移除旧创建/执行 API、页面、深链接、模型默认快速试跑及过期代码；
    先区分共享依赖，避免影响训练、资源管理或合成。
 2. 盘点评测计划、结果、录像及数据库关联，生成具体删除范围等待用户确认。

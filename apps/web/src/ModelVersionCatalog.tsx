@@ -13,11 +13,6 @@ export default function ModelVersionCatalog({models, selectedId, loading, benchm
   const scope = selected && modelVersionScope(selected)
   const target = scope?.benchmarkIds.includes(benchmarkId) ? benchmarkId : scope?.benchmarkIds[0]
   const native = scope?.view !== 'libero'
-  const targetDescription = native ? scope?.description : target === 'libero'
-    ? 'LIBERO · Panda 单臂接口。进入任务页后检查任务兼容性、运行环境与资产。'
-    : target === 'robotwin' ? '实验适配：单臂策略控制一侧，另一侧保持。原生双臂评测请选择 RoboTwin 专用版本。'
-    : target === 'robocasa' ? '实验适配：复用单臂动作，底盘与躯干保持。原生移动操作评测请选择 RoboCasa 专用版本。'
-    : '实验适配：观测与动作由适配器转换；具体机器人和可运行任务需在任务页检查。'
   return <section className="model-version-catalog" aria-label="固定模型版本">
     <div className="model-version-list">
       <div className="model-version-list-heading"><h2>固定版本</h2><span>{models.length} 个版本</span></div>
@@ -36,9 +31,9 @@ export default function ModelVersionCatalog({models, selectedId, loading, benchm
         <div className="model-version-heading"><div><span>{scope.label} · {selected.id.slice(0, 8)}</span><h2>{selected.name}</h2></div><span className="model-admission-status">{modelAdmissionLabel(selected)}</span></div>
         <dl className="model-version-facts"><div><dt>机器人与控制</dt><dd>{scope.robot}</dd></div><div><dt>观测与动作</dt><dd>{scope.io}</dd></div><div><dt>版本来源</dt><dd>{selected.model_kind === 'external_policy_v2' ? `${selected.family_name} / v${selected.version} · 外部服务` : '本地固定权重'}</dd></div><div><dt>登记时间</dt><dd>{registeredAt(selected.created_at)}</dd></div></dl>
         <div className="model-version-target">
-          <label>评测目标<select aria-label="模型版本评测目标" value={target} onChange={event => onBenchmark(event.target.value)}>{scope.benchmarkIds.map(id => <option key={id} value={id}>{benchmarks.find(item => item.id === id)?.name || benchmarkNames[id] || id}{scope.view === 'libero' && id !== 'libero' ? ' · 实验适配' : ''}</option>)}</select></label>
-          <p>{targetDescription}</p>
-          <a className="button primary" href={modelExecutionHref(selected, target)}>{native ? '选择固定方案并检查资格' : '选择任务并检查适配'}<ArrowRight size={16}/></a>
+          <label>评测目标<select aria-label="模型版本评测目标" value={target} onChange={event => onBenchmark(event.target.value)}>{scope.benchmarkIds.map(id => <option key={id} value={id}>{benchmarks.find(item => item.id === id)?.name || benchmarkNames[id] || id}</option>)}</select></label>
+          <p>{scope.description}</p>
+          <a className="button primary" href={modelExecutionHref(selected, target)}>选择固定方案并检查资格<ArrowRight size={16}/></a>
           <small>检查通过表示当前接口已验证；执行资格在下一步确认，任务成功率由实际评测产生。</small>
         </div>
         <details className="model-version-evidence" key={selected.id}><summary>版本身份与验证证据</summary>
