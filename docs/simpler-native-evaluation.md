@@ -180,3 +180,21 @@ Octo前向或闭环。160个无引用fixture文件36,143,104字节已清理，�
 共享工具/planner身份改变后，确认隔离数据库无活动运行，再停止旧服务并启动第9轮，
 见 `api-server-restart-9.json` 和 `../robodojo-live-server-9.log`；后续须新冻结，旧记录不改写。
 环境安装与RoboDojo资产下载仍进行中；G1及依赖链未验收，暂不合入main。
+
+## 独立进程监督与案例证据（2026-11-09）
+
+新增双进程监督，复用OwnedProcesses的启动门、PID身份和进程组回收；先等待Octo原子发布
+就绪记录，再启动原始evaluator，未发送任何探测推理/reset。短私有Unix socket目录避开
+Linux路径长度限制。策略随最终RPC关闭正常退出；两进程均成功退出且完成回收后才收集结果。
+取消、启动/总时限、日志预算或任一进程非零退出均保留执行异常，不伪造任务失败；
+回收异常向上传递以阻止过早释放容量。具体队列/冻结接线仍待完成。
+
+结果收集核对调用身份、完整布尔结果与原生均值，按原生episode ID关联唯一录像及动作图，
+拒绝缺失、重复、成功状态不一致或外部软链接。保存各文件摘要；动作图不冒充可读回轨迹，
+录像完整解码另行验证，当前collector不自行标记已解码或官方成绩可比。
+
+定向35 passed，`supervision-host.log/xml`，包括真实子进程与通信fixture，非模型验收。
+首轮沙箱socket受限，测试未完成并退出130，`supervision-tests.log`保留；宿主限时测试退出0。
+清理两轮无引用fixture 254文件、892,928字节，
+清单 `../simpler-supervision-completed-tests-files.jsonl.gz`，日志/JUnit保留。
+Octo环境安装与RoboDojo第六轮资产下载仍有实际I/O，未重复启动。

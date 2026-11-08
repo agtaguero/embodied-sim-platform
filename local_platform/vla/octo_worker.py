@@ -30,11 +30,15 @@ def main():
         import os
         import sys
         # Do not send a warmup frame or reset: both would change the native stream.
-        with args.ready.open("x") as stream:
+        temporary = args.ready.with_suffix(".tmp")
+        if args.ready.exists():
+            raise FileExistsError("Use a fresh policy readiness path")
+        with temporary.open("x") as stream:
             json.dump({"schema": "native-policy-ready.v1", "pid": os.getpid(),
                 "identity": args.identity, "python": sys.executable, "socket": str(args.socket),
                 "checkpoint_id": config["checkpoint_id"], "initial_native_rng": policy.rng.tolist(),
                 "validation_status": "LOADED_NOT_QUALIFIED"}, stream)
+        temporary.replace(args.ready)
 
     serve(args.socket, args.identity, {name: getattr(policy, name)
           for name in ("reset", "step", "visualize_epoch")}, ready=ready)
