@@ -39,29 +39,6 @@ test('retired benchmark directory links open saved plans and preserve encoded co
   }
 })
 
-test('single-model execution pauses reads while hidden and retains the unsubmitted seed', async () => {
-  const benchmark = {id: 'libero', name: 'LIBERO', backends: [], tasks: [{id: 'task', name: 'Task', suite: 'libero_10'}]}
-  const h = harness('ModelCenter.tsx', {active: false, model: {id: 'model'}, benchmarks: [benchmark], refreshToken: 0, showNotice() {}, onSelectRun() {}}, undefined, 'EvaluationWorkbench')
-  assert.equal(h.requests.length, 0)
-  h.update({active: true})
-  assert.equal(h.requests.length, 1)
-  h.requests[0].resolve({items: [{task_id: 'task', level: 'DIRECT', readiness: 'READY', runnable: true}]}); await h.flush()
-  const seedLabel = nodes(h.tree).find(node => node?.type === 'label' && text(node).startsWith('起始随机种子'))
-  const seed = nodes(seedLabel).find(node => node?.type === 'input')
-  assert.ok(seed)
-  seed.props.onChange({target: {value: '123'}}); await h.flush()
-  h.update({active: false, refreshToken: 1})
-  await h.advance(10000)
-  assert.equal(h.requests.length, 1)
-  h.update({active: true})
-  assert.equal(h.requests.length, 2)
-  const restored = nodes(h.tree).find(node => node?.type === 'label' && text(node).startsWith('起始随机种子'))
-  assert.equal(nodes(restored).find(node => node?.type === 'input').props.value, 123)
-  h.update({active: false})
-  assert.equal(h.requests[1].init.signal.aborted, true)
-  h.unmount()
-})
-
 test('fixed execution workspace restores exactly the requested plan and keeps the loaded controller on re-entry', async () => {
   const h = harness('ProtocolExecutionPanel.tsx', {planId: 'saved-plan', active: true, onNavigate() {}}, undefined, 'ProtocolExecutionWorkspace')
   assert.equal(h.requests.map(item => item.url).join(','), '/protocol-plans/saved-plan')

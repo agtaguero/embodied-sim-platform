@@ -120,3 +120,25 @@ grpcio 1.62.3 / protobuf 4.25.8 / Torch 2.9.0+cu128。`wandb` 仅用于训练分
   当前26组再次完成输入冻结（`preflight-service-all-candidates.json`）；仍待真实队列闭环和前端。
 - 三轮临时fixture已核验无进程引用并清理1886文件、131,227,648字节，
   逐文件清单见 `native-ledger-completed-tests-*`；真实两回合录像和轨迹继续保留。
+
+前端创建与真实队列冒烟（2026-11-09）：
+
+- 真实浏览器从新版方案编辑器创建 `pp-a90b4d9faf414db4bd2ed62b741b39ab`，
+  基于官方调用示例明确改为两回合自定义条件；再冻结执行
+  `msk-99c5e559afc546caa0fb499f060da904`，前端提交运行 `092c3af6f4a5433e`。
+- 原始PPO完成2×50步，执行异常0；全部打印指标及两个episode seed
+  与此前相同配置的独立原生冒烟一致，见 `frontend-native-smoke-comparison.json`。
+  不据此宣称其余25组或完整协议通过。
+- 页面经轮询自动由初始化变为完成；实际点击两个案例录像均取得512×512媒体、
+  readyState=4，API为按案例范围请求；另外完整解码各51帧，见
+  `frontend-video-browser.json`、`frontend-video-decode.json`。解码报告单独保存，
+  不重写已封存的原始结果或将其 `video_decode_verified` 标志伪改为true。
+- 默认桌面与390×844窄窗口观察无文字重叠；窄屏检查无横向溢出。截图
+  `frontend-summary.jpg`、`frontend-narrow.jpg`。缩放快捷键未改变实际缩放，
+  因此缩放测试尚未通过；完整错误状态、多配置等浏览器覆盖留待阶段统一验收。
+- 前端共享任务界面、保留两基准不同指标与相机语义；输入预检在全局刷新后失效，
+  离页后迟到响应不触发导航。32项定向前端测试及production build通过，
+  仍有既有大chunk警告。首次测试中的两个新断言误读刷新计数/空格，修正后通过；
+  清除仍测试已删除旧快速执行组件的过期用例，其他导航行为保留。
+- 原生进程退出及容量释放已只读核验，见 `frontend-cleanup-capacity.json`。
+  本次小规模产物保留用于后续证据展示与正式验收对照；不是全量回归。

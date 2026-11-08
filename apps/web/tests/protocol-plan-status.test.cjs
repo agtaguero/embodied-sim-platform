@@ -19,6 +19,8 @@ const supported = [
   ['robocasa-target50-pretrain.v2', 'robocasa', '原生同划分评测'],
   ['robocasa-target50-target.v2', 'robocasa', '原生迁移测试'],
   ['robodojo-simulation42.v1', 'robodojo', '原生验收待完成'],
+  ['maniskill-ppo-readme-example.v1', 'maniskill', '官方示例 · 待原生验收'],
+  ['maniskill-ppo-checkpoints.v1', 'maniskill', '自定义 · 待原生验收'],
 ]
 const record = (id = supported[0][0], overrides = {}) => ({
   archived: false, binding: {catalog_status: 'current', planner_status: 'current'},
@@ -62,14 +64,14 @@ test('historical and unknown protocols never fall back to LIBERO', () => {
   }
 })
 
-test('ManiSkill metadata distinguishes the official example from custom candidates without granting execution', () => {
+test('ManiSkill metadata distinguishes the official example from custom candidates without granting native admission', () => {
   for (const id of ['maniskill-ppo-readme-example.v1', 'maniskill-ppo-checkpoints.v1']) {
     const info = protocolInfo(id)
     assert.equal(info.benchmark, 'ManiSkill')
     assert.equal(info.canCreatePlan, true)
-    assert.equal(info.view, null)
-    assert.equal(planAvailability(record(id)).canExecute, false)
-    assert.match(info.label, /执行接入中/)
+    assert.equal(info.view, 'maniskill')
+    assert.equal(planAvailability(record(id)).canExecute, true)
+    assert.match(info.label, /待原生验收/)
   }
   assert.match(protocolInfo('maniskill-ppo-readme-example.v1').label, /官方示例/)
   assert.match(protocolInfo('maniskill-ppo-checkpoints.v1').label, /自定义/)

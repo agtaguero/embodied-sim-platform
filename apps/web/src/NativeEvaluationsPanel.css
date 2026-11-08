@@ -1,0 +1,21 @@
+.native-eval-workspace { display: grid; gap: 18px; min-width: 0; line-height: 1.65; }
+.native-eval-heading, .native-eval-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.native-eval-heading { justify-content: space-between; }
+.native-eval-heading h2, .native-eval-card h3, .native-eval-stream h4, .native-eval-case h4 { margin: 0 0 8px; overflow-wrap: anywhere; }
+.native-eval-eyebrow { margin: 0 0 4px; color: var(--muted, #667085); font-size: 13px; }
+.native-eval-note { margin: 0; padding: 12px 16px; background: #f3f6fb; border-radius: 10px; color: #475467; }
+.native-eval-card { min-width: 0; padding: 20px; background: white; border: 1px solid #e3e8ef; border-radius: 14px; }
+.native-eval-workspace p, .native-eval-workspace button, .native-eval-workspace label { overflow-wrap: anywhere; }
+.native-eval-workspace p { margin-top: 8px; margin-bottom: 12px; }
+.native-eval-form, .native-eval-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.native-eval-form { margin: 18px 0; }
+.native-eval-form label, .native-eval-budget { display: grid; gap: 6px; min-width: 0; }
+.native-eval-form input, .native-eval-form select, .native-eval-budget input { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid #ccd4df; border-radius: 8px; box-sizing: border-box; }
+.native-eval-budget { max-width: 300px; margin: 16px 0; }
+.native-eval-stream { min-width: 0; border-top: 1px solid #e3e8ef; padding-top: 16px; }
+.native-eval-case { margin-top: 20px; border-top: 1px solid #e3e8ef; padding-top: 16px; }
+.native-eval-videos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.native-eval-videos figure { margin: 0; min-width: 0; }
+.native-eval-videos video { display: block; width: 100%; aspect-ratio: 4 / 3; background: #101828; border-radius: 8px; }
+.native-eval-videos figcaption { padding-top: 6px; color: #667085; font-size: 13px; }
+@media (max-width: 600px) { .native-eval-card { padding: 14px; } .native-eval-actions .button { white-space: normal; } }

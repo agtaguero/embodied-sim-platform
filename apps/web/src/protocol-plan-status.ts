@@ -1,4 +1,4 @@
-export type ProtocolExecutionView = 'libero' | 'robotwin' | 'robocasa' | 'robodojo'
+export type ProtocolExecutionView = 'libero' | 'robotwin' | 'robocasa' | 'robodojo' | 'maniskill'
 
 export type ProtocolInfo = {
   title: string
@@ -43,12 +43,12 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     reason: 'target 使用 pretrain checkpoint 做迁移测试；不表示已使用 target 专属训练权重。',
   },
   'maniskill-ppo-readme-example.v1': {
-    title: 'ManiSkill · 官方 PPO 调用示例', benchmark: 'ManiSkill', label: '官方示例 · 执行接入中', view: null,
+    title: 'ManiSkill · 官方 PPO 调用示例', benchmark: 'ManiSkill', label: '官方示例 · 待原生验收', view: 'maniskill',
     modelScope: '固定 PushCube / Panda / 关节增量 PPO 权重；state 观测，无图像输入。',
-    reason: '锁定 v3.0.1 README 的单环境、1000步、seed 1 示例，即20个原生回合。不是通用榜单协议；原生小规模冒烟已有证据，预检、队列和前端执行仍待接入。',
+    reason: '锁定 v3.0.1 README 的单环境、1000步、seed 1 示例，即20个原生回合。不是通用榜单协议；原生小规模冒烟已有证据，现可核验输入并提交原生执行，完整验收仍待完成。',
   },
   'maniskill-ppo-checkpoints.v1': {
-    title: 'ManiSkill · 固定 PPO 权重自定义验证', benchmark: 'ManiSkill', label: '自定义 · 执行接入中', view: null,
+    title: 'ManiSkill · 固定 PPO 权重自定义验证', benchmark: 'ManiSkill', label: '自定义 · 待原生验收', view: 'maniskill',
     modelScope: '11个任务、26组任务/机器人/原生控制模式专属权重，不能互换。',
     reason: '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；26组候选组合尚未全部通过原生闭环。',
   },
