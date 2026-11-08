@@ -60,11 +60,11 @@ test('three-step draft separates protocol nature, coverage and opt-in parameters
 })
 
 test('pending native execution still permits planning while fixed controls remain visible and immutable', async () => {
-  const ms = {...protocol('maniskill-ppo-readme-example.v1'), benchmark_id:'maniskill',
+  const ms = {...protocol('simpler-octo-bridge.v1'), benchmark_id:'simpler',
     allowed_overrides:['episodes','eval_seeds']}
   const h = editor({catalog:[ms]})
   find(h, '/evaluation-protocols/' + ms.id)[0].resolve(ms); await h.flush()
-  assert.match(text(h.tree), /官方示例 · 执行接入中/)
+  assert.match(text(h.tree), /官方脚本 · 接入验证中/)
   await scope(h); await parameters(h)
   assert.match(text(h.tree), /评分步数上限 600/)
   checkbox(h).props.onChange({target:{checked:true}}); await h.flush()

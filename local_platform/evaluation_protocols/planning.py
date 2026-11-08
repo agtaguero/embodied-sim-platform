@@ -124,6 +124,9 @@ def expand_plan(protocol_id: str, *, expected_sha256: str | None = None,
     selected = _select(configs, task_ids, configuration_ids, groups)
     saved_states = protocol["initialization"]["kind"] == "saved_initial_states"
     changes = _overrides({} if overrides is None else overrides, saved_states=saved_states)
+    native_episode_ids = protocol["initialization"].get("episode_ids") if protocol["initialization"]["kind"] == "native_episode_ids" else None
+    if native_episode_ids is not None and changes.get("episodes", protocol["defaults"]["episodes"]) > len(native_episode_ids):
+        raise ProtocolError("Requested episodes exceed the fixed native episode-ID range")
     if "allowed_overrides" in protocol and set(changes) - set(protocol["allowed_overrides"]):
         raise ProtocolError("Protocol only permits overrides: " + ", ".join(protocol["allowed_overrides"]))
     missing = _missing_reasons({} if dependency_blockers is None else dependency_blockers,
@@ -169,12 +172,16 @@ def expand_plan(protocol_id: str, *, expected_sha256: str | None = None,
                     scenario.update(candidate_seed_start=candidate_seed_start, actual_seed=None)
                 elif scenario["kind"] == "native_rng_stream":
                     scenario["actual_episode_seed"] = None
+                elif scenario["kind"] == "native_episode_ids":
+                    scenario["native_episode_id"] = native_episode_ids[ordinal]
                 else:
                     scenario["actual_layout_id"] = None
                 policy_seed = None
                 if protocol["initialization"].get("seed_rule") == "base_eval_seed_plus_episode_index":
                     policy_seed = eval_seed + ordinal
                     _integer(policy_seed, "policy_seed", 0, 2**31 - 1)
+                elif protocol["initialization"].get("seed_rule") == "policy_rng_once_per_invocation":
+                    policy_seed = eval_seed
                 identity = {"protocol_sha256": protocol["sha256"], "configuration_sha256": config["sha256"],
                             "configuration_id": config["id"], "eval_seed": eval_seed,
                             "episode_index": ordinal, "scenario": scenario, "policy_seed": policy_seed}

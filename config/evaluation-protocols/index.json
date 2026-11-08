@@ -45,6 +45,11 @@
       "id": "maniskill-ppo-checkpoints.v1",
       "file": "maniskill-ppo-checkpoints.v1.json",
       "sha256": "7460f5be9f2306458d6b245f490534afdc9872959647745edca1502ac9221213"
+    },
+    {
+      "id": "simpler-octo-bridge.v1",
+      "file": "simpler-octo-bridge.v1.json",
+      "sha256": "1c83ac04371fdd0d8bc8f6b3e613a97e2c9f0973c72d98e49ade6f5e6b48dc6c"
     }
   ]
 }

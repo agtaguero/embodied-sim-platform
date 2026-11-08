@@ -50,7 +50,12 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
   'maniskill-ppo-checkpoints.v1': {
     title: 'ManiSkill · 固定 PPO 权重自定义验证', benchmark: 'ManiSkill', label: '自定义 · 待原生验收', view: 'maniskill',
     modelScope: '11个任务、26组任务/机器人/原生控制模式专属权重，不能互换。',
-    reason: '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；26组候选组合尚未全部通过原生闭环。',
+    reason: '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；26组已有单回合开发冒烟，完整验收仍待完成。',
+  },
+  'simpler-octo-bridge.v1': {
+    title: 'Simpler · Octo 1.0 Bridge 原生脚本', benchmark: 'Simpler', label: '官方脚本 · 接入验证中', view: null,
+    modelScope: 'Octo 1.0 small/base 固定权重，仅 WidowX Bridge 四任务，原生第三视角 RGB。',
+    reason: '4任务×2权重×3个策略RNG×24个原生episode ID，共576例。RNG只初始化策略，不作为环境reset seed；自定义预算保留从episode 0开始的前缀。可保存方案，原生执行入口和完整验收仍待完成。',
   },
 }
 

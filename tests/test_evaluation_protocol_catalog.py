@@ -22,10 +22,11 @@ TARGET = "robocasa-target50-target.v2"
 ROBODOJO = "robodojo-simulation42.v1"
 MANISKILL = "maniskill-ppo-readme-example.v1"
 MANISKILL_CUSTOM = "maniskill-ppo-checkpoints.v1"
+SIMPLER = "simpler-octo-bridge.v1"
 EXPECTED = {"libero-benchmark-default.v1": (130, 130, 2600), LIBERO: (130, 130, 6500), ADAPTER: (130, 130, 6500),
             ROBOTWIN: (50, 100, 10000), PRETRAIN: (50, 50, 2500),
             TARGET: (50, 50, 2500), ROBODOJO: (42, 54, 6300),
-            MANISKILL: (1, 1, 20), MANISKILL_CUSTOM: (11, 26, 520)}
+            MANISKILL: (1, 1, 20), MANISKILL_CUSTOM: (11, 26, 520), SIMPLER: (4, 8, 576)}
 
 
 @pytest.fixture(scope="module")

@@ -156,3 +156,27 @@ Simpler固定本环境imageio-ffmpeg 0.5.1内的4.2.2-static编码器，SHA256�
 桌面任务使用widowx，水槽任务使用widowx_sink_camera_setup；相机均为原生3rd_view_camera。
 三个新增画面已目视检查，分别保存在 `first-camera-carrot/spoon/eggplant`，
 原始报告、日志和NPY供后续真实策略对照保留。仍不等于任何模型闭环或正式评测通过。
+
+## 版本化方案与原生调用合同（2026-11-09）
+
+新增 `simpler-octo-bridge.v1`：4任务×2固定权重×3策略RNG×24原生episode ID，
+共576例、24次独立进程调用。桌面/水槽分别保持60/120步、5Hz控制、500Hz仿真。
+自定义仅开放次数和策略RNG，次数为从episode 0开始的1..24例前缀。
+策略RNG每次调用只初始化一次、跨回合连续，不作为环境reset seed或按episode递增。
+合同保留原脚本桌面/水槽、seed/权重/任务调用顺序，重试从首例和新策略实例开始。
+
+协议记录相机、TF缩放、历史/chunk/集成、ee_align2旋转、夹爪、终止及统计口径；
+20个锁定源码文件逐项摘要匹配，见 `protocol-source-inspection.json`。
+这不代表执行等价或官方成绩。前端允许保存/复制方案和任务集，显示接入验证中，
+不开放执行链接。ManiSkill文字区分26组单回合开发冒烟与完整验收。
+
+后端定向123 passed（1 warning），`protocol-plan-final.log/xml`；最终合同子集7 passed
+为重叠覆盖，`contract-final.log/xml`。前端23 passed，`protocol-web-final.log`，
+生产构建通过，`protocol-web-build.log`；已有大chunk提示保留。
+首轮旧目录数量及前端文案断言失败已修正，失败日志保留。未做本单元真实浏览器验收、
+Octo前向或闭环。160个无引用fixture文件36,143,104字节已清理，清单
+`../simpler-protocol-completed-tests-files.jsonl.gz`。
+
+共享工具/planner身份改变后，确认隔离数据库无活动运行，再停止旧服务并启动第9轮，
+见 `api-server-restart-9.json` 和 `../robodojo-live-server-9.log`；后续须新冻结，旧记录不改写。
+环境安装与RoboDojo资产下载仍进行中；G1及依赖链未验收，暂不合入main。

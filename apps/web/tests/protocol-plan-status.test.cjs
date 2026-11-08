@@ -27,6 +27,15 @@ const record = (id = supported[0][0], overrides = {}) => ({
   plan: {protocol: {id}}, ...overrides,
 })
 
+test('Simpler plans can be prepared without advertising unfinished execution', () => {
+  const info = protocolInfo('simpler-octo-bridge.v1')
+  assert.equal(info.canCreatePlan, true)
+  assert.equal(info.view, null)
+  assert.match(info.reason, /576例/)
+  assert.match(info.reason, /不作为环境reset seed/)
+  assert.equal(planAvailability(record('simpler-octo-bridge.v1')).canExecute, false)
+})
+
 test('only exact current protocols offer their own qualification workspace', () => {
   for (const [id, view, label] of supported) {
     const info = protocolInfo(id)
