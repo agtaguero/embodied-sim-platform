@@ -90,7 +90,8 @@ export default function RobodojoEvaluationsPanel({active, navigation, onNavigate
   useEffect(() => setAttemptOffset(0), [streamPath])
   const runId = navigation.get('attempt') || stream?.run_id || ''
   const attemptPath = streamPath && runId ? streamPath + '/attempts/' + encode(runId) : ''
-  const attempt = useResource<{phase: string; result: Result | null}>(attemptPath, active && !!attemptPath, stamp, !!stream?.can_cancel)
+  const attempt = useResource<{phase: string; result: Result | null}>(attemptPath, active && !!attemptPath, stamp,
+    !!stream && ['queued', 'running', 'cleaning_up'].includes(stream.status))
   const body = JSON.stringify({plan_id: planId, name: name.trim(), asset_component: asset})
   const validPreview = preview?.key === body ? preview : null
 
@@ -176,7 +177,8 @@ export default function RobodojoEvaluationsPanel({active, navigation, onNavigate
             {attempt.data.result.cases.some(row => Object.keys(row.videos).length > 0) && !attempt.data.result.video_decode_validated &&
               <p className="rdj-note">录像已按案例登记；完整解码校验尚未通过，不能作为已验收证据。</p>}
             {attempt.data.result.cases.length === 0 && <p>此次尚未产出原生案例结果或录像。</p>}
-            {attempt.data.result.execution_errors.examples.map((text, i) => <p className="alert error" key={i}>{text}</p>)}
+            {attempt.data.result.execution_errors.examples.length > 0 && <details><summary>查看执行异常详情</summary>
+              {attempt.data.result.execution_errors.examples.map((text, i) => <p className="alert error" key={i}>{text}</p>)}</details>}
             {attempt.data.result.cases.map(row => <article className="rdj-case" key={row.case_id}><h4>案例 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}</h4>
               <p>原生布局索引 {row.layout_id} · 原生得分 {row.score}</p><div className="rdj-videos">{Object.keys(row.videos).map(camera => <figure key={camera}>
                 <video controls preload="none" src={`/api${attemptPath}/cases/${encode(row.case_id)}/videos/${encode(camera)}`}/><figcaption>{camera}</figcaption></figure>)}</div>

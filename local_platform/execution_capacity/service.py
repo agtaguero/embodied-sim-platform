@@ -39,6 +39,10 @@ class CapacityConflict(RuntimeError):
     """The requested run or configuration conflicts with active work."""
 
 
+class InheritedLeaseBusy(CapacityConflict):
+    """A verified lease file is still locked by an inherited descriptor."""
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -420,7 +424,7 @@ class ExecutionCapacity:
                 try:
                     fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError as exc:
-                    raise CapacityConflict("An inherited worker still holds the lease; capacity remains reserved until release is retried") from exc
+                    raise InheritedLeaseBusy("An inherited worker still holds the lease; capacity remains reserved until release is retried") from exc
                 with self._transaction():
                     row = self._lease_row(lease)
                     if row["state"] != "releasing":

@@ -901,7 +901,21 @@ class Manager:
         service.assert_stopped(run_id)
         with self.proc_lock:
             lease = self.execution_leases[run_id]
-            lease.release(outcome=outcome)
+        from .execution_capacity import InheritedLeaseBusy
+        waiting = False
+        while True:
+            try:
+                lease.release(outcome=outcome)
+                break
+            except InheritedLeaseBusy:
+                if not waiting:
+                    self.store.log(run_id, "原生进程组已退出，等待继承容量锁的辅助进程结束。", "warning")
+                    waiting = True
+                # Preserve the lock and keep stop/control requests responsive.
+                # Identity, permission and other cleanup errors still propagate.
+                if self.stop.wait(.2):
+                    raise
+        with self.proc_lock:
             self.execution_leases.pop(run_id)
             self._pending_execution_cleanup.pop(run_id)
 

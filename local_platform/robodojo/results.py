@@ -21,18 +21,28 @@ def execution_errors(log_path):
     covered = False
     in_traceback = False
     example_index = None
+    pending_traceback = False
     with Path(log_path).open(errors="replace") as stream:
         for line in stream:
             if EXCEPTION_MARKER in line:
-                count += 1
+                example = line.split(EXCEPTION_MARKER, 1)[1].strip()[:1000]
+                # Gym logs an exception before re-raising it. The enclosing
+                # native evaluator then emits its marker and traceback again.
+                if pending_traceback:
+                    if example_index is not None:
+                        examples[example_index] = example
+                else:
+                    count += 1
+                    if len(examples) < 16:
+                        examples.append(example)
                 covered = True
                 in_traceback = False
                 example_index = None
-                if len(examples) < 16:
-                    examples.append(line.split(EXCEPTION_MARKER, 1)[1].strip()[:1000])
+                pending_traceback = False
             elif line.startswith("Traceback (most recent call last):"):
                 if not covered:
                     count += 1
+                    pending_traceback = True
                     example_index = len(examples) if len(examples) < 16 else None
                     if example_index is not None:
                         examples.append("Native Python traceback (no terminal exception line)")
@@ -47,6 +57,7 @@ def execution_errors(log_path):
                     in_traceback = False
             elif line.strip():
                 covered = False
+                pending_traceback = False
     return {"count": count, "examples": examples}
 
 

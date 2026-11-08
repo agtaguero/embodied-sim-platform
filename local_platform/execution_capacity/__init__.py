@@ -5,8 +5,9 @@ from .service import (
     CapacityOwnershipError,
     ExecutionCapacity,
     ExecutionLease,
+    InheritedLeaseBusy,
     LeaseLostError,
 )
 
 __all__ = ["CapacityConflict", "CapacityOwnershipError", "ExecutionCapacity",
-           "ExecutionLease", "LeaseLostError"]
+           "ExecutionLease", "InheritedLeaseBusy", "LeaseLostError"]

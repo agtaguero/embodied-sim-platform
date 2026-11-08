@@ -135,3 +135,10 @@ OSError: independent shutdown failure
 """)
     assert execution_errors(log) == {"count": 2, "examples": [
         "RuntimeError: native error", "OSError: independent shutdown failure"]}
+
+
+def test_gym_traceback_followed_by_native_marker_is_one_exception(tmp_path):
+    log = tmp_path / "native.log"
+    trace = 'Traceback (most recent call last):\n  File "gym.py", line 1, in make\nTypeError: missing object metadata\n'
+    log.write_text(trace + '[Eval] unhandled exception during reset/run_eval: TypeError: missing object metadata\n' + trace)
+    assert execution_errors(log) == {"count": 1, "examples": ["TypeError: missing object metadata"]}

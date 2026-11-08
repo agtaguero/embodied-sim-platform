@@ -1,6 +1,8 @@
 """Queue/capacity fault injection; no native simulator or model is loaded."""
 import threading
 import time
+import subprocess
+import sys
 from contextlib import contextmanager
 from types import SimpleNamespace
 
@@ -67,6 +69,49 @@ def queued(manager):
     run, _ = manager.store.create({"source_kind": "robotwin_native", "purpose": "model_evaluation",
                                   "benchmark_id": "robotwin", "task_id": "synthetic-task"}, {}, None)
     return run["id"]
+
+
+def test_native_cleanup_retries_inherited_lease_without_holding_control_lock(manager):
+    children, errors = [], []
+    identifier = queued(manager)
+
+    def execute(run_id):
+        child = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.buffer.read(1)"],
+                                 stdin=subprocess.PIPE, start_new_session=True,
+                                 pass_fds=manager.execution_fds(run_id))
+        children.append(child)
+        manager.store.update(run_id, status="cancelled")
+
+    manager.robotwin_execution.execute_environment = execute
+
+    def run():
+        try:
+            manager.execute(identifier)
+        except Exception as error:
+            errors.append(error)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    try:
+        wait_for(lambda: identifier in manager._pending_execution_cleanup)
+        wait_for(lambda: manager.compute_lock.snapshot()["active"][0]["state"] == "releasing")
+        assert manager.proc_lock.acquire(blocking=False)
+        manager.proc_lock.release()
+        assert identifier in manager.execution_leases
+        children[0].communicate(b"x", timeout=3)
+        thread.join(timeout=3)
+        assert not thread.is_alive() and not errors
+        assert manager.store.get(identifier)["status"] == "cancelled"
+        assert not manager.execution_leases and not manager._pending_execution_cleanup
+        lease = manager.compute_lock.claim("evaluation", "after-native-cleanup", timeout=0)
+        assert lease is not None
+        lease.release()
+    finally:
+        for child in children:
+            if child.poll() is None:
+                child.kill()
+            child.communicate(timeout=3)
+        thread.join(timeout=3)
 
 
 def test_bilateral_queue_routes_directly_and_holds_exclusive_lease_through_cleanup(manager):
