@@ -11,6 +11,21 @@
 仍未通过，不能据此标为官方原生评测；10000例完整评测仍待执行。
 详情见[模块进度](native-modules-progress.md)。
 
+同日新增 `robotwin_execution/reference.py` 与
+`scripts/validation/validate_robotwin_serial_reference.py`，先建立可运行的原生参考入口：
+直接导入未修改的锁定脚本，调用其 `load_task_args` 和完整 `eval_remote_policy`，
+仅把策略客户端接到现有独立模型进程。专家筛选、场景复用、关闭次序、指令生成、
+chunk执行、异常计数及录像均由原生函数负责。该入口尚未替换前端的v2执行器。
+当前真实 `stack_blocks_two`、seed100000、原生 `test_num=1`：Easy 282步/6次前向、
+Hard 309步/7次前向均成功；原生10fps录像分别283帧、310帧，完整读回通过。
+两案例及36项边界/控制流测试均不是10000例验收，也不是官方模型输出等价证明。
+
+原生 `test_num` 同时传入指令生成器。这里的1回合不能当作原生100回合的首个位置，
+也不能直接与旧v2“选1个位置、仍按100生成语言”的结果比较。后续切换执行器必须
+同步冻结这一差异，并保留取消/重试的原生整次调用语义，不能为恢复进度改写循环。
+当前参考命令先检查PATH中的 `ffmpeg`；本机使用从已有安装复用的独立7.0.2编码器，
+放在 `.runtimes/tools/bin/ffmpeg`，没有链接到其他虚拟环境，也未联网安装。
+
 ## 协议与执行边界
 
 `robotwin-easy-hard.v2` 保留50任务、Easy/Hard各100个有效回合，共10000个位置。

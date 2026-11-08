@@ -740,3 +740,30 @@ Octo-base接口对照12次/路径逐值一致，四任务首回合原生闭环�
 必须完成原生evaluator责任边界与同配置流程对照，并审查LIBERO/RoboCasa对应边界，
 不能仅跑完10000例就称为官方原生通过。RoboDojo完整资产仍续传，其他原生流程和正式
 全量验收尚未完成。G1继续，整条分支不合入main；G2仍按原顺序自动接续。
+
+### 原生serial参考入口与当前RoboCasa资格（2026-11-09）
+
+- 隔离服务第18轮PID679243加载案例媒体提交 `f9c73a3`；前端新建RoboCasa资格
+  `6bcd95dc58d14276` 已READY，真实50×12前向通过，`native_control_verified=false`。
+  `robocasa-current-qualification.json` 和 `robocasa-current-qualification-ready.png` 保留结果。
+- RoboTwin新增直接调用锁定 `eval_remote_policy` 的策略边界与验证命令，未复制或修改
+  上游循环。Easy与Hard原生 `test_num=1`、seed100000分别282/309步成功，6/7次前向；
+  原生320×240、10fps录像283/310帧完整读回。结果目录
+  `robotwin-serial-reference-easy-2/`、`robotwin-serial-reference-hard-1/`，
+  读回记录 `robotwin-serial-reference-{easy,hard}-readback.json`，进程退出已核对。
+- 首次Easy因PATH缺ffmpeg失败，未执行策略回合；失败日志和目录保留。
+  从已有imageio-ffmpeg安装复制独立7.0.2二进制到 `.runtimes/tools/bin/ffmpeg`，
+  SHA256 `e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99`，
+  79,826,272字节，未联网、无跨环境链接；清单 `robotwin-shared-ffmpeg.json`。
+- 36项小测试通过，包含完整锁定上游模块的替身控制流回放：专家关闭后检查、拒绝种子、
+  chunk内观测刷新、五次零动作错误、动作返回后错误计失败、reset异常退出。
+  此回放不是GPU验收。第一次包含不存在测试路径未执行；随后32通过/4个fixture错误
+  （平台环境无yaml）已修正为测试内未使用的配置依赖替身；最终
+  `robotwin-serial-reference-unit-2.log` 为36通过，原失败日志保留。
+- 重要差异：原生 `test_num` 也控制指令生成；上面两例与旧平台固定100语言生成的
+  自定义单例不能互换。前端v2执行器、官方模型路径数值对照及完整10000例仍待改造验证。
+  下一步复用现有 `NativeExecutionService` 整次原生调用/重试边界接入，避免在上游循环
+  注入恢复游标；旧候选证据保持可读，不能把这两例标为全平台原生流程通过。
+- RoboDojo资产续传第8轮正常推进后，明确停止自身PID666863，确认退出后第9轮以默认
+  8并发续传；PID684653、timeout PID684652。启动时仍缺26,401,551,183字节。
+  所有缓存和已校验资产保留，记录 `robodojo-download-round9-transition.json`。

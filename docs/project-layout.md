@@ -68,7 +68,7 @@ git archive checkpoint/2026-11-01-before-residue-cleanup archive contracts | tar
 | `.runtimes/python/` | 工程内 uv 管理的 Python 基础安装 | 当前保留 CPython 3.11.16、3.12.14 及目录内版本别名；虚拟环境需要其解释器与标准库 |
 | `.runtimes/robocasa/` | RoboCasa365 原生运行时（uv venv） | `settings.json` 的 `runtimes.robocasa.python` 与 `robocasa_execution.native_python` 直连它；`.runtimes/generation-robocasa` 是指向它的相对符号链接。由 `scripts/setup/setup_robocasa.sh` 按 `config/runtime-specs/robocasa/requirements.txt` 重建，只含仿真侧 51 个包；模型侧的 lerobot/diffusers/datasets 归 `.runtimes/policy-pi05-robocasa` |
 | `.runtimes/conda/` | （已清空） | 2026-11-07 起工程内不再有 Conda 环境：`alpha-seed-mujoco` 于 11-06 删除，`robocasa` 由 `.runtimes/robocasa` 取代 |
-| `.runtimes/tools/{bin,node,ov-hub}/` | uv/uvx、Node.js/npm、Omniverse Hub 安装 | 工程入口优先使用；缺少工具时明确报错，不自动下载替代解释器 |
+| `.runtimes/tools/{bin,node,ov-hub}/` | uv/uvx、独立ffmpeg、Node.js/npm、Omniverse Hub 安装 | 工程入口优先使用；缺少工具时明确报错，不自动下载替代解释器 |
 | `.runtimes/assets/` | 独立运行资产 | 当前保留 `maniskill/data`、`maniskill/physx`；缺失标记也是有效状态数据 |
 | `.models/` | 三套预训练模型和安装元数据 | 保持权重与安装摘要 |
 | `.local-data/` | 数据库、模型注册、运行产物、日志、媒体和 fixture | 保持用户记录；普通启动检查使用临时数据目录 |
