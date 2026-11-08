@@ -101,7 +101,7 @@ const taskBudgetDefaults = {candidate_budget: '1000', wall_seconds: '7200', cand
 const pageOffset = (value?: string | null) => value && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Math.floor(Number(value) / size) * size : 0
 const createdTime = (value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('zh-CN', {hour12: false}) : '—'
 
-export default function RobotwinEvaluationsPanel({active = true, navigation, onNavigate: _onNavigate}: {active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
+export default function RobotwinEvaluationsPanel({refreshToken = 0, active = true, navigation, onNavigate: _onNavigate}: {refreshToken?: number; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const mode = robotwinTaskRoute(navigation), locationKey = navigation?.toString() || ''
   const [deleteTarget, setDeleteTarget] = useState<EvaluationDeleteTarget | null>(null)
   useEffect(() => setDeleteTarget(null), [active, locationKey])
@@ -202,7 +202,7 @@ export default function RobotwinEvaluationsPanel({active = true, navigation, onN
       finally {if (!controller.signal.aborted) setOptionsLoading(false)}
     }
     void load(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [active, mode, optionsOffset, revision])
+  }, [active, mode, optionsOffset, revision, refreshToken])
   useEffect(() => {
     if (!active || mode !== 'new') return
     if (!planId) {setLinkedPlan(null); setPlanError(''); setPlanLoading(false); return}
@@ -212,7 +212,7 @@ export default function RobotwinEvaluationsPanel({active = true, navigation, onN
       setLinkedPlan({id: value.id, name: value.name, archived: value.archived, plan_sha256: value.plan.sha256, protocol_id: value.plan.protocol.id, executable: value.plan.protocol.id === protocolV2 && !value.deleted && !value.archived && value.binding?.catalog_status === 'current' && value.binding?.planner_status === 'current', requested_cases: value.plan.requested_cases, requested_base_tasks: value.plan.requested_base_tasks, selected_configurations: value.plan.selected_configurations})
     }).catch(reason => {if (!controller.signal.aborted) {setLinkedPlan(null); setPlanError(failure(reason))}}).finally(() => {if (!controller.signal.aborted) setPlanLoading(false)})
     return () => controller.abort()
-  }, [active, mode, planId, revision])
+  }, [active, mode, planId, revision, refreshToken])
   useEffect(() => {
     if (!active || mode !== 'list') return
     const controller = new AbortController(); setExecutionsLoading(true); setExecutionsError('')
@@ -221,7 +221,7 @@ export default function RobotwinEvaluationsPanel({active = true, navigation, onN
       .catch(error => {if (!controller.signal.aborted) setExecutionsError(failure(error))})
       .finally(() => {if (!controller.signal.aborted) setExecutionsLoading(false)})
     return () => controller.abort()
-  }, [active, mode, executionOffset, revision])
+  }, [active, mode, executionOffset, revision, refreshToken])
   useEffect(() => {
     if (!active || mode !== 'detail') return
     const controller = new AbortController(); let timer = 0
@@ -236,7 +236,7 @@ export default function RobotwinEvaluationsPanel({active = true, navigation, onN
       finally {if (!controller.signal.aborted) setExecutionLoading(false)}
     }
     void load(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [active, mode, executionId, revision])
+  }, [active, mode, executionId, revision, refreshToken])
   useEffect(() => {
     if (!active || mode !== 'detail' || !streamId || area === 'run' || executionMismatch) return
     const controller = new AbortController(); let timer = 0
@@ -249,7 +249,7 @@ export default function RobotwinEvaluationsPanel({active = true, navigation, onN
       finally {if (!controller.signal.aborted) setCandidatesLoading(false)}
     }
     void load(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [active, mode, area, executionId, streamId, candidateOffset, revision, stream?.status, executionMismatch])
+  }, [active, mode, area, executionId, streamId, candidateOffset, revision, stream?.status, executionMismatch, refreshToken])
   useEffect(() => {
     if (!active || mode !== 'detail' || area !== 'evidence') return
     setCandidateDetail(null); setCandidateError('')
@@ -260,7 +260,7 @@ export default function RobotwinEvaluationsPanel({active = true, navigation, onN
       .catch(error => {if (!controller.signal.aborted) setCandidateError(failure(error))})
       .finally(() => {if (!controller.signal.aborted) setCandidateLoading(false)})
     return () => controller.abort()
-  }, [active, mode, area, executionId, streamId, candidateKey, candidateRevision, revision, executionMismatch])
+  }, [active, mode, area, executionId, streamId, candidateKey, candidateRevision, revision, executionMismatch, refreshToken])
 
   const act = async (label: string, work: (signal: AbortSignal) => Promise<void>) => {
     if (actionController.current || !active) return

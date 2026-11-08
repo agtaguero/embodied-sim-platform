@@ -146,12 +146,12 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     {MODEL_ALGORITHMS.filter(item => externalVisited.current.has(item.id)).map(item => <div key={item.id} hidden={modelTab !== 'external' || item.id !== algorithmId}><ExternalModelRegistry active={view === 'models' && modelTab === 'external' && item.id === algorithmId} algorithm={item} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/></div>)}
     </div>
     {visited.current.has('libero') && <div hidden={view !== 'libero'}>
-      <LiberoTasksWorkspace active={view === 'libero'} navigation={navigation('libero')} onSelectRun={onSelectRun}/>
+      <LiberoTasksWorkspace refreshToken={refreshToken} active={view === 'libero'} navigation={navigation('libero')} onSelectRun={onSelectRun}/>
     </div>}
     {visited.current.has('protocols') && <div hidden={view !== 'protocols'}><ProtocolPlansPanel active={view === 'protocols'} navigation={navigation('protocols')} refreshToken={refreshToken} onNavigate={patch => updateLocation('protocols', patch)}/></div>}
-    {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><RobotwinEvaluationsPanel active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
-    {visited.current.has('robocasa') && <div hidden={view !== 'robocasa'}><RobocasaEvaluationsPanel active={view === 'robocasa'} navigation={navigation('robocasa')} onNavigate={patch => updateLocation('robocasa', patch)}/></div>}
-    {visited.current.has('composed') && <div hidden={view !== 'composed'}><ComposedEvaluationsPanel active={view === 'composed'} navigation={navigation('composed')} onNavigate={patch => updateLocation('composed', patch)} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/></div>}
-    {visited.current.has('comparisons') && <div hidden={view !== 'comparisons'}><ProtocolComparisonPanel active={view === 'comparisons'} planId={navigation('comparisons').get('plan') || ''} navigation={navigation('comparisons')} onNavigate={(patch, replace = false) => updateLocation('comparisons', patch, replace)}/></div>}
+    {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><RobotwinEvaluationsPanel refreshToken={refreshToken} active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
+    {visited.current.has('robocasa') && <div hidden={view !== 'robocasa'}><RobocasaEvaluationsPanel refreshToken={refreshToken} active={view === 'robocasa'} navigation={navigation('robocasa')} onNavigate={patch => updateLocation('robocasa', patch)}/></div>}
+    {visited.current.has('composed') && <div hidden={view !== 'composed'}><ComposedEvaluationsPanel refreshToken={refreshToken} active={view === 'composed'} navigation={navigation('composed')} onNavigate={patch => updateLocation('composed', patch)} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/></div>}
+    {visited.current.has('comparisons') && <div hidden={view !== 'comparisons'}><ProtocolComparisonPanel refreshToken={refreshToken} active={view === 'comparisons'} planId={navigation('comparisons').get('plan') || ''} navigation={navigation('comparisons')} onNavigate={(patch, replace = false) => updateLocation('comparisons', patch, replace)}/></div>}
   </div>
 }

@@ -150,6 +150,17 @@ JSON 与伪视频 fixture，不是原生评测成功证据。临时 fixture 已�
 详细证据 `libero-asset-hash-timing.json` 与 `libero-asset-hashes-junit.xml` 保留于 maintenance。
 执行实现身份已变化，后续正式评测须新冻结；不能沿用旧执行身份。
 
+
+2026-11-08 评测前端刷新：ModelCenter 将全局 refreshToken 传入 LIBERO、RoboTwin、
+RoboCasa、组合评测和对比工作台，读取 effect/GET hook 依赖该 token；LIBERO 新建及
+详情子组件继续透传，不通过 key 重挂载，不重置用户表单。RoboCasa 证据详情按自身
+attempt.running 轮询，并响应种子流状态变化，不再依赖已停用的案例列表提供更新。
+`npm --prefix apps/web run build` 通过。首次构建发现通用 hook 中误引入作用域外
+refreshToken，已修正；失败与最终构建日志均保留。现有打包大块提示仍存在。
+尚未执行真实浏览器交互/尺寸验收，不能用构建结果代替。
+RoboDojo 首轮30分钟续传以124退出，已确认宿主无残留 aria2/python 下载进程；
+保留 partial/control 文件后启动第二轮，日志 `robodojo-minimal/checkpoint-resume-2.log`。
+
 1. 统一新版入口；移除旧创建/执行 API、页面、深链接、模型默认快速试跑及过期代码；
    先区分共享依赖，避免影响训练、资源管理或合成。
 2. 盘点评测计划、结果、录像及数据库关联，生成具体删除范围等待用户确认。

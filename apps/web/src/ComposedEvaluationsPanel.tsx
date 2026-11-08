@@ -73,7 +73,7 @@ function MemberCards({members, executionId = '', links = false, startIndex = 0}:
   })}</div>
 }
 
-export default function ComposedEvaluationsPanel({active: enabled = true, navigation}: {onSelectRun?: (run: Run) => void; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
+export default function ComposedEvaluationsPanel({refreshToken = 0, active: enabled = true, navigation}: {refreshToken?: number; onSelectRun?: (run: Run) => void; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const route = batchRoute(navigation), {page, planId, runId, executionId, area, offset: planOffset, runOffset} = route
   const [options, setOptions] = useState<Options | null>(null), [optionsOffset, setOptionsOffset] = useState(0)
   const [optionsLoading, setOptionsLoading] = useState(false), [optionsError, setOptionsError] = useState('')
@@ -125,25 +125,25 @@ export default function ComposedEvaluationsPanel({active: enabled = true, naviga
     const controller = new AbortController(); setOptionsLoading(true); setOptionsError('')
     void api<Options>(`/composed-evaluations/options?offset=${optionsOffset}&limit=${pageSize}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) {setOptions(value); setPreview(null)}}).catch(error => {if (!controller.signal.aborted) setOptionsError(message(error))}).finally(() => {if (!controller.signal.aborted) setOptionsLoading(false)})
     return () => controller.abort()
-  }, [enabled, page, optionsOffset, revision])
+  }, [enabled, page, optionsOffset, revision, refreshToken])
   useEffect(() => {
     if (!enabled || page !== 'list') return
     const controller = new AbortController(); setPlansLoading(true); setPlansError('')
     void api<Page<Definition>>(`/composed-evaluations/plans?offset=${planOffset}&limit=${pageSize}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setPlans(value)}).catch(error => {if (!controller.signal.aborted) setPlansError(message(error))}).finally(() => {if (!controller.signal.aborted) setPlansLoading(false)})
     return () => controller.abort()
-  }, [enabled, page, planOffset, revision])
+  }, [enabled, page, planOffset, revision, refreshToken])
   useEffect(() => {
     if (!enabled || !['definition', 'run'].includes(page) || !effectivePlanId) return
     const controller = new AbortController(); setDefinitionLoading(true); setDefinitionError('')
     void api<Definition>(`/composed-evaluations/plans/${encode(effectivePlanId)}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setDefinition(value)}).catch(error => {if (!controller.signal.aborted) setDefinitionError(message(error))}).finally(() => {if (!controller.signal.aborted) setDefinitionLoading(false)})
     return () => controller.abort()
-  }, [enabled, page, effectivePlanId, revision])
+  }, [enabled, page, effectivePlanId, revision, refreshToken])
   useEffect(() => {
     if (!enabled || page !== 'definition' || area !== 'run' || !planId) return
     const controller = new AbortController(); setRunsLoading(true); setRunsError(''); setRuns({items: [], total: 0})
     void api<Page<ComposedRun>>(`/composed-evaluations/runs?plan_id=${encode(planId)}&offset=${runOffset}&limit=${pageSize}`, {signal: controller.signal}).then(value => {if (!controller.signal.aborted) setRuns(value)}).catch(error => {if (!controller.signal.aborted) setRunsError(message(error))}).finally(() => {if (!controller.signal.aborted) setRunsLoading(false)})
     return () => controller.abort()
-  }, [enabled, page, area, planId, runOffset, revision])
+  }, [enabled, page, area, planId, runOffset, revision, refreshToken])
   useEffect(() => {
     if (!enabled || page !== 'run' || !runId) return
     const controller = new AbortController(); let timer = 0; setRunLoading(true); setRunError(''); setRun(null)
@@ -158,7 +158,7 @@ export default function ComposedEvaluationsPanel({active: enabled = true, naviga
       finally {if (!controller.signal.aborted) setRunLoading(false)}
     }
     void poll(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [enabled, page, planId, runId, revision])
+  }, [enabled, page, planId, runId, revision, refreshToken])
   const act = async (label: string, work: (signal: AbortSignal) => Promise<void>) => {
     if (!enabled || actionController.current) return
     const controller = new AbortController(); actionController.current = controller; setBusy(label); setError(''); setNotice('')

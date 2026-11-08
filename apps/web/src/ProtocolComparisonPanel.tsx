@@ -203,7 +203,7 @@ function Report({report, area, evidenceId, onNavigate}: {report: ComparisonSnaps
   </div>
 }
 
-export default function ProtocolComparisonPanel({planId = '', active = true, navigation, onNavigate}: {planId?: string; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>, replace?: boolean) => void}) {
+export default function ProtocolComparisonPanel({refreshToken = 0, planId = '', active = true, navigation, onNavigate}: {refreshToken?: number; planId?: string; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>, replace?: boolean) => void}) {
   const [localNavigation, setLocalNavigation] = useState(new URLSearchParams())
   const [pendingNavigation, setPendingNavigation] = useState<{base: string; planId: string; params: URLSearchParams} | null>(null)
   const navigationKey = navigation?.toString() || ''
@@ -270,8 +270,8 @@ export default function ProtocolComparisonPanel({planId = '', active = true, nav
       setSelectionLoading(false)
     })
     return () => controller.abort()
-  }, [active, selectionKey, route.error, revision])
-  const listKey = `${context}:${route.scope}:${route.offset}:${revision}`
+  }, [active, selectionKey, route.error, revision, refreshToken])
+  const listKey = `${context}:${route.scope}:${route.offset}:${revision}:${refreshToken}`
   useEffect(() => {
     if (!active || !showPicker || route.error) return
     const controller = new AbortController()
@@ -300,7 +300,7 @@ export default function ProtocolComparisonPanel({planId = '', active = true, nav
       }).catch(error => {if (!controller.signal.aborted) {setSnapshot(null); setReportError(failure(error))}})
       .finally(() => {if (!controller.signal.aborted) setReportLoading(false)})
     return () => {controller.abort(); if (reportController.current === controller) reportController.current = null}
-  }, [active, requestKey, route.error])
+  }, [active, requestKey, route.error, refreshToken])
   useEffect(() => () => reportController.current?.abort(), [])
   const selectedIds = idsKey ? idsKey.split(',') : []
   const selected = resolved.key === selectionKey ? resolved.items : []

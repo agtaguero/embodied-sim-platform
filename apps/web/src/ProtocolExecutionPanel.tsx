@@ -70,7 +70,7 @@ export function Qualification({value}: {value: Binding}) {
   </div>
 }
 
-export default function ProtocolExecutionPanel({plan, onSelectRun, active = true, navigation, onNavigate, onDelete}: {plan: Plan; onDelete?: () => void; onSelectRun?: (run: Run) => void; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
+export default function ProtocolExecutionPanel({refreshToken = 0, plan, onSelectRun, active = true, navigation, onNavigate, onDelete}: {refreshToken?: number; plan: Plan; onDelete?: () => void; onSelectRun?: (run: Run) => void; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const executionId = navigation?.get('execution') || ''
   const area = ['cases', 'evidence'].includes(navigation?.get('area') || '') ? navigation!.get('area')! : 'run'
   const caseId = navigation?.get('case') || ''
@@ -95,7 +95,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
       .then(value => {if (!controller.signal.aborted) setOptions(value)})
       .catch(reason => {if (!controller.signal.aborted) setOptionsError(message(reason))})
     return () => controller.abort()
-  }, [active, plan.id, revision])
+  }, [active, plan.id, revision, refreshToken])
   useEffect(() => {
     if (!active || !executionId) return
     const controller = new AbortController(); let timer = 0
@@ -111,7 +111,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
       finally {if (!controller.signal.aborted) setDetailLoading(false)}
     }
     void read(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [active, plan.id, executionId, revision])
+  }, [active, plan.id, executionId, revision, refreshToken])
   useEffect(() => {
     if (!active || !selected || area !== 'cases') return
     const controller = new AbortController(); let timer = 0
@@ -126,7 +126,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
       finally {if (!controller.signal.aborted) setCasesLoading(false)}
     }
     void read(); return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [active, executionId, plan.id, selected?.id, selected?.status, area, offset, revision])
+  }, [active, executionId, plan.id, selected?.id, selected?.status, area, offset, revision, refreshToken])
   useEffect(() => {
     setEvidence(null); setEvidenceError('')
     if (!active || !selected || area !== 'evidence' || !caseId) {setEvidenceLoading(false); return}
@@ -136,7 +136,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
       .catch(reason => {if (!controller.signal.aborted) setEvidenceError(message(reason))})
       .finally(() => {if (!controller.signal.aborted) setEvidenceLoading(false)})
     return () => controller.abort()
-  }, [active, selected?.id, plan.id, executionId, caseId, area, evidenceRevision])
+  }, [active, selected?.id, plan.id, executionId, caseId, area, evidenceRevision, refreshToken])
   useEffect(() => {
     setMediaRun(null); setMediaRunError('')
     if (!active || area !== 'evidence' || !evidence?.run_id || evidence.run_deleted) return
@@ -152,7 +152,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
     }
     void read()
     return () => {controller.abort(); window.clearTimeout(timer)}
-  }, [active, area, evidence?.case_id, evidence?.run_id, evidence?.run_deleted, evidenceRevision])
+  }, [active, area, evidence?.case_id, evidence?.run_id, evidence?.run_deleted, evidenceRevision, refreshToken])
   const act = async (label: string, work: (signal: AbortSignal) => Promise<void>) => {
     if (!active || actionController.current) return
     const controller = new AbortController(); actionController.current = controller; setBusy(label); setError(''); setNotice('')
@@ -272,7 +272,7 @@ export default function ProtocolExecutionPanel({plan, onSelectRun, active = true
   </section>
 }
 
-export function ProtocolExecutionWorkspace({planId, active, navigation, onNavigate, onSelectRun, onDelete}: {planId: string; onDelete?: () => void; active: boolean; navigation?: URLSearchParams; onNavigate: (values: Record<string, string | undefined>) => void; onSelectRun?: (run: Run) => void}) {
+export function ProtocolExecutionWorkspace({refreshToken = 0, planId, active, navigation, onNavigate, onSelectRun, onDelete}: {refreshToken?: number; planId: string; onDelete?: () => void; active: boolean; navigation?: URLSearchParams; onNavigate: (values: Record<string, string | undefined>) => void; onSelectRun?: (run: Run) => void}) {
   const [plan, setPlan] = useState<Plan | null>(null), [error, setError] = useState(''), [revision, setRevision] = useState(0)
   useEffect(() => {
     if (!active || !planId) return
@@ -281,6 +281,6 @@ export function ProtocolExecutionWorkspace({planId, active, navigation, onNaviga
       if (!controller.signal.aborted) setPlan({id: value.id, name: value.name, archived: value.archived, deleted: value.deleted, protocolId: value.plan.protocol.id, classification: value.plan.classification})
     }).catch(reason => {if (!controller.signal.aborted) setError(message(reason))})
     return () => controller.abort()
-  }, [active, planId, revision])
-  return <>{error ? <p className="tw-error" role="alert">指定计划读取失败：{error}<button className="text-button" onClick={() => setRevision(value => value + 1)}>重新读取方案</button></p> : plan?.id === planId ? <ProtocolExecutionPanel onDelete={onDelete} key={`${plan.id}:${navigation?.get('execution') || ''}`} plan={plan} active={active} navigation={navigation} onNavigate={onNavigate} onSelectRun={onSelectRun}/> : <p role="status">正在读取指定方案…</p>}</>
+  }, [active, planId, revision, refreshToken])
+  return <>{error ? <p className="tw-error" role="alert">指定计划读取失败：{error}<button className="text-button" onClick={() => setRevision(value => value + 1)}>重新读取方案</button></p> : plan?.id === planId ? <ProtocolExecutionPanel refreshToken={refreshToken} onDelete={onDelete} key={`${plan.id}:${navigation?.get('execution') || ''}`} plan={plan} active={active} navigation={navigation} onNavigate={onNavigate} onSelectRun={onSelectRun}/> : <p role="status">正在读取指定方案…</p>}</>
 }

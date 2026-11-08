@@ -84,7 +84,7 @@ const savedAt = (value?: string) => value && Number.isFinite(Date.parse(value)) 
 const offsetValue = (value: string | null) => value && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Math.floor(Number(value) / size) * size : 0
 const splitLabel = (id: string) => id.includes('target50-target') ? 'target 迁移测试' : id.includes('target50-pretrain') ? 'pretrain 同划分评测' : id
 
-export default function RobocasaEvaluationsPanel({active = true, navigation, onNavigate}: {active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
+export default function RobocasaEvaluationsPanel({refreshToken = 0, active = true, navigation, onNavigate}: {refreshToken?: number; active?: boolean; navigation?: URLSearchParams; onNavigate?: (values: Record<string, string | undefined>) => void}) {
   const params = navigation || new URLSearchParams(), locationKey = params.toString(), mode = taskMode(params)
   const [deleteTarget, setDeleteTarget] = useState<EvaluationDeleteTarget | null>(null)
   useEffect(() => setDeleteTarget(null), [active, locationKey])
@@ -97,9 +97,9 @@ export default function RobocasaEvaluationsPanel({active = true, navigation, onN
   const dirtyRef = useRef(dirty); dirtyRef.current = dirty
   const [previewState, setPreview] = useState<{key: string; value: Preview} | null>(null)
   const action = useRef<{controller: AbortController; scope: string} | null>(null), mounted = useRef(true), createKey = useRef({body: '', key: ''})
-  const options = useRead<Options>(`${base}/options?offset=${optionsOffset}&limit=${size}`, revision, value => value.models.items.some(model => model.status === 'VALIDATING'), active && mode === 'new')
-  const records = useRead<Page<Execution>>(`${base}?offset=${executionOffset}&limit=${size}`, revision, value => value.items.some(item => item.status === 'RUNNING'), active && mode === 'list')
-  const detail = useRead<Execution>(executionId ? `${base}/${encode(executionId)}` : null, revision, value => value.streams.some(activeStream), active && mode === 'detail')
+  const options = useRead<Options>(`${base}/options?offset=${optionsOffset}&limit=${size}`, `${refreshToken}:${revision}`, value => value.models.items.some(model => model.status === 'VALIDATING'), active && mode === 'new')
+  const records = useRead<Page<Execution>>(`${base}?offset=${executionOffset}&limit=${size}`, `${refreshToken}:${revision}`, value => value.items.some(item => item.status === 'RUNNING'), active && mode === 'list')
+  const detail = useRead<Execution>(executionId ? `${base}/${encode(executionId)}` : null, `${refreshToken}:${revision}`, value => value.streams.some(activeStream), active && mode === 'detail')
   const executionMismatch = !!detail.data && !!params.get('plan') && detail.data.plan_id !== params.get('plan')
   const executionData = executionMismatch ? null : detail.data
   const models = options.data?.models.items.filter(model => model.algorithm === 'pi05-libero' && isRobocasaModel(model)) || []
@@ -109,9 +109,9 @@ export default function RobocasaEvaluationsPanel({active = true, navigation, onN
   const streamId = params.get('stream') || executionData?.streams[0]?.stream_id || '', attemptId = params.get('attempt') || ''
   const stream = executionData?.streams.find(item => item.stream_id === streamId)
   const attemptsPath = stream ? `${base}/${encode(executionId)}/streams/${encode(stream.stream_id)}/attempts` : null
-  const attempts = useRead<Page<Attempt>>(attemptsPath ? `${attemptsPath}?offset=${attemptOffset}&limit=${size}` : null, `${revision}:${stream?.status}`, () => !!stream && activeStream(stream), active && mode === 'detail' && area === 'cases')
+  const attempts = useRead<Page<Attempt>>(attemptsPath ? `${attemptsPath}?offset=${attemptOffset}&limit=${size}` : null, `${refreshToken}:${revision}:${stream?.status}`, () => !!stream && activeStream(stream), active && mode === 'detail' && area === 'cases')
   const attempt = attempts.data?.items.find(item => item.attempt_id === attemptId)
-  const evidence = useRead<AttemptDetail>(attemptsPath && attemptId ? `${attemptsPath}/${encode(attemptId)}` : null, `${revision}:${attempt?.status}:${attempt?.steps}:${attempt?.outcome}`, undefined, active && mode === 'detail' && area === 'evidence')
+  const evidence = useRead<AttemptDetail>(attemptsPath && attemptId ? `${attemptsPath}/${encode(attemptId)}` : null, `${refreshToken}:${revision}:${attempt?.status}:${attempt?.steps}:${attempt?.outcome}:${stream?.status}`, value => value.attempt.status === 'running', active && mode === 'detail' && area === 'evidence')
   const selectionKey = JSON.stringify([planId, modelId, name.trim(), plan?.plan_sha256, model?.identity_sha256, model?.qualification_sha256, model?.status])
   const preview = previewState?.key === selectionKey ? previewState.value : null
   const requestedStep = params.get('step') === '2' ? 2 : params.get('step') === '3' ? 3 : 1
@@ -151,7 +151,7 @@ export default function RobocasaEvaluationsPanel({active = true, navigation, onN
       if (!controller.signal.aborted) setLinkedPlan({id: value.id, name: value.name, archived: value.archived, plan_sha256: value.plan.sha256, protocol_id: value.plan.protocol.id, requested_cases: value.plan.requested_cases, requested_base_tasks: value.plan.requested_base_tasks, executable: protocols.includes(value.plan.protocol.id) && !value.deleted && !value.archived && value.binding?.catalog_status === 'current' && value.binding?.planner_status === 'current'})
     }).catch(reason => {if (!controller.signal.aborted) {setLinkedPlan(null); setPlanError('指定方案读取失败：' + requestError(reason))}})
     return () => controller.abort()
-  }, [active, mode, planId, revision])
+  }, [active, mode, planId, revision, refreshToken])
   useEffect(() => {mounted.current = true; return () => {mounted.current = false; action.current?.controller.abort()}}, [])
   useEffect(() => () => {action.current?.controller.abort(); action.current = null; setBusy('')}, [active, mode, executionId, streamId])
   useEffect(() => {
