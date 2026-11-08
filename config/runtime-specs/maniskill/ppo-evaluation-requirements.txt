@@ -1,0 +1,9 @@
+# The unmodified v3.0.1 ppo.py imports SummaryWriter even with --evaluate.
+# wandb is only imported by the training branch and is deliberately unnecessary.
+# Keep the existing RPC versions when resolving this optional dependency set.
+grpcio==1.62.3
+protobuf==4.25.8
+markdown==3.11.3
+tensorboard==2.20.0
+tensorboard-data-server==0.7.2
+werkzeug==3.1.9

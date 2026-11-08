@@ -11,6 +11,7 @@ export UV_HTTP_TIMEOUT="${UV_HTTP_TIMEOUT:-120}"
 torch_variant=cpu
 asset_selection=""
 assets_only=0
+ppo_evaluation=0
 while (($#)); do
   case "$1" in
     --cuda) torch_variant=cu128; shift ;;
@@ -19,10 +20,12 @@ while (($#)); do
       [[ $# -ge 2 ]] || { echo '--assets needs a native task ID or all' >&2; exit 2; }
       asset_selection="$2"; shift 2 ;;
     --assets-only) assets_only=1; shift ;;
+    --ppo-evaluation) ppo_evaluation=1; shift ;;
     -h|--help)
-      echo 'Usage: scripts/setup/setup_maniskill.sh [--cpu|--cuda] [--assets TASK_ID|all] [--assets-only]'
+      echo 'Usage: scripts/setup/setup_maniskill.sh [--cpu|--cuda] [--assets TASK_ID|all] [--assets-only] [--ppo-evaluation]'
       echo 'Installs ManiSkill 3.0.1. --cuda enables native GPU physics/visual observations.'
       echo 'Assets are only downloaded when requested; demonstrations are never downloaded.'
+      echo '--ppo-evaluation adds pinned dependencies for the original PPO evaluation entry.'
       exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -52,6 +55,22 @@ if [[ "$assets_only" -eq 0 ]]; then
   "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$requirements_tmp" 'svgpathtools==1.6.1'
 fi
 [[ -x "$runtime_dir/bin/python" ]] || { echo 'Install the private ManiSkill runtime first.' >&2; exit 1; }
+if [[ "$ppo_evaluation" -eq 1 ]]; then
+  sim_platform_require_uv "$uv_bin"
+  # Resolution is read-only; only an explicit cache miss permits network access.
+  # Copy package files so this environment never shares mutable installed files.
+  export UV_LINK_MODE=copy
+  install_command=("$uv_bin" pip install --python "$runtime_dir/bin/python"
+    -r "$project_dir/config/runtime-specs/maniskill/ppo-evaluation-requirements.txt")
+  offline_status=0
+  "$project_dir/.venv/bin/python" "$project_dir/scripts/setup/runtime_installation.py" \
+    --install-from-cache "${install_command[@]}" || offline_status=$?
+  if [[ "$offline_status" -eq 3 ]]; then
+    "${install_command[@]}"
+  elif [[ "$offline_status" -ne 0 ]]; then
+    exit "$offline_status"
+  fi
+fi
 export MS_ASSET_DIR="$project_dir/.runtimes/assets/maniskill"
 export MPLCONFIGDIR="$project_dir/.cache/matplotlib"
 export PYTHONPATH="$project_dir${PYTHONPATH:+:$PYTHONPATH}"
