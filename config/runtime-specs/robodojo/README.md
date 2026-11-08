@@ -35,6 +35,16 @@ sim_platform_runtime_environment "$PWD"
 完整资产使用同一选项、组件名改为 `assets`。目录再次迁移后如派生配置指向旧根路径，
 先按迁移恢复安排保存旧派生文件，再重新初始化；工具不会默默重写已有配置。
 
+原生录像还要求 `ffmpeg` 命令。复用本环境已安装的 imageio_ffmpeg 静态二进制，
+校验固定摘要并创建同环境的相对入口；没有下载或其他环境依赖：
+
+```bash
+.venv/bin/python -m local_platform.robodojo.runtime_tools --project-root "$PWD" --initialize
+```
+
+省略 `--initialize` 仅检查。缺失二进制、摘要变化或入口指向其他位置都会拒绝，
+不以系统 PATH 中偶然可用的编码器替代；工具路径和内容摘要纳入冻结执行身份。
+
 默认 HTTPS 传输使用 Python 标准库。`--transport aria2` 能复用原先的分段控制文件，
 但要求 PATH 中存在 aria2。本机没有可用程序或缓存包，因此从 Ubuntu 软件包索引
 下载约1.6 MB固定工具及缺失依赖，仅解包到 `.runtimes/tools/aria2/1.37.0-debian-1build3/`，

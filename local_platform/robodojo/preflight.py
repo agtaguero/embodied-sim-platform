@@ -9,6 +9,7 @@ from .asset_config import robot_configurations
 from .contracts import ASSET_REVISION, digest, integer, read_json, regular_bytes, sealed, task_record
 from .layouts import freeze_layout_inventory
 from .sources import verify_sources
+from .runtime_tools import native_tools
 
 
 def _sha(path):
@@ -30,12 +31,13 @@ def inspect_runtimes(project):
         value["metadata_sha256"] = digest({path: _sha(path) for path in value.pop("metadata_files")})
         value["venv_config_sha256"] = _sha(python.parent.parent / "pyvenv.cfg")
         result[name] = value
+    result["robodojo"]["native_tools"] = native_tools(project)
     return result
 
 
 def _implementation(project):
     names = ["local_platform/robodojo/" + name for name in (
-        "__init__.py", "contracts.py", "sources.py", "layouts.py", "artifacts.py", "asset_config.py", "preflight.py",
+        "__init__.py", "contracts.py", "sources.py", "layouts.py", "artifacts.py", "asset_config.py", "preflight.py", "runtime_tools.py",
         "native.py", "process.py", "results.py", "contract.py", "models.py", "service.py")]
     names += ["local_platform/" + name for name in ("__init__.py", "native_processes.py", "runtime_paths.py", "runtime_identity.py")]
     names += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/robodojo/source.json",

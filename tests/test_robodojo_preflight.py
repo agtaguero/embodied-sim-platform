@@ -22,6 +22,7 @@ def test_metadata_probe_runs_in_selected_interpreter_without_ml_imports():
 
 @pytest.fixture
 def runtimes(tmp_path, monkeypatch):
+    monkeypatch.setattr(preflight, "native_tools", lambda _: {"ffmpeg": {"fixture": True}})
     for name, field in (("robodojo", "runtime_packages"), ("policy-robodojo-pi05", "core_dependencies")):
         spec = tmp_path / "config/runtime-specs" / name / "source.json"
         spec.parent.mkdir(parents=True)
