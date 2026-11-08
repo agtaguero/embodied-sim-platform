@@ -1,24 +1,35 @@
-# 官方协议目录与案例计划（G2.1 第一单元）
+# 固定评测协议目录与案例计划
 
-此单元只提供固定协议元数据、来源文件检查和确定性案例展开。**所有计划均为
-`BLOCKED`，`official_execution_ready=false`**；来源文件摘要匹配不会赋予模型或
-运行时执行资格。没有启动原生引擎、安装环境或执行基准。HTTP/UI、任务集数据库、
-模型绑定、原生场景筛选和执行调度留给后续单元。
+目录负责固定协议元数据、来源文件检查和确定性案例展开。平台已有持久方案、前端与
+六个基准的执行入口，但目录本身不授予模型或运行时资格：静态展开仍保留
+`BLOCKED` 和 `official_execution_ready=false`，运行资格由各执行服务单独检查。
+安装、真实闭环、完整回归与官方成绩可比性是不同验收范围；本轮状态见
+[模块进度](native-modules-progress.md)，历史结果不替代迁移后新身份的验收。
 
-六个档案位于 `config/evaluation-protocols/`，由 `index.json` 固定文件字节摘要。
+当前十个档案位于 `config/evaluation-protocols/`，由 `index.json` 固定文件字节摘要。
 协议内容规范化摘要进一步绑定案例身份。已发布版本应新增版本文件而非覆盖；
 旧计划验证时重新核对ID与内容摘要，不能静默接续到新协议。
 当前 RoboTwin 只提供 v2；v1 已从目录与新建入口退役，旧记录保持原始身份，
 不转换、不重新执行。v1 源文件可从 Git 历史查阅。
 
-| 档案 ID | 范围 | 预期案例 | 尚未核定的执行条件 |
+| 档案 ID | 完整目录范围 | 预期案例 | 解释与验收边界 |
 | --- | --- | ---: | --- |
-| `libero-full130-reference.v1` | 130任务×50保存初态；600评分步、5次零动作等待 | 6500 | 模型评测seed、原生模型准入；全130×50是用户覆盖要求，上游evaluate.py实际20回合，不能称为一个统一官方排行榜 |
+| `libero-benchmark-default.v1` | 每任务20保存初态；600评分步、5次零动作等待、128×128原生相机 | 2600 | 锁定benchmark的串行metric规则；完整130任务按套件分别报告，不形成单一官方排行榜 |
+| `libero-full130-reference.v1` | 130任务×50保存初态；600评分步、5次零动作等待 | 6500 | 历史扩展参考范围；不是benchmark默认或OpenVLA常用四套件协议，不能授予官方流水线等价资格 |
 | `libero-full130-platform-adapter.v2` | 当前物理策略adapter参数；套件时限220/280/300/520/400、10次开夹爪等待、base seed42 | 6500 | 始终分类custom；与600/5档案的ID/摘要/案例身份分别保存，不复用官方复现称号 |
 | `robotwin-easy-hard.v2` | 50任务×Easy/Hard×100有效策略回合槽位 | 10000 | 原生专家预筛选、初始化检查、官方双臂模型控制与完整时序；actual_seed始终空，不用slot编号伪造seed |
-| `robocasa-target50-pretrain.v2` | 18 atomic_seen+16 composite_seen+16 composite_unseen；pretrain场景 | 2500 | 已固定官方reset/RNG顺序、PandaOmron 12维控制与horizon；原生模型准入及执行入口仍在开发 |
+| `robocasa-target50-pretrain.v2` | 18 atomic_seen+16 composite_seen+16 composite_unseen；pretrain场景 | 2500 | 已固定官方reset/RNG顺序、PandaOmron 12维控制与horizon；须核验当前模型、环境及执行身份 |
 | `robocasa-target50-target.v2` | 同50任务；target场景 | 2500 | 同上；公开pretrain权重的迁移测试不等于target foundation finetuning成绩 |
 | `robodojo-simulation42.v1` | 42基础任务、54配置、seed0/1/2；24×25+30×50每种子 | 6300 | 原生类与环境、layout及HF精确revision、逐配置时限、辅助机器人控制、warmup/终止及模型seed消费 |
+| `maniskill-ppo-readme-example.v1` | PushCube/Panda官方PPO README示例；单环境1000步 | 20 | 官方调用示例，不是通用排行榜协议；当前完整验收仍待完成 |
+| `maniskill-ppo-checkpoints.v1` | 11任务的26项检查点/机器人/控制模式绑定，每项20回合 | 520 | 平台自定义覆盖预算；26项开发冒烟不等于同一执行身份的完整520例 |
+| `simpler-octo-bridge.v1` | 4任务×2个Octo检查点×3个策略RNG×24回合 | 576 | 原始Bridge脚本范围；策略RNG不是环境seed，安装与真实闭环状态须另查 |
+
+LIBERO benchmark默认20次与模型作者的评测协议分开解释。OpenVLA常见四套件范围为
+40×50＝2000次，130×50＝6500次是明确扩展范围；不能只修改次数就声称复现模型作者
+协议，图像处理、warmup、horizon、模型reset和统计也须匹配。当前目录的6500例档案
+不授予该资格。RoboTwin v2的完整范围是50×100×clean/randomized两条件＝10000例；
+将每条件次数改为50会得到5000例自定义预算，保留差异并不得标为官方默认。
 
 RoboTwin Easy/Hard保留clean→clean和clean→random、seen/unseen语言与Aloha-AgileX。
 固定上游serial从 `100000*(1+eval_seed)` 开始递增，要求专家规划和成功判据通过、
@@ -86,7 +97,9 @@ report = inspect_sources(protocol["id"], {"robotwin": "/mounted/pinned/robotwin"
 以下SHA256来自本轮固定commit原始字节。已有三套源码先比较 `git show <commit>:<path>`
 与工作区字节，只有一致时才记录；RoboDojo读取固定raw URL的小型源码并计算SHA256。
 没有把滚动网页文本摘要当成文件摘要。RoboDojo54+54映射的Git blob SHA1存于其JSON，
-不重复抄写到本文。不同摘要算法均带字段名称，不混称SHA256。
+不重复抄写到本文。不同摘要算法均带字段名称，不混称SHA256。新增的ManiSkill与
+Simpler来源见各自档案及[ManiSkill](maniskill-native-evaluation.md)、
+[Simpler](simpler-native-evaluation.md)接入记录；下表保留最初目录的来源证据。
 
 ### libero
 
@@ -145,13 +158,13 @@ Commit：`2b2ce5633daac0609375460fd1dd76335db1c09a`；来源：`local:sim-platfo
 | --- | --- |
 | `local_platform/integration/bindings.py` | `f42d3df8823d207628e73764df8f5da7b6d009962f7dd0365ebc177af19d00bc` |
 
-## 验证范围与后续
+## 验证范围
 
 定向测试见 `tests/test_evaluation_protocol_catalog.py`：精确计数、54/42映射、slot和
 具体初态区别、稳定身份、版本绑定、完整/子集/custom分类、选择与边界拒绝、依赖
 缺项保留分母、RoboDojo配对缺项和来源文件读取边界。测试不调用原生引擎或网络。
 精简执行证据见相应 `docs/validation/validation-evaluation-protocol-catalog-20261102.json`。
 
-下一单元将此元数据合同接入持久任务集/HTTP/UI和冻结模型计划，再分别完成官方
-原生适配、场景预筛选、种子/布局核定、attempt账本及并发一致性验证。全部长测是
-独立里程碑，当前完整静态案例计数不代表已有任何完整官方模型成绩。
+目录现已接入持久方案、HTTP/UI和冻结执行。各服务的场景筛选、种子/布局、尝试账本、
+恢复及实际模型验证分别记录，不能由目录摘要检查推断为通过。完整静态案例计数
+不代表已执行的案例数，更不代表完整官方模型成绩；本轮完整回归仍待开发完成后进行。
