@@ -558,3 +558,10 @@ dist-info；已通过同一setup脚本缓存优先恢复，日志`simpler-native
 恢复记录`simpler-native/install-octo-resume-2.json`。RoboDojo旧工具会话也返回143，但
 宿主timeout PID 641140/下载PID 641141仍存活，故第七轮继续原进程，绝不因外层退出重启。
 后续应按这两个PID和下载锁观察其真正终态。Octo模型第三轮进程继续，独立API PID 642507仍活着。
+
+2026-11-09 旧评测前端测试清理：两个已定位文件首轮59项中55通过、4失败，失败均依赖
+已删除的快速试跑路由/组件。将迟到保存与旧深链接检查改为新版固定任务行为，删除一条
+仅服务旧兼容性页面的轮询断言；共享资源、环境检查、恢复、停止和证据覆盖保留。
+最终58 passed，构建通过，日志`legacy-evaluation-tests-{before,final}.log`及
+`legacy-evaluation-build.log`。前端源码/测试中`EvaluationWorkbench`和旧`/evaluation-plans`
+引用已无；`page=quick`仅留在拒绝旧入口的回归测试中。本单元无文件fixture需清理。

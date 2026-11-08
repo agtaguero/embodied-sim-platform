@@ -500,21 +500,6 @@ test('ordinary overview polling stays display-only; explicit environment check r
   h.unmount()
 })
 
-test('model compatibility rereads a completed environment check without another deep refresh', async () => {
-  const benchmark = {id: 'libero', name: 'LIBERO', backends: [], tasks: [{id: 'task', name: 'Task', suite: 'libero_10'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
-  const h = harness('ModelCenter.tsx', {model: {id: 'registered'}, benchmarks: [benchmark], refreshToken: 0, showNotice() {}, onSelectRun() {}}, undefined, 'EvaluationWorkbench')
-  assert.equal(h.requests.length, 1)
-  h.requests[0].resolve({items: [{task_id: 'task', level: 'DIRECT', readiness: 'NEEDS_PROBE', runnable: false}]}); await h.flush()
-  h.update({benchmarks: [{...benchmark, runtime_inspection: {state: 'checked', checked_at: '2026-10-26T10:20:30Z'}}]})
-  assert.equal(h.requests.length, 2)
-  assert.equal(h.requests[1].url, h.requests[0].url)
-  assert.doesNotMatch(h.requests[1].url, /refresh=true/)
-  h.requests[1].resolve({items: [{task_id: 'task', level: 'DIRECT', readiness: 'READY', runnable: true}]}); await h.flush()
-  const launch = nodes(h.tree).find(node => node?.type === 'button' && text(node).includes('启动模型评测'))
-  assert.ok(launch); assert.equal(launch.props.disabled, false)
-  h.unmount()
-})
-
 test('unchecked task and backend choices explain the check requirement without relaxing launch gates', () => {
   const benchmark = {id: 'libero', name: 'LIBERO', tasks: [{id: 'task', name: 'Task', available: false}], backends: [{id: 'mujoco', name: 'MuJoCo', available: false}], policies: [{id: 'zero', name: 'Zero'}], runtime_inspection: {state: 'unchecked', checked_at: null}}
   const h = harness('App.tsx', {benchmarks: [benchmark], selected: 'libero', setSelected() {}, onCreated() {}, onBatchCreated() {}, showNotice() {}, disabled: false}, undefined, 'CreateRunPanel')

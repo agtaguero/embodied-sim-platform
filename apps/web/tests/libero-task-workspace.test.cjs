@@ -42,9 +42,9 @@ test('historical model deep links cannot silently switch identity or create a ne
 })
 const stateModule={exports:{}}
 vm.runInNewContext(require('../node_modules/typescript').transpileModule(fs.readFileSync(path.join(__dirname,'../src/libero-task-state.ts'),'utf8'),{compilerOptions:{module:1,target:9}}).outputText,{exports:stateModule.exports,URLSearchParams})
-test('Libero task routes distinguish list, create, detail and explicit or legacy quick runs',()=>{
+test('Libero routes support fixed tasks and retired quick links cannot open a quick runner',()=>{
  const page=stateModule.exports.liberoTaskPage
- for(const [values,expected]of [[{},'list'],[{model:'m'},'new'],[{plan:'p'},'new'],[{execution:'e',plan:'p'},'detail'],[{benchmark:'robotwin',model:'m'},'quick'],[{page:'quick'},'quick'],[{page:'list',model:'m'},'list']])assert.equal(page(nav(values)),expected)
+ for(const [values,expected]of [[{},'list'],[{model:'m'},'new'],[{plan:'p'},'new'],[{execution:'e',plan:'p'},'detail'],[{benchmark:'robotwin',model:'m'},'new'],[{page:'quick'},'list'],[{page:'quick',model:'m'},'list'],[{page:'list',model:'m'},'list']])assert.equal(page(nav(values)),expected)
 })
 test('task list uses exact server pagination without loading models or cases',async()=>{
  const h=harness('LiberoTasksWorkspace.tsx',{active:true,navigation:nav({})})
@@ -98,11 +98,15 @@ test('evidence deep link reads exact case, no first-page assumptions, and hidden
  find(h,'/protocol-executions/execution')[0].resolve(execution);await h.flush();const request=find(h,'/protocol-executions/execution/cases/case%2F250')[0];assert.ok(request);assert.equal(h.requests.some(r=>r.url.includes('/cases?')),false)
  h.update({active:false});assert.equal(request.init.signal.aborted,true);request.resolve({case_id:'case/250'});await h.flush();assert.equal(nodes(h.tree).some(n=>n?.props?.['aria-label']==='案例完整证据'),false);h.unmount()
 })
-test('quick-run late plan cannot start GPU work after leaving the quick view',async()=>{
- const benchmark={id:'libero',name:'LIBERO',tasks:[{id:'task',name:'Task',suite:'libero_10'}]}
- const h=harness('ModelCenter.tsx',{active:true,model,benchmarks:[benchmark],refreshToken:0,showNotice(){},onSelectRun(){}},undefined,'EvaluationWorkbench')
- h.requests[0].resolve({items:[{task_id:'task',level:'DIRECT',readiness:'READY',runnable:true}]});await h.flush();button(h,'启动模型评测').props.onClick();await h.flush();const pending=find(h,'/evaluation-plans')[0];assert.ok(pending)
- h.update({active:false});assert.equal(pending.init.signal.aborted,true);pending.resolve({id:'late',runnable_tasks:1});await h.flush();assert.equal(h.requests.some(r=>r.url.endsWith('/runs')),false);h.unmount()
+test('leaving fixed task creation ignores a late saved record without launching or navigating',async()=>{
+ let saved=false;const h=await creator(()=>{saved=true})
+ button(h,'下一步：检查资格').props.onClick();await h.flush();button(h,'检查执行资格').props.onClick();await h.flush()
+ find(h,'/protocol-executions/preview')[0].resolve(binding);await h.flush()
+ button(h,'下一步：确认创建').props.onClick();await h.flush();button(h,'创建任务记录').props.onClick();await h.flush()
+ const pending=find(h,'/protocol-executions')[0];assert.ok(pending)
+ h.update({active:false});assert.equal(pending.init.signal.aborted,true)
+ pending.resolve(execution);await h.flush();assert.equal(saved,false)
+ assert.equal(h.requests.some(r=>r.url.endsWith('/execute')||r.url.endsWith('/runs')),false);h.unmount()
 })
 test('initial task and fixed plan failures each expose a working local retry',async()=>{
  const h=harness('LiberoTasksWorkspace.tsx',{active:true,navigation:nav({execution:'execution'})})
@@ -117,10 +121,15 @@ test('changing case page cancels a late open-run navigation',async()=>{
  find(h,'/protocol-executions/execution/cases?offset=0&limit=25')[0].resolve({items:[{case_id:'first',configuration_id:'config',episode_index:0,scenario:{},status:'READY',blockers:[],attempts:[],run_id:'run',run_deleted:false,result:null}],total:26});await h.flush()
  button(h,'打开关联运行').props.onClick();await h.flush();const pending=find(h,'/runs/run')[0];h.update({navigation:nav({execution:'execution',area:'cases',caseOffset:'25'})});assert.equal(pending.init.signal.aborted,true);pending.resolve({id:'run'});await h.flush();assert.equal(opened,false);h.unmount()
 })
-test('legacy model-target quick run stays in quick mode when changing the algorithm',async()=>{
+test('legacy cross-benchmark model link mounts the fixed LIBERO workspace without compatibility or launch requests',async()=>{
  const h=harness('ModelCenter.tsx',{routeHash:'#/evaluation/libero?model=fixed-model&benchmark=robotwin',refreshToken:0,benchmarks:[],showNotice(){},onCreated(){}})
- find(h,'/models')[0].resolve({items:[model]});find(h,'/models/pretrained')[0].resolve({items:[]});await h.flush()
- control(h,'select','执行算法').props.onChange({target:{value:'groot17-libero10'}});await h.flush();assert.match(h.hash,/page=quick/);h.unmount()
+ const workspace=nodes(h.tree).find(n=>n?.type?.name==='LiberoTasksWorkspace')
+ assert.ok(workspace);assert.equal(workspace.props.navigation.get('model'),model.id)
+ assert.equal(stateModule.exports.liberoTaskPage(workspace.props.navigation),'new')
+ assert.equal(h.requests.length,0);assert.equal(control(h,'select','执行算法'),undefined)
+ h.route('#/evaluation/libero?page=quick');await h.flush()
+ assert.equal(stateModule.exports.liberoTaskPage(nodes(h.tree).find(n=>n?.type?.name==='LiberoTasksWorkspace').props.navigation),'list')
+ assert.equal(h.requests.length,0);h.unmount()
 })
 
 test('Libero comparison entry carries the selected execution instead of only the plan',async()=>{
