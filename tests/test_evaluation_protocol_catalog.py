@@ -54,7 +54,8 @@ def test_complete_reference_case_counts_keep_every_blocked_member(identifier, fu
 def test_catalog_lists_only_pinned_metadata_and_returns_independent_snapshots():
     listed = list_protocols()
     assert {item["id"]: item["expected_cases"] for item in listed} == {
-        identifier: dimensions[2] for identifier, dimensions in EXPECTED.items()}
+        **{identifier: dimensions[2] for identifier, dimensions in EXPECTED.items() if identifier != ROBOTWIN},
+        "robotwin-serial-native.v3": 10000}
     assert all(not item["executable"] for item in listed)
     first = get_protocol(LIBERO)
     first["defaults"]["max_steps"] = 1
@@ -111,7 +112,7 @@ def test_libero_reference_and_existing_adapter_have_distinct_rollout_rules(full_
     assert reference["cases"][0]["case_id"] != adapter["cases"][0]["case_id"]
 
 
-def test_current_platform_v2_pins_its_source_and_keeps_reference_evidence_unchanged():
+def test_historical_platform_v2_keeps_its_pin_and_reports_current_source_drift():
     current = get_protocol(ADAPTER)
     directory = catalog.CATALOG_DIRECTORY
     assert hashlib.sha256((directory / (LIBERO + ".json")).read_bytes()).hexdigest() == "497e79403b3eae56ae667998e9840117e595ddf6be492378e2f627990f566e33"
@@ -120,7 +121,11 @@ def test_current_platform_v2_pins_its_source_and_keeps_reference_evidence_unchan
     refreshed = platform["files"][0]
     assert refreshed["path"] == "local_platform/integration/bindings.py"
     assert refreshed["sha256"] == "f42d3df8823d207628e73764df8f5da7b6d009962f7dd0365ebc177af19d00bc"
-    assert refreshed["sha256"] == hashlib.sha256((directory.parents[1] / refreshed["path"]).read_bytes()).hexdigest()
+    actual = hashlib.sha256((directory.parents[1] / refreshed["path"]).read_bytes()).hexdigest()
+    inspected = inspect_sources(ADAPTER, {"platform": directory.parents[1]})
+    row = next(item for item in inspected["files"] if item["path"] == refreshed["path"])
+    assert row["actual"] == actual
+    assert row["status"] == ("matched" if actual == refreshed["sha256"] else "mismatch")
 
 
 def test_retired_platform_protocol_is_absent_and_cannot_create_plans():

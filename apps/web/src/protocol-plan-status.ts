@@ -27,10 +27,10 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     modelScope: liberoModels,
     reason: '保留旧版平台适配条件与历史记录，可继续用于自定义实验；完整目录表示协议覆盖范围，不代表官方排行榜成绩。',
   },
-  'robotwin-easy-hard.v2': {
-    title: 'RoboTwin · Easy / Hard v2', benchmark: 'RoboTwin', label: '原生双臂协议', view: 'robotwin',
+  'robotwin-serial-native.v3': {
+    title: 'RoboTwin · 原生串行 v3', benchmark: 'RoboTwin', label: '官方原生流程 · 待完整验收', view: 'robotwin',
     modelScope: 'π0.5 · Aloha-AgileX 双臂专属版本，使用独立 checkpoint 与真实前向资格。',
-    reason: '在原生双臂工作台检查模型、场景与有效种子资格；LIBERO 单臂模型的资格不能复用。',
+    reason: '直接运行锁定原生 evaluator。官方参考50任务×100次×两条件，共10000例；自定义次数也改变原生指令生成数量。中断重试从该配置首例开始，不能复用LIBERO单臂模型资格。',
   },
   'robocasa-target50-pretrain.v2': {
     title: 'RoboCasa · 50 任务 / pretrain v2', benchmark: 'RoboCasa', label: '原生同划分评测', view: 'robocasa',
@@ -60,6 +60,7 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
 }
 
 const historical: Record<string, {title: string; benchmark: string}> = {
+  'robotwin-easy-hard.v2': {title: 'RoboTwin · 历史平台候选执行 v2', benchmark: 'RoboTwin'},
   'libero-full130-platform-adapter.v1': {title: 'LIBERO · 平台实验适配协议 v1', benchmark: 'LIBERO'},
   'robotwin-easy-hard.v1': {title: 'RoboTwin · Easy / Hard v1', benchmark: 'RoboTwin'},
   'robocasa-target50-pretrain.v1': {title: 'RoboCasa · pretrain v1', benchmark: 'RoboCasa'},

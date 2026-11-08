@@ -12,15 +12,16 @@ MAX_IDENTITY_BYTES = 2 * 1024**2
 MAX_BATCH_BYTES = 64 * 1024**2
 
 
-def runtime_identity(source_path, task_id, difficulty):
+def runtime_identity(source_path, task_id, difficulty, *, protocol_id=None):
     from .native import inspect_runtime
-    identity = inspect_runtime(source_path, task_id, difficulty)[2]
+    options = {"protocol_id": protocol_id} if protocol_id is not None else {}
+    identity = inspect_runtime(source_path, task_id, difficulty, **options)[2]
     if len(json.dumps(identity, ensure_ascii=False).encode()) > MAX_IDENTITY_BYTES:
         raise ValueError("RoboTwin installation identity exceeds 2 MiB")
     return identity
 
 
-def batch_identity(source_path, configurations):
+def batch_identity(source_path, configurations, *, protocol_id=None):
     """One process snapshot, sharing hashes/metadata without caching across runs."""
     if (not isinstance(configurations, list) or not 1 <= len(configurations) <= 1000 or
             any(not isinstance(item, dict) or set(item) != {"task_id", "difficulty"} for item in configurations)):
@@ -58,7 +59,8 @@ def batch_identity(source_path, configurations):
     with (patch.object(native, "_sha", cached_sha),
           patch.object(robotwin, "source_identity", cached_source),
           patch.object(native.importlib.metadata, "distributions", lambda: packages)):
-        items = [runtime_identity(source_path, item["task_id"], item["difficulty"]) for item in configurations]
+        options = {"protocol_id": protocol_id} if protocol_id is not None else {}
+        items = [runtime_identity(source_path, item["task_id"], item["difficulty"], **options) for item in configurations]
     if (any(stamp(path) != expected for path, expected in snapshots.items()) or
             source_identity(source_path) != source or
             {dist.metadata["Name"].lower(): dist.version for dist in distributions()} != versions):
@@ -75,6 +77,7 @@ def main(argv=None):
     parser.add_argument("--task")
     parser.add_argument("--difficulty", choices=("easy", "hard"))
     parser.add_argument("--batch", type=Path)
+    parser.add_argument("--protocol", choices=("robotwin-easy-hard.v2", "robotwin-serial-native.v3"))
     parser.add_argument("--timeout", type=int, default=30)
     args = parser.parse_args(argv)
     if not 1 <= args.timeout <= 120:
@@ -96,9 +99,9 @@ def main(argv=None):
             batch = json.loads(args.batch.read_text())
             if set(batch) != {"source_path", "configurations"}:
                 raise ValueError("Invalid runtime probe batch")
-            identity = batch_identity(batch["source_path"], batch["configurations"])
+            identity = batch_identity(batch["source_path"], batch["configurations"], protocol_id=args.protocol)
         else:
-            identity = runtime_identity(args.source, args.task, args.difficulty)
+            identity = runtime_identity(args.source, args.task, args.difficulty, protocol_id=args.protocol)
         print(json.dumps(identity,
                          ensure_ascii=False, sort_keys=True, separators=(",", ":")))
     finally:

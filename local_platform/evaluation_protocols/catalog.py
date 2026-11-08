@@ -125,6 +125,8 @@ def list_protocols() -> list[dict]:
     """Only inspect the tiny checked-in metadata catalog, never installed runtimes."""
     result = []
     for entry in _index():
+        if entry.get("retired"):
+            continue
         protocol = get_protocol(entry["id"])
         result.append({key: copy.deepcopy(protocol[key]) for key in (
             "id", "version", "benchmark_id", "name", "sha256", "scope_basis", "executable",

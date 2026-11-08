@@ -16,6 +16,46 @@ function start(benchmark='maniskill', values={page:'new',plan:'p'}) {
 const options = {plans:{items:[{id:'p',name:'固定PPO方案',protocol_id:'maniskill-ppo-readme-example.v1',archived:false}],total:1}}
 const preview = {requested_cases:2,classification:'custom'}
 
+test('RoboTwin uses native serial v3 and freezes the selected current model', async () => {
+  const h = start('robotwin', {page:'new', plan:'p', model:'m'})
+  h.requests[0].resolve({plans:{items:[{id:'p',name:'Native serial',protocol_id:'robotwin-serial-native.v3',archived:false}],total:1},
+    models:{items:[{id:'m',name:'Official Pi05',status:'READY'}]}})
+  await h.flush()
+  assert.match(text(h.tree), /10,000例/)
+  assert.match(text(h.tree), /不能视为100次评测的简单前缀/)
+  button(h,'核验安装与方案').props.onClick(); await h.flush()
+  const request = find(h,'/robotwin-serial-executions/preview')[0]
+  assert.deepEqual(JSON.parse(request.init.body), {plan_id:'p',name:'RoboTwin 原生评测',model_id:'m'})
+  request.resolve(preview); await h.flush()
+  assert.equal(button(h,'冻结并创建任务').props.disabled,false)
+  h.unmount()
+})
+
+test('RoboTwin does not preflight a loading or validating model ID from navigation', async () => {
+  const h = start('robotwin', {page:'new', plan:'p', model:'m'})
+  assert.match(text(h.tree), /正在读取方案和模型资格/)
+  assert.equal(button(h,'核验安装与方案').props.disabled,true)
+  h.requests[0].resolve({plans:{items:[],total:0},models:{items:[{id:'m',name:'Pi05',status:'VALIDATING'}]}})
+  await h.flush()
+  assert.equal(button(h,'核验安装与方案').props.disabled,true)
+  assert.ok(button(h,'取消模型验证'))
+  h.unmount()
+})
+
+test('RoboTwin evidence binds native seeds and counters to the head-camera video', () => {
+  const result = {benchmark_id:'robotwin',status:'completed',completed_cases:1,execution_errors:0,
+    excluded_rollouts:1,metrics:{success:1},video_decode_verified:false,cases:[{
+      case_id:'case/a',episode_index:0,seed:100001,success:true,native_action_counter:282,
+      native_step_limit:800,instruction:'stack the blocks',video:{size_bytes:99}}]}
+  const h = harness('NativeEvaluationsPanel.tsx',{result,path:'/robotwin-serial-executions/e/streams/s/attempts/r'},undefined,'NativeEvidence')
+  assert.match(text(h.tree), /原生 seed\s+100001/)
+  assert.match(text(h.tree), /原生动作计数\s+282\s+\/\s+800/)
+  assert.doesNotMatch(text(h.tree), /最后一步的 done|回合内曾成功/)
+  const video = nodes(h.tree).find(n => n?.type === 'video')
+  assert.equal(video.props.src, '/api/robotwin-serial-executions/e/streams/s/attempts/r/cases/case%2Fa/videos/head_camera')
+  h.unmount()
+})
+
 async function checked() {
   const h=start();h.requests[0].resolve(options);await h.flush()
   button(h,'核验安装与方案').props.onClick();await h.flush()

@@ -1,0 +1,63 @@
+"""Dedicated native process; the locked evaluator owns the entire trial loop."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+
+from ..native_processes import OwnedProcesses
+from ..native_input_identity import file_identity
+from ..robotwin_execution.policy import JsonPolicyProcess, binding_identity
+from ..robotwin_execution.reference import evaluate
+
+
+def run(request, output, lease_fds):
+    output = Path(output).resolve(strict=True)
+    binding_path = Path(request["model_binding_path"])
+    binding = json.loads(binding_path.read_text())
+    if binding_identity(binding) != request["model_identity"]:
+        raise ValueError("Frozen RoboTwin model binding changed")
+    ffmpeg = Path(request["ffmpeg"]["path"])
+    if file_identity(ffmpeg) != request["ffmpeg"]["identity"]:
+        raise ValueError("Native video encoder changed")
+    os.environ["PATH"] = str(ffmpeg.parent) + os.pathsep + os.environ["PATH"]
+    for fd in lease_fds:
+        os.fstat(fd)
+    command = [binding["python"], "-u", "-m", "local_platform.robotwin_execution.policy",
+               "worker", "--binding", str(binding_path)]
+    config = request["configuration"]
+    with OwnedProcesses(output / "policy-processes.json", context=request["ownership"]) as owner:
+        with JsonPolicyProcess(command, request["model_identity"], stderr_path=output / "policy.log",
+                               timeout=120, startup_timeout=300, pass_fds=lease_fds,
+                               process_starting=owner.starting, process_started=owner.started,
+                               bind_parent=True) as policy:
+            (output / "phase.json").write_text('{"phase":"evaluating"}\n')
+            result = evaluate(request["source"], config["task"], config["difficulty"], policy, output,
+                              episodes=config["episodes"], eval_seed=config["eval_seed"],
+                              expected_identity=request["native_identity"])
+            result.update(schema="robotwin-serial-native-result.v1", invocation=config,
+                          model_identity=request["model_identity"], request_sha256=request["request_sha256"],
+                          final_policy_state=policy.export_state())
+    with (output / "native-result.json").open("x") as stream:
+        json.dump(result, stream, indent=2, default=str, allow_nan=False)
+        stream.write("\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--request", type=Path, required=True)
+    parser.add_argument("--identity", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--lease-fd", type=int, action="append", default=[])
+    args = parser.parse_args()
+    with args.request.open("rb") as stream:
+        raw = stream.read(4 * 1024**2 + 1)
+    if len(raw) > 4 * 1024**2 or hashlib.sha256(raw).hexdigest() != args.identity:
+        raise ValueError("Native invocation request changed or exceeds its budget")
+    request = json.loads(raw)
+    request["request_sha256"] = args.identity
+    run(request, args.output, tuple(args.lease_fd))
+
+
+if __name__ == "__main__":
+    main()

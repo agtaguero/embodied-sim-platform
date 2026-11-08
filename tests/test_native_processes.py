@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from local_platform.native_processes import OwnedProcesses, _live_group, reap_owned_processes
+from local_platform.native_processes import OwnedProcesses, _live_group, process_identity, reap_owned_processes
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV = {**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"}
@@ -21,6 +21,31 @@ def wait_for(condition):
         if time.monotonic() > deadline:
             raise AssertionError("Synthetic process did not reach the expected state")
         time.sleep(.02)
+
+
+def test_external_policy_transport_registration_closes_startup_gap(tmp_path):
+    owner = OwnedProcesses(tmp_path/'policy-processes.json', context={'run_id':'fixture'})
+    read_fd, write_fd = os.pipe()
+    process = None
+    try:
+        stat = os.fstat(read_fd)
+        owner.starting({'device':stat.st_dev,'inode':stat.st_ino})
+        assert json.loads(owner.path.read_text())['pending_gates']
+        process = subprocess.Popen([sys.executable,'-m','local_platform.native_processes',
+            '--parent-pid',str(os.getpid()),'--startup-gate-fd',str(read_fd),'--',
+            sys.executable,'-c','import time; time.sleep(60)'], env=ENV, cwd=ROOT,
+            pass_fds=(read_fd,), start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        identity = process_identity(process.pid)
+        owner.started(identity)
+        stored = json.loads(owner.path.read_text())
+        assert stored['processes'] == [identity] and not stored['pending_gates']
+        os.write(write_fd,b'1')
+    finally:
+        os.close(read_fd); os.close(write_fd)
+        owner.close()
+        if process is not None:
+            process.wait(timeout=5)
+    assert not _live_group(identity)
 
 
 def test_command_observes_its_durable_identity_before_starting(tmp_path):

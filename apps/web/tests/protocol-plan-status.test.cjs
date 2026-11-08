@@ -15,7 +15,7 @@ const supported = [
   ['libero-benchmark-default.v1', 'libero', '基准作者默认规则'],
   ['libero-full130-reference.v1', 'libero', '历史自定义实验'],
   ['libero-full130-platform-adapter.v2', 'libero', '历史自定义实验'],
-  ['robotwin-easy-hard.v2', 'robotwin', '原生双臂协议'],
+  ['robotwin-serial-native.v3', 'robotwin', '官方原生流程 · 待完整验收'],
   ['robocasa-target50-pretrain.v2', 'robocasa', '原生同划分评测'],
   ['robocasa-target50-target.v2', 'robocasa', '原生迁移测试'],
   ['robodojo-simulation42.v1', 'robodojo', '原生验收待完成'],
@@ -56,7 +56,7 @@ test('only exact current protocols offer their own qualification workspace', () 
 })
 
 test('historical and unknown protocols never fall back to LIBERO', () => {
-  for (const id of ['libero-full130-platform-adapter.v1', 'robotwin-easy-hard.v1',
+  for (const id of ['libero-full130-platform-adapter.v1', 'robotwin-easy-hard.v1', 'robotwin-easy-hard.v2',
     'robocasa-target50-pretrain.v1', 'robocasa-target50-target.v1']) {
     assert.equal(protocolInfo(id).label, '历史协议')
     assert.equal(protocolInfo(id).view, null)
@@ -129,8 +129,8 @@ test('protocol descriptions preserve reference limitations and native model boun
   assert.match(protocolInfo('libero-benchmark-default.v1').reason, /20 回合.*0–19.*128×128.*5 步.*600 步.*2600/)
   assert.match(protocolInfo('libero-full130-reference.v1').reason, /不代表已复现官方评测流水线/)
   assert.match(protocolInfo('libero-full130-platform-adapter.v2').reason, /不代表官方排行榜成绩/)
-  assert.match(protocolInfo('robotwin-easy-hard.v2').modelScope, /π0.5.*Aloha-AgileX.*独立 checkpoint/)
-  assert.match(protocolInfo('robotwin-easy-hard.v2').reason, /单臂模型的资格不能复用/)
+  assert.match(protocolInfo('robotwin-serial-native.v3').modelScope, /π0.5.*Aloha-AgileX.*独立 checkpoint/)
+  assert.match(protocolInfo('robotwin-serial-native.v3').reason, /不能复用LIBERO单臂模型资格/)
   assert.match(protocolInfo('robocasa-target50-pretrain.v2').modelScope, /PandaOmron.*pretrain checkpoint/)
   const target = protocolInfo('robocasa-target50-target.v2')
   assert.match(target.modelScope, /pretrain checkpoint.*迁移测试/)

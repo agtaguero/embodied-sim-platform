@@ -125,7 +125,8 @@ def load_evaluator(source):
     return module
 
 
-def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, eval_seed=0):
+def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, eval_seed=0,
+             expected_identity=None):
     """Delegate configuration, admission, rollout and statistics to upstream.
 
     A reduced episodes value is the native test_num option, including its
@@ -139,7 +140,10 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
     from .native import inspect_runtime
     from ..runners import robotwin
 
-    source, _, identity, _ = inspect_runtime(source_path, task_id, difficulty)
+    options = {"protocol_id": expected_identity["protocol_id"]} if expected_identity is not None else {}
+    source, _, identity, _ = inspect_runtime(source_path, task_id, difficulty, **options)
+    if expected_identity is not None and identity != expected_identity:
+        raise ValueError("Native runtime changed since the invocation was frozen")
     with source_directory(source):
         robotwin._activate(source)
         evaluator = load_evaluator(source)

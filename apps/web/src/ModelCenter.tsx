@@ -9,7 +9,6 @@ import {currentReadyModels, isSupportedAlgorithm, isSingleArmModel, MODEL_ALGORI
 import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
-import RobotwinEvaluationsPanel from './RobotwinEvaluationsPanel'
 import RobocasaEvaluationsPanel from './RobocasaEvaluationsPanel'
 import NativeEvaluationsPanel from './NativeEvaluationsPanel'
 import ProtocolComparisonPanel from './ProtocolComparisonPanel'
@@ -153,7 +152,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
       <LiberoTasksWorkspace refreshToken={refreshToken} active={view === 'libero'} navigation={navigation('libero')} onSelectRun={onSelectRun}/>
     </div>}
     {visited.current.has('protocols') && <div hidden={view !== 'protocols'}><ProtocolPlansPanel active={view === 'protocols'} navigation={navigation('protocols')} refreshToken={refreshToken} onNavigate={patch => updateLocation('protocols', patch)}/></div>}
-    {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><RobotwinEvaluationsPanel refreshToken={refreshToken} active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
+    {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><NativeEvaluationsPanel benchmark="robotwin" refreshToken={refreshToken} active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}
     {visited.current.has('robocasa') && <div hidden={view !== 'robocasa'}><RobocasaEvaluationsPanel refreshToken={refreshToken} active={view === 'robocasa'} navigation={navigation('robocasa')} onNavigate={patch => updateLocation('robocasa', patch)}/></div>}
     {visited.current.has('robodojo') && <div hidden={view !== 'robodojo'}><NativeEvaluationsPanel benchmark="robodojo" refreshToken={refreshToken} active={view === 'robodojo'} navigation={navigation('robodojo')} onNavigate={patch => updateLocation('robodojo', patch)}/></div>}
     {visited.current.has('maniskill') && <div hidden={view !== 'maniskill'}><NativeEvaluationsPanel benchmark="maniskill" refreshToken={refreshToken} active={view === 'maniskill'} navigation={navigation('maniskill')} onNavigate={patch => updateLocation('maniskill', patch)}/></div>}

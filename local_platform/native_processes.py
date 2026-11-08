@@ -175,6 +175,22 @@ class OwnedProcesses:
     def _persist(self):
         _atomic_registry(self.path, self.registry)
 
+    def starting(self, gate):
+        """Register a policy transport's gate before it forks its own session."""
+        if self.closed:
+            raise RuntimeError("Native process owner is closed")
+        self.registry["pending_gates"].append(gate)
+        self._persist()
+
+    def started(self, identity):
+        """Record the transport-owned session before releasing its startup gate."""
+        if self.closed or identity["pid"] != identity["pgrp"] or identity["pid"] != identity["session"]:
+            raise RuntimeError("Policy child must establish its own live session")
+        self.registry["processes"].append(identity)
+        if self.registry["pending_gates"]:
+            self.registry["pending_gates"].pop()
+        self._persist()
+
     def start(self, command, *, cwd, env, stdout, pass_fds=()):
         if self.closed:
             raise RuntimeError("Native process owner is closed")

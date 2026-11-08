@@ -78,7 +78,7 @@ def _asset_evidence(source, task, difficulty):
             "scope": "Fresh hashes of selected embodiment including configs/templates/meshes; archive receipt and revision markers for other assets, not a fresh whole-object/background rehash."}
 
 
-def inspect_runtime(source_path, task_id, difficulty):
+def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-easy-hard.v2"):
     """Read pinned files and installed metadata without importing a simulator.
 
     Both the bounded subprocess probe and the native worker use this exact
@@ -99,9 +99,11 @@ def inspect_runtime(source_path, task_id, difficulty):
     reason = robotwin.asset_reason(source, task, kind)
     if reason:
         raise RuntimeError(reason)
-    descriptor_path = _ROOT / "config/evaluation-protocols/robotwin-easy-hard.v2.json"
     from ..evaluation_protocols import get_protocol
-    descriptor = get_protocol("robotwin-easy-hard.v2")
+    if protocol_id not in {"robotwin-easy-hard.v2", "robotwin-serial-native.v3"}:
+        raise ValueError("Unsupported RoboTwin execution protocol")
+    descriptor_path = _ROOT / "config/evaluation-protocols" / f"{protocol_id}.json"
+    descriptor = get_protocol(protocol_id)
     frozen = descriptor["sources"][0]
     if frozen["revision"] != identity["revision"]:
         raise ValueError("Protocol and native source revisions differ")
@@ -138,7 +140,9 @@ def inspect_runtime(source_path, task_id, difficulty):
                     configuration=args, configuration_sha256=hashlib.sha256(
                         json.dumps(args, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
                     task_id=task_id, difficulty=difficulty, native_task_config=f"demo_{kind}",
-                    instruction_split=split, instruction_generator_test_num=100, step_lim=expected_limit,
+                    instruction_split=split,
+                    instruction_generator_test_num=descriptor["execution_contract"]["instruction_generator_test_num"],
+                    step_lim=expected_limit,
                     profile=io.PROFILE, state_semantics="native_joint_drive_targets_and_native_gripper_values",
                     physics_counter_origin="After unchanged native setup_demo settling; no added warmup.")
     return source, args, identity, task
