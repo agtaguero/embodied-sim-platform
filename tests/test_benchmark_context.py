@@ -13,13 +13,11 @@ from local_platform.evaluation_comparison import EvaluationComparisonService
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from test_robocasa_execution_service import service as robocasa_service
-from test_robotwin_execution_service import service as robotwin_service
 from test_robocasa_model_registry import service as robocasa_registry
 from test_robotwin_model_registry import service as robotwin_registry
 
 
 @pytest.mark.parametrize("fixture,benchmark,track", [
-    ("robotwin_service", "robotwin", "cotrain_unspecified"),
     ("robocasa_service", "robocasa", "multitask_pretraining"),
 ])
 def test_context_is_frozen_returned_and_used_by_comparison(request, fixture, benchmark, track):
@@ -47,7 +45,7 @@ def test_context_is_frozen_returned_and_used_by_comparison(request, fixture, ben
     assert comparison_context(alternate) == comparison_context(context)
 
 
-@pytest.mark.parametrize("fixture,benchmark", [("robotwin_service", "robotwin"), ("robocasa_service", "robocasa")])
+@pytest.mark.parametrize("fixture,benchmark", [("robocasa_service", "robocasa")])
 def test_legacy_absence_is_not_backfilled_and_false_claim_is_rejected(request, fixture, benchmark):
     service = request.getfixturevalue(fixture)
     ProtocolExecutionService(service.manager, service.plans)

@@ -32,24 +32,20 @@ def test_changed_official_source_is_rejected_before_execution(tmp_path):
 @pytest.fixture(scope="module")
 def report():
     runtime = Path(os.environ.get("SIM_PLATFORM_RUNTIME_ROOT", audit.ROOT)) / ".runtimes"
-    if not (runtime / "sources/robotwin-source" / audit.RW_FILE).is_file() or not (runtime / "sources/openpi-robocasa-source" / audit.RC_FILE).is_file():
+    if not (runtime / "sources/openpi-robocasa-source" / audit.RC_FILE).is_file():
         pytest.skip("Pinned official sources absent; set SIM_PLATFORM_RUNTIME_ROOT to existing runtime owner")
     return audit.audit(runtime)
 
 
-@pytest.mark.parametrize("benchmark,scenario", [
-    ("robotwin", name) for name in ("success", "horizon", "expert_rejection", "zero_action_error",
-        "post_action_error", "five_zero_action_errors", "unconsumed_nan_tail")
-] + [("robocasa", name) for name in ("success", "horizon", "native_exception", "policy_exception", "unconsumed_nan_tail")])
+@pytest.mark.parametrize("benchmark,scenario", [("robocasa", name) for name in
+    ("success", "horizon", "native_exception", "policy_exception", "unconsumed_nan_tail")])
 def test_actual_platform_runner_matches_pinned_official_control_flow(report, benchmark, scenario):
     row = next(row for row in report["scenarios"] if (row["benchmark"], row["scenario"]) == (benchmark, scenario))
     assert row["equal"], row
-    assert row["platform"]["reference_denominator"] == (100 if benchmark == "robotwin" else 50)
+    assert row["platform"]["reference_denominator"] == 50
     if scenario == "horizon":
         assert row["platform"]["success"] == 0
-        assert row["platform"]["returned_actions"] == (2 if benchmark == "robotwin" else 450)
-    if scenario == "five_zero_action_errors":
-        assert row["official"]["raised"] and row["platform"]["status"] == "halted"
+        assert row["platform"]["returned_actions"] == 450
 
 
 def test_protective_differences_are_reported_without_claiming_full_conformance(report):

@@ -842,3 +842,25 @@ Easy/Hard两项均原生成功、执行异常0、排除rollout为0；原生动�
 测试仍需拆除；当前公共入口已断开，不因此宣称旧代码清理完成。历史只读账本/录像模块
 需与仍在用的RoboCasa媒体及生命周期代码区分。继续原生LIBERO/RoboCasa边界审计、
 RoboDojo下载/数值对照、全部支持组合和最终全量验收；G1未完成，不合入main，G2随后接续。
+
+### RoboTwin 旧执行核心拆除（2026-11-09）
+
+移除 v2 候选 runner、配置 worker、旧 service 的预检/新建/排队/执行实现及旧请求模型。
+只读历史查询、冻结摘要、候选媒体与取消/进程回收仍保留；读取历史不再依赖当前模型
+资格。历史 ledger 的元数据格式及校验器仍保留，测试专用静态写入夹具独立于任何
+模拟器/策略循环。共享 IPC、进程租约测试继续覆盖当前代码，不为测试保留退役执行器。
+
+原生身份与资格输入清单移除已删除 runner/worker，纳入现行 reference/probe；旧资格
+因此失效，后续必须新验证。没有改写已有 manifest 或原生结果。CPU 旧候选对照脚本
+撤去 RoboTwin 已删除循环；现行 RoboTwin 使用 `test_robotwin_locked_evaluator.py`
+直接加载锁定原模块的控制流测试，RoboCasa 原 CPU 对照保留，不宣称物理/模型等价。
+
+定向首轮174通过、1失败和6个setup错误：历史图片夹具遗漏，以及单元素tuple拆除错误。
+修正后追加相关102项全部通过（与首轮部分重叠）；中间一次命令引用不存在的测试文件，
+未运行任何测试。日志 `robotwin-core-removal-tests{,-2,-3}.log`。未运行新GPU闭环或
+浏览器回归，本单元无前端变更，不将之前闭环视为更新身份的验收。
+
+已结束的独立测试fixture按逐文件摘要清理，清单 `robotwin-core-removal-fixtures.jsonl.gz`、
+摘要 `robotwin-core-removal-cleanup.json`；真实历史、原生证据、下载与安装缓存保留。
+RoboDojo第9轮资产下载继续进行，未停止或重复启动。G1仍待LIBERO/RoboCasa原生流程、
+RoboDojo完整接入/数值对照及最终全量验收，不合入main；G2按原顺序接续。

@@ -6,7 +6,7 @@ from local_platform.evaluation_comparison import EvaluationComparisonService
 from local_platform.evaluation_comparison_reports import ComparisonReportStore
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from test_evaluation_comparison import saved
-from test_robotwin_execution_service import service as robotwin_service
+from robotwin_history_fixture import service as robotwin_service
 from test_robocasa_execution_service import service as robocasa_service
 
 

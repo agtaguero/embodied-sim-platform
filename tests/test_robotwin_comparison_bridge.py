@@ -12,7 +12,7 @@ from local_platform.evaluation_comparison_reports import ComparisonReportStore
 from local_platform.composed_evaluations.service import ComposedEvaluationService
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.evaluation_protocols import get_protocol
-from test_robotwin_execution_service import service, created, finish_candidate
+from robotwin_history_fixture import service, created, finish_candidate
 
 
 @pytest.fixture
@@ -45,8 +45,8 @@ def test_exact_native_choice_matches_later_page_without_live_services(service, b
         pytest.fail("Exact native history must not use current models, runtime or list scans")
 
     monkeypatch.setattr(service.registry, "model", forbidden)
-    monkeypatch.setattr(service, "_probe", forbidden)
-    monkeypatch.setattr(service, "enqueue", forbidden)
+    assert not hasattr(type(service), "_probe")
+    assert not hasattr(type(service), "enqueue")
     monkeypatch.setattr(core, "native_choices", forbidden)
     app = FastAPI()
     mount_evaluation_comparison_api(app, SimpleNamespace(core=core))

@@ -217,33 +217,6 @@ def test_explicit_remote_infer_error_preserves_rng_and_worker(tmp_path, observat
         assert worker.last_forward["rng_before"] == raised.value.policy_state["rng"]
 
 
-@pytest.mark.parametrize("offset,success,outcome,steps,counted", [
-    (49, True, "task_result", 1, True), (0, False, "zero_action_error", 0, False),
-    (1, False, "rollout_error", 1, True),
-])
-def test_real_transport_runner_checks_only_consumed_actions(tmp_path, offset, success, outcome, steps, counted):
-    from test_robotwin_candidate_runner import Native
-    from local_platform.robotwin_execution import runner
-    from local_platform.robotwin_execution.ledger import RoboTwinAdmissionLedger
-
-    class CheckedNative(Native):
-        def step(self, action):
-            assert np.isfinite(action).all(), "Invalid command reached the simulator"
-            return super().step(action)
-
-    ledger = RoboTwinAdmissionLedger(tmp_path / "ledger.sqlite3")
-    state = ledger.bind(execution_id="ipc", configuration_id="stack_blocks_two:easy", eval_seed=0,
-        protocol_sha256="b" * 64, configuration_sha256="c" * 64, model_sha256=IDENTITY,
-        runtime_sha256=hashlib.sha256(runner._json(Native.identity)).hexdigest(), max_steps=2)
-    native = CheckedNative(success=success)
-    with client(command(tmp_path, f"nonfinite_{offset}"), IDENTITY) as worker:
-        result = runner.run_candidate(ledger, state["stream_id"], native, worker,
-                                      tmp_path / "results", capture=False)
-        assert worker.forward_count == 1 and worker.process.poll() is None
-    assert result["outcome"] == outcome and result["counted"] is counted
-    assert result["success"] is success and native.returned_actions == steps
-
-
 def test_binary_chunk_preserves_nan_bits_and_rejects_tampered_envelope():
     values = np.zeros((50, 14), dtype="<f4")
     values.view("<u4")[-1, 0] = 0x7FC01234

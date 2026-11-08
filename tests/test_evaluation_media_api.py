@@ -10,9 +10,9 @@ import pytest
 
 from local_platform.evaluation_media import mount_evaluation_media_api
 from local_platform.robocasa_execution.artifacts import EpisodeArtifacts
-from test_robotwin_execution_service import service as robotwin_service
+from robotwin_history_fixture import service as robotwin_service
 from test_robocasa_execution_service import service as robocasa_service
-from test_robotwin_candidate_runner import Native, Policy
+from robotwin_history_fixture import finish_candidate
 
 
 class FakeMedia:
@@ -80,21 +80,8 @@ def rc_attempt(service, stream, owner, *, partial=False):
 
 
 def rw_attempt(service, stream, owner, monkeypatch):
-    from local_platform.robotwin_execution import runner
-    monkeypatch.setattr(runner, "EpisodeMedia", FakeMedia)
-    execution = service._load(service.test.execution["id"])
-    identity = next(item for item in execution["streams"] if item["stream_id"] == stream)
-    runtime = json.loads(Path(identity["runtime_reference"]["path"]).read_text())
-    class Task(Native):
-        def __init__(self):
-            super().__init__(success=True)
-            self.identity = runtime
-        def reset(self, *args):
-            return {**super().reset(*args), "step_lim": runtime["step_lim"]}
-        def step(self, action):
-            return {**super().step(action), "take_action_cnt": runtime["step_lim"]}
-    result = runner.run_candidate(service.ledger, stream, Task(), Policy(), service.directory / "streams" / stream,
-                                  outer_run_id=owner)
+    result = finish_candidate(service, service.test.execution, stream, success=True,
+                              owner=owner, media_factory=FakeMedia)
     token = result["token"]
     return f"rw-{token['candidate_seed']}-{token['attempt']}", Path(result["result_reference"]["path"]).parent
 

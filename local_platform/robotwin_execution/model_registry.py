@@ -108,7 +108,7 @@ def _input_paths(binding, config, runtimes):
     inventory = bounded_json(model / "installation.json", maximum=4 * 1024**2)
     paths += [policy._safe_file(model, item["path"]) for item in inventory["files"]]
     paths += [ROOT / "local_platform/robotwin_execution" / name
-              for name in ("model_registry.py", "policy.py", "io.py", "native.py", "runner.py", "ledger.py")]
+              for name in ("model_registry.py", "policy.py", "io.py", "native.py", "probe.py", "reference.py")]
     paths.append(ROOT / "local_platform/benchmark_context.py")
     paths += [ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py", "runtime_identity.py")]
     paths += [ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]

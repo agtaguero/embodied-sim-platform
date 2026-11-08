@@ -1,4 +1,4 @@
-"""CPU control-flow differential against pinned, unmodified official functions.
+"""RoboCasa CPU control-flow differential against the pinned official function.
 
 Development validation only: needs the repository tests and NumPy/pytest. The
 script imports no simulator/model/network client. Synthetic boundaries do not
@@ -21,16 +21,11 @@ import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
-import traceback
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-RW_FILE = "scripts/eval_policy_xpolicylab.py"
 RC_FILE = "examples/robocasa/main.py"
-RW_FUNCTIONS = ("eval_remote_policy", "safe_close_env", "is_episode_end", "reset_policy",
-                "prepare_policy_case", "notify_trial_end", "normalize_action_chunk",
-                "parse_bool", "xpolicylab_action_to_robotwin", "normalize_robotwin_action_type")
 
 
 def digest(data):
@@ -80,105 +75,6 @@ def fixture(filename):
     return module
 
 
-def robotwin(namespace, helper, directory, scenario):
-    failures = {"expert_rejection": ["expert"], "zero_action_error": ["first_action"],
-                "post_action_error": ["after_return"], "five_zero_action_errors": ["first_action"] * 5}
-    pattern = failures.get(scenario, [])
-    success = scenario not in {"horizon", "post_action_error", "five_zero_action_errors"}
-    tail = scenario == "unconsumed_nan_tail"
-
-    class OfficialEnv:
-        eval_video_path = None
-        render_freq = 0
-
-        def __init__(self):
-            self.seeds, self.actions, self.closed = [], [], False
-
-        def setup_demo(self, *, seed, **_):
-            self.seed = seed
-            offset = seed - 100000
-            self.fail = pattern[offset] if offset < len(pattern) else None
-            self.plan_success, self.eval_success, self.take_action_cnt, self.step_lim = self.fail != "expert", False, 0, 2
-
-        def play_once(self):
-            return {"info": {}}
-
-        def check_success(self):
-            return self.plan_success
-
-        def close_env(self, **_):
-            self.closed = True
-
-        def set_instruction(self, **_):
-            self.seeds.append(self.seed)
-
-        def get_instruction(self):
-            return "stack both blocks"
-
-        def get_obs(self):
-            if self.fail == "after_return" and self.take_action_cnt:
-                raise RuntimeError("scripted observation error after native return")
-            return {}
-
-        def take_action(self, action, **_):
-            if self.fail == "first_action":
-                raise RuntimeError("scripted first native call error")
-            self.take_action_cnt += 1
-            self.actions.append(self.seed)
-            self.eval_success = success
-
-    class Client:
-        def call(self, *, func_name, **_):
-            if func_name == "get_action":
-                chunk = np.zeros((50, 14), dtype=np.float32)
-                if tail:
-                    chunk[1, 0] = np.nan
-                return chunk
-
-    env, raised = OfficialEnv(), None
-    try:
-        with redirect_stdout(textio.StringIO()):
-            namespace["eval_remote_policy"]("stack_blocks_two", env,
-                {"task_name": "stack_blocks_two", "policy_name": "scripted", "task_config": "easy",
-                 "ckpt_setting": "cpu-only", "clear_cache_freq": 100, "render_freq": 0},
-                Client(), 100000, usr_args={"action_type": "joint"}, test_num=1)
-    except RuntimeError as error:
-        raised = str(error)
-    official = {"scored": env.test_num, "success": env.suc, "returned_actions": len(env.actions),
-                "requested_trials": 1, "reference_denominator": namespace["eval_remote_policy"].__kwdefaults__["test_num"],
-                "rollout_seeds": env.seeds, "raised": raised}
-
-    ledger = helper.RoboTwinAdmissionLedger(directory / "ledger.sqlite3")
-    binding = ledger.bind(execution_id=scenario, configuration_id="stack_blocks_two:easy", eval_seed=0,
-        protocol_sha256="a" * 64, configuration_sha256="b" * 64, model_sha256="c" * 64,
-        runtime_sha256=digest(helper.runner._json(helper.Native.identity)), max_steps=2)
-    attempts, results = [], []
-    for index in range(6):
-        native = helper.Native(fail=pattern[index] if index < len(pattern) else None, success=success)
-        policy = helper.Policy()
-        if tail:
-            predict = policy.predict_chunk
-            def corrupt(observation):
-                value = predict(observation)
-                value[1, 0] = np.nan
-                return value
-            policy.predict_chunk = corrupt
-        value = helper.runner.run_candidate(ledger, binding["stream_id"], native, policy,
-                                            directory / "evidence", capture=False)
-        results.append(value)
-        if value["outcome"] != "expert_invalid":
-            attempts.append(value["token"]["candidate_seed"])
-        if value["counted"] or value["state"]["status"] != "ready":
-            break
-    state, slots = ledger.state(binding["stream_id"]), ledger.slots(binding["stream_id"])
-    platform = {"scored": len(slots), "success": sum(row["success"] for row in slots),
-                "returned_actions": sum(row["returned_actions"] for row in results),
-                "rollout_seeds": attempts, "status": state["status"],
-                "reference_denominator": state["binding"]["slots"], "unexecuted": state["missing_slots"]}
-    keys = ("scored", "success", "returned_actions", "rollout_seeds", "reference_denominator")
-    return {"benchmark": "robotwin", "scenario": scenario, "official": official, "platform": platform,
-            "comparison_fields": keys, "equal": all(official[key] == platform[key] for key in keys),
-            "expected_equal": True}
 
 
 def robocasa(namespace, helper, directory, scenario):
@@ -251,36 +147,25 @@ def audit(runtime_root):
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     runtime_root = Path(runtime_root)
-    rw = {"np": np, "traceback": traceback, "Mapping": collections.abc.Mapping,
-          "UnStableError": type("ScriptedUnstable", (RuntimeError,), {}),
-          "robotwin_obs_to_xpolicylab": lambda value, **_: value,
-          "build_instruction": lambda *_: "stack both blocks"}
     rc = {"np": np, "collections": collections, "datetime": datetime, "os": os,
           "pathlib": __import__("pathlib"), "json": json, "logging": logging,
           "tqdm": SimpleNamespace(tqdm=lambda sequence: sequence), "convert_action": lambda action: action,
           "imageio": SimpleNamespace(mimwrite=lambda *_, **kwargs: None),
           "image_tools": SimpleNamespace(convert_to_uint8=lambda value: value, resize_with_pad=lambda value, *_: value)}
-    sources = {}
-    for name, protocol, relative, folder, names, namespace in (
-        ("robotwin", "robotwin-easy-hard.v2", RW_FILE, "robotwin-source", RW_FUNCTIONS, rw),
-        ("robocasa", "robocasa-target50-pretrain.v2", RC_FILE, "openpi-robocasa-source", ("eval_env",), rc)):
-        sha, revision = pin(protocol, relative)
-        sources[name] = {**extract(runtime_root / "sources" / folder / relative, names, namespace, expected_sha256=sha),
-                         "revision": revision}
+    sha, revision = pin("robocasa-target50-pretrain.v2", RC_FILE)
+    sources = {"robocasa": {
+        **extract(runtime_root / "sources/openpi-robocasa-source" / RC_FILE, ("eval_env",), rc,
+                  expected_sha256=sha),
+        "revision": revision}}
     rc["official_default_trials"] = sources["robocasa"]["default_trials"]
     platform_paths = [ROOT / "local_platform" / f"{benchmark}_execution" / name
-                      for benchmark in ("robotwin", "robocasa")
+                      for benchmark in ("robocasa",)
                       for name in ("runner.py", "io.py", "policy.py", "native.py", "ledger.py")]
     platform_sha256 = {str(path.relative_to(ROOT)): digest(path.read_bytes()) for path in platform_paths}
-    helpers = {"robotwin": fixture("test_robotwin_candidate_runner.py"), "robocasa": fixture("test_robocasa_runner.py")}
+    helpers = {"robocasa": fixture("test_robocasa_runner.py")}
     rows = []
     with tempfile.TemporaryDirectory(prefix="native-reference-cpu-") as temporary:
         root = Path(temporary)
-        for scenario in ("success", "horizon", "expert_rejection", "zero_action_error", "post_action_error",
-                         "five_zero_action_errors", "unconsumed_nan_tail"):
-            directory = root / "robotwin" / scenario
-            directory.mkdir(parents=True)
-            rows.append(robotwin(rw, helpers["robotwin"], directory, scenario))
         for scenario in ("success", "horizon", "native_exception", "policy_exception",
                          "premature_done_guard", "unconsumed_nan_tail"):
             directory = root / "robocasa" / scenario
@@ -298,8 +183,7 @@ def audit(runtime_root):
             "Original function bodies are compiled without edits after checking protocol-pinned file SHA256.",
             "Synthetic engines/policies, image preprocessing, video output, prompt generation and action conversion are shims; only control flow and accounting are compared.",
             "Development-only tool requires tests directory; isolated temporary ledgers and evidence are deleted after execution.",
-            "One requested trial compares completed numerator/count; platform keeps full 100/50 reference denominators separately.",
-            "RoboTwin official evaluator reuses its task object; platform native boundary recreates it. Synthetic comparison does not prove lifecycle equivalence.",
+            "One requested trial compares completed numerator/count; the platform keeps the full 50-case reference denominator separately.",
             "RoboCasa premature done/truncation is contract-breaking fault injection: fixed native contract requires ignore_done=True, and the pinned GymWrapper forwards done with truncated=False. Official loop ignores the injected signal while the platform rejects it; this protective difference is outside normal fixed runtime conditions, not evidence of normal score divergence.",
             "Official RoboCasa exception escapes before env.close; platform finally closes resources. Preserve cleanup/EGL protections; no lifecycle change follows from this CPU report."]}
 

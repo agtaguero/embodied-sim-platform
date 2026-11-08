@@ -2,7 +2,7 @@
 
 This boundary does not implement a simulator loop or select candidate seeds.
 The caller must run it in a dedicated RoboTwin process and own its lifetime.
-It is currently a reference-validation entry, not the admission-ledger worker.
+The serial service and the independent reference command share this boundary.
 """
 from __future__ import annotations
 

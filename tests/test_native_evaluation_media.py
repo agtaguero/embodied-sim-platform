@@ -8,8 +8,6 @@ import numpy as np
 import pytest
 
 from local_platform import native_episode_media as evaluation_media
-from local_platform.robotwin_execution import runner as robotwin_runner
-from local_platform.robotwin_execution.ledger import RoboTwinAdmissionLedger
 
 
 @pytest.fixture
@@ -60,53 +58,6 @@ def test_video_budget_finalizes_partial_without_fabricating_new_frames(tmp_path,
     assert value["clips"][0]["frames"] == 1
     assert value["latest_frame"]["step"] == 0
     assert "budget" in value["error"]
-
-
-@pytest.mark.parametrize("cancelled", [False, True])
-def test_robotwin_encoder_failure_or_recording_preserves_actions_rng_and_ownership(
-        tmp_path, ffmpeg, monkeypatch, cancelled):
-    from test_robotwin_candidate_runner import Native, Policy
-
-    class TimedNative(Native):
-        def __init__(self):
-            super().__init__()
-            self.observation_calls = 0
-
-        def reset(self, *args):
-            return {**super().reset(*args), "simulation_time": 0.}
-
-        def observation(self):
-            self.observation_calls += 1
-            return super().observation()
-
-        def step(self, action):
-            return {**super().step(action), "simulation_time": self.returned_actions * .2}
-
-    outcomes = []
-    for name, executable in [("recorded", ffmpeg), ("encoder_missing", "/missing/ffmpeg")]:
-        monkeypatch.setenv("SIM_PLATFORM_FFMPEG", executable)
-        root = tmp_path / name
-        ledger = RoboTwinAdmissionLedger(root / "ledger.sqlite3")
-        state = ledger.bind(execution_id="media-test", configuration_id="stack_blocks_two:easy", eval_seed=0,
-            protocol_sha256="a" * 64, configuration_sha256="b" * 64, model_sha256="c" * 64,
-            runtime_sha256=hashlib.sha256(robotwin_runner._json(Native.identity)).hexdigest(), max_steps=2)
-        native, policy = TimedNative(), Policy()
-        result = robotwin_runner.run_candidate(ledger, state["stream_id"], native, policy, root / "results",
-            capture=True, outer_run_id="outer-platform-run", cancelled=lambda: cancelled and native.returned_actions == 1)
-        outcomes.append((result["outcome"], result["counted"], result["success"], result["returned_actions"],
-                         native.observation_calls, policy.export_state()))
-        events = [row["document"] for row in ledger.events(state["stream_id"])]
-        started = next(row for row in events if row["kind"] == "candidate_started")
-        assert started["metadata"]["outer_run_id"] == result["metadata"]["outer_run_id"] == "outer-platform-run"
-        assert len(result["references"]) + 1 <= 8
-        recorded = result["metadata"]["media"]
-        assert recorded["manifest"] in result["references"]
-        value = manifest_of(recorded)
-        if name == "recorded":
-            assert value["clips"] and value["status"] == ("interrupted" if cancelled else "complete")
-        else:
-            assert value["status"] == "error" and not value["clips"]
-    assert outcomes[0] == outcomes[1]
 
 
 @pytest.mark.parametrize("cancelled", [False, True])

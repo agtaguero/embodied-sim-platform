@@ -10,12 +10,11 @@ import pytest
 from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
 from local_platform.protocol_plans import mount_protocol_plans_api
 from test_protocol_execution_service import setup as protocol_setup
-from test_robotwin_execution_service import service as robotwin_service
 from test_robocasa_execution_service import service as robocasa_service
 from test_composed_evaluations import setup as composed_setup
 
 
-@pytest.fixture(params=["protocol", "robotwin", "robocasa"])
+@pytest.fixture(params=["protocol", "robocasa"])
 def bound(request):
     benchmark = request.param
     if benchmark == "protocol":
@@ -33,8 +32,6 @@ def bound(request):
     mount_protocol_plans_api(app, plans)
     if benchmark == "protocol":
         from local_platform.protocol_execution.api import mount_protocol_execution_api as mount
-    elif benchmark == "robotwin":
-        from local_platform.robotwin_execution.api import mount_robotwin_execution_api as mount
     else:
         from local_platform.robocasa_execution.api import mount_robocasa_execution_api as mount
     mount(app, facade)

@@ -123,7 +123,7 @@ def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-e
     if expected_limit != task["max_episode_steps"]:
         raise ValueError("Native task catalog and frozen protocol horizons differ")
     implementation = [Path(__file__).with_name(name) for name in
-                      ("native.py", "io.py", "runner.py", "ledger.py", "worker.py", "probe.py", "policy.py")]
+                      ("native.py", "io.py", "probe.py", "policy.py", "reference.py")]
     implementation += [_ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
     implementation += [_ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py")]
     implementation += sorted((_ROOT / "config/runtime-specs/robotwin").glob("*.json"))

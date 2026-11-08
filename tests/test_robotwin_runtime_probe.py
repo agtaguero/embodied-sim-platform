@@ -12,7 +12,7 @@ from local_platform.runners import robotwin
 
 
 def test_importing_probe_or_worker_does_not_import_simulator_or_gpu_libraries():
-    script = "import sys; import local_platform.robotwin_execution.probe; import local_platform.robotwin_execution.worker; print(','.join(sorted(set(sys.modules) & {'torch','jax','sapien','warp','envs','curobo'})))"
+    script = "import sys; import local_platform.robotwin_execution.probe; import local_platform.robotwin_serial.worker; print(','.join(sorted(set(sys.modules) & {'torch','jax','sapien','warp','envs','curobo'})))"
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True, timeout=10)
     assert result.stdout.strip() == ""
 
