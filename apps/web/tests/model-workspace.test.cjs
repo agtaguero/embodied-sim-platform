@@ -67,21 +67,29 @@ test('missing explicit version never falls back to an executable model', () => {
   h.unmount()
 })
 
-test('catalog hides full evidence by default and preserves selected target in the action', () => {
+test('LIBERO checkpoint ignores an incompatible old target and links to a new fixed task', () => {
   const h = harness('ModelVersionCatalog.tsx', {models:[models[0]], selectedId:'single', loading:false, benchmarks:[], benchmarkId:'robotwin', onSelect(){}, onInstall(){}, onBenchmark(){}})
   const link = nodes(h.tree).find(node => node?.type === 'a' && node.props.className === 'button primary')
   const params = new URLSearchParams(link.props.href.split('?')[1])
-  assert.equal(params.get('model'), 'single'); assert.equal(params.get('benchmark'), 'robotwin')
-  assert.match(text(h.tree), /单臂策略控制一侧/)
+  assert.equal(params.get('model'), 'single'); assert.equal(params.get('benchmark'), null)
+  assert.equal(params.get('page'), 'new'); assert.match(link.props.href, /evaluation\/libero/)
+  assert.doesNotMatch(text(h.tree), /单臂策略控制一侧/)
   const evidence = nodes(h.tree).find(node => node?.type === 'details' && node.props.className === 'model-version-evidence')
   assert.equal(evidence.props.open, undefined)
   h.unmount()
 })
 
-test('target from the model selection URL initializes execution compatibility without a LIBERO request', () => {
-  const h = harness('ModelCenter.tsx', {active:true, initialBenchmark:'robotwin', model:models[0], benchmarks:[{id:'libero',tasks:[]},{id:'robotwin',tasks:[]}], refreshToken:0, showNotice(){}, onSelectRun(){}}, undefined, 'EvaluationWorkbench')
-  assert.equal(h.requests.length, 1)
-  assert.match(h.requests[0].url, /benchmark_id=robotwin/)
+test('fixed native model route skips unrelated catalog polling and keeps its benchmark on refresh', async () => {
+  const h = harness('ModelCenter.tsx', {routeHash:'#/evaluation/models?tab=native&benchmark=simpler',refreshToken:0,benchmarks:[],showNotice(){},onCreated(){}})
+  assert.equal(h.requests.length, 0)
+  assert.equal(child(h, 'NativeModelBindings').props.benchmarkId, 'simpler')
+  assert.equal(button(h, '基准固定模型').props['aria-pressed'], true)
+  h.update({refreshToken:5}); assert.equal(child(h, 'NativeModelBindings').props.refreshToken, 5)
+  child(h, 'NativeModelBindings').props.onBenchmark('robodojo'); await h.flush()
+  assert.equal(new URLSearchParams(h.hash.split('?')[1]).get('benchmark'), 'robodojo')
+  assert.equal(child(h, 'NativeModelBindings').props.benchmarkId, 'robodojo')
+  button(h, '选择版本').props.onClick(); await h.flush()
+  assert.equal(find(h, '/models').length, 1)
   h.unmount()
 })
 

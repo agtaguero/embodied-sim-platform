@@ -523,3 +523,17 @@ Octo首次模型下载连接中断退出1，确认原进程结束/锁释放后�
 136,314,880字节Hub断点和已完成T5，第二轮日志`install-octo-models-2.log`。
 环境安装已下载TensorFlow，cuDNN继续；RoboDojo第七轮下载继续。
 下一步定位数值复现边界，并在Octo/完整RoboDojo资产就绪后开展真实闭环；G1仍未完成。
+
+2026-11-09 固定模型目录：模型页新增“基准固定模型”，复用三个原生服务的候选绑定，
+展示ManiSkill 26个检查点/26项登记、Octo 2个检查点/8项登记、RoboDojo seed0 1项登记。
+任务、机器人、控制模式与已提供的checkpoint摘要可见，明确仍待原生验收；不把候选目录
+当作安装或官方资格。保留既有LIBERO/RoboTwin/RoboCasa版本入口，原生目录停用无关模型轮询。
+两条模型页旧快速试跑测试已改为新版路由/固定模型目录行为；相关28项前端测试通过，
+构建通过（仍有既有chunk大小提示）。新增测试首轮因fixture文字空白断言失败，修正后通过。
+日志`native-model-bindings-tests[-final].log`、`native-model-bindings-build.log`。
+真实浏览器核对三个目录、桌面和390×844窄屏；长任务名/摘要可换行，无观察到的重叠。
+缩放快捷键未改变DPR/scale，仍不计缩放验收。记录`native-model-bindings-browser.json`，
+截图`native-model-bindings-{desktop,narrow}.png`。本轮仅内存fixture，没有新增待清理测试数据；
+保留截图/日志为必要验证材料。无后端执行身份改动，不需重启第11轮隔离服务。
+Octo环境和RoboDojo资产安装继续；Octo模型第二轮再次连接中断退出1，断点保留待续传。
+原生闭环和正式完整评测仍待完成，依赖链不合入main。

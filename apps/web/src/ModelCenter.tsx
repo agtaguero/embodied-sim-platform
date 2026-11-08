@@ -3,6 +3,7 @@ import { BrainCircuit, RefreshCw, XCircle } from 'lucide-react'
 import { api } from './api'
 import ExternalModelRegistry from './ExternalModelRegistry'
 import ModelVersionCatalog from './ModelVersionCatalog'
+import NativeModelBindings from './NativeModelBindings'
 import PretrainedInstallPanel from './PretrainedInstallPanel'
 import {currentReadyModels, isSupportedAlgorithm, isSingleArmModel, MODEL_ALGORITHMS, registryRequest} from './external-models'
 import type {ModelAlgorithm} from './external-models'
@@ -17,8 +18,8 @@ import {useWorkspaceRoute, navigateWorkspace} from './workspace-navigation'
 import './evaluation-workspace.css'
 import type { Benchmark, Model, PretrainedModel, Run } from './api'
 
-type ModelTab = 'versions' | 'install' | 'external'
-const readModelTab = (params: URLSearchParams): ModelTab => ['install', 'external'].includes(params.get('tab') || '') ? params.get('tab') as ModelTab : 'versions'
+type ModelTab = 'versions' | 'install' | 'external' | 'native'
+const readModelTab = (params: URLSearchParams): ModelTab => ['install', 'external', 'native'].includes(params.get('tab') || '') ? params.get('tab') as ModelTab : 'versions'
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
 
 export default function ModelCenter({onCreated, onSelectRun, showNotice, refreshToken, benchmarks}: {onCreated: (run: Run) => Promise<void>; onSelectRun?: (run: Run) => void; showNotice: (text: string, error?: boolean) => void; refreshToken: number; benchmarks: Benchmark[]}) {
@@ -38,6 +39,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
   }
   const modelPageActive = view === 'models'
   const [modelTab, setModelTab] = useState<ModelTab>(() => readModelTab(route.params))
+  const modelCatalogActive = modelPageActive && modelTab !== 'native'
   const externalVisited = useRef(new Set<ModelAlgorithm>())
   const [models, setModels] = useState<Model[]>([])
   const [algorithmId, setAlgorithmId] = useState<ModelAlgorithm>(isSupportedAlgorithm(route.params.get('algorithm') || undefined) ? route.params.get('algorithm') as ModelAlgorithm : 'pi05-libero')
@@ -70,7 +72,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
 
 
   useEffect(() => {
-    if (!modelPageActive) return
+    if (!modelCatalogActive) return
     let disposed = false, timer = 0
     const controller = new AbortController()
     const poll = async () => {
@@ -90,7 +92,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     }
     void poll()
     return () => { disposed = true; controller.abort(); window.clearTimeout(timer) }
-  }, [modelPageActive, refreshIndex, refreshToken])
+  }, [modelCatalogActive, refreshIndex, refreshToken])
 
   const algorithmModels = models.filter(item => item.algorithm === algorithmId)
   if (view === 'models' && modelTab === 'external') externalVisited.current.add(algorithmId)
@@ -139,9 +141,10 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
 
   return <div className="model-center evaluation-workspace">
     <div hidden={view !== 'models'}>
-    {error && <div className="alert error" role="alert"><XCircle size={17}/><div><strong>部分模型数据暂时不可用</strong><p>{error}</p></div><button className="text-button" onClick={refresh}>重新读取</button></div>}
-    <nav className="model-algorithm-picker" aria-label="三个待评测算法">{MODEL_ALGORITHMS.map(item => <button key={item.id} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><span>{loading ? '读取中…' : `${models.filter(value => value.algorithm === item.id).length} 个固定版本`}</span></button>)}</nav>
-    <nav className="evaluation-local-tabs model-workspace-tabs" aria-label="模型管理区域">{([['versions', '选择版本'], ['install', '安装与验证'], ['external', '外部模型接入']] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={modelTab === id} onClick={() => selectTab(id)}>{label}</button>)}<button className="model-refresh" onClick={refresh} aria-label="刷新模型目录"><RefreshCw size={15}/></button></nav>
+    {error && modelTab !== 'native' && <div className="alert error" role="alert"><XCircle size={17}/><div><strong>部分模型数据暂时不可用</strong><p>{error}</p></div><button className="text-button" onClick={refresh}>重新读取</button></div>}
+    {modelTab !== 'native' && <nav className="model-algorithm-picker" aria-label="三个待评测算法">{MODEL_ALGORITHMS.map(item => <button key={item.id} aria-pressed={item.id === algorithmId} onClick={() => selectAlgorithm(item.id)}><BrainCircuit size={20}/><strong>{item.name}</strong><span>{loading ? '读取中…' : `${models.filter(value => value.algorithm === item.id).length} 个固定版本`}</span></button>)}</nav>}
+    <nav className="evaluation-local-tabs model-workspace-tabs" aria-label="模型管理区域">{([['versions', '选择版本'], ['install', '安装与验证'], ['external', '外部模型接入'], ['native', '基准固定模型']] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={modelTab === id} onClick={() => selectTab(id)}>{label}</button>)}<button className="model-refresh" onClick={refresh} aria-label="刷新模型目录"><RefreshCw size={15}/></button></nav>
+    {modelTab === 'native' && <NativeModelBindings active={modelPageActive} benchmarkId={navigation('models').get('benchmark') || ''} refreshToken={refreshToken + refreshIndex} onBenchmark={benchmark => chooseLocation({tab: 'native', benchmark, model: undefined})}/>}
     <div hidden={modelTab !== 'versions'}><ModelVersionCatalog models={algorithmModels} selectedId={modelId} loading={loading} benchmarks={benchmarks} benchmarkId={navigation('models').get('benchmark') || ''} onBenchmark={benchmark => chooseLocation({algorithm: algorithmId, model: modelId || algorithmModels[0]?.id, benchmark})} onSelect={selectModel} onInstall={() => selectTab('install')}/></div>
     <div hidden={modelTab !== 'install'}><PretrainedInstallPanel algorithm={algorithmId} item={pretrained.find(item => item.key === algorithmId)} models={algorithmModels} loading={loading} unavailable={!!error} busy={validationBusy} onValidate={validatePretrained} onCancel={cancelValidation} onSelect={selectModel} onRefresh={refresh}/></div>
     {MODEL_ALGORITHMS.filter(item => externalVisited.current.has(item.id)).map(item => <div key={item.id} hidden={modelTab !== 'external' || item.id !== algorithmId}><ExternalModelRegistry active={view === 'models' && modelTab === 'external' && item.id === algorithmId} algorithm={item} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/></div>)}
