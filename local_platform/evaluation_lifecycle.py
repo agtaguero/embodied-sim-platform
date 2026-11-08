@@ -93,6 +93,10 @@ class EvaluationLifecycle:
                   ("executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup")]
         if any(row["status"] not in TERMINAL or any(row["run_id"] in owner for owner in owners) for row in rows):
             raise HTTPException(409, "任务仍在排队、执行或清理，请停止并等待进程退出后再删除")
+        if kind == "protocol_execution":
+            from .protocol_execution.task_service import controller_summary
+            if controller_summary(service, identifier)["active"]:
+                raise HTTPException(409, "任务控制器仍在执行或清理，不能删除评测任务")
         if kind != "protocol_execution":
             for stream in service.get(identifier)["streams"]:
                 state = stream["state"]

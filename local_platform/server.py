@@ -751,6 +751,14 @@ class Manager:
     def delete(self, run_id: str) -> dict:
         with self.proc_lock:
             run = self.store.get(run_id)
+            if run.get("protocol_task_controller") or run.get("protocol_task_controller_id"):
+                # A stopped controller can still own the prefix and RNG evidence
+                # needed by a later attempt, including attempts under a new driver.
+                if self.protocol_execution is None:
+                    raise HTTPException(409, "无法确认所属评测状态，不能删除任务恢复证据")
+                execution = self.protocol_execution.get(run["protocol_execution_id"])
+                if not execution.get("deleted") and not execution["results_complete"]:
+                    raise HTTPException(409, "所属评测尚未完成，恢复仍需这些运行记录；请先删除评测任务再清理证据")
             if controller := run.get("protocol_task_controller_id"):
                 try:
                     parent = self.store.get(controller)

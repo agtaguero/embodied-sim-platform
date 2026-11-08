@@ -432,3 +432,70 @@ def test_restart_before_success_ack_retains_scores_and_unblocks_prefix_retry(tas
     retry = manager.store.get(manager.queue.get_nowait(), private=True)
     assert retry['protocol_task_children'] == {}
     assert len(retry['protocol_task_prefix']) == 2
+
+
+def test_cancelled_task_keeps_prefix_evidence_until_explicit_retirement(task_setup):
+    from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle
+
+    service, manager, value, checked = task_setup
+    lifecycle, _, facade, _, _ = bind_evaluation_lifecycle(manager, service.plans, service, None, None)
+    manager.protocol_execution = facade
+    controller = dispatch(task_setup, only_group=True)[0]
+    child = controller['protocol_task_children'][value['plan']['cases'][0]['case_id']]
+    complete_child(manager, child, success=False)
+    manager.cancel(controller['id'])
+    evidence = manager.directory / 'runs' / child / 'policy-rng.json'
+    before = evidence.read_bytes()
+    for identifier in (child, controller['id']):
+        with pytest.raises(HTTPException, match='恢复仍需') as error:
+            manager.delete(identifier)
+        assert error.value.status_code == 409
+    assert evidence.read_bytes() == before
+    # A real resume still reads and verifies the retained failed-task prefix.
+    facade.resume(value['id'])
+    retry = manager.store.get(manager.queue.get_nowait(), private=True)
+    assert child in retry['protocol_task_prefix'].values() and child in checked
+    with pytest.raises(HTTPException, match='恢复仍需'):
+        manager.delete(child)
+    facade.cancel(value['id'])
+    lifecycle.delete('protocol_execution', value['id'])
+    manager.delete(child)
+    assert not evidence.exists()
+    assert service._attempts(value['id'])[value['plan']['cases'][0]['case_id']][0]['run_deleted']
+
+
+def test_completed_task_allows_evidence_cleanup_after_controller_ack(task_setup):
+    service, manager, value, _ = task_setup
+    controllers = dispatch(task_setup)
+    for controller in controllers:
+        manager.store.update(controller['id'], status='running')
+        for child in controller['protocol_task_children'].values():
+            complete_child(manager, child)
+        manager.store.update(controller['id'], status='succeeded')
+        tasks.record_controller_success(service, controller['id'])
+    assert service.get(value['id'])['results_complete']
+    first = controllers[0]
+    manager.delete(first['id'])
+    child = next(iter(first['protocol_task_children'].values()))
+    manager.delete(child)
+    assert service.get(value['id'])['results_complete']
+
+
+@pytest.mark.parametrize('cleanup', [False, True])
+def test_task_retirement_waits_for_controller_not_only_completed_children(task_setup, cleanup):
+    from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle
+
+    service, manager, value, _ = task_setup
+    lifecycle, _, _, _, _ = bind_evaluation_lifecycle(manager, service.plans, service, None, None)
+    controller = dispatch(task_setup, only_group=True)[0]
+    for child in controller['protocol_task_children'].values():
+        complete_child(manager, child)
+    if cleanup:
+        manager.cancel(controller['id'])
+        manager._pending_execution_cleanup[controller['id']] = 'synthetic cleanup'
+    try:
+        with pytest.raises(HTTPException, match='控制器仍在'):
+            lifecycle.delete('protocol_execution', value['id'])
+    finally:
+        manager._pending_execution_cleanup.pop(controller['id'], None)
+    assert lifecycle.deleted_at('protocol_execution', value['id']) is None
