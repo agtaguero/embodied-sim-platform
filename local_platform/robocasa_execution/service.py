@@ -213,7 +213,7 @@ class RoboCasaExecutionService:
                           status="READY" if value["ready"] else "BLOCKED")
         return {**public, **DISCLOSURE}
 
-    def create(self, payload, key=None):
+    def create(self, payload, key=None, *, _prepared=None):
         payload = ExecutionCreate.model_validate(payload).model_dump()
         if key is not None and (not isinstance(key, str) or not 1 <= len(key) <= 240):
             raise HTTPException(422, "幂等键长度无效")
@@ -225,7 +225,7 @@ class RoboCasaExecutionService:
                     if old["request_sha256"] != digest(payload):
                         raise HTTPException(409, "幂等键已用于不同请求")
                     return self.get(old["execution_id"])
-            built = self._build(payload)
+            built = self._build(payload) if _prepared is None else _prepared
             if not built["ready"]:
                 raise HTTPException(409, built["reasons"])
             identifier = "rce-" + uuid.uuid4().hex
@@ -408,12 +408,14 @@ class RoboCasaExecutionService:
             items.append(value)
         return {"items": items, "total": total, "offset": offset, "limit": limit}
 
-    def enqueue(self, identifier, stream_id, budget, *, resume=False):
+    def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None):
         budget = RunBudget.model_validate(budget).model_dump()
         if type(resume) is not bool:
             raise HTTPException(422, "恢复必须显式指定")
         with self.lock, self.manager.proc_lock:
             value = self._load(identifier)
+            if _preflight is not None:
+                _preflight.check(value)
             stream = self._stream(value, stream_id)
             latest = self._latest(stream_id)
             if self._active(latest):
@@ -422,7 +424,7 @@ class RoboCasaExecutionService:
                 if not resume:
                     raise HTTPException(409, "已有运行记录，必须显式恢复")
                 self.assert_stopped(latest["run_id"])
-            _, contract = self._verify(value)
+            _, contract = self._verify(value) if _preflight is None else _preflight.verification
             self._bind_streams(value, contract)
             state = self.ledger.context(stream_id)
             if state["sequence"] and not resume:

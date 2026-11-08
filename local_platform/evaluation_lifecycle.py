@@ -6,6 +6,7 @@ queued work and cleanup. Workers and historical readers retain original records.
 """
 from contextlib import contextmanager, nullcontext
 from copy import deepcopy
+from dataclasses import dataclass
 import threading
 
 from fastapi import APIRouter, HTTPException
@@ -22,11 +23,22 @@ PLAN_KINDS = {"plan", "task_set"}
 TERMINAL = {"succeeded", "failed", "cancelled"}
 
 
+@dataclass(frozen=True)
+class ExecutionPreflight:
+    definition: dict
+    verification: object
+
+    def check(self, current):
+        if current != self.definition:
+            raise HTTPException(409, "预检期间冻结执行身份改变，请重新检查")
+
+
 class EvaluationLifecycle:
     def __init__(self, manager, plans, services):
         self.manager, self.store, self.plans = manager, manager.store, plans
         self.services, self.composed = services, None
         self.lock = threading.RLock()
+        self.preflights = {}
         with self.store.lock, self.store.db:
             self.store.db.execute(DDL)
         with plans.connection(write=True) as db:
@@ -38,6 +50,26 @@ class EvaluationLifecycle:
         # worker dispatch must not acquire this lock under manager.proc_lock.
         with self.lock, getattr(service, "lock", nullcontext()), self.manager.proc_lock:
             yield
+
+    @contextmanager
+    def preflight(self, kind, identifier):
+        key, cancelled = (kind, identifier), threading.Event()
+        with self.lock:
+            self.assert_available(kind, identifier)
+            self.preflights.setdefault(key, set()).add(cancelled)
+        try:
+            yield cancelled
+        finally:
+            with self.lock:
+                pending = self.preflights[key]
+                pending.remove(cancelled)
+                if not pending:
+                    del self.preflights[key]
+
+    def cancel_preflights(self, kind, identifier):
+        # Called under the mutation lock after a valid cancellation request.
+        for cancelled in self.preflights.get((kind, identifier), ()):
+            cancelled.set()
 
     def deleted_at(self, kind, identifier):
         if kind in PLAN_KINDS:
@@ -227,35 +259,61 @@ class ExecutionFacade(_Facade):
             self.lifecycle.assert_available("plan", payload["plan_id"])
         return result
 
+    def _create_key(self, key):
+        with self.service.store.lock:
+            old = self.service.store.db.execute(
+                f"SELECT execution_id FROM {self.kind}_keys WHERE key=?", (key,)).fetchone() if key else None
+        if old:
+            self.lifecycle.assert_available(self.kind, old[0])
+        return old
+
     def create(self, payload, key=None):
+        # Idempotent reads do not probe a runtime again. Creation probes run
+        # outside control locks, then commit against the current lifecycle.
         with self.lifecycle.mutation(self.service):
             self.lifecycle.assert_available("plan", payload["plan_id"])
-            with self.service.store.lock:
-                old = self.service.store.db.execute(f"SELECT execution_id FROM {self.kind}_keys WHERE key=?", (key,)).fetchone() if key else None
-            if old:
-                self.lifecycle.assert_available(self.kind, old[0])
+            if self._create_key(key):
+                return self.lifecycle.decorate(self.kind, self.service.create(payload, key))
+        prepared = self.service._build(payload)
+        with self.lifecycle.mutation(self.service):
+            self.lifecycle.assert_available("plan", payload["plan_id"])
+            if self.service.plans.get(payload["plan_id"])["archived"]:
+                raise HTTPException(409, "预检期间方案已归档，不能创建执行绑定")
+            self._create_key(key)
             if self.kind == "protocol_execution":
-                # LIBERO's immutable identity has a UNIQUE constraint. Do not
-                # mutate it, attach a new key to a tombstone, or revive history.
+                # An identical LIBERO binding must not revive a tombstone.
                 with self.service.store.lock:
-                    deleted = self.service.store.db.execute(f"SELECT 1 FROM {TABLE} WHERE kind=? LIMIT 1", (self.kind,)).fetchone()
-                if deleted:
-                    from .protocol_execution.models import ExecutionCreate
-                    fixed = self.service._build(ExecutionCreate.model_validate(payload).model_dump())
-                    with self.service.store.lock:
-                        prior = self.service.store.db.execute(f"SELECT e.id FROM {self.table} e JOIN {TABLE} d ON d.id=e.id AND d.kind=? WHERE e.identity_sha256=?",
-                                                             (self.kind, digest(fixed))).fetchone()
-                    if prior:
-                        raise HTTPException(409, "相同配置任务已删除，请复制方案后创建新任务")
-            return self.lifecycle.decorate(self.kind, self.service.create(payload, key))
+                    prior = self.service.store.db.execute(
+                        f"SELECT e.id FROM {self.table} e JOIN {TABLE} d ON d.id=e.id AND d.kind=? WHERE e.identity_sha256=?",
+                        (self.kind, digest(prepared))).fetchone()
+                if prior:
+                    raise HTTPException(409, "相同配置任务已删除，请复制方案后创建新任务")
+            return self.lifecycle.decorate(self.kind, self.service.create(payload, key, _prepared=prepared))
 
     def _mutate(self, method, identifier, *args, **kwargs):
-        with self.lifecycle.mutation(self.service):
-            self.lifecycle.assert_available(self.kind, identifier)
-            loaded = self.service._load(identifier)
-            value = loaded[0] if self.kind == "protocol_execution" else loaded
-            self.lifecycle.assert_available("plan", value["plan_id"])
-            return self.lifecycle.decorate(self.kind, getattr(self.service, method)(identifier, *args, **kwargs))
+        self.lifecycle.assert_available(self.kind, identifier)
+        loaded = self.service._load(identifier)
+        value = loaded[0] if self.kind == "protocol_execution" else loaded
+        self.lifecycle.assert_available("plan", value["plan_id"])
+        # Cancel and repeated execute are control operations, not native probes.
+        preflight = method != "cancel" and not (
+            method == "execute" and self.kind == "protocol_execution" and loaded[1])
+        guard = self.lifecycle.preflight(self.kind, identifier) if preflight else nullcontext(None)
+        with guard as cancelled:
+            prepared = ExecutionPreflight(value, self.service._verify(value)) if preflight else None
+            with self.lifecycle.mutation(self.service):
+                self.lifecycle.assert_available(self.kind, identifier)
+                self.lifecycle.assert_available("plan", value["plan_id"])
+                if preflight:
+                    if cancelled.is_set():
+                        raise HTTPException(409, "预检期间已取消评测，本次不再派发")
+                    if self.service.plans.get(value["plan_id"])["archived"] or self.lifecycle.manager.stop.is_set():
+                        raise HTTPException(409, "方案已归档或平台正在停止，不能派发评测")
+                    kwargs["_preflight"] = prepared
+                result = getattr(self.service, method)(identifier, *args, **kwargs)
+                if method == "cancel":
+                    self.lifecycle.cancel_preflights(self.kind, identifier)
+                return self.lifecycle.decorate(self.kind, result)
 
     def execute(self, identifier):
         return self._mutate("execute", identifier)

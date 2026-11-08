@@ -69,6 +69,10 @@ class RoboTwinTaskDispatch:
             "_robotwin_budget": budget, "_robotwin_resume": resume}
 
     def execute(self, identifier, payload):
+        with self.lifecycle.preflight("robotwin_execution", identifier) as cancelled:
+            return self._execute(identifier, payload, cancelled)
+
+    def _execute(self, identifier, payload, cancelled):
         requested = RunBudget.model_validate(payload).model_dump()
         self.lifecycle.assert_available("robotwin_execution", identifier)
         value = self.service._load(identifier)
@@ -82,6 +86,8 @@ class RoboTwinTaskDispatch:
         except (ValueError, OSError, KeyError, TypeError, RuntimeError) as exc:
             raise HTTPException(409, "任务预检失败，本次未新增入队：" + str(exc)) from exc
         with self.lifecycle.mutation(self.service):
+            if cancelled.is_set():
+                raise HTTPException(409, "预检期间已取消评测，本次不再派发")
             self.lifecycle.assert_available("robotwin_execution", identifier)
             if self.service._load(identifier) != value:
                 raise HTTPException(409, "预检期间冻结执行身份改变，请重新检查")

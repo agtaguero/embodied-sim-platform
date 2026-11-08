@@ -199,7 +199,7 @@ class ProtocolExecutionService:
                 "supported_protocol_ids": list(SUPPORTED_PROTOCOLS), "defaults": {"capture": True, "capture_mode": "video"},
                 "source_kind": SOURCE, "official_benchmark_score": False, "execution_mode": "local_serial_queue"}
 
-    def create(self, request, key=None):
+    def create(self, request, key=None, *, _prepared=None):
         request = ExecutionCreate.model_validate(request).model_dump()
         self.plans._key(key)
         # Preview/none retain legacy boolean idempotency keys. Only actual video
@@ -216,7 +216,7 @@ class ProtocolExecutionService:
                 return self.get(prior_key["execution_id"])
             if self.plans.get(request["plan_id"])["archived"]:
                 raise HTTPException(409, "已归档的协议计划不可创建新的执行绑定")
-            value = self._build(request)
+            value = self._build(request) if _prepared is None else _prepared
             identity_sha = digest(value)
             with self.store.lock:
                 old = self.store.db.execute("SELECT id FROM protocol_executions WHERE identity_sha256=?", (identity_sha,)).fetchone()
@@ -382,31 +382,37 @@ class ProtocolExecutionService:
             self.manager.queue.put(run["id"])
         return self.get(value["id"])
 
-    def execute(self, identifier):
+    def execute(self, identifier, *, _preflight=None):
         with self.lock, self.manager.proc_lock:
             value, started = self._load(identifier)
+            if _preflight is not None:
+                _preflight.check(value)
             if started:
                 return self.get(identifier)
-            self._verify(value)
+            if _preflight is None:
+                self._verify(value)
             cases = [case for case in value["plan"]["cases"] if not self._case_reasons(value, case)]
             if not cases:
                 raise HTTPException(409, "执行绑定全部案例均被阻塞；原始分母保留")
             return self._enqueue(value, cases, {})
 
-    def resume(self, identifier):
+    def resume(self, identifier, *, _preflight=None):
         with self.lock, self.manager.proc_lock:
             value, started = self._load(identifier)
+            if _preflight is not None:
+                _preflight.check(value)
             from .task_service import live_controllers
             if live_controllers(self, identifier):
                 raise HTTPException(409, "基准任务会话仍在执行或清理，不能恢复")
             if not started:
-                return self.execute(identifier)
+                return self.execute(identifier, _preflight=_preflight)
             attempts = self._attempts(identifier, results=False)
             if any(item["status"] not in TERMINAL or item["run_id"] in self.manager.executing or
                    item["run_id"] in self.manager.processes or item["run_id"] in self.manager.policy_processes
                    for history in attempts.values() for item in history):
                 raise HTTPException(409, "案例仍在执行或清理，不能恢复")
-            self._verify(value)
+            if _preflight is None:
+                self._verify(value)
             cases = [case for case in value["plan"]["cases"] if attempts.get(case["case_id"]) and
                      attempts[case["case_id"]][-1]["status"] in {"failed", "cancelled"}]
             from .task_service import controller_summary

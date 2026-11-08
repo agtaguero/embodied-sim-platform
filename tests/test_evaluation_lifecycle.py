@@ -267,3 +267,95 @@ def test_preview_rechecks_deleted_plan_after_slow_probe(bound, monkeypatch):
             release.set()
         with pytest.raises(HTTPException, match='删除'):
             preview.result(timeout=2)
+
+
+@pytest.mark.parametrize('change', ['cancel_other', 'delete', 'archive'])
+def test_creation_probe_does_not_block_cancel_and_rechecks_source(bound, monkeypatch, change):
+    lifecycle, plans, facade, original, payload, budget, _ = bound
+    existing = facade.create(payload, 'existing')
+    enqueue(facade, existing, budget)
+    copied = plans.copy(payload['plan_id'], 'new source')
+    request = {**payload, 'plan_id': copied['id']}
+    entered, release = threading.Event(), threading.Event()
+    build = original._build
+    def slow_build(value):
+        prepared = build(value)
+        entered.set()
+        assert release.wait(5)
+        return prepared
+    monkeypatch.setattr(original, '_build', slow_build)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        created = pool.submit(facade.create, request, 'new')
+        try:
+            assert entered.wait(2)
+            args = (existing['id'],) if budget is None else (existing['id'], existing['streams'][0]['stream_id'])
+            pool.submit(facade.cancel, *args).result(timeout=2)
+            assert all(original.store.get(row[0])['status'] == 'cancelled' for row in runs(facade, existing['id']))
+            if change == 'delete':
+                pool.submit(lifecycle.delete, 'plan', copied['id']).result(timeout=2)
+            elif change == 'archive':
+                pool.submit(plans.archive, copied['id']).result(timeout=2)
+        finally:
+            release.set()
+        if change == 'cancel_other':
+            assert created.result(timeout=2)['plan_id'] == copied['id']
+        else:
+            with pytest.raises(HTTPException) as error:
+                created.result(timeout=2)
+            assert error.value.status_code == 409
+            assert original.store.db.execute(f'SELECT COUNT(*) FROM {facade.table}').fetchone()[0] == 1
+
+
+def test_creation_key_replay_does_not_repeat_native_probe(bound, monkeypatch):
+    _, _, facade, original, payload, _, _ = bound
+    existing = facade.create(payload, 'replay')
+    monkeypatch.setattr(original, '_build', lambda _: pytest.fail('Replayed key repeated native probe'))
+    assert facade.create(payload, 'replay')['id'] == existing['id']
+
+
+@pytest.mark.parametrize('change', ['cancel_other', 'cancel_target', 'delete', 'archive', 'stop'])
+def test_dispatch_probe_allows_other_cancellation_and_fences_late_commit(bound, monkeypatch, change):
+    lifecycle, plans, facade, original, payload, budget, _ = bound
+    existing = facade.create(payload)
+    enqueue(facade, existing, budget)
+    copied = plans.copy(payload['plan_id'], 'next source')
+    target = facade.create({**payload, 'plan_id': copied['id']})
+    entered, release = threading.Event(), threading.Event()
+    verify = original._verify
+    calls = []
+    def slow_verify(value):
+        calls.append(value['id'])
+        result = verify(value)
+        entered.set()
+        assert release.wait(5)
+        return result
+    monkeypatch.setattr(original, '_verify', slow_verify)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        dispatched = pool.submit(enqueue, facade, target, budget)
+        try:
+            assert entered.wait(2)
+            args = (existing['id'],) if budget is None else (existing['id'], existing['streams'][0]['stream_id'])
+            pool.submit(facade.cancel, *args).result(timeout=2)
+            assert all(original.store.get(row[0])['status'] == 'cancelled' for row in runs(facade, existing['id']))
+            if change == 'cancel_target':
+                target_args = (target['id'],) if budget is None else (target['id'], target['streams'][0]['stream_id'])
+                pool.submit(facade.cancel, *target_args).result(timeout=2)
+            elif change == 'delete':
+                pool.submit(lifecycle.delete, facade.kind, target['id']).result(timeout=2)
+            elif change == 'archive':
+                pool.submit(plans.archive, copied['id']).result(timeout=2)
+            elif change == 'stop':
+                original.manager.stop.set()
+        finally:
+            release.set()
+        if change == 'cancel_other':
+            dispatched.result(timeout=2)
+            assert runs(facade, target['id'])
+        else:
+            with pytest.raises(HTTPException) as error:
+                dispatched.result(timeout=2)
+            assert error.value.status_code == 409
+            assert not runs(facade, target['id'])
+        assert calls == [target['id']]
+
+    assert not lifecycle.preflights

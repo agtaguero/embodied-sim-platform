@@ -200,7 +200,7 @@ class RoboTwinExecutionService:
     def preview(self, payload):
         return self._preview(self._build(payload))
 
-    def create(self, payload, key=None):
+    def create(self, payload, key=None, *, _prepared=None):
         payload = ExecutionCreate.model_validate(payload).model_dump()
         if key is not None and (not isinstance(key, str) or not 1 <= len(key) <= 240):
             raise HTTPException(422, "幂等键长度无效")
@@ -213,7 +213,7 @@ class RoboTwinExecutionService:
                     if old["request_sha256"] != request_sha:
                         raise HTTPException(409, "幂等键已用于不同请求")
                     return self.get(old["execution_id"])
-            built = self._build(payload)
+            built = self._build(payload) if _prepared is None else _prepared
             if not built["ready"]:
                 raise HTTPException(409, built["reasons"])
             identifier = "rwe-" + uuid.uuid4().hex
@@ -384,16 +384,19 @@ class RoboTwinExecutionService:
         if path.exists():
             reap_owned_processes(path)
 
-    def enqueue(self, identifier, stream_id, budget, *, resume=False):
+    def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None):
         budget = RunBudget.model_validate(budget).model_dump()
         with self.lock, self.manager.proc_lock:
             value = self._load(identifier)
+            if _preflight is not None:
+                _preflight.check(value)
             stream = self._stream(value, stream_id)
             latest = self._latest(stream_id)
             self._stopped(latest)
             if latest and not resume:
                 raise HTTPException(409, "已有运行记录，需显式恢复，不能刷新累计预算")
-            self._verify(value)
+            if _preflight is None:
+                self._verify(value)
             self._bind_streams(value)
             state = self.ledger.state(stream_id)
             if state.get("halt_reason") in {"zero_action_limit", "seed_exhausted"}:

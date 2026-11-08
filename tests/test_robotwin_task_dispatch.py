@@ -260,7 +260,7 @@ def test_real_manager_dispatch_keeps_frozen_order_after_first_worker_failure(ser
         manager.models.db.close()
 
 
-@pytest.mark.parametrize('change', ['cancel_other', 'delete', 'archive', 'stop'])
+@pytest.mark.parametrize('change', ['cancel_other', 'cancel_target', 'delete', 'archive', 'stop'])
 def test_slow_task_probe_releases_control_locks_and_rechecks_before_queue(task, monkeypatch, change):
     service, lifecycle, plans, facade, execution, _, dispatcher = task
     other = facade.create({**service.test.payload, 'name': 'other execution'})
@@ -280,7 +280,9 @@ def test_slow_task_probe_releases_control_locks_and_rechecks_before_queue(task, 
             assert entered.wait(2)
             pool.submit(facade.cancel, other['id'], stream).result(timeout=2)
             assert service.store.get(other_run)['status'] == 'cancelled'
-            if change == 'delete':
+            if change == 'cancel_target':
+                pool.submit(facade.cancel, execution['id'], execution['streams'][0]['stream_id']).result(timeout=2)
+            elif change == 'delete':
                 pool.submit(lifecycle.delete, 'robotwin_execution', execution['id']).result(timeout=2)
             elif change == 'archive':
                 pool.submit(plans.archive, execution['plan_id']).result(timeout=2)
@@ -296,3 +298,5 @@ def test_slow_task_probe_releases_control_locks_and_rechecks_before_queue(task, 
             assert error.value.status_code == 409
             assert service.manager.queue.empty()
             assert len(run_rows(service)) == 1
+
+    assert not lifecycle.preflights
