@@ -6,6 +6,11 @@
 真实 Octo 浏览器验收也未完成。下文带日期的早期状态是开发记录，最新状态见
 [模块进度](native-modules-progress.md)，不能将接口已接入当作模型或基准验收通过。
 
+真实策略对照入口为 `scripts/validation/validate_octo_policy_transport.py`，复用四项已保存
+首帧。它依次加载原生直接调用与平台独立 worker，核对输入摘要、初始 RNG、连续历史帧、
+reset 及原始/处理后动作；严格保存数值差异，不放宽容差。当前仅完成输入读回、CLI与
+比较器检查，GPU对照尚未执行，不能据此授予接口等价或闭环资格。
+
 ## 固定来源与独立环境
 
 Simpler revision `eddb5690749a1e34267807c0f7b5eede323918d7` 的 README

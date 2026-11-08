@@ -23,3 +23,21 @@
 `--mode wire` 在 CPU 检查同一 fixture 经原生编码/解码及模型输入编码后逐值一致，
 不加载权重，不代替 GPU 推理对照。
 当前真实结果及限制见 [RoboDojo 接入记录](../../docs/robodojo-native-readiness.md)。
+
+`validate_octo_policy_transport.py` 使用保留的 Simpler 原生相机输入，分别启动独立的
+Octo 直接调用进程和平台实际 `octo_worker`。安装及权重完成后，检查 GPU 空闲并加载
+上述运行环境变量，使用控制面 Python 运行：
+
+```bash
+.venv/bin/python scripts/validation/validate_octo_policy_transport.py \
+  --checkpoint octo-small --gpu 0 \
+  --input-directory <保留的首帧目录> \
+  --output .local-data/validation/octo-small-transport-new
+```
+
+可重复 `--input-directory` 指定多个任务，每个目录须有 `native-camera.npy` 和原始
+`report.json`。每项输入执行两次连续推理，再 reset 后推理一次；保存原始和处理后
+动作的 dtype、形状和数值。输出目录必须不存在；跨进程差异保存到摘要并失败，
+不调整容差或重试推理。原始调用最多900秒、worker启动最多600秒，进程使用现有
+生命周期登记与清理。此工具尚待真实 Octo 安装后的执行；即使通过，也只验证接口，
+重复首帧不是闭环轨迹，不代表完整基准或官方成绩。
