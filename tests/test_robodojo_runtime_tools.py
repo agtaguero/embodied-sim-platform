@@ -67,3 +67,14 @@ def test_encoder_binary_can_exceed_the_json_evidence_budget(tool):
     value["native_tools"]["ffmpeg"]["sha256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
     spec.write_text(json.dumps(value))
     assert native_tools(root, initialize=True)["ffmpeg"]["binary"] == str(binary)
+
+
+def test_foreign_command_directory_is_not_written(tool):
+    root, _, entry = tool
+    foreign = root / "unrelated-bin"
+    foreign.mkdir()
+    entry.parent.rmdir()
+    entry.parent.symlink_to(foreign, target_is_directory=True)
+    with pytest.raises(ValueError, match="command directory"):
+        native_tools(root, initialize=True)
+    assert list(foreign.iterdir()) == []

@@ -18,9 +18,13 @@ install_cached() {
     return "$status"
   fi
 }
+initialize_tools() {
+  "$project_dir/.venv/bin/python" -m local_platform.native_runtime_tools --project-root "$project_dir" --runtime simpler --initialize
+}
 if [[ "${1:-}" == '--evaluation-only' && "$#" -eq 1 ]]; then
   [[ -x "$runtime_dir/bin/python" ]] || { echo 'Prepare the independent Simpler environment first.' >&2; exit 1; }
   install_cached "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/simpler/evaluation-requirements.lock"
+  initialize_tools
   exit
 elif [[ "$#" -ne 0 ]]; then
   echo 'Usage: setup_simpler.sh [--evaluation-only]' >&2
@@ -36,6 +40,7 @@ git -C "$source_dir" submodule update --init --depth 1
 install_cached "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/simpler/requirements.txt"
 install_cached "$uv_bin" pip install --python "$runtime_dir/bin/python" -r "$project_dir/config/runtime-specs/simpler/evaluation-requirements.lock"
 "$uv_bin" pip install --python "$runtime_dir/bin/python" --offline --no-deps --no-build-isolation --editable "$source_dir/ManiSkill2_real2sim" --editable "$source_dir"
+initialize_tools
 cd "$project_dir"
 "$runtime_dir/bin/python" config/runtime-specs/simpler/generate_catalog.py "$source_dir" "$runtime_dir/tasks.generated.json"
 cmp config/runtime-specs/simpler/tasks.json "$runtime_dir/tasks.generated.json"

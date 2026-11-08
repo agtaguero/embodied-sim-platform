@@ -32,7 +32,8 @@ def native_modules(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "verify_source", lambda *args: None)
     args = SimpleNamespace(ckpt_path="None", policy_model="octo-small")
     observed = []
-    monkeypatch.setattr(worker, "os", SimpleNamespace(environ={}, chdir=lambda path: None))
+    monkeypatch.setattr(worker, "os", SimpleNamespace(environ={"PATH": "/test-system"}, pathsep=":", chdir=lambda path: None))
+    monkeypatch.setattr(worker, "native_tools", lambda *args: {"ffmpeg": {"command": str(tmp_path / "bin/ffmpeg")}})
 
     def parse():
         observed.append(tuple(sys.argv))

@@ -2,5 +2,13 @@
   "repository": "https://github.com/simpler-env/SimplerEnv.git",
   "revision": "eddb5690749a1e34267807c0f7b5eede323918d7",
   "native_revision": "ef7a4d4fdf4b69f2c2154db5b15b9ac8dfe10682",
-  "registry_sha256": "ed5079f2aa8d9c85938f86440195ecdf90c4ee3afebb96b778375aad7cccac25"
+  "registry_sha256": "ed5079f2aa8d9c85938f86440195ecdf90c4ee3afebb96b778375aad7cccac25",
+  "native_tools": {
+    "ffmpeg": {
+      "path": "lib/python3.10/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux64-v4.2.2",
+      "version": "4.2.2-static",
+      "sha256": "700073daef5c23bbcb18c2eae60553a454a5221ec19b4a88c8c367a664671a7c",
+      "package": "imageio-ffmpeg==0.5.1"
+    }
+  }
 }

@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from local_platform.native_policy_rpc import Client, NativePolicy
+from local_platform.native_runtime_tools import native_tools
 from local_platform.vla.octo import verify_source
 from .native import SOURCE_REVISION, invocation
 
@@ -21,6 +22,8 @@ def run(config, socket_path, policy_identity, output):
         raise FileExistsError("Use a fresh output directory for each native invocation")
     os.environ["DISPLAY"] = ""
     os.chdir(source)  # The original recipe resolves its overlay assets from this checkout.
+    tools = native_tools(root, "simpler")
+    os.environ["PATH"] = str(Path(tools["ffmpeg"]["command"]).parent) + os.pathsep + os.environ["PATH"]
     argv = invocation(config["task"], config["checkpoint_id"], config["init_rng"],
                       episodes=config["episodes"], logging_dir=output / "native-results")
     sys.path.insert(0, str(source))

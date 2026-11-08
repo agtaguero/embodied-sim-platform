@@ -25,6 +25,16 @@ def test_simpler_evaluation_only_uses_cache_before_network(tmp_path, cache_miss)
     shutil.copyfile(ROOT / "scripts/setup/runtime_installation.py", root / "scripts/setup/runtime_installation.py")
     executable(root / ".venv/bin/python", '#!/bin/sh\nexec /usr/bin/python3 "$@"\n')
     executable(root / ".runtimes/envs/simpler/bin/python", "#!/bin/sh\nexit 91\n")
+    # Exercise the actual tool binder without installing or borrowing a real encoder.
+    import hashlib
+    (root / "local_platform").mkdir()
+    for name in ("native_runtime_tools.py", "runtime_paths.py"):
+        shutil.copyfile(ROOT / "local_platform" / name, root / "local_platform" / name)
+    binary = executable(root / ".runtimes/envs/simpler/lib/encoder", "#!/bin/sh\nexit 0\n")
+    spec = root / "config/runtime-specs/simpler/source.json"
+    spec.parent.mkdir(parents=True)
+    spec.write_text(json.dumps({"native_tools": {"ffmpeg": {"path": "lib/encoder", "version": "fixture",
+        "sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}}}))
     recorder = '''#!/usr/bin/python3
 import json, os, sys
 with open(os.environ['CALL_LOG'], 'a') as stream:
@@ -44,6 +54,7 @@ if '--dry-run' in sys.argv and os.environ['CACHE_MISS'] == '1':
     assert all(row["link_mode"] == "copy" for row in calls)
     assert all(str(root / ".runtimes/envs/simpler/bin/python") in row["argv"] for row in calls)
     assert all(any(arg.endswith("simpler/evaluation-requirements.lock") for arg in row["argv"]) for row in calls)
+    assert (root / ".runtimes/envs/simpler/bin/ffmpeg").resolve() == binary
 
 
 def workspace(tmp_path, script):

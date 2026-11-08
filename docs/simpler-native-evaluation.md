@@ -134,3 +134,25 @@ imageio-ffmpeg 0.5.1的4.2.2静态编码器，后续须固定其摘要与原生�
 证据 `octo-cache-candidate-comparison.json`、`octo-install-cached-replan.json`、
 `compile-cache-reuse.log`；新安装 `install-octo-cache-reuse.log`仅需下载cuDNN 8和TensorFlow，
 当前尚未完成或执行模型前向。候选dry-run曾因未带JAX专用索引失败，最终锁已保留该索引。
+
+## 录像工具及其余任务首帧（2026-11-09）
+
+共享工具绑定收口至 `local_platform/native_runtime_tools.py`，RoboDojo保留原入口并将
+共享实现纳入冻结摘要；后续RoboDojo执行仍须重启服务、重新冻结，不能复用旧身份。
+Simpler固定本环境imageio-ffmpeg 0.5.1内的4.2.2-static编码器，SHA256为
+`700073daef5c23bbcb18c2eae60553a454a5221ec19b4a88c8c367a664671a7c`。
+安装器只创建缺失的相对 `bin/ffmpeg` 入口，拒绝外部二进制、外部bin目录或被替换内容；
+执行worker只将此已验证目录加入自己的PATH，不修改宿主PATH或借用其他环境。
+
+`native-tools.json`记录真实绑定，`robodojo-shared-tools-recheck.json`核验原RoboDojo绑定不变。
+原生 `write_video` 对同一真实首帧重复3次写入H.264、640×480、5fps，随后完整解码3帧，
+见 `native-video-smoke.json`；这是编码器诊断，不是评测录像或任务成功。
+共享工具/预检/调用/安装定向49 passed（13 deselected），日志 `shared-native-tools.log/xml`；
+168个无引用fixture文件、17,494,016字节已清理，清单
+`../shared-native-tools-completed-tests-files.jsonl.gz`。
+
+其余carrot、spoon、eggplant三任务也分别由原始evaluator完成初始化并取得首帧，
+各自在第一次策略step保存图像即结束，没有发出动作。四任务均为原生uint8 RGB 480×640×3，
+桌面任务使用widowx，水槽任务使用widowx_sink_camera_setup；相机均为原生3rd_view_camera。
+三个新增画面已目视检查，分别保存在 `first-camera-carrot/spoon/eggplant`，
+原始报告、日志和NPY供后续真实策略对照保留。仍不等于任何模型闭环或正式评测通过。
