@@ -35,20 +35,15 @@ def saved_run(client, *, status="succeeded", key=None, **fields):
     return store.get(run["id"])
 
 
-def attach_batch(client, runs, kind="benchmark"):
+def attach_batch(client, runs):
     store = client.app.state.manager.store
-    table = f"{kind}_batches"
     payload = {"id": "batch", "created_at": server.now(), "benchmark_id": "libero", "suite": "all",
                "run_ids": [run["id"] for run in runs], "planned_tasks": len(runs),
                "requested_tasks": len(runs), "planned_episodes": len(runs)}
     with store.lock, store.db:
-        if kind == "evaluation":
-            store.db.execute("INSERT INTO evaluation_plans VALUES(?,?,?,?,?)", ("plan", server.now(), "{}", None, "digest"))
-            payload["plan_id"] = "plan"
-            store.db.execute(f"INSERT INTO {table} VALUES(?,?,?,?,?)", ("batch", "plan", server.now(), json.dumps(payload), "batch-key"))
-        else:
-            store.db.execute(f"INSERT INTO {table} VALUES(?,?,?,?,?)", ("batch", server.now(), json.dumps(payload), "batch-key", "digest"))
-    return "/api/evaluation-batches/batch" if kind == "evaluation" else "/api/batches/batch"
+        store.db.execute("INSERT INTO benchmark_batches VALUES(?,?,?,?,?)",
+                         ("batch", server.now(), json.dumps(payload), "batch-key", "digest"))
+    return "/api/batches/batch"
 
 
 def test_pagination_searches_entire_history_and_overview_is_bounded(client):
@@ -150,13 +145,12 @@ def test_deleted_cancelled_queue_entry_does_not_kill_scheduler(client, monkeypat
     assert not manager.executing
 
 
-@pytest.mark.parametrize("kind", ["benchmark", "evaluation"])
-def test_deleted_batch_members_keep_original_coverage_and_disable_scores(client, kind):
+def test_deleted_batch_members_keep_original_coverage_and_disable_scores(client):
     success, failure = saved_run(client), saved_run(client, status="failed")
-    route = attach_batch(client, [success, failure], kind)
+    route = attach_batch(client, [success, failure])
     assert client.delete(f"/api/runs/{failure['id']}").status_code == 200
     batch = client.get(route).json()
-    score_key = "success_rate" if kind == "evaluation" else "environment_success_rate"
+    score_key = "environment_success_rate"
     assert batch["planned_tasks"] == 2 and batch["run_ids"] == [success["id"]]
     assert batch["deleted_tasks"] == 1 and batch["finished_tasks"] == 2
     assert batch["coverage"] == .5 and batch[score_key] is None
@@ -169,9 +163,6 @@ def test_deleted_batch_members_keep_original_coverage_and_disable_scores(client,
     assert empty["status"] == "failed"
     assert client.get(route.rsplit("/", 1)[0]).status_code == 200
     assert client.post(route + "/cancel").status_code == 200
-    if kind == "evaluation":
-        # Retaining the batch also retains the plan's execute-once identity.
-        assert client.post("/api/evaluation-plans/plan/runs").json()["run_ids"] == []
 
 
 def test_cleanup_failure_retains_record_logs_and_batch_members(client, monkeypatch):
@@ -223,10 +214,9 @@ def test_delete_without_output_directory_and_repeated_last_page_clamping(client)
     assert page["page"] == 1 and page["total_pages"] == 1 and len(page["items"]) == 10
 
 
-@pytest.mark.parametrize("kind", ["benchmark", "evaluation"])
-def test_concurrent_member_cleanup_does_not_interrupt_batch_cancellation(client, monkeypatch, kind):
+def test_concurrent_member_cleanup_does_not_interrupt_batch_cancellation(client, monkeypatch):
     finished, queued = saved_run(client), saved_run(client, status="queued")
-    route = attach_batch(client, [finished, queued], kind)
+    route = attach_batch(client, [finished, queued])
     manager = client.app.state.manager
     original_cancel = manager.cancel
 

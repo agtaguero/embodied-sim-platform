@@ -43,11 +43,16 @@
 覆盖三个检查点的固定方案链接、四种跨基准拒绝以及旧 quick 参数不再进入执行表单。
 真实浏览器验收尚未执行，待新版工作台完整后覆盖，不能以构建代替浏览器验证。
 
-共享依赖发现：`resource_evaluation/service.py` 仍保存到 evaluation_plans 表；
-`resource_evaluation` 测试和运行历史仍使用 evaluation-batches 读取接口。
-因此下一步先拆分这些读取/资源执行职责，再删除旧计划创建与执行 API。
-`integration.make_evaluation_protocol` 仍供新版 protocol_execution 和模型准入使用，
-不能随旧快速试跑一并删除。`POST /api/evaluations` 尚待删除，旧后端未全部退役。
+2026-11-08 第二项实现：删除旧 `evaluation_plans.py`、直接 `/api/evaluations`
+提交接口及跨基准快速试跑 CLI；通用 `/api/runs` 拒绝绕过固定方案的模型评测请求。
+资源评测已有独立 `/api/resource-evaluation` 读写接口，测试已改用它；共享数据表、
+`integration.make_evaluation_protocol`、模型准入及协议执行继续保留。
+历史真实数据未删除，过时接入设计与开发文档已更新。
+
+定向验证：旧入口/资源评测/运行历史/模型接入等 **87 passed**；共享执行、运行历史与
+生命周期 **96 passed**。两组有重复覆盖，不相加为独立测试数。日志和 JUnit 位于
+`.local-data/maintenance/native-modules-20261108/`；均为隔离 fixture 测试，未运行
+原生 GPU 或全量回归，不代替新版正式验收。
 
 1. 统一新版入口；移除旧创建/执行 API、页面、深链接、模型默认快速试跑及过期代码；
    先区分共享依赖，避免影响训练、资源管理或合成。
@@ -70,7 +75,7 @@
     完整评测。只按完全相同配置比较官方成绩；无可比结果明确标注。
 
 已定位：`apps/web/src/ModelCenter.tsx` 汇集多个工作台；`App.tsx` 保留旧运行展示；
-`local_platform/server.py` 仍有 `POST /api/evaluations`。
+旧后端快速评测入口已移除。
 现有协议/组合/生命周期/媒体服务可复用，不能整包删除。
 RoboDojo独立分支 `codex/robodojo-native` 尚保留三个未合入提交：
 `e06b7c4`、`5bb0650`、`a67a118`；原 worktree 已不存在，下一步从 Git 定向读取差异，
@@ -97,7 +102,7 @@ RoboDojo独立分支 `codex/robodojo-native` 尚保留三个未合入提交：
 
 ## 下一步与验收纪律
 
-继续定向阅读 ModelCenter、路由、旧 evaluation API 及共享依赖，建立删除/保留映射；
+继续修复子运行删除对恢复的影响、慢预检对停止链路的阻塞；
 读取 RoboDojo WIP diff 和当前安装标记。随后实施新版评测，勿重新执行旧121项合成。
 新功能使用依赖 `a2d11ce` 的独立任务分支并记录基点；旧分支在完整合入前保留。
 所有阶段记录实际命令、结果、跳过/失败/未执行范围；开发阶段不提前反复全量回归。

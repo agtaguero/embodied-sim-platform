@@ -220,23 +220,3 @@ def test_settings_update_does_not_wait_for_probe_and_invalidates_even_identical_
         assert not thread.is_alive() and len(errors) == 1
         assert isinstance(errors[0], HTTPException) and errors[0].status_code == 409
         assert manager.cached is None
-
-
-def test_compatibility_display_is_unchecked_but_post_plan_is_fresh(setup, monkeypatch):
-    from local_platform import evaluation_plans
-    state, tmp = setup
-    monkeypatch.setattr(evaluation_plans, 'compatibility_item', lambda *a, **k: {
-        'task_id': 'test-task', 'level': 'DIRECT', 'readiness': 'READY', 'runnable': True, 'reasons': [],
-        'binding': {'sha256': 'old', 'runnable': True}})
-    with TestClient(server.create_app(tmp)) as client:
-        manager = client.app.state.manager
-        monkeypatch.setattr(manager.models, 'model', lambda _: {'id': 'model', 'status': 'READY', 'model_kind': 'vision_language_action'})
-        monkeypatch.setattr(manager.models, 'evaluation_binding', lambda *a: pytest.fail('unchecked display must not check model execution'))
-        value = client.get('/api/models/model/compatibility?benchmark_id=libero').json()['items'][0]
-        assert value['readiness'] == 'NEEDS_PROBE' and not value['runnable'] and not value['binding']['runnable']
-        assert state['native'] == 0
-        called = []
-        def strict(*, refresh=False): called.append(refresh); raise HTTPException(409, 'strict plan checked')
-        monkeypatch.setattr(manager, 'inspect', strict)
-        response = client.post('/api/evaluation-plans', json={'model_id': 'model', 'benchmark_id': 'libero'})
-        assert response.status_code == 409 and called == [True]

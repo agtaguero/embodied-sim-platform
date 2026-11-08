@@ -47,9 +47,17 @@ ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7
 
 本地 API 版本为 `0.10.0-dev`、前缀 `/api`，包括 health、benchmarks、system、runs、logs、cancel、settings、models、evaluations 和 training/jobs，完整字段见[服务生成的 OpenAPI](http://127.0.0.1:8080/docs)。新增 `GET /api/models/pretrained`、`POST /api/models/pretrained/{key}/validate` 和 `POST /api/models/{id}/cancel-validation`；模型安装完整性不等于已通过前向验证。训练环境实现 `DescribeShard`、`Reset`、`Step`、`GetCommandResult` 四 RPC；固定检查点评测走独立策略服务。本地 HTTP API 不是 0.6.1 `/v1/projects/{project_id}` 的兼容实现，完整集群资源生命周期、机器人可移植任务及合成数据/导入流水线尚未完成。
 
-`0.11.0-dev` 增加 `/api/evaluation-plans`、`/api/evaluation-batches` 和每模型 `/compatibility`，支持五 Benchmark 的模型评测，详见[已落地接入接口](algorithm-benchmark-integration.md#12-已落地接口2026-10-23)。ManiSkill、Simpler、RoboTwin 安装依赖包含 `grpcio==1.62.3` 与 `protobuf==4.25.8`。RoboCasa 共享环境可能含旧 protobuf 约束，因此 `scripts/setup/setup_benchmark_rpc.sh /绝对路径/到/robocasa/python` 将同版本通信依赖放入项目固定 overlay，仅对模型评测子进程生效；不改共享 conda 包。计划冻结 overlay 内容摘要和实际依赖版本，启动前再次核对。
+当前模型评测从前端固定方案创建，使用 `/api/protocol-plans`、
+`/api/protocol-executions` 及各基准原生执行接口。旧快速计划、批次、模型兼容性查询
+和直接模型评测提交接口已退役；`POST /api/runs` 只开放环境检查。
+资源评测使用独立 `/api/resource-evaluation` 接口，仍保留其计划、执行及恢复能力。
+共享策略通信和冻结身份校验继续使用，见[接入边界](algorithm-benchmark-integration.md)。
 
-短闭环验收可用 `.venv/bin/python scripts/validation/validate_model_integration.py --model-id <READY模型ID> --output-dir .local-data/model-integration-acceptance/<新目录>`。默认每 Benchmark 只执行两条原生命令，校验完成结果、动作文件和视频，不安装资产或模型，也不代表完整任务成绩。
+运行环境、源码与 RPC overlay 分别位于 `.runtimes/envs/`、`.runtimes/sources/` 和
+`.runtimes/overlays/`；各环境不得引用兄弟环境的包。安装优先复用缓存，具体命令以
+[当前运行环境布局](runtime-layout.md)为准。上文旧版本说明不作为当前安装指引。
+新版验收通过前端创建并执行固定方案；短闭环、历史报告及模型前向通过均不能替代
+完整评测。当前完成项和未覆盖范围见[改造进度](native-modules-progress.md)。
 
 ## Benchmark、运行时和物理后端
 

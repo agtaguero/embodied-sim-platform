@@ -118,8 +118,7 @@ def test_legacy_evaluation_endpoint_refuses_bilateral_before_queue_or_native_pro
     monkeypatch.setattr(manager, "submit", lambda *a, **k: pytest.fail("Bilateral model reached single-arm queue"))
     with TestClient(app) as client:
         result = client.post("/api/evaluations", json={"model_id": identifier})
-        assert result.status_code in {409, 422}
-        assert "双臂" in result.json()["detail"]
+        assert result.status_code in {404, 405}
 
 
 def test_http_validation_rejects_commands_paths_and_invalid_budgets(app):

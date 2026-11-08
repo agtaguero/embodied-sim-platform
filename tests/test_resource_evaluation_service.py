@@ -17,7 +17,6 @@ from local_platform.resource_evaluation.bindings import implementation_identity
 from local_platform.resource_evaluation.service import ResourceEvaluationService
 from local_platform.resources.service import reference
 from local_platform.server import Manager
-from local_platform.evaluation_plans import install_routes as install_evaluation_routes
 from test_composed_tasks_api import application, make_scene, make_task, sample
 
 
@@ -33,7 +32,6 @@ def setup(tmp_path, monkeypatch):
         service.start()
         manager.resource_evaluation = service
         mount_resource_evaluation_api(client.app, service)
-        install_evaluation_routes(client.app, manager)
         identity = {"source_runtime_identity": saved["native_validation"]["runtime_identity"], "test_only": True}
         identity["sha256"] = digest(identity)
         execution = {"python": sys.executable, "python_version": sys.version.split()[0], "versions": {},
@@ -68,8 +66,8 @@ def test_freeze_and_queue_preserve_physical_seed_distinct_from_policy_rng(setup)
     assert client.post("/api/resource-evaluation/plans", json=request, headers={"Idempotency-Key": "freeze"}).json()["id"] == plan["id"]
     assert client.post("/api/resource-evaluation/plans", json={**request, "policy_seed": 3}, headers={"Idempotency-Key": "freeze"}).status_code == 409
     batch = service.execute_plan(plan["id"], "execute")
-    assert client.get(f"/api/evaluation-plans/{plan['id']}").json()["batch_id"] == batch["id"]
-    assert client.get(f"/api/evaluation-batches/{batch['id']}").json()["source_kind"] == "qualified_composed_instances"
+    assert client.get(f"/api/resource-evaluation/plans/{plan['id']}").json()["batch_id"] == batch["id"]
+    assert client.get(f"/api/resource-evaluation/batches/{batch['id']}").json()["source_kind"] == "qualified_composed_instances"
     assert service.execute_plan(plan["id"])["run_ids"] == batch["run_ids"]
     run = manager.store.get(batch["run_ids"][0], private=True)
     assert run["benchmark_id"] == "custom" and run["seed"] == 42 and run["source_kind"] == "qualified_composed_instances"

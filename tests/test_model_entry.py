@@ -613,7 +613,7 @@ def test_external_ready_artifacts_and_legacy_route_boundaries(tmp_path, monkeypa
 
             before = client.get("/api/runs").json()["total"]
             rejected = client.post("/api/evaluations", json={"model_id": version["id"], "capture_mode": "none"})
-            assert rejected.status_code == 409 and "模型评测计划或固定协议计划" in rejected.json()["detail"]
+            assert rejected.status_code in {404, 405}
             assert client.get("/api/runs").json()["total"] == before
             assert manager.compute_lock.snapshot()["active_count"] == 0
 

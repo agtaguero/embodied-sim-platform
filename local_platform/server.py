@@ -87,15 +87,6 @@ class BatchCreate(BaseModel):
     simpler_preset: str | None = Field(default=None, min_length=1, max_length=240)
 
 
-class EvaluationCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    model_id: str = Field(min_length=1, max_length=100)
-    capture_mode: Literal["none", "preview", "video"] = "video"
-    task_id: str | None = Field(default=None, max_length=240)
-    init_state_index: int = Field(default=0, ge=0, le=49)
-    episodes: int = Field(default=1, ge=1, le=10)
-
-
 class RuntimeSetting(BaseModel):
     model_config = ConfigDict(extra="forbid")
     python: str = ""
@@ -1394,21 +1385,6 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         return FileResponse(path, media_type="application/json",
                             filename=f"{model_id}-{name}")
 
-    @app.post("/api/evaluations", status_code=202)
-    def evaluate(spec: EvaluationCreate, idempotency_key: str | None = Header(default=None)):
-        from .vla.control import evaluation_protocol
-        registered = manager.models.model(spec.model_id)
-        if registered.get("model_kind") == "external_policy_v2":
-            raise HTTPException(409, "外部模型请通过模型评测计划或固定协议计划发起评测")
-        try:
-            protocol = evaluation_protocol(registered, spec.task_id, spec.init_state_index, spec.episodes)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        values = {key: protocol[key] for key in ("benchmark_id", "task_id", "backend_id", "episodes", "max_steps", "seed")}
-        if "init_state_index" in protocol:
-            values.update(init_state_index=protocol["init_state_index"], max_wall_seconds=7200)
-        return manager.submit(RunCreate(**values, model_id=spec.model_id, policy_id="registered_model", purpose="model_evaluation", capture_mode=spec.capture_mode), idempotency_key)
-
     @app.get("/api/training/jobs")
     def training_jobs():
         raise HTTPException(410, "旧训练入口已移除；训练接入属于下一阶段")
@@ -1427,6 +1403,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.post("/api/runs", status_code=202)
     def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):
+        if spec.model_id is not None or spec.purpose == "model_evaluation" or spec.policy_id == "registered_model":
+            raise HTTPException(422, "模型评测请通过固定方案冻结执行；运行接口仅用于环境检查")
         return manager.submit(spec, idempotency_key)
 
     @app.get("/api/runs/{run_id}")
@@ -1559,8 +1537,6 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     from .batches import install_routes
     install_routes(app, manager)
-    from .evaluation_plans import install_routes as install_evaluation_routes
-    install_evaluation_routes(app, manager)
 
     dist = ROOT / "apps/web" / "dist"
     if (dist / "assets").is_dir():
