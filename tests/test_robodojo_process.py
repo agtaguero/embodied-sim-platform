@@ -1,0 +1,112 @@
+"""Real process supervision with synthetic TCP and result fixtures, without GPU."""
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+
+import pytest
+
+from local_platform.native_processes import _live_group
+from local_platform.robodojo.contracts import sealed
+from local_platform.robodojo.process import execute, listening
+
+
+@pytest.fixture
+def invocation(tmp_path):
+    source = tmp_path / "source"
+    for name in ("src", "env_cfg", "XPolicyLab"):
+        (source / name).mkdir(parents=True)
+    output = tmp_path / "invocation"
+    result = output / "results"
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    policy = [sys.executable, "-u", "-c", """import socket,sys,time
+s=socket.socket()
+s.bind(('127.0.0.1',int(sys.argv[1])))
+s.listen()
+print('ready',flush=True)
+time.sleep(60)
+""", str(port)]
+    native = {"eval_time": 1, "success_rate": 1, "score": 100,
+              "details": {"0": {"layout_id": 0, "success": True, "score": 1}}}
+    engine = [sys.executable, "-c", """from pathlib import Path
+import sys
+out=Path(sys.argv[1]); out.mkdir()
+(out/'_result.json').write_text(sys.argv[2])
+""", str(result), json.dumps(native)]
+    spec = {"cwd": str(output), "source": str(source), "argv": engine,
+            "result_directory": str(result), "requested_cases": 1, "configuration_id": "stack_bowls",
+            "eval_seed": 0, "run_id": "fixture", "budget_kind": "custom"}
+    inventory = sealed({"provenance": "verified_remote_inventory", "configuration_id": "stack_bowls",
+                        "eval_seed": 0, "candidates": [
+                            {"layout_id": 0, "relative_path": "Assets/layout_0.json", "sha256": "0" * 64}]})
+    return spec, policy, inventory, port
+
+
+def run(invocation, **kwargs):
+    spec, policy, inventory, port = invocation
+    return execute(spec, policy, inventory, policy_port=port, wall_seconds=10, **kwargs)
+
+
+def assert_reaped(spec):
+    registry = json.loads((Path(spec["cwd"]) / "processes.json").read_text())
+    assert not registry["pending_gates"]
+    assert all(not _live_group(row) for row in registry["processes"])
+    return registry
+
+
+def test_completed_native_process_keeps_missing_video_explicit(invocation):
+    phases = []
+    result = run(invocation, phase=phases.append)
+    assert result["status"] == "completed" and result["successes"] == 1
+    assert result["cleanup_complete"] and not result["video_files_complete"]
+    assert result["execution_errors"]["count"] == 0
+    assert phases == ["loading_policy", "evaluating", "cleaning_up", "finished"]
+    assert len(assert_reaped(invocation[0])["processes"]) == 2
+
+
+def test_cancel_after_policy_load_prevents_engine_start(invocation):
+    cancelled = False
+
+    def phase(value):
+        nonlocal cancelled
+        cancelled = value == "evaluating" or cancelled
+
+    result = run(invocation, cancelled=lambda: cancelled, phase=phase)
+    assert result["status"] == "cancelled" and result["task_failures"] == 0
+    assert result["evaluated_cases"] == 0 and result["execution_errors"]["count"] == 1
+    assert len(assert_reaped(invocation[0])["processes"]) == 1
+
+
+@pytest.mark.parametrize("mode, reason", [("exit", "Policy server exited"),
+                                          ("hang", "startup budget"), ("log", "log budget")])
+def test_operational_errors_are_not_task_failures(invocation, mode, reason):
+    code = {"exit": "raise SystemExit(3)", "hang": "import time; time.sleep(60)",
+            "log": "import time; print('x'*4096,flush=True); time.sleep(60)"}[mode]
+    invocation[1][:] = [sys.executable, "-u", "-c", code]
+    result = run(invocation, startup_seconds=1, log_bytes=1024)
+    assert result["status"] == "execution_failed" and result["task_failures"] == 0
+    assert reason in result["stop_reason"] and result["cleanup_complete"]
+    assert len(assert_reaped(invocation[0])["processes"]) == 1
+
+
+def test_callback_failure_still_cleans_processes(invocation):
+    def phase(value):
+        if value == "cleaning_up":
+            raise OSError("synthetic progress storage failure")
+
+    with pytest.raises(OSError, match="progress storage"):
+        run(invocation, phase=phase)
+    assert len(assert_reaped(invocation[0])["processes"]) == 2
+
+
+def test_readiness_requires_socket_ownership():
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = server.getsockname()[1]
+        assert listening(os.getpid(), port)
+        assert not listening(os.getppid(), port)
+        assert not listening(2**31 - 1, port)
