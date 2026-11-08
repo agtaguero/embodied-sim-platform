@@ -84,6 +84,11 @@ def install_from_cache(command, *, environment=None):
             return False
         raise subprocess.CalledProcessError(result.returncode, result.args,
                                             output=result.stdout, stderr=result.stderr)
+    # uv can resolve cached registry metadata with --offline --dry-run while
+    # still reporting uncached wheels. Do not start a known-incomplete install.
+    plan = re.sub(r"\x1b\[[0-9;]*m", "", (result.stdout or "") + (result.stderr or ""))
+    if re.search(r"(?m)^Would download [1-9][0-9]* packages?\s*$", plan):
+        return False
     subprocess.run([*command, "--offline"], env=environment, check=True)
     return True
 

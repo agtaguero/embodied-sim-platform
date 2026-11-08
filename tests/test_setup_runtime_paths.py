@@ -338,3 +338,19 @@ def test_cache_miss_is_distinct_from_failed_offline_install(monkeypatch):
     with pytest.raises(subprocess.CalledProcessError):
         installer.install_from_cache(command)
     assert len(calls) == 2 and all('--offline' in argv for argv in calls)
+
+
+@pytest.mark.parametrize('output', ['stdout', 'stderr'])
+@pytest.mark.parametrize('count,expected_calls', [(0, 2), (1, 1), (3, 1)])
+def test_cached_metadata_does_not_imply_cached_wheels(monkeypatch, output, count, expected_calls):
+    from scripts.setup import runtime_installation as installer
+    calls = []
+    def run(argv, **kwargs):
+        calls.append(argv)
+        plan = f'Resolved 12 packages in 4ms\n\x1b[32mWould download {count} packages\x1b[0m\nWould install 4 packages\n'
+        return subprocess.CompletedProcess(argv, 0, plan if output == 'stdout' else '',
+                                           plan if output == 'stderr' else '')
+    monkeypatch.setattr(installer.subprocess, 'run', run)
+    assert installer.install_from_cache(['uv', 'pip', 'install', 'tensorboard==2.20.0']) is (count == 0)
+    assert len(calls) == expected_calls
+    assert calls[0][-2:] == ['--offline', '--dry-run']

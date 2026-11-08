@@ -358,6 +358,14 @@ pytest/JUnit日志；已将本轮日志移到独立名称。早前提交中的�
 83个无引用临时文件、24,420,352字节已清理，清单 `robodojo-runtime-tools-completed-tests-*`。
 当前 API 进程在此项代码修改前启动；完整资产到齐后，先优雅重启验证服务再创建新的冻结执行。
 
+2026-11-09 缓存安装边界修正：ManiSkill TensorBoard 首次离线尝试暴露 uv 的特殊行为：
+`--offline --dry-run` 在仅 registry 元数据已缓存时可成功返回，却报告 `Would download 3 packages`。
+原安装助手随后离线安装失败；检查确认四个新包均未写入，原 grpcio/protobuf/Torch 保持原版本。
+现在解析明确的非零下载数量，在安装前转入已授权的缺失包联网路径；真实安装一旦失败仍不自动重试。
+定向 `tests/test_setup_runtime_paths.py -k 'offline_install_helper or cache_miss or cached_metadata'`
+**11 passed, 32 deselected**，覆盖标准输出/错误输出、ANSI、零下载及原错误分类。
+日志/JUnit 位于 `maniskill-native/cache-probe-*`；本组未创建临时 fixture 目录，无大产物待清理。
+
 ## G2：benchmark 原生数据合成（G1完成后自动继续）
 
 1. 仅专家脚本/专家策略、示范回放、示范扩增；移除自研能力、旧配置/入口及未用代码。
