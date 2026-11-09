@@ -2010,3 +2010,18 @@ run a08c51a3a568426f正常完成100回合、原生成功99、执行异常0、exc
 范围断言，仍保留固定机器人/控制/步数不可编辑的交互覆盖。前端完整292项通过，日志
  g1-status-copy-all-web-tests.log；没有因此重复GPU或后端完整回归。第二轮只读监控
  g1-robotwin-full-monitor-2.py已区分ps返回1的正常空子进程窗口，继续等待hard配置实际终态。
+
+### RoboTwin随机化条件与增量证据核对（2026-11-09）
+
+adjust_bottle:hard/f5bcbc09f6f349e6完整100回合正常结束，成功80、执行异常0、
+原生排除0、回收完成。新增100段录像完整解码通过，共17707帧；原生逐episode返回及
+封存摘要逐项一致，报告g1-robotwin-readback-f5bcbc09f6f349e6.json/.log。此前clean的
+99/100与此randomized的80/100分别保留，不外推其他任务，也不发布官方全量成绩。
+第二轮监控正常退出0，当前beat_block_hammer:easy/e2b2afb9e8a34c37运行，97项排队。
+
+为减少长测期间重复查询/解码，启动只读g1-robotwin-watch-readback.py，exec session78327，
+每60秒检查同一全量执行，仅对尚无已通过报告的完成run调用现有读回脚本；API与报告
+native_result摘要交叉核对。已验证前两项直接复用，后续发生评测失败/取消或读回错误时停止，
+保存错误，不修改任务或自动重跑。日志g1-robotwin-watch-readback.jsonl逐分钟记录实际
+子进程；监控启动时succeeded2/running1/queued97。不要在该会话仍存活时重复启动监控。
+本脚本不生成媒体副本，不删除历史数据，不占用新的GPU执行租约。
