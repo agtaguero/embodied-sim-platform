@@ -3,8 +3,11 @@ import {api} from './api'
 import {workspaceHref} from './workspace-navigation'
 import './NativeEvaluationsPanel.css'
 
-type Benchmark = 'robodojo' | 'maniskill' | 'simpler' | 'robotwin'
+type Benchmark = 'robodojo' | 'maniskill' | 'simpler' | 'robotwin' | 'robocasa'
 const benchmarks = {
+  robocasa: {label: 'RoboCasa', eyebrow: 'π0.5 · PandaOmron · 原始 evaluator',
+    protocols: ['robocasa-target50-pretrain.v3', 'robocasa-target50-target.v3'], instructions: '选择 RoboCasa 原生 v3 方案，再选择已验证的官方预训练模型。',
+    disclosure: '每个场景划分的官方参考为50任务×50次，共2,500例。原始 evaluator 负责reset、图像处理、动作执行、成功判定和录像。同一seed按固定任务顺序调用，策略RNG跨任务连续；中断将从整段任务序列首例重跑。预训练checkpoint的target场景结果不等于官方目标域微调成绩。完整验收尚未完成。'},
   robotwin: {label: 'RoboTwin', eyebrow: 'π0.5 · Aloha-AgileX 双臂 · 原生串行 evaluator',
     protocols: ['robotwin-serial-native.v3'], instructions: '选择 RoboTwin 原生串行 v3 方案及任务、条件和次数。',
     disclosure: '官方参考为50任务×100次×clean/randomized，共10,000例。原生 evaluator 负责筛选种子、场景、动作和统计。自定义次数也会改变原生指令生成数量，不能视为100次评测的简单前缀。中断重试从该配置首例和初始策略RNG重新运行；旧尝试保留。完整验收尚未完成，不提供官方成绩。'},
@@ -50,10 +53,31 @@ type RoboTwinResult = {benchmark_id: 'robotwin'; status: string; completed_cases
   excluded_rollouts: number; metrics: Record<string, number>; video_decode_verified: boolean; stop_reason: string | null;
   cases: {case_id: string; episode_index: number; seed: number; success: boolean; native_action_counter: number;
     native_step_limit: number; instruction: string; video: {size_bytes: number}}[]}
-type Result = RoboDojoResult | ManiSkillResult | SimplerResult | RoboTwinResult
+type RoboCasaResult = {benchmark_id: 'robocasa'; status: string; completed_cases: number; execution_errors: number;
+  metrics: Record<string, number>; video_decode_verified: boolean; stop_reason: string | null;
+  cases: {case_id: string; task_id: string; split: string; episode_index: number; success: boolean; video: {size_bytes: number}}[]}
+type Result = RoboDojoResult | ManiSkillResult | SimplerResult | RoboTwinResult | RoboCasaResult
 const metric = (value: number | undefined) => value === undefined ? '尚无结果' : `${(value * 100).toFixed(1)}%`
 
 export function NativeEvidence({result, path}: {result: Result; path: string}) {
+  const [caseOffset, setCaseOffset] = useState(0)
+  useEffect(() => setCaseOffset(0), [path])
+  if ('benchmark_id' in result && result.benchmark_id === 'robocasa') return <>
+    <p>原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常 {result.execution_errors} 次</p>
+    <p>原生成功率：{metric(result.metrics.success)}</p>
+    <p className="native-eval-note">统计来自原始 evaluator 的 stats.json 与逐任务、逐回合录像；执行异常不计入任务失败。重试重新运行整个任务序列，旧尝试不合并计分。</p>
+    {result.stop_reason && <p className="alert error">{result.stop_reason}</p>}
+    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；完整解码校验尚未完成。</p>}
+    <Pagination offset={caseOffset} total={result.cases.length} loading={false} onChange={setCaseOffset}/>
+    {result.cases.slice(caseOffset, caseOffset + pageSize).map(row => <article className="native-eval-case" key={row.case_id}>
+      <h4>{row.task_id} · 回合 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}</h4>
+      <p>原生场景划分：{row.split}</p>
+      <div className="native-eval-videos"><figure>
+        <video controls preload="none" src={`/api${path}/cases/${encode(row.case_id)}/videos/agentview_left`}/>
+        <figcaption>原始 evaluator 左侧相机录像 · agentview_left · 20 fps</figcaption>
+      </figure></div>
+    </article>)}
+  </>
   if ('benchmark_id' in result && result.benchmark_id === 'robotwin') return <>
     <p>原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常 {result.execution_errors} 次</p>
     <p>原生成功率：{metric(result.metrics.success)} · 原生排除的策略尝试 {result.excluded_rollouts || 0} 次</p>
@@ -175,14 +199,16 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
   benchmark: Benchmark;
   active: boolean; navigation: URLSearchParams; onNavigate: (patch: Record<string, string | undefined>) => void; refreshToken: number
 }) {
-  const config = benchmarks[benchmark], base = benchmark === 'robotwin' ? '/robotwin-serial-executions' : `/${benchmark}-executions`
+  const config = benchmarks[benchmark], qualifiedModel = benchmark === 'robotwin' || benchmark === 'robocasa'
+  const base = qualifiedModel ? `/${benchmark}-serial-executions` : `/${benchmark}-executions`
+  const maximumWall = benchmark === 'robocasa' ? 2592000 : 86400
   const id = navigation.get('execution') || ''
   const creating = !id && (navigation.get('page') === 'new' || navigation.has('plan'))
   const scope = `${active}:${navigation.toString()}`
   const [revision, setRevision] = useState(0), [planId, setPlanId] = useState(navigation.get('plan') || '')
   const [name, setName] = useState(`${config.label} 原生评测`), [asset, setAsset] = useState('assets')
   const [modelId, setModelId] = useState(navigation.get('model') || '')
-  const [wall, setWall] = useState('3600'), [busy, setBusy] = useState(''), [error, setError] = useState('')
+  const [wall, setWall] = useState(benchmark === 'robocasa' ? '86400' : '3600'), [busy, setBusy] = useState(''), [error, setError] = useState('')
   const [preview, setPreview] = useState<{key: string; count: number; classification: string} | null>(null)
   const pending = useRef<AbortController | null>(null), key = useRef({body: '', value: ''})
   const currentScope = useRef(scope); currentScope.current = scope
@@ -209,8 +235,8 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
   const attempt = useResource<Attempt & {phase: string; result: Result | null}>(attemptPath, active && !!attemptPath, stamp,
     !!stream && ['queued', 'running', 'cleaning_up'].includes(stream.status))
   const body = JSON.stringify({plan_id: planId, name: name.trim(), ...(benchmark === 'robodojo' ? {asset_component: asset} : {}),
-    ...(benchmark === 'robotwin' ? {model_id: modelId} : {})})
-  const modelReady = benchmark !== 'robotwin' || !!options.data?.models?.items.some(row => row.id === modelId && row.status === 'READY')
+    ...(qualifiedModel ? {model_id: modelId} : {})})
+  const modelReady = !qualifiedModel || !!options.data?.models?.items.some(row => row.id === modelId && row.status === 'READY')
   const validPreview = preview?.key === body && modelReady ? preview : null
 
   async function action<T>(label: string, path: string, payload: unknown, done: (data: T) => void, idempotency?: string) {
@@ -240,8 +266,8 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
   }
   const execute = (row: Stream | null, method: 'execute' | 'resume' | 'cancel' | 'execute-pending') => {
     if (method === 'cancel') {pending.current?.abort(); pending.current = null; setBusy('')}
-    if (method !== 'cancel' && (!Number.isInteger(Number(wall)) || Number(wall) < 1 || Number(wall) > 86400)) {
-      setError('墙钟预算须为1–86400秒的整数'); return
+    if (method !== 'cancel' && (!Number.isInteger(Number(wall)) || Number(wall) < 1 || Number(wall) > maximumWall)) {
+      setError(`墙钟预算须为1–${maximumWall}秒的整数`); return
     }
     void action(method === 'cancel' ? '正在请求停止…' : '正在核验并入队…',
       `${base}/${encode(id)}${row ? `/streams/${encode(row.stream_id)}` : ''}/${method}`,
@@ -263,7 +289,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
         <label>固定方案<select disabled={!!busy} value={planId} onChange={e => setPlanId(e.target.value)}><option value="">请选择</option>
           {planId && !options.data?.plans.items.some(row => row.id === planId) && <option value={planId}>{planId}</option>}
           {options.data?.plans.items.filter(row => config.protocols.includes(row.protocol_id) && !row.archived).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-        {benchmark === 'robotwin' && <label>已验证模型<select disabled={!!busy} value={modelId} onChange={e => setModelId(e.target.value)}>
+        {qualifiedModel && <label>已验证模型<select disabled={!!busy} value={modelId} onChange={e => setModelId(e.target.value)}>
           <option value="">选择当前前向资格</option>
           {options.data?.models?.items.map(row => <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
             {row.name} · {row.status === 'READY' ? '前向通过' : row.status === 'VALIDATING' ? '验证中' : '需要验证'}
@@ -272,14 +298,14 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
         {benchmark === 'robodojo' && <label>已安装资产范围<select disabled={!!busy} value={asset} onChange={e => setAsset(e.target.value)}><option value="assets">完整官方资产</option>
           <option value="assets-stack-bowls-seed0">stack_bowls · seed 0 最小组件</option></select></label>}</div>
       {options.data && <Pagination offset={planOffset} total={options.data.plans.total} loading={!!busy || options.loading} onChange={setPlanOffset}/>}
-      {benchmark === 'robotwin' && <div className="native-eval-note">
+      {qualifiedModel && <div className="native-eval-note">
         <p>前向资格只确认三相机输入与模型推理；原生闭环及完整方案另行验证。</p>
         {options.data?.models?.items.map(row => <div key={row.id || 'uninstalled'}>
           {row.error && <p role="alert">{row.error}</p>}
           {row.status === 'VALIDATING' ? <button className="button secondary" disabled={!!busy}
-            onClick={() => void action('正在取消前向验证…', `/robotwin-executions/models/${encode(row.id!)}/cancel`, {}, () => {})}>取消模型验证</button>
+            onClick={() => void action('正在取消前向验证…', `/${benchmark}-executions/models/${encode(row.id!)}/cancel`, {}, () => {})}>取消模型验证</button>
             : <button className="button secondary" disabled={!!busy}
-              onClick={() => void action<{id: string}>('正在提交前向验证…', '/robotwin-executions/models/validate', {}, data => setModelId(data.id))}>验证当前模型</button>}
+              onClick={() => void action<{id: string}>('正在提交前向验证…', `/${benchmark}-executions/models/validate`, {}, data => setModelId(data.id))}>验证当前模型</button>}
         </div>)}
       </div>}
       <div className="native-eval-actions"><button className="button secondary" disabled={!!busy || !planId || !name.trim() || !modelReady} onClick={check}>核验安装与方案</button>
@@ -294,7 +320,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
       {detail.data && <><article className="native-eval-card"><h3>{detail.data.name}</h3><p>{detail.data.classification === 'custom' ? '自定义方案' : '官方参考方案'} · {detail.data.requested_cases}例</p>
         <p><a href={workspaceHref('evaluation', 'protocols', {plan: detail.data.plan_id})}>查看锁定协议、条件和方案差异</a></p>
         <p className="native-eval-note">重试将从所选配置首例重新执行，重新加载策略。旧尝试保留供诊断，不计入新尝试的汇总。</p>
-        <label className="native-eval-budget">每次调用墙钟预算（秒）<input type="number" min="1" max="86400" step="1" value={wall} onChange={e => setWall(e.target.value)}/></label>
+        <label className="native-eval-budget">每次调用墙钟预算（秒）<input type="number" min="1" max={maximumWall} step="1" value={wall} onChange={e => setWall(e.target.value)}/></label>
         <div className="native-eval-actions">
           <button className="button primary" disabled={!!busy || !detail.data.streams.some(row => row.can_execute)}
             onClick={() => execute(null, 'execute-pending')}>执行全部未开始配置</button>
@@ -303,9 +329,9 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
         </div>
         <p className="native-eval-note">仅将没有尝试记录的配置入队；已有成功、失败或取消记录的配置不会自动重跑。每项按上方预算和平台资源队列执行。</p>
         <div className="native-eval-grid">{detail.data.streams.map(row => <article className="native-eval-stream" key={row.stream_id}>
-          <h4>{row.configuration_id}</h4><p>{benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} · {row.requested_cases}例{benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} · 步数上限 {row.max_steps}</p>
+          <h4>{benchmark === 'robocasa' ? '完整选定任务序列' : row.configuration_id}</h4><p>{benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} · {row.requested_cases}例{benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} · {benchmark === 'robocasa' ? '逐任务使用原生步数上限' : `步数上限 ${row.max_steps}`}</p>
           <p role="status">{names[row.status] || row.status} · {names[row.phase] || row.phase}</p><p>已记录 {row.evaluated_cases}例{row.metrics
-            ? benchmark === 'simpler' || benchmark === 'robotwin' ? ` · 原生成功率 ${metric(row.metrics.success)} · 执行异常 ${row.execution_errors ?? 0}次` : ` · 回合内曾成功 ${metric(row.metrics.success_once)} · 回合结束成功 ${metric(row.metrics.success_at_end)} · 执行异常 ${row.execution_errors ?? 0}次`
+            ? benchmark === 'simpler' || qualifiedModel ? ` · 原生成功率 ${metric(row.metrics.success)} · 执行异常 ${row.execution_errors ?? 0}次` : ` · 回合内曾成功 ${metric(row.metrics.success_once)} · 回合结束成功 ${metric(row.metrics.success_at_end)} · 执行异常 ${row.execution_errors ?? 0}次`
             : `：成功 ${row.successes}，任务失败 ${row.task_failures}`}</p>
           {row.error && <p className="alert error">{row.error}</p>}<div className="native-eval-actions">
             {row.can_execute && <button disabled={!!busy} className="button primary" onClick={() => execute(row, 'execute')}>执行此配置</button>}

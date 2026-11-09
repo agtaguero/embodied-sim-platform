@@ -32,13 +32,13 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     modelScope: 'π0.5 · Aloha-AgileX 双臂专属版本，使用独立 checkpoint 与真实前向资格。',
     reason: '直接运行锁定原生 evaluator。官方参考50任务×100次×两条件，共10000例；自定义次数也改变原生指令生成数量。中断重试从该配置首例开始，不能复用LIBERO单臂模型资格。',
   },
-  'robocasa-target50-pretrain.v2': {
-    title: 'RoboCasa · 50 任务 / pretrain v2', benchmark: 'RoboCasa', label: '原生同划分评测', view: 'robocasa',
+  'robocasa-target50-pretrain.v3': {
+    title: 'RoboCasa · 50 任务 / pretrain 原生 v3', benchmark: 'RoboCasa', label: '原生同划分评测', view: 'robocasa',
     modelScope: 'π0.5 · RoboCasa PandaOmron 专属 pretrain checkpoint 与真实前向资格。',
     reason: 'pretrain 使用同划分 checkpoint，在原生工作台检查模型资格与顺序种子流条件。',
   },
-  'robocasa-target50-target.v2': {
-    title: 'RoboCasa · 50 任务 / target v2', benchmark: 'RoboCasa', label: '原生迁移测试', view: 'robocasa',
+  'robocasa-target50-target.v3': {
+    title: 'RoboCasa · 50 任务 / target 原生 v3', benchmark: 'RoboCasa', label: '原生迁移测试', view: 'robocasa',
     modelScope: 'π0.5 · RoboCasa PandaOmron 专属 pretrain checkpoint；target 使用该版本做迁移测试。',
     reason: 'target 使用 pretrain checkpoint 做迁移测试；不表示已使用 target 专属训练权重。',
   },
@@ -60,6 +60,8 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
 }
 
 const historical: Record<string, {title: string; benchmark: string}> = {
+  'robocasa-target50-pretrain.v2': {title: 'RoboCasa · 历史逐案例执行 pretrain v2', benchmark: 'RoboCasa'},
+  'robocasa-target50-target.v2': {title: 'RoboCasa · 历史逐案例执行 target v2', benchmark: 'RoboCasa'},
   'robotwin-easy-hard.v2': {title: 'RoboTwin · 历史平台候选执行 v2', benchmark: 'RoboTwin'},
   'libero-full130-platform-adapter.v1': {title: 'LIBERO · 平台实验适配协议 v1', benchmark: 'LIBERO'},
   'robotwin-easy-hard.v1': {title: 'RoboTwin · Easy / Hard v1', benchmark: 'RoboTwin'},

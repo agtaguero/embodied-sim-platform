@@ -16,8 +16,8 @@ const supported = [
   ['libero-full130-reference.v1', 'libero', '历史自定义实验'],
   ['libero-full130-platform-adapter.v2', 'libero', '历史自定义实验'],
   ['robotwin-serial-native.v3', 'robotwin', '官方原生流程 · 待完整验收'],
-  ['robocasa-target50-pretrain.v2', 'robocasa', '原生同划分评测'],
-  ['robocasa-target50-target.v2', 'robocasa', '原生迁移测试'],
+  ['robocasa-target50-pretrain.v3', 'robocasa', '原生同划分评测'],
+  ['robocasa-target50-target.v3', 'robocasa', '原生迁移测试'],
   ['robodojo-simulation42.v1', 'robodojo', '原生验收待完成'],
   ['maniskill-ppo-readme-example.v1', 'maniskill', '官方示例 · 待原生验收'],
   ['maniskill-ppo-checkpoints.v1', 'maniskill', '自定义 · 待原生验收'],
@@ -57,7 +57,8 @@ test('only exact current protocols offer their own qualification workspace', () 
 
 test('historical and unknown protocols never fall back to LIBERO', () => {
   for (const id of ['libero-full130-platform-adapter.v1', 'robotwin-easy-hard.v1', 'robotwin-easy-hard.v2',
-    'robocasa-target50-pretrain.v1', 'robocasa-target50-target.v1']) {
+    'robocasa-target50-pretrain.v1', 'robocasa-target50-target.v1',
+    'robocasa-target50-pretrain.v2', 'robocasa-target50-target.v2']) {
     assert.equal(protocolInfo(id).label, '历史协议')
     assert.equal(protocolInfo(id).view, null)
     const status = planAvailability(record(id))
@@ -131,8 +132,8 @@ test('protocol descriptions preserve reference limitations and native model boun
   assert.match(protocolInfo('libero-full130-platform-adapter.v2').reason, /不代表官方排行榜成绩/)
   assert.match(protocolInfo('robotwin-serial-native.v3').modelScope, /π0.5.*Aloha-AgileX.*独立 checkpoint/)
   assert.match(protocolInfo('robotwin-serial-native.v3').reason, /不能复用LIBERO单臂模型资格/)
-  assert.match(protocolInfo('robocasa-target50-pretrain.v2').modelScope, /PandaOmron.*pretrain checkpoint/)
-  const target = protocolInfo('robocasa-target50-target.v2')
+  assert.match(protocolInfo('robocasa-target50-pretrain.v3').modelScope, /PandaOmron.*pretrain checkpoint/)
+  const target = protocolInfo('robocasa-target50-target.v3')
   assert.match(target.modelScope, /pretrain checkpoint.*迁移测试/)
   assert.match(target.reason, /不表示已使用 target 专属训练权重/)
 })

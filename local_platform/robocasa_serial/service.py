@@ -1,0 +1,98 @@
+"""Original RoboCasa task sequences with shared queue, history and evidence."""
+import json
+import subprocess
+
+from ..evaluation_protocols import digest, get_protocol
+from ..native_execution_service import NativeExecutionService
+from ..native_input_identity import driver_identity, file_identity
+from ..robotwin_execution.model_registry import process_environment
+from .contract import PROTOCOL_IDS, PROFILE, RETRY, execution_contract
+from .models import ExecutionCreate, RunBudget
+from .process import execute, reap_policy
+
+
+class RoboCasaSerialService(NativeExecutionService):
+    namespace, source, label, id_prefix = 'robocasa_serial', 'robocasa_serial_native', 'RoboCasa', 'rcs-'
+    protocol_ids, profile = PROTOCOL_IDS, PROFILE
+    Create, Budget = ExecutionCreate, RunBudget
+    contract = staticmethod(execution_contract)
+    retry_rule, starting_phase = RETRY, 'loading_policy'
+
+    def __init__(self, manager, plans, registry, **kwargs):
+        self.registry = registry
+        super().__init__(manager, plans, **kwargs)
+
+    def models(self):
+        return [self.registry.catalog()]
+
+    def identity(self, plan):
+        return {'model_ids': ['official-robocasa-pi05-pretrain-75000'], 'protocol_id': plan['protocol']['id']}
+
+    def freeze(self, plan, streams, inputs):
+        binding = self.registry.binding(inputs['model_id'])
+        argv = [binding['native_python'], '-m', 'local_platform.robocasa_serial.probe',
+                '--source', binding['native_source'], '--split', streams[0]['split']]
+        for config in plan['configurations']:
+            argv.extend(('--task', config['task_id']))
+        for stream in streams:
+            argv.extend(('--seed', str(stream['eval_seed'])))
+        try:
+            probe = subprocess.run(argv, cwd=self.project, env=process_environment(binding),
+                                   capture_output=True, text=True, timeout=125, check=True)
+        except subprocess.TimeoutExpired as error:
+            raise ValueError('RoboCasa 原生身份预检超时') from error
+        except subprocess.CalledProcessError as error:
+            raise ValueError('RoboCasa 原生身份预检失败：' + error.stderr[-2000:]) from error
+        if len(probe.stdout) > 64 * 1024**2:
+            raise ValueError('Native identity probe exceeds its byte budget')
+        identities = json.loads(probe.stdout)
+        if set(identities) != {str(row['eval_seed']) for row in streams}:
+            raise ValueError('Native identity probe seed coverage differs')
+        for stream in streams:
+            native = identities[str(stream['eval_seed'])]
+            if set(native) != {row['task_id'] for row in stream['tasks']}:
+                raise ValueError('Native identity probe task coverage differs')
+            for task in stream['tasks']:
+                identity = native[task['task_id']]
+                if (identity['task_id'] != task['task_id'] or identity['split'] != stream['split']
+                        or identity['horizon'] != task['max_steps']
+                        or identity['gym_kwargs'] != {'split': stream['split'], 'seed': stream['eval_seed']}):
+                    raise ValueError('Native task identity differs from the frozen sequence')
+        ffmpeg = self.project / '.runtimes/tools/bin/ffmpeg'
+        paths = ['local_platform/robocasa_serial/' + name for name in
+                 ('contract.py', 'models.py', 'service.py', 'process.py', 'results.py', 'worker.py', 'probe.py')]
+        paths += ['local_platform/' + name for name in ('robocasa_execution/reference.py',
+                  'robocasa_execution/native_input.py', 'native_execution_service.py', 'native_policy_invocation.py',
+                  'native_processes.py', 'native_input_identity.py', 'runtime_paths.py')]
+        value = {'schema': 'robocasa-native-sequence-preflight.v1', 'model_id': inputs['model_id'],
+                 'binding': binding, 'native': identities, 'protocol_sha256': get_protocol(plan['protocol']['id'])['sha256'],
+                 'ffmpeg': {'path': str(ffmpeg), 'identity': file_identity(ffmpeg)},
+                 'driver': driver_identity(), 'implementation': {name: file_identity(self.project / name) for name in paths},
+                 'official_score_available': False}
+        return {**value, 'sha256': digest(value)}
+
+    def run_fields(self, stream):
+        return {'benchmark_id': 'robocasa', 'backend_id': 'mujoco', 'task_id': stream['tasks'][0]['task_id'],
+                'model_id': 'official-robocasa-pi05-pretrain-75000'}
+
+    def progress(self, result):
+        return {'evaluated_cases': result.get('completed_cases', 0), 'metrics': result.get('metrics', {}),
+                'execution_errors': result.get('execution_errors', 0)}
+
+    def video_artifact(self, case, camera):
+        return case.get('video') if camera == 'agentview_left' else None
+
+    def execute_native(self, run, value, stream, output, **supervision):
+        frozen = value['preflight']; binding = frozen['binding']
+        spec = {'project': str(self.project), 'cwd': str(output), 'model_binding': binding,
+                'model_binding_path': binding['binding_path'], 'model_identity': binding['identity_sha256'],
+                'native_python': binding['native_python'], 'source': binding['native_source'],
+                'ffmpeg': frozen['ffmpeg'], 'native_identity': frozen['native'][str(stream['eval_seed'])],
+                'configuration': {'tasks': stream['tasks'], 'split': stream['split'], 'eval_seed': stream['eval_seed']}}
+        return execute(spec, **run['_robocasa_serial_budget'], **supervision)
+
+    def assert_stopped(self, run_id):
+        super().assert_stopped(run_id)
+        _, value, stream = self._run(run_id)
+        reap_policy(self.manager.directory / 'runs' / run_id / 'native',
+                    {'run_id': run_id, 'execution_id': value['id'], 'stream_id': stream['stream_id']})

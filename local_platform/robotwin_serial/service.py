@@ -61,7 +61,7 @@ class RoboTwinSerialService(NativeExecutionService):
                  ("contract.py", "models.py", "service.py", "process.py", "results.py", "worker.py")]
         paths += ["local_platform/" + name for name in
                   ("robotwin_execution/reference.py", "robotwin_execution/probe.py", "native_execution_service.py",
-                   "native_processes.py", "native_input_identity.py", "runtime_paths.py")]
+                   "native_processes.py", "native_policy_invocation.py", "native_input_identity.py", "runtime_paths.py")]
         value = {"schema": "robotwin-serial-preflight.v1", "model_id": inputs["model_id"],
                  "binding": binding, "native": native, "protocol_sha256": get_protocol(PROTOCOL_ID)["sha256"],
                  "ffmpeg": {"path": str(ffmpeg), "identity": file_identity(ffmpeg)},

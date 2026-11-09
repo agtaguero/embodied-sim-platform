@@ -20,7 +20,8 @@ DDL = f"CREATE TABLE IF NOT EXISTS {TABLE} (kind TEXT NOT NULL,id TEXT NOT NULL,
 KINDS = {"protocol_execution": "protocol_executions", "robotwin_execution": "robotwin_executions",
          "robocasa_execution": "robocasa_executions", "robodojo_execution": "robodojo_executions",
          "maniskill_execution": "maniskill_executions", "simpler_execution": "simpler_executions",
-         "robotwin_serial_execution": "robotwin_serial_executions"}
+         "robotwin_serial_execution": "robotwin_serial_executions",
+         "robocasa_serial_execution": "robocasa_serial_executions"}
 PLAN_KINDS = {"plan", "task_set"}
 TERMINAL = {"succeeded", "failed", "cancelled"}
 
@@ -376,7 +377,7 @@ class _ComposedFacade(_Facade):
 
 
 def bind_evaluation_lifecycle(manager, plans, protocol, robotwin, robocasa, robodojo=None, maniskill=None, simpler=None,
-                              robotwin_serial=None):
+                              robotwin_serial=None, robocasa_serial=None):
     services = (protocol, robotwin, robocasa) if robodojo is None else (protocol, robotwin, robocasa, robodojo)
     if maniskill is not None:
         services = (protocol, robotwin, robocasa, robodojo, maniskill)
@@ -384,6 +385,8 @@ def bind_evaluation_lifecycle(manager, plans, protocol, robotwin, robocasa, robo
         services = (protocol, robotwin, robocasa, robodojo, maniskill, simpler)
     if robotwin_serial is not None:
         services = (protocol, robotwin, robocasa, robodojo, maniskill, simpler, robotwin_serial)
+    if robocasa_serial is not None:
+        services = (protocol, robotwin, robocasa, robodojo, maniskill, simpler, robotwin_serial, robocasa_serial)
     originals = dict(zip(KINDS, services))
     lifecycle = EvaluationLifecycle(manager, plans, {kind: service for kind, service in originals.items() if service is not None})
     facade = PlanFacade(lifecycle, plans)
@@ -406,6 +409,7 @@ def mount_evaluation_lifecycle_api(app, lifecycle):
                        ("protocol-executions", "protocol_execution"), ("robotwin-executions", "robotwin_execution"),
                        ("robocasa-executions", "robocasa_execution"), ("robodojo-executions", "robodojo_execution"),
                        ("maniskill-executions", "maniskill_execution"), ("simpler-executions", "simpler_execution"),
-                       ("robotwin-serial-executions", "robotwin_serial_execution")):
+                       ("robotwin-serial-executions", "robotwin_serial_execution"),
+                       ("robocasa-serial-executions", "robocasa_serial_execution")):
         router.add_api_route("/api/" + path + "/{identifier}", endpoint(kind), methods=["DELETE"])
     app.include_router(router)

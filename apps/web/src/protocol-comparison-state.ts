@@ -17,8 +17,8 @@ export function comparisonLocation(params: URLSearchParams, planId: string) {
 }
 
 export function comparisonTaskHref(item: {id: string; plan_id: string; source_kind?: unknown}) {
-  if (item.source_kind === 'robotwin_native') return `#/evaluation/protocols?${new URLSearchParams({plan: item.plan_id})}`
-  const view = item.source_kind === 'robocasa_native_stream' ? 'robocasa' : 'libero'
+  if (item.source_kind === 'robotwin_native' || item.source_kind === 'robocasa_native_stream') return `#/evaluation/protocols?${new URLSearchParams({plan: item.plan_id})}`
+  const view = 'libero'
   return `#/evaluation/${view}?${new URLSearchParams({plan: item.plan_id, execution: item.id})}`
 }
 

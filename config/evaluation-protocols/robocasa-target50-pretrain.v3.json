@@ -1,0 +1,654 @@
+{
+  "schema_version": 1,
+  "id": "robocasa-target50-pretrain.v3",
+  "version": 3,
+  "benchmark_id": "robocasa",
+  "name": "Target50 on pretrain scenes · native evaluator",
+  "scope_basis": "official_reference",
+  "executable": false,
+  "sources": [
+    {
+      "id": "robocasa",
+      "repository": "https://github.com/robocasa/robocasa",
+      "revision": "2ce1aecdd76e29b52d32fdb160436c5a3e230b07",
+      "files": [
+        {
+          "path": "robocasa/utils/dataset_registry.py",
+          "sha256": "23e8e31bb56bae80de86c34eafadfe32dd1e1eba6608376152ba9fdda5532a4b",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry.py"
+        },
+        {
+          "path": "robocasa/utils/env_utils.py",
+          "sha256": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/env_utils.py"
+        },
+        {
+          "path": "docs/benchmarking/benchmarking_overview.md",
+          "sha256": "476353c8054bfaac67d9a6a522769cad0cca6dadd33925f9884f6f872436f201",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/docs/benchmarking/benchmarking_overview.md"
+        },
+        {
+          "path": "docs/benchmarking/multitask_learning.md",
+          "sha256": "be479b78c7baa0ef9110f8fa306a3fb1aef7e8a8feb05870c63a42472180d732",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/docs/benchmarking/multitask_learning.md"
+        },
+        {
+          "path": "docs/benchmarking/foundation_model_learning.md",
+          "sha256": "15813ebcbe406372f829ebbba390092e733e12ea6cc9d61a73928a6382664b88",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/docs/benchmarking/foundation_model_learning.md"
+        },
+        {
+          "path": "robocasa/utils/dataset_registry_utils.py",
+          "sha256": "9ea74602711ab9c499314bc3d94c4b61db6fe85bebf616cce573b9d39ba02e3b",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/dataset_registry_utils.py"
+        },
+        {
+          "path": "robocasa/wrappers/gym_wrapper.py",
+          "sha256": "356d61ca9e4b777ca0515323d38167cb7560b837cb37ea460f16ba01b4cf2d49",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/wrappers/gym_wrapper.py"
+        },
+        {
+          "path": "robocasa/environments/kitchen/kitchen.py",
+          "sha256": "35b1395ce65d51b993296aff1881fd5371542aec4c4e8ffc38c3f775327b5c56",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/environments/kitchen/kitchen.py"
+        },
+        {
+          "path": "robocasa/models/scenes/scene_registry.py",
+          "sha256": "284f4b019d50f3960045666c461e54e8663dbcaf2f68ac19ff4cbc60c30e4901",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/scenes/scene_registry.py"
+        },
+        {
+          "path": "robocasa/utils/camera_utils.py",
+          "sha256": "e0f839e85548d962caa6cab70a7eb9a56a8d1eab7f3cc071a20edff51d013669",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/utils/camera_utils.py"
+        },
+        {
+          "path": "robocasa/models/fixtures/counter.py",
+          "sha256": "77f992d01aa1ae5f21ed7f170d0aab9c303c32148f4b427651c04912be8ce68a",
+          "url": "https://github.com/robocasa/robocasa/blob/2ce1aecdd76e29b52d32fdb160436c5a3e230b07/robocasa/models/fixtures/counter.py"
+        }
+      ]
+    },
+    {
+      "id": "robocasa-openpi",
+      "repository": "https://github.com/robocasa-benchmark/openpi",
+      "revision": "5a6beda9ff99da30b4e1b59320f6a32971d7c397",
+      "files": [
+        {
+          "path": "examples/robocasa/main.py",
+          "sha256": "8c4edf073b97db0a7c996a15925802c3ad2a079d71500d74eae4af5620884e4f",
+          "url": "https://github.com/robocasa-benchmark/openpi/blob/5a6beda9ff99da30b4e1b59320f6a32971d7c397/examples/robocasa/main.py"
+        },
+        {
+          "path": "src/openpi/policies/robocasa_policy.py",
+          "sha256": "60af69ba36d36c6743d5a594c83c67efcbc4e2f5d4d698f1d426371c8f746bd0",
+          "url": "https://github.com/robocasa-benchmark/openpi/blob/5a6beda9ff99da30b4e1b59320f6a32971d7c397/src/openpi/policies/robocasa_policy.py"
+        },
+        {
+          "path": "src/openpi/policies/policy_config.py",
+          "sha256": "e159a01492d32dbfd7df83857b2a4d3d85d70d2ca137ad91eb7fef91e9652d8f",
+          "url": "https://github.com/robocasa-benchmark/openpi/blob/5a6beda9ff99da30b4e1b59320f6a32971d7c397/src/openpi/policies/policy_config.py"
+        },
+        {
+          "path": "src/openpi/training/config.py",
+          "sha256": "b82bd22cfc12abb3e71faf486193f619ecad2aeb525d2a7dc619028ca419c1da",
+          "url": "https://github.com/robocasa-benchmark/openpi/blob/5a6beda9ff99da30b4e1b59320f6a32971d7c397/src/openpi/training/config.py"
+        }
+      ]
+    }
+  ],
+  "defaults": {
+    "episodes": 50,
+    "eval_seeds": [
+      7
+    ],
+    "robot_id": "PandaOmron",
+    "controller": "HYBRID_MOBILE_BASE/OSC_POSE",
+    "max_steps": null,
+    "max_time_seconds": null,
+    "warmup_steps": 0,
+    "warmup_action": "none: native reset internally performs ten zero-action control cycles",
+    "control_frequency_hz": 20,
+    "groups": {
+      "split": "pretrain"
+    }
+  },
+  "configurations": [
+    {
+      "id": "CloseBlenderLid",
+      "task_id": "CloseBlenderLid",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 900
+    },
+    {
+      "id": "CloseFridge",
+      "task_id": "CloseFridge",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 900
+    },
+    {
+      "id": "CloseToasterOvenDoor",
+      "task_id": "CloseToasterOvenDoor",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "CoffeeSetupMug",
+      "task_id": "CoffeeSetupMug",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 600
+    },
+    {
+      "id": "NavigateKitchen",
+      "task_id": "NavigateKitchen",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "OpenCabinet",
+      "task_id": "OpenCabinet",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 1050
+    },
+    {
+      "id": "OpenDrawer",
+      "task_id": "OpenDrawer",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 750
+    },
+    {
+      "id": "OpenStandMixerHead",
+      "task_id": "OpenStandMixerHead",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "PickPlaceCounterToCabinet",
+      "task_id": "PickPlaceCounterToCabinet",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 750
+    },
+    {
+      "id": "PickPlaceCounterToStove",
+      "task_id": "PickPlaceCounterToStove",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 600
+    },
+    {
+      "id": "PickPlaceDrawerToCounter",
+      "task_id": "PickPlaceDrawerToCounter",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 750
+    },
+    {
+      "id": "PickPlaceSinkToCounter",
+      "task_id": "PickPlaceSinkToCounter",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 900
+    },
+    {
+      "id": "PickPlaceToasterToCounter",
+      "task_id": "PickPlaceToasterToCounter",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 600
+    },
+    {
+      "id": "SlideDishwasherRack",
+      "task_id": "SlideDishwasherRack",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "TurnOffStove",
+      "task_id": "TurnOffStove",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 750
+    },
+    {
+      "id": "TurnOnElectricKettle",
+      "task_id": "TurnOnElectricKettle",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "TurnOnMicrowave",
+      "task_id": "TurnOnMicrowave",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 450
+    },
+    {
+      "id": "TurnOnSinkFaucet",
+      "task_id": "TurnOnSinkFaucet",
+      "groups": {
+        "task_group": "atomic_seen"
+      },
+      "max_steps": 600
+    },
+    {
+      "id": "DeliverStraw",
+      "task_id": "DeliverStraw",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2550
+    },
+    {
+      "id": "GetToastedBread",
+      "task_id": "GetToastedBread",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 3000
+    },
+    {
+      "id": "KettleBoiling",
+      "task_id": "KettleBoiling",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1500
+    },
+    {
+      "id": "LoadDishwasher",
+      "task_id": "LoadDishwasher",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1800
+    },
+    {
+      "id": "PackIdenticalLunches",
+      "task_id": "PackIdenticalLunches",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 3900
+    },
+    {
+      "id": "PreSoakPan",
+      "task_id": "PreSoakPan",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2400
+    },
+    {
+      "id": "PrepareCoffee",
+      "task_id": "PrepareCoffee",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1800
+    },
+    {
+      "id": "RinseSinkBasin",
+      "task_id": "RinseSinkBasin",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1350
+    },
+    {
+      "id": "ScrubCuttingBoard",
+      "task_id": "ScrubCuttingBoard",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1200
+    },
+    {
+      "id": "SearingMeat",
+      "task_id": "SearingMeat",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 4350
+    },
+    {
+      "id": "SetUpCuttingStation",
+      "task_id": "SetUpCuttingStation",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2400
+    },
+    {
+      "id": "StackBowlsCabinet",
+      "task_id": "StackBowlsCabinet",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2100
+    },
+    {
+      "id": "SteamInMicrowave",
+      "task_id": "SteamInMicrowave",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2100
+    },
+    {
+      "id": "StirVegetables",
+      "task_id": "StirVegetables",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2400
+    },
+    {
+      "id": "StoreLeftoversInBowl",
+      "task_id": "StoreLeftoversInBowl",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 2550
+    },
+    {
+      "id": "WashLettuce",
+      "task_id": "WashLettuce",
+      "groups": {
+        "task_group": "composite_seen"
+      },
+      "max_steps": 1650
+    },
+    {
+      "id": "ArrangeBreadBasket",
+      "task_id": "ArrangeBreadBasket",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 4350
+    },
+    {
+      "id": "ArrangeTea",
+      "task_id": "ArrangeTea",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2250
+    },
+    {
+      "id": "BreadSelection",
+      "task_id": "BreadSelection",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 1950
+    },
+    {
+      "id": "CategorizeCondiments",
+      "task_id": "CategorizeCondiments",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 1650
+    },
+    {
+      "id": "CuttingToolSelection",
+      "task_id": "CuttingToolSelection",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 1200
+    },
+    {
+      "id": "GarnishPancake",
+      "task_id": "GarnishPancake",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2700
+    },
+    {
+      "id": "GatherTableware",
+      "task_id": "GatherTableware",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2250
+    },
+    {
+      "id": "HeatKebabSandwich",
+      "task_id": "HeatKebabSandwich",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2700
+    },
+    {
+      "id": "MakeIceLemonade",
+      "task_id": "MakeIceLemonade",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 3000
+    },
+    {
+      "id": "PanTransfer",
+      "task_id": "PanTransfer",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 1800
+    },
+    {
+      "id": "PortionHotDogs",
+      "task_id": "PortionHotDogs",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2250
+    },
+    {
+      "id": "RecycleBottlesByType",
+      "task_id": "RecycleBottlesByType",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2850
+    },
+    {
+      "id": "SeparateFreezerRack",
+      "task_id": "SeparateFreezerRack",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 2400
+    },
+    {
+      "id": "WaffleReheat",
+      "task_id": "WaffleReheat",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 4050
+    },
+    {
+      "id": "WashFruitColander",
+      "task_id": "WashFruitColander",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 3150
+    },
+    {
+      "id": "WeighIngredients",
+      "task_id": "WeighIngredients",
+      "groups": {
+        "task_group": "composite_unseen"
+      },
+      "max_steps": 3000
+    }
+  ],
+  "initialization": {
+    "kind": "scenario_slots",
+    "scenario_resolution": "native_sequential_reset_position",
+    "sampling": "Global NumPy seeded once per evaluation seed; native Gym env seeded per task; preserve selected official task order and actual step/reset RNG consumption.",
+    "object_split": "pretrain",
+    "layout_style_rule": "layout_ids=-2, style_ids=-2",
+    "constructor_resets_discarded": 1,
+    "episode_reset_rule": "Each slot performs one further native reset; slot 0 uses reset 2, not seed+slot.",
+    "native_reset_stabilization_cycles": 10,
+    "recovery": "Only episode boundaries; preserve original attempts and model RNG. Reconstruct and verify the exact native episode initial state before retry. No arbitrary mid-episode state restoration claim."
+  },
+  "success": {
+    "signal": "Gym info.success from native _check_success()",
+    "termination": "Stop immediately after the first successful native action or at the unmodified official task horizon; ordinary task failure consumes one slot.",
+    "source": "docs/benchmarking/benchmarking_overview.md"
+  },
+  "statistics": {
+    "metric": "binary_task_success_rate",
+    "denominator": "50 scenario rollouts per task",
+    "aggregation": "average task success and atomic_seen/composite_seen/composite_unseen groups"
+  },
+  "track": {
+    "status": "not_verified",
+    "requirement": "Multitask learning evaluates pretrain scenes."
+  },
+  "blockers": [
+    {
+      "code": "native_execution_not_integrated",
+      "detail": "Frozen reference declarations require explicit runtime/model qualification and the dedicated native execution boundary; metadata cannot grant READY."
+    }
+  ],
+  "expected_base_tasks": 50,
+  "expected_configurations": 50,
+  "expected_cases": 2500,
+  "unsupported_registry_tasks": [
+    "CoolBakedCookies",
+    "BoilPot",
+    "BoilCorn",
+    "BoilEggs",
+    "PlaceLidToBoil",
+    "ToasterOvenBroilFish",
+    "ArrangeCuttingFruits",
+    "CleanBlenderJug",
+    "ClusterItemsForClearing",
+    "DistributeSteakOnPans",
+    "GarnishCake",
+    "OrganizeMeasuringCups",
+    "MakeBananaMilkshake",
+    "BlendSalsaMix",
+    "BlendVegetableSauce",
+    "CheeseMixing",
+    "MakeCheesecakeFilling",
+    "MakeChocolateMilk",
+    "PrepareVeggieDip",
+    "SeparateRawIngredients",
+    "SortBreakfastIngredients",
+    "EmptyDishRack",
+    "ClusterUtensilsInDrawer",
+    "PackSnack",
+    "PrepareSandwichStation",
+    "ToastHeatableIngredients",
+    "ReheatMeatOnStove",
+    "ArrangeSinkSanitization",
+    "CountertopCleanup",
+    "SanitizeSink",
+    "WipeTable",
+    "ServeMealJuice",
+    "AddToSoupPot",
+    "BeginSlowCooking",
+    "StopSlowCooking",
+    "SteamFish",
+    "PrepareVeggiesForSteaming",
+    "RemoveSteamedVegetables",
+    "SteamVeggiesWithWater",
+    "DrawerUtensilSort",
+    "PlaceBreakfastItemsAway",
+    "UtensilShuffle",
+    "PJSandwichPrep",
+    "ToastOneSlotPair",
+    "RinseFragileItem",
+    "GatherProduceWashing",
+    "PrepareVegetableRoasting",
+    "WashInSaucepan"
+  ],
+  "supersedes": "robocasa-target50-pretrain.v1",
+  "revision_reason": "Freeze official OpenPI evaluator, full mobile action IO, seed scope and sequential reset positions; metadata alone does not grant native admission.",
+  "execution_contract": {
+    "profile": "robocasa-pandaomron-pi05.v1",
+    "robot": "PandaOmron",
+    "cameras": [
+      "video.robot0_agentview_left",
+      "video.robot0_eye_in_hand",
+      "video.robot0_agentview_right"
+    ],
+    "camera_shape": [
+      256,
+      256,
+      3
+    ],
+    "camera_orientation": "native Gym vertical flip already applied; no second flip",
+    "state_width": 16,
+    "state_semantics": "native relative EEF position/quaternion_xyzw, world base position/quaternion_xyzw, two gripper joints; do not clip to declared observation Box",
+    "action_width": 12,
+    "action_layout": [
+      "eef_position_delta[3]",
+      "eef_rotation_delta[3]",
+      "gripper_close[1]",
+      "base_local_velocity_xy_yaw[3]",
+      "torso_delta[1]",
+      "control_mode[1]"
+    ],
+    "binary_action_threshold": 0.5,
+    "prediction_horizon": 50,
+    "execution_horizon": 5,
+    "normalization": "checkpoint mean/std on padded 32D state/actions, not quantile",
+    "model_rng": "initial key 0; infer splits once; do not reset at episode boundaries; retain exact per-seed task order and RNG receipts",
+    "official_cli_issue": "Pinned Args.task_set/eval_main.args.task_soup mismatch; invoke the explicit selected task evaluation semantics, not the broken CLI selector.",
+    "reference_pipeline_conformance": "NOT_VERIFIED",
+    "checkpoint_training_track": "Selected public pi05_pretrain_human300/multitask_learning checkpoint is multitask pretrain; target-scene foundation fine-tuning conditions require a separately declared qualified model version."
+  },
+  "allowed_overrides": [
+    "episodes",
+    "eval_seeds"
+  ],
+  "execution_semantics": {
+    "entrypoint": "examples/robocasa/main.py:eval_env",
+    "task_selection": "explicit frozen subset in TASK_SET_REGISTRY order; Args.task_soup CLI mismatch is not silently patched",
+    "gym_make": "only native split and seed; all other constructor arguments retain upstream defaults",
+    "image_preprocessing": "original evaluator resize_with_pad and convert_to_uint8; policy IPC passes these arrays unchanged",
+    "reset_and_action_execution": "unmodified original evaluator and registered RoboCasa Gym environment",
+    "retry_rule": "restart_all_selected_tasks_from_original_seed_with_fresh_policy",
+    "numpy_rng": "seed once before the selected task sequence",
+    "model_rng": "fresh key 0 once per seed; continuous across tasks and episodes",
+    "results": "original stats.json and per-episode native video outcome; native execution exception is not a task failure",
+    "reference_pipeline_conformance": "NOT_VERIFIED"
+  }
+}

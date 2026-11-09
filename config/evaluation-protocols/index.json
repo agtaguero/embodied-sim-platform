@@ -33,9 +33,19 @@
       "sha256": "b18ac365e18ea8fd5ca4b99dcc8b61116168447200c11d0f109a9728b80f090c"
     },
     {
+      "id": "robocasa-target50-pretrain.v3",
+      "file": "robocasa-target50-pretrain.v3.json",
+      "sha256": "ac696e45aee8a1a39e540b858976c4ccde9dbeeb7005bd3c0c3f93331a9fbd42"
+    },
+    {
       "id": "robocasa-target50-target.v2",
       "file": "robocasa-target50-target.v2.json",
       "sha256": "f8d6d1921a81c063125475d9c0b6373f8d2303dcb5ab612ca49fd730128a34c6"
+    },
+    {
+      "id": "robocasa-target50-target.v3",
+      "file": "robocasa-target50-target.v3.json",
+      "sha256": "5c32e06b28d15b22d4a88c57231f674ca28d64863518327d4d29f424adc9e07e"
     },
     {
       "id": "robodojo-simulation42.v1",

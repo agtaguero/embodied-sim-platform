@@ -221,3 +221,33 @@ test('list summaries poll active work without requiring omitted stream details',
   await h.advance(2500);assert.equal(h.requests.length,2)
   h.unmount()
 })
+
+test('RoboCasa uses native v3 sequence and current model qualification', async () => {
+  const h=start('robocasa',{page:'new',plan:'p',model:'m'})
+  h.requests[0].resolve({plans:{items:[{id:'p',name:'Native RoboCasa',protocol_id:'robocasa-target50-pretrain.v3',archived:false}],total:1},
+    models:{items:[{id:'m',name:'Pi05 pretrain',status:'READY'}]}})
+  await h.flush()
+  assert.match(text(h.tree),/2,500例/)
+  assert.match(text(h.tree),/整段任务序列首例重跑/)
+  button(h,'核验安装与方案').props.onClick(); await h.flush()
+  const request=find(h,'/robocasa-serial-executions/preview')[0]
+  assert.deepEqual(JSON.parse(request.init.body),{plan_id:'p',name:'RoboCasa 原生评测',model_id:'m'})
+  request.resolve(preview); await h.flush()
+  assert.equal(button(h,'冻结并创建任务').props.disabled,false)
+  h.unmount()
+})
+
+test('RoboCasa evidence pages tasks and binds the exact native video', async () => {
+  const cases=Array.from({length:26},(_,i)=>({case_id:`case/${i}`,task_id:`Task${i}`,split:'pretrain',episode_index:0,success:i%2===0,video:{size_bytes:99}}))
+  const result={benchmark_id:'robocasa',status:'completed',completed_cases:26,execution_errors:0,metrics:{success:.5},video_decode_verified:false,cases}
+  const h=harness('NativeEvaluationsPanel.tsx',{result,path:'/robocasa-serial-executions/e/streams/s/attempts/r'},undefined,'NativeEvidence')
+  assert.match(text(h.tree),/原始 evaluator 的 stats.json/)
+  assert.doesNotMatch(text(h.tree),/原生 episode ID|回合内曾成功/)
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='video').length,25)
+  const pager=nodes(h.tree).find(n=>n?.props?.total===26 && typeof n.props.onChange==='function')
+  pager.props.onChange(25); await h.flush()
+  const videos=nodes(h.tree).filter(n=>n?.type==='video')
+  assert.equal(videos.length,1)
+  assert.equal(videos[0].props.src,'/api/robocasa-serial-executions/e/streams/s/attempts/r/cases/case%2F25/videos/agentview_left')
+  h.unmount()
+})

@@ -1,0 +1,92 @@
+"""Shared native lifecycle on synthetic evidence, without native qualification."""
+from copy import deepcopy
+import hashlib
+from pathlib import Path
+from types import SimpleNamespace
+
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+import pytest
+
+from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+from local_platform.evaluation_protocols import digest, get_protocol
+from local_platform.protocol_plans.service import ProtocolPlanService
+from local_platform.server import Manager
+from local_platform.robocasa_serial import service as module
+from local_platform.robocasa_serial.api import mount_robocasa_serial_api
+
+
+@pytest.fixture
+def fixture(tmp_path, monkeypatch):
+    manager = Manager(tmp_path / 'data')
+    plans = ProtocolPlanService(manager.directory)
+    protocol = get_protocol('robocasa-target50-pretrain.v3')
+    plan = plans.create({'name': 'Synthetic native sequence', 'selection': {
+        'protocol_id': protocol['id'], 'expected_sha256': protocol['sha256'],
+        'configuration_ids': ['CloseBlenderLid'], 'overrides': {'episodes': 2}}})
+    binding = {'binding_path': '/fixture/binding.json', 'identity_sha256': 'a'*64,
+               'native_python': '/fixture/python', 'native_source': '/fixture/source'}
+    frozen = {'model_id': 'current', 'binding': binding, 'native': {'7': {}}, 'ffmpeg': {},
+              'sha256': digest({'fixture': True})}
+    def freeze(self, plan, streams, inputs):
+        if inputs['model_id'] != 'current': raise HTTPException(409, 'Unqualified model')
+        return deepcopy(frozen)
+    monkeypatch.setattr(module.RoboCasaSerialService, 'freeze', freeze)
+    registry = SimpleNamespace(catalog=lambda: {'id': 'current', 'name': 'Fixture', 'status': 'READY'})
+    raw = module.RoboCasaSerialService(manager, plans, registry, project=tmp_path)
+    lifecycle, _, *services = bind_evaluation_lifecycle(manager, plans, None, None, None, robocasa_serial=raw)
+    service = services[-1]; manager.robocasa_serial_execution = service
+    app = FastAPI(); mount_robocasa_serial_api(app, service); mount_evaluation_lifecycle_api(app, lifecycle)
+    manager.compute_lock.start()
+    with TestClient(app) as client:
+        yield manager, service, plan, client
+    manager.compute_lock.close(); manager.store.db.close()
+
+
+def fake_native(manager, monkeypatch, *, cancel=False):
+    def execute(spec, **kwargs):
+        run_id = kwargs['ownership']['run_id']
+        assert kwargs['lease_fds'] and run_id in manager.execution_leases
+        assert spec['configuration'] == {'tasks': [{'task_id': 'CloseBlenderLid', 'episodes': 2, 'max_steps': 900}],
+                                         'split': 'pretrain', 'eval_seed': 7}
+        output = Path(spec['cwd']); output.mkdir(parents=True)
+        if cancel:
+            manager.cancel(run_id)
+            return {'status': 'cancelled', 'cases': [], 'completed_cases': 0, 'metrics': {},
+                    'execution_errors': 0, 'stop_reason': 'cancelled'}
+        cases = []
+        for index in range(2):
+            path = output / f'episode{index}.mp4'; body = f'synthetic-{index}'.encode(); path.write_bytes(body)
+            cases.append({'episode_index': index, 'task_id': 'CloseBlenderLid', 'success': index == 0,
+                'video': {'path': str(path), 'size_bytes': len(body), 'sha256': hashlib.sha256(body).hexdigest()}})
+        return {'benchmark_id': 'robocasa', 'status': 'completed', 'cases': cases, 'completed_cases': 2,
+                'metrics': {'success': .5}, 'execution_errors': 0, 'stop_reason': None}
+    monkeypatch.setattr(module, 'execute', execute)
+
+
+def test_queue_dispatch_exact_case_video_and_deletion_guard(fixture, monkeypatch):
+    manager, service, plan, client = fixture
+    value = client.post('/api/robocasa-serial-executions', json={'plan_id': plan['id'], 'model_id': 'current'}).json()
+    assert value['requested_cases'] == 2 and value['retry_rule'] == module.RETRY
+    stream = value['streams'][0]
+    fake_native(manager, monkeypatch)
+    run_id = service.enqueue(value['id'], stream['stream_id'], {})['streams'][0]['run_id']
+    manager.execute(run_id)
+    assert service.get(value['id'])['results_complete'] and not manager.execution_leases
+    path = f"/api/robocasa-serial-executions/{value['id']}/streams/{stream['stream_id']}/attempts/{run_id}/cases/{stream['case_ids'][1]}/videos/"
+    assert client.get(path + 'agentview_left').content == b'synthetic-1'
+    assert client.get(path + 'wrong_camera').status_code == 404
+    with pytest.raises(HTTPException, match='结果和录像'): manager.delete(run_id)
+
+
+def test_retry_preserves_attempt_and_uses_whole_native_sequence(fixture, monkeypatch):
+    manager, service, plan, client = fixture
+    value = service.create({'plan_id': plan['id'], 'model_id': 'current'}); stream = value['streams'][0]['stream_id']
+    fake_native(manager, monkeypatch, cancel=True)
+    first = service.enqueue(value['id'], stream, {})['streams'][0]['run_id']; manager.execute(first)
+    assert service.get(value['id'])['streams'][0]['can_resume']
+    second = service.enqueue(value['id'], stream, {}, resume=True)['streams'][0]['run_id']
+    assert first != second and client.delete('/api/robocasa-serial-executions/' + value['id']).status_code == 409
+    fake_native(manager, monkeypatch); manager.execute(second)
+    assert service.get(value['id'])['results_complete']
+    assert service.attempt(value['id'], stream, first)['result']['status'] == 'cancelled'

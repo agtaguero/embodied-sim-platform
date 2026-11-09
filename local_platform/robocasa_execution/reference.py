@@ -83,6 +83,16 @@ def task_result(output, task_id, split, episodes):
             "stats_path": str(stats_path.relative_to(output))}
 
 
+def inspect_configuration(source_path, task_id, split, seed):
+    from .native import inspect_runtime
+    source, _, identity = inspect_runtime(source_path, task_id, split)
+    # The original evaluator passes only split/seed. Qualification's explicit
+    # constructor overrides are not the native evaluator's effective arguments.
+    return source, {**identity, "schema": "robocasa-official-evaluator-runtime.v1",
+                    "gym_kwargs": {"split": split, "seed": seed},
+                    "constructor": "unchanged upstream Gym defaults except split and seed"}
+
+
 def evaluate(source_path, evaluator_source, configurations, policy, output, *, split="pretrain", seed=7,
              expected_identities=None):
     """One original task sequence with continuous native NumPy and policy RNG.
@@ -91,7 +101,7 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
     pass the explicitly frozen task list to its unchanged eval_env entry point.
     A retry must restart this whole sequence in fresh native/policy processes.
     """
-    from .native import inspect_runtime, _load
+    from .native import _load
     if split not in {"pretrain", "target"} or type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("An explicit native split and uint32 seed are required")
     if not configurations or len({row["task_id"] for row in configurations}) != len(configurations):
@@ -103,12 +113,7 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
     for row in configurations:
         if type(row["episodes"]) is not int or not 1 <= row["episodes"] <= 50:
             raise ValueError("Native num_trials must be in [1,50]")
-        source, _, identity = inspect_runtime(source_path, row["task_id"], split)
-        # The legacy qualification boundary passes explicit constructor kwargs.
-        # This evaluator passes only split/seed; preserve its native defaults.
-        identity = {**identity, "schema": "robocasa-official-evaluator-runtime.v1",
-                    "gym_kwargs": {"split": split, "seed": seed},
-                    "constructor": "unchanged upstream Gym defaults except split and seed"}
+        source, identity = inspect_configuration(source_path, row["task_id"], split, seed)
         if expected_identities is not None and expected_identities.get(row["task_id"]) != identity:
             raise ValueError("Native RoboCasa runtime changed since preflight")
         identities[row["task_id"]] = identity
