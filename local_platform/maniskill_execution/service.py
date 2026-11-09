@@ -24,7 +24,7 @@ class ManiSkillExecutionService(NativeExecutionService):
                  "status": "NATIVE_VALIDATION_PENDING", "execution_profile": PROFILE}
                 for row in catalog["checkpoints"]]
 
-    def identity(self, plan):
+    def identity(self, plan, preflight):
         return {"model_ids": sorted({row["checkpoint_id"] for row in plan["configurations"]}),
                 "protocol_id": plan["protocol"]["id"]}
 
@@ -32,7 +32,7 @@ class ManiSkillExecutionService(NativeExecutionService):
         return freeze(self.project, protocol_id=plan["protocol"]["id"],
                       configurations=sorted({row["configuration_id"] for row in streams}))
 
-    def run_fields(self, stream):
+    def run_fields(self, stream, execution):
         return {"benchmark_id": "maniskill", "backend_id": "sapien", "task_id": stream["task_id"],
                 "model_id": stream["checkpoint_id"]}
 

@@ -25,7 +25,7 @@ def registered(tmp_path, monkeypatch, request):
     models._save("models", model)
     monkeypatch.setattr(vla, "runtime_identity", lambda _: copy.deepcopy(runtime))
     monkeypatch.setattr(catalog, "paths", lambda _: {"checkpoint_dir": tmp_path / "checkpoint"})
-    monkeypatch.setattr(artifacts, "validate_installation", lambda *_: (copy.deepcopy(installation), "c" * 64))
+    monkeypatch.setattr(artifacts, "validate_installation", lambda *_, **__: (copy.deepcopy(installation), "c" * 64))
     try:
         yield models, model, manifest, installation, runtime
     finally:
@@ -36,6 +36,19 @@ def registered(tmp_path, monkeypatch, request):
 def run_for(models, model):
     return {"id": "run", "_policy_epoch": "epoch", "execution_binding": {
         "policy": models.evaluation_binding(model["id"])}}
+
+
+def test_native_checkpoint_admission_does_not_construct_a_legacy_rollout(registered, monkeypatch):
+    models, model, _, installation, _ = registered
+    calls = []
+    def verify(*args, verify_bytes=False):
+        calls.append(verify_bytes)
+        return installation, 'c' * 64
+    monkeypatch.setattr(artifacts, 'validate_installation', verify)
+    monkeypatch.setattr(vla, 'evaluation_protocol', lambda *args: pytest.fail('Native admission must not create a legacy protocol'))
+    binding = models.pretrained_binding(model['id'], verify_weights=True)
+    assert binding['model_id'] == model['id'] and 'protocol' not in binding
+    assert calls == [True]
 
 
 def test_supported_checkpoint_retains_exact_identity_in_policy_config(registered):
@@ -67,7 +80,7 @@ def test_changed_identity_cannot_create_evaluation_binding(registered, monkeypat
     elif change == "installation":
         installation["files"].append({"sha256": "changed"})
     else:
-        monkeypatch.setattr(artifacts, "validate_installation", lambda *_: (installation, "changed"))
+        monkeypatch.setattr(artifacts, "validate_installation", lambda *_, **__: (installation, "changed"))
     with pytest.raises(HTTPException) as caught:
         models.evaluation_binding(model["id"])
     assert caught.value.status_code == 409

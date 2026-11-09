@@ -39,6 +39,16 @@ def test_policy_and_evaluator_use_distinct_registered_interpreters(spec):
     with pytest.raises(FileExistsError): process.prepare_workspace(spec, Path('/fixture/another.sock'))
 
 
+def test_changed_video_tool_cannot_launch_workers(spec, tmp_path):
+    spec['project'] = str(tmp_path)
+    path = tmp_path / '.runtimes/tools/bin/ffmpeg'; path.parent.mkdir(parents=True); path.write_bytes(b'fixture')
+    spec['ffmpeg'] = {'path': str(path), **process.file_identity(path)}
+    path.write_bytes(b'changed')
+    with pytest.raises(ValueError, match='video tool differs'):
+        process.prepare_workspace(spec, Path('/fixture/socket'))
+    assert not Path(spec['cwd']).exists()
+
+
 def test_libero10_checkpoint_cannot_be_routed_to_other_suites(spec):
     task = next(row for row in TASK_ENTRIES if row['suite'] != 'libero_10')
     spec['configuration']['inputs']['tasks'][0]['task_id'] = task['id']

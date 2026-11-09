@@ -2,15 +2,13 @@
 import fcntl
 import json
 from pathlib import Path
-import re
 import subprocess
 
 from ..evaluation_protocols import digest, get_protocol, inspect_sources
 from ..native_input_identity import driver_identity, file_identity, tree_identity
 from ..native_runtime_tools import native_tools
 from ..robodojo.artifacts import safe_target, verify_file
-from ..runtime_identity import runtime_identity
-from ..runtime_paths import runtime_python
+from ..runtime_identity import inspect_environment, pinned_packages
 from ..vla.octo import verify_source
 from .contract import PROTOCOL_ID
 
@@ -21,60 +19,15 @@ LOCKS = {
 
 
 def required_packages(project, runtime):
-    result = {}
-    for name in LOCKS[runtime]:
-        for line in (project / name).read_text().splitlines():
-            if not line or line.lstrip().startswith(("#", "--")):
-                continue
-            match = re.fullmatch(r"([A-Za-z0-9_.-]+)==([^\s;]+)", line)
-            if match is None:
-                raise ValueError(f"Unsupported unpinned native dependency in {name}: {line}")
-            key = match[1].lower().replace("_", "-")
-            if key in result and result[key] != match[2]:
-                raise ValueError(f"Conflicting fixed dependency: {key}")
-            result[key] = match[2]
-    return result
+    return pinned_packages(project / name for name in LOCKS[runtime])
 
 
 def inspect_interpreter(project, runtime, allowed_sources):
-    python = runtime_python(project, runtime)
-    environment = python.parent.parent
-    value = runtime_identity(python)
-    pins = required_packages(project, runtime)
-    mismatches = [name for name, version in pins.items() if value["versions"].get(name) != version]
-    if value["python"] != str(python) or value["python_version"] != "3.10.12":
-        raise ValueError(f"{runtime} 未使用独立的 Python 3.10.12 解释器")
-    if mismatches:
-        examples = ", ".join(mismatches[:6]) + (" 等" if len(mismatches) > 6 else "")
-        raise ValueError(f"{runtime} 独立环境有 {len(mismatches)} 项固定依赖未就绪（{examples}）；请检查对应环境安装后重试")
     modules = ({"simpler_env": allowed_sources[0] / "simpler_env",
                 "mani_skill2_real2sim": allowed_sources[1] / "mani_skill2_real2sim"}
                if runtime == "simpler" else {"octo": allowed_sources[0] / "octo"})
-    probe = subprocess.run([str(python), "-I", "-c",
-        "import importlib.util,json,sys; "
-        "specs={name:importlib.util.find_spec(name) for name in json.loads(sys.argv[1])}; "
-        "print(json.dumps({'prefix':sys.prefix,'base_prefix':sys.base_prefix,'path':sys.path,"
-        "'sources':{name:list(s.submodule_search_locations or []) if s else [] for name,s in specs.items()}}))",
-        json.dumps(list(modules))],
-        text=True, capture_output=True, check=True, timeout=15)
-    paths = json.loads(probe.stdout)
-    base = Path(paths["base_prefix"]).resolve(strict=True)
-    if (paths["prefix"] != str(environment) or environment.resolve(strict=True) != environment
-            or not base.is_relative_to(project / ".runtimes/python")):
-        raise ValueError(f"{runtime} must use its independent environment and project Python base")
-    for name in paths["path"]:
-        path = Path(name).resolve()
-        if not any(path.is_relative_to(root) for root in (environment, base, *allowed_sources)):
-            raise ValueError(f"{runtime} imports outside its own environment and pinned sources: {path}")
-    for name, path in modules.items():
-        if paths["sources"].get(name) != [str(path)]:
-            raise ValueError(f"{runtime} editable source for {name} differs from its fixed checkout")
-    metadata = value.pop("metadata_files")
-    if any(not Path(name).resolve(strict=True).is_relative_to(environment) for name in metadata):
-        raise ValueError(f"{runtime} metadata refers outside its environment")
-    value.update(import_paths=paths, metadata_sha256=digest({name: file_identity(Path(name)) for name in metadata}),
-                 venv_config=file_identity(environment / "pyvenv.cfg"))
-    return value
+    return inspect_environment(project, runtime, allowed_sources=allowed_sources, modules=modules,
+                               pins=required_packages(project, runtime))
 
 
 def model_inputs(project, specification, checkpoint_ids):

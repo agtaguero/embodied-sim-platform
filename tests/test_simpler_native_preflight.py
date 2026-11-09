@@ -120,7 +120,7 @@ def test_source_mismatch_and_unknown_configuration_block_preflight(native_projec
         preflight.freeze(native_project, configurations=configurations)
 
 
-@pytest.mark.parametrize("mode", ["own", "foreign_sys_path", "foreign_editable", "foreign_metadata", "wrong_pin"])
+@pytest.mark.parametrize("mode", ["own", "equivalent_version", "foreign_sys_path", "foreign_editable", "foreign_metadata", "wrong_pin"])
 def test_runtime_identity_rejects_cross_environment_references(tmp_path, monkeypatch, mode):
     from types import SimpleNamespace
     runtime = tmp_path / ".runtimes/envs/policy-octo"
@@ -138,10 +138,12 @@ def test_runtime_identity_rejects_cross_environment_references(tmp_path, monkeyp
     if mode == "foreign_metadata":
         other = tmp_path / "other-METADATA"; other.write_text("other"); value["metadata_files"] = [str(other)]
     if mode == "wrong_pin": value["versions"]["numpy"] = "2.0"
-    monkeypatch.setattr(preflight, "runtime_identity", lambda _: value)
+    if mode == "equivalent_version": value['versions']['numpy'] = '1.24.3.0'
+    from local_platform import runtime_identity as runtime_module
+    monkeypatch.setattr(runtime_module, "runtime_identity", lambda _: value)
     monkeypatch.setattr(preflight, "required_packages", lambda *a: {"numpy": "1.24.3"})
     monkeypatch.setattr(preflight.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=json.dumps(paths)))
-    if mode == "own":
+    if mode in {"own", "equivalent_version"}:
         assert preflight.inspect_interpreter(tmp_path, "policy-octo", (source,))["metadata_sha256"]
     else:
         with pytest.raises(ValueError): preflight.inspect_interpreter(tmp_path, "policy-octo", (source,))

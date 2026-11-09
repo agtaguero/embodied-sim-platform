@@ -32,6 +32,7 @@ def fixture_commands(monkeypatch, mode="success"):
 import json, os, socket, sys, time
 from pathlib import Path
 endpoint, ready, identity, mode = sys.argv[1:]
+assert sys.flags.no_user_site and 'PYTHONHOME' not in os.environ and 'PYTHONUSERBASE' not in os.environ
 if mode == 'early_exit': raise SystemExit(3)
 if mode == 'startup_timeout': time.sleep(60)
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -56,6 +57,8 @@ c.close(); s.close()
 
 
 def test_completed_processes_are_reaped_before_collecting(spec, monkeypatch):
+    monkeypatch.setenv('PYTHONHOME', '/fixture/foreign-interpreter')
+    monkeypatch.setenv('PYTHONUSERBASE', '/fixture/foreign-packages')
     fixture_commands(monkeypatch)
     def collect(value, *, exit_code):
         assert exit_code == 0 and len(stopped(value)["processes"]) == 2

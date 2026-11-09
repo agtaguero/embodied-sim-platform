@@ -475,6 +475,7 @@ class Manager:
         self.simpler_execution = None
         self.robotwin_serial_execution = None
         self.robocasa_serial_execution = None
+        self.libero_execution = None
 
     def config(self) -> dict:
         path = self.directory / "settings.json"
@@ -756,7 +757,7 @@ class Manager:
     def delete(self, run_id: str) -> dict:
         with self.proc_lock:
             run = self.store.get(run_id)
-            if run.get("source_kind") in {"robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native"}:
+            if run.get("source_kind") in {"robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"}:
                 native = self._native_execution_service(run["source_kind"])
                 namespace = run["source_kind"].removesuffix("_native")
                 if native is None or not native.get(run[f"{namespace}_execution_id"]).get("deleted"):
@@ -899,7 +900,8 @@ class Manager:
                 "maniskill_native": self.maniskill_execution,
                 "simpler_native": self.simpler_execution,
                 "robotwin_serial_native": self.robotwin_serial_execution,
-                "robocasa_serial_native": self.robocasa_serial_execution}.get(source)
+                "robocasa_serial_native": self.robocasa_serial_execution,
+                "libero_native": self.libero_execution}.get(source)
 
     def _release_native_execution(self, run_id, outcome):
         # Failed cleanup retains the lease and the owner FD until an explicit
@@ -953,7 +955,7 @@ class Manager:
                     raise RuntimeError("协议案例执行服务未装配")
             if source in {"robotwin_native", "robocasa_native_stream"}:
                 raise RuntimeError("旧 RoboTwin/RoboCasa v2 执行已退役，请使用对应原生 v3 新任务")
-            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native"}:
+            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"}:
                 native_service = self._native_execution_service(source)
                 if native_service is None:
                     raise RuntimeError("独立原生执行服务未装配")
@@ -983,7 +985,7 @@ class Manager:
             if source == "protocol_cases" and self.protocol_execution:
                 from .protocol_execution.task_service import finalize_controller_children
                 finalize_controller_children(self.protocol_execution, run_id)
-            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native"}:
+            if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"}:
                 self._release_native_execution(run_id, outcome)
             else:
                 if not external_cleanup_pending:
@@ -1227,9 +1229,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .robocasa_serial.service import RoboCasaSerialService
     from .robocasa_serial.api import mount_robocasa_serial_api
     robocasa_serial_execution = RoboCasaSerialService(manager, protocol_plans, robocasa_models)
+    from .libero_execution.service import LiberoExecutionService
+    from .libero_execution.api import mount_libero_execution_api
+    libero_execution = LiberoExecutionService(manager, protocol_plans)
     from .evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
-    lifecycle, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution = bind_evaluation_lifecycle(
-        manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution)
+    lifecycle, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution, libero_execution = bind_evaluation_lifecycle(
+        manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution, libero_execution)
     manager.protocol_execution = protocol_execution
     manager.robotwin_execution = robotwin_execution
     manager.robocasa_execution = robocasa_execution
@@ -1238,6 +1243,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     manager.simpler_execution = simpler_execution
     manager.robotwin_serial_execution = robotwin_serial_execution
     manager.robocasa_serial_execution = robocasa_serial_execution
+    manager.libero_execution = libero_execution
     from .composed_evaluations.service import ComposedEvaluationService
     from .composed_evaluations.api import mount_composed_evaluations_api
     composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)
@@ -1318,6 +1324,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.simpler_execution = simpler_execution
     app.state.robotwin_serial_execution = robotwin_serial_execution
     app.state.robocasa_serial_execution = robocasa_serial_execution
+    app.state.libero_execution = libero_execution
     app.state.robocasa_models = robocasa_models
     app.state.composed_evaluations = composed_evaluations
     app.state.evaluation_comparison = evaluation_comparison
@@ -1333,6 +1340,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_simpler_execution_api(app, simpler_execution)
     mount_robotwin_serial_api(app, robotwin_serial_execution)
     mount_robocasa_serial_api(app, robocasa_serial_execution)
+    mount_libero_execution_api(app, libero_execution)
     from .evaluation_media import mount_evaluation_media_api
     app.state.evaluation_media = mount_evaluation_media_api(app, manager)
     mount_composed_evaluations_api(app, composed_evaluations)

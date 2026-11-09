@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 
 from ..native_rpc_invocation import execute as supervise
+from ..native_input_identity import file_identity
 from ..runtime_paths import runtime_python
-from ..runners.libero import resolve_task
 from ..vla.catalog import MODELS
 from ..vla.libero_metric import BOUNDARY
-from .native import validate_configuration
+from .native import validate_configuration, validate_checkpoint_tasks
 from .results import collect
 
 
@@ -16,10 +16,15 @@ def prepare_workspace(spec, socket_path):
     config, model = spec['configuration'], spec['model']
     validate_configuration(config)
     definition = MODELS[model['vla_key']]
-    if model['vla_key'] in {'oft-libero10', 'groot17-libero10'} and any(
-            resolve_task(row['task_id'])['suite'] != 'libero_10' for row in config['inputs']['tasks']):
-        raise ValueError('This checkpoint is registered only for LIBERO-10 tasks')
+    validate_checkpoint_tasks(model['vla_key'], [row['task_id'] for row in config['inputs']['tasks']])
     output, project = Path(spec['cwd']), Path(spec['project'])
+    environment = {}
+    if 'ffmpeg' in spec:
+        ffmpeg = spec['ffmpeg']
+        path = project / '.runtimes/tools/bin/ffmpeg'
+        if ffmpeg != {'path': str(path), **file_identity(path)}:
+            raise ValueError('Native video tool differs from its frozen identity')
+        environment['SIM_PLATFORM_FFMPEG'] = str(path)
     output.mkdir(parents=True, exist_ok=False)
     policy_config = {'schema': 'libero-metric-policy.v2', 'vla_key': model['vla_key'],
         'manifest_path': model['manifest_path'], 'model_manifest_sha256': model['model_manifest_sha256'],
@@ -36,7 +41,8 @@ def prepare_workspace(spec, socket_path):
     native = [str(runtime_python(project, 'libero')), '-u', '-m', 'local_platform.libero_execution.worker',
               '--config', str(output / 'native-config.json'), '--identity', identities['native'],
               '--socket', str(socket_path), '--policy-identity', identities['policy'], '--output', str(output)]
-    return {**spec, 'policy_identity': identities['policy'], 'policy_argv': policy, 'argv': native}
+    return {**spec, 'policy_identity': identities['policy'], 'policy_argv': policy, 'argv': native,
+            'environment': environment}
 
 
 def execute(spec, **options):

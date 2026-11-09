@@ -25,7 +25,7 @@ class RoboCasaSerialService(NativeExecutionService):
     def models(self):
         return [self.registry.catalog()]
 
-    def identity(self, plan):
+    def identity(self, plan, preflight):
         return {'model_ids': ['official-robocasa-pi05-pretrain-75000'], 'protocol_id': plan['protocol']['id']}
 
     def freeze(self, plan, streams, inputs):
@@ -69,7 +69,7 @@ class RoboCasaSerialService(NativeExecutionService):
                  'official_score_available': False}
         return {**value, 'sha256': digest(value)}
 
-    def run_fields(self, stream):
+    def run_fields(self, stream, execution):
         return {'benchmark_id': 'robocasa', 'backend_id': 'mujoco', 'task_id': stream['tasks'][0]['task_id'],
                 'model_id': 'official-robocasa-pi05-pretrain-75000'}
 

@@ -24,14 +24,14 @@ class SimplerExecutionService(NativeExecutionService):
                  "status": "NATIVE_VALIDATION_PENDING", "execution_profile": PROFILE}
                 for row in get_protocol(PROTOCOL_ID)["configurations"]]
 
-    def identity(self, plan):
+    def identity(self, plan, preflight):
         return {"model_ids": sorted({row["checkpoint_id"] for row in plan["configurations"]}),
                 "protocol_id": plan["protocol"]["id"]}
 
     def freeze(self, plan, streams, inputs):
         return freeze(self.project, configurations=sorted({row["configuration_id"] for row in streams}))
 
-    def run_fields(self, stream):
+    def run_fields(self, stream, execution):
         return {"benchmark_id": "simpler", "backend_id": "sapien", "task_id": stream["task_id"],
                 "model_id": stream["checkpoint_id"]}
 

@@ -7,6 +7,20 @@ from ..runners import libero
 SCHEMA = 'libero-native-sequence.v1'
 
 
+def checkpoint_suites(key):
+    if key in {'oft-libero10', 'groot17-libero10'}:
+        return ['libero_10']
+    if key == 'pi05-libero':
+        return ['libero_10', 'libero_90', 'libero_goal', 'libero_object', 'libero_spatial']
+    raise ValueError('Unregistered native LIBERO checkpoint')
+
+
+def validate_checkpoint_tasks(key, task_ids):
+    allowed = checkpoint_suites(key)
+    if any(libero.resolve_task(task)['suite'] not in allowed for task in task_ids):
+        raise ValueError('This checkpoint is registered only for LIBERO-10 tasks')
+
+
 def validate_configuration(config):
     keys = {'schema', 'inputs', 'seed', 'episodes_per_task', 'episodes', 'max_steps',
             'use_mp', 'num_procs', 'capture_video', 'run_id'}

@@ -24,7 +24,10 @@ def execute(spec, *, prepare_workspace, collect, wall_seconds=3600, startup_seco
         output = Path(spec["cwd"])
         logs = {name: output / f"{name}.log" for name in ("policy", "native")}
         owner = OwnedProcesses(output / "processes.json", context=ownership)
-        environment = {**os.environ, "PYTHONPATH": spec["project"], "PYTHONDONTWRITEBYTECODE": "1"}
+        environment = {**os.environ, **spec.get('environment', {}),
+                       "PYTHONPATH": spec["project"], "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1"}
+        environment.pop('PYTHONHOME', None)
+        environment.pop('PYTHONUSERBASE', None)
         deadline = time.monotonic() + wall_seconds
         policy = engine = None
         failure = None

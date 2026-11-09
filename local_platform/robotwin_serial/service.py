@@ -27,7 +27,7 @@ class RoboTwinSerialService(NativeExecutionService):
     def models(self):
         return [self.registry.catalog()]
 
-    def identity(self, plan):
+    def identity(self, plan, preflight):
         return {"model_ids": ["official-robotwin-pi05-step29999"], "protocol_id": PROTOCOL_ID}
 
     def freeze(self, plan, streams, inputs):
@@ -69,7 +69,7 @@ class RoboTwinSerialService(NativeExecutionService):
                  "official_score_available": False}
         return {**value, "sha256": digest(value)}
 
-    def run_fields(self, stream):
+    def run_fields(self, stream, execution):
         return {"benchmark_id": "robotwin", "backend_id": "sapien", "task_id": stream["task_id"],
                 "model_id": "official-robotwin-pi05-step29999"}
 

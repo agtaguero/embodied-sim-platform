@@ -151,7 +151,8 @@ class ModelControl:
     def model(self, identifier):
         return self._model_view(self._get("models", identifier))
 
-    def evaluation_binding(self, identifier, task_id=None, init_state_index=0, episodes=1):
+    def pretrained_binding(self, identifier, *, verify_weights=False):
+        """Current local checkpoint admission, independent of a rollout protocol."""
         model = self.model(identifier)
         from .model_profiles import native_execution_requirement
         if reason := native_execution_requirement(model):
@@ -165,9 +166,8 @@ class ModelControl:
         manifest = bounded_json(folder / "manifest.json", 65536)
         if digest(manifest) != model["manifest_sha256"]:
             raise HTTPException(409, "已注册模型 manifest 被更改，请重新注册")
-        from .vla.control import evaluation_protocol, runtime_identity
+        from .vla.control import runtime_identity
         try:
-            protocol = evaluation_protocol(model, task_id, init_state_index, episodes)
             runtime = runtime_identity(model["algorithm"])
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             raise HTTPException(409, str(exc)) from exc
@@ -176,14 +176,23 @@ class ModelControl:
         from .vla.artifacts import validate_installation
         from .vla.catalog import paths
         try:
-            installed, weights = validate_installation(paths(model["algorithm"])["checkpoint_dir"], model["algorithm"])
+            installed, weights = validate_installation(paths(model["algorithm"])["checkpoint_dir"], model["algorithm"],
+                                                       verify_bytes=verify_weights)
             if weights != manifest["weights_sha256"] or digest(installed) != manifest["installation_sha256"]:
                 raise ValueError("模型安装清单与注册身份不一致")
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise HTTPException(409, "模型文件缺失或已改变，请重新验证：" + str(exc)) from exc
         return {"model_id": identifier, "model_manifest_sha256": model["manifest_sha256"],
-                "weights_sha256": model["weights_sha256"], "protocol": protocol,
-                "protocol_sha256": digest(protocol), "runtime": runtime}
+                "weights_sha256": model["weights_sha256"], "runtime": runtime}
+
+    def evaluation_binding(self, identifier, task_id=None, init_state_index=0, episodes=1):
+        binding = self.pretrained_binding(identifier)
+        from .vla.control import evaluation_protocol
+        try:
+            protocol = evaluation_protocol(self.model(identifier), task_id, init_state_index, episodes)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return {**binding, "protocol": protocol, "protocol_sha256": digest(protocol)}
 
     def policy_config(self, run):
         fixed = run["execution_binding"]["policy"]

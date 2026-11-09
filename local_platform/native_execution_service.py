@@ -101,7 +101,7 @@ class NativeExecutionService:
                 raise HTTPException(409, "预检请求与创建请求不同")
             identifier = self.id_prefix + uuid.uuid4().hex
             value = {"id": identifier, "created_at": now(), "name": request["name"] or built["plan_name"],
-                     "plan_id": request["plan_id"], **self.identity(built["plan"]),
+                     "plan_id": request["plan_id"], **self.identity(built["plan"], built["preflight"]),
                      "plan": built["plan"], "contract": built["contract"], "preflight": built["preflight"],
                      "classification": built["plan"]["classification"],
                      "requested_cases": built["plan"]["requested_cases"],
@@ -238,7 +238,7 @@ class NativeExecutionService:
             run_id = uuid.uuid4().hex[:16]
             runs.append({"id": run_id, "status": "queued", "created_at": now(), "source_kind": self.source,
                 f"{self.namespace}_execution_id": value["id"], f"{self.namespace}_stream_id": stream["stream_id"],
-                **self.run_fields(stream), "purpose": "model_evaluation", "policy_id": "registered",
+                **self.run_fields(stream, value), "purpose": "model_evaluation", "policy_id": "registered",
                 "episodes": stream["requested_cases"], "seed": stream["eval_seed"], "max_steps": stream["max_steps"],
                 "max_wall_seconds": budget["wall_seconds"], "capture_mode": "video", f"_{self.namespace}_budget": budget,
                 "execution_binding": {f"{self.namespace}_definition_sha256": digest(value)}})
