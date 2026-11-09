@@ -1987,3 +1987,21 @@ Simpler/ManiSkill完整运行后，页面仍静态声称“闭环待完成”“
 Simpler完成页已显示稳定的范围说明、完成结果及未登记解码状态，截图g1-status-copy-browser.png；
 当前约600px视口说明换行无重叠，不将其说成浏览器缩放验收。未改后端或原生执行实现、
 未重启服务，当前RoboTwin原生进程1044729及排队的其他完整方案继续运行。
+
+### RoboTwin首个完整100回合配置（2026-11-09）
+
+全量执行rws-4d55b3d836974ab5a0a7cd88e4d41666首项adjust_bottle:easy，
+run a08c51a3a568426f正常完成100回合、原生成功99、执行异常0、excluded_rollouts=0。
+原生退出0、回收完成，下一项adjust_bottle:hard/f5bcbc09f6f349e6已自动开始；
+仍有98项排队，不能将首个配置称为50任务两条件完整验收。
+
+独立读回g1-robotwin-readback-a08c51a3a568426f.json/.log：原生结果摘要/大小及
+100个逐episode返回值与平台一致，含实际筛选后的seed、指令、动作计数和步数上限。
+100段录像摘要匹配、ffmpeg完整解码退出0，总12428帧。复现脚本
+ g1-robotwin-run-readback.py接受run_id，后续仅对新增完成调用执行；没有产生媒体副本。
+仍保留官方可比性false，不拿单任务99%替代官方10000例成绩。
+
+只读监控g1-robotwin-full-monitor-1.jsonl记录09:08–09:16 UTC实际子进程和状态。
+监控脚本随后恰逢调用间隙，ps --ppid无子进程返回1，check_output导致脚本退出1；
+这不是评测失败。重新查询API确认前项succeeded、后项running，没有重启任何评测。
+该监控和本批解码均已退出；下次监控应将ps返回1与真实查询错误区分，并先记录API结果。
