@@ -17,7 +17,8 @@ from local_platform.runners.libero import _configure_source
 from local_platform.vla.libero_metric import MetricPolicy
 
 
-def test_original_parallel_batches_keep_extra_lanes_and_native_done_rules(tmp_path, monkeypatch):
+@pytest.mark.parametrize('sequence', [False, True])
+def test_original_parallel_batches_keep_extra_lanes_and_native_done_rules(tmp_path, monkeypatch, sequence):
     monkeypatch.setattr(metric_evidence.multiprocessing, 'get_start_method', lambda **_: 'spawn')
     source = Path(__file__).resolve().parents[1] / '.runtimes/sources/libero-source'
     if not source.is_dir(): pytest.skip('Locked LIBERO source is not installed')
@@ -25,7 +26,7 @@ def test_original_parallel_batches_keep_extra_lanes_and_native_done_rules(tmp_pa
     monkeypatch.setenv('LIBERO_CONFIG_PATH', str(tmp_path / 'libero-config'))
     _configure_source(tmp_path, str(source))
     metric = load_metric(source)
-    native = {'resets': 0, 'steps': [], 'states': [], 'closed': False, 'parallel': False}
+    native = {'resets': 0, 'steps': [], 'states': [], 'closed': False, 'parallel': False, 'state_reads': 0}
 
     def obs(lane, step):
         return {'agentview_image': np.full((128, 128, 3), step, np.uint8),
@@ -53,6 +54,9 @@ def test_original_parallel_batches_keep_extra_lanes_and_native_done_rules(tmp_pa
                 done = [self.steps == 6, self.steps == 8]
             return [obs(i, self.steps) for i in range(2)], [0., 0.], done, [{}, {}]
         def close(self): native['closed'] = True
+        def get_sim_state(self):
+            native['state_reads'] += 1
+            return [np.zeros(4), np.zeros(4)]
 
     class Checkpoint:
         execution_horizon = 2
@@ -65,7 +69,9 @@ def test_original_parallel_batches_keep_extra_lanes_and_native_done_rules(tmp_pa
 
     checkpoint = Checkpoint(); policy = MetricPolicy(checkpoint, 'fixed native language', 10000)
     class Client:
-        def call(self, method, *args): return getattr(policy, method)(*args)
+        def call(self, method, *args):
+            if method == 'select_task': return policy.set_instruction('native language ' + args[0])
+            return getattr(policy, method)(*args)
     algorithm = MetricAlgorithm(Client())
     monkeypatch.setattr(metric, 'SubprocVectorEnv', Vector)
     monkeypatch.setattr(metric.torch, 'load', lambda _: np.array([[10.], [20.], [30.]]))
@@ -80,14 +86,31 @@ def test_original_parallel_batches_keep_extra_lanes_and_native_done_rules(tmp_pa
              device='cpu', bddl_folder='/fixture', init_states_folder='/fixture')
     task = NS(problem_folder='fixture', bddl_file='fixture.bddl', init_states_file='fixture.init')
     monkeypatch.setattr(metric_evidence, 'load_metric', lambda _: metric)
-    result = metric_evidence.evaluate_metric(source, cfg, algorithm, task, 0, torch.zeros((1, 1)), tmp_path, run_id='fixture', capture=False)
+    original_evaluate = metric.evaluate_one_task_success
+    count = 2 if sequence else 1
+    if sequence:
+        benchmark = NS(get_task=lambda _: task, get_task_emb=lambda _: torch.zeros((1, 1)))
+        selections = [{'suite': 'fixture', 'benchmark': benchmark, 'task_ids': [3, 1],
+                       'task_keys': {3: 'a', 1: 'b'}}]
+        result_sequence = metric_evidence.evaluate_sequence(source, cfg, algorithm, selections, tmp_path,
+                                                            seed=10000, run_id='fixture', capture=False)
+        assert result_sequence['suites'] == [{'suite': 'fixture', 'task_ids': ['a', 'b'], 'success_rates': [1., 1.]}]
+        assert result_sequence['retry_scope'] == 'whole_task_sequence'
+        assert result_sequence['completed_cases'] == 6
+        assert [row['task_id'] for row in result_sequence['tasks']] == ['a', 'b']
+        assert [text for _, text in checkpoint.inputs] == ['native language a'] * 8 + ['native language b'] * 8
+        result = result_sequence['tasks'][0]
+    else:
+        result = metric_evidence.evaluate_metric(source, cfg, algorithm, task, 0, torch.zeros((1, 1)), tmp_path, run_id='fixture', capture=False)
+    assert metric.SubprocVectorEnv is Vector and metric.evaluate_one_task_success is original_evaluate
     assert result['metrics']['success'] == 1. and native['parallel'] and native['closed']
-    assert native['states'] == [[[10.], [20.]], [[30.], [10.]]]
-    assert native['steps'] == [8, 8] and checkpoint.seeds == [10000] and checkpoint.resets == 2
-    assert policy.summary()['action_batches'] == 6 and len(checkpoint.inputs) == 8
-    assert [value['robot0_eef_pos'][0] for value, _ in checkpoint.inputs] == [0, 1] * 4
+    assert native['states'] == [[[10.], [20.]], [[30.], [10.]]] * count
+    assert native['steps'] == [8, 8] * count and checkpoint.seeds == [10000] and checkpoint.resets == 2 * count
+    assert native['state_reads'] == (16 if sequence else 0)
+    assert policy.summary()['action_batches'] == 6 * count and len(checkpoint.inputs) == 8 * count
+    assert [value['robot0_eef_pos'][0] for value, _ in checkpoint.inputs] == [0, 1] * (4 * count)
     # First policy input is post-warmup; next chunk sees the native step-7 image.
-    assert [int(value['agentview_image'][0, 0, 0]) for value, _ in checkpoint.inputs] == [5, 5, 7, 7] * 2
+    assert [int(value['agentview_image'][0, 0, 0]) for value, _ in checkpoint.inputs] == [5, 5, 7, 7] * (2 * count)
 
     assert [row['episode_index'] for row in result['cases']] == [0, 1, 2]
     assert [row['first_success_step'] for row in result['cases']] == [1, 3, 1]

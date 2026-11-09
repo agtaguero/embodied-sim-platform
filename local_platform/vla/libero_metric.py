@@ -51,12 +51,16 @@ class MetricPolicy:
     lanes: the native evaluator owns which lanes it continues stepping.
     """
     def __init__(self, policy, instruction, seed):
-        if not isinstance(instruction, str) or not instruction.strip():
-            raise ValueError('A frozen native task instruction is required')
-        self.policy, self.instruction = policy, instruction
+        self.set_instruction(instruction)
+        self.policy = policy
         self.queues = []
         self.resets = self.action_batches = self.forwards = 0
         policy.reset(seed)
+
+    def set_instruction(self, instruction):
+        if not isinstance(instruction, str) or not instruction.strip():
+            raise ValueError('A frozen native task instruction is required')
+        self.instruction = instruction
 
     def reset(self):
         self.queues = []

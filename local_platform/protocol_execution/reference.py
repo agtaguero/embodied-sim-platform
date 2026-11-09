@@ -47,6 +47,9 @@ class MetricAlgorithm:
     def reset(self):
         self.client.call('reset')
 
+    def select_task(self, task_id):
+        self.client.call('select_task', task_id)
+
     def get_action(self, data):
         # Leave the original raw_obs_to_tensor_obs function untouched. Its
         # language embedding is unused by VLA checkpoints with frozen text prompts.

@@ -76,17 +76,15 @@ class VectorEvidence:
                 self._finish_batch(complete=complete)
 
 
-def evaluate_metric(source, cfg, algorithm, task, task_id, task_embedding, output, *, run_id, capture=True):
-    """Delegate all vector batching and scoring to the complete native module.
-
-    Runtime/task/checkpoint admission belongs to the caller. Evidence follows
-    the native vector calls, including lanes outside a partial final batch;
-    only the native requested prefix contributes to its score.
-    """
+def _check_start_method(cfg):
     if cfg.eval.use_mp and multiprocessing.get_start_method(allow_none=True) != "spawn":
         raise ValueError("Native LIBERO parallel evaluation requires the upstream spawn start method")
-    metric = load_metric(source)
+
+
+def _record_task(metric, evaluate, cfg, algorithm, task, task_id, task_embedding, output,
+                 *, run_id, capture, sim_states=None, task_str=""):
     owned = []
+    original_dummy, original_subproc = metric.DummyVectorEnv, metric.SubprocVectorEnv
 
     def observing(factory):
         def construct(factories):
@@ -101,12 +99,14 @@ def evaluate_metric(source, cfg, algorithm, task, task_id, task_embedding, outpu
     metric.SubprocVectorEnv = observing(metric.SubprocVectorEnv)
     completed, failure = False, None
     try:
-        success_rate = metric.evaluate_one_task_success(cfg, algorithm, task, task_embedding, task_id)
+        success_rate = evaluate(cfg, algorithm, task, task_embedding, task_id,
+                                sim_states=sim_states, task_str=task_str)
         completed = True
     except BaseException as error:
         failure = error
         raise
     finally:
+        metric.DummyVectorEnv, metric.SubprocVectorEnv = original_dummy, original_subproc
         for environment in owned:
             try:
                 environment.close(complete=completed)
@@ -126,3 +126,52 @@ def evaluate_metric(source, cfg, algorithm, task, task_id, task_embedding, outpu
             'reference_pipeline_conformance': 'NOT_VERIFIED', 'official_score_comparable': False,
             'evaluator': 'libero/lifelong/metric.py:evaluate_one_task_success',
             'use_mp': cfg.eval.use_mp, 'num_procs': cfg.eval.num_procs}
+
+
+def evaluate_metric(source, cfg, algorithm, task, task_id, task_embedding, output, *, run_id, capture=True):
+    """Observe a single unchanged native task; admission belongs to the caller."""
+    _check_start_method(cfg)
+    metric = load_metric(source)
+    return _record_task(metric, metric.evaluate_one_task_success, cfg, algorithm, task, task_id,
+                        task_embedding, output, run_id=run_id, capture=capture)
+
+
+def evaluate_sequence(source, cfg, algorithm, selections, output, *, seed, run_id, capture=True):
+    """Call original evaluate_success in frozen suite/task order with one policy.
+
+    Each selection supplies its native benchmark, task_ids and canonical
+    task_keys. The task-entry hook only selects the frozen language and records
+    evidence. Original reset, vector batching and task_str/state reads remain
+    intact. No checkpoint, algorithm or native RNG is recreated between tasks.
+    """
+    _check_start_method(cfg)
+    metric = load_metric(source)
+    evaluate = metric.evaluate_one_task_success
+    results, suites = [], []
+    metric.control_seed(seed)
+    try:
+        for selection in selections:
+            task_ids, task_keys = selection['task_ids'], selection['task_keys']
+
+            def record(cfg, algo, task, task_emb, task_id, sim_states=None, task_str=""):
+                key = task_keys[task_id]
+                algo.select_task(key)
+                result = _record_task(metric, evaluate, cfg, algo, task, task_id, task_emb,
+                                      Path(output) / f'task-{len(results):04d}', run_id=run_id,
+                                      capture=capture, sim_states=sim_states, task_str=task_str)
+                results.append({**result, 'task_id': key, 'native_task_id': task_id,
+                                'suite': selection['suite']})
+                return result['metrics']['success']
+
+            metric.evaluate_one_task_success = record
+            rates = metric.evaluate_success(cfg, algorithm, selection['benchmark'], task_ids)
+            suites.append({'suite': selection['suite'], 'task_ids': [task_keys[i] for i in task_ids],
+                           'success_rates': rates.tolist()})
+    finally:
+        metric.evaluate_one_task_success = evaluate
+    return {'status': 'completed', 'tasks': results, 'suites': suites,
+            'requested_cases': sum(row['requested_cases'] for row in results),
+            'completed_cases': sum(row['completed_cases'] for row in results), 'execution_errors': 0,
+            'seed': seed, 'retry_scope': 'whole_task_sequence',
+            'evaluator': 'libero/lifelong/metric.py:evaluate_success',
+            'reference_pipeline_conformance': 'NOT_VERIFIED', 'official_score_comparable': False}

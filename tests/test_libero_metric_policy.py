@@ -79,14 +79,26 @@ def test_worker_binds_model_without_loading_physical_action_bridge(monkeypatch):
     checkpoint = Checkpoint(); checkpoint.manifest_sha256 = 'a' * 64
     seen = []
     monkeypatch.setattr(models, 'VLAPolicy', lambda config: (seen.append(config), checkpoint)[1])
-    config = {'schema': 'libero-metric-policy.v1', 'vla_key': 'oft-libero10',
+    config = {'schema': 'libero-metric-policy.v2', 'vla_key': 'oft-libero10',
               'manifest_path': '/fixture/model.json', 'model_manifest_sha256': 'a' * 64,
-              'instruction': 'native prompt', 'seed': 19, 'boundary': worker.BOUNDARY}
+              'instructions': {'task-a': 'native prompt', 'task-b': 'second prompt'},
+              'seed': 19, 'boundary': worker.BOUNDARY}
     result = worker.create_policy(config)
     assert result.policy is checkpoint and checkpoint.seeds == [19]
     assert seen == [{'vla_key': 'oft-libero10', 'manifest_path': '/fixture/model.json'}]
+    result.select_task('task-a'); result.reset(); result.get_action(observations(1))
+    result.select_task('task-b')
+    assert checkpoint.seeds == [19] and checkpoint.resets == 1
+    # Language selection neither flushes queued actions nor resets the model.
+    result.get_action(observations(1))
+    assert len(checkpoint.calls) == 1
+    result.reset(); result.get_action(observations(1))
+    assert [text for _, text in checkpoint.calls] == ['native prompt', 'second prompt']
+    with pytest.raises(KeyError): result.select_task('not-frozen')
     with pytest.raises(ValueError, match='manifest differs'):
         worker.create_policy({**config, 'model_manifest_sha256': 'b' * 64})
     assert checkpoint.seeds == [19]  # Failed identity did not reset model RNG.
     with pytest.raises(ValueError, match='configuration'):
         worker.create_policy({**config, 'seed': True})
+    with pytest.raises(ValueError, match='instructions'):
+        worker.create_policy({**config, 'instructions': {'task-a': ''}})

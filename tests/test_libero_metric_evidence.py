@@ -23,7 +23,7 @@ def test_failed_native_call_closes_environment_and_marks_recording_partial(tmp_p
             events.append(('close', True))
             if close_error: raise RuntimeError('secondary cleanup failure')
     metric = NS(DummyVectorEnv=Vector, SubprocVectorEnv=Vector)
-    def evaluate(*args):
+    def evaluate(*args, **kwargs):
         vector = metric.DummyVectorEnv([lambda: None])
         vector.reset(); vector.set_init_state(np.zeros((1, 4)))
         raise RuntimeError('original native step failure')
@@ -33,6 +33,7 @@ def test_failed_native_call_closes_environment_and_marks_recording_partial(tmp_p
     with pytest.raises(RuntimeError, match='original native step failure') as error:
         evidence.evaluate_metric('/fixture', cfg, None, None, 0, None, tmp_path, run_id='owned-run')
     assert events == [('close', True), ('media', False)]
+    assert metric.DummyVectorEnv is Vector and metric.SubprocVectorEnv is Vector
     if close_error: assert str(error.value.__cause__) == 'secondary cleanup failure'
 
 
