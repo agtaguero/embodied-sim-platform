@@ -5,7 +5,10 @@
 独立 Octo 环境及两个 checkpoint 已安装，small 的真实前向、独立通信对照和四任务各一例
 原生闭环已完成；base 的接口对照和四任务各一例原生闭环也已完成。
 两个权重的运行、完成状态已在浏览器核对，small 案例录像已实际播放。
-完整回归及其他策略 RNG 尚未完成。下文带日期的早期状态是开发记录，最新状态见
+24次原生调用、576例完整回归已完成，零执行异常，576段录像完整读回。
+RNG2跨进程严格动作比较存在差异，原生直接重复也存在差异；同实例RPC的
+small/base × RNG2/4四项逐值对照通过，但不能替代独立进程重复性验证。
+下文带日期的早期状态是开发记录，最新状态见
 [模块进度](native-modules-progress.md)，不能将接口已接入当作模型或基准验收通过。
 
 真实策略对照入口为 `scripts/validation/validate_octo_policy_transport.py`，复用四项已保存
@@ -15,6 +18,29 @@ reset 及原始/处理后动作；严格保存数值差异，不放宽容差。O
 这只证明本组输入/seed 的传输一致，不授予原生闭环或完整评测资格。
 
 ## 固定来源与独立环境
+
+### 已完成运行与发布参考的边界
+
+完整运行的原生输出、案例/录像/动作图关联及全部43,776帧读回见维护目录
+`native-modules-20261108/g1-simpler-full-readback.json`。固定版本的
+[原始脚本](https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/scripts/octo_bridge.sh)
+规定四任务、两个权重、策略RNG 0/2/4、每次24例，本次覆盖这一范围。
+[原始参考表](https://github.com/simpler-env/SimplerEnv/blob/eddb5690749a1e34267807c0f7b5eede323918d7/simpler_env/utils/metrics.py)
+中的 `SIMPLER_PERF` 是仿真参考；不使用 `REAL_PERF` 的真实机器人成绩作为仿真基线。
+
+| 任务 | small 本次成功/72 | small 发布参考 | base 本次成功/72 | base 发布参考 |
+| --- | --- | --- | --- | --- |
+| 勺子放毛巾 | 33（45.83%） | 47.2% | 6（8.33%） | 12.5% |
+| 胡萝卜放盘子 | 7（9.72%） | 9.7% | 7（9.72%） | 8.3% |
+| 叠方块 | 2（2.78%） | 4.2% | 0（0%） | 0% |
+| 茄子放篮子 | 39（54.17%） | 56.9% | 32（44.44%） | 43.1% |
+
+这是来源明确的并列表，不是同身份官方成绩复现。原始加载器按模型名从HF加载，
+未固定revision；发布表未提供checkpoint、资产和运行环境摘要，不能证明与本次身份相同。
+本次独立进程重复性也尚未通过，不能用接近参考值代替流程等价验证。
+`g1-simpler-published-reference-review.json` 保存静态提取、来源摘要及缺口，
+`published_reference_exists=true` 与 `official_score_comparable=false` 分开记录，
+不修改既有封存结果或授予官方资格。
 
 Simpler revision `eddb5690749a1e34267807c0f7b5eede323918d7` 的 README
 明确指定 Octo 1.0 commit `653c54acde686fde619855f2eac0dd6edad7116b`。

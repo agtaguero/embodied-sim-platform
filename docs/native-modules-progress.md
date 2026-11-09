@@ -2089,3 +2089,14 @@ native_execution_validated及official_score_comparable均false，前次跨进程
  g1-robotwin-readback-<run>.json/.log为增量证据，没有重复解码前项。原生失败继续按任务
 失败记录，不因成功率低而调整条件、seed或步数。当前1运行/94排队，剩余95配置尚未完成，
 不能将500例作为官方10000例成绩。其他基准长序列仍按既有队列等待，服务未重启。
+
+### Simpler发布参考核对（2026-11-09）
+
+固定原生源码eddb569的metrics.py确有SIMPLER_PERF仿真参考，区别于REAL_PERF真实机器人成绩。
+原脚本仍明确四任务×small/base×策略RNG0/2/4×24例，本次576例覆盖其范围。
+已通过AST静态提取八组发布值，与既有完整读回结果并列，未再次启动模型或解码录像。
+详见simpler-native-evaluation.md；g1-simpler-published-reference-review.json保留四份输入
+摘要、任务映射和比较缺口。原始策略加载器使用无revision的HF模型名，发布表未固定
+checkpoint、资产及环境摘要，因此“存在发布参考”不等于“可比官方成绩已验证”。
+保持official_score_comparable=false，跨进程差异未通过也继续如实保留；不改封存运行。
+本项仅文档和小型审计记录，核对差异、链接及八组原始数据，无需重跑平台或GPU测试。
