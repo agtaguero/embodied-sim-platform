@@ -14,6 +14,7 @@ REFERENCE_PROFILE = "libero-full130-reference.v1"
 BENCHMARK_PROFILE = "libero-benchmark-default.v1"
 SUPPORTED_PROTOCOLS = (BENCHMARK_PROFILE, REFERENCE_PROFILE, PROFILE)
 REFERENCE_SOURCE_FILES = {
+    "libero/lifelong/main.py": "90bf55a80edaf13856615d5483cbb6ad6f4973bce4dc2ca8915a956bf52841b2",
     "libero/lifelong/evaluate.py": "84dea8f168406884e460acd5df9d2dcab5802e297b9a7b4333a5c17fcb24b50f",
     "libero/lifelong/metric.py": "4fe37407f23cd9c1ceb4c93670f308d2fed6d34b2c2139d86123702c849cabcb",
     "libero/configs/eval/default.yaml": "e9775e56a15317666ee8248f7e9d59072b9469c0f7346dc3ed496484657c6bcd",

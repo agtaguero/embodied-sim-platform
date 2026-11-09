@@ -32,3 +32,23 @@ def load_metric(source):
     finally:
         sys.dont_write_bytecode = previous
     return module
+
+
+class MetricAlgorithm:
+    """Native metric.py's algorithm API over the independent policy process."""
+    def __init__(self, client):
+        self.client = client
+        self.policy = self
+
+    def eval(self):
+        # Checkpoint constructors already load eval-mode models before readiness.
+        return self
+
+    def reset(self):
+        self.client.call('reset')
+
+    def get_action(self, data):
+        # Leave the original raw_obs_to_tensor_obs function untouched. Its
+        # language embedding is unused by VLA checkpoints with frozen text prompts.
+        observations = {name: value.detach().cpu().numpy() for name, value in data['obs'].items()}
+        return self.client.call('get_action', observations)

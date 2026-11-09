@@ -45,11 +45,17 @@ def configuration(config):
             "camera_preprocessing": "model_side_PIL_bilinear_128_to_256_preserve_raw_orientation"}
 
 
-def checkpoint_observation(observation):
-    """Copy only image containers; preserve the original native observation."""
+def resize_benchmark_rgb(pixels):
+    """Declared checkpoint preprocessing; native camera rendering stays at 128."""
     import numpy as np
     from PIL import Image
+    if not isinstance(pixels, np.ndarray) or pixels.dtype != np.uint8 or pixels.shape != (128, 128, 3):
+        raise ValueError("Benchmark checkpoint requires native 128 RGB pixels")
+    return np.array(Image.fromarray(pixels).resize((256, 256), Image.Resampling.BILINEAR), copy=True)
 
+
+def checkpoint_observation(observation):
+    """Copy only image containers; preserve the original native observation."""
     images = observation["images"]
     roles = [camera["role"] for camera in images.values()]
     if sorted(roles) != ["front", "wrist"]:
@@ -58,9 +64,7 @@ def checkpoint_observation(observation):
     prepared["images"] = {}
     for name, camera in images.items():
         pixels = camera["data"]
-        if (not isinstance(pixels, np.ndarray) or pixels.dtype != np.uint8
-                or pixels.shape != (128, 128, 3) or camera["orientation"] != "libero_raw"):
+        if camera["orientation"] != "libero_raw":
             raise ValueError("Benchmark checkpoint requires raw native 128 RGB cameras")
-        prepared["images"][name] = {**camera, "data": np.array(
-            Image.fromarray(pixels).resize((256, 256), Image.Resampling.BILINEAR), copy=True)}
+        prepared["images"][name] = {**camera, "data": resize_benchmark_rgb(pixels)}
     return prepared

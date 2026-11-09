@@ -147,3 +147,22 @@ worker、容器编排及其他本体接入继续按[前三项目标](platform-fi
 `validate_libero_benchmark_contract.py` 现调用完整原始模块及原始ObsUtils预处理，
 只有环境观测记录包装和固定动作带算法。两回合×12步的小型串行对照通过，不涉及模型
 前向或官方并行成绩。证据和下一步见[持续记录](native-modules-progress.md)。
+
+### 原生算法接口与案例观察器（接入中）
+
+`reference.MetricAlgorithm` 将原始metric.py的`algo.reset()`和批量`get_action(data)`
+转发到独立策略进程；`vla/libero_metric_worker.py`复用已登记checkpoint适配器和本地RPC，
+不加载物理动作桥。原始ObsUtils处理两相机、夹爪/关节和EEF位置/四元数；模型侧恢复
+精确uint8像素，仅在实际推理时执行已声明的128→256 resize，各向量环境独立消费动作块。
+推理按原生环境索引顺序，模型RNG只播种一次；原生reset清空队列而不重新播种。
+此批量策略语义尚未与各模型作者的完整评测逐项对齐，不能据此宣称官方模型成绩等价。
+
+`metric_evidence.evaluate_metric`调用完整原始循环，只观察原生reset、初态和step返回。
+原生warmup的done不计成绩；计分阶段done累积；已经成功的环境仍随原生向量批次继续
+执行，尾批超出n_eval的环境保留为excluded_lanes，不进入分母。录像来自已取得的观测，
+不额外step或render；录像错误单独记录，执行异常不发布成功结果，清理异常不遮蔽原错误。
+
+并行启动必须使用锁定main.py的`spawn`；主入口文件摘要也纳入身份。第一次默认fork
+诊断出现EGL_BAD_ALLOC，不能标为通过；spawn下真实双环境各3计分步完成，两个4帧录像
+完整读回。该验证使用零动作fixture，没有加载checkpoint。当前生产API、冻结协议、
+调度派发和前端尚待切换，不将这些底层模块当作完整评测模块验收。
