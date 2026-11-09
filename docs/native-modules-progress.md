@@ -1128,3 +1128,22 @@ G1未完成，G2尚未开始；保留依赖分支，不合入main、不推送。
 本次两处pytest临时目录23文件、33,498字节已核对无打开引用后按清单清理；
 `libero-native-invocation-fixtures-{plan.json,cleanup.jsonl}`保留逐文件记录。
 真实OFT开发结果、录像及重现脚本仍是后续原生对照依赖，继续保留。
+
+### LIBERO v2并行默认方案与序列契约（2026-11-09）
+
+新增`libero-benchmark-default.v2`描述及目录摘要，直接绑定锁定main/metric/venv和
+默认配置文件；本机列出的7项来源文件摘要匹配。每任务20次、20并行、spawn、600步、
+5步零warmup；五套件130任务目录的2600案例只作分套件覆盖，不标为官方混合分数。
+原始算法负责已成功lane继续执行、尾批额外lane排除和任务顺序。官方模型发布成绩的
+可比性仍需逐模型验证，此描述不授予执行资格。
+
+规划器仅在描述明确许可时接受use_mp/num_procs，旧LIBERO或其他基准不能误用这些
+参数。新版次数/seed/步数/并行变化标为custom，拒绝任意初态子集和warmup改写。
+新contract每seed生成一整段任务流，共享配置和策略；拒绝旧v1计划与缺依赖案例。
+
+`libero-native-protocol-tests.log`记录131项规划/元数据/接口检查通过；含已有基准
+回归及新契约检查，没有执行任何大规模原生评测。仅一个既有Starlette弃用警告。
+专用pytest目录55文件、26,399,480字节在确认无打开引用后清理，逐文件记录为
+`libero-native-protocol-fixtures-{plan.json,cleanup.jsonl}`。正式结果及模型资产保留。
+下一步接通当前模型准入冻结、NativeExecutionService、调度与前端，再退役旧入口。
+G1未完成、G2尚未开始，整个依赖链尚不满足合入main条件。

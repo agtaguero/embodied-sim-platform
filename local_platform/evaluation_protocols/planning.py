@@ -74,14 +74,19 @@ def _select(configs, task_ids, configuration_ids, groups):
     return selected
 
 
-def _overrides(value, *, saved_states):
-    if not isinstance(value, dict) or set(value) - _OVERRIDES:
+def _overrides(value, *, saved_states, allowed_overrides=None):
+    # Parallelism is meaningful only for descriptors that explicitly expose it.
+    supported = _OVERRIDES | ({'use_mp', 'num_procs'} & set(allowed_overrides or []))
+    if not isinstance(value, dict) or set(value) - supported:
         raise ProtocolError("Unknown protocol override")
     result = copy.deepcopy(value)
     for key, limits in {"episodes": (1, 10_000), "max_steps": (1, 20_000),
-                        "max_time_seconds": (1, 86_400), "warmup_steps": (0, 10_000)}.items():
+                        "max_time_seconds": (1, 86_400), "warmup_steps": (0, 10_000),
+                        "num_procs": (1, 20)}.items():
         if key in result:
             _integer(result[key], key, *limits)
+    if 'use_mp' in result and type(result['use_mp']) is not bool:
+        raise ProtocolError('use_mp must be a boolean')
     for key in ("robot_id", "controller"):
         if key in result:
             _text(result[key])
@@ -123,7 +128,8 @@ def expand_plan(protocol_id: str, *, expected_sha256: str | None = None,
     configs = _configurations(protocol)
     selected = _select(configs, task_ids, configuration_ids, groups)
     saved_states = protocol["initialization"]["kind"] == "saved_initial_states"
-    changes = _overrides({} if overrides is None else overrides, saved_states=saved_states)
+    changes = _overrides({} if overrides is None else overrides, saved_states=saved_states,
+                         allowed_overrides=protocol.get('allowed_overrides'))
     native_episode_ids = protocol["initialization"].get("episode_ids") if protocol["initialization"]["kind"] == "native_episode_ids" else None
     if native_episode_ids is not None and changes.get("episodes", protocol["defaults"]["episodes"]) > len(native_episode_ids):
         raise ProtocolError("Requested episodes exceed the fixed native episode-ID range")
