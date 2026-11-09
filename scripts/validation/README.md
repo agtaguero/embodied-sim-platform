@@ -24,6 +24,21 @@
 不加载权重，不代替 GPU 推理对照。
 当前真实结果及限制见 [RoboDojo 接入记录](../../docs/robodojo-native-readiness.md)。
 
+`readback_robodojo_invocation.py` 对一个已完成调用做离线结果与完整录像读回。
+从冻结执行取得预期执行ID及案例数，不能用已经完成的部分案例数代替预算：
+
+```bash
+.venv/bin/python -m scripts.validation.readback_robodojo_invocation \
+  --result <本次运行native/platform-result.json> \
+  --execution-id <冻结执行ID> --expected-cases <冻结调用案例数> \
+  --ffmpeg .runtimes/tools/bin/ffmpeg --output <尚不存在的审计JSON>
+```
+
+工具校验结果封印、原始 `_result.json`、逐例结果及统计，检查三相机录像摘要、完整解码
+和同回合帧数一致性；CPU单线程、低优先级，不启动模型或模拟器，不生成媒体副本。
+调用成功后由owner终止的策略进程可以保留原始 `-15`，不能因此误判任务失败。
+脚本拒绝未完成调用与执行异常，不修改封存资格，也不单独证明完整评测计划通过。
+
 `validate_octo_policy_transport.py` 使用保留的 Simpler 原生相机输入，分别启动独立的
 Octo 直接调用进程和平台实际 `octo_worker`。安装及权重完成后，检查 GPU 空闲并加载
 上述运行环境变量，使用控制面 Python 运行：
