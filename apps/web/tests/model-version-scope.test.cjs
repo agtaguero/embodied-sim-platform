@@ -55,22 +55,25 @@ test('independent external releases remain selectable alongside the current nati
   assert.deepEqual(Array.from(selected, item => item.id), ['native', ...external.map(item => item.id)])
 })
 
-test('all three local algorithms expose native LIBERO and explicitly experimental adapters', () => {
+test('LIBERO checkpoints retain their fixed version and reject unrelated benchmarks', () => {
   for (const {id} of MODEL_ALGORITHMS) {
     const item = model({algorithm: id, execution_profile: 'libero-raw-two-camera-v1'})
     const scope = modelVersionScope(item)
     assert.equal(scope.view, 'libero')
-    assert.equal(scope.benchmarkIds.join(','), 'libero,maniskill,simpler,robotwin,robocasa')
-    assert.match(scope.description, /实验适配/)
-    assert.match(scope.description, /RoboTwin 仅控制一臂/)
-    assert.match(scope.description, /RoboCasa 保持底盘与躯干/)
-    for (const benchmark of scope.benchmarkIds) {
+    assert.equal(scope.benchmarkIds.join(','), 'libero')
+    assert.match(scope.description, /LIBERO Panda/)
+    assert.doesNotMatch(scope.description, /实验适配|仅控制一臂|保持底盘与躯干/)
+    for (const benchmark of [undefined, 'libero']) {
       const destination = route(modelExecutionHref(item, benchmark))
       assert.equal(destination.pathname, '#/evaluation/libero')
       assert.equal(destination.params.get('algorithm'), id)
       assert.equal(destination.params.get('model'), item.id)
-      assert.equal(destination.params.get('benchmark'), benchmark)
+      assert.equal(destination.params.get('page'), 'new')
+      assert.equal(destination.params.has('benchmark'), false)
+      assert.equal(destination.params.has('quick'), false)
     }
+    for (const benchmark of ['maniskill', 'simpler', 'robotwin', 'robocasa', 'robodojo'])
+      assert.throws(() => modelExecutionHref(item, benchmark), /没有该 Benchmark/)
   }
 })
 
@@ -106,7 +109,8 @@ test('external service declarations cannot expand the implemented physical targe
     assert.equal(destination.pathname, '#/evaluation/libero')
     assert.equal(destination.params.get('algorithm'), id)
     assert.equal(destination.params.get('model'), item.id)
-    assert.equal(destination.params.get('benchmark'), 'libero')
+    assert.equal(destination.params.get('page'), 'new')
+    assert.equal(destination.params.has('benchmark'), false)
     assert.throws(() => modelExecutionHref(item, 'robotwin'), /没有该 Benchmark/)
   }
 })

@@ -16,27 +16,28 @@ def app(tmp_path):
 
 
 def test_actual_app_mounts_metadata_only_robotwin_routes(app, monkeypatch):
-    service = app.state.robotwin_execution
-    assert service is app.state.manager.robotwin_execution
+    service = app.state.robotwin_serial_execution
+    assert service is app.state.manager.robotwin_serial_execution
     assert service.registry is app.state.robotwin_models
 
     def forbidden(*args, **kwargs):
         pytest.fail("A read-only request must not launch native/model processes")
 
-    monkeypatch.setattr(service, "_probe", forbidden)
+    monkeypatch.setattr(service, "freeze", forbidden)
     monkeypatch.setattr(service.registry, "submit", forbidden)
     with TestClient(app) as client:
-        response = client.get("/api/robotwin-executions/options")
+        response = client.get("/api/robotwin-serial-executions/options")
         assert response.status_code == 200
         options = response.json()
-        assert options["protocol_id"] == "robotwin-easy-hard.v2"
+        assert options["protocol_ids"] == ["robotwin-serial-native.v3"]
         assert options["plans"]["items"] == []
-        assert options["models"]["configured"] is False
-        assert options["models"]["items"][0]["can_validate"] is False
+        model = options["models"]["items"][0]
+        assert model["id"] is None and model["model_ready"] is False
+        assert model["status"] != "READY"
         assert options["capacity"]["status"] == "ready"
-        assert client.get("/api/robotwin-executions").json()["total"] == 0
-        assert client.get("/api/robotwin-executions/missing").status_code == 404
-        assert client.get("/api/robotwin-executions/options?limit=101").status_code == 422
+        assert client.get("/api/robotwin-serial-executions").json()["total"] == 0
+        assert client.get("/api/robotwin-serial-executions/missing").status_code == 404
+        assert client.get("/api/robotwin-serial-executions/options?limit=101").status_code == 422
     assert not service.registry.thread.is_alive()
 
 
@@ -128,8 +129,10 @@ def test_http_validation_rejects_commands_paths_and_invalid_budgets(app):
             assert client.post("/api/robotwin-executions/models/validate", json=body).status_code == 422
         for body in ({"candidate_budget": 0}, {"candidate_wall_seconds": 7201},
                      {"wall_seconds": True}, {"resume_seed": 100010}):
-            response = client.post("/api/robotwin-executions/x/streams/y/execute", json=body)
+            response = client.post("/api/robotwin-serial-executions/x/streams/y/execute", json=body)
             assert response.status_code == 422
-        response = client.post("/api/robotwin-executions/preview", json={
+        response = client.post("/api/robotwin-serial-executions/preview", json={
             "plan_id": "x", "model_id": "y", "native_source": "/tmp/fixture"})
         assert response.status_code == 422
+        assert client.post("/api/robotwin-executions/preview", json={}).status_code == 405
+        assert client.post("/api/robotwin-executions/x/streams/y/execute", json={}).status_code == 405
