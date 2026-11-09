@@ -2164,3 +2164,19 @@ API确认全部排队，未声称已读回全量。完成后校验冻结case_ids
 仍仅覆盖10000例计划的10%，不生成完整官方成绩或改变资格。下一配置click_bell:easy
 （2fd96f289aec476d）正在运行，余89配置排队；三项监控均再次确认存活，后续五条
 LIBERO/RoboCasa序列及162次RoboDojo调用仍排队。没有更改原生条件或执行预算。
+
+### RoboTwin发布参考身份核对（2026-11-10）
+
+已读取[官方榜单数据](https://robotwin-platform.github.io/data/robotwin_leaderboard.json)，
+保存robotwin-leaderboard-reference.json及页面快照。数据文件board.updated=2026-10-30，
+cotrain:Pi_05条目明确联合训练、Aloha-AgileX、50任务、每任务100次clean/randomized；
+逐任务数组重算与字段一致：clean=70.66%、randomized=46.00%，按两条件均值计算58.33%。
+这些是保存的原始数据数值，不沿用搜索摘要中舍入后的70.7%/58.35%，也不将本次部分
+结果求均值后与全任务参考比较。
+
+当前模型使用官方档案revision a967b852afa21a9cbf19a198f7e653109042e87c、step29999，
+档案SHA957b07d4319746c70ed5173c2b0ae11b96872410d139931de603d9b4c974ee1c。
+榜单条目没有绑定checkpoint摘要、执行源码revision、资产身份或评测seed，故仍不能
+证明与本次完全同身份。g1-robotwin-published-reference-review.json保存快照摘要、
+当前权重来源、已完成10配置的任务对应及比较缺口；official_score_comparable=false，
+不授予完整计划成绩或原生等价资格。本轮仅公开元数据读取，没有下载权重或更改环境。
