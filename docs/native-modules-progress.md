@@ -864,3 +864,40 @@ RoboDojo下载/数值对照、全部支持组合和最终全量验收；G1未完
 摘要 `robotwin-core-removal-cleanup.json`；真实历史、原生证据、下载与安装缓存保留。
 RoboDojo第9轮资产下载继续进行，未停止或重复启动。G1仍待LIBERO/RoboCasa原生流程、
 RoboDojo完整接入/数值对照及最终全量验收，不合入main；G2按原顺序接续。
+
+### RoboCasa 原始 evaluator 委托边界（2026-11-09，在途）
+
+新增 `robocasa_execution/reference.py`，校验固定 OpenPI evaluator 和 client 文件后加载
+完整上游模块，通过独立策略进程替换策略调用端点；不重写 episode/reset/成功判定循环。
+锁定脚本的 `eval_main` 读取 Args 未声明的 task_soup，因此传入明确任务顺序调用原始
+`eval_env`，NumPy只在整段开始seed一次，策略RNG跨任务/episode连续，不插入reset/reseed。
+原始代码只向Gym传split和seed；与旧边界额外传horizon等参数的做法区分，记录实际调用
+参数，不能沿用旧控制流对照冒充等价。现有EGL旧模拟器释放保护继续明确记录在身份中。
+
+`native_input.py` 传递原始 evaluator 已处理的三路224×224 uint8图像、16维float32状态
+和prompt；策略worker新增 `predict_native`，直接使用输入，不二次resize、翻转或归一化。
+复用现有模型实例、动作块传输、请求/模型/输入摘要、RNG连续性和进程所有权验证。
+旧资格用的256×256原始观测入口仍保留。新输入模块摘要纳入模型binding，依赖文件及
+已安装包版本纳入运行身份；修复RoboCasa资格清单残留的已删除RoboTwin worker路径。
+
+原始stats与逐episode原生录像文件对应，缺失/矛盾拒绝；执行异常不计任务失败，失败
+出口回收已构造环境及独立模型进程。当前是内部委托边界和开发CLI，尚未切换平台服务/
+前端，旧RoboCasa执行核心仍待替换与拆除，不宣称G1完成或官方原生通过。
+
+定向158、152、114项通过，最后调整实际Gym调用身份后的7项通过（这些批次有重叠），
+日志 `robocasa-native-boundary-tests{,-2,-3,-4}.log`。已清理2338个临时fixture文件，
+157,676,987逻辑字节，逐文件清单 `robocasa-native-boundary-fixtures.jsonl.gz`。
+脚本语法检查通过，无前端改动。原生完整回归尚未执行。
+
+依赖按 `reference-requirements.txt` 和 `setup_robocasa_reference.sh` 离线优先安装。
+第一批10包全部来自本机缓存，712个安装文件无共享inode/其他环境导入路径，记录
+`robocasa-native-reference-install-isolation.json`。首次冻结被本轮测试/安装导入生成的
+6个pyc阻断；记录清单后仅删除这6个生成文件，改为禁止向固定源码写bytecode，再冻结
+成功。未修改上游源码或旧manifest。新开发binding为
+`robocasa-pi05-native-reference-binding.json`，不代表当前正式资格。
+
+最小真实开发运行 `robocasa-native-reference-dev-1` 在原始模块导入阶段因缺torch失败，
+没有执行任务或生成成绩；原生/模型进程700255/700257均退出，记录 `*-dev-1-exit.json`。
+本机CPU wheel为cp312，离线解析证实不能供cp311使用；为避免重复安装整套CUDA库，
+补取官方torch2.7.1+cpu（167.8MiB）。首次联网尝试受沙箱DNS限制；宿主安装已开始，
+日志 `robocasa-native-reference-install-3.log`，当前安装及真实闭环尚待完成。

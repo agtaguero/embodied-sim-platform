@@ -18,7 +18,7 @@ import sys
 
 import numpy as np
 
-from . import io
+from . import io, native_input
 from local_platform.robotwin_execution import policy as _transport
 
 PROTOCOL = "robocasa-policy-json.v2"
@@ -136,6 +136,7 @@ def create_binding(model_root, source_root, tokenizer_path):
             "tokenizer_path": str(tokenizer), "tokenizer_sha256": _file_sha(tokenizer),
             "norm_stats_sha256": NORM_SHA256, "config": dict(MODEL_CONFIG), "use_quantile_norm": False,
             "bridge_sha256": _file_sha(__file__), "io_sha256": _file_sha(io.__file__),
+            "native_input_sha256": _file_sha(native_input.__file__),
             "transport_helpers_sha256": _file_sha(_transport.__file__)}
 
 
@@ -153,6 +154,7 @@ def validate_pi05_binding(binding):
             or binding.get("runtime_packages") != _versions()):
         raise ValueError("Actual Python/runtime differs from frozen binding")
     for key, path in (("bridge_sha256", __file__), ("io_sha256", io.__file__),
+                      ("native_input_sha256", native_input.__file__),
                       ("transport_helpers_sha256", _transport.__file__),
                       ("source_spec_sha256", SPECIFICATION / "source.json"),
                       ("checkpoint_spec_sha256", SPECIFICATION / "checkpoint.json")):
@@ -339,13 +341,20 @@ class Pi05Backend:
 
     def predict(self, payload):
         inputs = model_input(decode_observation(payload), self.image_tools)
+        return self._predict(inputs, payload["observation_sha256"])
+
+    def predict_native(self, payload):
+        # The original evaluator has already applied its image preprocessing.
+        return self._predict(native_input.decode(payload), payload["observation_sha256"])
+
+    def _predict(self, inputs, observation_sha256):
         before = self.rng()
         self.forward_count += 1
         with self.jax.default_device(self.device):
             actions = _chunk(self.policy.infer(inputs)["actions"])
         return {"actions": actions, "forward": {
             "index": self.forward_count, "identity_sha256": self.identity_sha256, "real_model_forward": True,
-            "observation_sha256": payload["observation_sha256"], "actions_sha256": _digest(actions.astype("<f4").tobytes()),
+            "observation_sha256": observation_sha256, "actions_sha256": _digest(actions.astype("<f4").tobytes()),
             "rng_before": before, "rng_after": self.rng()}}
 
     def export_state(self):
@@ -399,9 +408,9 @@ def serve(backend_factory):
                 result = backend.metadata
             elif op in {"reset", "export_state"}:
                 result = getattr(backend, op)()
-            elif op in {"predict", "restore_state", "prepare_case"}:
+            elif op in {"predict", "predict_native", "restore_state", "prepare_case"}:
                 result = getattr(backend, op)(payload)
-                if op == "predict":
+                if op in {"predict", "predict_native"}:
                     result = {**result, "actions": _transport._pack_action_chunk(result["actions"])}
             else:
                 raise ValueError("Unsupported policy operation")

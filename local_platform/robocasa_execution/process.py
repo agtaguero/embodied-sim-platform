@@ -13,7 +13,7 @@ import signal
 import subprocess
 import time
 
-from . import io
+from . import io, native_input
 from .policy import (PROTOCOL, HORIZON, EXECUTION_HORIZON, MAX_PACKET, _json, _digest,
                      _chunk, _validate_state, encode_observation)
 from ..robotwin_execution.policy import (PolicyError, PolicyTimeout, PolicyRemoteError,
@@ -127,7 +127,7 @@ class JsonPolicyProcess:
                 state = response.get("policy_state")
                 if operation != "hello":
                     _validate_state(state, self.identity_sha256)
-                    maximum = self.forward_count + (operation == "predict")
+                    maximum = self.forward_count + (operation in {"predict", "predict_native"})
                     if not self.forward_count <= state["forward_count"] <= maximum:
                         raise PolicyError("Remote error returned an impossible inference count")
                     if (state["forward_count"] == self.forward_count and self._last_rng is not None
@@ -170,8 +170,13 @@ class JsonPolicyProcess:
     def predict_chunk(self, observation, instruction=None):
         if instruction is not None:
             observation = {**observation, "instruction": instruction}
-        encoded = encode_observation(observation)
-        response = self._request("predict", encoded)
+        return self._predict("predict", encode_observation(observation))
+
+    def predict_native(self, inputs):
+        return self._predict("predict_native", native_input.encode(inputs))
+
+    def _predict(self, operation, encoded):
+        response = self._request(operation, encoded)
         try:
             actions = _chunk(response["actions"])
             evidence = response["forward"]

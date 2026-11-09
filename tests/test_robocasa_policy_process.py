@@ -34,7 +34,8 @@ class Fake:
  def prepare_case(self,value):return value
  def predict(self, packet):
   if mode=="timeout":time.sleep(30)
-  policy.decode_observation(packet)
+  if packet.get("schema") == policy.native_input.SCHEMA: policy.native_input.decode(packet)
+  else: policy.decode_observation(packet)
   before=self.export_state()["rng"];self.count+=1;self.key=[self.count,99]
   a=np.full((50,7 if mode=="wrong_width" else 12),0.125,dtype=np.float32)
   if mode.startswith("nonfinite_"):a[int(mode.split("_")[1]),0]=np.nan
@@ -43,6 +44,7 @@ class Fake:
     "observation_sha256":packet["observation_sha256"],
     "actions_sha256": "0"*64 if mode=="tamper" else policy._digest(a.astype("<f4").tobytes()),
     "rng_before":before,"rng_after":self.export_state()["rng"]}}
+Fake.predict_native = Fake.predict
 policy.serve(Fake)
 ''')
     return lambda mode="normal", **kw: JsonPolicyProcess(
@@ -129,3 +131,13 @@ def test_real_transport_runner_checks_only_consumed_commands_and_replays_tail(
     assert replay["status"] == "budget_exhausted"
     assert replay["cursor"] == replay["replayed_cases"] == 1
     assert replay["replayed_actions"] == replay_owner.step_calls == steps
+
+
+def test_native_evaluator_input_uses_same_owned_process_and_rng(worker, observation):
+    from test_robocasa_native_reference import model_input
+    with worker(allow_synthetic=True) as child:
+        actions = child.predict_native(model_input())
+        assert actions.shape == (50, 12) and child.forward_count == 1
+        child.predict_chunk(observation)
+        assert child.forward_count == 2
+        assert child.export_state()["forward_count"] == 2

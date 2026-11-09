@@ -146,6 +146,7 @@ def inspect_runtime(source_path, task_id, split):
                                             if dist.metadata.get("Name")},
                 "controller_config_sha256": _sha(config_path), "gym_kwargs": kwargs,
                 "requirements_sha256": _sha(requirements),
+                "reference_requirements_sha256": _sha(requirements.with_name("reference-requirements.txt")),
                 "requirements_drift": [f"gymnasium: installed {versions['gymnasium']}, declared 1.1.1"]
                     if versions["gymnasium"] != "1.1.1" else [],
                 "platform_source_sha256": {name: _sha(Path(__file__).with_name(name))
