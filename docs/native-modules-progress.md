@@ -1508,3 +1508,48 @@ robodojo-three-seeds-web.png / -http.json。此处仅覆盖正常宽屏登记页
 缩放、运行状态或完整原生评测已验证。三组测试退出且lsof无引用后，保存清单并
 清理1,297文件、54,882,148字节、178测试链接；robodojo-three-seeds-fixtures-*。
 实际资产/权重下载仍在进行，原生闭环、每种权重GPU推理和正式全量计划仍待完成。
+
+### 当前 LIBERO 三模型前向、输入语义与前端闭环（2026-11-09）
+
+在 ec796af 上从真实模型页重新验证当前安装，π0.5 / OFT / GR00T 新记录分别为
+8cf882009a85405e / 9d207334f7294910 / f59d60ff95b54b7e，全部 READY；耗时
+71.87 / 30.83 / 62.75 秒。旧记录不修改。模型选择框显示短 ID，避免同名新旧版本
+无法区分；native-model-version-label-build.log 构建通过，浏览器已核对标签。
+
+三模型均通过前端选择已有自定义方案 pp-e98ac682745b41079172d16af2826a9e，
+预览、冻结并提交：LIBERO10 两任务、每任务2例、3评分步、seed10000、2并行环境。
+新执行 OFT lbr-d466d53be39a4a0c97de92d64ac6f10f / run f64d2fc9549542aa，
+π0.5 lbr-427ec063c80e4230bd1b1415c646a929 / run 968dfa345be148fe，
+GR00T lbr-4b976e88c10c44ee806b38a10726d886 / run 436dfedb2d6743cf。
+均完成4例、成功0、执行异常0，清理完成；每次6次动作批、4次模型前向、2次reset，
+按原生向量环境索引调用、只在开始设策略seed。3步预算仅验证链路，不能作为成绩。
+12段关联录像逐文件摘要及完整ffmpeg解码通过，每段4帧；冻结结果中的
+video_decode_verified 仍为 false，外部读回没有回写旧结果。浏览器实际播放GR00T
+首例到结束，128×128、0.2秒、readyState4、无媒体错误；截图
+libero-groot-case-video-played.png。运行态截图 libero-oft-native-ui-running.png。
+
+当前原生fixture的 CPU 输入映射也与固定官方函数对照：π0.5 两图像/状态、OFT
+两图像/归一化状态、GR00T 两视频字段/七状态字段及语言均逐值一致。使用原始函数体，
+未改写上游。OFT 首次诊断误从 config.json 读取统计而失败，修正为官方
+ dataset_statistics.json 后通过；后续重复宿主检查不算独立验收。此项只证明输入
+预处理映射，不证明模型输出、原生摄像机分辨率或完整评测协议等价。当前原生metric
+128像素图像经明确的模型侧转换输入checkpoint，不冒充官方模型256像素评测配方。
+
+精简证据位于 maintenance/native-modules-20261108：libero-current-forward-2-summary.json、
+libero-native-{oft,pi05,groot}-ui-readback.json、{pi05,oft,groot}-current-native-preprocessing.json。
+这些小型当前结果、录像和固定输入继续供后续对照；无临时pytest夹具。本轮未跑全量，
+浏览器实际缩放矩阵仍未验证；G1继续，G2尚未开始，整个依赖链尚不能合入main。
+
+### RoboDojo 下载续传状态（2026-11-09）
+
+完整资产下载10达到4小时外层预算并退出143；确认PID711256/711257均退出、锁可取得后，
+启动下载11（session77264，robodojo-full-assets-download-11.log），复用全部已下载内容。
+下载10最后进度12,500文件、35,716,558,085字节，不能据此称完整安装成功。
+
+seed1/2此前HTTPS低吞吐但有写入，停止所属进程后尝试既有aria2。4个HTTPS连续前缀
+复制并SHA核对，共472,091,611字节，原件保留；清单 robodojo-seed-aria2-prefix-reuse.json。
+aria2遇TLS连接提前终止，未关闭证书检查；确认其父子进程退出后恢复HTTPS断点续传。
+现为seed1 PID762368 / session66967 / 8 workers，seed2 PID762381 / session38217 /
+4 workers，日志 robodojo-pi05-seed{1,2}-download-3.log。失败aria2临时副本暂保留，
+安装成功且验证保留副本后再清理；不把稀疏aria2文件大小当连续下载长度。资产和权重
+仍未全部就绪，不使用下载中的资产启动原生评测，未修改驱动或任何环境依赖。

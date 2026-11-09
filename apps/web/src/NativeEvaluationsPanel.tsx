@@ -322,7 +322,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
         {qualifiedModel && <label>{benchmark === 'libero' ? '模型版本' : '已验证模型'}<select disabled={!!busy} value={modelId} onChange={e => setModelId(e.target.value)}>
           <option value="">{benchmark === 'libero' ? '选择已有前向记录' : '选择当前前向资格'}</option>
           {options.data?.models?.items.map(row => <option key={row.id || 'uninstalled'} value={row.id || ''} disabled={row.status !== 'READY'}>
-            {row.name} · {row.status === 'READY' ? (benchmark === 'libero' ? '待当前身份核验' : '前向通过') : row.status === 'VALIDATING' ? '验证中' : '需要验证'}
+            {row.name}{row.id ? ` · ${row.id.slice(0, 8)}` : ''} · {row.status === 'READY' ? (benchmark === 'libero' ? '待当前身份核验' : '前向通过') : row.status === 'VALIDATING' ? '验证中' : '需要验证'}
           </option>)}
         </select></label>}
         {benchmark === 'robodojo' && <label>已安装资产范围<select disabled={!!busy} value={asset} onChange={e => setAsset(e.target.value)}><option value="assets">完整官方资产</option>
