@@ -61,6 +61,7 @@ export const coverageLabel = (plan: PlanSummary) => plan.reference_selected_case
 export const parameterFields = [
   ['episodes', '每配置回合数'], ['max_steps', '评分步数上限'], ['max_time_seconds', '执行时间上限（秒）'],
   ['warmup_steps', '初始化等待步数'], ['eval_seeds', '评测种子'], ['initial_state_indices', '保存初态索引'],
+  ['use_mp', '并行环境（true/false）'], ['num_procs', '最大并行环境数'],
   ['robot_id', '机器人本体'], ['controller', '控制方式'],
 ] as const
 
@@ -71,6 +72,10 @@ export function buildSelection(protocol: Protocol, coverage: 'complete' | 'subse
     const value = raw.trim()
     if (!value) continue
     if (protocol.allowed_overrides && !protocol.allowed_overrides.includes(field)) throw new Error('该协议不允许调整此参数：' + field)
+    if (field === 'use_mp') {
+      if (!['true', 'false'].includes(value)) throw new Error('并行环境请填写true或false。')
+      overrides[field] = value === 'true'; continue
+    }
     if (field === 'robot_id' || field === 'controller') {overrides[field] = value; continue}
     if (field === 'eval_seeds' || field === 'initial_state_indices') {
       const parts = value.split(',').map(item => item.trim())

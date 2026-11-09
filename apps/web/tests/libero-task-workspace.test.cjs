@@ -121,16 +121,6 @@ test('changing case page cancels a late open-run navigation',async()=>{
  find(h,'/protocol-executions/execution/cases?offset=0&limit=25')[0].resolve({items:[{case_id:'first',configuration_id:'config',episode_index:0,scenario:{},status:'READY',blockers:[],attempts:[],run_id:'run',run_deleted:false,result:null}],total:26});await h.flush()
  button(h,'打开关联运行').props.onClick();await h.flush();const pending=find(h,'/runs/run')[0];h.update({navigation:nav({execution:'execution',area:'cases',caseOffset:'25'})});assert.equal(pending.init.signal.aborted,true);pending.resolve({id:'run'});await h.flush();assert.equal(opened,false);h.unmount()
 })
-test('legacy cross-benchmark model link mounts the fixed LIBERO workspace without compatibility or launch requests',async()=>{
- const h=harness('ModelCenter.tsx',{routeHash:'#/evaluation/libero?model=fixed-model&benchmark=robotwin',refreshToken:0,benchmarks:[],showNotice(){},onCreated(){}})
- const workspace=nodes(h.tree).find(n=>n?.type?.name==='LiberoTasksWorkspace')
- assert.ok(workspace);assert.equal(workspace.props.navigation.get('model'),model.id)
- assert.equal(stateModule.exports.liberoTaskPage(workspace.props.navigation),'new')
- assert.equal(h.requests.length,0);assert.equal(control(h,'select','执行算法'),undefined)
- h.route('#/evaluation/libero?page=quick');await h.flush()
- assert.equal(stateModule.exports.liberoTaskPage(nodes(h.tree).find(n=>n?.type?.name==='LiberoTasksWorkspace').props.navigation),'list')
- assert.equal(h.requests.length,0);h.unmount()
-})
 
 test('Libero comparison entry carries the selected execution instead of only the plan',async()=>{
  const h=harness('ProtocolExecutionPanel.tsx',{active:true,plan:leafPlan,navigation:nav({execution:'execution'})})

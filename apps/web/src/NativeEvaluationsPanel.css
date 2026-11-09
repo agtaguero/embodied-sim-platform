@@ -13,6 +13,7 @@
 .native-eval-form input, .native-eval-form select, .native-eval-budget input { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid #ccd4df; border-radius: 8px; box-sizing: border-box; }
 .native-eval-budget { max-width: 300px; margin: 16px 0; }
 .native-eval-stream { min-width: 0; border-top: 1px solid #e3e8ef; padding-top: 16px; }
+.native-eval-case code { overflow-wrap: anywhere; }
 .native-eval-case { margin-top: 20px; border-top: 1px solid #e3e8ef; padding-top: 16px; }
 .native-eval-videos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .native-eval-videos figure { margin: 0; min-width: 0; }

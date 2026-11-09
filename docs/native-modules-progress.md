@@ -1196,3 +1196,25 @@ LIBERO写/重放入口；为当前模型生成新准入记录，核对真实模�
 完成的134个临时fixture文件共627,784字节已按清单清理，保留
 `libero-relocation-fixtures-{plan.json,cleanup.jsonl}`；正式数据、缓存不变。
 G1继续前端切换及旧写入口退役，尚未执行完整回归；G2未开始。
+
+### LIBERO前端原生工作台切换（2026-11-09）
+
+LIBERO页改用六基准共用NativeEvaluationsPanel，连接`/libero-executions`，冻结所选
+checkpoint而不调用RoboTwin/RoboCasa的模型验证接口。新版方案默认v2，显示并支持
+原生use_mp/num_procs许可调整，严格解析布尔值。展示整段任务序列、每任务次数、
+并行数、选定套件统计、逐案例初态摘要/成功步/agentview录像，录像失败单独说明。
+旧前向记录显示“待当前身份核验”，不把READY历史记录当作当前原生通过。模型验证
+链接携带实际算法；安装说明更新为独立envs路径。旧组件和写API下一步统一退役。
+
+`libero-native-ui-tests-final.log`73项通过，`libero-native-ui-build-final.log`构建通过
+（既有大chunk提示）。首轮两个新测试失败分别为文本空格断言和测试harness未加载
+external-models，已修正；初轮日志保留。未运行全量平台或大预算回归。
+
+真实浏览器前端创建`pp-e98ac682745b41079172d16af2826a9e`：2个LIBERO-10任务×2次×
+3评分步、2并行，自定义差异清楚展示。OFT预检准确拒绝代码/环境变化前的旧资格，
+没有创建执行或启动回合；该计划保留给后续当前模型验证。760×900和1265×900截图
+及可见DOM检查无横向溢出/文字重叠，响应式过渡动画完成后侧栏正确收起。加载和
+资格失败状态已检查；运行/完成、案例视频的真实UI检查与浏览器缩放仍待完成。
+证据`libero-native-ui-development.json`及`libero-native-ui-{narrow,wide}.jpg`。
+开发服务器确认50条运行均终态后安全重启，当前server24/PID733945；下载10/PID711257
+仍活跃约1小时46分，未打断。G1未完成、G2未开始；不合入main、不推送。

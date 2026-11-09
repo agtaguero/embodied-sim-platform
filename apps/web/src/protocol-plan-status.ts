@@ -12,6 +12,11 @@ export type ProtocolInfo = {
 
 const liberoModels = '支持 LIBERO Panda 接口的固定模型版本；模型资格需在执行页核对。'
 const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
+  'libero-benchmark-default.v2': {
+    title: 'LIBERO · 原生基准默认 v2', benchmark: 'LIBERO', label: '基准作者默认规则 · 待完整验收', view: 'libero',
+    modelScope: 'OFT、GR00T的LIBERO-10专属checkpoint；π0.5已登记五套件，均需当前前向资格。',
+    reason: '原始metric每任务20次、最多20并行、初态0–19、128×128相机、5步零动作等待、600评分步。130任务目录共2600例，按套件分别统计；同一策略RNG跨任务连续。官方模型成绩的可比性另行验证。',
+  },
   'libero-benchmark-default.v1': {
     title: 'LIBERO · 基准默认协议', benchmark: 'LIBERO', label: '基准作者默认规则', view: 'libero',
     modelScope: liberoModels,

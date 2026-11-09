@@ -4,6 +4,7 @@ const {test} = require('node:test')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
 const source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8'), moduleHarness = {exports: {}}
 const prefix = source.slice(0, source.indexOf("test('"))
+  .replace("if (dependency === './api')", "if (dependency === './external-models') return load('external-models.ts'); if (dependency === './api')")
   .replace('module, exports: module.exports, AbortController', "crypto: require('node:crypto').webcrypto, Error, module, exports: module.exports, AbortController")
 vm.runInNewContext(prefix + '\nmodule.exports={harness,nodes,text,find};', {require, module: moduleHarness, __dirname, setImmediate, Error, AbortController, URLSearchParams, Event, console})
 const {harness,nodes,text,find} = moduleHarness.exports
@@ -249,5 +250,57 @@ test('RoboCasa evidence pages tasks and binds the exact native video', async () 
   const videos=nodes(h.tree).filter(n=>n?.type==='video')
   assert.equal(videos.length,1)
   assert.equal(videos[0].props.src,'/api/robocasa-serial-executions/e/streams/s/attempts/r/cases/case%2F25/videos/agentview_left')
+  h.unmount()
+})
+
+test('LIBERO binds current checkpoint and shows suite compatibility without using serial model APIs', async () => {
+  const h=start('libero',{page:'new',plan:'p',model:'oft'})
+  assert.equal(h.requests[0].url,'/libero-executions/options?offset=0&limit=25')
+  assert.equal(button(h,'核验安装与方案').props.disabled,true)
+  h.requests[0].resolve({plans:{items:[{id:'p',name:'LIBERO native',protocol_id:'libero-benchmark-default.v2',archived:false}],total:1},
+    models:{items:[{id:'oft',name:'OFT',status:'READY',algorithm:'openvla-oft',supported_suites:['libero_10']}]}})
+  await h.flush()
+  assert.match(text(h.tree),/每任务20次、20并行环境/)
+  assert.match(text(h.tree),/libero_10/)
+  assert.equal(button(h,'验证当前模型'),undefined)
+  const link=nodes(h.tree).find(n=>n?.type==='a'&&text(n).includes('验证当前版本'))
+  assert.match(link.props.href,/algorithm=openvla-oft/)
+  button(h,'核验安装与方案').props.onClick();await h.flush()
+  const request=find(h,'/libero-executions/preview')[0]
+  assert.deepEqual(JSON.parse(request.init.body),{plan_id:'p',name:'LIBERO 原生评测',model_id:'oft'})
+  request.resolve(preview);await h.flush()
+  assert.equal(button(h,'冻结并创建任务').props.disabled,false)
+  h.update({navigation:new URLSearchParams({page:'new',plan:'p',model:'unqualified'})});await h.flush()
+  assert.equal(button(h,'冻结并创建任务').props.disabled,true)
+  assert.equal(button(h,'核验安装与方案').props.disabled,true)
+  h.unmount()
+})
+
+test('LIBERO evidence keeps saved states, native steps, selected-suite scores and recording failures explicit', async () => {
+  const cases=Array.from({length:26},(_,i)=>({case_id:`case/${i}`,task_id:'libero_10/task',suite:'libero_10',episode_index:i,
+    success:i===0,steps:3,first_success_step:i===0?2:null,initial_state_sha256:'a'.repeat(64),
+    video:i===25?null:{size_bytes:99},media:i===25?{status:'error',error:'encoder unavailable'}:{status:'complete'}}))
+  const result={benchmark_id:'libero',status:'completed',completed_cases:26,execution_errors:0,metrics:{success:1/26},
+    video_decode_verified:false,suites:[{suite:'libero_10',task_ids:['libero_10/task'],success_rates:[1/26]}],cases}
+  const h=harness('NativeEvaluationsPanel.tsx',{result,path:'/libero-executions/e/streams/s/attempts/r'},undefined,'NativeEvidence')
+  assert.match(text(h.tree),/不代表完整套件或可比官方成绩/)
+  assert.match(text(h.tree),/首次成功步\s+2/)
+  assert.doesNotMatch(text(h.tree),/最后一步的 done|success_once/)
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='video').length,25)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='video').props.src,'/api/libero-executions/e/streams/s/attempts/r/cases/case%2F0/videos/agentview')
+  nodes(h.tree).find(n=>n?.props?.total===26 && typeof n.props.onChange==='function').props.onChange(25);await h.flush()
+  assert.match(text(h.tree),/初态\s+25/)
+  assert.match(text(h.tree),/encoder unavailable/)
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='video').length,0)
+  h.unmount()
+})
+
+test('LIBERO model deep links mount only the native workspace and preserve selected model', () => {
+  const h=harness('ModelCenter.tsx',{routeHash:'#/evaluation/libero?page=new&model=oft',refreshToken:0,benchmarks:[],showNotice(){},onCreated(){}})
+  const workspace=nodes(h.tree).find(n=>n?.type?.name==='NativeEvaluationsPanel')
+  assert.equal(workspace.props.benchmark,'libero')
+  assert.equal(workspace.props.navigation.get('model'),'oft')
+  assert.equal(nodes(h.tree).some(n=>n?.type?.name==='LiberoTasksWorkspace'),false)
+  assert.equal(h.requests.length,0)
   h.unmount()
 })

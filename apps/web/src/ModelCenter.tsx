@@ -11,7 +11,6 @@ import ProtocolPlansPanel from './ProtocolPlansPanel'
 import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
 import NativeEvaluationsPanel from './NativeEvaluationsPanel'
 import ProtocolComparisonPanel from './ProtocolComparisonPanel'
-import LiberoTasksWorkspace from './LiberoTasksWorkspace'
 import {useWorkspaceRoute, navigateWorkspace} from './workspace-navigation'
 import './evaluation-workspace.css'
 import type { Benchmark, Model, PretrainedModel, Run } from './api'
@@ -148,7 +147,7 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     {MODEL_ALGORITHMS.filter(item => externalVisited.current.has(item.id)).map(item => <div key={item.id} hidden={modelTab !== 'external' || item.id !== algorithmId}><ExternalModelRegistry active={view === 'models' && modelTab === 'external' && item.id === algorithmId} algorithm={item} refreshToken={refreshToken} onChanged={refresh} onSelect={id => void selectExternalModel(id)}/></div>)}
     </div>
     {visited.current.has('libero') && <div hidden={view !== 'libero'}>
-      <LiberoTasksWorkspace refreshToken={refreshToken} active={view === 'libero'} navigation={navigation('libero')} onSelectRun={onSelectRun}/>
+      <NativeEvaluationsPanel benchmark="libero" refreshToken={refreshToken} active={view === 'libero'} navigation={navigation('libero')} onNavigate={patch => updateLocation('libero', patch)}/>
     </div>}
     {visited.current.has('protocols') && <div hidden={view !== 'protocols'}><ProtocolPlansPanel active={view === 'protocols'} navigation={navigation('protocols')} refreshToken={refreshToken} onNavigate={patch => updateLocation('protocols', patch)}/></div>}
     {visited.current.has('robotwin') && <div hidden={view !== 'robotwin'}><NativeEvaluationsPanel benchmark="robotwin" refreshToken={refreshToken} active={view === 'robotwin'} navigation={navigation('robotwin')} onNavigate={patch => updateLocation('robotwin', patch)}/></div>}

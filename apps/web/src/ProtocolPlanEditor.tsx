@@ -36,7 +36,7 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
   useEffect(() => {onDirtyChange(dirty)}, [dirty, onDirtyChange])
   useEffect(() => {
     if (protocolId || !active) return
-    const preferred = catalog.find(item => item.id === 'libero-benchmark-default.v1')
+    const preferred = catalog.find(item => item.id === 'libero-benchmark-default.v2')
     const first = preferred || catalog.find(item => protocolInfo(item.id).canCreatePlan)
     if (first) setProtocolId(first.id)
   }, [active, catalog, protocolId])
@@ -138,7 +138,8 @@ export default function ProtocolPlanEditor({catalog, source, sourceKind = 'plan'
     const distinct = [...new Set((selectedConfigurations.length ? selectedConfigurations : configurations).map(item => displayValue(item[field])))]
     return distinct.length === 1 ? distinct[0] : distinct.length ? `按配置分别取值（${distinct.length} 种）` : displayValue(protocol?.defaults?.[field])
   }
-  const fields = parameterFields.filter(([key]) => key !== 'initial_state_indices' || protocol?.benchmark_id === 'libero')
+  const fields = parameterFields.filter(([key]) => (key !== 'initial_state_indices' || protocol?.benchmark_id === 'libero')
+    && (!['use_mp', 'num_procs'].includes(key) || configurations.some(row => key in row) || key in (protocol?.defaults || {})))
     .map(([key, label]) => [key, key === 'eval_seeds' && protocolId === 'simpler-octo-bridge.v1' ? '策略 RNG' : label] as const)
   const overrideFields = fields.filter(([key]) => !protocol?.allowed_overrides || protocol.allowed_overrides.includes(key))
   const info = protocolInfo(protocolId)

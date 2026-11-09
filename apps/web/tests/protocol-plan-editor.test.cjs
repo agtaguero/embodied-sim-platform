@@ -79,7 +79,7 @@ test('pending native execution still permits planning while fixed controls remai
 })
 
 test('new drafts prefer benchmark author defaults while explicit legacy sources keep their identity', async () => {
-  const benchmark = protocol('libero-benchmark-default.v1')
+  const benchmark = protocol('libero-benchmark-default.v2')
   const withCurrent = [...catalog, benchmark]
   const fresh = editor({catalog: withCurrent})
   assert.equal(find(fresh, '/evaluation-protocols/' + benchmark.id).length, 1)
@@ -300,4 +300,23 @@ test('explicit protocol replacement clears lineage, while cancelling preserves i
   assert.doesNotMatch(text(h.tree),/来源\s*任务集/);await scope(h);await preview(h,summary({protocol:{id:next.id,sha256:next.sha256}}))
   button(h,'保存为新方案').props.onClick();await h.flush()
   assert.equal(JSON.parse(find(h,'/protocol-plans')[0].init.body).source,undefined);h.unmount()
+})
+
+test('native LIBERO parallel parameters preserve boolean semantics and reject ambiguous text', async () => {
+  const value={...protocol('libero-benchmark-default.v2'),allowed_overrides:['episodes','eval_seeds','max_steps','use_mp','num_procs']}
+  value.configurations=value.configurations.map(row=>({...row,use_mp:true,num_procs:20,episodes:20,warmup_steps:5}))
+  const h=editor({catalog:[value]})
+  find(h,'/evaluation-protocols/'+value.id)[0].resolve(value);await h.flush()
+  await scope(h);await parameters(h)
+  assert.match(text(h.tree),/并行环境（true\/false） true/)
+  checkbox(h).props.onChange({target:{checked:true}});await h.flush()
+  input(h,'调整并行环境（true/false）').props.onChange({target:{value:'maybe'}});await h.flush()
+  button(h,'生成确认预览').props.onClick();await h.flush()
+  assert.match(text(h.tree),/请填写true或false/)
+  assert.equal(find(h,'/protocol-plans/preview').length,0)
+  input(h,'调整并行环境（true/false）').props.onChange({target:{value:'false'}})
+  input(h,'调整最大并行环境数').props.onChange({target:{value:'2'}});await h.flush()
+  button(h,'生成确认预览').props.onClick();await h.flush()
+  assert.deepEqual(JSON.parse(find(h,'/protocol-plans/preview')[0].init.body).overrides,{use_mp:false,num_procs:2})
+  h.unmount()
 })
