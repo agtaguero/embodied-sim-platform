@@ -2180,3 +2180,11 @@ cotrain:Pi_05条目明确联合训练、Aloha-AgileX、50任务、每任务100�
 证明与本次完全同身份。g1-robotwin-published-reference-review.json保存快照摘要、
 当前权重来源、已完成10配置的任务对应及比较缺口；official_score_comparable=false，
 不授予完整计划成绩或原生等价资格。本轮仅公开元数据读取，没有下载权重或更改环境。
+
+### ManiSkill当前验收说明同步（2026-11-10）
+
+maniskill-native-evaluation.md现以既有520例完整读回为当前状态，将开发冒烟的待办
+明确标为当时状态；保留人工state对照、两回合独立原生对照各自的证明范围。
+复用g1-maniskill-full-readback.json核对26调用、520例、404次success_once、
+189次success_at_end和36320解码帧，未重新执行模型、解码或修改资格。
+本项仅文档更新，检查差异与证据文件存在性；原生队列继续运行。
