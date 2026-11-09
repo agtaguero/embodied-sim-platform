@@ -39,6 +39,12 @@
 调用成功后由owner终止的策略进程可以保留原始 `-15`，不能因此误判任务失败。
 脚本拒绝未完成调用与执行异常，不修改封存资格，也不单独证明完整评测计划通过。
 
+`readback_native_sequence.py` 使用同样的CLI参数，核验一个完整的LIBERO或RoboCasa序列。
+通过 `python -m scripts.validation.readback_native_sequence` 运行；它复用两基准已有采集器，
+从磁盘原始请求重新核对任务/初态/结果/媒体摘要，再复用上述单线程完整解码函数。
+LIBERO额外核对媒体清单、帧尺寸与 `frames = steps + 1`；RoboCasa保留上游录像采样，
+不把控制步数当录像帧数。任何不一致直接失败；输出不改写原结果中的资格或解码标记。
+
 `validate_octo_policy_transport.py` 使用保留的 Simpler 原生相机输入，分别启动独立的
 Octo 直接调用进程和平台实际 `octo_worker`。安装及权重完成后，检查 GPU 空闲并加载
 上述运行环境变量，使用控制面 Python 运行：

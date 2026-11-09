@@ -2127,3 +2127,24 @@ checkpoint、资产及环境摘要，因此“存在发布参考”不等于“�
 同期RoboTwin blocks_ranking_size:easy（951a6ee27dc24acc）完成100例，38次原生成功，
 零执行异常/排除，100段录像97082帧读回通过，累计700例；证据g1-robotwin-readback-同run.json。
 下一配置blocks_ranking_size:hard（678fba6bc92443be）已运行，余92配置排队。
+
+### LIBERO/RoboCasa长序列自动读回准备（2026-11-10）
+
+新增scripts/validation/readback_native_sequence.py，复用现有两基准采集器，从原始请求、
+原生结果与任务证据重新采集并逐字段对比封存结果，再复用RoboDojo工具的媒体解码函数。
+核验预期执行/案例预算、完整回收、案例唯一性和全部录像；LIBERO核对媒体清单与
+steps+1帧数，RoboCasa保留原生采样规则，不自行假设每控制步一帧。工具仅作外部审计，
+不改变生产实现、运行身份或原生资格。
+
+定向测试5项通过，覆盖完整读回、缺少预算、原生证据与封存结果不同、帧数不一致和
+解码器失败传播。现有OFT四例f64d2fc9549542aa及RoboCasa两例9f0fac45cd064138重读成功，
+6段录像分别16/677帧，未重新执行模型或任务；报告libero-general-readback-同run.json、
+robocasa-general-readback-同run.json。测试10文件/4500字节已核验无引用后按清单清理，
+日志与native-sequence-readback-tests-prune*保留。
+
+三项只读监控现均存活：RoboTwin session78327；RoboDojo session91176，
+g1-robodojo-watch-readback.py每5分钟检查162调用；LIBERO/RoboCasa session72662，
+g1-native-sequences-watch-readback.py每5分钟检查五条共8000例序列。后两者已实际读取
+API确认全部排队，未声称已读回全量。完成后校验冻结case_ids，再生成带工具摘要的报告；
+既有报告匹配输入摘要时跳过，异常停止审计并保留traceback，不停止或重启原生任务。
+这些监控不修改数据库或申请额外GPU执行租约，服务755035持续运行。
