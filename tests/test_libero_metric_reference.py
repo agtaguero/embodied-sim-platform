@@ -11,8 +11,8 @@ import pytest
 
 torch = pytest.importorskip('torch', reason='Complete LIBERO metric test needs the dedicated native environment')
 
-from local_platform.protocol_execution.reference import load_metric, MetricAlgorithm
-from local_platform.protocol_execution import metric_evidence
+from local_platform.libero_execution.reference import load_metric, MetricAlgorithm
+from local_platform.libero_execution import metric_evidence
 from local_platform.runners.libero import _configure_source
 from local_platform.vla.libero_metric import MetricPolicy
 

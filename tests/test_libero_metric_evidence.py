@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
-from local_platform.protocol_execution import metric_evidence as evidence
+from local_platform.libero_execution import metric_evidence as evidence
 
 
 @pytest.mark.parametrize('close_error', [False, True])

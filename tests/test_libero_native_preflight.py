@@ -15,7 +15,6 @@ def fixture(tmp_path, monkeypatch):
     project = Path(__file__).resolve().parents[1]
     paths = list((project / 'local_platform/libero_execution').glob('*.py'))
     paths += [project / 'local_platform' / name for name in (
-        'protocol_execution/reference.py', 'protocol_execution/metric_evidence.py', 'protocol_execution/contract.py',
         'runners/libero.py', 'native_execution_service.py', 'native_rpc_invocation.py', 'native_policy_rpc.py',
         'native_episode_media.py', 'native_processes.py', 'native_input_identity.py', 'media.py', 'runtime_identity.py',
         'runtime_paths.py', 'model_control.py', 'model_entry/control.py')]

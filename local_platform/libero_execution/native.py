@@ -71,7 +71,7 @@ def inspect_inputs(task_ids, workspace):
     """Run in the dedicated LIBERO interpreter, without constructing environments."""
     identity = libero.source_identity()
     libero._configure_source(Path(workspace), identity['source_path'])
-    from ..protocol_execution.reference import load_metric
+    from .reference import load_metric
     load_metric(identity['source_path'])  # Verify complete native imports and pinned files.
     rows, _ = _tasks(identity, task_ids)
     return {'source': identity, 'tasks': rows}
@@ -83,7 +83,7 @@ def prepare(config, output):
     if identity != config['inputs']['source']:
         raise ValueError('Native LIBERO source or assets differ from the frozen invocation')
     libero._configure_source(Path(output), identity['source_path'])
-    from ..protocol_execution.reference import load_metric
+    from .reference import load_metric
     metric = load_metric(identity['source_path'])
     rows, selections = _tasks(identity, [row['task_id'] for row in config['inputs']['tasks']])
     if rows != config['inputs']['tasks']:

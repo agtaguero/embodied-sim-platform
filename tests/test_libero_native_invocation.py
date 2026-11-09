@@ -106,7 +106,7 @@ def test_changed_assets_stop_worker_before_policy_connection(spec, monkeypatch):
 
 
 def test_changed_language_stops_worker_before_policy_connection(spec, monkeypatch):
-    from local_platform.protocol_execution import reference
+    from local_platform.libero_execution import reference
     monkeypatch.setattr(native.libero, 'source_identity', lambda: {'source_path': '/fixture'})
     monkeypatch.setattr(native.libero, '_configure_source', lambda *args: None)
     monkeypatch.setattr(reference, 'load_metric', lambda *args: None)

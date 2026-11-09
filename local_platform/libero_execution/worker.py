@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 
 from ..native_policy_rpc import Client
-from ..protocol_execution.metric_evidence import evaluate_sequence
-from ..protocol_execution.reference import MetricAlgorithm
+from .metric_evidence import evaluate_sequence
+from .reference import MetricAlgorithm
 from .native import prepare
 
 

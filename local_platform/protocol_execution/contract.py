@@ -9,18 +9,13 @@ from local_platform.evaluation_protocols import get_protocol, verify_plan
 from local_platform.evaluation_protocols.catalog import digest
 from local_platform.integration.bindings import validate_binding, digest as binding_digest
 
+from ..libero_execution.reference import REFERENCE_SOURCE_FILES
+
 PROFILE = "libero-full130-platform-adapter.v2"
 REFERENCE_PROFILE = "libero-full130-reference.v1"
 BENCHMARK_PROFILE = "libero-benchmark-default.v1"
 SUPPORTED_PROTOCOLS = (BENCHMARK_PROFILE, REFERENCE_PROFILE, PROFILE)
-REFERENCE_SOURCE_FILES = {
-    "libero/lifelong/main.py": "90bf55a80edaf13856615d5483cbb6ad6f4973bce4dc2ca8915a956bf52841b2",
-    "libero/lifelong/evaluate.py": "84dea8f168406884e460acd5df9d2dcab5802e297b9a7b4333a5c17fcb24b50f",
-    "libero/lifelong/metric.py": "4fe37407f23cd9c1ceb4c93670f308d2fed6d34b2c2139d86123702c849cabcb",
-    "libero/configs/eval/default.yaml": "e9775e56a15317666ee8248f7e9d59072b9469c0f7346dc3ed496484657c6bcd",
-    "libero/configs/data/default.yaml": "6420503737cc6bff439f43dec5120c73fa285b9307cc58f27ba7b5c643184fef",
-    "libero/libero/envs/venv.py": "a970353a592190152f313424738b05457f8e10cbafc7303c756b85aa9425d1e7",
-}
+
 REQUEST_SCHEMA = "libero-protocol-execution-request.v1"
 RESULT_SCHEMA = "libero-protocol-execution-result.v1"
 MAX_REQUEST_BYTES = 64 * 1024**2

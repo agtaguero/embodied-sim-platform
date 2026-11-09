@@ -52,7 +52,7 @@ def run(source, output, steps=600, episodes=2):
     runner._configure_source(output, str(source))
     from libero.libero import benchmark
     from libero.libero.envs import OffScreenRenderEnv
-    from local_platform.protocol_execution.reference import load_metric
+    from local_platform.libero_execution.reference import load_metric
     suite, index, native_task = runner.native_task(benchmark, task)
 
     def control_seed():

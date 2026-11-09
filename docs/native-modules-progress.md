@@ -1184,3 +1184,15 @@ GR00T82包/3.12.14，均通过自身环境路径和元数据边界检查；对�
 后续：将完整原生metric/观察器依赖移出旧protocol_execution，再切换前端和退役旧
 LIBERO写/重放入口；为当前模型生成新准入记录，核对真实模型与原生流程后，待全部
 代码完成统一前端全量回归。G1未完成、G2尚未开始，不合入main或推送。
+
+### LIBERO原生依赖独立（2026-11-09）
+
+完整原生metric加载器和逐lane证据观察器已移到`libero_execution`。新版预检身份
+不再冻结旧protocol_execution三个文件；旧契约暂复用新加载器的来源清单，便于随后
+退役旧写入口而不误删新版执行依赖。迁移不改变原生评测算法或策略调用语义。
+
+`libero-native-relocation-tests.log`32项通过；独立LIBERO解释器加载原始metric的
+`libero-native-relocation-reference-tests.log`另2项通过（14项上游弃用警告）。
+完成的134个临时fixture文件共627,784字节已按清单清理，保留
+`libero-relocation-fixtures-{plan.json,cleanup.jsonl}`；正式数据、缓存不变。
+G1继续前端切换及旧写入口退役，尚未执行完整回归；G2未开始。

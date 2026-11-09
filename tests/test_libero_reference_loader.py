@@ -5,7 +5,7 @@ from types import ModuleType
 
 import pytest
 
-from local_platform.protocol_execution import reference
+from local_platform.libero_execution import reference
 
 
 def test_source_drift_rejected_before_import(tmp_path, monkeypatch):
