@@ -1,4 +1,4 @@
-"""Acquire only pinned RoboDojo assets or the seed-zero inference checkpoint.
+"""Acquire only pinned RoboDojo assets or the three matched Pi05 inference checkpoints.
 
 Uses the Python standard library, separately from the simulation and policy
 environments. No training state is downloaded. Interrupted HTTPS transfers resume
@@ -160,7 +160,7 @@ def acquire(root, item, spec, offline, transport="https", connections=1):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("component", choices=("assets", "assets-stack-bowls-seed0", "pi05-seed0"))
+    parser.add_argument("component", choices=("assets", "assets-stack-bowls-seed0", "pi05-seed0", "pi05-seed1", "pi05-seed2"))
     parser.add_argument("--destination", required=True, type=Path)
     parser.add_argument("--inventory", type=Path, help="Previously saved normalized inventory; always digest checked")
     parser.add_argument("--workers", type=int, default=8)
@@ -170,7 +170,7 @@ def main():
     parser.add_argument("--initialize-native", action="store_true",
                         help="Create missing robot configs from verified templates using the native path substitution")
     args = parser.parse_args()
-    if args.initialize_native and args.component == "pi05-seed0":
+    if args.initialize_native and args.component.startswith("pi05-seed"):
         parser.error("--initialize-native applies to asset components, not model weights")
     if not 1 <= args.workers <= 16:
         parser.error("workers must be in [1,16]")

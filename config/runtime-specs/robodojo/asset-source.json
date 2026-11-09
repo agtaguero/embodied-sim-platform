@@ -91,6 +91,28 @@
       "file_count": 271,
       "total_bytes": 464773881,
       "inventory_sha256": "c8296f87fcf7fa478eecdb11f562297eb3e8da8e10034f41c35de29c032a5f43"
+    },
+    "pi05-seed1": {
+      "prefix": "ckpt/RoboDojo/Pi_05/RoboDojo-sim-arx_x5-joint-1/59999",
+      "include": [
+        "params/",
+        "assets/arx_x5_sim/norm_stats.json",
+        "_CHECKPOINT_METADATA"
+      ],
+      "file_count": 18,
+      "total_bytes": 12440763985,
+      "inventory_sha256": "55c2e17a2fceaf87467977c234e459e52b1f94aacdc15d76435f7d9e8e091c0b"
+    },
+    "pi05-seed2": {
+      "prefix": "ckpt/RoboDojo/Pi_05/RoboDojo-sim-arx_x5-joint-2/59999",
+      "include": [
+        "params/",
+        "assets/arx_x5_sim/norm_stats.json",
+        "_CHECKPOINT_METADATA"
+      ],
+      "file_count": 25,
+      "total_bytes": 12441351621,
+      "inventory_sha256": "a606bbd12bf4e14830cc4fe8c92c88c16b16f6719fcf99029dfff267f7a8eb41"
     }
   },
   "notes": [
