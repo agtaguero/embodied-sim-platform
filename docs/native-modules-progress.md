@@ -23,7 +23,7 @@
 | LIBERO | 当前3模型前向；前端各4例；12录像解码；3模型同实例输出对照 | 完整范围评测、协议级原生对照；128像素benchmark不冒充256像素模型配方 |
 | RoboTwin / RoboCasa | 原生小规模闭环；RoboCasa当前资格、两案例初态/资产/录像与策略图已重验 | 正式完整方案；RoboCasa两案例任务成功数0 |
 | ManiSkill / SimplerEnv | 平台回归通过后，前端新建520/576例已全量入队；Simpler首项24例完成 | 等待50次原生调用的完整结果与证据核对 |
-| RoboDojo | 全部资产已校验、seed0真实推理/通信对照、三seed绑定 | seed1/2下载；当前完整资产下真实闭环和全范围验收 |
+| RoboDojo | 全部资产与三seed权重已安装；三seed真实推理/通信对照；完整资产两变体已入队 | 两变体真实闭环结果、全范围原生验收与跨进程差异边界 |
 | G2 原生合成 | 尚未开始；不沿用历史43项MimicGen资格 | G1报告后自动继续全部改造和前端验收 |
 
 当前分支 `codex/native-evaluation`；未合入main、未推送。历史永久删除未获具体范围
@@ -1744,3 +1744,35 @@ assets组件做新预检与原生闭环，不再使用下载中目录。seed1/2 
 继续从前端准备其余完整方案。RoboCasa单split原生步数上界4,522,500，整段重跑
 语义下应依据实测耗时选足够墙钟预算；现有接口已允许30天，不需放松终止/成功规则。
 G1仍未完成，G2尚未开始，当前分支不合入main、不推送，保留所有依赖与恢复材料。
+
+### RoboDojo 三检查点就绪与完整资产重验入队（2026-11-09）
+
+seed1/2 download4均完成installation_verified并退出，宿主PID769054/769079已不存在。
+seed1为18文件12,440,763,985字节，安装摘要
+a290156f54883b3f5c5e2cd63cbe784062e75a1c1c173c5e9498c9a2099fa984；
+seed2为25文件12,441,351,621字节，安装摘要
+a7bb491312790d0cf68a7463a41b184b1df5e691b7cd90284be66e8af9b2d035。
+复用既有断点，没有重装环境、降级驱动或删除下载材料。
+
+复用validate_robodojo_policy_transport.py --paired --seed 1/2，在物理GPU1分别
+执行独立诊断（通过CUDA_VISIBLE_DEVICES映射，报告逻辑设备cuda:0）。启动前检查
+显存与进程；GPU0继续平台队列，GPU1保留桌面/原生框架的小型上下文占用。两个
+诊断各6次真实前向，均退出0；各自3×50×14动作直接调用/WS调用逐值相同，末态
+RNG一致，episode reset不回退RNG。证据robodojo-seed{1,2}-policy-transport-1及
+robodojo-seed12-policy-transport-summary.json。三相机输入仍为合成fixture，不是
+真实RoboDojo观测；独立进程逐位可复现、原生闭环、官方成绩标记均未授予。seed0
+既有跨进程差异结论保留，不能用本次同实例比较掩盖。
+
+前端新方案pp-e4e1e6bd59f94dc3bce474c61fdf5fa8，stack_bowls与stack_bowls_random
+各1例、seed0、原生800步，完整官方资产组件；仅次数/seed子集为custom。当前输入
+预检、冻结与入队均通过，执行rdj-3a6c4fd3f2984f3cb35bfd8978b3072c，两项各3600秒；
+首项run b83dc02484414410，当前两项排队，不称原生执行已通过。截图
+robodojo-full-assets-two-variants-queued.png。沿用当前580.178.04驱动及Isaac Sim5.1，
+等待已有Simpler/ManiSkill完整评测队列，不绕过平台执行容量。
+
+真实页面发现方案目录仍写“仅支持seed0”，已改为三seed按同seed检查点/布局绑定，
+同时明确登记不代表安装或原生验收通过。protocol-plan-status既有7项通过、前端
+构建通过，日志robodojo-three-seed-copy-{tests,build}.log；真实浏览器重新加载后
+详情显示新文案，约600像素宽下换行正常，截图robodojo-three-seed-scope-browser.png。
+仅文案修改，后端完整回归证据不受影响；未为纯文案重复全套GPU/平台测试。
+本轮无pytest大夹具；诊断小型动作/报告保留用于复核。G1进行中，G2尚未开始。

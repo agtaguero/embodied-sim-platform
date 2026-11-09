@@ -67,8 +67,8 @@ export function protocolInfo(id: string): ProtocolInfo {
   if (id === 'robodojo-simulation42.v1') return {
     title: 'RoboDojo · 42 基础任务',
     benchmark: 'RoboDojo', label: '原生验收待完成', view: 'robodojo', canCreatePlan: true,
-    modelScope: '固定 Pi05 / arx_x5 / seed 0 检查点；仅匹配机器人、相机与14维双臂关节动作。',
-    reason: '保留官方参考范围；当前执行仅支持seed 0子集及减少案例预算。环境、原生闭环和录像仍需验收，不提供官方成绩。',
+    modelScope: '已登记 Pi05 / arx_x5 的 seed 0、1、2 检查点，各自绑定同 seed 的布局与14维双臂关节动作。',
+    reason: '官方参考为54配置×3个seed，共6300例。完整范围或自定义子集均逐项核验当前权重、布局与环境；登记不代表已安装或原生验收通过，不提供官方成绩。',
   }
   if (Object.prototype.hasOwnProperty.call(historical, id)) return {
     ...historical[id], label: '历史协议', view: null, canCreatePlan: false,
