@@ -12,13 +12,13 @@ const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/pro
 vm.runInNewContext(code, {module: mod, exports: mod.exports}, {filename: 'protocol-plan-status.ts'})
 const {protocolInfo, planAvailability} = mod.exports
 const supported = [
-  ['libero-benchmark-default.v2', 'libero', '基准作者默认规则 · 待完整验收'],
-  ['robotwin-serial-native.v3', 'robotwin', '官方原生流程 · 待完整验收'],
+  ['libero-benchmark-default.v2', 'libero', '基准作者默认规则'],
+  ['robotwin-serial-native.v3', 'robotwin', '官方原生流程'],
   ['robocasa-target50-pretrain.v3', 'robocasa', '原生同划分评测'],
   ['robocasa-target50-target.v3', 'robocasa', '原生迁移测试'],
-  ['robodojo-simulation42.v1', 'robodojo', '原生验收待完成'],
-  ['maniskill-ppo-readme-example.v1', 'maniskill', '官方示例 · 待原生验收'],
-  ['maniskill-ppo-checkpoints.v1', 'maniskill', '自定义 · 待原生验收'],
+  ['robodojo-simulation42.v1', 'robodojo', '官方原生参考范围'],
+  ['maniskill-ppo-readme-example.v1', 'maniskill', '官方调用示例'],
+  ['maniskill-ppo-checkpoints.v1', 'maniskill', '自定义验证范围'],
 ]
 const record = (id = supported[0][0], overrides = {}) => ({
   archived: false, binding: {catalog_status: 'current', planner_status: 'current'},
@@ -79,9 +79,9 @@ test('ManiSkill metadata distinguishes the official example from custom candidat
     assert.equal(info.canCreatePlan, true)
     assert.equal(info.view, 'maniskill')
     assert.equal(planAvailability(record(id)).canExecute, true)
-    assert.match(info.label, /待原生验收/)
+    assert.doesNotMatch(info.label, /已通过|已验收|可执行/)
   }
-  assert.match(protocolInfo('maniskill-ppo-readme-example.v1').label, /官方示例/)
+  assert.match(protocolInfo('maniskill-ppo-readme-example.v1').label, /官方调用示例/)
   assert.match(protocolInfo('maniskill-ppo-checkpoints.v1').label, /自定义/)
 })
 

@@ -12,12 +12,12 @@ export type ProtocolInfo = {
 
 const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
   'libero-benchmark-default.v2': {
-    title: 'LIBERO · 原生基准默认 v2', benchmark: 'LIBERO', label: '基准作者默认规则 · 待完整验收', view: 'libero',
+    title: 'LIBERO · 原生基准默认 v2', benchmark: 'LIBERO', label: '基准作者默认规则', view: 'libero',
     modelScope: 'OFT、GR00T的LIBERO-10专属checkpoint；π0.5已登记五套件，均需当前前向资格。',
     reason: '原始metric每任务20次、最多20并行、初态0–19、128×128相机、5步零动作等待、600评分步。130任务目录共2600例，按套件分别统计；同一策略RNG跨任务连续。官方模型成绩的可比性另行验证。',
   },
   'robotwin-serial-native.v3': {
-    title: 'RoboTwin · 原生串行 v3', benchmark: 'RoboTwin', label: '官方原生流程 · 待完整验收', view: 'robotwin',
+    title: 'RoboTwin · 原生串行 v3', benchmark: 'RoboTwin', label: '官方原生流程', view: 'robotwin',
     modelScope: 'π0.5 · Aloha-AgileX 双臂专属版本，使用独立 checkpoint 与真实前向资格。',
     reason: '直接运行锁定原生 evaluator。官方参考50任务×100次×两条件，共10000例；自定义次数也改变原生指令生成数量。中断重试从该配置首例开始，不能复用LIBERO单臂模型资格。',
   },
@@ -32,19 +32,19 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
     reason: 'target 使用 pretrain checkpoint 做迁移测试；不表示已使用 target 专属训练权重。',
   },
   'maniskill-ppo-readme-example.v1': {
-    title: 'ManiSkill · 官方 PPO 调用示例', benchmark: 'ManiSkill', label: '官方示例 · 待原生验收', view: 'maniskill',
+    title: 'ManiSkill · 官方 PPO 调用示例', benchmark: 'ManiSkill', label: '官方调用示例', view: 'maniskill',
     modelScope: '固定 PushCube / Panda / 关节增量 PPO 权重；state 观测，无图像输入。',
-    reason: '锁定 v3.0.1 README 的单环境、1000步、seed 1 示例，即20个原生回合。不是通用榜单协议；原生小规模冒烟已有证据，现可核验输入并提交原生执行，完整验收仍待完成。',
+    reason: '锁定 v3.0.1 README 的单环境、1000步、seed 1 示例，即20个原生回合。不是通用榜单协议；输入资格、执行结果及案例证据须分别核验。',
   },
   'maniskill-ppo-checkpoints.v1': {
-    title: 'ManiSkill · 固定 PPO 权重自定义验证', benchmark: 'ManiSkill', label: '自定义 · 待原生验收', view: 'maniskill',
+    title: 'ManiSkill · 固定 PPO 权重自定义验证', benchmark: 'ManiSkill', label: '自定义验证范围', view: 'maniskill',
     modelScope: '11个任务、26组任务/机器人/原生控制模式专属权重，不能互换。',
-    reason: '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；26组已有单回合开发冒烟，完整验收仍待完成。',
+    reason: '每组20回合，步数按任务原生上限计算，共520回合。这是平台自定义范围，不能作为官方默认或成绩；各组合的执行结果和案例证据见具体任务。',
   },
   'simpler-octo-bridge.v1': {
-    title: 'Simpler · Octo 1.0 Bridge 原生脚本', benchmark: 'Simpler', label: '官方脚本 · 待原生验收', view: 'simpler',
+    title: 'Simpler · Octo 1.0 Bridge 原生脚本', benchmark: 'Simpler', label: '官方脚本范围', view: 'simpler',
     modelScope: 'Octo 1.0 small/base 固定权重，仅 WidowX Bridge 四任务，原生第三视角 RGB。',
-    reason: '4任务×2权重×3个策略RNG×24个原生episode ID，共576例。RNG只初始化策略，不作为环境reset seed；自定义预算保留从episode 0开始的前缀。可核验当前安装并提交原生调用，模型闭环与完整验收仍待完成。',
+    reason: '4任务×2权重×3个策略RNG×24个原生episode ID，共576例。RNG只初始化策略，不作为环境reset seed；自定义预算保留从episode 0开始的前缀。输入资格、执行结果及案例证据须分别核验；完成运行不代表官方成绩可比。',
   },
 }
 
@@ -66,7 +66,7 @@ export function protocolInfo(id: string): ProtocolInfo {
   if (Object.prototype.hasOwnProperty.call(protocols, id)) return {...protocols[id], canCreatePlan: true}
   if (id === 'robodojo-simulation42.v1') return {
     title: 'RoboDojo · 42 基础任务',
-    benchmark: 'RoboDojo', label: '原生验收待完成', view: 'robodojo', canCreatePlan: true,
+    benchmark: 'RoboDojo', label: '官方原生参考范围', view: 'robodojo', canCreatePlan: true,
     modelScope: '已登记 Pi05 / arx_x5 的 seed 0、1、2 检查点，各自绑定同 seed 的布局与14维双臂关节动作。',
     reason: '官方参考为54配置×3个seed，共6300例。完整范围或自定义子集均逐项核验当前权重、布局与环境；登记不代表已安装或原生验收通过，不提供官方成绩。',
   }

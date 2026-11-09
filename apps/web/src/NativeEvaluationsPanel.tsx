@@ -8,23 +8,23 @@ type Benchmark = 'libero' | 'robodojo' | 'maniskill' | 'simpler' | 'robotwin' | 
 const benchmarks = {
   libero: {label: 'LIBERO', eyebrow: 'Panda · 双相机与本体状态 · 原始 metric',
     protocols: ['libero-benchmark-default.v2'], instructions: '选择 LIBERO 原生 v2 方案，并按 checkpoint 已训练的套件选择任务范围。',
-    disclosure: '锁定基准默认为每任务20次、20并行环境、保存初态0–19、5步零动作等待和600评分步。五套件130任务共2,600例，按套件分别统计，不作为官方混合成绩。同一策略RNG跨任务连续；中断重试从整个选定任务序列首例开始。OFT和GR00T仅匹配LIBERO-10；π0.5支持已登记的五套件。完整原生验收尚未完成。'},
+    disclosure: '锁定基准默认为每任务20次、20并行环境、保存初态0–19、5步零动作等待和600评分步。五套件130任务共2,600例，按套件分别统计，不作为官方混合成绩。同一策略RNG跨任务连续；中断重试从整个选定任务序列首例开始。OFT和GR00T仅匹配LIBERO-10；π0.5支持已登记的五套件。执行进度与案例证据见具体任务；完成运行不代表官方成绩可比。'},
   robocasa: {label: 'RoboCasa', eyebrow: 'π0.5 · PandaOmron · 原始 evaluator',
     protocols: ['robocasa-target50-pretrain.v3', 'robocasa-target50-target.v3'], instructions: '选择 RoboCasa 原生 v3 方案，再选择已验证的官方预训练模型。',
-    disclosure: '每个场景划分的官方参考为50任务×50次，共2,500例。原始 evaluator 负责reset、图像处理、动作执行、成功判定和录像。同一seed按固定任务顺序调用，策略RNG跨任务连续；中断将从整段任务序列首例重跑。预训练checkpoint的target场景结果不等于官方目标域微调成绩。完整验收尚未完成。'},
+    disclosure: '每个场景划分的官方参考为50任务×50次，共2,500例。原始 evaluator 负责reset、图像处理、动作执行、成功判定和录像。同一seed按固定任务顺序调用，策略RNG跨任务连续；中断将从整段任务序列首例重跑。预训练checkpoint的target场景结果不等于官方目标域微调成绩。执行进度与案例证据见具体任务；完成运行不代表官方成绩可比。'},
   robotwin: {label: 'RoboTwin', eyebrow: 'π0.5 · Aloha-AgileX 双臂 · 原生串行 evaluator',
     protocols: ['robotwin-serial-native.v3'], instructions: '选择 RoboTwin 原生串行 v3 方案及任务、条件和次数。',
-    disclosure: '官方参考为50任务×100次×clean/randomized，共10,000例。原生 evaluator 负责筛选种子、场景、动作和统计。自定义次数也会改变原生指令生成数量，不能视为100次评测的简单前缀。中断重试从该配置首例和初始策略RNG重新运行；旧尝试保留。完整验收尚未完成，不提供官方成绩。'},
+    disclosure: '官方参考为50任务×100次×clean/randomized，共10,000例。原生 evaluator 负责筛选种子、场景、动作和统计。自定义次数也会改变原生指令生成数量，不能视为100次评测的简单前缀。中断重试从该配置首例和初始策略RNG重新运行；旧尝试保留。执行进度与案例证据见具体任务；完成运行不代表官方成绩可比。'},
   robodojo: {label: 'RoboDojo', eyebrow: 'arx_x5 双臂 · Pi05', protocols: ['robodojo-simulation42.v1'],
     instructions: '选择 RoboDojo、任务范围和评测 seed，系统逐项核验对应权重与布局。',
-    disclosure: 'seed 0／1／2 分别绑定同 seed 的固定训练检查点。原生流程与模型闭环仍在验收，不提供官方成绩。官方参考为42个基础任务、54个配置、3个seed共6,300例；当前子集与预算差异单独记录。'},
+    disclosure: 'seed 0／1／2 分别绑定同 seed 的固定训练检查点。运行结果与原生流程验证分别记录，不自动授予官方成绩资格。官方参考为42个基础任务、54个配置、3个seed共6,300例；当前子集与预算差异单独记录。'},
   maniskill: {label: 'ManiSkill', eyebrow: '原生 PPO · state 观测 · 固定 checkpoint',
     protocols: ['maniskill-ppo-readme-example.v1', 'maniskill-ppo-checkpoints.v1'],
     instructions: '选择官方 PushCube 调用示例或固定 PPO 权重自定义方案，再核验当前安装。',
-    disclosure: '每个 checkpoint 仅用于绑定的任务、机器人与控制模式。官方示例是 PushCube 的20回合调用，26组共520回合属于平台自定义范围。26组已有单回合开发冒烟，完整验收仍待完成，不提供官方成绩。'},
+    disclosure: '每个 checkpoint 仅用于绑定的任务、机器人与控制模式。官方示例是 PushCube 的20回合调用，26组共520回合属于平台自定义范围。回合内曾成功与回合结束成功分别统计；完整结果及证据见具体任务。'},
   simpler: {label: 'Simpler', eyebrow: 'Octo 1.0 · WidowX Bridge · 第三视角 RGB',
     protocols: ['simpler-octo-bridge.v1'], instructions: '选择 Octo Bridge 四任务及匹配的 small/base 权重，再核验当前安装。',
-    disclosure: '原生脚本范围为4任务×2权重×3个策略RNG×24个episode ID，共576例。策略RNG跨回合连续，不是环境reset seed；自定义次数仅取从episode 0开始的前缀。原生模型闭环及完整验收仍待完成，不提供官方成绩。'},
+    disclosure: '原生脚本范围为4任务×2权重×3个策略RNG×24个episode ID，共576例。策略RNG跨回合连续，不是环境reset seed；自定义次数仅取从episode 0开始的前缀。完整结果及证据见具体任务；完成运行不代表官方成绩可比。'},
 }
 const encode = encodeURIComponent
 const pageSize = 25
@@ -79,7 +79,7 @@ export function NativeEvidence({result, path}: {result: Result; path: string}) {
     <p>选定案例成功率：{metric(result.metrics.success)}</p>
     <p className="native-eval-note">成功与步数来自原始 metric；成功后的并行环境可能继续运行，尾批额外环境不参与计分。以下套件均仅统计本次选定任务，不代表完整套件或可比官方成绩；执行异常不计入任务失败。</p>
     {result.suites.map(row => <p key={row.suite}>{row.suite} · 选定 {row.task_ids.length} 任务 · 任务成功率均值 {metric(row.success_rates.reduce((sum, value) => sum + value, 0) / row.success_rates.length)}</p>)}
-    {result.cases.some(row => row.video) && !result.video_decode_verified && <p>案例录像已登记；完整解码校验尚未完成。</p>}
+    {result.cases.some(row => row.video) && !result.video_decode_verified && <p>案例录像已登记；此结果未登记完整解码验证。</p>}
     <Pagination offset={caseOffset} total={result.cases.length} loading={false} onChange={setCaseOffset}/>
     {result.cases.slice(caseOffset, caseOffset + pageSize).map(row => <article className="native-eval-case" key={row.case_id}>
       <h4>{row.task_id} · 初态 {row.episode_index} · {row.success ? '任务成功' : '任务失败'}</h4>
@@ -96,7 +96,7 @@ export function NativeEvidence({result, path}: {result: Result; path: string}) {
     <p>原生成功率：{metric(result.metrics.success)}</p>
     <p className="native-eval-note">统计来自原始 evaluator 的 stats.json 与逐任务、逐回合录像；执行异常不计入任务失败。重试重新运行整个任务序列，旧尝试不合并计分。</p>
     {result.stop_reason && <p className="alert error">{result.stop_reason}</p>}
-    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；完整解码校验尚未完成。</p>}
+    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；此结果未登记完整解码验证。</p>}
     <Pagination offset={caseOffset} total={result.cases.length} loading={false} onChange={setCaseOffset}/>
     {result.cases.slice(caseOffset, caseOffset + pageSize).map(row => <article className="native-eval-case" key={row.case_id}>
       <h4>{row.task_id} · 回合 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}</h4>
@@ -112,7 +112,7 @@ export function NativeEvidence({result, path}: {result: Result; path: string}) {
     <p>原生成功率：{metric(result.metrics.success)} · 原生排除的策略尝试 {result.excluded_rollouts || 0} 次</p>
     <p className="native-eval-note">采用原生成功判定与episode索引。零返回动作异常按上游规则排除；已返回动作后的原生rollout异常按上游规则计失败。未完成调用不提供汇总成绩。</p>
     {result.stop_reason && <p className="alert error">{result.stop_reason}</p>}
-    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；完整解码校验尚未完成。</p>}
+    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；此结果未登记完整解码验证。</p>}
     {result.cases.map(row => <article className="native-eval-case" key={row.case_id}>
       <h4>案例 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}</h4>
       <p>原生 seed {row.seed} · 原生动作计数 {row.native_action_counter} / {row.native_step_limit}</p>
@@ -128,7 +128,7 @@ export function NativeEvidence({result, path}: {result: Result; path: string}) {
     <p>原生成功率：{metric(result.metrics.success)}</p>
     <p className="native-eval-note">成功采用原生 evaluator 最后一步的 done。统计仅覆盖本任务、checkpoint 和策略 RNG 的当前调用；执行异常不计入任务失败。</p>
     {result.stop_reason && <p className="alert error">{result.stop_reason}</p>}
-    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；完整解码校验尚未完成。</p>}
+    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；此结果未登记完整解码验证。</p>}
     {result.cases.length === 0 && <p>此次尚未产出完整原生案例结果或录像。</p>}
     {result.cases.map(row => <article className="native-eval-case" key={row.case_id}><h4>案例 {row.episode_index + 1} · {row.success ? '任务成功' : '任务失败'}</h4>
       <p>原生 episode ID {row.native_episode_id}（不是环境 seed）</p>
@@ -140,7 +140,7 @@ export function NativeEvidence({result, path}: {result: Result; path: string}) {
     <p>回合内曾成功（success_once）：{metric(result.metrics.success_once)} · 回合结束成功（success_at_end）：{metric(result.metrics.success_at_end)}</p>
     <p className="native-eval-note">原生流程持续到回合上限，成功后不会提前终止。两个成功指标分别统计，执行异常不计入任务失败。</p>
     {result.stop_reason && <p className="alert error">{result.stop_reason}</p>}
-    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；完整解码校验尚未完成。</p>}
+    {result.cases.length > 0 && !result.video_decode_verified && <p>案例录像已登记；此结果未登记完整解码验证。</p>}
     {result.cases.length === 0 && <p>此次尚未产出完整原生案例结果或录像。</p>}
     {result.cases.map(row => <article className="native-eval-case" key={row.case_id}><h4>案例 {row.episode_index + 1}</h4>
       <p>原生 episode seed {row.native_episode_seed} · {row.steps} 步 · 回报 {row.return}</p>
@@ -150,7 +150,7 @@ export function NativeEvidence({result, path}: {result: Result; path: string}) {
   </>
   return <><p>原生结果：{names[result.status] || result.status} · 执行异常 {result.execution_errors.count}次（与任务失败分开）</p>
     {result.cases.some(row => Object.keys(row.videos).length > 0) && !result.video_decode_validated &&
-      <p className="native-eval-note">录像已按案例登记；完整解码校验尚未通过，不能作为已验收证据。</p>}
+      <p className="native-eval-note">录像已按案例登记；此结果未登记完整解码验证。</p>}
     {result.cases.length === 0 && <p>此次尚未产出原生案例结果或录像。</p>}
     {result.execution_errors.examples.length > 0 && <details><summary>查看执行异常详情</summary>
       {result.execution_errors.examples.map((text, i) => <p className="alert error" key={i}>{text}</p>)}</details>}
