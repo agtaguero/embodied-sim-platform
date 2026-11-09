@@ -6,20 +6,19 @@
 安装、真实闭环、完整回归与官方成绩可比性是不同验收范围；本轮状态见
 [模块进度](native-modules-progress.md)，历史结果不替代迁移后新身份的验收。
 
-当前十个档案位于 `config/evaluation-protocols/`，由 `index.json` 固定文件字节摘要。
+当前8个可新建档案和6个退役档案位于 `config/evaluation-protocols/`，由 `index.json`
+固定文件字节摘要及退役状态。退役档案只供历史身份核对，不再用于新建或执行。
 协议内容规范化摘要进一步绑定案例身份。已发布版本应新增版本文件而非覆盖；
 旧计划验证时重新核对ID与内容摘要，不能静默接续到新协议。
-当前 RoboTwin 只提供 v2；v1 已从目录与新建入口退役，旧记录保持原始身份，
-不转换、不重新执行。v1 源文件可从 Git 历史查阅。
+当前LIBERO使用benchmark v2，RoboTwin使用serial v3，RoboCasa两个场景使用v3；
+这些版本沿原生完整调用冻结任务顺序和RNG生命周期，不复用旧执行入口。
 
 | 档案 ID | 完整目录范围 | 预期案例 | 解释与验收边界 |
 | --- | --- | ---: | --- |
-| `libero-benchmark-default.v1` | 每任务20保存初态；600评分步、5次零动作等待、128×128原生相机 | 2600 | 锁定benchmark的串行metric规则；完整130任务按套件分别报告，不形成单一官方排行榜 |
-| `libero-full130-reference.v1` | 130任务×50保存初态；600评分步、5次零动作等待 | 6500 | 历史扩展参考范围；不是benchmark默认或OpenVLA常用四套件协议，不能授予官方流水线等价资格 |
-| `libero-full130-platform-adapter.v2` | 当前物理策略adapter参数；套件时限220/280/300/520/400、10次开夹爪等待、base seed42 | 6500 | 始终分类custom；与600/5档案的ID/摘要/案例身份分别保存，不复用官方复现称号 |
-| `robotwin-easy-hard.v2` | 50任务×Easy/Hard×100有效策略回合槽位 | 10000 | 原生专家预筛选、初始化检查、官方双臂模型控制与完整时序；actual_seed始终空，不用slot编号伪造seed |
-| `robocasa-target50-pretrain.v2` | 18 atomic_seen+16 composite_seen+16 composite_unseen；pretrain场景 | 2500 | 已固定官方reset/RNG顺序、PandaOmron 12维控制与horizon；须核验当前模型、环境及执行身份 |
-| `robocasa-target50-target.v2` | 同50任务；target场景 | 2500 | 同上；公开pretrain权重的迁移测试不等于target foundation finetuning成绩 |
+| `libero-benchmark-default.v2` | 每任务20保存初态；20并行、600评分步、5次零动作等待、128×128原生相机 | 2600 | 原始metric按套件/任务顺序调用，尾批额外lane执行但不计分；130任务按套件分别报告，不形成单一官方排行榜 |
+| `robotwin-serial-native.v3` | 50任务×clean/randomized×100有效策略回合 | 10000 | 原生serial evaluator负责专家预筛选、初始化检查、双臂控制与完整时序；slot编号不冒充实际seed |
+| `robocasa-target50-pretrain.v3` | 18 atomic_seen+16 composite_seen+16 composite_unseen；pretrain场景 | 2500 | 整段任务序列共用原生RNG，PandaOmron 12维控制与horizon；须核验当前模型、环境及执行身份 |
+| `robocasa-target50-target.v3` | 同50任务；target场景 | 2500 | 同上；公开pretrain权重的迁移测试不等于target foundation finetuning成绩 |
 | `robodojo-simulation42.v1` | 42基础任务、54配置、seed0/1/2；24×25+30×50每种子 | 6300 | 原生类与环境、layout及HF精确revision、逐配置时限、辅助机器人控制、warmup/终止及模型seed消费 |
 | `maniskill-ppo-readme-example.v1` | PushCube/Panda官方PPO README示例；单环境1000步 | 20 | 官方调用示例，不是通用排行榜协议；当前完整验收仍待完成 |
 | `maniskill-ppo-checkpoints.v1` | 11任务的26项检查点/机器人/控制模式绑定，每项20回合 | 520 | 平台自定义覆盖预算；26项开发冒烟不等于同一执行身份的完整520例 |
@@ -27,9 +26,15 @@
 
 LIBERO benchmark默认20次与模型作者的评测协议分开解释。OpenVLA常见四套件范围为
 40×50＝2000次，130×50＝6500次是明确扩展范围；不能只修改次数就声称复现模型作者
-协议，图像处理、warmup、horizon、模型reset和统计也须匹配。当前目录的6500例档案
-不授予该资格。RoboTwin v2的完整范围是50×100×clean/randomized两条件＝10000例；
+协议，图像处理、warmup、horizon、模型reset和统计也须匹配。退役的6500例档案
+不授予该资格。RoboTwin v3的完整范围是50×100×clean/randomized两条件＝10000例；
 将每条件次数改为50会得到5000例自定义预算，保留差异并不得标为官方默认。
+
+退役档案为LIBERO benchmark v1、full130-reference v1、full130-platform-adapter v2，
+RoboTwin easy-hard v2，以及RoboCasa pretrain/target v2。保留其文件不表示仍支持旧
+执行方式。模型兼容范围另由checkpoint登记限制：当前OFT/GR00T LIBERO-10检查点
+只接受该套件，不能为了覆盖目录的130任务而绕过检查。实际支持范围的完整评测与
+全目录参考计数分别记录，不将已完成的少量案例当成完整回归。
 
 RoboTwin Easy/Hard保留clean→clean和clean→random、seen/unseen语言与Aloha-AgileX。
 固定上游serial从 `100000*(1+eval_seed)` 开始递增，要求专家规划和成功判据通过、
@@ -60,7 +65,7 @@ from local_platform.evaluation_protocols import (
     get_protocol, list_protocols, expand_plan, verify_plan, inspect_sources,
 )
 
-protocol = get_protocol("robotwin-easy-hard.v2")
+protocol = get_protocol("robotwin-serial-native.v3")
 plan = expand_plan(protocol["id"], expected_sha256=protocol["sha256"],
                    groups={"difficulty": ["easy"]})
 verify_plan(plan)
@@ -148,11 +153,11 @@ Commit：`f57e1633ffed59761bc8e568cfe7530c4b33381c`；来源：`https://github.c
 | [env_cfg/arx_x5.yml](https://raw.githubusercontent.com/RoboDojo-Benchmark/RoboDojo/f57e1633ffed59761bc8e568cfe7530c4b33381c/env_cfg/arx_x5.yml) | `7691350159fdeca92fd1b0b2da36913464ccdea3f3251eefb0176aa51db0807f` |
 | [scripts/install.sh](https://raw.githubusercontent.com/RoboDojo-Benchmark/RoboDojo/f57e1633ffed59761bc8e568cfe7530c4b33381c/scripts/install.sh) | `b814dce017ebe913b2e5fdf6cfa5e373eeb81ee35ab608cdbc51fd7c46fb054f` |
 
-### platform
+### platform（退役档案的历史来源）
 
 Commit：`2b2ce5633daac0609375460fd1dd76335db1c09a`；来源：`local:sim-platform`。
-当前平台适配协议使用 v2，退役 v1 的目录文件、选择项和执行支持均已移除。
-官方 `libero-full130-reference.v1` 仍为独立有效档案，内容和来源未改。
+此提交是旧平台适配协议的来源快照，不代表当前实现。对应平台v2和
+`libero-full130-reference.v1`均已退役；源内容保留用于核对旧身份，不作为当前入口。
 
 | 文件 | SHA256 |
 | --- | --- |

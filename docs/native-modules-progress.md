@@ -1666,3 +1666,19 @@ float64，平台float32，因此原始逐值不完全相同，最大舍入差5.9
 py_compile和git diff --check通过。此检查只证明共用权重下的推理图/接口一致性，
 不是独立原生权重加载、跨进程确定性、真实完整回合轨迹等价或官方完整评测；这些
 标记均保持False。小型动作数组保留用于复核，未产生新的仿真或pytest大数据。
+
+### 协议说明同步（2026-11-09）
+
+修正evaluation-protocol-catalog.md的过时入口：当前8个可新建/6个退役档案，
+LIBERO benchmark v2、RoboTwin serial v3、RoboCasa两个split v3；不再将退役的
+6500例参考档案或旧平台适配入口描述为有效。说明OFT/GR00T当前检查点仅适配
+LIBERO-10，以及原始metric的20并行/尾批计分。14份JSON逐字节核验索引摘要、
+8/6计数、更新后的RoboTwin easy示例展开5000例并verify_plan通过，git diff
+--check通过；仅文档变化，不重复运行GPU或全量测试。
+
+当前仅有IAB和MCP Apps浏览器可用，没有可操作的Chrome；既有IAB缩放快捷键
+未产生可确认的缩放变化，故实际浏览器缩放覆盖仍未完成，不以viewport冒充。
+资产download12的工具session24054返回143，但宿主timeout/Python PID767027/767028
+均仍存活且继续持锁；以实际进程为准，未重复启动或中断。seed1/2 PID769054/769079
+也仍在续传，已发布文件元数据约4.40/1.79GB，另有在写的连续片段；这些数字不是
+完整checkpoint校验结果。G1全量回归尚未启动，G2尚未开始。
