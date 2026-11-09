@@ -7,7 +7,7 @@ from local_platform.evaluation_comparison_reports import ComparisonReportStore
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from test_evaluation_comparison import saved
 from robotwin_history_fixture import service as robotwin_service
-from test_robocasa_execution_service import service as robocasa_service
+from robocasa_history_fixture import service as robocasa_service
 
 
 def tombstone(store, kind, identifier):

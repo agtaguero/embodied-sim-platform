@@ -11,7 +11,7 @@ import pytest
 from local_platform.evaluation_media import mount_evaluation_media_api
 from local_platform.robocasa_execution.artifacts import EpisodeArtifacts
 from robotwin_history_fixture import service as robotwin_service
-from test_robocasa_execution_service import service as robocasa_service
+from robocasa_history_fixture import service as robocasa_service
 from robotwin_history_fixture import finish_candidate
 
 

@@ -10,6 +10,8 @@ established model-registry lifecycle without changing RoboTwin qualification.
 from __future__ import annotations
 
 import argparse
+import json
+import stat
 import numpy as np
 import os
 from pathlib import Path
@@ -17,9 +19,8 @@ import time
 import uuid
 
 from . import io, policy
-from .artifacts import EpisodeArtifacts
+from .artifacts import EpisodeArtifacts, _encode, _object
 from .native import renderer_environment
-from .worker import _path, _python, _read
 from ..evaluation_protocols import get_protocol
 from ..robotwin_execution.model_registry import (
     RoboTwinModelRegistry as _Registry, _http, _runtime_identity, _snapshot,
@@ -37,6 +38,45 @@ ENVIRONMENT = ("MUJOCO_GL", "PYOPENGL_PLATFORM", "CUDA_VISIBLE_DEVICES", "MUJOCO
                "__EGL_VENDOR_LIBRARY_FILENAMES", "LIBGL_ALWAYS_SOFTWARE", "PATH", "LD_LIBRARY_PATH",
                "LD_PRELOAD", "PYTHONHOME", "CONDA_PREFIX", "VIRTUAL_ENV")
 RENDERER_ENVIRONMENT = ENVIRONMENT[:6]
+
+
+def _path(value, *, directory=False):
+    if not isinstance(value, str) or not value or "\x00" in value:
+        raise ValueError("An explicit canonical local path is required")
+    path = Path(value)
+    if (not path.is_absolute() or str(path) != value or path.resolve(strict=True) != path
+            or any(item.is_symlink() for item in (path, *path.parents))):
+        raise ValueError("Paths must be canonical and cannot traverse symlinks")
+    mode = path.stat().st_mode
+    if not (stat.S_ISDIR(mode) if directory else stat.S_ISREG(mode)):
+        raise ValueError("An existing directory is required" if directory else "An existing ordinary file is required")
+    return path
+
+
+def _python(value):
+    # Preserve the venv's argv path/sys.prefix. Only the final interpreter
+    # component may be a symlink; the resolved binary is frozen by SHA256.
+    if not isinstance(value, str) or not value or "\x00" in value:
+        raise ValueError("An explicit local Python interpreter is required")
+    path = Path(value)
+    if (not path.is_absolute() or str(path) != value or path.parent.resolve(strict=True) != path.parent
+            or any(parent.is_symlink() for parent in path.parents)):
+        raise ValueError("Python interpreter parent must be canonical")
+    binary = path.resolve(strict=True)
+    if not stat.S_ISREG(binary.stat().st_mode) or not os.access(binary, os.X_OK):
+        raise ValueError("Python must resolve to an ordinary executable binary")
+    return path
+
+
+def _read(path, limit):
+    with _path(str(path)).open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("Qualification document exceeds its size budget")
+    value = json.loads(data, object_pairs_hook=_object,
+                       parse_constant=lambda value: (_ for _ in ()).throw(ValueError(f"Nonfinite JSON: {value}")))
+    _encode(value, limit)
+    return value
 
 
 def owns_model(model):

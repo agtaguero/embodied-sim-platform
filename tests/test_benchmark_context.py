@@ -12,7 +12,7 @@ from local_platform.benchmark_context import benchmark_context, comparison_conte
 from local_platform.evaluation_comparison import EvaluationComparisonService
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_execution.service import ProtocolExecutionService
-from test_robocasa_execution_service import service as robocasa_service
+from robocasa_history_fixture import service as robocasa_service
 from test_robocasa_model_registry import service as robocasa_registry
 from test_robotwin_model_registry import service as robotwin_registry
 
@@ -23,7 +23,7 @@ from test_robotwin_model_registry import service as robotwin_registry
 def test_context_is_frozen_returned_and_used_by_comparison(request, fixture, benchmark, track):
     service = request.getfixturevalue(fixture)
     ProtocolExecutionService(service.manager, service.plans)
-    preview = service.preview(service.test.payload)["benchmark_context"]
+    preview = benchmark_context(service.plans.get(service.test.payload["plan_id"], full=True)["plan"], service.test.binding)
     first = service.create(service.test.payload)
     second = service.create({**service.test.payload, "capture": False})
     stored = service._load(first["id"])
@@ -76,14 +76,12 @@ def test_legacy_absence_is_not_backfilled_and_false_claim_is_rejected(request, f
         EvaluationComparisonService(service.store).compare([first["id"], second["id"]])
 
 
-def test_target_remains_runnable_as_pretraining_transfer_without_finetune_claim(robocasa_service):
+def test_historical_target_keeps_pretraining_transfer_without_finetune_claim(robocasa_service):
     service = robocasa_service
     protocol = get_protocol("robocasa-target50-target.v2")
     plan = service.plans.create({"name": "Target transfer fixture", "selection": {
         "protocol_id": protocol["id"], "expected_sha256": protocol["sha256"],
         "configuration_ids": ["NavigateKitchen"], "overrides": {"episodes": 1}}})
-    preview = service.preview({**service.test.payload, "plan_id": plan["id"]})
-    assert preview["ready"] is True
     context = service.create({**service.test.payload, "plan_id": plan["id"]})["benchmark_context"]
     assert context["evaluation"] == {"role": "pretraining_only_transfer", "splits": ["target"]}
     assert context["training"]["task_group"] is None and context["training"]["data_fraction"] is None

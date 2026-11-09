@@ -30,7 +30,7 @@
 - [本地执行容量与所有权](local-execution-capacity.md)：持久预算、排他与共享租约、控制面接管、取消收尾和首个 Panda 双任务并发范围。
 - [RoboDojo 原生接入前提](robodojo-native-readiness.md)：按用户要求暂缓接入、下载与原生验证；保留环境及失败证据，不改宿主驱动，待用户明确恢复。
 - [RoboTwin 双臂原生执行](robotwin-bilateral-execution.md)：新版串行规则、候选账本、资格队列与独立工作台；真实Easy/Hard回合、取消/重启/恢复及主线集成已验收，不代表完整长测成绩。
-- [RoboCasa 原生执行与恢复边界](robocasa-native-execution.md)：v2完整计划、三相机12维π0.5与独立种子流；run3历史与run4失败保留；有限同状态重绘后的run5有界闭环、最终main新资格与保留/页面复核已通过；完整长测另行记录。
+- [RoboCasa 原生评测与恢复边界](robocasa-native-execution.md)：v3原始 evaluator、独立策略进程、整段重试及开发验证范围；v2执行入口与核心已退役。
 - [前三项功能实施目标](platform-first-three-goals.md)：首批本地G1–G4已验证，见[总体收口](validation/validation-first-three-local-closeout-20261102.json)；训练、PICO遥操为下一阶段，五项本地功能完成后再实施容器化与K8s。
 - [前三项功能的导航与资源关系改进](platform-navigation-goals.md)：U0–U4 分步目标；三个业务入口、独立二级页面、固定版本关系及页面验收。
 - [资产与任务场景管理](asset-task-scene-management.md)：已讨论的功能范围、随机化与实例、引擎适配及模块边界；属于目标设计，不代表全部已实现。

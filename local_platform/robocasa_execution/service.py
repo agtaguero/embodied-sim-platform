@@ -1,9 +1,4 @@
-"""Frozen RoboCasa seed streams on the existing durable run queue and capacity lease.
-
-GETs read bounded persisted evidence only. Explicit preparation may inspect native
-metadata, but only the owned worker constructs engines and loads the qualified
-policy. A successful bounded invocation is not an official benchmark score.
-"""
+"""Read-only historical RoboCasa v2 evidence and cancellation of residual jobs."""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -14,26 +9,19 @@ from pathlib import Path
 import re
 import signal
 import stat
-import subprocess
 import threading
 import time
-import uuid
 
 from fastapi import HTTPException
 
-from ..evaluation_protocols import digest, verify_plan
-from ..benchmark_context import benchmark_context, frozen_context
-from ..model_control import now
+from ..evaluation_protocols import digest
+from ..benchmark_context import frozen_context
 from . import io
 from .artifacts import EpisodeArtifacts, _constant, _encode, _object
-from .contract import PROFILES, execution_contract
+from .contract import PROFILES
 from .ledger import RoboCasaLedger
-from .models import ExecutionCreate, RunBudget
 from .policy import binding_identity, decode_observation
-from .runner import _validate_runtime
 
-ROOT = Path(__file__).resolve().parents[2]
-SOURCE = "robocasa_native_stream"
 TERMINAL = {"succeeded", "failed", "cancelled"}
 DISCLOSURE = {"reference_pipeline_conformance": "NOT_VERIFIED", "official_score_available": False}
 
@@ -75,12 +63,6 @@ def _conflict(exc):
 class RoboCasaExecutionService:
     def __init__(self, manager, plans, registry):
         self.manager, self.store, self.plans, self.registry = manager, manager.store, plans, registry
-        try:
-            import imageio_ffmpeg
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        except (ImportError, OSError, RuntimeError):
-            ffmpeg = os.environ.get("SIM_PLATFORM_FFMPEG", "")  # Worker records capture failure independently.
-        self.ffmpeg = ffmpeg if Path(ffmpeg).is_absolute() else ""
         self.directory = _ordinary_path(manager.directory.absolute(), directory=True) / "robocasa-executions"
         EpisodeArtifacts(self.directory)
         with self.store.lock:
@@ -118,7 +100,7 @@ class RoboCasaExecutionService:
         page = self.plans.list(offset=offset, limit=limit)
         items = [{"id": item["id"], "name": item["name"], "protocol_id": item["plan"]["protocol"]["id"],
                   "plan_sha256": item["plan"]["sha256"], "archived": item["archived"],
-                  "executable": item["plan"]["protocol"]["id"] in PROFILES and not item["archived"]}
+                  "executable": False}
                  for item in page["items"]]
         models = self.registry.catalog()
         if "items" not in models:
@@ -137,117 +119,6 @@ class RoboCasaExecutionService:
                 "plans": {**page, "items": items}, "models": models,
                 "capacity": self.manager.compute_lock.snapshot(), **DISCLOSURE}
 
-    def _probe(self, binding, contract):
-        name = "probe-" + uuid.uuid4().hex
-        output, log = self.directory / (name + ".json"), self.directory / (name + ".log")
-        command = [binding["native_python"], "-m", "local_platform.robocasa_execution.probe",
-                   "--source", binding["native_source"], "--split", contract["split"], "--output", str(output)]
-        for task in dict.fromkeys(case["task_id"] for case in contract["cases"]):
-            command.extend(("--task", task))
-        try:
-            with log.open("xb") as stream:
-                result = subprocess.run(command, cwd=ROOT,
-                    env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"},
-                    stdout=stream, stderr=subprocess.STDOUT, timeout=120, check=False)
-            if result.returncode:
-                with log.open("rb") as stream:
-                    stream.seek(max(0, log.stat().st_size - 4096))
-                    detail = stream.read(4096).decode("utf-8", "replace")
-                raise ValueError("Native metadata probe failed: " + detail)
-            runtime = _read(output, 16 * 1024**2)
-            if runtime.get("identity_scope") != "preconstruction":
-                raise ValueError("Native preview must use preconstruction metadata")
-            _validate_runtime(runtime, runtime["sha256"], contract["cases"], contract["split"])
-            return runtime
-        finally:
-            output.unlink(missing_ok=True)
-            log.unlink(missing_ok=True)
-
-    def _build(self, payload):
-        payload = ExecutionCreate.model_validate(payload).model_dump()
-        record = self.plans.get(payload["plan_id"], full=True)
-        plan, reasons = record["plan"], []
-        verify_plan(plan)
-        if record["archived"]:
-            reasons.append("已归档计划不可执行")
-        if plan["protocol"]["id"] not in PROFILES:
-            reasons.append("需要当前 RoboCasa v2 顺序流计划，历史协议不会自动转换")
-        if any(record["binding"][key] != "current" for key in ("catalog_status", "planner_status")):
-            reasons.append("冻结计划的目录或计划实现已变化")
-        if not 1 <= plan["requested_cases"] <= 2500:
-            reasons.append("单次冻结执行需要 1–2500 个原始案例")
-        model = self.registry.model(payload["model_id"])
-        if model.get("execution_profile") != io.PROFILE or model.get("algorithm") != "pi05-libero":
-            reasons.append("需要现有 pi05-libero 算法的 RoboCasa PandaOmron 执行身份")
-        fixed = contract = runtime = None
-        try:
-            fixed = self.registry.binding(payload["model_id"])
-        except (HTTPException, OSError, ValueError) as exc:
-            reasons.append(str(getattr(exc, "detail", exc)))
-        if not reasons:
-            try:
-                contract = execution_contract(plan)
-                runtime = self._probe(fixed, contract)
-                _validate_runtime(runtime, runtime["sha256"], contract["cases"], contract["split"])
-            except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-                reasons.append("原生顺序执行条件未满足：" + str(exc)[:1500])
-        seeds = sorted({case["eval_seed"] for case in plan["cases"]})
-        task_count = len({case["task_id"] for case in plan["cases"]})
-        streams = [{"eval_seed": seed, "task_count": task_count,
-                    "requested_cases": sum(case["eval_seed"] == seed for case in plan["cases"]),
-                    "official_denominator": task_count * 50} for seed in seeds]
-        return {"request": payload, "plan_id": record["id"], "plan_name": record["name"],
-                "model_id": model["id"], "model_name": model["name"], "protocol_id": plan["protocol"]["id"],
-                "classification": plan["classification"], "requested_cases": plan["requested_cases"],
-                "official_denominator": task_count * 50 * len(seeds), "streams": streams,
-                "ready": not reasons, "reasons": list(dict.fromkeys(reasons)),
-                "plan": plan, "contract": contract, "model_binding": fixed, "runtime": runtime,
-                "benchmark_context": benchmark_context(plan, fixed) if fixed is not None and plan["protocol"]["id"] in PROFILES else None}
-
-    def preview(self, payload):
-        value = self._build(payload)
-        public = {key: deepcopy(val) for key, val in value.items()
-                  if key not in {"request", "plan", "contract", "model_binding", "runtime"}}
-        for stream in public["streams"]:
-            stream.update(scored=0, success=0, failure=0, interrupted=0, unexecuted=stream["requested_cases"],
-                          status="READY" if value["ready"] else "BLOCKED")
-        return {**public, **DISCLOSURE}
-
-    def create(self, payload, key=None, *, _prepared=None):
-        payload = ExecutionCreate.model_validate(payload).model_dump()
-        if key is not None and (not isinstance(key, str) or not 1 <= len(key) <= 240):
-            raise HTTPException(422, "幂等键长度无效")
-        with self.lock:
-            if key:
-                with self.store.lock:
-                    old = self.store.db.execute("SELECT * FROM robocasa_execution_keys WHERE key=?", (key,)).fetchone()
-                if old:
-                    if old["request_sha256"] != digest(payload):
-                        raise HTTPException(409, "幂等键已用于不同请求")
-                    return self.get(old["execution_id"])
-            built = self._build(payload) if _prepared is None else _prepared
-            if not built["ready"]:
-                raise HTTPException(409, built["reasons"])
-            identifier = "rce-" + uuid.uuid4().hex
-            files = EpisodeArtifacts(self.directory / identifier)
-            refs = {"plan_reference": files.write_json("plan.json", built["plan"]),
-                    "model_reference": files.write_json("model-binding.json", built["model_binding"]["binding"]),
-                    "runtime_reference": files.write_json("runtime.json", built["runtime"])}
-            value = {key: deepcopy(built[key]) for key in ("plan_id", "plan_name", "model_id", "model_name", "protocol_id",
-                     "classification", "requested_cases", "official_denominator", "streams", "model_binding", "benchmark_context")}
-            value["model_binding"].pop("binding")
-            value.update(id=identifier, name=payload["name"] or built["plan_name"], created_at=now(),
-                         plan_sha256=built["plan"]["sha256"], runtime_sha256=built["runtime"]["sha256"],
-                         contract_sha256=built["contract"]["sha256"], capture=payload["capture"], **refs)
-            for stream in value["streams"]:
-                stream["stream_id"] = "rca-" + digest([identifier, stream["eval_seed"]])
-            with self.store.lock, self.store.db:
-                self.store.db.execute("INSERT INTO robocasa_executions VALUES(?,?,?,?)",
-                                      (identifier, value["created_at"], encode(value), digest(value)))
-                if key:
-                    self.store.db.execute("INSERT INTO robocasa_execution_keys VALUES(?,?,?)", (key, digest(payload), identifier))
-            self._bind_streams(value, built["contract"])
-            return self.get(identifier)
 
     def _load(self, identifier):
         with self.store.lock:
@@ -281,38 +152,6 @@ class RoboCasaExecutionService:
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise _conflict(exc) from exc
 
-    def _verify(self, value, *, probe=False):
-        documents = self._bundle(value)
-        try:
-            verify_plan(documents["plan"])
-            source = self.plans.get(value["plan_id"], full=True)
-            if source["archived"]:
-                raise ValueError("来源计划已归档，不可启动或恢复")
-            if (any(source.get("binding", {}).get(key) != "current" for key in ("catalog_status", "planner_status"))
-                    or source["plan"] != documents["plan"]):
-                raise ValueError("来源计划的固定协议、规划器或案例身份已变化；请重新检查方案")
-            contract = execution_contract(documents["plan"])
-            if contract["sha256"] != value["contract_sha256"]:
-                raise ValueError("Frozen ordered contract changed")
-            current = self.registry.binding(value["model_id"])
-            for key in ("model_id", "identity_sha256", "qualification_sha256", "native_python", "model_python", "native_source"):
-                if current.get(key) != value["model_binding"].get(key):
-                    raise ValueError("Frozen model qualification changed: " + key)
-            if current["binding"] != documents["model"]:
-                raise ValueError("Frozen model bytes differ from current qualification")
-            _validate_runtime(documents["runtime"], value["runtime_sha256"], contract["cases"], contract["split"])
-            if probe and self._probe(current, contract) != documents["runtime"]:
-                raise ValueError("Current native runtime metadata differs from the frozen identity")
-            return documents, contract
-        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-            raise _conflict(exc) from exc
-
-    def _bind_streams(self, value, contract):
-        for stream in value["streams"]:
-            identifier = self.ledger.bind(execution_id=value["id"], seed=stream["eval_seed"], contract=contract,
-                model_sha256=value["model_binding"]["identity_sha256"], runtime_sha256=value["runtime_sha256"])
-            if identifier != stream["stream_id"]:
-                raise HTTPException(409, "顺序流身份不符")
 
     @staticmethod
     def _stream(value, stream_id):
@@ -340,7 +179,7 @@ class RoboCasaExecutionService:
                 bound = db.execute("SELECT 1 FROM robocasa_streams WHERE id=?", (stream["stream_id"],)).fetchone()
             if bound is None:
                 # A create interrupted between definition and binding remains readable;
-                # an explicit enqueue finishes binding, while GET performs no writes.
+                # historical reads leave it unbound and perform no writes.
                 state = {"cursor": 0, "status": "unbound", "sequence": 0, "epoch": 0, "active_attempt": None}
                 return state, {"scored": 0, "success": 0, "failure": 0, "interrupted": 0,
                                "unexecuted": stream["requested_cases"], "official_unexecuted": stream["official_denominator"]}
@@ -364,10 +203,6 @@ class RoboCasaExecutionService:
         value = self._load(identifier)
         self._bundle(value)
         reasons = []
-        try:
-            self.registry.model(value["model_id"], require_ready=True)
-        except (HTTPException, OSError, ValueError) as exc:
-            reasons.append(str(getattr(exc, "detail", exc)))
         streams = []
         for frozen in value["streams"]:
             state, counts = self._counts(frozen)
@@ -381,13 +216,13 @@ class RoboCasaExecutionService:
             streams.append({**frozen, **counts, "status": status, "state": compact,
                 "run_id": latest["run_id"] if latest else None, "reasons": reasons + ([latest["error"]] if latest and latest["error"] else []),
                 "budget": json.loads(latest["request"]) if latest else None,
-                "can_execute": not active and not stopped and counts["unexecuted"] > 0 and not reasons,
-                "can_resume": not active and stopped and counts["unexecuted"] > 0 and not reasons,
+                "can_execute": False,
+                "can_resume": False,
                 "can_cancel": active and latest["status"] not in TERMINAL})
         public = {key: value[key] for key in ("id", "name", "created_at", "plan_id", "model_id", "model_name", "protocol_id",
                                              "classification", "requested_cases", "official_denominator", "capture")}
         public["benchmark_context"] = deepcopy(value.get("benchmark_context"))
-        public.update(streams=streams, reasons=reasons, **DISCLOSURE)
+        public.update(streams=streams, reasons=reasons, retired=True, can_execute=False, can_resume=False, **DISCLOSURE)
         for key in ("scored", "success", "failure", "interrupted", "unexecuted", "official_unexecuted"):
             public[key] = sum(stream[key] for stream in streams)
         public["status"] = ("COMPLETE" if all(item["status"] == "COMPLETE" for item in streams)
@@ -408,47 +243,6 @@ class RoboCasaExecutionService:
             items.append(value)
         return {"items": items, "total": total, "offset": offset, "limit": limit}
 
-    def enqueue(self, identifier, stream_id, budget, *, resume=False, _preflight=None):
-        budget = RunBudget.model_validate(budget).model_dump()
-        if type(resume) is not bool:
-            raise HTTPException(422, "恢复必须显式指定")
-        with self.lock, self.manager.proc_lock:
-            value = self._load(identifier)
-            if _preflight is not None:
-                _preflight.check(value)
-            stream = self._stream(value, stream_id)
-            latest = self._latest(stream_id)
-            if self._active(latest):
-                raise HTTPException(409, "原 worker 仍在执行或清理，不能恢复")
-            if latest:
-                if not resume:
-                    raise HTTPException(409, "已有运行记录，必须显式恢复")
-                self.assert_stopped(latest["run_id"])
-            _, contract = self._verify(value) if _preflight is None else _preflight.verification
-            self._bind_streams(value, contract)
-            state = self.ledger.context(stream_id)
-            if state["sequence"] and not resume:
-                raise HTTPException(409, "已有尝试或中断，必须显式恢复")
-            if state["cursor"] == stream["requested_cases"]:
-                return self.get(identifier)
-            run_id = uuid.uuid4().hex[:16]
-            cases = [case for case in contract["cases"] if case["eval_seed"] == stream["eval_seed"]]
-            run = {"id": run_id, "status": "queued", "created_at": now(), "source_kind": SOURCE,
-                "robocasa_execution_id": identifier, "robocasa_stream_id": stream_id, "benchmark_id": "robocasa",
-                "backend_id": "mujoco", "task_id": cases[state["cursor"]]["task_id"], "model_id": value["model_id"],
-                "purpose": "model_evaluation", "policy_id": "registered", "episodes": stream["requested_cases"],
-                "seed": stream["eval_seed"], "max_steps": max(case["max_steps"] for case in cases),
-                "max_wall_seconds": budget["wall_seconds"], "capture_mode": "video" if value["capture"] else "none",
-                "execution_binding": {"robocasa_definition_sha256": digest(value), "runtime_sha256": value["runtime_sha256"],
-                                      "model_sha256": value["model_binding"]["identity_sha256"]},
-                "_robocasa_budget": budget, "_robocasa_resume": resume}
-            with self.store.lock, self.store.db:
-                self.store.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run_id, "queued", run["created_at"], encode(run)))
-                self.store.db.execute("INSERT INTO robocasa_stream_runs(run_id,execution_id,stream_id,created_at,request,status) VALUES(?,?,?,?,?,?)",
-                                      (run_id, identifier, stream_id, run["created_at"], encode(budget), "queued"))
-            self.store.log(run_id, "RoboCasa 种子流进入串行队列；保留原始案例、失败及未执行分母。")
-            self.manager.queue.put(run_id)
-            return self.get(identifier)
 
     def cancel(self, identifier, stream_id):
         self._stream(self._load(identifier), stream_id)
@@ -457,13 +251,6 @@ class RoboCasaExecutionService:
             self.manager.cancel(latest["run_id"])
         return self.get(identifier)
 
-    def prepare_run(self, run_id):
-        run = self.store.get(run_id, private=True)
-        value = self._load(run["robocasa_execution_id"])
-        self._stream(value, run["robocasa_stream_id"])
-        if run["execution_binding"]["robocasa_definition_sha256"] != digest(value):
-            raise HTTPException(409, "队列运行与冻结定义不符")
-        self._verify(value, probe=True)
 
     def _run_record(self, run_id):
         with self.store.lock:
@@ -474,7 +261,7 @@ class RoboCasaExecutionService:
 
     def assert_stopped(self, run_id):
         """Keep the lease registered until native group, policy groups and gates exit."""
-        from .worker import reap_owned_processes
+        from ..native_processes import reap_owned_processes
         from ..native_processes import _live_group
         record = self._run_record(run_id)
         path = self.manager.directory / "runs" / run_id / "processes.json"
@@ -512,99 +299,6 @@ class RoboCasaExecutionService:
             if self.manager.processes.get(run_id) is process:
                 self.manager.processes.pop(run_id, None)
 
-    def execute_environment(self, run_id):
-        run = self.store.get(run_id, private=True)
-        if run["status"] != "queued":
-            return
-        value = self._load(run["robocasa_execution_id"])
-        stream = self._stream(value, run["robocasa_stream_id"])
-        if run["execution_binding"]["robocasa_definition_sha256"] != digest(value):
-            raise RuntimeError("Queued execution definition changed")
-        documents, _ = self._verify(value)
-        folder = self.manager.directory / "runs" / run_id
-        files = EpisodeArtifacts(folder)
-        artifacts = EpisodeArtifacts(self.directory / "streams" / stream["stream_id"])
-        budget = RunBudget.model_validate(run["_robocasa_budget"]).model_dump()
-        before = self.ledger.context(stream["stream_id"])["cursor"]
-        request = {"schema": "robocasa-stream-request.v1", "execution_id": value["id"], "owner_id": run_id,
-            "plan": documents["plan"], "seed": stream["eval_seed"], "stream_id": stream["stream_id"],
-            "ledger_path": str(self.database), "artifact_root": str(artifacts.root), "run_output": str(files.root),
-            "runtime_binding": documents["runtime"],
-            "model_binding_path": str(self.directory / value["id"] / value["model_reference"]["path"]),
-            "model_sha256": value["model_binding"]["identity_sha256"], "model_python": value["model_binding"]["model_python"],
-            "resume": run["_robocasa_resume"], "capture": value["capture"],
-            "lease_fds": list(self.manager.execution_fds(run_id)), "max_wall_seconds": budget["wall_seconds"],
-            "max_actions": budget["action_budget"], "max_new_cases": budget["case_budget"]}
-        files.write_json("request-private.json", request)
-        files.write_json("spec.json", {key: run[key] for key in ("source_kind", "robocasa_execution_id", "robocasa_stream_id", "model_id")})
-        process, timed_out = None, False
-        with (folder / "worker.log").open("xb") as log:
-            try:
-                with self.manager.proc_lock:
-                    if self.store.get(run_id)["status"] != "queued" or self.manager.stop.is_set():
-                        return
-                    self.store.update(run_id, status="running", started_at=now())
-                    process = subprocess.Popen([value["model_binding"]["native_python"], "-u", "-m", "local_platform.robocasa_execution.worker",
-                        "--request", str(folder / "request-private.json"), "--parent-pid", str(os.getpid())], cwd=ROOT,
-                        env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1", "SIM_PLATFORM_FFMPEG": self.ffmpeg}, stdout=log, stderr=subprocess.STDOUT,
-                        start_new_session=True, pass_fds=tuple(request["lease_fds"]))
-                    self.manager.processes[run_id] = process
-                deadline = time.monotonic() + budget["wall_seconds"]
-                while process.poll() is None:
-                    if self.manager.stop.is_set() or self.store.get(run_id)["status"] == "cancelled":
-                        break
-                    if time.monotonic() >= deadline:
-                        timed_out = True
-                        break
-                    time.sleep(.1)
-            finally:
-                self.assert_stopped(run_id)
-        if self.store.get(run_id)["status"] == "cancelled":
-            return
-        if timed_out:
-            self.manager.execution_fds(run_id)
-            self.store.update(run_id, status="failed", finished_at=now(), error="budget_exhausted: native worker hard deadline",
-                              result={"execution_status": "budget_exhausted", "hard_deadline": True, **DISCLOSURE})
-            return
-        if process is None or process.returncode not in {0, 1}:
-            raise RuntimeError("RoboCasa worker exited without a valid result publication")
-        outer = _read(folder / "result.json")
-        result = artifacts.read_json(outer["result_reference"])
-        if result != {key: val for key, val in outer.items() if key != "result_reference"}:
-            raise RuntimeError("Worker result pointer differs from its immutable evidence")
-        expected = {"schema": "robocasa-stream-result.v1", "execution_id": value["id"], "stream_id": stream["stream_id"],
-                    "owner_id": run_id, "seed": stream["eval_seed"], "plan_sha256": value["plan_sha256"],
-                    "model_sha256": value["model_binding"]["identity_sha256"], "runtime_sha256": value["runtime_sha256"], **DISCLOSURE}
-        if any(result.get(key) != val for key, val in expected.items()):
-            raise RuntimeError("Worker result differs from its frozen execution identity")
-        state = self.ledger.context(stream["stream_id"])
-        status = result.get("status")
-        if (status not in {"completed", "case_budget_reached", "budget_exhausted", "cancelled", "error"}
-                or type(result.get("cursor")) is not int or type(result.get("new_cases")) is not int
-                or not 0 <= result["new_cases"] <= budget["case_budget"]
-                or result.get("cursor") != state["cursor"] or result.get("new_cases") != state["cursor"] - before
-                or type(result.get("replayed_cases")) is not int or not 0 <= result["replayed_cases"] <= before
-                or type(result.get("replayed_actions")) is not int or not 0 <= result["replayed_actions"] <= budget["action_budget"]
-                or process.returncode != (0 if status == "completed" else 1)):
-            raise RuntimeError("Worker result differs from its durable case progress or exit status")
-        if result["official_score_available"] is not False:
-            raise RuntimeError("Worker cannot claim an official score")
-        if (status in {"completed", "case_budget_reached"} or result["new_cases"]) and result["replayed_cases"] != before:
-            raise RuntimeError("Worker omitted reconstruction of the completed prefix")
-        if status == "completed" and state["cursor"] != stream["requested_cases"]:
-            raise RuntimeError("Worker completion omitted frozen cases")
-        if status == "case_budget_reached" and (result["new_cases"] != budget["case_budget"] or state["cursor"] == stream["requested_cases"]):
-            raise RuntimeError("Worker case budget result differs from its requested batch")
-        last = result.get("last_attempt")
-        if last is not None:
-            with self.ledger._connection() as db:
-                actual = self.ledger._attempt(db, stream["stream_id"], last["attempt_id"])
-            if actual != last or last["owner_id"] != run_id:
-                raise RuntimeError("Worker attempt differs from its durable ledger")
-        self.manager.execution_fds(run_id)  # Fence publication after all process groups exited.
-        outer_status = "succeeded" if status in {"completed", "case_budget_reached"} else "cancelled" if status == "cancelled" else "failed"
-        self.store.update(run_id, status=outer_status, finished_at=now(),
-                          result={**outer, "execution_status": status}, error=None if outer_status == "succeeded" else status + ": " + str(result.get("error")))
 
     def attempts(self, identifier, stream_id, *, offset=0, limit=25):
         self._page(offset, limit)

@@ -10,11 +10,10 @@ import pytest
 from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
 from local_platform.protocol_plans import mount_protocol_plans_api
 from test_protocol_execution_service import setup as protocol_setup
-from test_robocasa_execution_service import service as robocasa_service
 from test_composed_evaluations import setup as composed_setup
 
 
-@pytest.fixture(params=["protocol", "robocasa"])
+@pytest.fixture(params=["protocol"])
 def bound(request):
     benchmark = request.param
     if benchmark == "protocol":

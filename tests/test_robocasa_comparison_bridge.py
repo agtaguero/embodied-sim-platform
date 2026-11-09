@@ -15,7 +15,7 @@ from local_platform.evaluation_comparison_api import mount_evaluation_comparison
 from local_platform.composed_evaluations.service import ComposedEvaluationService
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.robocasa_execution.ledger import STATE_FIELDS
-from test_robocasa_execution_service import service
+from robocasa_history_fixture import service, history_run
 
 
 @pytest.fixture
@@ -56,7 +56,7 @@ def test_exact_robocasa_choice_matches_later_page_without_live_services(service,
         pytest.fail("Exact native history must not use current models, runtime or list scans")
 
     monkeypatch.setattr(service.registry, "model", forbidden)
-    for name in ("_probe", "_bundle", "enqueue"):
+    for name in ("_bundle",):
         monkeypatch.setattr(service, name, forbidden)
     monkeypatch.setattr(core, "robocasa_choices", forbidden)
     app = FastAPI()
@@ -152,8 +152,6 @@ def test_complete_2500_plan_page_export_and_history_ignore_current_runtime(servi
     first, second = pair(service)
     assert first["requested_cases"] == 2500
     monkeypatch.setattr(service.registry, "model", lambda *_args, **_kw: pytest.fail("history queried current model"))
-    monkeypatch.setattr(service, "_probe", lambda *_: pytest.fail("history probed native runtime"))
-    monkeypatch.setattr("local_platform.robocasa_execution.runner._sources", lambda: {"changed_current_code": True})
     reports = ComparisonReportStore(core, service.manager.directory / "reports")
     snapshot = reports.create([first["id"], second["id"]])
     page = reports.cases(snapshot["id"], first["id"], offset=2490, limit=10)
@@ -221,50 +219,6 @@ def request(service):
         native_budget=service.test.budget) for capture in (True, False)]}
 
 
-def test_composition_partial_prefix_cancel_resume_and_independent_runs(service, bridge):
-    composition, core = bridge
-    definition = composition.create(request(service), "definition")
-    assert definition["status"] == "READY"
-    assert composition.options()["source_kinds"] == ["protocol_cases", "robocasa_native_stream"]
-    first = composition.create_run(definition["id"], "first")
-    second = composition.create_run(definition["id"], "second")
-    assert first["members"][0]["execution_id"] != second["members"][0]["execution_id"]
-    composition.execute(first["id"])
-    ids = [m["execution_id"] for m in first["members"]]
-    sid = service.get(ids[0])["streams"][0]["stream_id"]
-    attempt(service, sid, "success")
-    composition.cancel(first["id"])
-    snapshot = core.compare(ids)
-    assert snapshot["executions"][0]["progress"]["completed_cases"] == 1
-    assert composition.get_run(first["id"])["can_resume"]
-    composition.resume(first["id"])
-    assert service.manager.queue.qsize() == 8
-    attempt(service, sid, "task_failure")
-    assert core.compare(ids)["executions"][0]["progress"]["completed_cases"] == 2
-    assert composition.get_run(first["id"])["aggregate_score"] is None
-    assert service.ledger.context(sid)["cursor"] == 2
-
-
-def test_dispatch_replay_preserves_committed_streams_after_crash(service, bridge, monkeypatch):
-    composition, _ = bridge
-    definition = composition.create(request(service));run = composition.create_run(definition["id"])
-    original = service.enqueue;calls=[]
-    def interrupt(*args, **kwargs):
-        result = original(*args, **kwargs);calls.append(args[1])
-        if len(calls) == 1:
-            raise OSError("synthetic crash after durable enqueue")
-        return result
-    monkeypatch.setattr(service, "enqueue", interrupt)
-    with pytest.raises(HTTPException, match="分发中断"):
-        composition.execute(run["id"])
-    assert service.manager.queue.qsize() == 1
-    replay = ComposedEvaluationService(service.manager, service.plans, composition.executions, robocasa=service)
-    assert replay.execute(run["id"])["operation"]["complete"]
-    assert len(calls) == len(set(calls)) == service.manager.queue.qsize() == 4
-    replay.execute(run["id"])
-    assert service.manager.queue.qsize() == 4
-
-
 def test_budgets_are_native_and_profile_does_not_route_to_generic(service, bridge):
     composition, _ = bridge
     bad = request(service);bad["members"][0]["native_budget"] = {"candidate_budget": 10}
@@ -291,25 +245,6 @@ def test_complete_selected_prefix_still_never_claims_official_or_same_conditions
     assert {g["progress"]["denominator"] for g in value["group_summaries"]["tasks"]} == {4}
 
 
-def test_partial_dispatch_retains_unavailable_member_and_later_resume(service, bridge, monkeypatch):
-    composition, _ = bridge
-    definition = composition.create(request(service));run = composition.create_run(definition["id"])
-    original = service._verify
-    blocked = run["members"][1]["execution_id"]
-    def verify(value, **kwargs):
-        if value["id"] == blocked:
-            raise HTTPException(409, "synthetic temporarily unavailable")
-        return original(value, **kwargs)
-    monkeypatch.setattr(service, "_verify", verify)
-    with pytest.raises(HTTPException, match="阻塞"):
-        composition.execute(run["id"])
-    partial = composition.execute(run["id"], allow_partial=True)
-    assert service.manager.queue.qsize() == 2 and partial["members"][1]["source"]["denominators"]["effective_case_denominator"] == 8
-    monkeypatch.setattr(service, "_verify", original)
-    composition.resume(run["id"])
-    assert service.manager.queue.qsize() == 4
-
-
 def test_routing_guard_checks_profile_before_generic_preview(service, bridge, monkeypatch):
     composition, _ = bridge
     monkeypatch.setattr(composition.executions, "preview", lambda *_: pytest.fail("native model entered generic execution"))
@@ -322,8 +257,7 @@ def test_attempt_run_link_survives_deleted_outer_run_without_losing_result(servi
     _, core = bridge
     first, second = pair(service)
     sid = first["streams"][0]["stream_id"]
-    service.enqueue(first["id"], sid, service.test.budget)
-    owner = service._latest(sid)["run_id"]
+    owner = history_run(service, first, sid)
     attempt(service, sid, "success", owner=owner)
     case = next(c for c in core.compare([first["id"], second["id"]])["executions"][0]["cases"] if c["result"])
     assert case["run_record_available"] and not case["run_deleted"]

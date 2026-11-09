@@ -135,3 +135,17 @@ def test_original_exception_stays_an_execution_error_and_closes_environment(lock
         reference.evaluate(source, source, [{'task_id': 'TaskA', 'episodes': 1}], policy, tmp_path)
     assert environments[0].closes == 1 and not videos
     assert not list(tmp_path.rglob('stats.json'))
+
+
+def test_original_chunking_never_consumes_unused_nonfinite_tail(locked, tmp_path):
+    source, policy, environments, calls, _, _ = locked
+    original = policy.predict_native
+    def predict(inputs):
+        chunk = original(inputs)
+        chunk[5:] = np.nan
+        return chunk
+    policy.predict_native = predict
+    result = reference.evaluate(source, source, [{'task_id': 'TaskA', 'episodes': 1}], policy, tmp_path)
+    assert result['completed_episodes'] == result['successes'] == 1
+    assert len(calls) == 2 and len(environments[0].actions) == 6
+    assert all(np.isfinite(action).all() for action in environments[0].actions)
