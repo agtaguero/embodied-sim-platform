@@ -32,6 +32,8 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : '
 const names: Record<string, string> = {ready: '尚未开始', queued: '排队中', running: '执行中', succeeded: '完成',
   initializing_native: '初始化原生环境', failed: '执行失败', cancelled: '已取消', cleaning_up: '正在清理', loading_policy: '加载策略', evaluating: '原生评测',
   finished: '已结束', not_started: '尚未开始', completed: '完成', incomplete: '未完成', execution_failed: '执行异常'}
+const validationStages: Record<string, string> = {queued: '等待计算资源', installation_identity: '核验权重、源码与环境',
+  native_observation: '采集原生相机与状态', checkpoint_forward: '执行真实模型前向'}
 type Page<T> = {items: T[]; total: number}
 type Stream = {stream_id: string; configuration_id: string; eval_seed: number; requested_cases: number; native_cases: number;
   max_steps: number; task_ids?: string[]; episodes_per_task?: number; use_mp?: boolean; num_procs?: number; status: string; phase: string; run_id: string | null; evaluated_cases: number; successes: number;
@@ -39,7 +41,7 @@ type Stream = {stream_id: string; configuration_id: string; eval_seed: number; r
 type Execution = {id: string; name: string; plan_id: string; created_at: string; classification: string; requested_cases: number;
   protocol_expected_cases: number; streams: Stream[]; active_streams: number; results_complete: boolean; deleted?: boolean; deviations: unknown[]}
 type Options = {plans: Page<{id: string; name: string; protocol_id: string; archived: boolean}>;
-  models?: {items: {id: string | null; name: string; status: string; error?: string | null; algorithm?: string; supported_suites?: string[]}[]}}
+  models?: {items: {id: string | null; name: string; status: string; validation_stage?: string; error?: string | null; algorithm?: string; supported_suites?: string[]}[]}}
 const hasValidatingModels = (data: Options) => !!data.models?.items.some(row => row.status === 'VALIDATING')
 type Attempt = {run_id: string; status: string; created_at: string; error: string | null; run_deleted: boolean}
 type RoboDojoResult = {status: string; evaluated_cases: number; successes: number; task_failures: number; video_decode_validated: boolean;
@@ -331,6 +333,9 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
       {serialModel && <div className="native-eval-note">
         <p>前向资格只确认三相机输入与模型推理；原生闭环及完整方案另行验证。</p>
         {options.data?.models?.items.map(row => <div key={row.id || 'uninstalled'}>
+          <p>{row.name}{row.id && <> · {row.id.slice(0, 8)}</>}</p>
+          <p role="status">{row.status === 'READY' ? '前向验证通过' : row.status === 'VALIDATING' ? '验证中' : '需要验证'}
+            {row.status === 'VALIDATING' && row.validation_stage && <> · {validationStages[row.validation_stage] || row.validation_stage}</>}</p>
           {row.error && <p role="alert">{row.error}</p>}
           {row.status === 'VALIDATING' ? <button className="button secondary" disabled={!!busy}
             onClick={() => void action('正在取消前向验证…', `/${benchmark}-executions/models/${encode(row.id!)}/cancel`, {}, () => {})}>取消模型验证</button>
