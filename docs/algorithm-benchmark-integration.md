@@ -24,7 +24,7 @@
 测量参考和几何工具保留；它们不替这些LIBERO检查点授予跨基准资格。
 
 前端模型入口统一进入固定方案新建。`/api/protocol-plans` 管理方案，
-`/api/protocol-executions` 管理协议执行；专用基准服务保留自己的执行接口。
+`/api/libero-executions` 管理LIBERO原生任务；其他基准使用各自原生执行接口。
 资源评测使用 `/api/resource-evaluation`。旧 `/api/evaluations`、
 `/api/evaluation-plans`、`/api/evaluation-batches`、`/api/algorithms` 和模型
 `/compatibility` 路由已移除，通用 `/api/runs` 不再接受模型评测请求。

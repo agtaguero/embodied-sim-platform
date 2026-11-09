@@ -47,19 +47,9 @@
 .task-workspace summary {cursor:pointer; color:#586780;}
 .task-workspace details[open]>summary {margin-bottom:12px;}
 .task-workspace code {font-size:11px; overflow-wrap:anywhere;}
+.task-workspace .registry-error {overflow-wrap:anywhere;}
 .task-workspace button:disabled {opacity:.55; cursor:not-allowed;}
-.task-workspace.rw-body {padding:0;}
 .task-workspace .tw-card {padding:24px; border:1px solid #dfe5ee;}
-.task-workspace .protocol-execution {margin:0;}
-.task-workspace .rw-preview,.task-workspace .rw-history,.task-workspace .rw-execution {border-top:0; margin-top:0; padding-top:0;}
-.task-workspace .rw-form,.task-workspace .pe-form {margin:14px 0;}
-.task-workspace .rw-models {grid-template-columns:repeat(2,minmax(0,1fr));}
-.task-workspace .rw-metrics,.task-workspace .pe-metrics {gap:12px;}
-.task-workspace .rw-metrics dt {font-size:12px;}
-.task-workspace .rw-metrics dd {font-size:23px;}
-.task-workspace .rw-body p,.task-workspace .pe-muted {font-size:13px;}
-.task-workspace .rw-profile-note,.task-workspace .rw-note {font-size:13px;}
-.task-workspace .rw-error,.task-workspace .registry-error {overflow-wrap:anywhere;}
 @media(max-width:800px) {
   .tw-metrics {grid-template-columns:repeat(2,minmax(0,1fr));}
   .tw-card {padding:18px;}
@@ -74,5 +64,4 @@
   .tw-steps {gap:5px;}
   .tw-steps button {padding:9px 6px; font-size:12px;}
   .tw-actions .button {max-width:100%;}
-  .task-workspace .rw-models {grid-template-columns:1fr;}
 }

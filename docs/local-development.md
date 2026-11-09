@@ -48,7 +48,7 @@ ManiSkill安装使用Python3.12，先从官方PyTorch CPU索引安装`torch==2.7
 本地 API 版本为 `0.10.0-dev`、前缀 `/api`，包括 health、benchmarks、system、runs、logs、cancel、settings、models、evaluations 和 training/jobs，完整字段见[服务生成的 OpenAPI](http://127.0.0.1:8080/docs)。新增 `GET /api/models/pretrained`、`POST /api/models/pretrained/{key}/validate` 和 `POST /api/models/{id}/cancel-validation`；模型安装完整性不等于已通过前向验证。训练环境实现 `DescribeShard`、`Reset`、`Step`、`GetCommandResult` 四 RPC；固定检查点评测走独立策略服务。本地 HTTP API 不是 0.6.1 `/v1/projects/{project_id}` 的兼容实现，完整集群资源生命周期、机器人可移植任务及合成数据/导入流水线尚未完成。
 
 当前模型评测从前端固定方案创建，使用 `/api/protocol-plans`、
-`/api/protocol-executions` 及各基准原生执行接口。旧快速计划、批次、模型兼容性查询
+`/api/libero-executions` 及其他基准原生执行接口。旧快速计划、批次、模型兼容性查询
 和直接模型评测提交接口已退役；`POST /api/runs` 只开放环境检查。
 资源评测使用独立 `/api/resource-evaluation` 接口，仍保留其计划、执行及恢复能力。
 共享策略通信和冻结身份校验继续使用，见[接入边界](algorithm-benchmark-integration.md)。

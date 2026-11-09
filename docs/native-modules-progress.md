@@ -1218,3 +1218,15 @@ external-models，已修正；初轮日志保留。未运行全量平台或大�
 证据`libero-native-ui-development.json`及`libero-native-ui-{narrow,wide}.jpg`。
 开发服务器确认50条运行均终态后安全重启，当前server24/PID733945；下载10/PID711257
 仍活跃约1小时46分，未打断。G1未完成、G2未开始；不合入main、不推送。
+
+### 旧LIBERO前端代码移除（2026-11-09）
+
+在新版工作台替换后，删除不再被产品引用的LiberoTasksWorkspace、ProtocolExecutionPanel、
+libero-task-state及专用CSS；删掉仅覆盖这些组件的测试和harness导入。方案删除/导航、
+共享轮询与新版工作台的检查保留，77项针对性检查通过，构建再次通过。共享task-workspace
+样式仍供方案/对比/旧批量页使用，仅去除已无组件引用的LIBERO/RoboTwin旧选择器。
+日志`libero-legacy-ui-retirement-tests.log`和`libero-legacy-ui-retirement-build-final.log`。
+
+执行说明改为当前原生版本及验收边界，历史长说明可从Git恢复，未删除实际历史数据。
+剩余旧写接口/组合批量入口/协议目录资格需一起退役；对比模块还需接入新原生结果。
+此次不声称完成后端退役或大规模验收，不合入main；G1继续，G2未开始。
