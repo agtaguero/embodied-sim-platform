@@ -9,14 +9,11 @@ transition, including two successive saved-state resets in one environment.
 from __future__ import annotations
 
 import argparse
-import ast
-import gc
 import hashlib
 import json
 from pathlib import Path
 import random
 import sys
-import time
 from types import SimpleNamespace as NS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +24,7 @@ def run(source, output, steps=600, episodes=2):
     import numpy as np
     import torch
     from local_platform.evaluation_protocols import expand_plan
-    from local_platform.protocol_execution.contract import BENCHMARK_PROFILE, REFERENCE_SOURCE_FILES, execution_conditions
+    from local_platform.protocol_execution.contract import BENCHMARK_PROFILE, execution_conditions
     from local_platform.integration import resolve_binding, make_evaluation_protocol
     from local_platform.protocol_execution.native import create_adapter, runtime_identity
     from local_platform.runners import libero as runner
@@ -54,7 +51,8 @@ def run(source, output, steps=600, episodes=2):
     identity = runtime_identity(str(source))
     runner._configure_source(output, str(source))
     from libero.libero import benchmark
-    from libero.libero.envs import OffScreenRenderEnv, DummyVectorEnv
+    from libero.libero.envs import OffScreenRenderEnv
+    from local_platform.protocol_execution.reference import load_metric
     suite, index, native_task = runner.native_task(benchmark, task)
 
     def control_seed():
@@ -94,26 +92,22 @@ def run(source, output, steps=600, episodes=2):
         policy = Policy()
         def eval(self): pass
         def reset(self): self.policy.counter = 0
-    class Timer:
-        def __enter__(self): self.start = time.monotonic(); return self
-        def __exit__(self, *args): pass
-        def get_elapsed_time(self): return time.monotonic() - self.start
-    metric_path = source / "libero/lifelong/metric.py"
+    metric = load_metric(source)
+    metric_path = Path(metric.__file__)
     raw = metric_path.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != REFERENCE_SOURCE_FILES["libero/lifelong/metric.py"]:
-        raise ValueError("Pinned official metric source changed")
-    # Execute the exact upstream function body, bypassing unrelated training
-    # imports; observation conversion is deliberately identity for the fixed tape.
-    function = next(node for node in ast.parse(raw).body if isinstance(node, ast.FunctionDef) and node.name == "evaluate_one_task_success")
-    namespace = {"np": np, "torch": torch, "os": __import__("os"), "time": time, "gc": gc, "Timer": Timer,
-                 "DummyVectorEnv": DummyVectorEnv, "raw_obs_to_tensor_obs": lambda obs, *_: obs,
-                 "OffScreenRenderEnv": lambda **kw: instrument(OffScreenRenderEnv(**kw), official)}
-    exec(compile(ast.Module(body=[function], type_ignores=[]), str(metric_path), "exec"), namespace)
+    # Observe native transitions without replacing preprocessing or the loop.
+    metric.OffScreenRenderEnv = lambda **kw: instrument(OffScreenRenderEnv(**kw), official)
+    modalities = {"rgb": ["agentview_rgb", "eye_in_hand_rgb"],
+                  "low_dim": ["gripper_states", "joint_states"]}
+    metric.ObsUtils.initialize_obs_utils_with_obs_specs({"obs": modalities})
     cfg = NS(lifelong=NS(algo="Multitask"), eval=NS(use_mp=False, num_procs=1, n_eval=episodes, max_steps=steps),
-             data=NS(img_h=128, img_w=128), bddl_folder=str(source / "libero/libero/bddl_files"),
+             data=NS(img_h=128, img_w=128, obs=NS(modality=modalities), obs_key_mapping={
+                 "agentview_rgb": "agentview_image", "eye_in_hand_rgb": "robot0_eye_in_hand_image",
+                 "gripper_states": "robot0_gripper_qpos", "joint_states": "robot0_joint_pos"}),
+             device="cpu", bddl_folder=str(source / "libero/libero/bddl_files"),
              init_states_folder=str(source / "libero/libero/init_files"))
     control_seed()
-    expected_rate = namespace[function.name](cfg, Algo(), native_task, None, 0)
+    expected_rate = metric.evaluate_one_task_success(cfg, Algo(), native_task, torch.zeros((1, 1)), 0)
 
     actual, outcomes = [], []
     control_seed()
@@ -140,6 +134,7 @@ def run(source, output, steps=600, episodes=2):
     mismatch = next((i for i, (a, b) in enumerate(zip(official, actual)) if a != b), None)
     passed = mismatch is None and len(official) == len(actual) and sum(outcomes) / episodes == expected_rate
     report = {"schema": "libero-benchmark-native-differential.v1", "passed": passed,
+        "reference_mode": "custom_serial_action_tape", "complete_original_module": True,
         "reference": str(metric_path), "reference_sha256": hashlib.sha256(raw).hexdigest(),
         "runtime_identity": identity, "profile": BENCHMARK_PROFILE, "task_id": task["id"],
         "seed": seed, "episodes": episodes, "scored_step_limit": steps, "native_camera": [128, 128],

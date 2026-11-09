@@ -1013,3 +1013,29 @@ G1原生等价审计、RoboDojo完整接入及正式全量验收仍待完成；G
 两批pytest临时产物已保存逐文件清单并清理，见`robocasa-compact-cleanup.json`。
 RoboDojo续传进程PID711257仍运行，未重启。当前server-23尚未重载此提交，
 后续前端验证前需在全部运行终态后重载；不把旧进程视为已使用本次实现。
+
+
+### 2026-11-09 G1：LIBERO 原始完整模块与独立依赖
+
+原生产benchmark路径仍由平台重写回合循环，旧对照脚本仅提取metric函数AST并替换
+观测转换；本轮补上完整原始模块加载边界，脚本保留原始ObsUtils图像/状态预处理。
+核实锁定默认n_eval20、use_mp=true、num_procs20；当前serial方案不等于官方默认。
+下一步需将生产评测委托给原始evaluator并重做协议/模型边界；本轮不是G1完成。
+
+原libero环境缺robomimic；首次原始导入明确失败。优先复用官方pi05参考环境的依赖
+版本及安装缓存，约束现有NumPy1.22.4、MuJoCo2.3.7、robosuite1.4.0、CPU Torch2.2.2。
+首次补包因egl-probe缺CMake在构建阶段失败，未安装；从已核验缓存wheel提取独立
+CMake4.0.2工具，设置其CMAKE_POLICY_VERSION_MINIMUM=3.5后构建通过，未改上游源码。
+第二次安装38包，6包需准备（包括构建），仅torchvision和tokenizers实际下载，其他
+复用缓存；完整metric导入通过。100包兼容检查通过，独立性审计changed=false。
+pip check首次误用用户默认缓存权限失败，改项目缓存后通过，两个日志均保留。
+
+48项定向测试通过；GPU空闲确认后，固定动作带2回合×12计分步对照完整原始模块，
+38个记录事件的动作、state和RGB摘要逐项一致，进程exit0；未加载模型、未运行全量。
+结果`libero-whole-metric-dev-1/result.json`，明确custom_serial_action_tape；
+日志`libero-reference-install{,-2}.log`、`libero-reference-tests.log`、
+`libero-reference-{pip-check-2,isolation}.log`。临时pytest文件清单和清理结果已保留。
+
+新增包改变运行身份，旧模型/执行资格须重验；不改写旧证据或在途冻结。server-23
+仍为旧服务进程，后续前端验证前需安全重载。RoboDojo下载PID711257已推进至
+10000文件、23,488,902,362字节，继续运行，未重复启动或删除断点。

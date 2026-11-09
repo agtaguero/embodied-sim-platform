@@ -130,3 +130,20 @@ worker、容器编排及其他本体接入继续按[前三项目标](platform-fi
 主线执行资格与3组页面读回通过，当前模型和原生运行身份保持一致。原平台记录
 完整保留，功能分支已删除；正式证据已归档，隔离数据、别名和重复副本已清理。
 状态为 `INTEGRATED_VERIFIED_AND_CLEANED`，见[精简验收记录](validation/validation-libero-reference-execution-20261102.json)。
+
+
+## 原始 LIBERO 模块接续（2026-11-09，开发中）
+
+`protocol_execution/reference.py` 校验锁定文件并加载完整原始 `metric.py`，不提取
+函数AST，也不替换原生观测预处理。此调用边界目前供差异验证使用，生产任务仍待切换；
+不能将现有平台循环称为完整原生委托。上游默认是 `n_eval=20`、`use_mp=true`、
+`num_procs=20`；已有serial方案不是原始并行默认配置，不能仅凭20次相同认定等价。
+
+先运行 `bash scripts/setup/setup_libero_reference.sh` 补齐原始模块导入依赖。该脚本
+约束现有LIBERO核心版本、使用独立CPU Torch/torchvision，先离线安装，只有确认缓存
+缺包才联网；`--offline`禁止联网。CMake4.0.2从已核验缓存wheel提取到独立tools目录，
+通过其兼容策略变量构建egl-probe，不修改上游CMakeLists或引用其他环境site-packages。
+
+`validate_libero_benchmark_contract.py` 现调用完整原始模块及原始ObsUtils预处理，
+只有环境观测记录包装和固定动作带算法。两回合×12步的小型串行对照通过，不涉及模型
+前向或官方并行成绩。证据和下一步见[持续记录](native-modules-progress.md)。
