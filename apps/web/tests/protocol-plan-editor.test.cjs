@@ -16,7 +16,7 @@ const button = (h, name) => nodes(h.tree).find(node => node?.type === 'button' &
 const input = (h, label) => nodes(h.tree).find(node => ['input', 'select'].includes(node?.type) && node.props['aria-label'] === label)
 const radio = (h, index) => nodes(h.tree).filter(node => node?.type === 'input' && node.props.type === 'radio')[index]
 const checkbox = h => nodes(h.tree).find(node => node?.type === 'input' && node.props.type === 'checkbox' && !node.props['aria-label'])
-const protocol = (id = 'libero-full130-platform-adapter.v2') => ({
+const protocol = (id = 'libero-benchmark-default.v2') => ({
   id, name: id, benchmark_id: 'libero', sha256: 'digest-' + id, expected_cases: 2250, blockers: [],
   configurations: Array.from({length: 45}, (_, index) => ({id: 'c' + index, task_id: 'task' + index,
     groups: {suite: index < 30 ? 'suite-a' : 'suite-b'}, robot_id: 'Panda', max_steps: 600, episodes: 50, eval_seeds: [42], warmup_steps: 10, controller: 'OSC_POSE'})),
@@ -78,20 +78,16 @@ test('pending native execution still permits planning while fixed controls remai
   h.unmount()
 })
 
-test('new drafts prefer benchmark author defaults while explicit legacy sources keep their identity', async () => {
-  const benchmark = protocol('libero-benchmark-default.v2')
-  const withCurrent = [...catalog, benchmark]
-  const fresh = editor({catalog: withCurrent})
-  assert.equal(find(fresh, '/evaluation-protocols/' + benchmark.id).length, 1)
-  assert.equal(find(fresh, '/evaluation-protocols/' + p.id).length, 0)
-  find(fresh, '/evaluation-protocols/' + benchmark.id)[0].resolve(benchmark); await fresh.flush()
-  assert.equal(input(fresh, '版本化协议').props.value, benchmark.id)
-  assert.match(text(fresh.tree), /基准作者默认规则/)
+test('new drafts prefer native defaults and retired descriptors cannot be selected', async () => {
+  const historical=protocol('libero-full130-reference.v1')
+  const fresh=editor({catalog:[historical,...catalog]})
+  assert.equal(find(fresh,'/evaluation-protocols/'+p.id).length,1)
+  assert.equal(find(fresh,'/evaluation-protocols/'+historical.id).length,0)
+  find(fresh,'/evaluation-protocols/'+p.id)[0].resolve(p);await fresh.flush()
+  assert.equal(input(fresh,'版本化协议').props.value,p.id)
+  assert.equal(nodes(fresh.tree).find(node=>node?.type==='option'&&node.props.value===historical.id).props.disabled,true)
+  assert.match(text(fresh.tree),/基准作者默认规则/)
   fresh.unmount()
-  const legacy = await loaded({catalog: withCurrent, source: saved()})
-  assert.equal(input(legacy, '版本化协议').props.value, p.id)
-  assert.match(text(legacy.tree), /历史自定义实验/)
-  legacy.unmount()
 })
 
 test('subset begins empty, paginates, filters groups and selects all matching pages', async () => {
@@ -236,16 +232,16 @@ test('range and parameter areas are mutually visible and retain filter, page, ch
 })
 
 test('saved-state defaults use declared protocol indices and never infer them from an asset count', async () => {
-  const descriptor = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../config/evaluation-protocols/libero-full130-platform-adapter.v2.json'), 'utf8'))
+  const descriptor = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../config/evaluation-protocols/libero-benchmark-default.v2.json'), 'utf8'))
   const h = editor()
   h.requests[0].resolve({...p, initialization:descriptor.initialization}); await h.flush(); await scope(h); await parameters(h)
-  assert.match(text(h.tree), /0–49（共 50 个）/)
+  assert.match(text(h.tree), /0–19（共 20 个）/)
   h.unmount()
   const missing = editor()
   missing.requests[0].resolve({...p, initialization:undefined, configurations:p.configurations.map(item => ({...item,initial_states:{count:50}}))})
   await missing.flush(); await scope(missing); await parameters(missing)
   assert.match(text(missing.tree), /协议未声明初态索引/)
-  assert.doesNotMatch(text(missing.tree), /0–49/)
+  assert.doesNotMatch(text(missing.tree), /0–19/)
   missing.unmount()
 })
 

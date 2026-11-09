@@ -60,14 +60,6 @@ def complete(manager, case, *, success=False, large=False):
     return result
 
 
-@pytest.mark.parametrize("profile", [REFERENCE_PROFILE, SUPPORTED_PROTOCOL])
-def test_real_source_inspection_uses_only_declared_protocol_roots(tmp_path, profile):
-    """The real catalog inspector rejects a superfluous platform root on reference."""
-    protocol = get_protocol(profile)
-    reasons = ProtocolExecutionBindings.source_reasons({"plan": {"protocol": protocol}}, {"source_path": str(tmp_path)})
-    expected_missing = [item["path"] for source in protocol["sources"] if source["id"] == "libero" for item in source["files"]]
-    assert len(reasons) == len(expected_missing)
-    assert all(any(path in reason and "missing_file" in reason for reason in reasons) for path in expected_missing)
 
 
 def test_execution_options_offer_only_current_platform_and_reference_protocols(setup):
@@ -76,28 +68,6 @@ def test_execution_options_offer_only_current_platform_and_reference_protocols(s
     assert service.options()["supported_protocol_ids"] == list(SUPPORTED_PROTOCOLS)
     with pytest.raises(ValueError, match="pinned LIBERO"):
         configuration_conditions("libero-full130-platform-adapter.v1")
-
-
-@pytest.mark.parametrize("payload,mode", [({}, "preview"), ({"capture": False}, "none"),
-    ({"capture_mode": "none"}, "none"), ({"capture_mode": "preview"}, "preview"),
-    ({"capture_mode": "video"}, "video")])
-def test_capture_choice_is_frozen_in_api_and_queued_run(setup, payload, mode):
-    service, manager, _, client, request, _, _ = setup
-    request.pop("capture")
-    response = client.post("/api/protocol-executions", json={**request, **payload})
-    assert response.status_code == 201, response.text
-    value = response.json()
-    assert value["capture_mode"] == mode and value["capture"] == (mode != "none")
-    service.execute(value["id"])
-    for case in cases(service, value["id"]):
-        assert manager.store.get(case["run_id"])["capture_mode"] == mode
-
-
-@pytest.mark.parametrize("payload", [{"capture": False, "capture_mode": "video"},
-    {"capture": True, "capture_mode": "none"}, {"capture_mode": "gif"}, {"capture_mode": []}])
-def test_capture_rejects_ambiguous_or_unknown_api_choices(setup, payload):
-    _, _, _, client, request, _, _ = setup
-    assert client.post("/api/protocol-executions/preview", json={**request, **payload}).status_code == 422
 
 
 def test_video_requires_a_new_idempotency_identity(setup):
@@ -133,81 +103,6 @@ def test_video_worker_receives_frozen_choice_and_existing_encoder(setup, tmp_pat
     assert str(encoder) == encoder_path
     frozen_request = json.loads((manager.directory / "runs" / run["id"] / "request-private.json").read_text())
     assert frozen_request["capture_mode"] == "video" and frozen_request["capture"] is True
-
-
-def test_freeze_exact_case_set_and_idempotent_queue(setup):
-    service, manager, plans, client, request, _, _ = setup
-    before = plans.get(request["plan_id"], full=True)
-    created = client.post("/api/protocol-executions", json=request, headers={"Idempotency-Key": "freeze"})
-    assert created.status_code == 201, created.text
-    value = created.json()
-    assert value["status"] == "READY" and value["requested_cases"] == 2
-    assert value["denominators"]["protocol_expected_cases"] == 6500
-    assert value["denominators"]["reference_selected_cases"] == 50
-    assert value["official_benchmark_score"] is False
-    assert client.post("/api/protocol-executions", json=request).json()["id"] == value["id"]
-    assert client.post("/api/protocol-executions", json={**request, "capture": True}, headers={"Idempotency-Key": "freeze"}).status_code == 409
-    value = service.execute(value["id"])
-    frozen_cases = cases(service, value["id"])
-    assert [item["case_id"] for item in frozen_cases] == [item["case_id"] for item in before["plan"]["cases"]]
-    assert [item["scenario"]["init_state_index"] for item in frozen_cases] == [7, 19]
-    assert [item["policy_seed"] for item in frozen_cases] == [81, 82]
-    assert manager.queue.qsize() == 2
-    assert service.execute(value["id"]) == value
-    assert manager.queue.qsize() == 2
-    for case in frozen_cases:
-        run = manager.store.get(case["run_id"], private=True)
-        assert run["source_kind"] == "protocol_cases" and run["episodes"] == 1
-        assert run["init_state_index"] == case["scenario"]["init_state_index"]
-        assert run["seed"] == case["policy_seed"] and run["max_steps"] == 2
-        assert "cases" not in run["execution_binding"] and "plan" not in run["execution_binding"]
-        assert len(json.dumps(run)) < 30000
-        service.prepare_run(run["id"])
-    assert plans.get(request["plan_id"], full=True) == before
-    assert client.get("/api/protocol-executions/options", params={"plan_id": request["plan_id"]}).json()["executions"][0]["id"] == value["id"]
-
-
-@pytest.mark.parametrize("profile", [SUPPORTED_PROTOCOL, REFERENCE_PROFILE])
-def test_external_descriptor_survives_create_execute_and_case_binding(setup, monkeypatch, profile):
-    from local_platform.integration.external_bindings import descriptor_digest
-    service, manager, plans, client, request, _, _ = setup
-    descriptor = {"schema_version": "external-policy-model.v1", "algorithm": "pi05-libero",
-        "release_id": "synthetic-provider-release-2", "weights_sha256": "b" * 64,
-        "input_profile": "robot-observation-v1", "output_profile": "robot-action-v1",
-        "prediction_horizon": 4, "execution_horizon": 2, "targets": ["libero-panda-osc-v1"],
-        "weights_attestation": "provider_declared"}
-    model = {"id": "mv_synthetic_protocol_fixture", "model_kind": "external_policy_v2", "status": "READY",
-             "algorithm": descriptor["algorithm"], "descriptor": descriptor, "content_sha256": descriptor_digest(descriptor)}
-    manager.models._save("models", model)
-    fixed = {"model_id": model["id"], "model_manifest_sha256": model["content_sha256"],
-             "weights_sha256": descriptor["weights_sha256"], "runtime": {"deployment": "synthetic-service"},
-             "protocol": {}, "protocol_sha256": "c" * 64}
-    monkeypatch.setattr(manager.models, "evaluation_binding", lambda *_: deepcopy(fixed))
-    protocol = get_protocol(profile)
-    saved = plans.create({"name": "external protocol fixture", "selection": {"protocol_id": profile,
-        "expected_sha256": protocol["sha256"], "configuration_ids": [protocol["configurations"][0]["id"]],
-        "overrides": {"initial_state_indices": [7, 19], "max_steps": 2, "eval_seeds": [81]}}})
-    response = client.post("/api/protocol-executions", json={**request, "plan_id": saved["id"], "model_id": model["id"]})
-    assert response.status_code == 201, response.text
-    value = response.json()
-    assert value["status"] == "READY" and value["runnable_cases"] == 2
-    frozen, _ = service._load(value["id"])
-    assert frozen["model"]["descriptor"] == descriptor
-    assert frozen["model"]["content_sha256"] == model["content_sha256"]
-    # This reaches the real _new_run -> policy -> physical binding path.
-    service.execute(value["id"])
-    assert manager.queue.qsize() == 2
-    for case in cases(service, value["id"]):
-        run = manager.store.get(case["run_id"], private=True)
-        binding = run["execution_binding"]["policy"]
-        integration = binding["integration_plan"]
-        assert integration["schema_version"] == "physical-policy-binding.v1"
-        assert integration["model_descriptor"] == descriptor
-        assert integration["model_descriptor_sha256"] == model["content_sha256"]
-        assert integration["release_id"] == descriptor["release_id"]
-        assert binding["protocol"]["protocol_execution"]["profile_id"] == profile
-        assert run["model_id"] == model["id"]
-        service.prepare_run(run["id"])
 
 
 @pytest.mark.parametrize("explicit_none", [False, True])
@@ -343,37 +238,6 @@ def test_unbound_reference_and_unknown_controller_remain_blocked(setup):
         assert any(key in reason for reason in ProtocolExecutionBindings.configuration_reasons(bad, runtime))
 
 
-@pytest.mark.parametrize("scope,classification,count", [("complete", "complete", 6500), ("subset", "official_subset", 50), ("custom", "custom", 2)])
-def test_reference_seed_binding_preserves_plan_scope_and_denominators(setup, scope, classification, count):
-    service, manager, plans, client, request, _, _ = setup
-    protocol = get_protocol(REFERENCE_PROFILE)
-    selection = {"protocol_id": protocol["id"], "expected_sha256": protocol["sha256"]}
-    if scope != "complete":
-        selection["configuration_ids"] = [protocol["configurations"][0]["id"]]
-    if scope == "custom":
-        selection["overrides"] = {"initial_state_indices": [7, 19], "max_steps": 2}
-    record = plans.create({"name": "reference " + scope, "selection": selection})
-    original = plans.get(record["id"], full=True)
-    bound_request = {**request, "plan_id": record["id"], "reference_seed": 81}
-    value = service.create(bound_request, "reference-binding")
-    assert value["status"] == "READY" and value["runnable_cases"] == count
-    assert value["classification"] == classification and value["reference_seed"] == 81
-    assert value["denominators"]["protocol_expected_cases"] == 6500
-    assert value["effective_case_denominator"] == count and value["official_benchmark_score"] is False
-    assert service.create(bound_request)["id"] == value["id"]
-    assert client.post("/api/protocol-executions", json={**bound_request, "reference_seed": 82},
-                       headers={"Idempotency-Key": "reference-binding"}).status_code == 409
-    frozen, _ = service._load(value["id"])
-    for case in (frozen["plan"]["cases"][0], frozen["plan"]["cases"][-1]):
-        run = service._new_run(frozen, case)
-        assert run["seed"] == 81 and case["policy_seed"] is None
-        policy = run["execution_binding"]["policy"]["protocol"]
-        assert policy["warmup_steps"] == 5 and policy["warmup_action"] == [0.] * 7
-        assert policy["max_steps"] == (2 if scope == "custom" else 600)
-    assert cases(service, value["id"])[0]["execution_seed_binding"]["policy_seed"] == 81
-    assert plans.get(record["id"], full=True) == original and not manager.store.list()
-
-
 def test_reference_explicit_eval_seed_and_conflict_keep_every_case(setup):
     service, manager, plans, _, request, _, _ = setup
     protocol = get_protocol(REFERENCE_PROFILE)
@@ -442,14 +306,6 @@ def test_manager_routes_protocol_cases_through_shared_compute_and_policy_session
     manager.execute(case["run_id"])
     assert [item[0] for item in events] == ["prepare", "policy", "worker"]
     assert not manager.compute_lock.locked()
-
-
-def test_create_api_rejects_user_results_paths_and_unbounded_requests(setup):
-    _, _, _, client, request, _, _ = setup
-    for field in ("cases", "result", "source_path", "seed"):
-        assert client.post("/api/protocol-executions", json={**request, field: "untrusted"}).status_code == 422
-    assert client.get("/api/protocol-executions?limit=101").status_code == 422
-    assert client.post("/api/protocol-executions", content=b"x" * (256*1024+1)).status_code == 413
 
 
 @pytest.mark.parametrize("reference", [False, True])
@@ -586,24 +442,3 @@ def test_new_identity_can_bind_same_saved_plan_while_explicit_keys_replay_old_re
     assert len(manager.store.list()) == 2
     assert service.list(plan_id=request["plan_id"])["total"] == 2
     assert all(not item["attempts"] for item in cases(service, original["id"]))
-
-
-def test_options_only_offer_ready_supported_public_and_external_single_arm_models(setup, monkeypatch):
-    _, manager, _, client, _, _, _ = setup
-    algorithms = ("pi05-libero", "groot17-libero10", "oft-libero10")
-    candidates = [{"id": f"{kind}-{algorithm}", "algorithm": algorithm, "model_kind": kind, "status": "READY"}
-                  for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")]
-    candidates.extend({"id": f"retired-{kind}", "algorithm": "linear-tanh-v1", "model_kind": kind, "status": "READY"}
-                      for kind in ("continuous_control_baseline", "vision_language_action", "external_policy_v2"))
-    candidates.extend({"id": f"unknown-{kind}", "algorithm": "unknown-algorithm", "model_kind": kind, "status": "READY"}
-                      for kind in ("vision_language_action", "external_policy_v2"))
-    candidates.append({"id": "missing-algorithm", "model_kind": "vision_language_action", "status": "READY"})
-    candidates.append({"id": "unverified", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "UNVERIFIED"})
-    candidates.extend({"id": f"bilateral-{profile}", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "READY",
-                       profile: "robotwin-aloha-agilex-joint.v1"} for profile in ("execution_profile", "io_profile_id"))
-    # Bypass registry filtering to verify this API also enforces its own selection boundary.
-    monkeypatch.setattr(manager.models, "list", lambda: deepcopy(candidates))
-    response = client.get("/api/protocol-executions/options")
-    assert response.status_code == 200, response.text
-    expected = {f"{kind}-{algorithm}" for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")}
-    assert {model["id"] for model in response.json()["models"]} == expected

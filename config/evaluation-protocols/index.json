@@ -9,17 +9,20 @@
     {
       "id": "libero-benchmark-default.v1",
       "file": "libero-benchmark-default.v1.json",
-      "sha256": "4ef2da258350da779fbbf5f83a288f7d2f8c6af321c5d56e72e9e33a9588a6e0"
+      "sha256": "4ef2da258350da779fbbf5f83a288f7d2f8c6af321c5d56e72e9e33a9588a6e0",
+      "retired": true
     },
     {
       "id": "libero-full130-reference.v1",
       "file": "libero-full130-reference.v1.json",
-      "sha256": "497e79403b3eae56ae667998e9840117e595ddf6be492378e2f627990f566e33"
+      "sha256": "497e79403b3eae56ae667998e9840117e595ddf6be492378e2f627990f566e33",
+      "retired": true
     },
     {
       "id": "libero-full130-platform-adapter.v2",
       "file": "libero-full130-platform-adapter.v2.json",
-      "sha256": "236b0b2b9e1a4cddc92607f98504eb8e8696c4be27deee4ee5a448d3af0ef108"
+      "sha256": "236b0b2b9e1a4cddc92607f98504eb8e8696c4be27deee4ee5a448d3af0ef108",
+      "retired": true
     },
     {
       "id": "robotwin-easy-hard.v2",

@@ -20,12 +20,12 @@ test('the evaluation center forwards global refresh to the plan workspace',()=>{
   h.unmount()
 })
 
-test('evaluation navigation retains task workflows without the redundant benchmark directory', () => {
-  const h = harness('App.tsx', {routeHash: '#/evaluation/composed'})
+test('retired batch deep links return to current plans without reinterpreting old IDs', () => {
+  const h = harness('App.tsx', {routeHash: '#/evaluation/composed?plan=old-batch&run=old-run'})
   assert.doesNotMatch(text(h.tree), /Benchmark 目录/)
-  assert.match(text(h.tree), /批量评测/)
+  assert.doesNotMatch(text(h.tree), /批量评测/)
   assert.match(text(h.tree), /结果对比/)
-  assert.equal(h.hash, '#/evaluation/composed')
+  assert.equal(h.hash, '#/evaluation/protocols')
   h.unmount()
 })
 

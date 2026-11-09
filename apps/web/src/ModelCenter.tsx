@@ -8,18 +8,17 @@ import PretrainedInstallPanel from './PretrainedInstallPanel'
 import {currentReadyModels, isSupportedAlgorithm, isSingleArmModel, MODEL_ALGORITHMS, registryRequest} from './external-models'
 import type {ModelAlgorithm} from './external-models'
 import ProtocolPlansPanel from './ProtocolPlansPanel'
-import ComposedEvaluationsPanel from './ComposedEvaluationsPanel'
 import NativeEvaluationsPanel from './NativeEvaluationsPanel'
 import ProtocolComparisonPanel from './ProtocolComparisonPanel'
 import {useWorkspaceRoute, navigateWorkspace} from './workspace-navigation'
 import './evaluation-workspace.css'
-import type { Benchmark, Model, PretrainedModel, Run } from './api'
+import type { Benchmark, Model, PretrainedModel } from './api'
 
 type ModelTab = 'versions' | 'install' | 'external' | 'native'
 const readModelTab = (params: URLSearchParams): ModelTab => ['install', 'external', 'native'].includes(params.get('tab') || '') ? params.get('tab') as ModelTab : 'versions'
 const message = (error: unknown) => error instanceof Error ? error.message : '请求失败，请稍后重试'
 
-export default function ModelCenter({onCreated, onSelectRun, showNotice, refreshToken, benchmarks}: {onCreated: (run: Run) => Promise<void>; onSelectRun?: (run: Run) => void; showNotice: (text: string, error?: boolean) => void; refreshToken: number; benchmarks: Benchmark[]}) {
+export default function ModelCenter({showNotice, refreshToken, benchmarks}: {showNotice: (text: string, error?: boolean) => void; refreshToken: number; benchmarks: Benchmark[]}) {
   const route = useWorkspaceRoute()
   const view = route.section === 'evaluation' ? route.view : ''
   const visited = useRef(new Set<string>())
@@ -155,7 +154,6 @@ export default function ModelCenter({onCreated, onSelectRun, showNotice, refresh
     {visited.current.has('robodojo') && <div hidden={view !== 'robodojo'}><NativeEvaluationsPanel benchmark="robodojo" refreshToken={refreshToken} active={view === 'robodojo'} navigation={navigation('robodojo')} onNavigate={patch => updateLocation('robodojo', patch)}/></div>}
     {visited.current.has('maniskill') && <div hidden={view !== 'maniskill'}><NativeEvaluationsPanel benchmark="maniskill" refreshToken={refreshToken} active={view === 'maniskill'} navigation={navigation('maniskill')} onNavigate={patch => updateLocation('maniskill', patch)}/></div>}
     {visited.current.has('simpler') && <div hidden={view !== 'simpler'}><NativeEvaluationsPanel benchmark="simpler" refreshToken={refreshToken} active={view === 'simpler'} navigation={navigation('simpler')} onNavigate={patch => updateLocation('simpler', patch)}/></div>}
-    {visited.current.has('composed') && <div hidden={view !== 'composed'}><ComposedEvaluationsPanel refreshToken={refreshToken} active={view === 'composed'} navigation={navigation('composed')} onNavigate={patch => updateLocation('composed', patch)} onSelectRun={onSelectRun || (run => {void onCreated(run)})}/></div>}
     {visited.current.has('comparisons') && <div hidden={view !== 'comparisons'}><ProtocolComparisonPanel refreshToken={refreshToken} active={view === 'comparisons'} planId={navigation('comparisons').get('plan') || ''} navigation={navigation('comparisons')} onNavigate={(patch, replace = false) => updateLocation('comparisons', patch, replace)}/></div>}
   </div>
 }

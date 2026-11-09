@@ -12,7 +12,7 @@ const button=(h,label)=>nodes(h.tree).find(n=>n?.type==='button'&&(n.props['aria
 const child=(h,name)=>nodes(h.tree).find(n=>n?.type?.name===name)
 const nav=values=>new URLSearchParams(values)
 const target={id:'item',name:'固定记录',path:'/protocol-plans/item',kind:'方案',location:''}
-const plan={id:'p',name:'方案名称',archived:false,created_at:'2026-11-04T00:00:00Z',binding:{catalog_status:'current',planner_status:'current'},plan:{protocol:{id:'libero-full130-platform-adapter.v2'},requested_base_tasks:1,requested_cases:2,selected_configurations:1,protocol_expected_cases:6500,reference_selected_cases:2,configurations:[],deviations:[],incomplete_aggregation_groups:[],blockers:[]}}
+const plan={id:'p',name:'方案名称',archived:false,created_at:'2026-11-04T00:00:00Z',binding:{catalog_status:'current',planner_status:'current'},plan:{protocol:{id:'libero-benchmark-default.v2'},requested_base_tasks:1,requested_cases:2,selected_configurations:1,protocol_expected_cases:6500,reference_selected_cases:2,configurations:[],deviations:[],incomplete_aggregation_groups:[],blockers:[]}}
 const starts=[
  {file:'ProtocolPlansPanel.tsx',view:'protocols',kind:'方案',label:'方案名称',endpoint:'/protocol-plans',size:12,record:plan,listLabel:'删除方案 方案名称'},
  {file:'ProtocolPlansPanel.tsx',view:'protocols',kind:'任务集',label:'方案名称',endpoint:'/protocol-task-sets',size:12,record:plan,listLabel:'删除任务集 方案名称',params:{kind:'task_set'}},

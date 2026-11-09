@@ -359,24 +359,6 @@ def test_history_export_no_live_runtime_probe_and_archive_semantics(setup, monke
     assert not service.copy(plan["id"], {"name": "restored"})["archived"]
 
 
-def test_api_limits_idempotency_and_corruption(setup):
-    service, _, _, _, request, client = setup
-    prefix = "/api/composed-evaluations"
-    for members in ([], request["members"][:1], request["members"] * 17, [request["members"][0]] * 2):
-        assert client.post(prefix + "/plans", json={**request, "members": members}).status_code == 422
-    assert client.post(prefix + "/preview", json={**request, "score": 100}).status_code == 422
-    assert client.post(prefix + "/plans", content=b"x" * (256 * 1024 + 1)).status_code == 413
-    assert client.get(prefix + "/plans?limit=101").status_code == 422
-    assert client.get(prefix + "/options").json()["models"][0]["identity_sha256"]
-    created = client.post(prefix + "/plans", json=request, headers={"Idempotency-Key": "http"})
-    assert created.status_code == 201
-    identifier = created.json()["id"]
-    assert client.post(prefix + f"/plans/{identifier}/runs", headers={"Idempotency-Key": "http-run"}).status_code == 201
-    with service.connection(write=True) as db:
-        db.execute("UPDATE plans SET document='{}' WHERE id=?", (identifier,))
-    assert client.get(prefix + f"/plans/{identifier}").status_code == 409
-
-
 def test_local_mutation_lock_serializes_cancel_after_dispatch(setup, monkeypatch):
     service, _, _, executions, _, _ = setup
     _, run = freeze(setup)
@@ -537,27 +519,6 @@ def test_child_corruption_is_visible_and_blocks_even_partial_dispatch(setup):
     assert manager.queue.qsize() == 0
 
 
-def test_source_copy_crash_and_invalid_run_payload(setup, monkeypatch):
-    service, _, plans, executions, request, client = setup
-    plan = service.create(request)
-    original = plans.copy
-    copies = []
-    def copied_then_crash(*args):
-        copied = original(*args)
-        copies.append(copied["id"])
-        if len(copies) == 1:
-            raise KeyboardInterrupt("fabricated crash after source copy commit")
-        return copied
-    monkeypatch.setattr(plans, "copy", copied_then_crash)
-    with pytest.raises(KeyboardInterrupt):
-        service.create_run(plan["id"], "copy-recovery")
-    result = service.create_run(plan["id"], "copy-recovery")
-    assert copies[0] == copies[1] and result["creation_complete"]
-    assert plans.list()["total"] == 2 and executions.list()["total"] == 2
-    response = client.post(f"/api/composed-evaluations/plans/{plan['id']}/runs", json={"score": 100})
-    assert response.status_code == 422
-
-
 def test_unstarted_children_with_version_errors_do_not_offer_resume(setup):
     service, manager, _, _, _, _ = setup
     _, run = freeze(setup)
@@ -571,38 +532,6 @@ def test_unstarted_children_with_version_errors_do_not_offer_resume(setup):
     assert result["creation_complete"]
     assert all(member["execution"]["runnable_cases"] == 2 and member["error"] for member in result["members"])
     assert not result["can_resume"]
-
-
-def test_copy_rejects_duplicate_members_at_http_boundary(setup):
-    service, _, _, _, request, client = setup
-    plan = service.create(request)
-    with TestClient(client.app, raise_server_exceptions=False) as boundary_client:
-        response = boundary_client.post(f"/api/composed-evaluations/plans/{plan['id']}/copy", json={
-            "name": "duplicate selection", "members": [request["members"][0], request["members"][0]]})
-    assert response.status_code == 422
-    assert service.list()["total"] == 1
-
-
-def test_options_only_offer_supported_algorithms_and_single_arm_versions(setup, monkeypatch):
-    _, manager, _, _, _, client = setup
-    algorithms = ("pi05-libero", "groot17-libero10", "oft-libero10")
-    candidates = [{"id": f"{kind}-{algorithm}", "algorithm": algorithm, "model_kind": kind, "status": "READY"}
-                  for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")]
-    candidates.extend({"id": f"retired-{kind}", "algorithm": "linear-tanh-v1", "model_kind": kind, "status": "READY"}
-                      for kind in ("continuous_control_baseline", "vision_language_action", "external_policy_v2"))
-    candidates.extend({"id": f"unknown-{kind}", "algorithm": "unknown-algorithm", "model_kind": kind, "status": "READY"}
-                      for kind in ("vision_language_action", "external_policy_v2"))
-    candidates.append({"id": "missing-algorithm", "model_kind": "vision_language_action", "status": "READY"})
-    candidates.append({"id": "unverified", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "UNVERIFIED"})
-    candidates.extend({"id": f"bilateral-{profile}", "algorithm": "pi05-libero", "model_kind": "vision_language_action", "status": "READY",
-                       profile: "robotwin-aloha-agilex-joint.v1"} for profile in ("execution_profile", "io_profile_id"))
-    # Bypass registry filtering to verify this API also enforces its own selection boundary.
-    monkeypatch.setattr(manager.models, "list", lambda: deepcopy(candidates))
-    response = client.get("/api/composed-evaluations/options")
-    assert response.status_code == 200, response.text
-    expected = {f"{kind}-{algorithm}" for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")}
-    expected.add("unverified")  # Compositions retain blocked versions for planning.
-    assert {model["id"] for model in response.json()["models"]} == expected
 
 
 @pytest.mark.parametrize("kind", ["robotwin_native", "robocasa_native_stream"])

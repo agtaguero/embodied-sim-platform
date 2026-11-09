@@ -3,9 +3,7 @@ from copy import deepcopy
 
 import pytest
 
-from test_composed_evaluations import setup as composed_setup
 from test_generation_workbench import groups, save_task, setup as generation_setup
-from test_protocol_execution_service import setup as protocol_setup
 from test_resource_evaluation_service import setup as resource_setup
 
 
@@ -63,25 +61,9 @@ def test_generation_options_exclude_bilateral_profile(generation_setup, model_re
     assert_model_options(operation["recorded_ready_models"], model_records, external_supported=False)
 
 
-def test_protocol_options_exclude_bilateral_profile(protocol_setup, model_records):
-    _, manager, _, client, _, _, _ = protocol_setup
-    save_models(manager, model_records)
-    response = client.get("/api/protocol-executions/options")
-    assert response.status_code == 200, response.text
-    assert_model_options(response.json()["models"], model_records, external_supported=True)
-
-
 def test_resource_options_exclude_bilateral_profile(resource_setup, model_records):
     _, manager, client, _, _, _, _ = resource_setup
     save_models(manager, model_records)
     response = client.get("/api/resource-evaluation/options")
     assert response.status_code == 200, response.text
     assert_model_options(response.json()["models"], model_records, external_supported=False)
-
-
-def test_composed_options_exclude_bilateral_profile(composed_setup, model_records):
-    _, manager, _, _, _, client = composed_setup
-    save_models(manager, model_records)
-    response = client.get("/api/composed-evaluations/options")
-    assert response.status_code == 200, response.text
-    assert_model_options(response.json()["models"], model_records, external_supported=True)

@@ -10,27 +10,11 @@ export type ProtocolInfo = {
   reason: string
 }
 
-const liberoModels = '支持 LIBERO Panda 接口的固定模型版本；模型资格需在执行页核对。'
 const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
   'libero-benchmark-default.v2': {
     title: 'LIBERO · 原生基准默认 v2', benchmark: 'LIBERO', label: '基准作者默认规则 · 待完整验收', view: 'libero',
     modelScope: 'OFT、GR00T的LIBERO-10专属checkpoint；π0.5已登记五套件，均需当前前向资格。',
     reason: '原始metric每任务20次、最多20并行、初态0–19、128×128相机、5步零动作等待、600评分步。130任务目录共2600例，按套件分别统计；同一策略RNG跨任务连续。官方模型成绩的可比性另行验证。',
-  },
-  'libero-benchmark-default.v1': {
-    title: 'LIBERO · 基准默认协议', benchmark: 'LIBERO', label: '基准作者默认规则', view: 'libero',
-    modelScope: liberoModels,
-    reason: '按基准作者评测规则，每任务默认依次运行 20 回合（初态 0–19），使用 128×128 原生相机、5 步零动作等待和 600 步上限；完整目录共 2600 回合。执行资格和官方成绩资格分别核对。',
-  },
-  'libero-full130-reference.v1': {
-    title: 'LIBERO · 历史参考协议（自定义）', benchmark: 'LIBERO', label: '历史自定义实验', view: 'libero',
-    modelScope: liberoModels,
-    reason: '保留旧版参考条件与历史记录，可继续用于自定义实验；不代表已复现官方评测流水线或排行榜成绩。新建基准评测优先使用基准默认协议。',
-  },
-  'libero-full130-platform-adapter.v2': {
-    title: 'LIBERO · 历史平台适配 v2（自定义）', benchmark: 'LIBERO', label: '历史自定义实验', view: 'libero',
-    modelScope: liberoModels,
-    reason: '保留旧版平台适配条件与历史记录，可继续用于自定义实验；完整目录表示协议覆盖范围，不代表官方排行榜成绩。',
   },
   'robotwin-serial-native.v3': {
     title: 'RoboTwin · 原生串行 v3', benchmark: 'RoboTwin', label: '官方原生流程 · 待完整验收', view: 'robotwin',
@@ -65,6 +49,9 @@ const protocols: Record<string, Omit<ProtocolInfo, 'canCreatePlan'>> = {
 }
 
 const historical: Record<string, {title: string; benchmark: string}> = {
+  'libero-benchmark-default.v1': {title: 'LIBERO · 历史串行基准 v1', benchmark: 'LIBERO'},
+  'libero-full130-reference.v1': {title: 'LIBERO · 历史逐案例参考 v1', benchmark: 'LIBERO'},
+  'libero-full130-platform-adapter.v2': {title: 'LIBERO · 历史平台适配 v2', benchmark: 'LIBERO'},
   'robocasa-target50-pretrain.v2': {title: 'RoboCasa · 历史逐案例执行 pretrain v2', benchmark: 'RoboCasa'},
   'robocasa-target50-target.v2': {title: 'RoboCasa · 历史逐案例执行 target v2', benchmark: 'RoboCasa'},
   'robotwin-easy-hard.v2': {title: 'RoboTwin · 历史平台候选执行 v2', benchmark: 'RoboTwin'},

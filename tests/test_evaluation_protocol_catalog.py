@@ -55,7 +55,7 @@ def test_complete_reference_case_counts_keep_every_blocked_member(identifier, fu
 def test_catalog_lists_only_pinned_metadata_and_returns_independent_snapshots():
     listed = list_protocols()
     assert {item["id"]: item["expected_cases"] for item in listed} == {
-        **{identifier: dimensions[2] for identifier, dimensions in EXPECTED.items() if identifier not in {ROBOTWIN, PRETRAIN, TARGET}},
+        **{identifier: dimensions[2] for identifier, dimensions in EXPECTED.items() if identifier not in {ROBOTWIN, PRETRAIN, TARGET, "libero-benchmark-default.v1", "libero-full130-reference.v1", "libero-full130-platform-adapter.v2"}},
         "robotwin-serial-native.v3": 10000,
         "robocasa-target50-pretrain.v3": 2500, "robocasa-target50-target.v3": 2500}
     assert all(not item["executable"] for item in listed)

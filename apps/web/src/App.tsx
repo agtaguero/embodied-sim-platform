@@ -207,7 +207,7 @@ export default function App() {
               {view === 'checks' && <div className="workspace-environment-check"><CreateRunPanel benchmarks={benchmarks} selected={selectedBenchmark} setSelected={setSelectedBenchmark} onCreated={onCreated} onBatchCreated={onBatchCreated} showNotice={showNotice} disabled={!!connectionError}/></div>}
             </>}
           </>}
-        {visitedEvaluation.current && <div hidden={invalidGenerationContext || section !== 'evaluation'}><ModelCenter onSelectRun={selectRun} onCreated={onCreated} showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/></div>}
+        {visitedEvaluation.current && <div hidden={invalidGenerationContext || section !== 'evaluation'}><ModelCenter showNotice={showNotice} refreshToken={modelsRefreshToken} benchmarks={benchmarks}/></div>}
         <footer className="page-footer"><span><Box size={13}/> SIMLAB 本地仿真工作台</span><span>资产与场景 · 模型评测 · 数据合成</span></footer>
       </main>
     </div>
