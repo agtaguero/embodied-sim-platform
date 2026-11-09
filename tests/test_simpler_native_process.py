@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from local_platform.native_processes import _live_group
+from local_platform import native_rpc_invocation as supervisor
 from local_platform.simpler_execution import process as module
 from local_platform.simpler_execution.native import TABLE_TASKS
 
@@ -91,12 +92,12 @@ def test_cancellation_before_launch_and_after_policy_readiness(spec, monkeypatch
 
 def test_cleanup_error_propagates_and_prevents_capacity_release(spec, monkeypatch):
     fixture_commands(monkeypatch)
-    original = module.OwnedProcesses
+    original = supervisor.OwnedProcesses
     class BrokenCleanup(original):
         def close(self):
             super().close()
             raise OSError("fixture cleanup identity error")
-    monkeypatch.setattr(module, "OwnedProcesses", BrokenCleanup)
+    monkeypatch.setattr(supervisor, "OwnedProcesses", BrokenCleanup)
     with pytest.raises(OSError, match="cleanup identity"):
         module.execute(spec)
     stopped(spec)

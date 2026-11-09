@@ -134,7 +134,7 @@ def freeze(project, *, configurations):
     implementation = ["local_platform/simpler_execution/" + name for name in
                       ("native.py", "worker.py", "results.py", "process.py", "contract.py", "preflight.py", "models.py", "service.py")]
     implementation += ["local_platform/" + name for name in
-        ("vla/octo.py", "vla/octo_worker.py", "native_policy_rpc.py", "native_processes.py", "native_input_identity.py",
+        ("vla/octo.py", "vla/octo_worker.py", "native_policy_rpc.py", "native_processes.py", "native_rpc_invocation.py", "native_input_identity.py",
          "native_runtime_tools.py", "native_execution_service.py", "runtime_identity.py", "runtime_paths.py", "robodojo/artifacts.py")]
     implementation += ["scripts/lib/runtime_paths.sh", "config/runtime-specs/simpler/source.json",
                        "config/runtime-specs/policy-octo/source.json", *LOCKS["simpler"], *LOCKS["policy-octo"]]
