@@ -1620,3 +1620,18 @@ robodojo-assets-after-download-11.json不是完整字节验收。下载12已记�
 38,393,081,828字节。seed1/2下载3也已退出（143/1，均保留TLS错误日志）；确认
 锁释放后启动download-4，各2 workers，session52230/84381，所有断点与缓存保留。
 这些连接错误不归因于驱动或模型，不放松TLS验证。G1仍进行，G2尚未开始。
+
+### 当前接续点（2026-11-09，1a38a60 后）
+
+前端新冻结RoboCasa执行rcs-fe6ba3d194b34167bf1f7f438f822bdd已提交入队，
+run 9f0fac45cd064138，整段两案例预算1800秒；最终观察为queued，尚无案例结果。
+读回robocasa-current-initial-assets-execution.json，截图
+robocasa-current-initial-assets-queued.png。下一步等待该次执行，检查当前初态/资产
+证据、模型调用、录像与进程清理；不要把排队或前向通过当成闭环完成。
+
+server29/PID755035/session15204继续使用既有隔离数据根。资产download12/PID767028/
+session24054最近13500文件39,166,088,536字节；seed1 download4/PID769054/
+session52230、seed2 download4/PID769079/session84381仍在续传。浏览器2/tab4已保留，
+恢复默认窗口尺寸，当前在新RoboCasa执行详情。三个LIBERO模型输出诊断进程均退出0，
+无GPU诊断进程需要继续等待。未删除历史数据、下载片段或可复用安装材料。
+G1继续；统一全量回归、主线合入和G2仍未完成，下一轮直接接续，不等待用户指示。
