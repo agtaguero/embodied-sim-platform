@@ -21,7 +21,7 @@
 | G0 环境整理 | 已保存6文件；隔离定向88项及此前完整回归 | 依赖整条分支最终验收后合入 |
 | G1 新入口/生命周期/协议 | 统一候选回归8127通过/3跳过；前端292项/构建通过 | 真实完整原生评测与最终复核 |
 | LIBERO | 当前3模型前向；前端各4例；12录像解码；3模型同实例输出对照 | 三模型共3000例已由前端入队，等待完整结果；协议级原生对照仍需汇总，128像素不冒充256像素模型配方 |
-| RoboTwin / RoboCasa | 原生小规模闭环；RoboCasa当前资格、两案例初态/资产/录像与策略图已重验 | RoboTwin 10000例已入队；RoboCasa两split完整方案准备中，两案例任务成功数0 |
+| RoboTwin / RoboCasa | 原生小规模闭环；RoboCasa当前资格、两案例初态/资产/录像与策略图已重验 | RoboTwin 10000例已入队；RoboCasa两个2500例完整执行已冻结、尚未入队，两案例任务成功数0 |
 | ManiSkill / SimplerEnv | 平台回归通过后，前端新建520/576例已全量入队；Simpler首项24例完成 | 等待50次原生调用的完整结果与证据核对 |
 | RoboDojo | 全部资产与三seed权重已安装；三seed真实推理/通信对照；完整资产两变体已入队 | 两变体真实闭环结果、全范围原生验收与跨进程差异边界 |
 | G2 原生合成 | 尚未开始；不沿用历史43项MimicGen资格 | G1报告后自动继续全部改造和前端验收 |
@@ -1803,3 +1803,37 @@ LIBERO使用当前三个已验证模型，前端新建两份原生v2方案：
 资源预检可用内存约48GiB、磁盘2.9TiB；遵守统一执行队列，未新增GPU并行调度。
 当前均尚未完成，不发布成绩。Simpler推进到10次完成、1次运行、13次排队；
 ManiSkill和RoboDojo仍等待前序任务。G1进行中，G2未开始，历史数据仍保留。
+
+### 完整资产下的剩余全量方案冻结与媒体读回（2026-11-09）
+
+以下方案均通过真实前端创建、当前输入预检及冻结，但尚未点击执行。等待前序
+RoboDojo完整资产两变体小验证结束，先核对其真实闭环，再入队RoboDojo完整范围和
+RoboCasa整段长序列，避免后者先占用原生调度器。不是等待用户授权或新增指示。
+
+| 范围 | 方案 | 已冻结执行 | 原生调用/案例 |
+| --- | --- | --- | --- |
+| RoboCasa pretrain | pp-ac0a1490df614443b311286aaf0dfcd5 | rcs-525f425cbcb04e6d90e279410be1c259 | 1整段序列 / 2500 |
+| RoboCasa target迁移 | pp-eccf9c9566c448919518a7cbd727a648 | rcs-fc11dcca2b284fc9ae3c946f93c75232 | 1整段序列 / 2500 |
+| RoboDojo三seed完整范围 | pp-56031b06cc434d8886166043c3c20273 | rdj-f4aff6dd96994212aa33a4596a89529a | 162调用 / 6300 |
+
+RoboCasa均绑定107d672678384617，seed7、50任务×50次、原生逐任务步数，target仍为
+pretrain检查点迁移测试，不能冒充target微调成绩。正式入队时选604800秒整段预算。
+共享资产在单次预检内只计算一次摘要，不随50任务重复；create与launch仍独立核验。
+RoboDojo完整输入预检已覆盖54配置及seed0/1/2对应权重、布局和机器人配置，冻结后
+162项均ready；输入完整性通过不等于原生评测通过。截图及读回摘要分别为
+`g1-robocasa-{pretrain,target}-full-frozen.{png,json}`、
+`g1-robodojo-full-frozen.{png,json}`；另有`g1-robodojo-full-plan.png`。
+
+Simpler中期读回12个已完成调用，288案例、执行异常0、全部cleanup_complete=True，
+288个案例均有录像；随后以已安装ffmpeg7.0.2、低优先级单线程完整解码这些录像。
+288文件摘要/大小与封存结果一致，全部640×480，共17568帧，解码退出0；报告
+`g1-simpler-partial-video-readback-1.json`及同名log、复现脚本
+`g1-simpler-media-readback.py`保留。不更改平台原始video_decode_verified标记。
+首次诊断因工程没有ffprobe返回127，尚未解码任何录像；保留
+`g1-simpler-media-initial-tool-error.json`，改用已有ffmpeg，没有下载或安装工具。
+这是已完成子集的媒体验证，仍不是576例全量验收；后续只需读回新增已完成调用，
+不重复解码这些288段。诊断退出0，无生成媒体副本或需删除的测试大数组。
+
+平台health=ok，调度器ready/accepting，当前owner PID755035及单一exclusive lease
+正常；没有重启服务、改驱动或改执行环境。RoboDojo跨进程数值差异记录继续保留，
+同实例三seed通信精确对照不被提升为跨进程逐位确定性结论。G1未完成，G2未开始。
