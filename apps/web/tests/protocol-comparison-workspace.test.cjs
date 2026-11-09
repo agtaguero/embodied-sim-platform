@@ -2,16 +2,16 @@ const assert = require('node:assert/strict')
 const {test} = require('node:test')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm')
 const source = fs.readFileSync(path.join(__dirname, 'polling.test.cjs'), 'utf8'), moduleHarness = {exports: {}}
-const prefix = source.slice(0, source.indexOf("test('")).replace("if (dependency === './api')", "if (dependency === './protocol-comparison-state') return load('protocol-comparison-state.ts'); if (dependency === './api')").replace('const context = {', 'const context = {fetch: api,')
+const prefix = source.slice(0, source.indexOf("test('")).replace('const context = {', 'const context = {fetch: api,')
 vm.runInNewContext(prefix + '\nmodule.exports={harness,nodes,text,find};', {require, module: moduleHarness, __dirname, setImmediate, AbortController, URLSearchParams, Event, console})
 const {harness, nodes, text, find} = moduleHarness.exports
 const nav = values => new URLSearchParams(values)
 const button = (h, label) => nodes(h.tree).find(n => n?.type === 'button' && text(n).replace(/\s/g, '') === label.replace(/\s/g, ''))
 const control = (h, type, label) => nodes(h.tree).find(n => n?.type === type && n.props['aria-label'] === label)
 const response = (value, status = 200) => ({ok: status >= 200 && status < 300, status, json: async () => value})
-const choice = (id, source_kind = 'protocol_cases', plan_id = 'p') => ({id, plan_id, plan_name: 'Plan ' + plan_id, model_id: 'model-' + id, model_name: 'Model ' + id, source_kind, status: source_kind === 'protocol_cases' ? 'succeeded' : 'INCOMPLETE', protocol: {id: 'protocol'}, classification: 'custom', capture: false, created_at: '2026-11-03T00:00:00Z', counts: {}, denominators: {}, progress: {completed_cases: 2, finished_cases: 2, successes: 1, denominator: 2, coverage: 1, success_rate: 0.5}})
+const choice = (id, source_kind = 'libero_native', plan_id = 'p') => ({id, plan_id, plan_name: 'Plan ' + plan_id, model_id: 'model-' + id, model_name: 'Model ' + id, source_kind, status: source_kind === 'libero_native' ? 'succeeded' : 'INCOMPLETE', protocol: {id: 'protocol'}, classification: 'custom', capture: false, created_at: '2026-11-03T00:00:00Z', counts: {}, denominators: {}, progress: {completed_cases: 2, finished_cases: 2, successes: 1, denominator: 2, coverage: 1, success_rate: 0.5}})
 const snapshotId = 'pcr-' + 'a'.repeat(64)
-const snapshot = (source = 'protocol_cases') => ({id: snapshotId, sha256: 'a'.repeat(64), execution_ids: ['old-120', 'old-250'], created_at: '2026-11-03T00:00:00Z', expires_at: '2099-11-03T00:00:00Z', download_url: '/api/protocol-comparisons/' + snapshotId + '/export', bytes: 100, schema_version: 'protocol-comparison-snapshot.v1', report_schema_version: 'protocol-execution-comparison.v2', score_comparison_available: true, same_conditions: true, conditions_complete: true, condition_issues: {}, differences: [], reasons: [], pairwise: [{left_execution_id: 'old-120', right_execution_id: 'old-250', success_rate_difference: 0.1}], executions: ['old-120', 'old-250'].map(id => ({...choice(id, source), results_complete: true, task_failures: 1, case_count: 2, comparison_scope: 'reference_saved_protocol_cases', group_summaries: {suites: [], tasks: []}}))})
+const snapshot = (source = 'libero_native') => ({id: snapshotId, sha256: 'a'.repeat(64), execution_ids: ['old-120', 'old-250'], created_at: '2026-11-03T00:00:00Z', expires_at: '2099-11-03T00:00:00Z', download_url: '/api/protocol-comparisons/' + snapshotId + '/export', bytes: 100, schema_version: 'protocol-comparison-snapshot.v1', report_schema_version: 'protocol-execution-comparison.v2', score_comparison_available: true, same_conditions: true, conditions_complete: true, condition_issues: {}, differences: [], reasons: [], pairwise: [{left_execution_id: 'old-120', right_execution_id: 'old-250', success_rate_difference: 0.1}], executions: ['old-120', 'old-250'].map(id => ({...choice(id, source), results_complete: true, task_failures: 1, case_count: 2, comparison_scope: 'reference_saved_protocol_cases', group_summaries: {suites: [], tasks: []}}))})
 function panel(values = {}, planId = 'p') {
   const changes = [], navigationModes = []
   const h = harness('ProtocolComparisonPanel.tsx', {active: true, planId, navigation: nav(values), onNavigate: (patch, replace) => {changes.push(patch); navigationModes.push(replace)}})
@@ -19,14 +19,14 @@ function panel(values = {}, planId = 'p') {
   h.navigationModes = navigationModes
   return h
 }
-async function resolveSelections(h, source = 'protocol_cases') {
+async function resolveSelections(h, source = 'libero_native') {
   for (const id of ['old-120', 'old-250']) find(h, '/protocol-comparison-sources/executions/' + id).at(-1).resolve(choice(id, source))
   await h.flush()
 }
 
 test('URL restores exact selected records beyond all list pages without scanning and reports missing IDs', async () => {
   const h = panel({executions: 'old-120,old-250'})
-  assert.equal(h.requests.filter(r => r.url.startsWith('/protocol-executions?')).length, 1)
+  assert.equal(h.requests.filter(r => r.url.startsWith('/protocol-comparison-sources/native/libero_native?')).length, 1)
   find(h, '/protocol-comparison-sources/executions/old-120')[0].resolve(choice('old-120'))
   find(h, '/protocol-comparison-sources/executions/old-250')[0].reject(new Error('记录不存在'))
   await h.flush()
@@ -37,15 +37,15 @@ test('URL restores exact selected records beyond all list pages without scanning
 })
 
 test('source mismatch never silently substitutes a saved selection', async () => {
-  const h = panel({source: 'robotwin_native', executions: 'old-120'})
+  const h = panel({source: 'robotwin_serial_native', executions: 'old-120'})
   find(h, '/protocol-comparison-sources/executions/old-120')[0].resolve(choice('old-120'))
   await h.flush(); assert.match(text(h.tree), /执行身份或来源与链接不符/); h.unmount()
 })
 
 test('source changes clear selected records and report before navigation', async () => {
   const h = panel({executions: 'old-120,old-250', report: snapshotId})
-  control(h, 'select', '比较执行来源').props.onChange({target: {value: 'robotwin_native'}})
-  assert.equal(h.changes[0].source, 'robotwin_native'); assert.equal(h.navigationModes[0], false); assert.equal(h.changes[0].executions, undefined); assert.equal(h.changes[0].report, undefined)
+  control(h, 'select', '比较执行来源').props.onChange({target: {value: 'robotwin_serial_native'}})
+  assert.equal(h.changes[0].source, 'robotwin_serial_native'); assert.equal(h.navigationModes[0], false); assert.equal(h.changes[0].executions, undefined); assert.equal(h.changes[0].report, undefined)
   h.unmount()
 })
 
@@ -69,7 +69,7 @@ test('scope and list pagination preserve selections and snapshot locator', async
   assert.equal(Object.hasOwn(h.changes[0], 'executions'), false); assert.equal(Object.hasOwn(h.changes[0], 'report'), false)
   h.update({navigation: nav({...values, scope: 'all', offset: '10'})})
   assert.equal(find(h, '/protocol-comparison-sources/executions/old-120').length, 1)
-  assert.ok(find(h, '/protocol-executions?offset=10&limit=10')[0]); assert.match(text(h.tree), /已选择\s+2/); h.unmount()
+  assert.ok(find(h, '/protocol-comparison-sources/native/libero_native?offset=10&limit=10')[0]); assert.match(text(h.tree), /已选择\s+2/); h.unmount()
 })
 
 test('refresh restores the saved snapshot with GET only and no eager case reads', async () => {
@@ -123,14 +123,27 @@ test('RoboTwin candidates are grouped by seed: two candidates, three attempts, o
   assert.doesNotMatch(rendered, /2 次重试/); h.unmount()
 })
 
-test('native NOT_VERIFIED boundary is disclosed before selection and prevents differences even if other booleans are true', () => {
-  const h = panel({source: 'robotwin_native'}); assert.match(text(h.tree), /NOT_VERIFIED.*选择后只能并列展示/); h.unmount()
-  const report = snapshot('robotwin_native'); report.executions[0].reference_pipeline_conformance = 'NOT_VERIFIED'
+test('native internal differences follow frozen evidence without claiming official conformance', () => {
+  const h = panel({source: 'robotwin_serial_native'}); assert.match(text(h.tree), /不代表官方成绩/); h.unmount()
+  const report = snapshot('robotwin_serial_native'); report.executions[0].reference_pipeline_conformance = 'NOT_VERIFIED'
   const r = harness('ProtocolComparisonPanel.tsx', {report, area: 'summary', evidenceId: '', onNavigate() {}}, undefined, 'Report')
-  assert.match(text(r.tree), /本报告不展示分差/); assert.doesNotMatch(text(r.tree), /个百分点/)
+  assert.match(text(r.tree), /个百分点/); assert.match(text(r.tree), /不提供官方基准分数/)
   assert.equal(nodes(r.tree).some(n => n?.type?.name === 'CaseTable'), false)
   const href = nodes(r.tree).find(n => n?.type === 'a' && text(n) === '返回具体任务').props.href
-  assert.equal(href, '#/evaluation/protocols?plan=p'); r.unmount()
+  assert.equal(href, '#/evaluation/robotwin?plan=p&execution=old-120')
+  r.update({report: {...report, score_comparison_available: false, conditions_complete: false}})
+  assert.doesNotMatch(text(r.tree), /个百分点/); r.unmount()
+})
+
+test('retired sources only read saved reports and never list or create old executions', async () => {
+  const h = panel({source: 'protocol_cases', executions: 'old-120,old-250', report: snapshotId})
+  await resolveSelections(h, 'protocol_cases')
+  find(h, '/api/protocol-comparisons/' + snapshotId)[0].resolve(response(snapshot('protocol_cases')))
+  await h.flush(); button(h, '调整选择').props.onClick(); await h.flush()
+  assert.match(text(h.tree), /此来源已退役/)
+  assert.equal(button(h, '更新比较快照').props.disabled, true)
+  assert.equal(h.requests.some(r => r.url.startsWith('/protocol-executions?') || r.url.includes('/native/')), false)
+  assert.equal(h.requests.some(r => r.init.method === 'POST'), false); h.unmount()
 })
 
 test('case evidence is lazy and exact, while pagination and hiding cancel stale page requests', async () => {
@@ -151,8 +164,8 @@ test('case evidence is lazy and exact, while pagination and hiding cancel stale 
 
 test('report-only native link restores its frozen execution IDs and source without creating a replacement', async () => {
   const h = panel({report: snapshotId})
-  find(h, '/api/protocol-comparisons/' + snapshotId)[0].resolve(response(snapshot('robotwin_native')))
-  await h.flush(); assert.equal(h.changes[0].executions, 'old-120,old-250'); assert.equal(h.changes[0].source, 'robotwin_native'); assert.equal(h.navigationModes[0], true)
+  find(h, '/api/protocol-comparisons/' + snapshotId)[0].resolve(response(snapshot('robotwin_serial_native')))
+  await h.flush(); assert.equal(h.changes[0].executions, 'old-120,old-250'); assert.equal(h.changes[0].source, 'robotwin_serial_native'); assert.equal(h.navigationModes[0], true)
   assert.equal(h.requests.some(r => r.init.method === 'POST'), false); h.unmount()
 })
 
@@ -168,7 +181,7 @@ test('changing selected IDs hides the previous snapshot immediately and cancels 
 
 test('controlled comparison selection updates before asynchronous hash delivery and URL back takes priority', async () => {
   const h = panel({executions: 'old-120'})
-  find(h, '/protocol-executions?offset=0&limit=10&plan_id=p')[0].resolve({items: [choice('old-120'), choice('old-250')], total: 2})
+  find(h, '/protocol-comparison-sources/native/libero_native?offset=0&limit=10&plan_id=p')[0].resolve({items: [choice('old-120'), choice('old-250')], total: 2})
   await h.flush()
   control(h, 'input', '比较选择 Model old-250 old-250').props.onChange()
   await h.flush()
@@ -183,7 +196,7 @@ test('controlled comparison selection updates before asynchronous hash delivery 
 
 test('two rapid selections accumulate before hash callbacks; missing callback and plan change discard optimistic state', async () => {
   const h = panel({})
-  find(h, '/protocol-executions?offset=0&limit=10&plan_id=p')[0].resolve({items: [choice('old-120'), choice('old-250')], total: 2})
+  find(h, '/protocol-comparison-sources/native/libero_native?offset=0&limit=10&plan_id=p')[0].resolve({items: [choice('old-120'), choice('old-250')], total: 2})
   await h.flush()
   control(h, 'input', '比较选择 Model old-120 old-120').props.onChange(); await h.flush()
   control(h, 'input', '比较选择 Model old-250 old-250').props.onChange(); await h.flush()
@@ -204,12 +217,36 @@ test('saved report collapses the picker, reads choices only for editing, and nev
   const h = panel({executions: 'old-120,old-250', report: snapshotId})
   find(h, '/api/protocol-comparisons/' + snapshotId)[0].resolve(response(snapshot())); await h.flush()
   assert.equal(control(h, 'div', '比较记录选择区').props.hidden, true)
-  assert.equal(h.requests.some(r => r.url.startsWith('/protocol-executions?')), false)
+  assert.equal(h.requests.some(r => r.url.startsWith('/protocol-comparison-sources/native/libero_native?')), false)
   button(h, '调整选择').props.onClick(); await h.flush()
   assert.equal(control(h, 'div', '比较记录选择区').props.hidden, false)
-  assert.equal(h.requests.filter(r => r.url.startsWith('/protocol-executions?')).length, 1)
+  assert.equal(h.requests.filter(r => r.url.startsWith('/protocol-comparison-sources/native/libero_native?')).length, 1)
   assert.equal(h.requests.some(r => r.init.method === 'POST'), false)
   assert.equal(nodes(h.tree).find(n => n?.type?.name === 'Report').props.report.id, snapshotId)
   button(h, '收起选择').props.onClick(); await h.flush()
-  assert.equal(find(h, '/protocol-executions?offset=0&limit=10&plan_id=p')[0].init.signal.aborted, true); h.unmount()
+  assert.equal(find(h, '/protocol-comparison-sources/native/libero_native?offset=0&limit=10&plan_id=p')[0].init.signal.aborted, true); h.unmount()
+})
+
+
+test('current picker and return links cover all six native namespaces without retired entries', async () => {
+  const pairs = [['libero_native','libero'],['robodojo_native','robodojo'],['maniskill_native','maniskill'],['simpler_native','simpler'],['robotwin_serial_native','robotwin'],['robocasa_serial_native','robocasa']]
+  for (const [source, view] of pairs) {
+    const h = panel({source})
+    const picker = control(h, 'select', '比较执行来源')
+    assert.deepEqual(Array.from(nodes(picker).filter(n => n?.type === 'option'), n => n.props.value), pairs.map(p => p[0]))
+    find(h, '/protocol-comparison-sources/native/' + source + '?offset=0&limit=10&plan_id=p')[0].resolve({items:[choice('one',source)],total:1}); await h.flush()
+    assert.equal(nodes(h.tree).find(n => n?.type === 'a' && text(n) === '查看任务').props.href, '#/evaluation/' + view + '?plan=p&execution=one')
+    h.unmount()
+  }
+})
+
+test('case evidence exposes native success metric and camera URL bound to its invocation', async () => {
+  const execution = {...snapshot('maniskill_native').executions[0], comparison_scope:'native_frozen_invocations'}
+  const h = harness('ProtocolComparisonPanel.tsx', {snapshotId, execution, expired:false,onExpired() {}}, undefined, 'CaseTable')
+  const url='/api/maniskill-executions/m1/streams/s1/attempts/r1/cases/c1/videos/native_render'
+  h.requests[0].resolve(response({offset:0,total:2,items:[{case_id:'c1',task_id:'t',configuration_id:'config',scenario:{episode_index:0},conditions:{actual:{native_episode_seed:11}},condition_issues:[],status:'succeeded',blockers:[],attempts:[],run_id:'r1',run_deleted:false,run_record_available:true,result:{execution_status:'completed',success:true,metric:'success_once',videos:{native_render:{url,sha256:'a'.repeat(64),size_bytes:123}}}}]}))
+  await h.flush()
+  assert.match(text(h.tree), /回合内曾成功（success_once）/); assert.match(text(h.tree), /按整段原生调用重试/)
+  assert.equal(nodes(h.tree).find(n=>n?.type==='a'&&text(n).includes('查看案例录像')).props.href,url)
+  h.unmount()
 })

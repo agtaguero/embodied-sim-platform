@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
 import {workspaceHref} from './workspace-navigation'
+import {comparisonSourceForView} from './protocol-comparison-state'
 import './NativeEvaluationsPanel.css'
 
 type Benchmark = 'libero' | 'robodojo' | 'maniskill' | 'simpler' | 'robotwin' | 'robocasa'
@@ -352,7 +353,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
       {records.data && <Pagination offset={listOffset} total={records.data.total} loading={records.loading} onChange={setListOffset}/>}</> : <>
       {detail.loading && !detail.data && <p role="status">正在读取冻结任务…</p>}
       {detail.data && <><article className="native-eval-card"><h3>{detail.data.name}</h3><p>{detail.data.classification === 'custom' ? '自定义方案' : '官方参考方案'} · {detail.data.requested_cases}例</p>
-        <p><a href={workspaceHref('evaluation', 'protocols', {plan: detail.data.plan_id})}>查看锁定协议、条件和方案差异</a></p>
+        <p><a href={workspaceHref('evaluation', 'protocols', {plan: detail.data.plan_id})}>查看锁定协议、条件和方案差异</a> · <a href={workspaceHref('evaluation', 'comparisons', {plan: detail.data.plan_id, source: comparisonSourceForView(benchmark), executions: detail.data.id})}>对比此执行的结果与证据</a></p>
         <p className="native-eval-note">重试将从{sequence ? '整个选定任务序列' : '所选配置'}首例重新执行，重新加载策略。旧尝试保留供诊断，不计入新尝试的汇总。</p>
         <label className="native-eval-budget">每次调用墙钟预算（秒）<input type="number" min="1" max={maximumWall} step="1" value={wall} onChange={e => setWall(e.target.value)}/></label>
         <div className="native-eval-actions">

@@ -1,7 +1,7 @@
 import {BenchmarkContext, type BenchmarkContextValue} from './BenchmarkContext'
 import {useEffect, useRef, useState} from 'react'
 import {api} from './api'
-import {attemptReasons, candidateHistories, comparisonLocation, comparisonOutcomes, comparisonStatuses, comparisonTaskHref} from './protocol-comparison-state'
+import {attemptReasons, candidateHistories, comparisonLocation, comparisonSources, comparisonOutcomes, comparisonStatuses, comparisonTaskHref} from './protocol-comparison-state'
 import './task-workspace.css'
 import './protocol-comparison.css'
 
@@ -13,7 +13,7 @@ type ExecutionChoice = {
   source_kind?: string; created_at: string; denominators: Denominators; progress: Progress; counts: Record<string, number>
 }
 type Attempt = {ordinal: number; run_id: string; status: string; error?: unknown; run_deleted?: boolean; [key: string]: unknown}
-type CaseResult = {execution_status?: string; success?: boolean | number; episodes?: {steps?: number; termination?: unknown}[]; [key: string]: unknown}
+type CaseResult = {execution_status?: string; success?: boolean | number; episodes?: {steps?: number; native_action_counter?: number; termination?: unknown}[]; metric?: string; videos?: Record<string, {url: string; sha256?: string; size_bytes?: number}>; [key: string]: unknown}
 type GroupSummary = {id: string; progress: Progress; counts: Record<string, number>; task_failures: number; counted_execution_errors?: number}
 type ComparisonCase = {
   case_id: string; task_id: string; configuration_id: string; scenario: Record<string, unknown>; conditions: Record<string, unknown>
@@ -43,7 +43,7 @@ type AxisPreview = {preview: unknown[]; total: number; sha256: string; truncated
 const choicePageSize = 10, casePageSize = 20
 const statuses = comparisonStatuses
 const classifications: Record<string, string> = {complete: '完整目录', official_subset: '协议子集', custom: '自定义条件'}
-const scopes: Record<string, string> = {native_ordered_seed_streams: 'RoboCasa 原生顺序种子流', native_candidate_admitted_slots: 'RoboTwin 原生候选与计分槽位', reference_saved_protocol_cases: '保存的参考协议案例', custom_saved_protocol_cases: '保存的自定义协议案例'}
+const scopes: Record<string, string> = {native_frozen_invocations: '冻结原生调用（整段重试）', native_ordered_seed_streams: 'RoboCasa 原生顺序种子流', native_candidate_admitted_slots: 'RoboTwin 原生候选与计分槽位', reference_saved_protocol_cases: '保存的参考协议案例', custom_saved_protocol_cases: '保存的自定义协议案例'}
 const denominatorLabels: [keyof Denominators, string][] = [
   ['protocol_expected_cases', '协议完整分母'], ['reference_selected_cases', '所选配置参考分母'],
   ['requested_cases', '实际请求案例'], ['effective_case_denominator', '固定有效分母'],
@@ -146,11 +146,12 @@ function CaseTable({snapshotId, execution, expired, onExpired}: {snapshotId: str
     {error && <p className="registry-error" role="alert">案例读取失败：{error}{!expired && <button className="text-button" onClick={() => {setError(''); setLoading(true); setRevision(old => old + 1)}}>重试当前页</button>}</p>}
     {!!items.length && <div className="pc-table-scroll"><table className="pc-case-table"><thead><tr><th>任务／配置／案例</th><th>保存初态与执行条件</th><th>执行状态与任务结果</th><th>尝试与持久证据</th></tr></thead><tbody>{items.map(item => <tr key={item.case_id}>
       <td><strong>{item.task_id}</strong><small>{item.configuration_id}</small><code>{item.case_id}</code></td>
-      <td>保存初态／槽位：{show(item.scenario.init_state_index ?? item.scenario.slot_index)}<details><summary>完整案例条件</summary><pre>{pretty({scenario: item.scenario, conditions: item.conditions})}</pre></details>{!!item.condition_issues.length && <details><summary>条件证据缺项（{item.condition_issues.length}）</summary><ul>{item.condition_issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></details>}</td>
-      <td><strong>{outcome(item)}</strong><small>账本状态：{statuses[item.status] || item.status}</small>{item.result?.episodes?.[0] && <small>控制步数：{show(item.result.episodes[0].steps)}<br/>终止：{show(item.result.episodes[0].termination)}</small>}{item.error != null && <p className="pc-error">{show(item.error)}</p>}
+      <td>保存初态／槽位：{show(item.scenario.init_state_index ?? item.scenario.slot_index ?? item.scenario.episode_index)}<details><summary>完整案例条件</summary><pre>{pretty({scenario: item.scenario, conditions: item.conditions})}</pre></details>{!!item.condition_issues.length && <details><summary>条件证据缺项（{item.condition_issues.length}）</summary><ul>{item.condition_issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></details>}</td>
+      <td><strong>{outcome(item)}</strong><small>账本状态：{statuses[item.status] || item.status}</small>{item.result?.metric && <small>成功指标：{item.result.metric === 'success_once' ? '回合内曾成功（success_once）' : item.result.metric}</small>}{item.result?.episodes?.[0] && <small>控制步数：{show(item.result.episodes[0].steps ?? item.result.episodes[0].native_action_counter)}<br/>终止：{show(item.result.episodes[0].termination)}</small>}{item.error != null && <p className="pc-error">{show(item.error)}</p>}
         {!!item.blockers.length && <details><summary>阻塞原因（{item.blockers.length}）</summary><ul>{item.blockers.map((blocker, index) => <li key={index}>{blocker.detail}</li>)}</ul></details>}</td>
-      <td><AttemptHistory attempts={item.attempts} native={execution.source_kind === 'robotwin_native'}/>
+      <td>{execution.comparison_scope === 'native_frozen_invocations' && <small>按整段原生调用重试；只统计最新尝试。</small>}<AttemptHistory attempts={item.attempts} native={execution.source_kind === 'robotwin_native'}/>
         {item.run_deleted ? <small className="pc-error">关联运行已删除，媒体不可用；持久结果仍保留。</small> : !item.run_record_available ? <small>没有关联运行记录；以持久账本为准。</small> : <small>关联运行记录仍在；附件可用性未检查。</small>}
+        {!item.run_deleted && Object.entries(item.result?.videos || {}).map(([camera, video]) => <p key={camera}><a href={video.url} target="_blank" rel="noreferrer">查看案例录像 · {camera}</a><small>{count(video.size_bytes)} 字节 · SHA256 <code>{video.sha256 || '未记录'}</code></small></p>)}
         <details><summary>结果、来源与证据索引</summary>{item.result ? <pre>{pretty(item.result)}</pre> : <p>尚无持久结果；此案例仍计入固定分母。</p>}<p>关联运行：<code>{item.run_id || '尚无运行'}</code></p></details>
       </td>
     </tr>)}</tbody></table></div>}
@@ -161,7 +162,7 @@ function CaseTable({snapshotId, execution, expired, onExpired}: {snapshotId: str
 
 function Report({report, area, evidenceId, onNavigate}: {report: ComparisonSnapshot; area: 'summary' | 'cases'; evidenceId: string; onNavigate: (patch: Record<string, string | undefined>) => void}) {
   const [expired, setExpired] = useState(Date.now() >= Date.parse(report.expires_at))
-  const available = report.score_comparison_available && report.same_conditions && report.conditions_complete && report.executions.every(item => item.results_complete && item.progress.success_rate !== null && item.reference_pipeline_conformance !== 'NOT_VERIFIED')
+  const available = report.score_comparison_available && report.same_conditions && report.conditions_complete && report.executions.every(item => item.results_complete && item.progress.success_rate !== null)
   const executionName = (id: string) => {
     const value = report.executions.find(item => item.id === id)
     return value ? `${value.model_name}（${id}）` : id
@@ -173,7 +174,7 @@ function Report({report, area, evidenceId, onNavigate}: {report: ComparisonSnaps
     <p className={available ? 'pc-notice' : 'pc-warning'} role="status"><strong>{!report.conditions_complete ? '条件证据不完整，仅并列展示' : report.same_conditions ? available ? '同条件，结果完整，可查看成功率差值' : '同条件，暂不满足分差条件，仅并列展示' : '执行条件不同，仅并列展示'}</strong><br/>仅比较已保存的执行结果，不提供官方基准分数或胜负排名。</p>
     {!!report.reasons.length && <ul className="pc-reasons">{report.reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
     <div className="pc-summary-grid">{report.executions.map(item => <article className="pc-summary" key={item.id}>
-      <div className="pc-heading"><h4>{item.model_name}</h4><a className="text-button" href={comparisonTaskHref(item)}>返回具体任务</a></div><p className="pc-muted">{item.plan_name}</p>
+      <div className="pc-heading"><h4>{item.model_name}</h4><a className="text-button" href={comparisonTaskHref(item)}>返回具体任务</a></div><p className="pc-muted">{item.plan_name}</p>{item.primary_metric === 'success_once' && <p>主指标：回合内曾成功（success_once）；结束时成功另见案例原生指标。</p>}
       {['robotwin_native', 'robocasa_native_stream'].includes(String(item.source_kind)) && <BenchmarkContext value={item.benchmark_context}/>}
       <dl className="tw-metrics pc-metrics"><div><dt>任务成功 / 固定分母</dt><dd>{count(item.progress.successes)} / {count(item.progress.denominator)}</dd></div><div><dt>完成覆盖</dt><dd>{percent(item.progress.coverage)}</dd><small>{count(item.progress.completed_cases)} 个有效结果</small></div><div><dt>执行异常</dt><dd>{count((item.counts.failed || 0) + (item.counted_execution_errors || 0))}</dd><small>含计分动作异常 {count(item.counted_execution_errors || 0)}</small></div><div><dt>案例成功率</dt><dd>{item.results_complete && item.progress.success_rate !== null ? percent(item.progress.success_rate) : '结果未齐'}</dd></div></dl>
       <p className="pc-muted">正常任务失败 {count(item.task_failures)} · 未形成有效结果 {count(Math.max(0, item.progress.denominator - item.progress.completed_cases))} · 取消 {count(item.counts.cancelled || 0)} · 阻塞 {count(item.counts.BLOCKED || 0)}</p>
@@ -273,12 +274,13 @@ export default function ProtocolComparisonPanel({refreshToken = 0, planId = '', 
   }, [active, selectionKey, route.error, revision, refreshToken])
   const listKey = `${context}:${route.scope}:${route.offset}:${revision}:${refreshToken}`
   useEffect(() => {
+    if (route.historical) {setListLoading(false); setListError(''); setPage(null); return}
     if (!active || !showPicker || route.error) return
     const controller = new AbortController()
     setListLoading(true); setListError(''); setPage(null)
     const query = new URLSearchParams({offset: String(route.offset), limit: String(choicePageSize)})
     if (route.scope === 'current' && planId) query.set('plan_id', planId)
-    void api<Page<ExecutionChoice>>(`${route.source === 'robocasa_native_stream' ? '/protocol-comparison-sources/robocasa-native' : route.source === 'robotwin_native' ? '/protocol-comparison-sources/robotwin-native' : '/protocol-executions'}?${query}`, {signal: controller.signal}).then(value => {
+    void api<Page<ExecutionChoice>>(`/protocol-comparison-sources/native/${route.source}?${query}`, {signal: controller.signal}).then(value => {
       if (!controller.signal.aborted) setPage({key: listKey, data: value})
     }).catch(error => {if (!controller.signal.aborted) setListError(failure(error))})
       .finally(() => {if (!controller.signal.aborted) setListLoading(false)})
@@ -313,7 +315,7 @@ export default function ProtocolComparisonPanel({refreshToken = 0, planId = '', 
     navigate({executions: next.join(',') || undefined, report: undefined, area: undefined, evidence: undefined})
   }
   const compare = async () => {
-    if (!active || route.error || selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading) return
+    if (!active || route.historical || route.error || selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading) return
     reportController.current?.abort()
     const controller = new AbortController()
     reportController.current = controller; setReportLoading(true); setReportError('')
@@ -330,16 +332,17 @@ export default function ProtocolComparisonPanel({refreshToken = 0, planId = '', 
   return <section className="protocol-comparison task-workspace" aria-label="协议执行结果比较">
     <div className="tw-toolbar"><div><h2>结果对比</h2><p>选择执行记录 → 比较汇总 → 按需查看案例证据</p></div><span className="badge status-queued">历史快照 · 非官方成绩</span></div>
     <div className="tw-card"><div className="pc-heading"><h3>1 · 选择执行记录</h3>{reportId && <button className="text-button" onClick={() => setPickerExpanded(value => !value)}>{showPicker ? '收起选择' : '调整选择'}</button>}</div>
-      {!showPicker && <div className="pc-heading"><p className="pc-muted">报告固定包含 {selectedIds.length || visibleSnapshot?.execution_ids.length || '指定'} 份执行。调整选择后需主动生成新报告；当前快照保持不变。</p><button className="button secondary" disabled={selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading} onClick={() => void compare()}>更新比较快照</button></div>}
+      {!showPicker && <div className="pc-heading"><p className="pc-muted">报告固定包含 {selectedIds.length || visibleSnapshot?.execution_ids.length || '指定'} 份执行。调整选择后需主动生成新报告；当前快照保持不变。</p><button className="button secondary" disabled={route.historical || selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading} onClick={() => void compare()}>更新比较快照</button></div>}
       {!showPicker && reportLoading && <p role="status">正在恢复指定比较快照…</p>}
       <div aria-label="比较记录选择区" hidden={!showPicker}><p className="pc-muted">选择 2–4 份冻结执行。历史模型无需处于 READY 状态，不启动执行或探测运行环境。</p>
-      <div className="pc-picker-controls"><label>执行来源<select aria-label="比较执行来源" value={route.source} onChange={event => navigate({source: event.target.value, executions: undefined, report: undefined, offset: undefined, area: undefined, evidence: undefined})}><option value="protocol_cases">冻结协议案例（LIBERO）</option><option value="robotwin_native">RoboTwin 原生双臂槽位</option><option value="robocasa_native_stream">RoboCasa 原生厨房顺序流</option></select></label><label>记录范围<select aria-label="比较记录范围" value={route.scope} onChange={event => navigate({scope: event.target.value, offset: undefined})}><option value="current" disabled={!planId}>当前方案</option><option value="all">全部方案</option></select></label><button className="button secondary" disabled={listLoading} onClick={() => setRevision(old => old + 1)}>刷新可选执行</button></div>
-      {route.source !== 'protocol_cases' && <p className="pc-warning">{route.source === 'robotwin_native' ? 'RoboTwin' : 'RoboCasa'} 参考管线条件证据尚未核验（NOT_VERIFIED）。选择后只能并列展示，不能生成成功率分差。</p>}
+      <div className="pc-picker-controls"><label>执行来源<select aria-label="比较执行来源" value={route.source} onChange={event => navigate({source: event.target.value, executions: undefined, report: undefined, offset: undefined, area: undefined, evidence: undefined})}>{route.historical && <option value={route.source}>已退役来源（仅历史报告）</option>}{Object.entries(comparisonSources).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}</select></label><label>记录范围<select aria-label="比较记录范围" value={route.scope} onChange={event => navigate({scope: event.target.value, offset: undefined})}><option value="current" disabled={!planId}>当前方案</option><option value="all">全部方案</option></select></label><button className="button secondary" disabled={listLoading} onClick={() => setRevision(old => old + 1)}>刷新可选执行</button></div>
+      <p className="pc-muted">同条件差值只描述当前冻结执行；不代表官方成绩、模型路径等价或完整原生验收通过。</p>
+      {route.historical && <p className="pc-warning">此来源已退役，仅可读取已有历史报告。请选择新版原生来源创建对比。</p>}
       {route.scope === 'all' && <p className="pc-muted">跨方案记录可能采用不同协议、案例范围、初态、种子或捕获条件。只有条件证据齐全且一致、结果完整时才计算差值。</p>}
       {route.error && <p className="tw-error" role="alert">{route.error}不会自动替换执行或报告。</p>}
       {listError && <p className="tw-error" role="alert">执行列表读取失败：{listError}</p>}
       {listLoading && !route.error && <p role="status">正在读取可选执行…</p>}
-      {!listLoading && !listError && !route.error && !listed.items.length && <p className="pc-empty">{route.scope === 'current' ? '当前方案尚无冻结执行。可切换到全部方案选择历史记录。' : '暂无可比较的冻结执行记录。'}</p>}
+      {!route.historical && !listLoading && !listError && !route.error && !listed.items.length && <p className="pc-empty">{route.scope === 'current' ? '当前方案尚无冻结执行。可切换到全部方案选择历史记录。' : '暂无可比较的冻结执行记录。'}</p>}
       {!!listed.items.length && <div className="tw-table-scroll"><table className="tw-record-table"><thead><tr><th>选择 / 模型</th><th>方案与结果</th><th>记录</th></tr></thead><tbody>{listed.items.map(item => {
         const checked = selectedIds.includes(item.id)
         return <tr key={item.id}><td><label className="tw-check"><input type="checkbox" checked={checked} disabled={!checked && selectedIds.length >= 4} aria-label={`比较选择 ${item.model_name} ${item.id}`} onChange={() => toggleId(item.id)}/><strong>{item.model_name}</strong></label><small>{statuses[item.status] || item.status}</small></td><td>{item.plan_name}<small>成功 {count(item.progress.successes)} / 固定分母 {count(item.progress.denominator)} · 覆盖 {percent(item.progress.coverage)}</small></td><td><a className="text-button" href={comparisonTaskHref(item)}>查看任务</a><small>{new Date(item.created_at).toLocaleString('zh-CN')}</small><details><summary>记录身份与条件</summary><p>模型 <code>{item.model_id}</code><br/>方案 <code>{item.plan_id}</code><br/>执行 <code>{item.id}</code></p><p>{classifications[item.classification] || item.classification} · {item.protocol.id}<br/>图像捕获{item.capture ? '开启' : '关闭'} · 参考种子 {item.reference_seed == null ? '沿用方案' : item.reference_seed}</p></details></td></tr>
@@ -349,7 +352,7 @@ export default function ProtocolComparisonPanel({refreshToken = 0, planId = '', 
         {!!selectedIds.length ? <ol>{selectedIds.map(id => {const item = selected.find(value => value.id === id); return <li key={id}><span>{item ? `${item.model_name} · ${item.plan_name}` : selectionLoading ? '正在恢复指定执行…' : '指定执行无法恢复'}<small><code>{id}</code></small>{selectionErrors[id] && <small className="pc-error" role="alert">{selectionErrors[id]} 不会替换为其他记录，请移除或刷新后重试。</small>}{item && <a className="text-button" href={comparisonTaskHref(item)}>返回具体任务</a>}</span><button className="text-button" aria-label={`移除比较 ${id}`} onClick={() => toggleId(id)}>移除</button></li>})}</ol> : <p className="pc-muted">请勾选至少两份执行。</p>}
         <p className="pc-muted">翻页和切换记录范围保留选择；切换方案或来源清空选择与报告。选择与快照保存在链接中，可刷新或后退恢复。</p>
       </div>
-      <div className="tw-actions"><button className="button primary" disabled={!!route.error || selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading} onClick={() => void compare()}>{reportId ? '更新比较快照' : '生成比较报告'}</button><span>{reportLoading ? '正在读取并核对执行结果…' : selectedIds.length < 2 ? `还需选择 ${2 - selectedIds.length} 份执行` : '仅在主动生成时创建新快照'}</span></div>
+      <div className="tw-actions"><button className="button primary" disabled={route.historical || !!route.error || selected.length < 2 || selected.length !== selectedIds.length || reportLoading || selectionLoading} onClick={() => void compare()}>{reportId ? '更新比较快照' : '生成比较报告'}</button><span>{reportLoading ? '正在读取并核对执行结果…' : selectedIds.length < 2 ? `还需选择 ${2 - selectedIds.length} 份执行` : '仅在主动生成时创建新快照'}</span></div>
       {reportError && <p className="tw-error" role="alert">比较报告读取或生成失败：{reportError}。当前链接保留，不自动生成替代报告。</p>}
       </div>
     </div>

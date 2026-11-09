@@ -1,15 +1,27 @@
-export type ComparisonSource = 'protocol_cases' | 'robotwin_native' | 'robocasa_native_stream'
+export const comparisonSources = {
+  libero_native: {label: 'LIBERO 原生评测', view: 'libero'},
+  robodojo_native: {label: 'RoboDojo 原生评测', view: 'robodojo'},
+  maniskill_native: {label: 'ManiSkill 原生评测', view: 'maniskill'},
+  simpler_native: {label: 'SimplerEnv 原生评测', view: 'simpler'},
+  robotwin_serial_native: {label: 'RoboTwin 原生串行评测', view: 'robotwin'},
+  robocasa_serial_native: {label: 'RoboCasa 原生序列评测', view: 'robocasa'},
+} as const
+export type ComparisonSource = keyof typeof comparisonSources
+const historicalSources = ['protocol_cases', 'robotwin_native', 'robocasa_native_stream']
+export const isCurrentComparisonSource = (source: string): source is ComparisonSource => Object.hasOwn(comparisonSources, source)
+export const comparisonSourceForView = (view: string) => Object.entries(comparisonSources).find(([, value]) => value.view === view)?.[0]
 
 export function comparisonLocation(params: URLSearchParams, planId: string) {
-  const requestedSource = params.get('source') || 'protocol_cases'
-  const source: ComparisonSource = requestedSource === 'robotwin_native' || requestedSource === 'robocasa_native_stream' ? requestedSource : 'protocol_cases'
+  const requestedSource = params.get('source') || 'libero_native'
+  const source = requestedSource
+  const historical = historicalSources.includes(source)
   const executionIds = (params.get('executions') || '').split(',').filter(Boolean)
   const reportId = params.get('report') || ''
   const offset = Number(params.get('offset') || 0)
-  const error = !['protocol_cases', 'robotwin_native', 'robocasa_native_stream'].includes(requestedSource) ? '链接中的执行来源无效。'
+  const error = !isCurrentComparisonSource(source) && !historical ? '链接中的执行来源无效。'
     : executionIds.length > 4 || new Set(executionIds).size !== executionIds.length || executionIds.some(id => !/^[A-Za-z][A-Za-z0-9_.-]{0,127}$/.test(id)) ? '链接须包含最多 4 个不同的有效执行 ID。'
     : reportId && !/^pcr-[0-9a-f]{64}$/.test(reportId) ? '链接中的比较快照 ID 无效。' : ''
-  return {source, executionIds, reportId, error,
+  return {source, historical, executionIds, reportId, error,
     scope: params.get('scope') === 'all' || !planId ? 'all' as const : 'current' as const,
     offset: Number.isSafeInteger(offset) && offset >= 0 ? offset : 0,
     area: params.get('area') === 'cases' ? 'cases' as const : 'summary' as const,
@@ -17,9 +29,9 @@ export function comparisonLocation(params: URLSearchParams, planId: string) {
 }
 
 export function comparisonTaskHref(item: {id: string; plan_id: string; source_kind?: unknown}) {
-  if (item.source_kind === 'robotwin_native' || item.source_kind === 'robocasa_native_stream') return `#/evaluation/protocols?${new URLSearchParams({plan: item.plan_id})}`
-  const view = 'libero'
-  return `#/evaluation/${view}?${new URLSearchParams({plan: item.plan_id, execution: item.id})}`
+  const source = String(item.source_kind)
+  if (!isCurrentComparisonSource(source)) return `#/evaluation/protocols?${new URLSearchParams({plan: item.plan_id})}`
+  return `#/evaluation/${comparisonSources[source].view}?${new URLSearchParams({plan: item.plan_id, execution: item.id})}`
 }
 
 export const comparisonStatuses: Record<string, string> = {
