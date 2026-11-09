@@ -22,14 +22,14 @@ class RoboDojoExecutionService(NativeExecutionService):
         return [{"id": MODEL_ID, "name": "RoboDojo Pi05 / arx_x5 / seed 0",
                  "status": "NATIVE_VALIDATION_PENDING", "execution_profile": PROFILE}]
 
-    def identity(self, plan):
+    def identity(self, plan, preflight):
         return {"model_id": MODEL_ID, "protocol_id": PROTOCOL_ID}
 
     def freeze(self, plan, streams, inputs):
         return freeze(self.project, configurations=sorted({row["configuration_id"] for row in streams}),
                       asset_component=inputs["asset_component"])
 
-    def run_fields(self, stream):
+    def run_fields(self, stream, execution):
         return {"benchmark_id": "robodojo", "backend_id": "isaacsim", "task_id": stream["configuration_id"],
                 "model_id": MODEL_ID}
 

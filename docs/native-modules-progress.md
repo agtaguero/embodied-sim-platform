@@ -1348,3 +1348,14 @@ G2未开始，整条依赖链仍不满足合入main条件，不推送。
 本轮无前端代码变化，不重复浏览器/构建。下载10/PID711257保持运行；下一步接通
 新版原生结果对比，再处理当前资格、原生完整验证等剩余G1范围。G2未开始，当前
 分支仍依赖未验收工作，不合入main、不推送。
+
+### RoboDojo共享服务签名补齐（2026-11-09）
+
+结果对比接入前检查发现RoboDojo的identity/run_fields尚未接受共享服务新增的
+preflight/execution参数，真实新建/入队将TypeError；options200无法覆盖此问题。
+补齐两个签名，复用现有`test_robodojo_service.py`创建、队列、恢复、取消、媒体及
+生命周期测试，`robodojo-shared-hooks-tests.log`12通过，不代表原生物理验证。
+退出且lsof无引用后清理44个合成fixture文件1,833,891字节，符号链接另记
+`robodojo-shared-hooks-fixture-links.json`并只删除链接本身；逐文件清单为
+`robodojo-shared-hooks-fixtures-*`。server26尚未加载此两行修复，下一次服务重载
+一并生效；当前无在途评测。G1继续结果对比，G2未开始，未合入main/推送。
