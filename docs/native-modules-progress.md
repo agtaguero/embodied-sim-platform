@@ -1359,3 +1359,21 @@ preflight/execution参数，真实新建/入队将TypeError；options200无法�
 `robodojo-shared-hooks-fixture-links.json`并只删除链接本身；逐文件清单为
 `robodojo-shared-hooks-fixtures-*`。server26尚未加载此两行修复，下一次服务重载
 一并生效；当前无在途评测。G1继续结果对比，G2未开始，未合入main/推送。
+
+### 六基准原生结果对比后端（2026-11-09）
+
+接入六个当前原生来源，复用SQLite只读快照、删除边界、不可变报告和分页导出；
+精确校验冻结合同、最新整段调用和案例结果，不拼接重试前缀。不启动环境或模型探测。
+模型/checkpoint身份与物理条件分开；缺少初态或清理证据不提供分差。新增执行分别
+保存方案名称与执行名称，逐例录像链接绑定调用/运行/案例/相机。ManiSkill明确
+采用success_once；所有对比均不授予官方成绩资格。RoboCasa真实旧开发结果缺少
+initial_state_sha256，已明确标为缺项，后续需要在原生观察边界补齐。
+
+证据根目录下native-comparison-tests.log106通过，final-tests.log168通过；
+补充checkpoint身份后models-tests.log42通过，最终方案名称与账本校验版本
+names-tests.log92通过。均为隔离fixture接口测试，不是全量或物理验收。
+两份historical-development-read/development-case-evidence JSON只读核对旧开发数据库，
+不作为新版验收；Simpler同条件可显示内部差值，RoboCasa缺初态明确抑制差值。
+退出且lsof无引用后清理四组fixture共1840文件131,898,208字节及182个符号链接本身，
+逐文件清单与完成日志为native-comparison-fixtures-*及fixture-links.json。
+前端尚待接线，server26尚未重载本改动；G1未完成、G2未开始，未合入main/推送。

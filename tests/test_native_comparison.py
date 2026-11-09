@@ -1,0 +1,202 @@
+"""Fabricated current-native ledgers; no models, assets or physics qualification."""
+from copy import deepcopy
+import importlib
+import json
+from types import SimpleNamespace
+
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+import pytest
+
+from local_platform.evaluation_comparison import EvaluationComparisonService
+from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
+from local_platform.evaluation_comparison_reports import ComparisonReportStore
+from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle
+from local_platform.evaluation_protocols import digest, get_protocol
+from local_platform.native_comparison import SOURCES, SCHEMAS, NATIVE_FIELDS, MODEL_FIELDS, INITIAL_EVIDENCE
+from local_platform.protocol_plans.service import ProtocolPlanService
+from local_platform.server import Manager
+
+SERVICES = {
+    'libero': ('libero_execution', 'LiberoExecutionService', 'libero-benchmark-default.v2'),
+    'robodojo': ('robodojo', 'RoboDojoExecutionService', 'robodojo-simulation42.v1'),
+    'maniskill': ('maniskill_execution', 'ManiSkillExecutionService', 'maniskill-ppo-checkpoints.v1'),
+    'simpler': ('simpler_execution', 'SimplerExecutionService', 'simpler-octo-bridge.v1'),
+    'robotwin_serial': ('robotwin_serial', 'RoboTwinSerialService', 'robotwin-serial-native.v3'),
+    'robocasa_serial': ('robocasa_serial', 'RoboCasaSerialService', 'robocasa-target50-pretrain.v3'),
+}
+
+
+def seal(value):
+    return {**value, 'sha256': digest(value)}
+
+
+@pytest.fixture(params=list(SERVICES))
+def fixture(request, tmp_path, monkeypatch):
+    namespace = request.param
+    module_name, class_name, protocol_id = SERVICES[namespace]
+    manager = Manager(tmp_path / 'data')
+    plans = ProtocolPlanService(manager.directory)
+    protocol = get_protocol(protocol_id)
+    overrides = {'episodes': 2, 'eval_seeds': [0]}
+    if namespace == 'libero': overrides['num_procs'] = 2
+    plan = plans.create({'name': 'Synthetic comparison source', 'selection': {'protocol_id': protocol_id,
+        'expected_sha256': protocol['sha256'], 'configuration_ids': [protocol['configurations'][0]['id']], 'overrides': overrides}})
+    module = importlib.import_module('local_platform.' + module_name + '.service')
+    cls = getattr(module, class_name)
+    extra = [SimpleNamespace()] if namespace in ('robotwin_serial', 'robocasa_serial') else []
+    raw = cls(manager, plans, *extra, project=tmp_path)
+    frozen = {key: {'fixture': True} for key in NATIVE_FIELDS[namespace]}
+    frozen.update({key: {'fixture': True} for key in MODEL_FIELDS[namespace]})
+    frozen.update(schema=SCHEMAS[namespace], model_id='model-A', model={'vla_key': 'oft-libero10'},
+                  environments={'libero': {'fixture': True}})
+    monkeypatch.setattr(raw, 'freeze', lambda *args: seal(deepcopy(frozen)))
+    bound = bind_evaluation_lifecycle(manager, plans, None, None, None, **{namespace: raw})
+    service = next(item for item in bound[2:] if item is not None)
+    setattr(manager, namespace + '_execution', service)
+    source = next(k for k, v in SOURCES.items() if v[0] == namespace)
+    core = EvaluationComparisonService(manager.store, manager)
+    reports = ComparisonReportStore(core, tmp_path / 'reports')
+    app = FastAPI(); mount_evaluation_comparison_api(app, reports)
+    payload = {'plan_id': plan['id']}
+    if namespace in ('libero', 'robotwin_serial', 'robocasa_serial'): payload['model_id'] = 'model-A'
+
+    def create():
+        return service.create({**payload, 'name': 'Synthetic invocation label'})
+
+    def attempt(execution, *, successes=(True, False), status='succeeded', missing_initial=False, resume=False):
+        stream = execution['streams'][0]
+        service.enqueue(execution['id'], stream['stream_id'], {}, resume=resume)
+        run_id = manager.queue.get_nowait()
+        value = raw._load(execution['id'])
+        field = 'success_once' if namespace == 'maniskill' else 'success'
+        initial = INITIAL_EVIDENCE[namespace]
+        cases = [{'case_id': case_id, 'episode_index': index, field: success,
+                  **({} if missing_initial else {initial: 'a' * 64 if initial.endswith('sha256') else index})}
+                 for index, (case_id, success) in enumerate(zip(stream['case_ids'], successes))]
+        if namespace == 'maniskill':
+            for case in cases: case['success_at_end'] = False
+        result = seal({'status': 'completed' if status == 'succeeded' else 'cancelled', 'cases': cases,
+            'cleanup_complete': True, 'run_id': run_id, 'execution_id': value['id'], 'stream_id': stream['stream_id'],
+            'plan_sha256': value['plan']['sha256'], 'preflight_sha256': value['preflight']['sha256']})
+        with manager.store.db:
+            manager.store.db.execute(f"UPDATE {namespace}_attempt_state SET phase='finished',result=?,sha256=? WHERE run_id=?",
+                                    (json.dumps(result), result['sha256'], run_id))
+        manager.store.update(run_id, status=status, result=result)
+        return run_id, result
+
+    manager.compute_lock.start()
+    with TestClient(app) as client:
+        yield SimpleNamespace(namespace=namespace, source=source, manager=manager, service=service, raw=raw,
+                              core=core, reports=reports, create=create, attempt=attempt, frozen=frozen,
+                              lifecycle=bound[0], plan=plan, client=client)
+    manager.compute_lock.close(); manager.store.db.close(); manager.models.db.close()
+
+
+def test_native_sources_compare_and_export_exact_latest_results(fixture, monkeypatch):
+    f = fixture
+    left, right = f.create(), f.create()
+    f.attempt(left, successes=(True, True)); f.attempt(right)
+    monkeypatch.setattr(f.raw, 'freeze', lambda *args: pytest.fail('Comparison probed current native inputs'))
+    monkeypatch.setattr(f.manager.models, 'model', lambda *args: pytest.fail('Comparison probed current model'))
+    choice = f.client.get(f'/api/protocol-comparison-sources/native/{f.source}?limit=1').json()
+    assert choice['total'] == 2 and len(choice['items']) == 1
+    assert 'cases' not in choice['items'][0]
+    assert choice['items'][0]['plan_name'] == 'Synthetic comparison source'
+    assert choice['items'][0]['name'] == 'Synthetic invocation label'
+    exact = f.client.get('/api/protocol-comparison-sources/executions/' + left['id'])
+    assert exact.status_code == 200 and exact.json()['progress']['success_rate'] == 1
+    report = f.core.compare([left['id'], right['id']])
+    assert report['same_conditions'] and report['score_comparison_available']
+    assert report['pairwise'][0]['success_rate_difference'] == .5
+    assert not report['official_score_available']
+    expected_metric = 'success_once' if f.namespace == 'maniskill' else 'success'
+    assert report['executions'][0]['primary_metric'] == expected_metric
+    response = f.client.post('/api/protocol-comparisons', json={'execution_ids': [left['id'], right['id']]})
+    assert response.status_code == 200, response.text
+    snapshot = response.json()
+    cases = f.client.get(f"/api/protocol-comparisons/{snapshot['id']}/executions/{left['id']}/cases?limit=1").json()
+    assert cases['total'] == 2 and cases['items'][0]['result']['success'] is True
+    assert f.client.get(snapshot['download_url']).status_code == 200
+
+
+def test_retries_never_join_successful_prefixes_and_keep_incomplete_denominator(fixture):
+    f = fixture
+    left, right = f.create(), f.create()
+    first, _ = f.attempt(left, successes=(True,), status='cancelled')
+    second, _ = f.attempt(left, successes=(False,), status='cancelled', resume=True)
+    f.attempt(right, successes=(True, True))
+    report = f.core.compare([left['id'], right['id']])
+    value = report['executions'][0]
+    assert not report['score_comparison_available'] and not value['results_complete']
+    assert value['progress'] == {'completed_cases': 1, 'finished_cases': 2, 'successes': 0,
+                                 'denominator': 2, 'coverage': .5, 'success_rate': None}
+    assert [a['run_id'] for a in value['cases'][0]['attempts']] == [first, second]
+    assert value['cases'][0]['run_id'] == second and value['cases'][1]['result'] is None
+
+
+def test_missing_initial_conditions_and_active_cleanup_suppress_deltas(fixture):
+    f = fixture
+    left, right = f.create(), f.create()
+    run_id, _ = f.attempt(left, missing_initial=True); f.attempt(right)
+    report = f.core.compare([left['id'], right['id']])
+    assert not report['conditions_complete'] and not report['score_comparison_available']
+    assert any('初态证据' in issue for issue in report['executions'][0]['condition_issues'])
+    f.manager._pending_execution_cleanup[run_id] = 'failed'
+    try:
+        assert not f.core.execution_choice(left['id'])['results_complete']
+        assert not f.core.compare([left['id'], right['id']])['executions'][0]['results_complete']
+    finally:
+        f.manager._pending_execution_cleanup.pop(run_id)
+
+
+def test_native_input_differences_and_deleted_execution_are_visible(fixture):
+    f = fixture
+    left = f.create(); f.attempt(left)
+    f.frozen['implementation'] = {'fixture': 'changed'}
+    right = f.create(); f.attempt(right)
+    report = f.core.compare([left['id'], right['id']])
+    assert not report['score_comparison_available']
+    assert 'native_inputs_sha256' in {row['field'] for row in report['differences']}
+    snapshot = f.reports.create([left['id'], right['id']])
+    f.lifecycle.delete(f.namespace + '_execution', left['id'])
+    assert f.core.current_choices(f.source)['total'] == 1
+    with pytest.raises(HTTPException, match='已删除'):
+        f.core.compare([left['id'], right['id']])
+    assert f.reports.get(snapshot['id'])['id'] == snapshot['id']
+
+
+def test_corrupted_result_identity_fails_before_snapshot_publication(fixture):
+    f = fixture
+    left, right = f.create(), f.create()
+    run_id, result = f.attempt(left); f.attempt(right)
+    result['cases'][0]['case_id'] = 'not-the-frozen-case'
+    result = seal({k: v for k, v in result.items() if k != 'sha256'})
+    with f.manager.store.db:
+        f.manager.store.db.execute(f'UPDATE {f.namespace}_attempt_state SET result=?,sha256=? WHERE run_id=?',
+                                  (json.dumps(result), result['sha256'], run_id))
+    with pytest.raises(HTTPException, match='案例范围'):
+        f.reports.create([left['id'], right['id']])
+
+
+def test_checkpoint_identity_is_a_subject_not_an_environment_condition(fixture):
+    f = fixture
+    left = f.create(); f.attempt(left)
+    f.frozen[MODEL_FIELDS[f.namespace][0]] = {'fixture': 'different checkpoint'}
+    if f.namespace == 'libero': f.frozen['model']['vla_key'] = 'oft-libero10'
+    right = f.create(); f.attempt(right)
+    report = f.core.compare([left['id'], right['id']])
+    assert report['same_conditions'] and report['score_comparison_available']
+    assert report['executions'][0]['model_identity'] != report['executions'][1]['model_identity']
+
+
+def test_streamed_case_sink_failure_is_not_hidden_by_integrity_translation(fixture):
+    f = fixture
+    left, right = f.create(), f.create()
+    def failed_sink(*args):
+        raise OSError('synthetic report disk failure')
+    with pytest.raises(OSError, match='synthetic report disk failure'):
+        f.core.compare([left['id'], right['id']], case_sink=failed_sink)
+    # The read snapshot closes; subsequent writes and report reads still work.
+    f.attempt(left); f.attempt(right)
+    assert f.core.compare([left['id'], right['id']])['score_comparison_available']

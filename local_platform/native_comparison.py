@@ -1,0 +1,280 @@
+"""Read current native invocations from one SQLite report snapshot.
+
+No simulator, current model admission or asset probe runs here. Latest whole
+invocations supersede earlier attempts; completed prefixes from different retries
+are never combined. Missing initial-condition evidence suppresses score deltas.
+"""
+from collections import Counter
+from copy import deepcopy
+import json
+
+from .evaluation_protocols import digest
+from .native_execution_service import NativeExecutionService
+from .evaluation_comparison import (
+    CONDITION_AXES, DENOMINATORS, STATUSES, _AxisValues, _CaseConditions,
+    _CaseSinkError, _check_digest, _hash, _pick, _require,
+)
+
+# Stable source identifiers map to fixed SQL namespaces and HTTP namespaces.
+SOURCES = {
+    'libero_native': ('libero', 'libero'),
+    'robodojo_native': ('robodojo', 'robodojo'),
+    'maniskill_native': ('maniskill', 'maniskill'),
+    'simpler_native': ('simpler', 'simpler'),
+    'robotwin_serial_native': ('robotwin_serial', 'robotwin-serial'),
+    'robocasa_serial_native': ('robocasa_serial', 'robocasa-serial'),
+}
+SCHEMAS = {
+    'libero': 'libero-native-preflight.v1', 'robodojo': 'robodojo-preflight.v1',
+    'maniskill': 'maniskill-native-preflight.v1', 'simpler': 'simpler-native-preflight.v1',
+    'robotwin_serial': 'robotwin-serial-preflight.v1', 'robocasa_serial': 'robocasa-native-sequence-preflight.v1',
+}
+NATIVE_FIELDS = {
+    'libero': ('inputs', 'driver', 'ffmpeg', 'implementation'),
+    'robodojo': ('assets_sha256', 'layouts', 'robot_configs', 'runtimes', 'source', 'tasks', 'implementation'),
+    'maniskill': ('runtime', 'sources', 'driver', 'native_packages', 'external_assets', 'physx_library', 'implementation'),
+    'simpler': ('assets', 'driver', 'native_code', 'runtimes', 'sources', 'tools', 'implementation'),
+    'robotwin_serial': ('native', 'driver', 'ffmpeg', 'implementation'),
+    'robocasa_serial': ('native', 'driver', 'ffmpeg', 'implementation'),
+}
+MODEL_FIELDS = {
+    'libero': ('model', 'admission'),
+    'robodojo': ('checkpoint_sha256', 'policy_source_sha256', 'tokenizer_sha256'),
+    'maniskill': ('bindings',), 'simpler': ('models',),
+    'robotwin_serial': ('binding',), 'robocasa_serial': ('binding',),
+}
+INITIAL_EVIDENCE = {
+    'libero': 'initial_state_sha256', 'robodojo': 'layout_sha256',
+    'maniskill': 'native_episode_seed', 'simpler': 'native_episode_id',
+    'robotwin_serial': 'seed', 'robocasa_serial': 'initial_state_sha256',
+}
+CAMERAS = {'libero': 'agentview', 'maniskill': 'native_render', 'simpler': '3rd_view_camera',
+           'robotwin_serial': 'head_camera', 'robocasa_serial': 'agentview_left'}
+ACTUAL_CONDITIONS = ('native_episode_seed', 'native_episode_id', 'layout_id', 'layout_sha256',
+                     'seed', 'instruction', 'reference_state_sha256', 'initial_state_sha256')
+
+
+def frozen(row, source):
+    namespace, _ = SOURCES[source]
+    value = json.loads(row['document'])
+    _require(digest(value) == row['sha256'] and value['id'] == row['id'], '原生冻结执行摘要不匹配')
+    plan, contract, preflight = (value[key] for key in ('plan', 'contract', 'preflight'))
+    for item, label in ((plan, '原生计划'), (contract, '原生执行合同'), (preflight, '原生输入身份')):
+        _check_digest(item, label)
+    _require(preflight.get('schema', preflight.get('schema_version')) == SCHEMAS[namespace], '原生输入身份版本不匹配')
+    _require(contract['plan_sha256'] == plan['sha256'] and contract['protocol_sha256'] == plan['protocol']['sha256'],
+             '原生合同与计划不匹配')
+    _require(len(plan['cases']) == plan['effective_case_denominator'] == plan['requested_cases'] > 0,
+             '原生案例分母不匹配')
+    ids = [case['case_id'] for case in plan['cases']]
+    stream_ids = [stream['stream_id'] for stream in value['streams']]
+    _require(len(set(ids)) == len(ids) and len(set(stream_ids)) == len(stream_ids), '原生案例或调用标识重复')
+    _require([{k: v for k, v in stream.items() if k != 'stream_id'} for stream in value['streams']] == contract['streams'],
+             '原生调用与冻结合同不匹配')
+    assigned = [case_id for stream in value['streams'] for case_id in stream['case_ids']]
+    _require(Counter(assigned) == Counter(ids), '原生调用未精确覆盖冻结案例')
+    _require(all(stream['requested_cases'] == len(stream['case_ids']) for stream in value['streams']), '原生调用分母不匹配')
+    return value
+
+
+def stream_records(db, value, source):
+    namespace, _ = SOURCES[source]
+    records = {}
+    recorded = {row[0] for row in db.execute(
+        f'SELECT DISTINCT stream_id FROM {namespace}_stream_runs WHERE execution_id=?', (value['id'],))}
+    _require(recorded <= {stream['stream_id'] for stream in value['streams']}, '原生账本包含冻结范围之外的调用')
+    for stream in value['streams']:
+        history = [dict(row) for row in db.execute(f'''SELECT a.*,r.id IS NOT NULL AS run_exists
+            FROM {namespace}_stream_runs a LEFT JOIN runs r ON r.id=a.run_id
+            WHERE a.execution_id=? AND a.stream_id=? ORDER BY a.created_at,a.run_id''', (value['id'], stream['stream_id']))]
+        for ordinal, attempt in enumerate(history, 1):
+            _require(attempt['status'] in STATUSES and bool(attempt['run_deleted']) == (not bool(attempt['run_exists'])),
+                     '原生调用状态或运行删除标记不一致')
+            attempt.update(ordinal=ordinal, run_deleted=bool(attempt['run_deleted']),
+                           run_record_available=bool(attempt.pop('run_exists')), scope='whole_native_invocation')
+        latest = history[-1] if history else {}
+        result = None
+        if latest:
+            state = db.execute(f'SELECT * FROM {namespace}_attempt_state WHERE run_id=?', (latest['run_id'],)).fetchone()
+            _require(state is not None, '原生调用状态记录缺失')
+            result = NativeExecutionService._result(state, value, stream, latest['run_id'])
+        records[stream['stream_id']] = {'stream': stream, 'history': history, 'latest': latest, 'result': result,
+            'cases': {row['case_id']: row for row in result['cases']} if result else {}}
+    return records
+
+
+def case_status(record, case_id, namespace):
+    raw = record['cases'].get(case_id)
+    if raw is None:
+        return record['latest'].get('status', 'READY'), None
+    field = 'success_once' if namespace == 'maniskill' else 'success'
+    success = raw.get(field)
+    _require(type(success) is bool, '原生案例缺少布尔成功标记：' + field)
+    return 'succeeded', success
+
+
+def progress(counts, successes, size, complete):
+    return {'completed_cases': counts['succeeded'], 'finished_cases': sum(counts[key] for key in ('succeeded', 'failed', 'cancelled')),
+            'successes': successes, 'denominator': size, 'coverage': counts['succeeded'] / size,
+            'success_rate': successes / size if complete else None}
+
+
+def _summary(value, records, source, active_runs):
+    namespace, _ = SOURCES[source]
+    counts = dict.fromkeys((*STATUSES, 'READY', 'BLOCKED'), 0)
+    successes = 0
+    complete = True
+    for record in records.values():
+        latest, result = record['latest'], record['result']
+        complete &= bool(latest and latest['status'] == 'succeeded' and not latest['run_deleted']
+                         and latest['run_id'] not in active_runs and result and result['status'] == 'completed'
+                         and result.get('cleanup_complete') is True)
+        for case_id in record['stream']['case_ids']:
+            status, success = case_status(record, case_id, namespace)
+            # A successful driver without a complete sealed result is corrupt.
+            _require(status != 'succeeded' or success is not None, '原生运行完成但缺少案例结果')
+            counts[status] += 1
+            successes += int(success is True)
+    plan = value['plan']
+    model_ids = value.get('model_ids') or [value['model_id']]
+    status = ('running' if any(r['latest'].get('run_id') in active_runs for r in records.values()) else
+              'running' if counts['running'] else 'queued' if counts['queued'] else
+              'succeeded' if complete else 'failed' if counts['failed'] else 'cancelled' if counts['cancelled'] else
+              'READY' if counts['READY'] == len(plan['cases']) else 'INCOMPLETE')
+    return {'id': value['id'], 'created_at': value['created_at'], 'plan_id': value['plan_id'],
+            'name': value['name'], 'plan_name': value.get('plan_name', value['plan_id']), 'model_id': ', '.join(model_ids), 'model_name': ', '.join(model_ids),
+            'model_ids': model_ids, 'source_kind': source, 'status': status, 'protocol': plan['protocol'],
+            'classification': plan['classification'], 'capture': True, 'reference_seed': None,
+            'denominators': _pick(plan, DENOMINATORS), 'results_complete': complete, 'counts': counts,
+            'task_failures': counts['succeeded'] - successes,
+            'progress': progress(counts, successes, len(plan['cases']), complete)}
+
+
+def choice(row, db, source, active_runs=()):
+    value = frozen(row, source)
+    return _summary(value, stream_records(db, value, source), source, active_runs)
+
+
+def _configuration(config):
+    # Checkpoints are comparison subjects. Physical settings and task scope stay
+    # in the condition signature, including observation/action dimensions.
+    result = {key: val for key, val in config.items() if key not in {'id', 'sha256'} and not key.startswith('checkpoint_')}
+    result['groups'] = {key: val for key, val in config.get('groups', {}).items() if key != 'checkpoint'}
+    return result
+
+
+def _media(raw, value, stream, latest, source):
+    namespace, http = SOURCES[source]
+    videos = raw.get('videos', {}) if namespace == 'robodojo' else {CAMERAS[namespace]: raw.get('video')}
+    return {camera: {**_pick(ref, ('sha256', 'size_bytes')),
+                    'url': f"/api/{http}-executions/{value['id']}/streams/{stream['stream_id']}/attempts/{latest['run_id']}/cases/{raw['case_id']}/videos/{camera}"}
+            for camera, ref in videos.items() if ref}
+
+
+def execution(row, db, source, case_sink=None, active_runs=()):
+    namespace, _ = SOURCES[source]
+    value = frozen(row, source)
+    plan, preflight = value['plan'], value['preflight']
+    records = stream_records(db, value, source)
+    public = _summary(value, records, source, active_runs)
+    issues = []
+    missing = [key for key in NATIVE_FIELDS[namespace] if key not in preflight]
+    if missing:
+        issues.append('冻结原生身份缺项：' + ', '.join(missing))
+    missing_models = [key for key in MODEL_FIELDS[namespace] if key not in preflight]
+    if missing_models:
+        issues.append('冻结模型身份缺项：' + ', '.join(missing_models))
+    model_inputs = _pick(preflight, MODEL_FIELDS[namespace])
+    checkpoint_ids = [_pick(config, ('checkpoint_id', 'checkpoint_sha256'))
+                      for config in plan['configurations'] if 'checkpoint_id' in config]
+    if namespace == 'libero':
+        checkpoint_ids = [_pick(preflight.get('admission', {}), ('model_manifest_sha256', 'weights_sha256'))]
+    elif namespace == 'robodojo':
+        checkpoint_ids = [_pick(preflight, ('checkpoint_sha256',))]
+    elif namespace in ('robotwin_serial', 'robocasa_serial'):
+        checkpoint_ids = [_pick(preflight.get('binding', {}).get('binding', {}),
+                                ('checkpoint_manifest_sha256', 'checkpoint_revision', 'source_revision', 'norm_stats_sha256'))]
+    native = _pick(preflight, NATIVE_FIELDS[namespace])
+    if namespace == 'libero':
+        native['environment'] = preflight.get('environments', {}).get('libero')
+        if not native['environment']:
+            issues.append('缺少独立LIBERO环境身份')
+    conditions = {'protocol': plan['protocol'], 'native_inputs_sha256': digest(native),
+                  'metric': 'success_once' if namespace == 'maniskill' else 'success',
+                  'metric_scope': 'selected_frozen_cases_not_an_official_combined_score',
+                  'retry_rule': value['contract']['retry_rule'],
+                  'denominators': _pick(plan, DENOMINATORS)}
+    condition_hashes = _CaseConditions(conditions)
+    axes = {key: _AxisValues() for key in CONDITION_AXES}
+    configs = {config['id']: _configuration(config) for config in plan['configurations']}
+    per_case = {case_id: record for record in records.values() for case_id in record['stream']['case_ids']}
+    groups = {'suites': {}, 'tasks': {}}
+    cases = []
+    for index, case in enumerate(plan['cases']):
+        record = per_case[case['case_id']]
+        raw = record['cases'].get(case['case_id'])
+        latest, stream = record['latest'], record['stream']
+        status, success = case_status(record, case['case_id'], namespace)
+        case_issues = []
+        actual = _pick(raw, ACTUAL_CONDITIONS) if raw else {}
+        initial_key = INITIAL_EVIDENCE[namespace]
+        initial = raw.get(initial_key) if raw else None
+        if initial is None:
+            case_issues.append('缺少逐案例初态证据：' + initial_key)
+        else:
+            _require(_hash(initial) if initial_key.endswith('sha256') else type(initial) is int and initial >= 0,
+                     '逐案例初态证据格式无效：' + initial_key)
+        if latest.get('run_deleted'):
+            case_issues.append('关联原生运行已删除，证据附件不可用')
+        scenario = {'task_id': case['task_id'], 'eval_seed': case['eval_seed'],
+                    'episode_index': case['episode_index'], 'scenario': case['scenario']}
+        settings = {'configuration': configs[case['configuration_id']], 'case': scenario,
+                    'invocation_seed': stream['eval_seed'], 'invocation_case_count': stream['requested_cases'],
+                    'actual': actual}
+        condition_hashes.add(settings)
+        for axis, accumulator in axes.items():
+            item = settings
+            for key in axis.split('.'):
+                item = item.get(key) if isinstance(item, dict) else None
+            accumulator.add(item)
+        result = None
+        if raw:
+            result = {'execution_status': 'completed', 'success': success, 'metric': conditions['metric'],
+                      'episodes': [_pick(raw, ('steps', 'termination', 'native_action_counter', 'native_step_limit'))],
+                      'native_metrics': _pick(raw, ('success', 'success_once', 'success_at_end', 'return', 'score')),
+                      'actual_conditions': actual, 'videos': _media(raw, value, stream, latest, source),
+                      'result_sha256': record['result']['sha256'], 'official_score_available': False}
+        item = {**deepcopy(case), 'status': status, 'blockers': [], 'conditions': settings, 'condition_issues': case_issues,
+                'attempts': record['history'], 'result': result, 'run_id': latest.get('run_id'),
+                'run_deleted': latest.get('run_deleted', False), 'run_record_available': latest.get('run_record_available', False),
+                'error': latest.get('error'), 'stream_id': stream['stream_id']}
+        issues.extend(issue for issue in case_issues if issue not in issues)
+        for kind, group_id in (('suites', case['groups'].get('suite', 'ungrouped')), ('tasks', case['task_id'])):
+            group = groups[kind].setdefault(group_id, {'counts': dict.fromkeys(public['counts'], 0), 'successes': 0, 'complete': True})
+            group['counts'][status] += 1
+            group['successes'] += int(success is True)
+            group['complete'] &= bool(record['result'] and record['result']['status'] == 'completed'
+                                      and latest.get('status') == 'succeeded' and latest.get('run_id') not in active_runs
+                                      and not latest.get('run_deleted') and record['result'].get('cleanup_complete') is True)
+        if case_sink is None:
+            cases.append(item)
+        else:
+            try:
+                case_sink(value['id'], index, item)
+            except Exception as error:
+                raise _CaseSinkError() from error
+    conditions['cases'], identity = condition_hashes.finish()
+    public.update(binding_sha256=row['sha256'], comparison_scope='native_frozen_invocations',
+                  conditions_sha256=identity, conditions_complete=not issues, condition_issues=issues,
+                  model_identity={'model_ids': public['model_ids'], 'inputs_sha256': digest(model_inputs),
+                                  'checkpoints': checkpoint_ids, 'preflight_sha256': preflight['sha256']},
+                  runtime_identity={'sha256': conditions['native_inputs_sha256']},
+                  implementation_sha256=digest(preflight.get('implementation', {})),
+                  primary_metric=conditions['metric'], official_benchmark_score=False, official_score_available=False,
+                  reference_pipeline_conformance='NOT_VERIFIED',
+                  **({'cases': cases} if case_sink is None else {'case_count': len(plan['cases'])}))
+    public['group_summaries'] = {kind: [
+        {'id': group_id, 'counts': g['counts'], 'task_failures': g['counts']['succeeded'] - g['successes'],
+         'progress': progress(g['counts'], g['successes'], sum(g['counts'].values()), g['complete'])}
+        for group_id, g in entries.items()] for kind, entries in groups.items()}
+    return public, conditions, {axis: accumulator.finish() for axis, accumulator in axes.items()}

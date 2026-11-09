@@ -69,7 +69,9 @@ CONDITION_AXES = ("configuration.robot_id", "configuration.controller", "configu
     "actual.integration.execution_horizon", "actual.integration.prediction_horizon", "actual.integration.image_size",
     "actual.integration.observation_mapping", "actual.integration.action_mapping", "actual.reference_adaptations",
     "actual.integration.schema_version", "actual.integration.physical_target_id",
-    "actual.candidate_seed", "actual.candidate_attempt", "configuration.groups.difficulty", "native_runtime")
+    "actual.candidate_seed", "actual.candidate_attempt", "configuration.groups.difficulty", "native_runtime",
+    "actual.native_episode_seed", "actual.native_episode_id", "actual.layout_sha256", "actual.seed", "actual.instruction",
+    "actual.initial_state_sha256")
 
 
 def _require(condition, message):
@@ -396,8 +398,24 @@ def _result(value, case, configuration, raw, status, conditions):
 
 
 class EvaluationComparisonService:
-    def __init__(self, store):
-        self.store = store
+    def __init__(self, store, manager=None):
+        self.store, self.manager = store, manager
+
+    @staticmethod
+    def _source_tables(db):
+        from .native_comparison import SOURCES
+        candidates = {'protocol_executions': 'protocol_cases', 'robotwin_executions': 'robotwin_native',
+                      'robocasa_executions': 'robocasa_native_stream',
+                      **{namespace + '_executions': source for source, (namespace, _) in SOURCES.items()}}
+        existing = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        return {table: source for table, source in candidates.items() if table in existing}
+
+    def _active_runs(self):
+        if self.manager is None:
+            return set()
+        with self.manager.proc_lock:
+            return set().union(*(getattr(self.manager, name) for name in
+                ('executing', 'processes', 'policy_processes', 'execution_leases', '_pending_execution_cleanup')))
 
     @staticmethod
     def _visible(db, table, kind):
@@ -421,17 +439,16 @@ class EvaluationComparisonService:
             placeholders = ",".join("?" for _ in identifiers)
             # This first read pins the snapshot before any binding or ledger is
             # decoded. Only IDs are materialized; large result bodies never are.
-            found = {row[0] for row in db.execute(
-                f"SELECT id FROM protocol_executions WHERE id IN ({placeholders})", identifiers)}
-            for table in ("robotwin_executions", "robocasa_executions"):
-                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
-                    found.update(row[0] for row in db.execute(
-                        f"SELECT id FROM {table} WHERE id IN ({placeholders})", identifiers))
+            tables = self._source_tables(db)
+            found = set()
+            for table in tables:
+                found.update(row[0] for row in db.execute(
+                    f"SELECT id FROM {table} WHERE id IN ({placeholders})", identifiers))
             if len(found) != len(identifiers):
                 raise HTTPException(404, "协议执行绑定不存在")
             if identifiers and db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='evaluation_deletions'").fetchone():
-                deleted = db.execute(f"SELECT id FROM evaluation_deletions WHERE "
-                    f"kind IN ('protocol_execution','robotwin_execution','robocasa_execution') "
+                kinds = ','.join("'" + table.removesuffix('s') + "'" for table in tables)
+                deleted = db.execute(f"SELECT id FROM evaluation_deletions WHERE kind IN ({kinds}) "
                     f"AND id IN ({placeholders}) LIMIT 1", identifiers).fetchone()
                 if deleted:
                     raise HTTPException(409, "已删除的评测任务不可用于新的结果对比")
@@ -551,18 +568,42 @@ class EvaluationComparisonService:
                 "successes": successes, "denominator": size, "coverage": completed / size,
                 "success_rate": successes / size if completed == size and controller_complete else None}}
 
+    def current_choices(self, source, *, plan_id=None, offset=0, limit=10):
+        from .native_comparison import SOURCES, choice
+        from .protocol_plans.service import ProtocolPlanService
+        if source not in SOURCES:
+            raise HTTPException(422, "未知原生评测来源")
+        ProtocolPlanService._page(offset, limit, 100)
+        namespace, _ = SOURCES[source]
+        table, kind = namespace + '_executions', namespace + '_execution'
+        try:
+            with self._snapshot([]) as db:
+                if table not in self._source_tables(db):
+                    return {'items': [], 'total': 0, 'offset': offset, 'limit': limit}
+                where, args = self._visible(db, table, kind), []
+                if plan_id is not None:
+                    where += " AND json_extract(document,'$.plan_id')=?"
+                    args.append(plan_id)
+                total = db.execute(f'SELECT COUNT(*) FROM {table} WHERE ' + where, args).fetchone()[0]
+                rows = db.execute(f'SELECT * FROM {table} WHERE ' + where +
+                                  ' ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?', (*args, limit, offset))
+                active = self._active_runs()
+                return {'items': [choice(row, db, source, active) for row in rows],
+                        'total': total, 'offset': offset, 'limit': limit}
+        except (ValueError, KeyError, TypeError, sqlite3.Error) as error:
+            raise HTTPException(409, '原生评测来源完整性校验失败：' + str(error)) from error
+
     def execution_choice(self, identifier):
-        """Resolve one frozen historical choice independently of list pagination."""
+        """Resolve a frozen choice independently of pagination or live admission."""
+        from .native_comparison import SOURCES, choice
+        legacy = {'protocol_cases': self._protocol_choice, 'robotwin_native': self._native_choice,
+                  'robocasa_native_stream': self._robocasa_choice}
         try:
             with self._snapshot([identifier]) as db:
-                for table, project in (("protocol_executions", self._protocol_choice),
-                                       ("robotwin_executions", self._native_choice),
-                                       ("robocasa_executions", self._robocasa_choice)):
-                    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
-                        continue
+                for table, source in self._source_tables(db).items():
                     row = db.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
                     if row is not None:
-                        return project(row, db)
+                        return choice(row, db, source, self._active_runs()) if source in SOURCES else legacy[source](row, db)
         except (OSError, ValueError, KeyError, TypeError, IndexError, sqlite3.Error) as exc:
             raise HTTPException(409, "历史执行来源完整性校验失败：" + str(exc)) from exc
 
@@ -707,18 +748,22 @@ class EvaluationComparisonService:
             executions, conditions, axes = [], [], []
             with self._snapshot(execution_ids) as db:
                 for identifier in execution_ids:
-                    row = db.execute("SELECT * FROM protocol_executions WHERE id=?", (identifier,)).fetchone()
-                    if row is None:
-                        if identifier.startswith("rce-"):
-                            from .robocasa_comparison import execution as native_execution
-                            table = "robocasa_executions"
-                        else:
-                            from .robotwin_comparison import execution as native_execution
-                            table = "robotwin_executions"
+                    from .native_comparison import SOURCES, execution as current_execution
+                    for table, source in self._source_tables(db).items():
                         row = db.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
-                        execution, condition, axis_values = native_execution(row, db, case_sink)
-                    else:
-                        execution, condition, axis_values = self._execution(row, db, case_sink)
+                        if row is None:
+                            continue
+                        if source in SOURCES:
+                            execution, condition, axis_values = current_execution(row, db, source, case_sink, self._active_runs())
+                        elif source == 'protocol_cases':
+                            execution, condition, axis_values = self._execution(row, db, case_sink)
+                        else:
+                            if source == 'robocasa_native_stream':
+                                from .robocasa_comparison import execution as historical_execution
+                            else:
+                                from .robotwin_comparison import execution as historical_execution
+                            execution, condition, axis_values = historical_execution(row, db, case_sink)
+                        break
                     executions.append(execution)
                     conditions.append({**condition, "source_kind": execution["source_kind"]})
                     axes.append(axis_values)

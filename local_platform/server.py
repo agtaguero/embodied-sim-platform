@@ -1221,7 +1221,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from .evaluation_comparison import EvaluationComparisonService
     from .evaluation_comparison_reports import ComparisonReportStore
     from .evaluation_comparison_api import mount_evaluation_comparison_api
-    evaluation_comparison = ComparisonReportStore(EvaluationComparisonService(manager.store),
+    evaluation_comparison = ComparisonReportStore(EvaluationComparisonService(manager.store, manager),
                                                  manager.directory / "comparison-reports")
 
     @asynccontextmanager

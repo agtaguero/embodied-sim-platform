@@ -101,7 +101,7 @@ class NativeExecutionService:
                 raise HTTPException(409, "预检请求与创建请求不同")
             identifier = self.id_prefix + uuid.uuid4().hex
             value = {"id": identifier, "created_at": now(), "name": request["name"] or built["plan_name"],
-                     "plan_id": request["plan_id"], **self.identity(built["plan"], built["preflight"]),
+                     "plan_id": request["plan_id"], "plan_name": built["plan_name"], **self.identity(built["plan"], built["preflight"]),
                      "plan": built["plan"], "contract": built["contract"], "preflight": built["preflight"],
                      "classification": built["plan"]["classification"],
                      "requested_cases": built["plan"]["requested_cases"],
@@ -169,7 +169,7 @@ class NativeExecutionService:
                             "can_execute": latest is None, "can_resume": latest is not None and not active and not complete,
                             "can_cancel": active and latest["status"] not in TERMINAL,
                             "error": latest["error"] if latest else None})
-        return {**{key: value[key] for key in ("id", "created_at", "name", "plan_id", "model_id", "protocol_id",
+        return {**{key: value[key] for key in ("id", "created_at", "name", "plan_id", "plan_name", "model_id", "protocol_id",
                                              "classification", "requested_cases", "model_ids") if key in value}, "streams": streams,
                 "results_complete": all(row["results_complete"] for row in streams),
                 "active_streams": sum(row["can_cancel"] or row["status"] == "cleaning_up" for row in streams),
@@ -363,7 +363,8 @@ class NativeExecutionService:
         result = self._result(state, value, self._stream(value, stream_id), run_id)
         return {**dict(row), "phase": state["phase"], "result": result, **DISCLOSURE}
 
-    def _result(self, state, value, stream, run_id):
+    @staticmethod
+    def _result(state, value, stream, run_id):
         result = json.loads(state["result"]) if state["result"] is not None else None
         if result is None:
             return None
