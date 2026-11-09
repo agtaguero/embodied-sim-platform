@@ -1837,3 +1837,39 @@ Simpler中期读回12个已完成调用，288案例、执行异常0、全部clea
 平台health=ok，调度器ready/accepting，当前owner PID755035及单一exclusive lease
 正常；没有重启服务、改驱动或改执行环境。RoboDojo跨进程数值差异记录继续保留，
 同实例三seed通信精确对照不被提升为跨进程逐位确定性结论。G1未完成，G2未开始。
+
+### LIBERO 原始metric与证据采集的真实流程对照（2026-11-09）
+
+新增独立诊断validate_libero_metric_parity.py，复用前端4例开发执行
+436dfedb2d6743cf的native-config（2任务×2环境、seed10000、每任务3评分步）。
+两分支均调用完整锁定metric模块：原始路径与生产VectorEvidence包装路径，
+都用相同零动作诊断策略，不加载真实checkpoint。跟踪reset、set_init_state、
+step、get_sim_state和close，比较策略接收的真实图像/状态、原生统计及向量调用。
+只丢弃原生本就不使用的reset返回观测；无新增物理步或渲染查询。
+
+启动前检查GPU0在运行Octo，GPU1约2349MiB占用、15%利用率、内存48GiB可用。
+诊断明确使用GPU1 EGL、两个并行环境，单线程低优先级及600秒上限；没有加载模型、
+抢占平台运行或更改GPU调度配置。并非声称GPU1完全空闲。生产实现未变化，当前
+冻结执行身份不变，也没有为诊断工具重复运行平台8127项回归。
+
+首次parity-1退出1：object数组直接tobytes错误地比较了Python对象指针；原始状态
+float64亦有差异。保留失败脚本快照、摘要和日志，修正为递归比较object内容，新增
+小型浮点数值便于诊断。parity-2仍按严格原始字节比较退出1，454项差异均为float64，
+最大绝对差5.5995468735690516e-14。调用顺序、参数（含初态和动作）、策略全部输入
+以及原生成功率逐值相同；没有放宽阈值或将raw_trace_exact改为true。
+
+追加--native-only原始metric独立控制（control-1，退出0，仅表示采集结束）：
+与parity-2原始分支相比也有452项float64差异，最大5.602637320922712e-14，其他
+上述边界仍逐值一致。因此已证实该配置的原生重复运行也不满足状态逐位确定性，
+但不将此推断为已证明所有任务/真实模型完整轨迹等价。保留
+libero-native-metric-parity-control-summary.json中的full_protocol_equivalence_established=False，
+所有官方成绩/模型前向资格标记仍为false。该结果只补充真实物理流程证据，不替代
+已排队的三模型3000例完整评测，也不代表零动作策略完成了任务。
+
+诊断专项pytest2项通过，覆盖object数组按内容比较以及TraceVector不增加调用或
+替换原生参数/返回值，日志libero-metric-parity-diagnostic-tests.log。三个诊断进程及
+所有LIBERO子进程已退出；保留必要报告、状态数值、脚本快照和4帧小录像用于差异
+复核。33个临时Numba缓存、2,281,114字节经lsof确认无引用及逐文件摘要记录后清理，
+清单libero-native-metric-cache-cleanup{,-result}.json；原始模型/安装缓存未触及。
+末次状态Simpler19成功/1运行/4排队，ManiSkill26排队、RoboDojo两案例排队。
+G1仍进行，G2未开始，主线合入条件仍未满足。
