@@ -1099,3 +1099,32 @@ Simpler现有socket策略/原生进程生命周期抽到`native_rpc_invocation.p
 412,780字节已确认无运行引用后按逐文件计划清理，清单与日志为
 `libero-sequence-fixtures-plan.json`及`libero-sequence-fixtures-cleanup.jsonl`。
 上述真实原生开发录像、模型/安装缓存及历史数据保留。G1/G2及主线合入状态不变。
+
+### LIBERO独立worker与真实OFT开发检查（2026-11-09）
+
+新增`libero_execution/{native,worker,process,results}.py`，复用完整metric、向量观察器
+和共用socket监督器；不复制原生rollout循环。冻结输入含源码/资产摘要及精确任务语言，
+连接策略前重新校验；配置区分每任务次数与序列总数。进程解释器分别为libero和模型
+自身环境，OFT/GR00T限LIBERO-10。按任务/原生lane复核完整结果和计分分母，排除额外
+lane成功对分数的影响；每案例录像绑定具体清单及实际字节，解码状态不虚报。
+
+最终21项相关检查通过（`libero-native-invocation-final-tests.log`），覆盖配置拒绝、
+独立解释器、模型任务范围、结果/计分/录像身份、资产及语言漂移、异常关闭策略且不
+发布成功结果。初轮19项也通过，新增检查后使用独立目录重跑；不是额外40项独立测试。
+
+实际开发脚本`libero-native-oft-dev-1.py`使用本机已有OFT权重和模型manifest，独立
+策略进程真实前向；原始evaluate_success连续两个LIBERO-10任务，各2个spawn环境、
+3计分步。报告`libero-native-oft-dev-1-report.json`：4/4完成、0/4成功、0执行异常，
+4次模型前向、2次原生algorithm reset、6批动作；只播种一次，未插入模型warmup。
+4段录像各4帧、128²、20fps均完整解码。父进程及两个受监督进程exit0，登记进程组
+已回收且GPU无计算进程。该短预算不能证明模型完整任务能力或官方评测数值等价，
+也没有升级旧模型准入状态；正式记录须在后续前端流程新建。
+
+待续：新版协议/配置冻结、模型准入身份、服务和调度派发、前端切换；之后再删除旧
+LIBERO写入口和平台循环，复核共享依赖。全部代码完成后统一从前端执行完整回归。
+RoboDojo下载PID711257仍在续传，最后确认11000文件、26,013,053,615字节；未重启。
+G1未完成，G2尚未开始；保留依赖分支，不合入main、不推送。
+
+本次两处pytest临时目录23文件、33,498字节已核对无打开引用后按清单清理；
+`libero-native-invocation-fixtures-{plan.json,cleanup.jsonl}`保留逐文件记录。
+真实OFT开发结果、录像及重现脚本仍是后续原生对照依赖，继续保留。
