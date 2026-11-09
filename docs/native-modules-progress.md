@@ -1873,3 +1873,18 @@ libero-native-metric-parity-control-summary.json中的full_protocol_equivalence_
 清单libero-native-metric-cache-cleanup{,-result}.json；原始模型/安装缓存未触及。
 末次状态Simpler19成功/1运行/4排队，ManiSkill26排队、RoboDojo两案例排队。
 G1仍进行，G2未开始，主线合入条件仍未满足。
+
+### 默认工作区历史数据只读清单（2026-11-09）
+
+为后续具体范围确认准备historical-evaluation-review-1.json；只读查询默认
+.local-data/platform.sqlite3及protocol-plans/plans.sqlite3，不打开写事务或删除文件。
+发现39个带model_id的旧评测计划、37批次、10个固定方案记录、2个protocol execution；
+当前runs表9条中6条有模型绑定、3条为random策略资源运行，后者暂保留为共享用途，
+不能因为都在runs目录就一并删除。旧RoboTwin/RoboCasa流及执行目录标识也列入清单。
+该清单不是可执行删除计划：引用关系和运行引用仍待最终核验，永久删除未获范围确认；
+不包含模型资格、官方资产、安装缓存、数据集、资源定义和当前G1工作区。
+
+当前验收服务的数据根是maintenance/native-modules-20261108/robodojo-live，默认
+.local-data的历史数据库没有被清理或替换。最终工作区入口/数据根及历史生命周期
+收尾仍需核对，不能把专用验收根的干净页面当成默认数据库已经完成清理。用户休息
+期间不发起问题或新增授权请求，先保留历史数据，继续既有原生全量队列。
