@@ -1401,3 +1401,21 @@ names-tests.log92通过。均为隔离fixture接口测试，不是全量或物�
 wide/narrow/missing截图保存于证据根目录，快照保留供随后验收回看。
 这些旧开发结果仅核对界面/关联，不作为新全量验收。下一步补齐RoboCasa逐例初态
 和实际资产身份；G1未完成、G2未开始，整条依赖分支未合入main/推送。
+
+### RoboCasa原生逐回合初态证据（2026-11-09）
+
+在原始Gym对象的reset返回后只读记录模型XML、float64模拟状态、回合元数据、
+NumPy/环境RNG及原生时间步摘要，原样返回reset结果；不增加reset、step、成功检查
+或RNG调用。每任务保存有序初态sidecar，结果收集核对任务/划分/次数/顺序/摘要及
+字段完整性，并将逐例initial_state_sha256和sidecar资产关联到正式结果。缺失或
+被篡改的证据按执行异常处理；旧结果不回填。实际网格/纹理内容身份仍待下一单元补齐。
+
+robocasa-initial-evidence-tests.log23通过；补充不完整但重新签名的文件拒绝后，
+robocasa-initial-evidence-final-tests.log24通过（锁定原始evaluator配合合成边界）。
+独立robocasa环境、GPU0的CloseBlenderLid/pretrain/seed7最小原生reset成功，
+robocasa-initial-state-native-check.json/log记录176维状态，两次读取相同，NumPy
+RNG及返回观测不变，环境正常close、进程退出0。上游Gym观测空间警告仍原样保留；
+此次没有模型推理或完整rollout，不能称为原生评测验收。
+退出且lsof无引用后清理两组测试fixture共145文件59,466字节及20个符号链接本身；
+清单与完成日志robocasa-initial-fixtures-*，真实原生精简结果保留。server27尚未
+重载本单元；后续资产身份改动稳定后一并重载/重验。G1未完成、G2未开始，不合入main。

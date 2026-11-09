@@ -1,18 +1,20 @@
-"""Call the locked RoboCasa evaluator; only its policy endpoint is replaced.
+"""Call the locked RoboCasa evaluator through its policy endpoint.
 
 The original eval_env owns reset, preprocessing, chunk consumption, success,
-statistics and video recording. This module never implements an episode loop.
+statistics and video recording. A passive reset observer records initial-state
+identity; this module never implements an episode loop.
 """
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 import sys
 from types import SimpleNamespace
 
 import numpy as np
 
-from ..evaluation_protocols import get_protocol
+from ..evaluation_protocols import digest, get_protocol
 
 
 def load_evaluator(source):
@@ -56,6 +58,48 @@ class PolicyClient:
         return {"actions": self.policy.predict_native(inputs)}
 
 
+def initial_state(environment):
+    """Read the state returned by the native reset, without reset/step/RNG calls."""
+    from .native import safe_json
+    native = environment.unwrapped.env
+    xml = native.sim.model.get_xml()
+    state = np.asarray(native.sim.get_state().flatten(), dtype='<f8')
+    if not isinstance(xml, str) or not xml or state.ndim != 1 or not state.size or not np.isfinite(state).all():
+        raise ValueError('Native reset did not expose a finite simulator state and model XML')
+    value = {'schema': 'robocasa-native-initial-state.v1',
+             'xml_sha256': hashlib.sha256(xml.encode()).hexdigest(),
+             'sim_state_sha256': hashlib.sha256(state.tobytes()).hexdigest(),
+             'sim_state_size': state.size, 'sim_state_dtype': 'float64_le',
+             'episode_metadata_sha256': digest(safe_json(native.get_ep_meta())),
+             'numpy_rng_sha256': digest(safe_json(np.random.get_state())),
+             'environment_rng_sha256': digest(safe_json(native.rng.bit_generator.state)),
+             'native_timestep': int(native.timestep)}
+    return {**value, 'initial_state_sha256': digest(value)}
+
+
+def initial_states(output, task_id, split, episodes):
+    path = Path(output) / 'native-initial-states' / (task_id + '.json')
+    if path.resolve(strict=True) != path or path.stat().st_size > 1024 * 1024:
+        raise ValueError('Native initial-state evidence must be a bounded local file')
+    value = json.loads(path.read_text())
+    rows = value['episodes']
+    if (value.get('task_id') != task_id or value.get('split') != split or len(rows) != episodes
+            or [row['episode_index'] for row in rows] != list(range(episodes))):
+        raise ValueError('Native initial-state evidence differs from requested trials')
+    for row in rows:
+        payload = {k: v for k, v in row.items() if k not in {'episode_index', 'initial_state_sha256'}}
+        hashes = ('xml_sha256', 'sim_state_sha256', 'episode_metadata_sha256', 'numpy_rng_sha256', 'environment_rng_sha256')
+        if (set(payload) != {'schema', 'sim_state_size', 'sim_state_dtype', 'native_timestep', *hashes}
+                or payload['schema'] != 'robocasa-native-initial-state.v1'
+                or payload['sim_state_dtype'] != 'float64_le'
+                or type(payload['sim_state_size']) is not int or payload['sim_state_size'] <= 0
+                or type(payload['native_timestep']) is not int or payload['native_timestep'] < 0
+                or any(not isinstance(payload[key], str) or not re.fullmatch('[0-9a-f]{64}', payload[key]) for key in hashes)
+                or digest(payload) != row['initial_state_sha256']):
+            raise ValueError('Native initial-state evidence checksum differs')
+    return rows, str(path.relative_to(output))
+
+
 def task_result(output, task_id, split, episodes):
     """Read native stats and filenames; never infer success from platform actions."""
     roots = list((Path(output) / "evals_1.5" / split / task_id).glob("*/stats.json"))
@@ -65,6 +109,7 @@ def task_result(output, task_id, split, episodes):
     stats = json.loads(stats_path.read_text())
     if type(stats.get("num_episodes")) is not int or stats["num_episodes"] != episodes:
         raise ValueError("Native episode count differs from the requested trials")
+    states, states_path = initial_states(output, task_id, split, episodes)
     rows = []
     for index in range(episodes):
         matches = list(stats_path.parent.glob(f"rollout_{index}_*.mp4"))
@@ -73,14 +118,14 @@ def task_result(output, task_id, split, episodes):
         video = matches[0]
         if not video.is_file() or video.is_symlink() or not video.stat().st_size:
             raise ValueError("Native result video is missing or empty")
-        rows.append({"episode_index": index, "success": video.stem.endswith("_success"),
+        rows.append({"episode_index": index, "initial_state_sha256": states[index]["initial_state_sha256"], "success": video.stem.endswith("_success"),
                      "video": str(video.relative_to(output)), "video_decode_verified": False})
     successes = sum(row["success"] for row in rows)
     if stats.get("success_rate") != successes / episodes:
         raise ValueError("Native stats and per-episode video outcomes disagree")
     return {"task_id": task_id, "split": split, "completed_episodes": episodes,
             "successes": successes, "episodes": rows, "stats": stats,
-            "stats_path": str(stats_path.relative_to(output))}
+            "stats_path": str(stats_path.relative_to(output)), "initial_states_path": states_path}
 
 
 def inspect_sequence(source_path, task_ids, split, seed):
@@ -137,18 +182,25 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
     evaluator = load_evaluator(evaluator_source)
     client = PolicyClient(policy)
     evaluator._websocket_client_policy = SimpleNamespace(WebsocketClientPolicy=lambda *_: client)
-    # Keep the exact Gym environment object. Track construction only to close
-    # it if the original function raises before reaching its own close block.
-    owned = []
+    # Keep the original Gym object and return its exact reset result. Record
+    # state only after native reset; retain ownership for exception cleanup.
+    owned, states = [], []
     def make(*args, **kwargs):
         env = gym.make(*args, **kwargs)
         owned.append(env)
+        reset = env.reset
+        def observed_reset(*reset_args, **reset_kwargs):
+            result = reset(*reset_args, **reset_kwargs)
+            states.append({'episode_index': len(states), **initial_state(env)})
+            return result
+        env.reset = observed_reset
         return env
     evaluator.gym = SimpleNamespace(make=make)
     np.random.seed(seed)  # eval_main seeds once before all tasks, never per reset.
     tasks = []
     for row in configurations:
         owned.clear()
+        states.clear()
         try:
             evaluator.eval_env(row["task_id"], split, str(output), row["episodes"], 224, 5,
                                "owned-stdio-policy", 0, seed)
@@ -159,6 +211,12 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
                 except Exception as cleanup:
                     raise error from cleanup
             raise
+        if len(states) != row['episodes']:
+            raise ValueError('Native evaluator reset count differs from requested trials')
+        evidence = output / 'native-initial-states' / (row['task_id'] + '.json')
+        evidence.parent.mkdir(exist_ok=True)
+        with evidence.open('x') as stream:
+            json.dump({'task_id': row['task_id'], 'split': split, 'episodes': states}, stream, allow_nan=False)
         tasks.append(task_result(output, row["task_id"], split, row["episodes"]))
     return {"schema": "robocasa-native-reference.v1", "tasks": tasks, "seed": seed,
             "split": split, "runtime_identities": identity,

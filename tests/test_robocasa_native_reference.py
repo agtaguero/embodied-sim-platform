@@ -81,7 +81,11 @@ def locked(monkeypatch):
     class Environment:
         def __init__(self):
             self.steps, self.resets, self.closes, self.actions = 0, 0, 0, []
-            self.env = SimpleNamespace(close=self.close)
+            self.unwrapped = self
+            self.env = SimpleNamespace(close=self.close, timestep=0, rng=np.random.default_rng(42),
+                get_ep_meta=lambda: {'language': 'Close the drawer'},
+                sim=SimpleNamespace(model=SimpleNamespace(get_xml=lambda: '<mujoco/>'),
+                                    get_state=lambda: np.asarray([self.resets, self.steps], dtype=float)))
             self.fail = False
         def observation(self):
             from local_platform.robocasa_execution.io import CAMERAS, STATE_FIELDS
@@ -124,6 +128,7 @@ def test_original_loop_owns_success_chunking_reset_and_video(locked, tmp_path):
     assert len(videos) == 4 and all(count == 4 and fps == 20 for _, count, fps in videos)
     assert all(not case['video_decode_verified'] for task in result['tasks'] for case in task['episodes'])
     assert not result['official_score_available']
+    assert len({case['initial_state_sha256'] for case in result['tasks'][0]['episodes']}) == 2
     with pytest.raises(ValueError, match='fresh'):
         reference.evaluate(source, source, [{'task_id': 'TaskA', 'episodes': 2}], policy, tmp_path)
 
@@ -191,3 +196,18 @@ def test_sequence_runtime_drift_rejected_before_environment(locked, tmp_path):
         reference.evaluate(source, source, [{'task_id': 'TaskA', 'episodes': 1}], policy, tmp_path,
                            expected_identities=frozen)
     assert not environments and not calls and not videos
+
+
+def test_initial_state_observer_preserves_observation_identity_and_random_stream(locked, tmp_path):
+    source, policy, environments, calls, videos, make = locked
+    env = make(split='pretrain', seed=7)
+    env.reset()
+    before = native.safe_json(np.random.get_state())
+    first = reference.initial_state(env)
+    assert native.safe_json(np.random.get_state()) == before
+    assert reference.initial_state(env) == first
+    env.steps += 1
+    assert reference.initial_state(env)['initial_state_sha256'] != first['initial_state_sha256']
+    env.steps -= 1
+    env.env.sim.model.get_xml = lambda: '<mujoco><worldbody/></mujoco>'
+    assert reference.initial_state(env)['initial_state_sha256'] != first['initial_state_sha256']

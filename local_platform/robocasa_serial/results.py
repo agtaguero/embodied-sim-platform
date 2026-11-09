@@ -29,9 +29,10 @@ def collect(spec, *, exit_code):
     expected = [task_result(output, row["task_id"], config["split"], row["episodes"]) for row in config["tasks"]]
     if result["tasks"] != expected:
         raise ValueError("Published cases differ from original native statistics or videos")
-    cases, stats = [], []
+    cases, stats, initial = [], [], []
     for task in expected:
         stats.append(artifact(output / task["stats_path"], output))
+        initial.append(artifact(output / task["initial_states_path"], output))
         for episode in task["episodes"]:
             cases.append({**episode, "task_id": task["task_id"], "split": task["split"],
                           "video": artifact(output / episode["video"], output)})
@@ -41,5 +42,5 @@ def collect(spec, *, exit_code):
     return {"benchmark_id": "robocasa", "status": "completed", "cases": cases,
             "requested_cases": len(cases), "completed_cases": len(cases),
             "metrics": {"success": successes / len(cases)}, "execution_errors": 0,
-            "video_decode_verified": False, "artifacts": {"native_result": artifact(path, output), "task_stats": stats},
+            "video_decode_verified": False, "artifacts": {"native_result": artifact(path, output), "task_stats": stats, "initial_states": initial},
             "official_score_comparable": False}
