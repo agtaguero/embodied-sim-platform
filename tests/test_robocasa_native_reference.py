@@ -101,6 +101,9 @@ def locked(monkeypatch):
         assert kwargs == {'split': 'pretrain', 'seed': 7}
         env = Environment(); environments.append(env)
         return env
+    from local_platform.runners import robocasa
+    monkeypatch.setattr(robocasa, 'catalog', lambda _: {'tasks': [
+        {'id': task, 'protocol_available': True, 'max_episode_steps': 9} for task in ('TaskA', 'TaskB')]})
     monkeypatch.setattr(native, 'inspect_runtime', lambda path, task, split: (Path(path), {}, {'task_id': task}))
     monkeypatch.setattr(native, '_load', lambda *_: SimpleNamespace(make=make))
     calls = []
@@ -149,3 +152,42 @@ def test_original_chunking_never_consumes_unused_nonfinite_tail(locked, tmp_path
     assert result['completed_episodes'] == result['successes'] == 1
     assert len(calls) == 2 and len(environments[0].actions) == 6
     assert all(np.isfinite(action).all() for action in environments[0].actions)
+
+
+def test_full_sequence_freezes_shared_runtime_once_per_invocation(monkeypatch, tmp_path):
+    import json
+    from local_platform.runners import robocasa
+    tasks = [{'id': f'Task{i}', 'protocol_available': True, 'max_episode_steps': 400 + i}
+             for i in range(50)]
+    monkeypatch.setattr(robocasa, 'catalog', lambda _: {'tasks': tasks})
+    calls = []
+    revision = ['original']
+    def inspect(path, task, split):
+        calls.append((path, task, split))
+        return Path(path), {}, {'task_id': task, 'horizon': 400, 'split': split,
+                               'gym_kwargs': {'robots': 'qualification-only'},
+                               'source': {'revision': revision[0], 'files': {'fixture': 'x' * 150000}},
+                               'control_freq': 20}
+    monkeypatch.setattr(native, 'inspect_runtime', inspect)
+    ids = [task['id'] for task in tasks]
+    _, value = reference.inspect_sequence(tmp_path, ids, 'pretrain', 7)
+    assert len(calls) == 1
+    assert value['tasks'] == [{'task_id': task['id'], 'horizon': task['max_episode_steps']} for task in tasks]
+    assert value['gym_kwargs'] == {'split': 'pretrain', 'seed': 7}
+    assert len(json.dumps(value)) < 160000  # Full 50-task request has only one source inventory.
+    revision[0] = 'changed'
+    _, fresh = reference.inspect_sequence(tmp_path, ids, 'pretrain', 7)
+    assert len(calls) == 2 and fresh != value  # No reuse across freeze and launch.
+    with pytest.raises(ValueError, match='registered'):
+        reference.inspect_sequence(tmp_path, ids + ['Unknown'], 'pretrain', 7)
+    assert len(calls) == 2  # Reject the task before expensive source inspection.
+
+
+def test_sequence_runtime_drift_rejected_before_environment(locked, tmp_path):
+    source, policy, environments, calls, videos, _ = locked
+    _, frozen = reference.inspect_sequence(source, ['TaskA'], 'pretrain', 7)
+    frozen['runtime']['changed_source'] = True
+    with pytest.raises(ValueError, match='changed since preflight'):
+        reference.evaluate(source, source, [{'task_id': 'TaskA', 'episodes': 1}], policy, tmp_path,
+                           expected_identities=frozen)
+    assert not environments and not calls and not videos

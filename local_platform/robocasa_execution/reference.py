@@ -83,13 +83,31 @@ def task_result(output, task_id, split, episodes):
             "stats_path": str(stats_path.relative_to(output))}
 
 
-def inspect_configuration(source_path, task_id, split, seed):
+def inspect_sequence(source_path, task_ids, split, seed):
+    """Freeze shared runtime bytes once, plus ordered task-specific horizons.
+
+    This is invocation-local reuse, never a cache across preflight or launch.
+    The worker independently reconstructs and compares the entire identity.
+    """
     from .native import inspect_runtime
-    source, _, identity = inspect_runtime(source_path, task_id, split)
-    # The original evaluator passes only split/seed. Qualification's explicit
-    # constructor overrides are not the native evaluator's effective arguments.
-    return source, {**identity, "schema": "robocasa-official-evaluator-runtime.v1",
-                    "gym_kwargs": {"split": split, "seed": seed},
+    from ..runners.robocasa import catalog
+    if split not in {"pretrain", "target"} or type(seed) is not int or not 0 <= seed < 2**32:
+        raise ValueError("An explicit native split and uint32 seed are required")
+    if not task_ids or len(set(task_ids)) != len(task_ids):
+        raise ValueError("A nonempty ordered set of distinct tasks is required")
+    registered = {row["id"]: row for row in catalog("robocasa")["tasks"]}
+    tasks = []
+    for task_id in task_ids:
+        task = registered.get(task_id)
+        if not task or not task["protocol_available"]:
+            raise ValueError(f"No official registered task/split: {task_id}/{split}")
+        tasks.append({"task_id": task_id, "horizon": task["max_episode_steps"]})
+    source, _, identity = inspect_runtime(source_path, task_ids[0], split)
+    runtime = {key: value for key, value in identity.items()
+               if key not in {"schema", "task_id", "horizon", "split", "gym_kwargs"}}
+    # The original evaluator passes only split/seed, preserving Gym defaults.
+    return source, {"schema": "robocasa-official-sequence-runtime.v2", "runtime": runtime,
+                    "tasks": tasks, "split": split, "gym_kwargs": {"split": split, "seed": seed},
                     "constructor": "unchanged upstream Gym defaults except split and seed"}
 
 
@@ -109,15 +127,13 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
     output = Path(output).resolve(strict=True)
     if (output / "evals_1.5").exists():
         raise ValueError("Native evaluation output must be fresh; old stats cannot skip a task")
-    identities = {}
     for row in configurations:
         if type(row["episodes"]) is not int or not 1 <= row["episodes"] <= 50:
             raise ValueError("Native num_trials must be in [1,50]")
-        source, identity = inspect_configuration(source_path, row["task_id"], split, seed)
-        if expected_identities is not None and expected_identities.get(row["task_id"]) != identity:
-            raise ValueError("Native RoboCasa runtime changed since preflight")
-        identities[row["task_id"]] = identity
-    gym = _load(source, next(iter(identities.values())))
+    source, identity = inspect_sequence(source_path, [row["task_id"] for row in configurations], split, seed)
+    if expected_identities is not None and expected_identities != identity:
+        raise ValueError("Native RoboCasa runtime changed since preflight")
+    gym = _load(source, {**identity["runtime"], **identity["tasks"][0], "split": split})
     evaluator = load_evaluator(evaluator_source)
     client = PolicyClient(policy)
     evaluator._websocket_client_policy = SimpleNamespace(WebsocketClientPolicy=lambda *_: client)
@@ -145,7 +161,7 @@ def evaluate(source_path, evaluator_source, configurations, policy, output, *, s
             raise
         tasks.append(task_result(output, row["task_id"], split, row["episodes"]))
     return {"schema": "robocasa-native-reference.v1", "tasks": tasks, "seed": seed,
-            "split": split, "runtime_identities": identities,
+            "split": split, "runtime_identities": identity,
             "completed_episodes": sum(row["completed_episodes"] for row in tasks),
             "successes": sum(row["successes"] for row in tasks),
             "evaluator": "examples/robocasa/main.py:eval_env",

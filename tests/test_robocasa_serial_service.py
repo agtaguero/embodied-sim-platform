@@ -90,3 +90,36 @@ def test_retry_preserves_attempt_and_uses_whole_native_sequence(fixture, monkeyp
     fake_native(manager, monkeypatch); manager.execute(second)
     assert service.get(value['id'])['results_complete']
     assert service.attempt(value['id'], stream, first)['result']['status'] == 'cancelled'
+
+
+@pytest.mark.parametrize('fault', [None, 'task_order', 'horizon', 'seed', 'schema'])
+def test_freeze_binds_compact_sequence_identity(monkeypatch, tmp_path, fault):
+    import json
+    protocol = get_protocol('robocasa-target50-pretrain.v3')
+    plan = {'protocol': {'id': protocol['id']},
+            'configurations': [{'task_id': 'CloseBlenderLid'}, {'task_id': 'CloseToasterOvenDoor'}]}
+    tasks = [{'task_id': 'CloseBlenderLid', 'max_steps': 900},
+             {'task_id': 'CloseToasterOvenDoor', 'max_steps': 450}]
+    stream = {'eval_seed': 7, 'split': 'pretrain', 'tasks': tasks}
+    native = {'schema': 'robocasa-official-sequence-runtime.v2', 'runtime': {'fixture': True},
+              'tasks': [{'task_id': t['task_id'], 'horizon': t['max_steps']} for t in tasks],
+              'split': 'pretrain', 'gym_kwargs': {'split': 'pretrain', 'seed': 7}}
+    if fault == 'task_order': native['tasks'].reverse()
+    if fault == 'horizon': native['tasks'][1]['horizon'] = 900
+    if fault == 'seed': native['gym_kwargs']['seed'] = 8
+    if fault == 'schema': native['schema'] = 'legacy-per-task'
+    binding = {'native_python': '/fixture/python', 'native_source': '/fixture/source'}
+    service = SimpleNamespace(project=tmp_path, registry=SimpleNamespace(binding=lambda _: binding))
+    def probe(argv, **kwargs):
+        assert argv.count('--task') == 2 and argv[-2:] == ['--seed', '7']
+        return SimpleNamespace(stdout=json.dumps({'7': native}))
+    monkeypatch.setattr(module.subprocess, 'run', probe)
+    monkeypatch.setattr(module, 'process_environment', lambda _: {})
+    monkeypatch.setattr(module, 'file_identity', lambda _: {'fixture': True})
+    monkeypatch.setattr(module, 'driver_identity', lambda: {'fixture': True})
+    if fault:
+        with pytest.raises(ValueError, match='differs from the frozen sequence'):
+            module.RoboCasaSerialService.freeze(service, plan, [stream], {'model_id': 'current'})
+    else:
+        value = module.RoboCasaSerialService.freeze(service, plan, [stream], {'model_id': 'current'})
+        assert value['native'] == {'7': native}

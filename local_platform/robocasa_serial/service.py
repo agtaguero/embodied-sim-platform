@@ -50,14 +50,12 @@ class RoboCasaSerialService(NativeExecutionService):
             raise ValueError('Native identity probe seed coverage differs')
         for stream in streams:
             native = identities[str(stream['eval_seed'])]
-            if set(native) != {row['task_id'] for row in stream['tasks']}:
-                raise ValueError('Native identity probe task coverage differs')
-            for task in stream['tasks']:
-                identity = native[task['task_id']]
-                if (identity['task_id'] != task['task_id'] or identity['split'] != stream['split']
-                        or identity['horizon'] != task['max_steps']
-                        or identity['gym_kwargs'] != {'split': stream['split'], 'seed': stream['eval_seed']}):
-                    raise ValueError('Native task identity differs from the frozen sequence')
+            if (native.get('schema') != 'robocasa-official-sequence-runtime.v2'
+                    or native.get('tasks') != [{'task_id': task['task_id'], 'horizon': task['max_steps']}
+                                                for task in stream['tasks']]
+                    or native.get('split') != stream['split']
+                    or native.get('gym_kwargs') != {'split': stream['split'], 'seed': stream['eval_seed']}):
+                raise ValueError('Native task identity differs from the frozen sequence')
         ffmpeg = self.project / '.runtimes/tools/bin/ffmpeg'
         paths = ['local_platform/robocasa_serial/' + name for name in
                  ('contract.py', 'models.py', 'service.py', 'process.py', 'results.py', 'worker.py', 'probe.py')]

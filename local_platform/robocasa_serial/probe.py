@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from ..robocasa_execution.reference import inspect_configuration
+from ..robocasa_execution.reference import inspect_sequence
 
 
 def main():
@@ -15,8 +15,11 @@ def main():
     parser.add_argument('--seed', type=int, action='append', required=True)
     args = parser.parse_args()
     os.environ.setdefault('MUJOCO_GL', 'egl')
-    identities = {str(seed): {task: inspect_configuration(args.source, task, args.split, seed)[1]
-                             for task in args.task} for seed in args.seed}
+    _, identity = inspect_sequence(args.source, args.task, args.split, args.seed[0])
+    if any(not 0 <= seed < 2**32 for seed in args.seed):
+        raise ValueError('Native seed must be uint32')
+    identities = {str(seed): {**identity, 'gym_kwargs': {'split': args.split, 'seed': seed}}
+                  for seed in args.seed}
     print(json.dumps(identities, allow_nan=False))
 
 
