@@ -1,4 +1,4 @@
-"""Synthetic native streams exercise reporting/orchestration, not model quality."""
+"""Synthetic native streams exercise historical reporting, not model quality."""
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -128,23 +128,6 @@ def test_native_snapshot_export_paginated_history_survives_model_unavailable(ser
     assert core.native_choices()["total"] == 2
 
 
-def native_request(service, two_streams=False):
-    plan_id = service.test.plan["id"]
-    if two_streams:
-        protocol = get_protocol("robotwin-easy-hard.v2")
-        record = service.plans.create({"name": "two streams", "selection": {"protocol_id": protocol["id"],
-            "configuration_ids": ["stack_blocks_two:easy", "stack_blocks_two:hard"], "expected_sha256": protocol["sha256"],
-            "overrides": {"episodes": 2}}})
-        plan_id = record["id"]
-    return {"name": "native composition", "members": [dict(source_kind="robotwin_native", plan_id=plan_id,
-        model_id=service.test.model["id"], capture=capture, native_budget=service.test.budget) for capture in (True, False)]}
-
-
-
-
-
-
-
 from test_evaluation_comparison import saved
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -173,20 +156,6 @@ def test_mixed_sources_share_existing_snapshot_api_and_keep_separate_dimensions(
         assert client.get(result.json()["download_url"]).status_code == 200
 
 
-@pytest.mark.parametrize("field", ["execution_profile", "io_profile_id"])
-def test_unconnected_robocasa_profile_cannot_fall_through_generic_composition(service, bridge, field):
-    composition, _ = bridge
-    service.test.model[field] = "robocasa-pandaomron-pi05.v1"
-    assert composition.options()["models"] == []
-    payload = native_request(service)
-    for member in payload["members"]:
-        member.pop("source_kind")
-        member.pop("native_budget")
-    preview = composition.preview(payload)
-    assert all(member["status"] == "BLOCKED" and member["runnable_cases"] == 0 for member in preview["members"])
-    assert all("RoboCasa" in member["reasons"][0] for member in preview["members"])
-
-
 def test_complete_native_catalog_keeps_all_ten_thousand_requested_slots(service, bridge):
     _, core = bridge
     protocol = get_protocol("robotwin-easy-hard.v2")
@@ -198,8 +167,6 @@ def test_complete_native_catalog_keeps_all_ten_thousand_requested_slots(service,
     assert report["executions"][0]["case_count"] == report["executions"][0]["counts"]["READY"] == 10000
     assert len({row[2] for row in seen if row[0] == complete["id"]}) == 10000
     assert report["executions"][0]["progress"]["success_rate"] is None
-
-
 
 
 def test_counted_native_rollout_error_is_not_a_normal_task_failure(service, bridge):
@@ -217,26 +184,3 @@ def test_counted_native_rollout_error_is_not_a_normal_task_failure(service, brid
     assert report["cases"][0]["result"]["native_outcome"] == "rollout_error"
     assert "native_outcome" not in report["cases"][0]["conditions"]["actual"]
     assert composition.robotwin.get(first["id"])["counts"]["READY"] == 1
-
-
-def test_retired_native_composition_cannot_be_created_or_replayed(service, bridge, monkeypatch):
-    from pydantic import ValidationError
-    composition, _ = bridge
-    request = native_request(service)
-    assert "robotwin_native" not in composition.options()["source_kinds"]
-    with pytest.raises(ValidationError):
-        composition.create(request)
-    definition = {"id": "old-composition", "members": [{"selection": row} for row in request["members"]]}
-    monkeypatch.setattr(composition, "get", lambda _: definition)
-    with pytest.raises(HTTPException) as caught:
-        composition.create_run(definition["id"])
-    assert caught.value.status_code == 410
-    with pytest.raises(HTTPException) as caught:
-        composition._finish_creation("old-run", definition)
-    assert caught.value.status_code == 410
-    monkeypatch.setattr(composition, "_load", lambda *args, **kwargs: {"plan_id": definition["id"]})
-    for operation in (composition.execute, composition.resume):
-        with pytest.raises(HTTPException) as caught:
-            operation("old-run", allow_partial=True)
-        assert caught.value.status_code == 410
-    assert service.manager.queue.empty()

@@ -213,25 +213,6 @@ def test_official_task_groups_keep_partial_coverage_failures_and_retry_denominat
     assert not complete["official_score_available"]
 
 
-def request(service):
-    return {"name": "ordered native composition", "members": [dict(source_kind="robocasa_native_stream",
-        plan_id=service.test.plan["id"], model_id=service.test.model["id"], capture=capture,
-        native_budget=service.test.budget) for capture in (True, False)]}
-
-
-def test_budgets_are_native_and_profile_does_not_route_to_generic(service, bridge):
-    composition, _ = bridge
-    bad = request(service);bad["members"][0]["native_budget"] = {"candidate_budget": 10}
-    with pytest.raises(ValueError):composition.preview(bad)
-    for field in ("execution_profile", "io_profile_id"):
-        service.test.model.pop("execution_profile",None);service.test.model[field] = "robocasa-pandaomron-pi05.v1"
-        disabled = ComposedEvaluationService(service.manager, service.plans, composition.executions)
-        assert not disabled.options()["models"]
-        plain = {"name": "wrong route", "members": [{"plan_id": service.test.plan["id"], "model_id": service.test.model["id"], "capture": capture} for capture in (True,False)]}
-        assert all(m["status"] == "BLOCKED" for m in composition.preview(plain)["members"])
-        service.test.model.pop(field,None)
-
-
 def test_complete_selected_prefix_still_never_claims_official_or_same_conditions(service, bridge):
     _, core = bridge
     first, second = pair(service)
@@ -243,14 +224,6 @@ def test_complete_selected_prefix_still_never_claims_official_or_same_conditions
     assert value["native_reference_denominator"] == 200 and value["denominators"]["reference_selected_cases"] == 100
     assert not value["conditions_complete"] and not value["official_score_available"]
     assert {g["progress"]["denominator"] for g in value["group_summaries"]["tasks"]} == {4}
-
-
-def test_routing_guard_checks_profile_before_generic_preview(service, bridge, monkeypatch):
-    composition, _ = bridge
-    monkeypatch.setattr(composition.executions, "preview", lambda *_: pytest.fail("native model entered generic execution"))
-    data = request(service)
-    data["members"] = [{k:v for k,v in item.items() if k not in {"source_kind", "native_budget"}} for item in data["members"]]
-    assert all(member["status"] == "BLOCKED" for member in composition.preview(data)["members"])
 
 
 def test_attempt_run_link_survives_deleted_outer_run_without_losing_result(service, bridge):

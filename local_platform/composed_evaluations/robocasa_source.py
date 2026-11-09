@@ -1,15 +1,8 @@
 """Read historical RoboCasa v2 streams; new execution is retired."""
-from fastapi import HTTPException
-
 
 class RoboCasaSource:
     def __init__(self, service):
         self.service = service
-
-    @staticmethod
-    def request(selection):
-        return {key: selection[key] for key in ("plan_id", "model_id", "capture")}
-
 
     def get(self, identifier):
         value = self.service.get(identifier)
@@ -42,17 +35,6 @@ class RoboCasaSource:
                 "progress": {"completed_cases": scored, "finished_cases": scored, "successes": value["success"],
                              "denominator": size, "coverage": scored / size,
                              "success_rate": value["success"] / size if scored == size else None}}
-
-    def verify_child(self, member):
-        value = self.service._load(member["execution_id"])
-        plan = self.service._bundle(value)["plan"]
-        selection = member["selection"]
-        if (value["plan_sha256"] != member["source"]["plan_sha256"] or plan["case_set_sha256"] != member["source"]["case_set_sha256"]
-                or value["plan_id"] != member["copied_plan_id"] or value["model_id"] != selection["model_id"]
-                or value["capture"] != selection["capture"]):
-            raise HTTPException(409, "RoboCasa 子执行与冻结组合成员不一致")
-        return value
-
 
     def cancel(self, identifier):
         for stream in self.service.get(identifier)["streams"]:

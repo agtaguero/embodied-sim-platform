@@ -342,39 +342,13 @@ class ExecutionFacade(_Facade):
 
 
 class _ComposedFacade(_Facade):
-    def __getattr__(self, name):
-        method = getattr(self.service, name)
-        if name not in {"preview", "create", "copy", "archive", "create_run", "execute", "resume", "cancel"}:
-            return method
-        def guarded(*args, **kwargs):
-            if name in {"create_run", "execute", "resume", "cancel"}:
-                # The service fences short commits. Native preflight happens
-                # outside both composition and lifecycle locks.
-                return method(*args, **kwargs)
-            if name in {"preview", "create", "copy"}:
-                with self.lifecycle.lock:
-                    selections = args[0].get("members", []) if name != "copy" else args[1].get("members")
-                    identifiers = ([member["plan_id"] for member in selections] if selections is not None else
-                                   [member["source"]["plan_id"] for member in self.service.get(args[0])["members"]])
-                    for identifier in identifiers:
-                        self.lifecycle.assert_available("plan", identifier)
-                result = method(*args, **kwargs)
-                # Create/copy check deletion atomically at definition commit.
-                # Preview has no commit, but a late response must still reject
-                # sources removed during the native probe.
-                if name == "preview":
-                    with self.lifecycle.lock:
-                        for identifier in identifiers:
-                            self.lifecycle.assert_available("plan", identifier)
-                return result
-            with self.lifecycle.lock:
-                if name == "archive" and (args[1] if len(args) > 1 else kwargs.get("archived", True)) is False:
-                    definition = self.service.get(args[0])
-                    identifiers = [member["source"]["plan_id"] for member in definition["members"]]
-                    for identifier in identifiers:
-                        self.lifecycle.assert_available("plan", identifier)
-                return method(*args, **kwargs)
-        return guarded
+    def archive(self, identifier, archived=True):
+        with self.lifecycle.lock:
+            if archived is False:
+                definition = self.service.get(identifier)
+                for member in definition["members"]:
+                    self.lifecycle.assert_available("plan", member["source"]["plan_id"])
+            return self.service.archive(identifier, archived)
 
 
 def bind_evaluation_lifecycle(manager, plans, protocol, robotwin, robocasa, robodojo=None, maniskill=None, simpler=None,

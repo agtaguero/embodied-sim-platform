@@ -1266,3 +1266,28 @@ execute/resume以及`composed-evaluations`的新建/复制/创建运行/启动/�
 逐文件清单`legacy-evaluation-retirement-fixtures-{plan.json,cleanup.jsonl}`。实际历史、
 模型、安装缓存未删除。下载10/PID711257仍活跃约2小时，已验证11,500文件29,542,025,892
 字节；没有因日志间隔重启。G1未完成、G2未开始，依赖链未合入main、未推送。
+
+### 旧组合编排核心移除（2026-11-09）
+
+从66ff49e干净工作区继续，移除ComposedEvaluationService的新建/预检/复制/版本选取、
+跨存储创建重放、派发/恢复及相应请求模型；生命周期包装器不再维护这些旧写分支。
+RoboTwin/RoboCasa组合来源桥仅保留历史读取和取消，删掉已无调用的旧派发验证辅助函数。
+没有移动旧执行器到测试中继续维护，旧编排测试直接退役；账本读取用小型明确伪造的
+SQL fixture验证，不含模型或原生运行资格。
+
+保留定义/来源/运行摘要校验、完整历史导出、独立子项结果、错误显式呈现、取消重试、
+归档及删除源方案后的解除归档保护。内部历史读取也关闭can_resume，已不存在任何
+create/create_run/execute/resume或_finish_creation/_dispatch方法。未改写真实历史记录
+或删除历史数据库中的旧幂等键；新建空库不再创建无用途的keys表。
+
+`composed-history-retirement-tests.log`64项通过；继续删除来源桥无调用辅助函数后，
+`composed-history-final-tests.log`43项通过，覆盖历史结果桥、完整应用挂载与新版LIBERO
+服务。仅既有Starlette弃用警告；没有运行全量平台或原生大预算回归。本次无前端改动。
+完成的两处fixture目录1032文件214,775,923字节，经递归lsof确认无引用后清理；
+`composed-history-fixtures-{plan.json,cleanup.jsonl}`保存逐文件清单，实际历史、模型和
+安装缓存保留。下载10/PID711257仍活跃约2小时9分，保持同一进程；server25/PID738209
+尚未加载本批内部清理，完成旧LIBERO核心拆分后再统一安全重载。
+
+下一步移除旧LIBERO内部启动/重放，同时保留其历史账本及对比读取共享依赖；随后
+接通新原生结果对比、生成当前模型准入并完成真实闭环与正式完整验收。G1未完成、
+G2未开始，整条依赖链仍不满足合入main条件，不推送。

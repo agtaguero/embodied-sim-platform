@@ -1,16 +1,8 @@
 """Historical v2 evidence adapter; new execution is retired."""
-from fastapi import HTTPException
-
-from ..robotwin_execution.service import read_file
-
 
 class RoboTwinSource:
     def __init__(self, service):
         self.service = service
-
-    @staticmethod
-    def request(selection):
-        return {key: selection[key] for key in ("plan_id", "model_id", "capture")}
 
     def get(self, identifier):
         value = self.service.get(identifier)
@@ -41,23 +33,12 @@ class RoboTwinSource:
         status = ("running" if active and any(s["status"] == "RUNNING" for s in streams) else "queued" if active else
                   "succeeded" if value["status"] == "COMPLETE" else "BLOCKED" if blocked or value["reasons"] else "failed" if started else "READY")
         return {**value, "source_kind": "robotwin_native", "status": status, "counts": counts,
-                "started": started, "can_resume": any(s["can_resume"] or s["can_execute"] for s in streams) and started,
+                "started": started, "can_resume": False, "retired": True,
                 "runnable_cases": size - blocked if not value["reasons"] else 0,
                 "blocked_cases": size if value["reasons"] else blocked, "results_complete": scored == size,
                 "progress": {"completed_cases": scored, "finished_cases": scored,
                     "successes": value["success"], "denominator": size, "coverage": scored / size,
                     "success_rate": value["success"] / size if scored == size else None}}
-
-    def verify_child(self, member):
-        value = self.service._load(member["execution_id"])
-        plan = read_file(value["plan_reference"]["path"], expected=value["plan_reference"]["sha256"])
-        expected = {**self.request(member["selection"]), "plan_id": member["copied_plan_id"], "name": None}
-        if (value["plan_sha256"] != member["source"]["plan_sha256"] or plan["case_set_sha256"] != member["source"]["case_set_sha256"]
-                or value["request"] != expected):
-            raise HTTPException(409, "双臂子执行与冻结组合成员不一致")
-        # Current qualification/runtime availability is checked separately by
-        # preflight, so explicit partial dispatch can retain unavailable members.
-        return value
 
     def cancel(self, identifier):
         for stream in self.service.get(identifier)["streams"]:
