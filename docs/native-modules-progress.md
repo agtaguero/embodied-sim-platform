@@ -1445,3 +1445,14 @@ content_digest=d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1�
 首次空目录rmdir发现FIFO后单独记录核对再清理，未涉及真实安装、缓存或历史数据。
 server27尚未重载初态/资产单元；下载10保持运行。G1未完成、G2未开始，依赖链
 未满足main合入条件；本地保存，不推送。
+
+### 当前续跑检查点（2026-11-09，8dfaa8b之后）
+
+确认50条运行全终态（44成功/4执行异常/2取消）后，停止server27并启动
+server28/PID750627/session57073，数据仍为maintenance/native-modules-20261108/
+robodojo-live。native-comparison-server28-http.json记录health及六个当前原生比较
+来源全部200，数量分别LIBERO0、RoboDojo3、ManiSkill4、Simpler2、RoboTwin1、
+RoboCasa1。这些是既有开发记录，未新增或重算评测成绩。新服务加载初态及资产单元。
+下载10/PID711257仍活跃，约3小时15分，最近已记录12000文件/31,878,199,079字节；
+4小时外层预算尚未到达，不因日志间隔重启。下一步继续当前资格/原生验证与RoboDojo
+资产就绪后的最小新驱动验证，再完成G1剩余验收；G2按原顺序随后自动继续。
