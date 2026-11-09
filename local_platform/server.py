@@ -951,8 +951,8 @@ class Manager:
                 resource = self.protocol_execution
                 if resource is None:
                     raise RuntimeError("协议案例执行服务未装配")
-            if source == "robotwin_native":
-                raise RuntimeError("旧 RoboTwin v2 执行已退役，请使用原生串行 v3 新任务")
+            if source in {"robotwin_native", "robocasa_native_stream"}:
+                raise RuntimeError("旧 RoboTwin/RoboCasa v2 执行已退役，请使用对应原生 v3 新任务")
             if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native"}:
                 native_service = self._native_execution_service(source)
                 if native_service is None:

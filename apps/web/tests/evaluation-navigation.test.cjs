@@ -69,26 +69,6 @@ test('standalone comparison defaults to all plans and stops reading after leavin
   h.unmount()
 })
 
-test('RoboCasa URL plan outside the options page remains selected and never falls back to the latest plan', async () => {
-  const navigation = new URLSearchParams({plan: 'requested-plan'})
-  const h = harness('RobocasaEvaluationsPanel.tsx', {active: true, navigation})
-  find(h, '/robocasa-executions/options?offset=0&limit=20')[0].resolve({plans: {items: [{id: 'latest-plan', name: 'Latest', protocol_id: 'robocasa-target50-pretrain.v2', executable: true, archived: false}], total: 21}, models: {items: [], reasons: []}, capacity: {accepting: true, active_count: 0, waiting_count: 0}})
-  await h.flush()
-  const pinned = find(h, '/protocol-plans/requested-plan')
-  assert.equal(pinned.length, 1)
-  pinned[0].resolve({id: 'requested-plan', name: 'Requested', archived: false, plan: {sha256: 'exact-digest', protocol: {id: 'robocasa-target50-pretrain.v2'}}}); await h.flush()
-  assert.equal(control(h, 'select', 'RoboCasa 固定方案').props.value, 'requested-plan')
-  assert.match(text(control(h, 'select', 'RoboCasa 固定方案')), /Requested.*指定方案/)
-  control(h, 'input', 'RoboCasa 任务名称').props.onChange({target: {value: 'Unsubmitted draft'}}); await h.flush()
-  h.update({active: false}); const before = h.requests.length
-  await h.advance(10000)
-  assert.equal(h.requests.length, before)
-  h.update({active: true})
-  assert.equal(control(h, 'input', 'RoboCasa 任务名称').props.value, 'Unsubmitted draft')
-  assert.equal(control(h, 'select', 'RoboCasa 固定方案').props.value, 'requested-plan')
-  h.unmount()
-})
-
 test('a URL execution belonging to another plan is never displayed under the requested plan', async () => {
   const h = harness('ProtocolExecutionPanel.tsx', {active: true, plan: {id:'requested',protocolId:'libero-full130-platform-adapter.v2',archived:false,classification:'custom'}, navigation:new URLSearchParams({execution:'other-execution'})})
   find(h, '/protocol-executions/other-execution')[0].resolve({id:'other-execution',plan_id:'different-plan',status:'succeeded'})
@@ -97,21 +77,3 @@ test('a URL execution belonging to another plan is never displayed under the req
   assert.equal(nodes(h.tree).some(node=>node?.props?.['aria-label']==='冻结执行详情'),false)
   h.unmount()
 })
-
-for (const [entry, base, name, protocol] of [
-  ['RobocasaEvaluationsPanel.tsx', '/robocasa-executions', 'RoboCasa', 'robocasa-target50-pretrain.v2'],
-]) {
-  test(`${name} rejects a mismatched native execution and clears it when Back removes its URL id`, async () => {
-    const h = harness(entry, {active: true, navigation: new URLSearchParams({plan: 'requested', execution: 'foreign'})})
-    find(h, `${base}/foreign`)[0].resolve({id:'foreign',plan_id:'different',name:'Foreign execution',status:'COMPLETE',streams:[]})
-    await h.flush()
-    assert.match(text(h.tree), /不属于链接中的(?:固定计划|方案)/)
-    assert.doesNotMatch(text(h.tree), /Foreign execution/)
-    assert.equal(control(h, 'input', '候选总预算'), undefined)
-    h.update({navigation:new URLSearchParams({plan:'requested'})})
-    await h.flush()
-    assert.doesNotMatch(text(h.tree), /不属于链接中的(?:固定计划|方案)/)
-    assert.equal(nodes(h.tree).some(node => node?.props?.['aria-label'] === `${name} 执行详情`), false)
-    h.unmount()
-  })
-}

@@ -30,7 +30,8 @@
     {
       "id": "robocasa-target50-pretrain.v2",
       "file": "robocasa-target50-pretrain.v2.json",
-      "sha256": "b18ac365e18ea8fd5ca4b99dcc8b61116168447200c11d0f109a9728b80f090c"
+      "sha256": "b18ac365e18ea8fd5ca4b99dcc8b61116168447200c11d0f109a9728b80f090c",
+      "retired": true
     },
     {
       "id": "robocasa-target50-pretrain.v3",
@@ -40,7 +41,8 @@
     {
       "id": "robocasa-target50-target.v2",
       "file": "robocasa-target50-target.v2.json",
-      "sha256": "f8d6d1921a81c063125475d9c0b6373f8d2303dcb5ab612ca49fd730128a34c6"
+      "sha256": "f8d6d1921a81c063125475d9c0b6373f8d2303dcb5ab612ca49fd730128a34c6",
+      "retired": true
     },
     {
       "id": "robocasa-target50-target.v3",

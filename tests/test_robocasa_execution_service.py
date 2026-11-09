@@ -129,31 +129,23 @@ def process_registry(service, value, stream, run):
     return folder
 
 
-def test_api_strict_contracts_and_seed_stream_denominator(service):
+def test_api_retains_history_and_qualification_but_retires_execution(service):
+    execution, stream = created(service)  # Synthetic historical record.
     app = FastAPI()
     mount_robocasa_execution_api(app, service)
     with TestClient(app) as client:
         prefix = "/api/robocasa-executions"
-        assert client.get(prefix + "/options").status_code == 200
-        assert service.test.calls == []
-        preview = client.post(prefix + "/preview", json=service.test.payload)
-        assert preview.status_code == 200, preview.text
-        value = preview.json()
-        assert value["ready"] and value["requested_cases"] == 8 and value["official_denominator"] == 200
-        assert len(value["streams"]) == 2 and [s["requested_cases"] for s in value["streams"]] == [4, 4]
-        assert value["official_score_available"] is False
-        response = client.post(prefix, json=service.test.payload, headers={"Idempotency-Key": "http-create"})
-        assert response.status_code == 201, response.text
-        execution = response.json()
-        stream = execution["streams"][0]["stream_id"]
+        options = client.get(prefix + "/options").json()
+        assert options["retired"] and all(not row["executable"] for row in options["plans"]["items"])
         path = f"{prefix}/{execution['id']}/streams/{stream}"
+        value = client.get(prefix + "/" + execution["id"]).json()
+        assert value["retired"] and not value["can_execute"] and not value["can_resume"]
+        assert all(not row["can_execute"] and not row["can_resume"] for row in value["streams"])
+        assert value["requested_cases"] == 8 and value["official_denominator"] == 200
         assert client.get(prefix).json()["total"] == 1
-        assert "cases" not in client.get(prefix + "/" + execution["id"]).json()
         assert client.get(path + "/attempts?limit=1").json()["total"] == 0
-        for invalid in ({"case_budget": 2501}, {"case_budget": True}, {"action_budget": 20_000_001},
-                        {"wall_seconds": 86401}, {"wall_seconds": 0}, {"model_command": ["arbitrary"]}):
-            assert client.post(path + "/execute", json=invalid).status_code == 422
-        assert client.post(prefix, json={**service.test.payload, "robot_id": "other"}).status_code == 422
+        for endpoint in (prefix, prefix + "/preview", path + "/execute", path + "/resume"):
+            assert client.post(endpoint, json=service.test.payload).status_code in (404, 405)
         assert client.get(prefix + "?limit=101").status_code == 422
         assert client.get(path + "/attempts?offset=-1").status_code == 422
         assert client.post(prefix + "/models/validate", json={"name": "Explicit qualification"}).status_code == 202

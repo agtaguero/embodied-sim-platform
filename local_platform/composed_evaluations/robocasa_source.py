@@ -1,7 +1,5 @@
-"""Orchestrate existing RoboCasa seed streams without changing native scoring."""
+"""Read historical RoboCasa v2 streams; new execution is retired."""
 from fastapi import HTTPException
-
-from .native_streams import dispatch_streams
 
 
 class RoboCasaSource:
@@ -12,14 +10,6 @@ class RoboCasaSource:
     def request(selection):
         return {key: selection[key] for key in ("plan_id", "model_id", "capture")}
 
-    def preview(self, selection):
-        value = self.service.preview(self.request(selection))
-        return {**value, "runnable_cases": value["requested_cases"] if value["ready"] else 0,
-                "blocked_cases": 0 if value["ready"] else value["requested_cases"]}
-
-    def create(self, selection, key):
-        value = self.service.create(self.request(selection), key)
-        return self.get(value["id"])
 
     def get(self, identifier):
         value = self.service.get(identifier)
@@ -46,7 +36,7 @@ class RoboCasaSource:
         status = ("running" if active and any(s["status"] == "RUNNING" for s in streams) else "queued" if active else
                   "succeeded" if value["status"] == "COMPLETE" else "BLOCKED" if blocked or value["reasons"] else "failed" if started else "READY")
         return {**value, "source_kind": "robocasa_native_stream", "status": status, "counts": counts, "started": started,
-                "can_resume": started and any(s["can_resume"] or s["can_execute"] for s in streams),
+                "can_resume": False, "retired": True,
                 "runnable_cases": size - blocked if not value["reasons"] else 0,
                 "blocked_cases": size if value["reasons"] else blocked, "results_complete": scored == size,
                 "progress": {"completed_cases": scored, "finished_cases": scored, "successes": value["success"],
@@ -63,11 +53,6 @@ class RoboCasaSource:
             raise HTTPException(409, "RoboCasa 子执行与冻结组合成员不一致")
         return value
 
-    def _verify(self, value):
-        return self.service._verify(value)
-
-    def dispatch(self, member, operation, save, *, preflight=None):
-        dispatch_streams(self.service, member, operation, save, preflight=preflight)
 
     def cancel(self, identifier):
         for stream in self.service.get(identifier)["streams"]:

@@ -603,3 +603,15 @@ def test_options_only_offer_supported_algorithms_and_single_arm_versions(setup, 
     expected = {f"{kind}-{algorithm}" for algorithm in algorithms for kind in ("vision_language_action", "external_policy_v2")}
     expected.add("unverified")  # Compositions retain blocked versions for planning.
     assert {model["id"] for model in response.json()["models"]} == expected
+
+
+@pytest.mark.parametrize("kind", ["robotwin_native", "robocasa_native_stream"])
+def test_retired_native_members_cannot_create_or_dispatch(kind):
+    from pydantic import ValidationError
+    from local_platform.composed_evaluations.models import Create
+    selection = {"plan_id": "old-plan", "model_id": "old-model", "source_kind": kind}
+    with pytest.raises(ValidationError):
+        Create.model_validate({"name": "retired", "members": [selection, {**selection, "model_id": "other"}]})
+    with pytest.raises(HTTPException) as error:
+        ComposedEvaluationService._require_current_members({"members": [{"selection": selection}]})
+    assert error.value.status_code == 410

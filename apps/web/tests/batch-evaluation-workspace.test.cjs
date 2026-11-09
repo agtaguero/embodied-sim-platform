@@ -29,7 +29,7 @@ test('batch landing is a URL-paged definition list without catalog or execution 
 test('each plan offers its current matching profile and keeps external releases separate',async()=>{
  const h=start({page:'new'});await readyOptions(h);await chooseSource(h,'p1');let labels=text(control(h,'批量模型版本'));assert.match(labels,/pi-current/);assert.match(labels,/groot/);assert.match(labels,/external-1/);assert.match(labels,/external-2/);assert.doesNotMatch(labels,/pi-old|not-ready|Model rt|Model rc/)
  await chooseSource(h,'rtp');labels=text(control(h,'批量模型版本'));assert.match(labels,/暂无匹配/);assert.doesNotMatch(labels,/Model rt|pi-current|Model rc|external-/)
- await chooseSource(h,'rcp');labels=text(control(h,'批量模型版本'));assert.match(labels,/Model rc/);assert.doesNotMatch(labels,/pi-current|Model rt/);h.unmount()
+ await chooseSource(h,'rcp');labels=text(control(h,'批量模型版本'));assert.match(labels,/暂无匹配/);assert.doesNotMatch(labels,/pi-current|Model rt|Model rc/);h.unmount()
 })
 
 test('three-step creation posts explicit plan-model members and preserves seed and budget options',async()=>{
@@ -46,7 +46,7 @@ test('history reuse retains old identity and demands explicit model replacement'
 test('legacy run-only and execution links resolve independent detail and link all task sources',async()=>{
  const members=[member('lib',{execution_id:'le',execution:{plan_id:'libero-copy',counts:{}},copied_plan_id:'older-copy'}),member('rt',{selection:{plan_id:'rtp',model_id:'rt',capture:true,source_kind:'robotwin_native'},execution_id:'re',copied_plan_id:'robotwin-copy'}),member('rc',{selection:{plan_id:'rcp',model_id:'rc',capture:true,source_kind:'robocasa_native_stream'},execution_id:'ce'})]
  const h=start({run:'r1',execution:'re'});await readyDetail(h,run('r1',{members}));assert.equal(h.requests.length,2);assert.equal(control(h,'批量来源方案'),undefined);assert.equal(button(h,'成员与结果').props['aria-pressed'],true)
- const cards=nodes(h.tree).find(n=>n?.type?.name==='MemberCards');const rendered=cards.type(cards.props);const links=nodes(rendered).filter(n=>n?.type==='a').map(n=>n.props.href);assert.deepEqual(Array.from(links,v=>v.split('?')[0]),['#/evaluation/libero','#/evaluation/protocols','#/evaluation/robocasa']);assert.match(links[0],/execution=le&plan=libero-copy/);assert.doesNotMatch(links[0],/older-copy/);assert.match(links[1],/plan=robotwin-copy/);assert.doesNotMatch(links[1],/execution=/);assert.match(links[2],/execution=ce&area=run/);assert.doesNotMatch(links[2],/plan=/);assert.equal(h.requests.some(r=>/cases|candidates|protocol-executions/.test(r.url)),false);h.unmount()
+ const cards=nodes(h.tree).find(n=>n?.type?.name==='MemberCards');const rendered=cards.type(cards.props);const links=nodes(rendered).filter(n=>n?.type==='a').map(n=>n.props.href);assert.deepEqual(Array.from(links,v=>v.split('?')[0]),['#/evaluation/libero','#/evaluation/protocols','#/evaluation/protocols']);assert.match(links[0],/execution=le&plan=libero-copy/);assert.doesNotMatch(links[0],/older-copy/);assert.match(links[1],/plan=robotwin-copy/);assert.doesNotMatch(links[1],/execution=/);assert.match(links[2],/plan=rcp/);assert.doesNotMatch(links[2],/execution=/);assert.equal(h.requests.some(r=>/cases|candidates|protocol-executions/.test(r.url)),false);h.unmount()
 })
 
 test('wrong plan-run pairs show a mismatch and do not expose run commands',async()=>{
