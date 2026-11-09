@@ -319,7 +319,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
       {detail.loading && !detail.data && <p role="status">正在读取冻结任务…</p>}
       {detail.data && <><article className="native-eval-card"><h3>{detail.data.name}</h3><p>{detail.data.classification === 'custom' ? '自定义方案' : '官方参考方案'} · {detail.data.requested_cases}例</p>
         <p><a href={workspaceHref('evaluation', 'protocols', {plan: detail.data.plan_id})}>查看锁定协议、条件和方案差异</a></p>
-        <p className="native-eval-note">重试将从所选配置首例重新执行，重新加载策略。旧尝试保留供诊断，不计入新尝试的汇总。</p>
+        <p className="native-eval-note">重试将从{benchmark === 'robocasa' ? '整个选定任务序列' : '所选配置'}首例重新执行，重新加载策略。旧尝试保留供诊断，不计入新尝试的汇总。</p>
         <label className="native-eval-budget">每次调用墙钟预算（秒）<input type="number" min="1" max={maximumWall} step="1" value={wall} onChange={e => setWall(e.target.value)}/></label>
         <div className="native-eval-actions">
           <button className="button primary" disabled={!!busy || !detail.data.streams.some(row => row.can_execute)}
@@ -338,7 +338,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
             {row.can_resume && <button disabled={!!busy} className="button primary" onClick={() => execute(row, 'resume')}>从首例重试</button>}
             {row.can_cancel && <button className="button secondary" onClick={() => execute(row, 'cancel')}>停止</button>}
             <button className="button secondary" onClick={() => onNavigate({stream: row.stream_id, attempt: undefined})}>查看尝试</button></div></article>)}</div></article>
-        {stream && <article className="native-eval-card"><h3>{stream.configuration_id} · 尝试与案例证据</h3><div className="native-eval-actions">
+        {stream && <article className="native-eval-card"><h3>{benchmark === 'robocasa' ? '完整选定任务序列' : stream.configuration_id} · 尝试与案例证据</h3><div className="native-eval-actions">
           {history.data?.items.map(row => <button className="button secondary" key={row.run_id} aria-pressed={runId === row.run_id}
             onClick={() => onNavigate({attempt: row.run_id})}>{names[row.status] || row.status} · {new Date(row.created_at).toLocaleString()}</button>)}</div>
           {history.data && <Pagination offset={attemptOffset} total={history.data.total} loading={history.loading} onChange={setAttemptOffset}/>}
