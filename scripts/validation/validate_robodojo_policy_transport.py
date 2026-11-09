@@ -115,6 +115,41 @@ async def websocket_sequence(model):
         await server.stop()
 
 
+def direct_sequence(model):
+    def call(name, obs):
+        method = getattr(model, name)
+        return method() if obs is None else method(obs)
+    return sequence(call)
+
+
+def paired_sequence(model):
+    """Isolate the wire path from independent XLA compilation differences.
+
+    Only this diagnostic restores the RNG between two experimental branches.
+    Neither the native Model.reset nor the production policy is modified.
+    """
+    import jax
+    import numpy as np
+
+    initial_rng = model.policy._rng
+    direct = direct_sequence(model)
+    direct_final_rng = np.asarray(jax.random.key_data(model.policy._rng))
+    model.policy._rng = initial_rng
+    websocket = asyncio.run(websocket_sequence(model))
+    websocket_final_rng = np.asarray(jax.random.key_data(model.policy._rng))
+    a, b = np.asarray(direct['actions']), np.asarray(websocket['actions'])
+    if direct['fixture_sha256'] != websocket['fixture_sha256']:
+        raise ValueError('Paired branches received different input fixtures')
+    return {'fixture_sha256': direct['fixture_sha256'], 'direct': direct, 'websocket': websocket,
+            'same_loaded_model': True, 'rng_restore_scope': 'between_diagnostic_branches_only',
+            'initial_rng': np.asarray(jax.random.key_data(initial_rng)).tolist(),
+            'final_rng_equal': bool(np.array_equal(direct_final_rng, websocket_final_rng)),
+            'direct_final_rng': direct_final_rng.tolist(), 'websocket_final_rng': websocket_final_rng.tolist(),
+            'exact_outputs': bool(np.array_equal(a, b)), 'max_absolute_difference': float(np.max(np.abs(a - b))),
+            'unequal_elements': int(np.count_nonzero(a != b)), 'shape': list(a.shape),
+            'reset_rewinds_rng': bool(np.array_equal(a[0], a[2]))}
+
+
 def child(root, mode):
     runtime = runtime_module(root)
     source = runtime.audit(root)
@@ -134,18 +169,17 @@ def child(root, mode):
                 "checkpoint_num": 59999, "bench_name": "RoboDojo", "task_name": "stack_bowls",
                 "seed": 0, "env_cfg_type": "arx_x5", "action_type": "joint", "action_dim": 14})
     model = Model(cfg)
-    if mode == "direct":
-        def call(name, obs):
-            method = getattr(model, name)
-            return method() if obs is None else method(obs)
-        result = sequence(call)
+    if mode == 'paired':
+        result = paired_sequence(model)
+    elif mode == 'direct':
+        result = direct_sequence(model)
     else:
         result = asyncio.run(websocket_sequence(model))
     return {**result, "mode": mode, "devices": [str(device) for device in jax.devices()],
             "python": sys.version, "source_revisions": runtime.SPEC["source_revisions"]}
 
 
-def validate(root, output, gpu):
+def validate(root, output, gpu, *, paired=False):
     sys.path.insert(0, str(root))
     from local_platform.robodojo.artifacts import verify_installation
     import numpy as np
@@ -157,7 +191,7 @@ def validate(root, output, gpu):
     output.mkdir(parents=True, exist_ok=False)
     environment = {**os.environ, "CUDA_VISIBLE_DEVICES": gpu, "PYTHONNOUSERSITE": "1"}
     reports = []
-    for mode in ("direct", "websocket"):
+    for mode in (("paired",) if paired else ("direct", "websocket")):
         report_path = output / f"{mode}.json"
         command = [str(root / ".runtimes/envs/policy-robodojo-pi05/bin/python"), str(Path(__file__).resolve()),
                    "--project-root", str(root), "--mode", mode, "--output", str(report_path)]
@@ -165,6 +199,22 @@ def validate(root, output, gpu):
             subprocess.run(command, cwd=root, env=environment, stdout=log, stderr=subprocess.STDOUT,
                            timeout=900, check=True)
         reports.append(json.loads(report_path.read_text()))
+    if paired:
+        result = reports[0]
+        passed = result['exact_outputs'] and result['final_rng_equal'] and not result['reset_rewinds_rng']
+        report = {key: value for key, value in result.items() if key not in {'direct', 'websocket'}}
+        report.update(status='same_model_transport_passed' if passed else 'same_model_transport_mismatch',
+                      checkpoint_sha256=checkpoint['sha256'],
+                      input_source='synthetic_three_camera_and_joint_state_fixture',
+                      native_execution_validated=False, official_score_comparable=False,
+                      cross_process_bitwise_reproducibility_established=False,
+                      script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                      files={name: hashlib.sha256((output / name).read_bytes()).hexdigest()
+                             for name in ('paired.json', 'paired.log')})
+        (output / 'summary.json').write_text(json.dumps(report, indent=2) + '\n')
+        if not passed:
+            raise ValueError('Same-model transport comparison failed; see summary.json')
+        return report
     direct, websocket = reports
     if direct["fixture_sha256"] != websocket["fixture_sha256"]:
         raise ValueError("Direct and WebSocket inputs differ")
@@ -195,7 +245,8 @@ if __name__ == "__main__":
     parser.add_argument("--project-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--gpu", default="0")
-    parser.add_argument("--mode", choices=("direct", "websocket", "wire"))
+    parser.add_argument("--mode", choices=("direct", "websocket", "wire", "paired"))
+    parser.add_argument("--paired", action="store_true", help="Compare native calls using the same loaded model; diagnostic RNG branch restore only")
     args = parser.parse_args()
     root = args.project_root.resolve(strict=True)
     if args.mode:
@@ -203,4 +254,4 @@ if __name__ == "__main__":
         with args.output.open("x") as stream:
             json.dump(result, stream, indent=2)
     else:
-        print(json.dumps(validate(root, args.output, args.gpu), indent=2))
+        print(json.dumps(validate(root, args.output, args.gpu, paired=args.paired), indent=2))
