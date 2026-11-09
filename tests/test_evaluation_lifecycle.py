@@ -1,51 +1,35 @@
 """Isolated control-plane deletion; fabricated bindings, no engine/model runs."""
 from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
 import threading
 
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+from local_platform.evaluation_lifecycle import mount_evaluation_lifecycle_api
 from local_platform.protocol_plans import mount_protocol_plans_api
-from test_protocol_execution_service import setup as protocol_setup
+from test_libero_native_service import fixture as native_fixture
 
 
-@pytest.fixture(params=["protocol"])
-def bound(request):
-    benchmark = request.param
-    if benchmark == "protocol":
-        original, manager, plans, _, payload, _, _ = request.getfixturevalue("protocol_setup")
-        budget = None
-    else:
-        original = request.getfixturevalue(benchmark + "_service")
-        manager, plans, payload, budget = original.manager, original.plans, original.test.payload, original.test.budget
-    services = [original if benchmark == kind else None for kind in ("protocol", "robotwin", "robocasa")]
-    lifecycle, plans, *facades = bind_evaluation_lifecycle(manager, plans, *services)
-    facade = next(item for item in facades if item is not None)
-    setattr(manager, benchmark + "_execution", facade)
+@pytest.fixture
+def bound(native_fixture):
+    manager, facade, plan, _, _ = native_fixture
+    lifecycle, plans = facade.lifecycle, facade.plans
     app = FastAPI()
     mount_evaluation_lifecycle_api(app, lifecycle)
     mount_protocol_plans_api(app, plans)
-    if benchmark == "protocol":
-        from local_platform.protocol_execution.api import mount_protocol_execution_api as mount
-    else:
-        from local_platform.robocasa_execution.api import mount_robocasa_execution_api as mount
-    mount(app, facade)
+    from local_platform.libero_execution.api import mount_libero_execution_api
+    mount_libero_execution_api(app, facade)
     with TestClient(app) as client:
-        yield lifecycle, plans, facade, original, deepcopy(payload), budget, client
+        yield lifecycle, plans, facade, facade.service, {"plan_id": plan["id"], "model_id": "model-A"}, {}, client
 
 
 def enqueue(service, execution, budget):
-    if service.kind == "protocol_execution":
-        service.execute(execution["id"])
-    else:
-        service.enqueue(execution["id"], execution["streams"][0]["stream_id"], budget)
+    service.enqueue(execution["id"], execution["streams"][0]["stream_id"], budget)
 
 
 def runs(service, identifier):
-    table = "protocol_case_attempts" if service.kind == "protocol_execution" else service.kind.replace("_execution", "_stream_runs")
+    table = service.kind.replace("_execution", "_stream_runs")
     return service.store.db.execute(f"SELECT run_id FROM {table} WHERE execution_id=?", (identifier,)).fetchall()
 
 
@@ -79,22 +63,12 @@ def test_delete_keeps_frozen_bytes_and_run_artifacts_but_blocks_all_mutations(bo
     assert before == tuple(service.store.db.execute(f"SELECT document,sha256 FROM {service.table} WHERE id=?", (execution["id"],)).fetchone())
     assert original._load(execution["id"])  # Media/ledger readers still have their binding.
     assert service.list()["total"] == 0
-    if service.kind == "protocol_execution":
-        assert len(service.cases(execution["id"])["items"]) == len(run_ids)
-        assert service.options(payload["plan_id"])["executions"] == []
-        actions = [lambda: service.execute(execution["id"]), lambda: service.resume(execution["id"])]
-    else:
-        actions = [lambda: service.enqueue(execution["id"], execution["streams"][0]["stream_id"], budget, resume=True)]
-    for action in actions + [lambda: service.create(payload, "saved-key")]:
+    for action in (lambda: service.enqueue(execution["id"], execution["streams"][0]["stream_id"], budget, resume=True),
+                   lambda: service.create(payload, "saved-key")):
         with pytest.raises(HTTPException) as caught:
             action()
         assert caught.value.status_code == 409 and "删除" in caught.value.detail
-    if service.kind == "protocol_execution":
-        with pytest.raises(HTTPException, match="相同配置任务已删除"):
-            service.create(payload, "new-key")
-        assert service.store.db.execute("SELECT 1 FROM protocol_execution_keys WHERE key='new-key'").fetchone() is None
-    else:
-        assert service.create(payload, "new-key")["id"] != execution["id"]
+    assert service.create(payload, "new-key")["id"] != execution["id"]
 
 
 @pytest.mark.parametrize("owner", ["executing", "processes", "policy_processes", "execution_leases", "_pending_execution_cleanup"])
@@ -153,9 +127,9 @@ def test_sql_pagination_and_plan_dependency_guard(bound):
 
 
 @pytest.mark.parametrize("kind,path", [("plan", "protocol-plans"), ("task_set", "protocol-task-sets")])
-def test_plan_and_task_set_deletion_is_readable_and_cannot_replay_keys(protocol_setup, kind, path):
-    original, manager, old_plans, _, payload, _, _ = protocol_setup
-    lifecycle, plans, _, _, _ = bind_evaluation_lifecycle(manager, old_plans, original, None, None)
+def test_plan_and_task_set_deletion_is_readable_and_cannot_replay_keys(bound, kind, path):
+    lifecycle, plans, _, _, payload, _, _ = bound
+    old_plans = plans.service
     selection = plans.get(payload["plan_id"])["selection"]
     spec = {"name": "delete-only", "selection": selection}
     record = plans.create(spec, "create-key", kind=kind)

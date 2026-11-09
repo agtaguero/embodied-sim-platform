@@ -130,7 +130,7 @@ class EvaluationLifecycle:
         if any(row["status"] not in TERMINAL or any(row["run_id"] in owner for owner in owners) for row in rows):
             raise HTTPException(409, "任务仍在排队、执行或清理，请停止并等待进程退出后再删除")
         if kind == "protocol_execution":
-            from .protocol_execution.task_service import controller_summary
+            from .protocol_execution.history_controllers import controller_summary
             if controller_summary(service, identifier)["active"]:
                 raise HTTPException(409, "任务控制器仍在执行或清理，不能删除评测任务")
         if kind != "protocol_execution":
@@ -221,7 +221,7 @@ class PlanFacade(_Facade):
             return self.lifecycle.decorate(kind, self.service.archive(identifier, archived, kind=kind))
 
 
-class ExecutionFacade(_Facade):
+class ExecutionRecordsFacade(_Facade):
     def __init__(self, lifecycle, service, kind):
         super().__init__(lifecycle, service)
         self.kind, self.table = kind, KINDS[kind]
@@ -249,13 +249,13 @@ class ExecutionFacade(_Facade):
                 item.pop("streams")
         return {"items": items, "total": total, "offset": offset, "limit": limit}
 
-    def options(self, *args, **kwargs):
-        value = self.service.options(*args, **kwargs)
-        if self.kind == "protocol_execution":
-            plan_id = kwargs.get("plan_id", args[0] if args else None)
-            value["executions"] = self.list(plan_id=plan_id)["items"] if plan_id else []
-        return value
+    def cancel(self, identifier):
+        with self.lifecycle.mutation(self.service):
+            self.lifecycle.assert_available(self.kind, identifier)
+            return self.lifecycle.decorate(self.kind, self.service.cancel(identifier))
 
+
+class ExecutionFacade(ExecutionRecordsFacade):
     def preview(self, payload):
         with self.lifecycle.lock:
             self.lifecycle.assert_available("plan", payload["plan_id"])
@@ -285,24 +285,14 @@ class ExecutionFacade(_Facade):
             if self.service.plans.get(payload["plan_id"])["archived"]:
                 raise HTTPException(409, "预检期间方案已归档，不能创建执行绑定")
             self._create_key(key)
-            if self.kind == "protocol_execution":
-                # An identical LIBERO binding must not revive a tombstone.
-                with self.service.store.lock:
-                    prior = self.service.store.db.execute(
-                        f"SELECT e.id FROM {self.table} e JOIN {TABLE} d ON d.id=e.id AND d.kind=? WHERE e.identity_sha256=?",
-                        (self.kind, digest(prepared))).fetchone()
-                if prior:
-                    raise HTTPException(409, "相同配置任务已删除，请复制方案后创建新任务")
             return self.lifecycle.decorate(self.kind, self.service.create(payload, key, _prepared=prepared))
 
     def _mutate(self, method, identifier, *args, **kwargs):
         self.lifecycle.assert_available(self.kind, identifier)
-        loaded = self.service._load(identifier)
-        value = loaded[0] if self.kind == "protocol_execution" else loaded
+        value = self.service._load(identifier)
         self.lifecycle.assert_available("plan", value["plan_id"])
-        # Cancel and repeated execute are control operations, not native probes.
-        preflight = method != "cancel" and not (
-            method == "execute" and self.kind == "protocol_execution" and loaded[1])
+        # Cancellation must not wait for native probes.
+        preflight = method != "cancel"
         guard = self.lifecycle.preflight(self.kind, identifier) if preflight else nullcontext(None)
         with guard as cancelled:
             prepared = kwargs.pop("_preflight", None)
@@ -371,7 +361,8 @@ def bind_evaluation_lifecycle(manager, plans, protocol, robotwin, robocasa, robo
     for kind, service in originals.items():
         if service is not None:
             service.plans = facade
-            service = ExecutionFacade(lifecycle, service, kind)
+            facade_type = ExecutionRecordsFacade if kind == "protocol_execution" else ExecutionFacade
+            service = facade_type(lifecycle, service, kind)
         wrapped.append(service)
     return lifecycle, facade, *wrapped
 

@@ -1,1 +1,1 @@
-"""Execution of explicitly supported immutable protocol case sets."""
+"""Historical LIBERO execution records; current evaluation uses libero_execution."""

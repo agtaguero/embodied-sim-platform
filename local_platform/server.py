@@ -568,7 +568,7 @@ class Manager:
         try:
             self.store.recover()
             if self.protocol_execution is not None:
-                from .protocol_execution.task_service import recover_controllers
+                from .protocol_execution.history_controllers import recover_controllers
                 recover_controllers(self.protocol_execution)
             self.models.start()
             self.thread = threading.Thread(target=self.dispatch, daemon=True, name="local-scheduler")
@@ -750,7 +750,7 @@ class Manager:
         if policy_process:
             self.terminate(policy_process)
         if run.get("protocol_task_controller") and self.protocol_execution:
-            from .protocol_execution.task_service import finalize_controller_children
+            from .protocol_execution.history_controllers import finalize_controller_children
             finalize_controller_children(self.protocol_execution, run_id)
         return run
 
@@ -763,13 +763,13 @@ class Manager:
                 if native is None or not native.get(run[f"{namespace}_execution_id"]).get("deleted"):
                     raise HTTPException(409, "原生评测仍引用这次尝试的结果和录像；请先删除所属评测任务")
             if run.get("protocol_task_controller") or run.get("protocol_task_controller_id"):
-                # A stopped controller can still own the prefix and RNG evidence
-                # needed by a later attempt, including attempts under a new driver.
+                # Keep historical case evidence until its parent is completed
+                # or explicitly deleted, even though replay is retired.
                 if self.protocol_execution is None:
-                    raise HTTPException(409, "无法确认所属评测状态，不能删除任务恢复证据")
+                    raise HTTPException(409, "无法确认所属评测状态，不能删除历史任务证据")
                 execution = self.protocol_execution.get(run["protocol_execution_id"])
                 if not execution.get("deleted") and not execution["results_complete"]:
-                    raise HTTPException(409, "所属评测尚未完成，恢复仍需这些运行记录；请先删除评测任务再清理证据")
+                    raise HTTPException(409, "所属历史评测尚未完成；请先删除评测任务再清理证据")
             if controller := run.get("protocol_task_controller_id"):
                 try:
                     parent = self.store.get(controller)
@@ -950,9 +950,7 @@ class Manager:
                 if resource is None:
                     raise RuntimeError("模型采集执行服务未装配")
             if source == "protocol_cases":
-                resource = self.protocol_execution
-                if resource is None:
-                    raise RuntimeError("协议案例执行服务未装配")
+                raise RuntimeError("旧 LIBERO 案例执行已退役，请使用原生 v2 新任务")
             if source in {"robotwin_native", "robocasa_native_stream"}:
                 raise RuntimeError("旧 RoboTwin/RoboCasa v2 执行已退役，请使用对应原生 v3 新任务")
             if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"}:
@@ -973,9 +971,6 @@ class Manager:
             status = self.store.get(run_id)["status"]
             outcome = {"succeeded": "completed", "cancelled": "cancelled", "interrupted": "interrupted"}.get(status, "failed")
         except Exception as exc:
-            if source == "protocol_cases" and self.protocol_execution:
-                from .protocol_execution.task_service import record_controller_failure
-                record_controller_failure(self.protocol_execution, run_id, exc)
             from .external_policy import ExternalCleanupPending
             if isinstance(exc, ExternalCleanupPending):
                 self.models.cleanup.hold(lease, exc.session_ids)
@@ -983,24 +978,15 @@ class Manager:
             raise
         finally:
             if source == "protocol_cases" and self.protocol_execution:
-                from .protocol_execution.task_service import finalize_controller_children
+                from .protocol_execution.history_controllers import finalize_controller_children
                 finalize_controller_children(self.protocol_execution, run_id)
             if source in {"robotwin_native", "robocasa_native_stream", "robodojo_native", "maniskill_native", "simpler_native", "robotwin_serial_native", "robocasa_serial_native", "libero_native"}:
                 self._release_native_execution(run_id, outcome)
             else:
                 if not external_cleanup_pending:
-                    try:
-                        lease.release(outcome=outcome)
-                    except Exception as exc:
-                        if source == "protocol_cases" and self.protocol_execution:
-                            from .protocol_execution.task_service import record_controller_failure
-                            record_controller_failure(self.protocol_execution, run_id, exc)
-                        raise
+                    lease.release(outcome=outcome)
                 with self.proc_lock:
                     self.execution_leases.pop(run_id, None)
-                if source == "protocol_cases" and self.protocol_execution and outcome == "completed" and not external_cleanup_pending:
-                    from .protocol_execution.task_service import record_controller_success
-                    record_controller_success(self.protocol_execution, run_id)
 
     def execute_environment(self, run_id: str, policy_config=None):
         run = self.store.get(run_id, private=True)

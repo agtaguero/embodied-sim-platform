@@ -10,8 +10,8 @@ import pytest
 from local_platform.evaluation_comparison import EvaluationComparisonService, SCHEMA
 from local_platform.evaluation_protocols import digest, expand_plan, get_protocol
 from local_platform.integration.bindings import digest as integration_digest
-from local_platform.protocol_execution.bindings import ProtocolExecutionBindings
-from local_platform.protocol_execution.contract import PROFILE, REFERENCE_PROFILE, reference_scope
+from local_platform.integration import make_evaluation_protocol, resolve_binding
+from local_platform.protocol_execution.history_contract import PROFILE, REFERENCE_PROFILE, reference_scope, seed_binding
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.server import Store
 
@@ -61,8 +61,21 @@ def saved(tmp_path):
         run_id = f"{value['id']}-{index}-{ordinal}"
         result = None
         if status in {"succeeded", "failed"}:
-            fixed = ProtocolExecutionBindings.policy(value["model"], value["fixed_model"], config, case,
-                value["plan"]["protocol"]["id"], value["request"].get("reference_seed"))
+            # Explicit fabricated historical evidence, not execution admission.
+            profile = value["plan"]["protocol"]["id"]
+            seeds = seed_binding(case, profile, value["request"].get("reference_seed"))
+            task = {"id": config["task_id"], "benchmark_id": "libero", "suite": config["groups"]["suite"]}
+            options = {"benchmark_id": "libero", "episodes": 1, "seed": seeds["policy_seed"],
+                       "max_steps": config["max_steps"], "init_state_index": case["scenario"]["init_state_index"],
+                       "robot_id": config["robot_id"], "control_mode": config["controller"]}
+            integration = resolve_binding(value["model"], task, options)
+            protocol = make_evaluation_protocol(value["model"], task, options, binding=integration)
+            protocol.update(warmup_steps=config["warmup_steps"], warmup_action=config["warmup_action"],
+                protocol_execution={"profile_id": profile, "protocol_sha256": case["protocol_sha256"],
+                    "configuration_sha256": case["configuration_sha256"], "case_id": case["case_id"],
+                    "seed_binding": seeds, "warmup_scored": False, "success_after_warmup_scored": profile == PROFILE,
+                    **reference_scope(profile)})
+            fixed = {"protocol": protocol, "integration_plan": integration}
             success = success if status == "succeeded" else False
             episode = {"case_id": case["case_id"], "configuration_id": case["configuration_id"], "task_id": case["task_id"],
                 "episode_index": case["episode_index"], "eval_seed": case["eval_seed"], "init_state_index": case["scenario"]["init_state_index"],
@@ -152,9 +165,8 @@ def test_exact_source_finds_later_page_without_runtime_or_writes(saved, monkeypa
     def forbidden(*args, **kwargs):
         pytest.fail("Exact history lookup consulted live services or scanned a list")
 
-    for name in ("__init__", "list", "_verify", "_build", "execute"):
+    for name in ("__init__", "list"):
         monkeypatch.setattr(ProtocolExecutionService, name, forbidden)
-    monkeypatch.setattr(ProtocolExecutionBindings, "runtime", forbidden)
     monkeypatch.setattr("local_platform.evaluation_protocols.get_protocol", forbidden)
     monkeypatch.setattr("subprocess.run", forbidden)
     monkeypatch.setattr(saved.service, "native_choices", forbidden)
@@ -212,7 +224,6 @@ def test_report_stable_read_only_and_omits_media_and_private_rpc(saved, monkeypa
     changes = saved.store.db.total_changes
     def forbidden(*args, **kwargs):
         pytest.fail("Historical comparison must not inspect current admission or start native code")
-    monkeypatch.setattr("local_platform.protocol_execution.service.ProtocolExecutionService._verify", forbidden)
     monkeypatch.setattr("local_platform.evaluation_protocols.get_protocol", forbidden)
     monkeypatch.setattr("subprocess.run", forbidden)
     one = saved.service.compare(["left", "right"])

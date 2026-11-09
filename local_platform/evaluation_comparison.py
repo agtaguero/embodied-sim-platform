@@ -22,12 +22,12 @@ from fastapi import HTTPException
 from .evaluation_protocols import digest
 from .evaluation_protocols.planning import MAX_CASES
 from .integration.bindings import digest as integration_digest
-from .protocol_execution.contract import PROFILE, REFERENCE_PROFILE, BENCHMARK_PROFILE, seed_binding
+from .protocol_execution.history_contract import PROFILE, REFERENCE_PROFILE, BENCHMARK_PROFILE, seed_binding
 
 
 def _benchmark_controller_state(db, value):
     """Read durable task outcomes without importing models or probing runtimes."""
-    from .protocol_execution.task_service import controller_rows
+    from .protocol_execution.history_controllers import controller_rows
     rows = controller_rows(db, value["id"])
     expected = len({(case["configuration_id"], case["eval_seed"]) for case in value["plan"]["cases"]})
     complete = len(rows) == expected and all(row["status"] == "succeeded" for row in rows)
