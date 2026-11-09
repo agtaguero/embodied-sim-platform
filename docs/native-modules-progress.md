@@ -2052,3 +2052,23 @@ terminate_episode、reset后单帧输出一致。此失败保留summary.json/dir
 没有产生媒体副本或清理原始缓存。诊断协调器session72740退出1、原生控制27053退出0；
 RoboTwin增量监控78327仍在运行。下一步可隔离同实例通信语义与独立进程数值重复性，
 但不得将其中一项通过替代另一项。G1继续，不因新差异回滚已封存运行或声称全量通过。
+
+### Octo同实例RPC隔离对照（2026-11-09）
+
+新增scripts/validation/validate_octo_paired_transport.py，只用于区分通信语义与原生
+跨进程数值重复性：同一原始OctoInference先执行直接路径，再仅在诊断分支之间恢复初始RNG，
+通过真实Unix socket的生产Client/NativePolicy/serve执行同一序列。记录每次reset/step参数
+的原始数组摘要、顺序、原始及处理动作和最终RNG；不加warmup、重试、容差或生产状态恢复。
+复用原有四任务真实480×640首帧，每任务两次连续推理及reset后一次，每路径12次前向/8次reset。
+
+small/base × RNG2/4四项均退出0，四组参数/调用顺序、所有动作字段和最终RNG逐值一致，
+总结simpler-native/octo-paired-rng-validation.json，各项输出与脚本/依赖身份分别保存。
+每个模型仍独立进程加载，两个诊断分支共享该实例，RPC服务器使用线程以隔离序列化通道；
+这不是生产worker独立进程重复性验证，更不是重新运行576例。cross_process_repeatability_validated、
+native_execution_validated及official_score_comparable均false，前次跨进程失败记录保留。
+
+真实socket小型策略单元测试1项通过，覆盖两分支输入/顺序、RNG恰好消费两次及无额外reset，
+日志octo-paired-diagnostic-tests.log。运行前及每项之间核对GPU1约1528MiB占用、22520MiB
+空闲；只在GPU1顺序运行策略诊断，没有额外仿真或改变GPU0在途任务。四个已登记进程组均
+确认退出，octo-paired-rng-cleanup.json保留身份；临时socket自动清理，必要小输出保留。
+后端生产实现/执行身份未变化，不重复平台全量回归或使排队计划失效。RoboTwin监控78327继续。
