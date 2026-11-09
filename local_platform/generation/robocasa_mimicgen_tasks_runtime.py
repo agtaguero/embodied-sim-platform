@@ -12,7 +12,7 @@ import sys
 
 from .dataset import read_json
 from .source_replay import file_hash
-from . import robocasa_mimicgen_assets
+from .. import robocasa_assets as robocasa_mimicgen_assets
 from .robocasa_mimicgen_tasks_source import source_identity, load_task_definition
 from .provider_registry import registration
 

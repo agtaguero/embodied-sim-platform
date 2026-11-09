@@ -12,7 +12,7 @@ import sys
 from .dataset import read_json
 from .source_replay import file_hash
 from .robocasa_sources import source_identity
-from . import robocasa_mimicgen_assets
+from .. import robocasa_assets as robocasa_mimicgen_assets
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFINITION = ROOT/'config/generation/robocasa-mimicgen.json'

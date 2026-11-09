@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from local_platform.generation import robocasa_mimicgen_assets as assets
+from local_platform import robocasa_assets as assets
 from local_platform.generation.dataset import canonical
 
 

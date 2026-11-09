@@ -361,7 +361,7 @@ def _advisory_mimicgen_assets():
     publication. Existing tree/link and file-stamp checks also remain intact.
     Strict catalog children and selected execution never enter this scope.
     """
-    from .generation import robocasa_mimicgen_assets as assets
+    from . import robocasa_assets as assets
     original, entries = assets.identity, {}
 
     def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):

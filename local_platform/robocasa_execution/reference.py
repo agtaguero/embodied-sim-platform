@@ -128,6 +128,14 @@ def task_result(output, task_id, split, episodes):
             "stats_path": str(stats_path.relative_to(output)), "initial_states_path": states_path}
 
 
+def asset_identity(project):
+    from .. import robocasa_assets
+    binding = json.loads((Path(project) / 'config/runtime-specs/robocasa/assets.json').read_text())
+    if binding.get('schema') != 'robocasa-installed-assets-binding.v1' or binding.get('manifest') != robocasa_assets.MANIFEST:
+        raise ValueError('RoboCasa native asset manifest binding differs')
+    return robocasa_assets.identity(project, expected_manifest_sha256=binding['manifest_sha256'], fresh=True)
+
+
 def inspect_sequence(source_path, task_ids, split, seed):
     """Freeze shared runtime bytes once, plus ordered task-specific horizons.
 
@@ -152,6 +160,7 @@ def inspect_sequence(source_path, task_ids, split, seed):
                if key not in {"schema", "task_id", "horizon", "split", "gym_kwargs"}}
     # The original evaluator passes only split/seed, preserving Gym defaults.
     return source, {"schema": "robocasa-official-sequence-runtime.v2", "runtime": runtime,
+                    "assets": asset_identity(Path(__file__).resolve().parents[2]),
                     "tasks": tasks, "split": split, "gym_kwargs": {"split": split, "seed": seed},
                     "constructor": "unchanged upstream Gym defaults except split and seed"}
 

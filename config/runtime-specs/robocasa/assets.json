@@ -1,0 +1,5 @@
+{
+  "schema": "robocasa-installed-assets-binding.v1",
+  "manifest": ".local-data/generation-inputs/robocasa-mimicgen/assets-manifest.json",
+  "manifest_sha256": "bfc5ef97f6cbcfdbc4518b598fdf99cbae9feea22812d3976e6423c62e962eed"
+}

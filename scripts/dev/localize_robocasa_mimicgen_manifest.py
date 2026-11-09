@@ -19,7 +19,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from local_platform.generation import robocasa_mimicgen_assets as assets
+from local_platform import robocasa_assets as assets
 from local_platform.generation.acceptance import evidence_meets_minimum
 
 GATE = Path('docs/validation/validation-generation-capabilities.json')

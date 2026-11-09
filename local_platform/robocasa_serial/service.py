@@ -36,9 +36,11 @@ class RoboCasaSerialService(NativeExecutionService):
             argv.extend(('--task', config['task_id']))
         for stream in streams:
             argv.extend(('--seed', str(stream['eval_seed'])))
+        # The pinned 124k-file asset inventory takes about 108s on this host;
+        # allow bounded I/O contention without weakening the fresh byte check.
         try:
             probe = subprocess.run(argv, cwd=self.project, env=process_environment(binding),
-                                   capture_output=True, text=True, timeout=125, check=True)
+                                   capture_output=True, text=True, timeout=300, check=True)
         except subprocess.TimeoutExpired as error:
             raise ValueError('RoboCasa 原生身份预检超时') from error
         except subprocess.CalledProcessError as error:
@@ -60,8 +62,9 @@ class RoboCasaSerialService(NativeExecutionService):
         paths = ['local_platform/robocasa_serial/' + name for name in
                  ('contract.py', 'models.py', 'service.py', 'process.py', 'results.py', 'worker.py', 'probe.py')]
         paths += ['local_platform/' + name for name in ('robocasa_execution/reference.py',
-                  'robocasa_execution/native_input.py', 'native_execution_service.py', 'native_policy_invocation.py',
+                  'robocasa_execution/native_input.py', 'robocasa_assets.py', 'native_execution_service.py', 'native_policy_invocation.py',
                   'native_processes.py', 'native_input_identity.py', 'runtime_paths.py')]
+        paths.append('config/runtime-specs/robocasa/assets.json')
         value = {'schema': 'robocasa-native-sequence-preflight.v1', 'model_id': inputs['model_id'],
                  'binding': binding, 'native': identities, 'protocol_sha256': get_protocol(plan['protocol']['id'])['sha256'],
                  'ffmpeg': {'path': str(ffmpeg), 'identity': file_identity(ffmpeg)},

@@ -47,6 +47,8 @@ def fixture(request, tmp_path, monkeypatch):
     extra = [SimpleNamespace()] if namespace in ('robotwin_serial', 'robocasa_serial') else []
     raw = cls(manager, plans, *extra, project=tmp_path)
     frozen = {key: {'fixture': True} for key in NATIVE_FIELDS[namespace]}
+    if namespace == 'robocasa_serial':
+        frozen['native'] = {'0': {'assets': {'assets_verified': True, 'content_digest': 'a' * 64}}}
     frozen.update({key: {'fixture': True} for key in MODEL_FIELDS[namespace]})
     frozen.update(schema=SCHEMAS[namespace], model_id='model-A', model={'vla_key': 'oft-libero10'},
                   environments={'libero': {'fixture': True}})
@@ -200,3 +202,14 @@ def test_streamed_case_sink_failure_is_not_hidden_by_integrity_translation(fixtu
     # The read snapshot closes; subsequent writes and report reads still work.
     f.attempt(left); f.attempt(right)
     assert f.core.compare([left['id'], right['id']])['score_comparison_available']
+
+
+@pytest.mark.parametrize('fixture', ['robocasa_serial'], indirect=True)
+def test_robocasa_manifest_only_or_missing_asset_proof_cannot_enable_scores(fixture):
+    f = fixture
+    f.frozen['native']['0']['assets']['assets_verified'] = False
+    left, right = f.create(), f.create()
+    f.attempt(left); f.attempt(right)
+    report = f.core.compare([left['id'], right['id']])
+    assert not report['conditions_complete'] and not report['score_comparison_available']
+    assert '资产字节校验' in ' '.join(report['executions'][0]['condition_issues'])

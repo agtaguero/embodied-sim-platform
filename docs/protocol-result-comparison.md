@@ -34,7 +34,9 @@ ManiSkill明确以`success_once`为主成功指标，同时保留`success_at_end
 逐例初态证据分别为LIBERO初态摘要、RoboDojo布局摘要、ManiSkill实际episode seed、
 Simpler原生episode ID、RoboTwin实际候选seed。RoboCasa新执行在原生reset返回后记录XML、
 模拟状态、回合元数据和两类RNG的摘要；旧序列结果未保存逐例初态摘要，明确列为
-条件证据缺项，不提供分差，也不使用冻结seed/槽位补造旧证据。结果摘要、preflight/计划/调用身份及案例顺序不一致返回409。
+条件证据缺项，不提供分差，也不使用冻结seed/槽位补造旧证据。RoboCasa还要求冻结时的实际资产字节
+校验证据，只有旧清单或未验证的资产身份同样不提供分差。结果摘要、preflight/计划/
+调用身份及案例顺序不一致返回409。
 
 ## 报告与案例证据
 

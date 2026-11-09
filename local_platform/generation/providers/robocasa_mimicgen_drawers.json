@@ -15,7 +15,7 @@
     "config/generation/robocasa-bootstrap-assets.json",
     "config/runtime-specs/robocasa/source.json",
     "config/runtime-specs/robocasa/tasks.json",
-    "local_platform/generation/robocasa_mimicgen_assets.py",
+    "local_platform/robocasa_assets.py",
     "local_platform/generation/robocasa_mimicgen.py",
     "local_platform/generation/robocasa_mimicgen_drawers_runtime.py",
     "local_platform/generation/robocasa_mimicgen_drawers_source.py",

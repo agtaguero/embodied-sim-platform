@@ -1419,3 +1419,29 @@ RNG及返回观测不变，环境正常close、进程退出0。上游Gym观测�
 退出且lsof无引用后清理两组测试fixture共145文件59,466字节及20个符号链接本身；
 清单与完成日志robocasa-initial-fixtures-*，真实原生精简结果保留。server27尚未
 重载本单元；后续资产身份改动稳定后一并重载/重验。G1未完成、G2未开始，不合入main。
+
+### RoboCasa评测资产内容身份与公共校验（2026-11-09）
+
+将既有完整资产校验迁至local_platform/robocasa_assets.py，评测和合成共享相同
+字节/文件集合/链接稳定性检查，保留原清单schema和路径，不复制或修改运行资产。
+五类合成运行模块、展示扫描、迁移工具及42个provider源码依赖声明随迁；这只是
+G1所需的公共依赖整理，不是G2功能完成，也不恢复历史43项MimicGen通过状态。
+新增config/runtime-specs/robocasa/assets.json固定当前清单摘要。评测sequence冻结
+和worker启动分别做一次完整字节核验，多任务/seed共享当次身份，不按回合重复；
+native comparison要求assets_verified及content_digest，旧清单不足以开放分差。
+
+robocasa-shared-assets-tests.log878通过（既有参数化资产/迁移/本地化/合成边界与
+新增原生绑定测试），service-tests.log7通过，comparison-tests.log8通过/35未选。
+篡改同大小文件并恢复mtime仍被新鲜SHA检查拒绝，旧清单未被重写。
+独立robocasa环境实际核验124,376文件、24,613,429,560字节，通过并保留
+content_digest=d944ed5b99adb2af9b6a4d597aa755215a7318be6ba1f29bc730fd472365f0b1；
+耗时108.26秒，robocasa-evaluation-assets-readback.json/log。原125秒元数据预算
+改为300秒，允许有界I/O争用；慢预检仍在独立工作路径，不把资产清单读回当字节验证。
+未重跑真实reset/模型/rollout，此单元是资产身份验证，原生完整验收仍待进行。
+
+三组退出且lsof无引用的测试fixture清理7491文件28,646,611字节、100符号链接
+及1个专门用于拒绝特殊文件测试的FIFO。普通文件完成日志、链接清单和额外FIFO
+清单为robocasa-shared-assets-fixtures-* / fixture-links.json / fixture-special.json；
+首次空目录rmdir发现FIFO后单独记录核对再清理，未涉及真实安装、缓存或历史数据。
+server27尚未重载初态/资产单元；下载10保持运行。G1未完成、G2未开始，依赖链
+未满足main合入条件；本地保存，不推送。

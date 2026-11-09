@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from local_platform import generation_display as display
-from local_platform.generation import robocasa_mimicgen_assets as assets
+from local_platform import robocasa_assets as assets
 from test_generation_display import value
 from test_generation_display_process import context, worker
 from test_robocasa_mimicgen_assets import installation

@@ -47,6 +47,7 @@ def test_native_input_cannot_fall_back_or_change(fault):
 
 @pytest.fixture
 def locked(monkeypatch):
+    monkeypatch.setattr(reference, 'asset_identity', lambda _: {'content_digest': 'a' * 64, 'assets_verified': True})
     source = Path(__file__).resolve().parents[1] / '.runtimes/sources/openpi-robocasa-source'
     if not (source / 'examples/robocasa/main.py').is_file():
         pytest.skip('Locked native evaluator is not installed')
@@ -162,6 +163,7 @@ def test_original_chunking_never_consumes_unused_nonfinite_tail(locked, tmp_path
 def test_full_sequence_freezes_shared_runtime_once_per_invocation(monkeypatch, tmp_path):
     import json
     from local_platform.runners import robocasa
+    monkeypatch.setattr(reference, 'asset_identity', lambda _: {'content_digest': 'a' * 64, 'assets_verified': True})
     tasks = [{'id': f'Task{i}', 'protocol_available': True, 'max_episode_steps': 400 + i}
              for i in range(50)]
     monkeypatch.setattr(robocasa, 'catalog', lambda _: {'tasks': tasks})
@@ -211,3 +213,28 @@ def test_initial_state_observer_preserves_observation_identity_and_random_stream
     env.steps -= 1
     env.env.sim.model.get_xml = lambda: '<mujoco><worldbody/></mujoco>'
     assert reference.initial_state(env)['initial_state_sha256'] != first['initial_state_sha256']
+
+
+def test_evaluation_assets_verify_current_bytes_against_shared_manifest(tmp_path):
+    import hashlib
+    import json
+    import os
+    from local_platform import robocasa_assets
+    for relative in robocasa_assets.TREES.values():
+        folder = tmp_path / relative
+        folder.mkdir(parents=True)
+        (folder / 'mesh.obj').write_text('original asset')
+    manifest = robocasa_assets.prepare_manifest(tmp_path)
+    binding = tmp_path / 'config/runtime-specs/robocasa/assets.json'
+    binding.parent.mkdir(parents=True)
+    binding.write_text(json.dumps({'schema': 'robocasa-installed-assets-binding.v1',
+        'manifest': robocasa_assets.MANIFEST, 'manifest_sha256': manifest['manifest_sha256']}))
+    identity = reference.asset_identity(tmp_path)
+    assert identity['assets_verified'] and identity['file_count'] == 2
+    mesh = tmp_path / robocasa_assets.TREES['robocasa'] / 'mesh.obj'
+    stamp = mesh.stat()
+    mesh.write_text('modified asset')  # Same size and restored mtime still require byte validation.
+    os.utime(mesh, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    with pytest.raises(ValueError, match='content SHA256 changed'):
+        reference.asset_identity(tmp_path)
+    assert hashlib.sha256((tmp_path / robocasa_assets.MANIFEST).read_bytes()).hexdigest() == manifest['manifest_sha256']

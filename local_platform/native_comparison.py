@@ -184,6 +184,12 @@ def execution(row, db, source, case_sink=None, active_runs=()):
     missing_models = [key for key in MODEL_FIELDS[namespace] if key not in preflight]
     if missing_models:
         issues.append('冻结模型身份缺项：' + ', '.join(missing_models))
+    if namespace == 'robocasa_serial':
+        assets = [record.get('assets', {}) if isinstance(record, dict) else {}
+                  for record in preflight.get('native', {}).values()]
+        if not assets or any(item.get('assets_verified') is not True
+                             or not _hash(item.get('content_digest')) for item in assets):
+            issues.append('缺少当前RoboCasa原生资产字节校验证据')
     model_inputs = _pick(preflight, MODEL_FIELDS[namespace])
     checkpoint_ids = [_pick(config, ('checkpoint_id', 'checkpoint_sha256'))
                       for config in plan['configurations'] if 'checkpoint_id' in config]

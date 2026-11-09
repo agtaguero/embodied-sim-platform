@@ -1,4 +1,4 @@
-"""Complete, pinned RoboCasa / robosuite native asset trees for MimicGen.
+"""Complete, pinned RoboCasa / robosuite assets shared by evaluation and synthesis.
 
 The manifest records the existing installation; it never copies or changes assets.
 A manifest-only read is explicitly not proof of the current asset bytes. Fresh
@@ -14,7 +14,12 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 
-from .dataset import canonical, digest
+from .evaluation_protocols import digest
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()
+
 
 SCHEMA = 'robocasa-mimicgen-assets.v1'
 MANIFEST = '.local-data/generation-inputs/robocasa-mimicgen/assets-manifest.json'
