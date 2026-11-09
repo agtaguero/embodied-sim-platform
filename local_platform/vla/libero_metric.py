@@ -10,12 +10,18 @@ from collections import deque
 
 import numpy as np
 
-from .benchmark_policy import resize_benchmark_rgb
-
 RGB_FIELDS = {'agentview_rgb': 'agentview_image', 'eye_in_hand_rgb': 'robot0_eye_in_hand_image'}
 STATE_FIELDS = {'eef_pos': ('robot0_eef_pos', 3), 'eef_quat': ('robot0_eef_quat', 4),
                 'gripper_states': ('robot0_gripper_qpos', 2), 'joint_states': (None, 7)}
 BOUNDARY = 'libero-metric-obsutils-v1'
+
+
+def resize_benchmark_rgb(pixels):
+    """Declared checkpoint preprocessing; native camera rendering stays at 128."""
+    from PIL import Image
+    if not isinstance(pixels, np.ndarray) or pixels.dtype != np.uint8 or pixels.shape != (128, 128, 3):
+        raise ValueError("Benchmark checkpoint requires native 128 RGB pixels")
+    return np.array(Image.fromarray(pixels).resize((256, 256), Image.Resampling.BILINEAR), copy=True)
 
 
 def native_observations(observations):

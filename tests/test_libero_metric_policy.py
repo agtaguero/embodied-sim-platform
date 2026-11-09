@@ -1,4 +1,6 @@
 """Vector-lane chunks and the exact original ObsUtils sensor boundary."""
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -102,3 +104,49 @@ def test_worker_binds_model_without_loading_physical_action_bridge(monkeypatch):
         worker.create_policy({**config, 'seed': True})
     with pytest.raises(ValueError, match='instructions'):
         worker.create_policy({**config, 'instructions': {'task-a': ''}})
+
+
+def test_model_history_resets_do_not_reseed_rngs():
+    from local_platform.vla.pi05 import Adapter as Pi05
+    from local_platform.vla.groot17 import Adapter as Groot
+    from local_platform.vla.oft import Adapter as Oft
+    key = object()
+    pi = Pi05.__new__(Pi05)
+    pi._policy = SimpleNamespace(_rng=key)
+    calls = []
+    groot = Groot.__new__(Groot)
+    groot._policy = SimpleNamespace(reset=lambda: calls.append("history"))
+    oft = Oft.__new__(Oft)
+    before = np.random.get_state()
+    pi.reset_episode()
+    groot.reset_episode()
+    oft.reset_episode()
+    after = np.random.get_state()
+    assert pi._policy._rng is key and calls == ["history"]
+    assert before[0] == after[0] and before[2:] == after[2:]
+    np.testing.assert_array_equal(before[1], after[1])
+
+
+def test_metric_resize_preserves_orientation_source_tensors_and_raw_actions():
+    batch = observations(1)
+    batch['agentview_rgb'][:] = 0
+    batch['agentview_rgb'][0, :, :64, :64] = np.array([255, 10, 20], np.float32)[:, None, None] / 255
+    batch['eye_in_hand_rgb'] = batch['agentview_rgb'][:, :, ::-1].copy()
+    before = {key: value.copy() for key, value in batch.items()}
+    checkpoint = Checkpoint()
+    seen = []
+    raw_action = np.array([[.1, .2, .3, 0., 0., 0., .2]], np.float32)
+    def predict(observation, instruction):
+        seen.append(observation)
+        return raw_action.copy()
+    checkpoint.predict_chunk = predict
+    policy = MetricPolicy(checkpoint, 'native prompt', 19)
+    policy.reset()
+    np.testing.assert_array_equal(policy.get_action(batch), raw_action)
+    front, wrist = (seen[0][key] for key in ('agentview_image', 'robot0_eye_in_hand_image'))
+    assert front.shape == wrist.shape == (256, 256, 3)
+    np.testing.assert_array_equal(front[0, 0], [255, 10, 20])
+    np.testing.assert_array_equal(front[-1, -1], [0, 0, 0])
+    np.testing.assert_array_equal(wrist[-1, 0], [255, 10, 20])
+    for key in batch:
+        np.testing.assert_array_equal(batch[key], before[key])

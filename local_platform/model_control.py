@@ -196,6 +196,8 @@ class ModelControl:
 
     def policy_config(self, run):
         fixed = run["execution_binding"]["policy"]
+        if "protocol_execution" in fixed.get("protocol", {}):
+            raise RuntimeError("旧 LIBERO 案例策略配置已退役，请使用原生评测创建新任务")
         model = self.model(fixed["model_id"])
         from .model_profiles import native_execution_requirement
         if reason := native_execution_requirement(model):
@@ -225,15 +227,6 @@ class ModelControl:
             verify_binding(fixed["integration_plan"], require_current=True)
             config["integration_plan"] = fixed["integration_plan"]
             config["binding"]["policy_runtime_release_id"] = "local-vla-policy.v3"
-        from .vla.benchmark_policy import PROFILE, RUNTIME_RELEASE
-        if fixed["protocol"].get("protocol_execution", {}).get("profile_id") == PROFILE:
-            from .vla.rng_checkpoint import safe_identifier, validate_restore_descriptor
-            config["evaluation_protocol"] = fixed["protocol"]
-            config["evaluation_protocol_sha256"] = fixed["protocol_sha256"]
-            config["binding"]["policy_runtime_release_id"] = RUNTIME_RELEASE
-            config["benchmark_rng_directory"] = str(self.directory / "runs" / safe_identifier(run["id"]) / "policy-rng")
-            if run.get("benchmark_rng_restore") is not None:
-                config["benchmark_rng_restore"] = validate_restore_descriptor(run["benchmark_rng_restore"])
         return config
 
     def start(self):

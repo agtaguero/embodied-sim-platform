@@ -864,23 +864,7 @@ class Manager:
                                     or identity.get("input_profile_id") != integration["input_profile"]
                                     or identity.get("output_profile_id") != integration["output_profile"]):
                     raise RuntimeError("就绪策略进程的适配协议或冻结计划不一致")
-                from .vla.benchmark_policy import configuration as benchmark_policy_configuration
-                benchmark_policy = benchmark_policy_configuration(config)
-                if benchmark_policy is not None and identity.get("validation", {}).get("benchmark_policy") != benchmark_policy:
-                    raise RuntimeError("策略进程未证明基准要求的任务级随机流与回合上下文生命周期")
-                if benchmark_policy is not None:
-                    from .protocol_execution.rng_evidence import ready_evidence
-                    expected_rng = ready_evidence({"model_identity": run["execution_binding"]["policy"],
-                        "integration_plan": integration}, config["benchmark_rng_directory"], config.get("benchmark_rng_restore"))
-                    if identity.get("validation", {}).get("benchmark_rng_checkpoint") != expected_rng:
-                        raise RuntimeError("策略进程未证明任务随机状态保存与恢复身份")
                 client_config = {key: config[key] for key in ("scope", "binding", "token")}
-                if benchmark_policy is not None:
-                    client_config["benchmark_policy"] = benchmark_policy
-                    client_config["benchmark_rng_directory"] = config["benchmark_rng_directory"]
-                    client_config["benchmark_rng_checkpoint"] = expected_rng
-                    if config.get("benchmark_rng_restore") is not None:
-                        client_config["benchmark_rng_restore"] = config["benchmark_rng_restore"]
                 client_config.update(endpoint=identity["endpoint"], model_identity=run["execution_binding"]["policy"])
                 if integration:
                     client_config["integration_plan"] = integration

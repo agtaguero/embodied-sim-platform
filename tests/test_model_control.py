@@ -122,3 +122,12 @@ def test_unsupported_registration_has_no_protocol_or_execution_fallback(tmp_path
     finally:
         models.close()
         models.db.close()
+
+
+def test_retired_case_binding_cannot_enter_generic_policy_channel(registered, monkeypatch):
+    models, model, *_ = registered
+    run = run_for(models, model)
+    run['execution_binding']['policy']['protocol']['protocol_execution'] = {'profile_id': 'libero-benchmark-default.v1'}
+    monkeypatch.setattr(models, 'model', lambda *_: pytest.fail('Retired binding inspected a model'))
+    with pytest.raises(RuntimeError, match='已退役'):
+        models.policy_config(run)

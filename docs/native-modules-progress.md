@@ -1318,3 +1318,33 @@ G2未开始，整条依赖链仍不满足合入main条件，不推送。
 旧策略通道中的benchmark-policy/RNG兼容支路仍需移除，共享128→256图像变换须
 保留给新版原生metric；下一步继续该小单元后再统一安全重载服务。下载10持续运行，
 没有因日志间隔重启。G1未完成、G2未开始，整条依赖链未满足main合入条件，未推送。
+
+### 旧任务策略/RNG兼容通道移除（2026-11-09）
+
+在a486d3d上继续删除已无执行方的benchmark-policy配置、RNG编码/存档/恢复及证据
+模块，移除控制服务、模型配置和通用PolicyCore中的旧任务会话分支。旧配置标记
+或local-vla-policy.v4明确拒绝，不能静默改成逐回合重播种。通用RPC既有逐回合行为
+保留；128→256 PIL双线性变换移至当前libero_metric，三模型reset_episode、连续
+随机流、逐lane动作chunk和原始动作数值保留，并迁移仍适用的模型reset测试。
+运行身份文件清单同步移除死文件；未修改任何已有模型manifest或准入证据。
+
+`libero-policy-retirement-tests.log`171通过、1跳过、3失败。平台环境未安装torch，
+跳过的完整原始metric模块在独立LIBERO环境补测：
+`libero-policy-native-module-tests.log`2通过，仅上游弃用警告。三个失败来自无protocol
+的未支持模型fixture，应继续返回原有明确拒绝；调整退役检查后
+`libero-policy-recheck-tests.log`36通过。覆盖通用RPC、物理IO、checkpoint转换、模型
+控制、原生metric图像/动作、队列和历史保护。合成原始模块测试不构成物理闭环或
+官方模型路径等价验证，未运行大预算/平台全量回归。
+
+`libero-policy-retirement-oft-runtime.json`通过实际OFT独立解释器读取最终代码/包
+身份，Python3.10.12，代码摘要aa9dbf856938c0fc21acbdb2e158ac9961757f83efcd3b617ac90e9f62005e40；
+不是新模型资格。两批测试临时数据220文件5,710,679字节，原始模块fixture2文件
+1,054字节，经lsof确认无引用后清理；逐文件清单分别为
+`libero-policy-fixtures-*`、`libero-policy-native-fixtures-*`，实际历史和缓存保留。
+
+确认50条运行全终态后停止server25并启动server26/PID743310。真实服务检查
+`libero-core-retirement-http.json`：health正常，六个新版原生options全部200，四个
+旧LIBERO写入口405，1条旧执行可读且retired/不可恢复，50条运行仍全终态。
+本轮无前端代码变化，不重复浏览器/构建。下载10/PID711257保持运行；下一步接通
+新版原生结果对比，再处理当前资格、原生完整验证等剩余G1范围。G2未开始，当前
+分支仍依赖未验收工作，不合入main、不推送。

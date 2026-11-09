@@ -170,3 +170,16 @@ def test_malformed_injected_chunk_fails_accepted_command_and_is_replayed(injecte
         with pytest.raises(PolicyError, match="declared horizon"):
             client.act_observation(context, "env", "case", 1, observation(), instruction="move a block", task_id="test-task")
     assert core.contexts[context].failed and core.prediction_calls == 1
+
+
+@pytest.mark.parametrize('marker', ['evaluation_protocol', 'evaluation_protocol_sha256',
+                                    'benchmark_rng_directory', 'benchmark_rng_restore', 'v4_release'])
+def test_retired_task_session_configuration_is_not_silently_reinterpreted(marker):
+    config, adapter = configuration()
+    if marker == 'v4_release':
+        config['binding']['policy_runtime_release_id'] = 'local-vla-policy.v4'
+    else:
+        config[marker] = None
+    adapter.validation_report = lambda: pytest.fail('Retired configuration loaded a policy')
+    with pytest.raises(ValueError, match='Retired LIBERO'):
+        PolicyCore(config, adapter=adapter)
