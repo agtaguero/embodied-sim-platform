@@ -86,7 +86,7 @@ def tokenizer(root: Path, *, install: bool) -> Path:
     return target
 
 
-def verify(root: Path, source: Path) -> dict:
+def verify(root: Path, source: Path, seed=0) -> dict:
     if sys.version_info[:2] != (3, 11):
         raise RuntimeError("The isolated policy environment must use Python 3.11")
     os.environ["JAX_PLATFORMS"] = "cpu"
@@ -107,7 +107,7 @@ def verify(root: Path, source: Path) -> dict:
     from client_server.ws.model_server import PolicyServer
     from setup_policy_server import main as server_main
 
-    cfg = config.get_config(SPEC["train_config_name"])
+    cfg = config.get_config(SPEC["checkpoints"][str(seed)]["train_config_name"])
     assert cfg.model.pi05 and cfg.model.action_horizon == 50 and cfg.model.action_dim == 32
     assert cfg.model.max_token_len == 200 and not cfg.data.adapt_to_pi
     assert cfg.data.use_delta_joint_actions
@@ -149,6 +149,7 @@ def verify(root: Path, source: Path) -> dict:
         "tokenizer_sha256": digest(tokenizer_path), "native_rgb_shape": [480, 640, 3],
         "state_dim": 14, "action_shape": [50, 14], "model_action_dim": 32,
         "input_source": "synthetic_schema_fixture", "weights_loaded": False,
+        "checkpoint_seed": seed, "train_config_name": cfg.name,
         "model_inference_validated": False, "native_execution_validated": False,
     }
 
@@ -171,9 +172,11 @@ def serve(args, root: Path, source: Path) -> None:
     cfg = yaml.safe_load((source / "XPolicyLab/policy/Pi_05/deploy.yml").read_text())
     cfg.update({"model_path": str(checkpoint), "checkpoint_num": 59999, "bench_name": "RoboDojo",
                 "task_name": args.task, "seed": args.seed, "env_cfg_type": "arx_x5", "action_type": "joint",
+                "train_config_name": SPEC["checkpoints"][str(args.seed)]["train_config_name"],
                 "action_dim": 14, "host": "127.0.0.1", "port": args.port, "protocol": "ws"})
     print(json.dumps({"event": "starting_official_policy_server", "checkpoint": str(checkpoint),
-                      "task": args.task, "checkpoint_seed": args.seed, "inference_rng_initial_seed": 0,
+                      "task": args.task, "checkpoint_seed": args.seed, "train_config_name": cfg["train_config_name"],
+                      "inference_rng_initial_seed": 0,
                       "episode_reset_rewinds_rng": False, "host": cfg["host"], "port": args.port}), flush=True)
     main(cfg)
 
@@ -184,7 +187,7 @@ def main() -> None:
     parser.add_argument("--project-root", required=True, type=Path)
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--task")
-    parser.add_argument("--seed", type=int, default=0, choices=(0,))
+    parser.add_argument("--seed", type=int, default=0, choices=(0, 1, 2))
     parser.add_argument("--port", type=int, default=6000)
     parser.add_argument("--gpu", default="0")
     args = parser.parse_args()
@@ -195,7 +198,7 @@ def main() -> None:
     elif args.action == "tokenizer":
         print(json.dumps({"status": "tokenizer_verified", "path": str(tokenizer(root, install=True))}))
     elif args.action == "verify":
-        print(json.dumps(verify(root, source), sort_keys=True))
+        print(json.dumps(verify(root, source, args.seed), sort_keys=True))
     else:
         if args.checkpoint is None or not args.task:
             parser.error("serve requires --checkpoint and --task")

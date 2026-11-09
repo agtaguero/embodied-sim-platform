@@ -150,7 +150,7 @@ def paired_sequence(model):
             'reset_rewinds_rng': bool(np.array_equal(a[0], a[2]))}
 
 
-def child(root, mode):
+def child(root, mode, seed=0):
     runtime = runtime_module(root)
     source = runtime.audit(root)
     runtime.setup_paths(root, source)
@@ -163,11 +163,11 @@ def child(root, mode):
     import yaml
     from XPolicyLab.policy.Pi_05.model import Model
 
-    checkpoint = runtime.SPEC["checkpoint"]
+    checkpoint = runtime.SPEC["checkpoints"][str(seed)]
     cfg = yaml.safe_load((source / "XPolicyLab/policy/Pi_05/deploy.yml").read_text())
-    cfg.update({"model_path": str(root / ".models/robodojo-pi05-seed0" / checkpoint["revision"] / checkpoint["path"]),
+    cfg.update({"model_path": str(root / f".models/robodojo-pi05-seed{seed}" / checkpoint["revision"] / checkpoint["path"]),
                 "checkpoint_num": 59999, "bench_name": "RoboDojo", "task_name": "stack_bowls",
-                "seed": 0, "env_cfg_type": "arx_x5", "action_type": "joint", "action_dim": 14})
+                "seed": seed, "train_config_name": checkpoint["train_config_name"], "env_cfg_type": "arx_x5", "action_type": "joint", "action_dim": 14})
     model = Model(cfg)
     if mode == 'paired':
         result = paired_sequence(model)
@@ -176,25 +176,26 @@ def child(root, mode):
     else:
         result = asyncio.run(websocket_sequence(model))
     return {**result, "mode": mode, "devices": [str(device) for device in jax.devices()],
-            "python": sys.version, "source_revisions": runtime.SPEC["source_revisions"]}
+            "python": sys.version, "checkpoint_seed": seed, "train_config_name": checkpoint["train_config_name"],
+            "source_revisions": runtime.SPEC["source_revisions"]}
 
 
-def validate(root, output, gpu, *, paired=False):
+def validate(root, output, gpu, *, paired=False, seed=0):
     sys.path.insert(0, str(root))
     from local_platform.robodojo.artifacts import verify_installation
     import numpy as np
 
     runtime = runtime_module(root)
     runtime.audit(root)
-    revision = runtime.SPEC["checkpoint"]["revision"]
-    checkpoint = verify_installation(root / ".models/robodojo-pi05-seed0" / revision, "pi05-seed0")
+    revision = runtime.SPEC["checkpoints"][str(seed)]["revision"]
+    checkpoint = verify_installation(root / f".models/robodojo-pi05-seed{seed}" / revision, f"pi05-seed{seed}")
     output.mkdir(parents=True, exist_ok=False)
     environment = {**os.environ, "CUDA_VISIBLE_DEVICES": gpu, "PYTHONNOUSERSITE": "1"}
     reports = []
     for mode in (("paired",) if paired else ("direct", "websocket")):
         report_path = output / f"{mode}.json"
         command = [str(root / ".runtimes/envs/policy-robodojo-pi05/bin/python"), str(Path(__file__).resolve()),
-                   "--project-root", str(root), "--mode", mode, "--output", str(report_path)]
+                   "--project-root", str(root), "--seed", str(seed), "--mode", mode, "--output", str(report_path)]
         with (output / f"{mode}.log").open("x") as log:
             subprocess.run(command, cwd=root, env=environment, stdout=log, stderr=subprocess.STDOUT,
                            timeout=900, check=True)
@@ -223,7 +224,7 @@ def validate(root, output, gpu, *, paired=False):
         raise ValueError("Reset unexpectedly reproduced the initial RNG output")
     exact = bool(np.array_equal(a, b))
     report = {"status": "policy_transport_fixture_passed" if exact else "cross_process_output_mismatch",
-              "checkpoint_sha256": checkpoint["sha256"],
+              "checkpoint_sha256": checkpoint["sha256"], "checkpoint_seed": seed,
               "source_revisions": direct["source_revisions"], "fixture_sha256": direct["fixture_sha256"],
               "input_source": "synthetic_three_camera_and_joint_state_fixture", "shape": list(a.shape),
               "max_absolute_difference": float(np.max(np.abs(a - b))),
@@ -245,13 +246,14 @@ if __name__ == "__main__":
     parser.add_argument("--project-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--gpu", default="0")
+    parser.add_argument("--seed", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--mode", choices=("direct", "websocket", "wire", "paired"))
     parser.add_argument("--paired", action="store_true", help="Compare native calls using the same loaded model; diagnostic RNG branch restore only")
     args = parser.parse_args()
     root = args.project_root.resolve(strict=True)
     if args.mode:
-        result = child(root, args.mode)
+        result = child(root, args.mode, args.seed)
         with args.output.open("x") as stream:
             json.dump(result, stream, indent=2)
     else:
-        print(json.dumps(validate(root, args.output, args.gpu, paired=args.paired), indent=2))
+        print(json.dumps(validate(root, args.output, args.gpu, paired=args.paired, seed=args.seed), indent=2))

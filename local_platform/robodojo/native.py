@@ -22,21 +22,22 @@ exec "$3/bin/python" -u "$4" serve --project-root "$2" "${@:5}"
 '''
 
 
-def policy_invocation(project, checkpoint, *, task, policy_port, device=0):
+def policy_invocation(project, checkpoint, *, task, policy_port, seed=0, device=0):
     """Use the independent policy environment and unchanged official WS server.
 
-    Only the seed-0 checkpoint is currently packaged. The caller verifies the
-    checkpoint inventory before invoking this internal command builder.
+    The caller verifies the matched checkpoint inventory before invoking this
+    internal command builder. Evaluation seed and training seed must match.
     """
     project, checkpoint = Path(project).resolve(), Path(checkpoint).resolve()
     task_record(task)
+    integer(seed, "checkpoint/evaluation seed", 0, 2)
     integer(policy_port, "policy port", 1, 65535)
     integer(device, "device", 0, 15)
     environment = runtime_env(project, "policy-robodojo-pi05")
     return ["bash", "-c", POLICY_BOOTSTRAP, "robodojo-policy",
             str(project / "scripts/lib/runtime_paths.sh"), str(project), str(environment),
             str(project / "config/runtime-specs/policy-robodojo-pi05/runtime.py"),
-            "--checkpoint", str(checkpoint), "--task", task, "--seed", "0",
+            "--checkpoint", str(checkpoint), "--task", task, "--seed", str(seed),
             "--port", str(policy_port), "--gpu", str(device)]
 
 

@@ -2,7 +2,7 @@
 import socket
 
 from ..native_execution_service import NativeExecutionService
-from .contract import MODEL_ID, PROFILE, execution_contract
+from .contract import MODEL_IDS, PROFILE, execution_contract
 from .contracts import PROTOCOL_ID
 from .models import ExecutionCreate, RunBudget
 from .native import invocation, policy_invocation
@@ -19,19 +19,26 @@ class RoboDojoExecutionService(NativeExecutionService):
     starting_phase = "loading_policy"
 
     def models(self):
-        return [{"id": MODEL_ID, "name": "RoboDojo Pi05 / arx_x5 / seed 0",
-                 "status": "NATIVE_VALIDATION_PENDING", "execution_profile": PROFILE}]
+        return [{"id": model_id, "name": f"RoboDojo Pi05 / arx_x5 / seed {seed}",
+                 "eval_seed": seed, "status": "NATIVE_VALIDATION_PENDING", "execution_profile": PROFILE}
+                for seed, model_id in MODEL_IDS.items()]
 
     def identity(self, plan, preflight):
-        return {"model_id": MODEL_ID, "protocol_id": PROTOCOL_ID}
+        model_ids = [MODEL_IDS[seed] for seed in sorted({case["eval_seed"] for case in plan["cases"]})]
+        return {"model_id": model_ids[0] if len(model_ids) == 1 else "robodojo-pi05-matched-seeds",
+                "model_ids": model_ids, "protocol_id": PROTOCOL_ID}
 
     def freeze(self, plan, streams, inputs):
+        selected = inputs.get("model_id")
+        if selected is not None and any(stream["model_id"] != selected for stream in streams):
+            raise ValueError("Selected checkpoint must match every evaluation seed in the plan")
         return freeze(self.project, configurations=sorted({row["configuration_id"] for row in streams}),
+                      seeds=sorted({row["eval_seed"] for row in streams}),
                       asset_component=inputs["asset_component"])
 
     def run_fields(self, stream, execution):
         return {"benchmark_id": "robodojo", "backend_id": "isaacsim", "task_id": stream["configuration_id"],
-                "model_id": MODEL_ID}
+                "model_id": stream["model_id"]}
 
     def progress(self, result):
         return {key: result.get(key, 0) for key in ("evaluated_cases", "successes", "task_failures")}
@@ -47,7 +54,10 @@ class RoboDojoExecutionService(NativeExecutionService):
         spec = invocation(self.project, output, task=stream["configuration_id"], seed=stream["eval_seed"],
                           run_id=run["id"], policy_port=port,
                           episodes=stream["requested_cases"] if stream["budget_kind"] == "custom" else None)
-        policy = policy_invocation(self.project, value["preflight"]["checkpoint_path"],
-                                   task=stream["configuration_id"], policy_port=port)
-        return execute(spec, policy, value["preflight"]["layouts"][stream["configuration_id"]], policy_port=port,
+        seed = str(stream["eval_seed"])
+        checkpoint = value["preflight"]["checkpoints"][seed]
+        layouts = value["preflight"]["layouts"][seed][stream["configuration_id"]]
+        policy = policy_invocation(self.project, checkpoint["path"], task=stream["configuration_id"],
+                                   seed=stream["eval_seed"], policy_port=port)
+        return execute(spec, policy, layouts, policy_port=port,
                        **run["_robodojo_budget"], **supervision)

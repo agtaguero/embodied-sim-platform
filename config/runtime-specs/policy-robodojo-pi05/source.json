@@ -3,7 +3,6 @@
     ".": "f57e1633ffed59761bc8e568cfe7530c4b33381c",
     "XPolicyLab": "5d0be1499634d3176258c8f2e31f5fe816497b0a"
   },
-  "train_config_name": "pi05_base_aloha_full_sim_arx-x5_seed_0",
   "files_sha256": {
     "env_cfg/arx_x5.yml": "7691350159fdeca92fd1b0b2da36913464ccdea3f3251eefb0176aa51db0807f",
     "env_cfg/robot/_robot_info.json": "4c9de628bc1572502fc48d876c023fc63e02760e1a11a2a5258dea30ffa330e8",
@@ -141,14 +140,6 @@
     "size": 4264023,
     "sha256": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6"
   },
-  "checkpoint": {
-    "repository": "RoboDojo-Benchmark/RoboDojo",
-    "revision": "63fcc045f2e974902eb7800d29de48004cf86016",
-    "path": "ckpt/RoboDojo/Pi_05/RoboDojo-sim-arx_x5-joint-0/59999",
-    "inference_file_count": 18,
-    "inference_size": 12440992402,
-    "train_state_required": false
-  },
   "rng": {
     "initial_seed": 0,
     "scope": "one model process per task evaluation invocation",
@@ -162,5 +153,34 @@
       "model process identity",
       "environment/layout state"
     ]
+  },
+  "checkpoints": {
+    "0": {
+      "repository": "RoboDojo-Benchmark/RoboDojo",
+      "revision": "63fcc045f2e974902eb7800d29de48004cf86016",
+      "path": "ckpt/RoboDojo/Pi_05/RoboDojo-sim-arx_x5-joint-0/59999",
+      "inference_file_count": 18,
+      "inference_size": 12440992402,
+      "train_state_required": false,
+      "train_config_name": "pi05_base_aloha_full_sim_arx-x5_seed_0"
+    },
+    "1": {
+      "repository": "RoboDojo-Benchmark/RoboDojo",
+      "revision": "63fcc045f2e974902eb7800d29de48004cf86016",
+      "path": "ckpt/RoboDojo/Pi_05/RoboDojo-sim-arx_x5-joint-1/59999",
+      "inference_file_count": 18,
+      "inference_size": 12440763985,
+      "train_state_required": false,
+      "train_config_name": "pi05_base_aloha_full_sim_arx-x5_seed_1"
+    },
+    "2": {
+      "repository": "RoboDojo-Benchmark/RoboDojo",
+      "revision": "63fcc045f2e974902eb7800d29de48004cf86016",
+      "path": "ckpt/RoboDojo/Pi_05/RoboDojo-sim-arx_x5-joint-2/59999",
+      "inference_file_count": 25,
+      "inference_size": 12441351621,
+      "train_state_required": false,
+      "train_config_name": "pi05_base_aloha_full_sim_arx-x5_seed_2"
+    }
   }
 }

@@ -50,6 +50,10 @@ def fixture(request, tmp_path, monkeypatch):
     if namespace == 'robocasa_serial':
         frozen['native'] = {'0': {'assets': {'assets_verified': True, 'content_digest': 'a' * 64}}}
     frozen.update({key: {'fixture': True} for key in MODEL_FIELDS[namespace]})
+    if namespace == 'robodojo':
+        frozen['checkpoints'] = {'0': {'model_id': 'robodojo-pi05-seed0', 'sha256': 'b' * 64,
+                                       'train_config_name': 'native-seed-0'}}
+        frozen['checkpoint_sha256'] = digest(frozen['checkpoints'])
     frozen.update(schema=SCHEMAS[namespace], model_id='model-A', model={'vla_key': 'oft-libero10'},
                   environments={'libero': {'fixture': True}})
     monkeypatch.setattr(raw, 'freeze', lambda *args: seal(deepcopy(frozen)))
@@ -186,6 +190,9 @@ def test_checkpoint_identity_is_a_subject_not_an_environment_condition(fixture):
     left = f.create(); f.attempt(left)
     f.frozen[MODEL_FIELDS[f.namespace][0]] = {'fixture': 'different checkpoint'}
     if f.namespace == 'libero': f.frozen['model']['vla_key'] = 'oft-libero10'
+    if f.namespace == 'robodojo':
+        f.frozen['checkpoints']['0']['sha256'] = 'c' * 64
+        f.frozen['checkpoint_sha256'] = digest(f.frozen['checkpoints'])
     right = f.create(); f.attempt(right)
     report = f.core.compare([left['id'], right['id']])
     assert report['same_conditions'] and report['score_comparison_available']
@@ -213,3 +220,26 @@ def test_robocasa_manifest_only_or_missing_asset_proof_cannot_enable_scores(fixt
     report = f.core.compare([left['id'], right['id']])
     assert not report['conditions_complete'] and not report['score_comparison_available']
     assert '资产字节校验' in ' '.join(report['executions'][0]['condition_issues'])
+
+
+@pytest.mark.parametrize('fixture', ['robodojo'], indirect=True)
+def test_robodojo_old_preflight_remains_readable(fixture):
+    f = fixture
+    f.frozen['schema'] = 'robodojo-preflight.v1'
+    del f.frozen['checkpoints']
+    f.frozen['checkpoint_sha256'] = 'b' * 64
+    left = f.create(); f.attempt(left)
+    right = f.create(); f.attempt(right)
+    report = f.core.compare([left['id'], right['id']])
+    assert report['same_conditions'] and report['score_comparison_available']
+
+
+@pytest.mark.parametrize('fixture', ['robodojo'], indirect=True)
+def test_robodojo_missing_seed_checkpoint_prevents_score_comparison(fixture):
+    f = fixture
+    f.frozen['checkpoints'] = {}
+    f.frozen['checkpoint_sha256'] = digest({})
+    left = f.create(); f.attempt(left)
+    right = f.create(); f.attempt(right)
+    report = f.core.compare([left['id'], right['id']])
+    assert not report['score_comparison_available']

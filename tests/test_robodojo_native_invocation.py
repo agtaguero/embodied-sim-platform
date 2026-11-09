@@ -76,7 +76,8 @@ def test_wrong_asset_binding_is_rejected(project):
         spec(project)
 
 
-def test_policy_bootstrap_selects_own_environment_and_removes_inherited_python(project):
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_policy_bootstrap_selects_own_environment_and_removes_inherited_python(project, seed):
     root = Path(__file__).resolve().parents[1]
     helper = project / 'scripts/lib/runtime_paths.sh'
     helper.parent.mkdir(parents=True)
@@ -88,7 +89,7 @@ def test_policy_bootstrap_selects_own_environment_and_removes_inherited_python(p
     runtime.parent.mkdir(parents=True)
     runtime.write_text("import json,os,sys; print(json.dumps({'args':sys.argv,'env':{key:os.getenv(key) for key in "
                        "('PATH','PYTHONPATH','PYTHONHOME','VIRTUAL_ENV','CONDA_PREFIX','PYTHONNOUSERSITE')}}))")
-    command = policy_invocation(project, project / 'checkpoint', task='stack_bowls', policy_port=6010, device=1)
+    command = policy_invocation(project, project / 'checkpoint', task='stack_bowls', policy_port=6010, seed=seed, device=1)
     env = {**os.environ, 'PYTHONHOME': '/foreign/python', 'PYTHONPATH': '/foreign/packages',
            'VIRTUAL_ENV': '/foreign/env', 'CONDA_PREFIX': '/foreign/conda'}
     result = json.loads(subprocess.check_output(command, env=env, text=True, timeout=10))
@@ -97,4 +98,37 @@ def test_policy_bootstrap_selects_own_environment_and_removes_inherited_python(p
     assert result['env']['PYTHONHOME'] is result['env']['VIRTUAL_ENV'] is result['env']['CONDA_PREFIX'] is None
     assert result['env']['PYTHONNOUSERSITE'] == '1'
     assert result['args'][1:] == ['serve', '--project-root', str(project), '--checkpoint', str(project / 'checkpoint'),
-                                  '--task', 'stack_bowls', '--seed', '0', '--port', '6010', '--gpu', '1']
+                                  '--task', 'stack_bowls', '--seed', str(seed), '--port', '6010', '--gpu', '1']
+
+
+@pytest.mark.parametrize('seed', [0, 1, 2])
+def test_official_server_receives_matched_training_configuration(tmp_path, monkeypatch, seed):
+    import importlib.util
+    from types import SimpleNamespace
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location('robodojo_policy_runtime',
+        root / 'config/runtime-specs/policy-robodojo-pi05/runtime.py')
+    runtime = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runtime)
+    source = tmp_path / 'source'
+    deploy = source / 'XPolicyLab/policy/Pi_05/deploy.yml'
+    deploy.parent.mkdir(parents=True)
+    deploy.write_text(json.dumps({'train_config_name': 'obsolete-default'}))
+    checkpoint = tmp_path / 'checkpoint'
+    for name in ('params/_METADATA', 'params/manifest.ocdbt', 'assets/arx_x5_sim/norm_stats.json'):
+        path = checkpoint / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('fixture')
+    monkeypatch.setattr(runtime, 'setup_paths', lambda *_: None)
+    monkeypatch.setattr(runtime, 'tokenizer', lambda *_, **__: None)
+    seen = []
+    monkeypatch.setitem(sys.modules, 'setup_policy_server', SimpleNamespace(main=seen.append))
+    monkeypatch.setitem(sys.modules, 'yaml', SimpleNamespace(safe_load=json.loads))
+    for key in ('XLA_PYTHON_CLIENT_MEM_FRACTION', 'CUDA_VISIBLE_DEVICES', 'JAX_PLATFORMS'):
+        monkeypatch.setenv(key, 'fixture')
+    runtime.serve(SimpleNamespace(checkpoint=checkpoint, seed=seed, task='stack_bowls', port=6010, gpu='0'),
+                  tmp_path, source)
+    assert seen[0]['train_config_name'] == f'pi05_base_aloha_full_sim_arx-x5_seed_{seed}'
+    assert seen[0]['seed'] == seed and seen[0]['model_path'] == str(checkpoint)
+    assert seen[0]['action_dim'] == 14 and seen[0]['action_type'] == 'joint'

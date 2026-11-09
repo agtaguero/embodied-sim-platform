@@ -54,16 +54,18 @@ def test_runtime_spec_mismatch_is_rejected(runtimes):
         preflight.inspect_runtimes(root)
 
 
-@pytest.mark.parametrize("configs, seed, component", [(["stack_bowls"], 1, "assets"),
+@pytest.mark.parametrize("configs, seed, component", [(["stack_bowls"], 3, "assets"),
                                                     (["align_blocks"], 0, "assets-stack-bowls-seed0"),
+                                                    (["stack_bowls"], 1, "assets-stack-bowls-seed0"),
                                                     (["stack_bowls"] * 2, 0, "assets")])
 def test_unsupported_scope_is_rejected_before_expensive_preflight(tmp_path, monkeypatch, configs, seed, component):
     monkeypatch.setattr(preflight, "verify_sources", lambda *_: pytest.fail("Scope must be checked first"))
     with pytest.raises(ValueError):
-        preflight.freeze(tmp_path, configurations=configs, seed=seed, asset_component=component)
+        preflight.freeze(tmp_path, configurations=configs, seeds=[seed], asset_component=component)
 
 
-def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path, monkeypatch):
+@pytest.mark.parametrize("seeds", [[0], [0, 1, 2], [2]])
+def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path, monkeypatch, seeds):
     source = tmp_path / ".runtimes/sources/robodojo-source"
     source.mkdir(parents=True)
     assets = tmp_path / ".runtimes/assets/robodojo" / ASSET_REVISION / "Assets"
@@ -74,9 +76,10 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
     tokenizer.write_bytes(b"fixture-tokenizer")
     policy = {"source_revisions": {".": "fixed"}, "files_sha256": {},
               "tokenizer": {"sha256": hashlib.sha256(tokenizer.read_bytes()).hexdigest()},
-              "checkpoint": {"path": "ckpt/pinned", "revision": ASSET_REVISION, "repository": "fixture"}}
+              "checkpoints": {str(seed): {"path": f"ckpt/pinned-{seed}", "revision": ASSET_REVISION,
+                  "repository": "fixture", "train_config_name": f"native-seed-{seed}"} for seed in range(3)}}
     for name, value in (("policy-robodojo-pi05/source.json", policy),
-                        ("robodojo/asset-source.json", {"components": {"pi05-seed0": {"prefix": "ckpt/pinned"}}})):
+                        ("robodojo/asset-source.json", {"components": {f"pi05-seed{seed}": {"prefix": f"ckpt/pinned-{seed}"} for seed in range(3)}})):
         path = tmp_path / "config/runtime-specs" / name
         path.parent.mkdir(parents=True)
         path.write_text(json.dumps(value))
@@ -99,10 +102,17 @@ def test_shared_installation_is_verified_once_for_multiple_task_layouts(tmp_path
         return {"fixture_task": task}
 
     monkeypatch.setattr(preflight, "freeze_layout_inventory", layout)
-    result = preflight.freeze(tmp_path, configurations=["align_blocks", "stack_bowls"])
+    result = preflight.freeze(tmp_path, configurations=["align_blocks", "stack_bowls"], seeds=seeds)
     verify_seal(result)
-    assert verified == ["assets", "pi05-seed0"]
-    assert len(queues) == 2 and queues[0][2] is queues[1][2]
+    assert verified == ["assets", *[f"pi05-seed{seed}" for seed in seeds]]
+    assert len(queues) == 2 * len(seeds) and all(row[2] is queues[0][2] for row in queues)
+    assert [(task, seed) for task, seed, _ in queues] == [
+        (task, seed) for seed in seeds for task in ("align_blocks", "stack_bowls")]
     assert not result["native_execution_validated"] and not result["official_score_available"]
-    assert result["checkpoint_path"].endswith("ckpt/pinned")
+    assert result["seeds"] == seeds
+    for seed in seeds:
+        checkpoint = result["checkpoints"][str(seed)]
+        assert checkpoint["path"].endswith(f".models/robodojo-pi05-seed{seed}/{ASSET_REVISION}/ckpt/pinned-{seed}")
+        assert checkpoint["train_config_name"] == f"native-seed-{seed}"
+        assert result["layouts"][str(seed)]["stack_bowls"] == {"fixture_task": "stack_bowls"}
     assert result["robot_configs"] == {"fixture": "1" * 64}

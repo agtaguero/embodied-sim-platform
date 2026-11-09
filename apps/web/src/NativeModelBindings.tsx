@@ -5,7 +5,7 @@ import './NativeModelBindings.css'
 const benchmarks = [
   {id: 'maniskill', name: 'ManiSkill', description: '官方 PPO 检查点按任务、机器人和控制模式绑定。使用原生状态观测，不接收图像。'},
   {id: 'simpler', name: 'SimplerEnv', description: 'Octo small / base 的 WidowX Bridge 组合。第三视角 RGB 及动作处理由原生策略负责。'},
-  {id: 'robodojo', name: 'RoboDojo', description: 'Pi05 的 ARX X5 双臂专用检查点，当前仅接入 seed 0。三路 RGB、双臂关节与夹爪语义遵循原生配置。'},
+  {id: 'robodojo', name: 'RoboDojo', description: 'Pi05 的 ARX X5 双臂专用检查点，按评测 seed 0／1／2 匹配对应训练权重。三路 RGB、双臂关节与夹爪语义遵循原生配置。'},
 ] as const
 type Binding = {
   id: string; name?: string; task_id?: string; configuration_id?: string;

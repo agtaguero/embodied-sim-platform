@@ -25,7 +25,7 @@ SOURCES = {
     'robocasa_serial_native': ('robocasa_serial', 'robocasa-serial'),
 }
 SCHEMAS = {
-    'libero': 'libero-native-preflight.v1', 'robodojo': 'robodojo-preflight.v1',
+    'libero': 'libero-native-preflight.v1', 'robodojo': 'robodojo-preflight.v2',
     'maniskill': 'maniskill-native-preflight.v1', 'simpler': 'simpler-native-preflight.v1',
     'robotwin_serial': 'robotwin-serial-preflight.v1', 'robocasa_serial': 'robocasa-native-sequence-preflight.v1',
 }
@@ -61,7 +61,9 @@ def frozen(row, source):
     plan, contract, preflight = (value[key] for key in ('plan', 'contract', 'preflight'))
     for item, label in ((plan, '原生计划'), (contract, '原生执行合同'), (preflight, '原生输入身份')):
         _check_digest(item, label)
-    _require(preflight.get('schema', preflight.get('schema_version')) == SCHEMAS[namespace], '原生输入身份版本不匹配')
+    schema = preflight.get('schema', preflight.get('schema_version'))
+    supported = {SCHEMAS[namespace]} | ({'robodojo-preflight.v1'} if namespace == 'robodojo' else set())
+    _require(schema in supported, '原生输入身份版本不匹配')
     _require(contract['plan_sha256'] == plan['sha256'] and contract['protocol_sha256'] == plan['protocol']['sha256'],
              '原生合同与计划不匹配')
     _require(len(plan['cases']) == plan['effective_case_denominator'] == plan['requested_cases'] > 0,
@@ -196,7 +198,15 @@ def execution(row, db, source, case_sink=None, active_runs=()):
     if namespace == 'libero':
         checkpoint_ids = [_pick(preflight.get('admission', {}), ('model_manifest_sha256', 'weights_sha256'))]
     elif namespace == 'robodojo':
-        checkpoint_ids = [_pick(preflight, ('checkpoint_sha256',))]
+        if preflight.get('schema_version', preflight.get('schema')) == 'robodojo-preflight.v2':
+            checkpoints = preflight.get('checkpoints', {})
+            seeds = {str(case['eval_seed']) for case in plan['cases']}
+            if set(checkpoints) != seeds or digest(checkpoints) != preflight.get('checkpoint_sha256'):
+                issues.append('逐 seed 检查点身份缺失或与汇总摘要不匹配')
+            checkpoint_ids = [{"seed": int(seed), **_pick(item, ('model_id', 'sha256', 'train_config_name'))}
+                              for seed, item in sorted(checkpoints.items())]
+        else:
+            checkpoint_ids = [_pick(preflight, ('checkpoint_sha256',))]
     elif namespace in ('robotwin_serial', 'robocasa_serial'):
         checkpoint_ids = [_pick(preflight.get('binding', {}).get('binding', {}),
                                 ('checkpoint_manifest_sha256', 'checkpoint_revision', 'source_revision', 'norm_stats_sha256'))]

@@ -48,11 +48,11 @@ def _implementation(project):
     return {name: _sha(project / name) for name in names}
 
 
-def freeze(project, *, configurations, seed=0, asset_component="assets"):
+def freeze(project, *, configurations, seeds=(0,), asset_component="assets"):
     """Capture one preflight for multiple tasks sharing a single installation.
 
-    Only the currently pinned seed-0 checkpoint is supported. An incomplete
-    asset component is admitted only for its exact stack_bowls/seed-0 scope.
+    Shared assets and runtimes are verified once; every requested seed binds
+    its own checkpoint and layouts. The minimal asset component is seed-0 only.
     The caller runs this outside control-plane locks and binds it at commit.
     """
     project = Path(project).resolve(strict=True)
@@ -60,11 +60,15 @@ def freeze(project, *, configurations, seed=0, asset_component="assets"):
             or any(not isinstance(task, str) for task in configurations)
             or len(set(configurations)) != len(configurations)):
         raise ValueError("Choose one to 54 distinct native task configurations")
-    integer(seed, "checkpoint/evaluation seed", 0, 0)
+    if not seeds or len(set(seeds)) != len(seeds):
+        raise ValueError("Choose distinct checkpoint/evaluation seeds")
+    for seed in seeds:
+        integer(seed, "checkpoint/evaluation seed", 0, 2)
+    seeds = sorted(seeds)
     tasks = [task_record(task) for task in configurations]
     if asset_component not in {"assets", "assets-stack-bowls-seed0"}:
         raise ValueError("Unsupported native asset component")
-    if asset_component != "assets" and configurations != ["stack_bowls"]:
+    if asset_component != "assets" and (configurations != ["stack_bowls"] or seeds != [0]):
         raise ValueError("Minimal asset component only covers stack_bowls seed 0")
     source = runtime_source(project, "robodojo-source")
     source_identity = verify_sources(source)
@@ -85,24 +89,32 @@ def freeze(project, *, configurations, seed=0, asset_component="assets"):
     assets = verify_installation(asset_root, asset_component)
     robot_configs = robot_configurations(asset_root, assets["files"])
     expected_files = {item["path"]: item for item in assets["files"]}
-    layouts = {task: freeze_layout_inventory(asset_root / "Assets", task, seed, expected_files=expected_files)
-               for task in configurations}
-    checkpoint_root = project / ".models/robodojo-pi05-seed0" / ASSET_REVISION
-    checkpoint = verify_installation(checkpoint_root, "pi05-seed0")
+    layouts = {str(seed): {task: freeze_layout_inventory(
+        asset_root / "Assets", task, seed, expected_files=expected_files) for task in configurations}
+        for seed in seeds}
     artifact_spec = read_json(project / "config/runtime-specs/robodojo/asset-source.json")
-    prefix = artifact_spec["components"]["pi05-seed0"]["prefix"]
-    if (policy_spec["checkpoint"]["path"] != prefix
-            or policy_spec["checkpoint"]["revision"] != checkpoint["revision"]
-            or policy_spec["checkpoint"]["repository"] != checkpoint["repository"]):
-        raise ValueError("Checkpoint package differs from the policy's fixed training identity")
-    checkpoint_path = checkpoint_root / prefix
-    if (checkpoint_path / "model.safetensors").exists():
-        raise ValueError("A Torch override cannot replace the fixed Orbax checkpoint")
-    return sealed({"schema_version": "robodojo-preflight.v1", "project_root": str(project),
+    checkpoints = {}
+    for seed in seeds:
+        component = f"pi05-seed{seed}"
+        checkpoint_root = project / f".models/robodojo-{component}" / ASSET_REVISION
+        checkpoint = verify_installation(checkpoint_root, component)
+        prefix = artifact_spec["components"][component]["prefix"]
+        policy_checkpoint = policy_spec["checkpoints"][str(seed)]
+        if (policy_checkpoint["path"] != prefix
+                or policy_checkpoint["revision"] != checkpoint["revision"]
+                or policy_checkpoint["repository"] != checkpoint["repository"]):
+            raise ValueError("Checkpoint package differs from the policy's fixed training identity")
+        checkpoint_path = checkpoint_root / prefix
+        if (checkpoint_path / "model.safetensors").exists():
+            raise ValueError("A Torch override cannot replace the fixed Orbax checkpoint")
+        checkpoints[str(seed)] = {"model_id": f"robodojo-{component}", "path": str(checkpoint_path),
+                                  "sha256": checkpoint["sha256"],
+                                  "train_config_name": policy_checkpoint["train_config_name"]}
+    return sealed({"schema_version": "robodojo-preflight.v2", "project_root": str(project),
                    "source": source_identity, "runtimes": runtimes, "implementation": _implementation(project),
                    "policy_source_sha256": digest(policy_spec), "tokenizer_sha256": policy_spec["tokenizer"]["sha256"],
-                   "checkpoint_path": str(checkpoint_path), "checkpoint_sha256": checkpoint["sha256"],
+                   "checkpoints": checkpoints, "checkpoint_sha256": digest(checkpoints),
                    "assets_sha256": assets["sha256"], "asset_component": asset_component, "robot_configs": robot_configs,
-                   "tasks": tasks, "layouts": layouts, "seed": seed,
+                   "tasks": tasks, "layouts": layouts, "seeds": seeds,
                    "native_execution_validated": False, "model_inference_validated": False,
                    "official_score_available": False})

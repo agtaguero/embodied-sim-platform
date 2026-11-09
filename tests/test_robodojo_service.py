@@ -32,8 +32,8 @@ def fixture(tmp_path, monkeypatch):
     assets = tmp_path / ".runtimes/assets/robodojo" / ASSET_REVISION / "Assets"
     assets.mkdir(parents=True)
     (source / "Assets").symlink_to(assets)
-    frozen = sealed({"asset_component": "assets-stack-bowls-seed0", "checkpoint_path": str(tmp_path / "checkpoint"),
-                     "layouts": {"stack_bowls": {"fixture": True}}, "fixture_only": True})
+    frozen = sealed({"asset_component": "assets-stack-bowls-seed0", "checkpoints": {str(seed): {"path": str(tmp_path / f"checkpoint-{seed}")} for seed in range(3)},
+                     "layouts": {str(seed): {"stack_bowls": {"fixture_seed": seed}} for seed in range(3)}, "fixture_only": True})
     calls = []
 
     def freeze(project, **kwargs):
@@ -68,7 +68,7 @@ def test_contract_keeps_native_settings_and_marks_reduced_scope():
     assert not contract["official_score_available"]
 
 
-@pytest.mark.parametrize("overrides", [{"eval_seeds": [1]}, {"eval_seeds": [0], "max_steps": 5},
+@pytest.mark.parametrize("overrides", [{"eval_seeds": [3]}, {"eval_seeds": [0], "max_steps": 5},
                                       {"eval_seeds": [0], "episodes": 26}])
 def test_contract_rejects_unmatched_checkpoint_or_changed_native_rules(overrides):
     with pytest.raises(ValueError):
@@ -228,3 +228,53 @@ def test_other_checkpoint_is_rejected_before_preflight(fixture):
     *_, calls, client = fixture
     response = client.post('/api/robodojo-executions/preview', json={'plan_id': fixture[4]['id'], 'model_id': 'libero-only'})
     assert response.status_code == 422 and not calls
+
+
+def test_full_protocol_binds_6300_cases_to_three_matching_checkpoints():
+    plan = expand_plan(PROTOCOL_ID)
+    contract = execution_contract(plan)
+    assert len(contract['streams']) == 54 * 3
+    assert sum(stream['requested_cases'] for stream in contract['streams']) == 6300
+    assert sorted(case_id for stream in contract['streams'] for case_id in stream['case_ids']) == sorted(
+        case['case_id'] for case in plan['cases'])
+    for stream in contract['streams']:
+        assert stream['model_id'] == f"robodojo-pi05-seed{stream['eval_seed']}"
+        assert stream['budget_kind'] == 'native'
+
+
+def test_explicit_checkpoint_mismatch_fails_before_asset_preflight(fixture):
+    _, service, _, _, plan, _, calls, _ = fixture
+    with pytest.raises(HTTPException, match='checkpoint must match'):
+        service.create({'plan_id': plan['id'], 'model_id': 'robodojo-pi05-seed1'})
+    assert not calls
+
+
+def test_three_seed_invocations_launch_matching_policy_and_layout(fixture, monkeypatch):
+    manager, service, _, plans, _, _, calls, _ = fixture
+    protocol = get_protocol(PROTOCOL_ID)
+    plan = plans.create({'name': 'Three seed fixture', 'selection': {'protocol_id': PROTOCOL_ID,
+        'expected_sha256': protocol['sha256'], 'configuration_ids': ['stack_bowls'], 'overrides': {'episodes': 1}}})
+    value = service.create({'plan_id': plan['id']})
+    assert value['model_ids'] == [f'robodojo-pi05-seed{seed}' for seed in range(3)]
+    assert calls == [{'configurations': ['stack_bowls'], 'seeds': [0, 1, 2], 'asset_component': 'assets'}]
+    seen = []
+
+    def execute(spec, command, inventory, **kwargs):
+        seed = spec['eval_seed']
+        Path(spec['cwd']).mkdir(parents=True)
+        assert command[command.index('--seed') + 1] == str(seed)
+        assert command[command.index('--checkpoint') + 1].endswith(f'checkpoint-{seed}')
+        assert inventory == {'fixture_seed': seed}
+        seen.append(seed)
+        return {'status': 'completed', 'cases': [{'episode_index': 0, 'success': False, 'videos': {}}],
+                'requested_cases': 1, 'evaluated_cases': 1, 'successes': 0, 'task_failures': 1,
+                'cleanup_complete': True, 'official_score_available': False}
+
+    monkeypatch.setattr(module, 'execute', execute)
+    for stream in value['streams']:
+        queued = service.enqueue(value['id'], stream['stream_id'], {})
+        run_id = next(row['run_id'] for row in queued['streams'] if row['stream_id'] == stream['stream_id'])
+        assert manager.store.get(run_id)['model_id'] == stream['model_id']
+        manager.execute(run_id)
+    assert seen == [0, 1, 2]
+    assert service.get(value['id'])['results_complete']
