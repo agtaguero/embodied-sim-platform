@@ -29,7 +29,7 @@ const benchmarks = {
 const encode = encodeURIComponent
 const pageSize = 25
 const errorText = (error: unknown) => error instanceof Error ? error.message : '请求失败，请重试'
-const names: Record<string, string> = {ready: '尚未开始', queued: '排队中', running: '执行中', succeeded: '完成',
+const names: Record<string, string> = {ready: '尚未开始', pending: '尚未开始', queued: '排队中', running: '执行中', succeeded: '完成',
   initializing_native: '初始化原生环境', failed: '执行失败', cancelled: '已取消', cleaning_up: '正在清理', loading_policy: '加载策略', evaluating: '原生评测',
   finished: '已结束', not_started: '尚未开始', completed: '完成', incomplete: '未完成', execution_failed: '执行异常'}
 const validationStages: Record<string, string> = {queued: '等待计算资源', installation_identity: '核验权重、源码与环境',
@@ -70,6 +70,28 @@ type LiberoResult = {benchmark_id: 'libero'; status: string; completed_cases: nu
     video: {size_bytes: number} | null; media: {status: string; error?: string; partial?: boolean} | null}[]}
 type Result = LiberoResult | RoboDojoResult | ManiSkillResult | SimplerResult | RoboTwinResult | RoboCasaResult
 const metric = (value: number | undefined) => value === undefined ? '尚无结果' : `${(value * 100).toFixed(1)}%`
+
+export function NativeExecutionProgress({execution, seedLabel = 'seed'}: {
+  execution: Pick<Execution, 'streams' | 'requested_cases'>; seedLabel?: string
+}) {
+  const counts = new Map<string, number>()
+  let recordedCases = 0
+  for (const row of execution.streams) {
+    const status = row.phase === 'cleaning_up' ? 'cleaning_up' : row.status === 'pending' ? 'ready' : row.status
+    counts.set(status, (counts.get(status) || 0) + 1)
+    recordedCases += row.evaluated_cases
+  }
+  const completed = counts.get('succeeded') || 0
+  const active = execution.streams.filter(row => row.status === 'running' || row.phase === 'cleaning_up')
+  return <section className="native-eval-progress" aria-label="评测执行进度" aria-live="polite">
+    <div className="native-eval-heading"><strong>配置完成 {completed} / {execution.streams.length}</strong>
+      <span>已记录案例 {recordedCases} / {execution.requested_cases}</span></div>
+    {execution.streams.length > 0 && <progress aria-label="已完成配置" value={completed} max={execution.streams.length}/>}
+    <ul>{Array.from(counts, ([status, count]) => <li key={status}>{names[status] || status} <strong>{count}</strong></li>)}</ul>
+    {active.length > 0 && <p>当前配置：{active.map(row => `${row.configuration_id} · ${seedLabel} ${row.eval_seed} · ${names[row.phase] || row.phase}`).join('；')}</p>}
+    <p className="native-eval-progress-note">仅统计各配置的当前尝试；配置完成不等于任务成功。案例数以已发布结果为准，原生调用进行时可能尚未更新。</p>
+  </section>
+}
 
 export function NativeEvidence({result, path}: {result: Result; path: string}) {
   const [caseOffset, setCaseOffset] = useState(0)
@@ -358,6 +380,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
       {records.data && <Pagination offset={listOffset} total={records.data.total} loading={records.loading} onChange={setListOffset}/>}</> : <>
       {detail.loading && !detail.data && <p role="status">正在读取冻结任务…</p>}
       {detail.data && <><article className="native-eval-card"><h3>{detail.data.name}</h3><p>{detail.data.classification === 'custom' ? '自定义方案' : '官方参考方案'} · {detail.data.requested_cases}例</p>
+        <NativeExecutionProgress execution={detail.data} seedLabel={benchmark === 'simpler' ? '策略 RNG' : 'seed'}/>
         <p><a href={workspaceHref('evaluation', 'protocols', {plan: detail.data.plan_id})}>查看锁定协议、条件和方案差异</a> · <a href={workspaceHref('evaluation', 'comparisons', {plan: detail.data.plan_id, source: comparisonSourceForView(benchmark), executions: detail.data.id})}>对比此执行的结果与证据</a></p>
         <p className="native-eval-note">重试将从{sequence ? '整个选定任务序列' : '所选配置'}首例重新执行，重新加载策略。旧尝试保留供诊断，不计入新尝试的汇总。</p>
         <label className="native-eval-budget">每次调用墙钟预算（秒）<input type="number" min="1" max={maximumWall} step="1" value={wall} onChange={e => setWall(e.target.value)}/></label>
