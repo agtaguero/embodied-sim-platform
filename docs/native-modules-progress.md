@@ -19,80 +19,67 @@
 永久删除无法正常恢复的数据，必须先给用户具体范围并取得确认；等待期间继续
 不依赖删除的工作。此前允许清理历史数据的约定不替代本轮具体删除确认。
 
-## 接续摘要（2026-11-13，精度修复已进入G1分支，等待自然收尾后切换服务）
+## 接续摘要（2026-11-13，float64重新验证完成，正在恢复全量队列）
 
-本节概述当前接续点；下文按时间保留历史过程，旧PID、失败和待办不代表当前状态。
-逐项验收条件与剩余范围见[新版评测验收清单](native-evaluation-acceptance.md)。
-当前分支 `codex/native-evaluation`，最新实现提交e4d8a50；main仍为237c458。
-整条分支尚未完成原生验收，因此不合入main、不推送、不清理在用分支。
+本节是当前接续点，下文历史PID、失败与待办保留原时间范围。
+分支`codex/native-evaluation`，产品修复e4d8a50、共享测试夹具修复e1a33e3；
+main仍为237c458。原生完整验收尚未完成，不合入main、不推送、不删除在用分支。
+逐项剩余范围见[新版评测验收清单](native-evaluation-acceptance.md)。
 
-RoboCasa精度修复在独立 `codex/robocasa-action-precision` 工作区完成，基点92a4a9d；
-根工作区已快进至e4d8a50，现有服务仍使用旧进程，尚未重启。17个相关测试文件429项通过，原生转换器CPU对照保留了记录中
-1800个float64动作值的全部字节和控制命令，旧代码负对照检出缺陷。
-这不是新模型资格或完整原生评测通过；独立GPU前向差异仍未解释，下一步须新身份
-资格和真实闭环，随后从前端创建新计划。共享RoboTwin传输和环境没有改动。
-详见[本次修复范围与证据](validation/validation-robocasa-action-precision-20261113.json)。
-先前8170项完整回归仅对应旧代码；本修复首轮完整回归为8183通过、1失败、1收集跳过。
-失败是共享资格测试仍用RoboTwin float32编码注入RoboCasa非有限动作，先被新编码检查拒绝；
-夹具已按benchmark使用各自编码，相关7项通过，仍须重新执行完整回归，不能拼接为全绿。
-RoboTwin首项已自然完成100例、99成功，100段录像独立读回通过；当前没有非终态运行。
-新binding已由实际策略解释器创建并完整校验安装内容，只有bridge/io摘要改变，未改环境或权重；
-identity为`cc40b66145146a5b532a8d5db1beed182c9f98bcc50189ae9ce9836cd8c39a00`。
-这仅是安装身份检查，不是新模型资格。
+- RoboCasa动作、chunk传输和摘要均保留原生float64；17文件429项相关测试通过，
+  阈值负对照确认旧float32路径确实能翻转原生控制命令。共享RoboTwin编码未改。
+- 首轮完整回归8183通过/1失败，原因是共享测试夹具仍用旧编码；修正后7项局部通过，
+  随后独立完整重跑为**8184通过、0失败、1收集跳过、3警告，911.76秒**。
+  控制环境无Torch的LIBERO模块复用独立环境2项补验；已核对该模块及相关LIBERO
+  源码自448494d无变化。前端未改，保留3093cbc的295项、构建及真实浏览器证据。
+- 等RoboTwin首项自然完成后切换服务；新模型`db21bbda04ef4ee3`通过真实前端重新验证，
+  READY、action_dtype=float64、50×12。新binding身份`cc40b66145146a5b532a8d5db1beed182c9f98bcc50189ae9ce9836cd8c39a00`；
+  环境、权重、驱动未修改。旧资格未回写。
+- 新身份GPU图对照6次真实前向，原始float64输出逐字节相同，最大差0、输入9叶和RNG相同。
+  仍是共享一次权重加载的图对照，不能替代独立完整模块/跨进程等价；此前独立GPU
+  原生重复差异尚未解释，官方流程资格仍为NOT_VERIFIED。
+- 前端创建的两任务闭环`rcs-50646e6d904c40dea05cc40f23bf5073`，
+  run`e5db83e6335e4f6b`已完成：CloseBlenderLid、CloseToasterOvenDoor各1例、seed7、
+  原生horizon900/450；任务成功0，执行异常0，清理完成。两段录像677帧独立完整读回。
+  这不是完整评测或成功率达标声明。
+- 新pretrain/target各2500例方案均经前端创建与冻结，ID见下表。首次与RoboTwin、
+  RoboDojo恢复同时发起预检，05:27:49服务被systemd-oomd终止（峰值44.8G、swap837.8M）；
+  四项均未入队。退出后只读DB确认无queued/running，已用相同配置恢复服务，
+  改为前端逐项提交并核对内存。不关闭系统保护、不修改环境或弱化身份校验。
+- 本轮完整重跑临时目录已按逐文件清单清理：61773文件、2427软链接、8FIFO，
+  普通文件路径字节844205968；原始日志、JUnit、清理账本保留。正式数据与缓存未删除。
 
-维护窗口保留正在执行的RoboTwin首项`7545d132df454937`自然收尾；通过正常API取消了
-99个尚未开始的RoboTwin尝试与162个尚未开始的RoboDojo尝试，没有删除计划、结果或录像。
-冻结身份中未引用本次修改文件，两组计划与配置顺序保持不变。服务切换、新资格和必要
-真实验证后，必须从前端重试上述261项并恢复只读监测，不能将这些取消项视为完成。
-恢复清单、冻结定义、逐项取消记录、新binding和完整回归日志均在维护目录的
-`robocasa-action-precision/`子目录；见[维护准备证据](validation/validation-robocasa-precision-maintenance-20261113.json)。
+最新证据：[float64资格、全量回归及闭环](validation/validation-robocasa-float64-requalification-20261113.json)。
+历史维护准备见[队列排空记录](validation/validation-robocasa-precision-maintenance-20261113.json)，
+不能把其“尚未重启/尚未资格验证”当作当前状态。
 
-| 单元 | 已取得的证据 | 尚缺内容 |
+| 单元 | 已取得证据 | 尚缺内容 |
 | --- | --- | --- |
-| G0 环境整理 | 6文件已保存为a2d11ce；环境分层、OFT独立转换与缓存优先安装已有记录；控制环境从缓存补入PyYAML6.0.2，既有47包不变 | 依赖整条分支最终验收后合入 |
-| G1 入口/生命周期/前端 | 新入口和取消/恢复检查已实现；3093cbc修复零案例失败误用ManiSkill口径，前端295项与构建通过，真实失败页桌面/窄屏通过 | 当前完整平台回归8170通过/0失败/1环境限定跳过；阶段最终汇总尚待原生完整结果 |
-| LIBERO | π0.5旧完整2600例结果及录像已读回；三模型前向和有限范围策略输出对照有证据 | 旧π0.5执行曾分配两张GPU，不能冒充当前GPU0隔离验收；OFT/GR00T完整200例失败，20环境渲染与策略合计超过单卡容量；原生等价/协议比较仍有限 |
-| RoboTwin | 旧身份7500例已读回；完整资产身份修复58a717f已部署，新资格READY；新10000例首项运行中 | 维护取消的99个未开始尝试须在切换后按原计划重试；新完整结果与原生等价待验 |
-| RoboCasa | CPU完整模块加载及51叶指纹核对通过；独立GPU三进程九次前向比较失败；动作精度修复429项相关测试通过，新安装binding已校验 | 两组旧2500例已取消、产物保留；须服务切换、新资格、真实验证及前端新计划。原生跨进程差异原因仍未确定 |
-| ManiSkill / SimplerEnv | 520例/576例完成，零执行异常，1096段录像完整读回 | 官方流程/成绩可比范围仍需最终逐项汇总，不自动提升为官方成绩复现 |
-| RoboDojo | 驱动580.178.04/Isaac Sim5.1保持；完整资产缓存核验冷/热摘要一致；前端54配置×3seed、6300例已提交 | 维护取消的162个未开始尝试须在切换后按原计划重试；旧2配置100例仅为局部证据；完整范围、跨进程差异与资格待最终验收 |
-| G2 原生合成 | 独立分支和工作区负责，接续信息在其docs/native-synthesis-progress.md | 此工作区不重复修改；最终集成尚未完成 |
+| G0 环境整理 | 6文件a2d11ce、环境分层/OFT独立转换/缓存优先已有记录 | 整条分支最终验收合入 |
+| G1 平台与前端 | 当前8184项平台回归、295项前端与构建、真实浏览器多尺寸证据 | 完整原生验收与最终集成 |
+| LIBERO | 旧π0.5完整2600例读回、三模型有限前向对照 | 旧执行使用双GPU；OFT/GR00T的20并行环境与策略超单卡，完整200例失败；不能称GPU0验收通过 |
+| RoboTwin | 新身份首项adjust_bottle:easy，100例99成功，100段录像完整读回 | 剩余99配置恢复及全10000例，原生资格汇总 |
+| RoboCasa | float64资格、6次图对照、2例闭环与录像读回 | 新pretrain/target各2500例；独立GPU差异和官方等价 |
+| ManiSkill / SimplerEnv | 520/576例、零执行异常、1096录像读回 | 流程等价范围和官方成绩可比性仍有限 |
+| RoboDojo | 驱动580.178.04/Isaac Sim5.1不变，资产身份已核验，旧2配置100例读回 | 162配置6300例恢复与完成、跨进程差异及资格汇总 |
 
-当前G1服务为 `sim-platform-g1-server.service`，PID1059556，显式
-`CUDA_VISIBLE_DEVICES=0`、`MUJOCO_EGL_DEVICE_ID=0`。RoboCasa外层worker1066762和
-策略进程1066835已在正常取消后退出。其余队列继续交由调度器执行；状态以API为准。执行为：
+当前服务`sim-platform-g1-server.service`，恢复后PID1219787、日志server-36，
+显式CUDA_VISIBLE_DEVICES=0、MUJOCO_EGL_DEVICE_ID=0；实际状态以API和systemd为准。
 
-- RoboCasa pretrain：`rcs-58db02fbe4754c6b87e10e66b03ccd86`，2500例，因动作降精度缺陷已取消，须新资格/新计划。
-- RoboTwin：`rws-1e7929a553e3463894c0e930808c9041`，10000例，首项adjust_bottle:easy运行中，其余99项为维护取消、待重试。
-- RoboCasa target：`rcs-1168de20e528449bb8da7ead7fe8e05f`，2500例，因动作降精度缺陷已取消，须新资格/新计划。
-- RoboDojo：`rdj-eccba66f3d8c4099aff7773cbabc30a8`，6300例，162项为维护取消、待重试。
+| 执行 | ID | 恢复预算与当前状态 |
+| --- | --- | --- |
+| RoboTwin 10000例 | rws-1e7929a553e3463894c0e930808c9041 | 14400秒/8MiB；首100例保留，99项已恢复：1运行、98排队 |
+| RoboDojo 6300例 | rdj-eccba66f3d8c4099aff7773cbabc30a8 | 86400秒/128MiB；162项正在单独预检恢复 |
+| RoboCasa pretrain 2500例 | rcs-fe65e9ec05e14eb6a395fc9dd4b1f9a0 | 604800秒/8MiB；新冻结执行，待成功入队 |
+| RoboCasa target迁移2500例 | rcs-4a072a6e976847d8b6225f0d93463db5 | 604800秒/8MiB；新冻结执行，待成功入队，不是目标域微调成绩 |
 
-四组只读监测复用既有结果/案例/录像读回器，每300秒检查。实际终态以服务、进程和
-API为准；启动、READY、排队、局部完成均不等于全量通过。维护与恢复材料位于
-`.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/`。
-原生评测数据根仍为 `../robodojo-live/`，旧执行与恢复材料保留。
-
-维护平台完整回归原始结果是8167通过/1失败/3跳过；测试替身修复后3项通过，
-源码测试环境变量泄漏修复后按先后依赖运行93项全部通过，变量前后均恢复。
-不能将按测试ID补验的8172通过写成原完整运行全绿。3093cbc上的新完整运行已取得
-8170通过、0失败、1模块收集跳过（控制环境无Torch）；该模块两项独立LIBERO环境
-补验复用同代码证据。前端295项为当前修复后的整套结果。
-六基准此前24组真实浏览器缩放证据保持原范围；本轮另补真实原生失败详情两种尺寸。
-
-关键证据入口：
-
-- [当前完整平台回归](validation/validation-evaluation-final-platform-regression-20261113.json)
-- [维护完整回归与原始失败](validation/validation-evaluation-maintenance-regression-20261113.json)
-- [测试环境变量恢复](validation/validation-test-runtime-root-isolation-20261113.json)
-- [失败页面修复与295项前端回归](validation/validation-native-empty-failure-ui-20261113.json)
-- [LIBERO单卡资源诊断](validation/validation-libero-memory-diagnosis-20261113.json)
-- [RoboTwin/RoboCasa新队列](validation/validation-evaluation-full-queue-followup-20261113.json)
-- [RoboDojo新队列与seed绑定](validation/validation-robodojo-maintenance-queue-20261113.json)
-- [RoboCasa前三任务读回](validation/validation-robocasa-completed-prefix-20261113.json)
-- [RoboCasa首任务读回及工厂导入限制](validation/validation-robocasa-first-full-task-20261113.json)
-
-历史永久删除没有获得本轮具体范围确认，继续保留，不询问。已终止的临时pytest
-fixture和重复构建按清单清理；正式结果、安装缓存、模型及资产不在清理范围内。
+99+162个维护取消尝试全部保留，重试只针对这些未完成配置，首项100例不重跑。
+对应冻结身份未引用本次修改文件。RoboTwin只读读回监测已恢复；其余需在入队后启动；不得把提交中、
+READY或局部读回写成全量通过。新RoboCasa计划为pp-fde1e6bb2b0141db9ad536062275fb28
+和pp-aba5533cfa8f4f289a5fd91618aebed4，模型均为新资格。
+维护目录`.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/`
+保存绑定、切换、预检失败、回归、读回及恢复材料；数据根仍为`robodojo-live`。
+历史不可恢复删除尚未取得本轮范围确认，继续保留，不发起问题。
 
 ## G0：接续运行环境整理
 

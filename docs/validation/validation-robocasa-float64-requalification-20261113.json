@@ -1,0 +1,313 @@
+{
+  "observed_at": "2026-11-12T21:29:51.104451+00:00",
+  "code_commit": "e1a33e3",
+  "status": "precision_qualified_and_smoke_read_back_full_native_acceptance_incomplete",
+  "platform_regression": {
+    "passed": 8184,
+    "failed": 0,
+    "collection_skipped": 1,
+    "warnings": 3,
+    "seconds": 911.76,
+    "exit_code": 0,
+    "junit": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "1",
+      "tests": "8185",
+      "time": "911.182",
+      "timestamp": "2026-11-13T05:05:40.736348+08:00",
+      "hostname": "byd-MS-7E06"
+    },
+    "previous_failure": "Shared qualification fixture used RoboTwin float32 codec for RoboCasa; corrected in e1a33e3. Original 8183 passed / 1 failed run retained.",
+    "native_libero_supplement": {
+      "passed": 2,
+      "reused": true,
+      "source_unchanged_since": "448494d",
+      "checked_paths": [
+        "local_platform/libero_execution",
+        "local_platform/runners/libero.py",
+        "local_platform/vla/libero_metric.py",
+        "tests/test_libero_metric_reference.py"
+      ],
+      "scope": "Synthetic vector environment/checkpoint metric callbacks, not physics or official score"
+    }
+  },
+  "new_qualification": {
+    "model_id": "db21bbda04ef4ee3",
+    "status": "READY",
+    "identity_sha256": "cc40b66145146a5b532a8d5db1beed182c9f98bcc50189ae9ce9836cd8c39a00",
+    "qualification_sha256": "4f624356c57f806c715510afca9cbb1a1a6fb272500d65d84eeb950d2003004e",
+    "shape": [
+      50,
+      12
+    ],
+    "action_dtype": "float64",
+    "official_evaluation_verified": false,
+    "plans_created_via_frontend": {
+      "pretrain": "pp-fde1e6bb2b0141db9ad536062275fb28",
+      "target": "pp-aba5533cfa8f4f289a5fd91618aebed4",
+      "smoke": "pp-eb2c02d6928b4d188d3ed3b110a8965f"
+    }
+  },
+  "service_switch": {
+    "at": "2026-11-12T21:07:40.260090+00:00",
+    "status": "idle_service_switched",
+    "old_pid": 1059556,
+    "new_pid": 1199829,
+    "health": {
+      "status": "ok",
+      "version": "0.11.0-dev",
+      "mode": "local",
+      "data_dir": "/home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-live"
+    },
+    "settings_sha256": "013b67a57697920b35485d668ae89ee87c46a01d8e6b92479c10c8d3ac9f2ede",
+    "binding_path": "/home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/robocasa-pi05-float64-binding.json",
+    "environment_difference_fields": [],
+    "transient_unit_recreated": true,
+    "initial_restart_attempt": "systemctl start failed because --collect transient unit disappeared after stop; recreated with recorded run_local.sh environment",
+    "native_qualification_passed": false,
+    "pending_retries": {
+      "robotwin": 99,
+      "robodojo": 162
+    }
+  },
+  "graph_comparison": {
+    "schema": "robocasa-policy-parity.v2",
+    "status": "equal",
+    "scope": "Compare RoboCasa's published inference graph with the platform graph.\n\nThis diagnostic uses one verified checkpoint load and a recorded native camera /\nstate fixture. It executes the original data-config classes and the original\npolicy factory's return expression, without importing its training dependencies.\nWeight loading is shared, not independently verified by a second native loader.\nNo simulator, official score, or cross-process reproducibility is claimed.\n",
+    "policy_loads": 1,
+    "real_forwards": 6,
+    "qualification_sha256": "4f624356c57f806c715510afca9cbb1a1a6fb272500d65d84eeb950d2003004e",
+    "binding_sha256": "cc40b66145146a5b532a8d5db1beed182c9f98bcc50189ae9ce9836cd8c39a00",
+    "script_sha256": "d1255161ce40f6ee78af2412b79c4be04f3b9a16e3029ed38cb9263d52b23efb",
+    "observation_sha256": "7ced0bbeb0128202d52bfa9189cb6b6836ec72a6ff9661d3cf8f16855991d8dd",
+    "sources": {
+      ".runtimes/sources/openpi-robocasa-source/src/openpi/training/config.py": "b82bd22cfc12abb3e71faf486193f619ecad2aeb525d2a7dc619028ca419c1da",
+      ".runtimes/sources/openpi-robocasa-source/src/openpi/policies/policy_config.py": "e159a01492d32dbfd7df83857b2a4d3d85d70d2ca137ad91eb7fef91e9652d8f"
+    },
+    "transport_exact": true,
+    "transformed_inputs_exact": true,
+    "transformed_leaves": 9,
+    "float64_actions_exact": true,
+    "raw_actions_equal": true,
+    "native_dtype": "float64",
+    "platform_dtype": "float64",
+    "shape": [
+      3,
+      50,
+      12
+    ],
+    "rng_keys": {
+      "native": [
+        [
+          1797259609,
+          2579123966
+        ],
+        [
+          4165894930,
+          804218099
+        ],
+        [
+          683029726,
+          1624662641
+        ]
+      ],
+      "platform": [
+        [
+          1797259609,
+          2579123966
+        ],
+        [
+          4165894930,
+          804218099
+        ],
+        [
+          683029726,
+          1624662641
+        ]
+      ]
+    },
+    "seconds": {
+      "native": [
+        64.40854418900562,
+        0.07774295999843162,
+        0.078377748010098
+      ],
+      "platform": [
+        4.116953953998745,
+        0.08167506501195021,
+        0.07882060599513352
+      ]
+    },
+    "max_absolute_difference": 0.0,
+    "actions_sha256": "91bfa45b04a104f067f18f8aca7f193e483f820869cb4b370f648887168a307b",
+    "independent_weight_loading_verified": false,
+    "official_evaluation_verified": false,
+    "cross_process_reproducibility_verified": false
+  },
+  "closed_loop": {
+    "observed_at": "2026-11-12T21:25:41.153602+00:00",
+    "benchmark": "robocasa",
+    "execution_id": "rcs-50646e6d904c40dea05cc40f23bf5073",
+    "run_id": "e5db83e6335e4f6b",
+    "result_sha256": "8c58c4fb10022b86049ab8b47f01d0cfe6e7db735c5e25ca88ea670f42c478a3",
+    "result_seal": "d295cf1525fbde808b472a9d06956c14513142d5a17a83ce48be7fb14bb5e7d7",
+    "cases": 2,
+    "metrics": {
+      "success": 0.0
+    },
+    "official_score_comparable": false,
+    "status": "passed_native_results_and_media_readback",
+    "execution_errors": 0,
+    "cleanup_complete": true,
+    "native_qualification_flags_unchanged": true,
+    "decoded_frames": 677
+  },
+  "smoke_tasks": [
+    "CloseBlenderLid",
+    "CloseToasterOvenDoor"
+  ],
+  "smoke_task_successes": 0,
+  "smoke_native_horizons": [
+    900,
+    450
+  ],
+  "full_plans": {
+    "pretrain": {
+      "plan_id": "pp-fde1e6bb2b0141db9ad536062275fb28",
+      "execution_id": "rcs-fe65e9ec05e14eb6a395fc9dd4b1f9a0"
+    },
+    "target": {
+      "plan_id": "pp-aba5533cfa8f4f289a5fd91618aebed4",
+      "execution_id": "rcs-4a072a6e976847d8b6225f0d93463db5"
+    },
+    "scope": "Each 50 tasks x 50 episodes, seed 7, native horizons. Target uses pretrain checkpoint transfer, not target fine-tuned official score. Created and frozen via frontend; initial execution submission did not reach queue before OOM."
+  },
+  "queue_recovery_incident": {
+    "at": "2026-11-13T05:27:49+08:00",
+    "reason": "systemd-oomd killed G1 server during concurrent freeze/preflight requests",
+    "journal_memory_peak": "44.8G",
+    "journal_swap_peak": "837.8M",
+    "pending_requests": [
+      "robotwin retry 99",
+      "robodojo retry 162",
+      "robocasa pretrain",
+      "robocasa target"
+    ],
+    "database_after_exit": {
+      "queued": 0,
+      "running": 0
+    },
+    "restarted_pid": 1219787,
+    "server_log": "robodojo-live-server-36.log",
+    "action": "Restored identical service environment and settings; resubmit sequentially through frontend. No driver/environment/data change.",
+    "oomd_trigger": "user@1000.service memory pressure 67.18% > 50% for >20 seconds with reclaim activity; victim G1 service"
+  },
+  "cleanup": {
+    "at": "2026-11-12T21:25:25.838621+00:00",
+    "status": "completed",
+    "trees": [
+      {
+        "root": "/tmp/g1-precision-platform-rerun-20261113",
+        "resumed_removed_files": 61773,
+        "resumed_removed_links": 2427,
+        "resumed_regular_path_bytes": 844205968,
+        "waves": 2,
+        "fifo_removed": 8,
+        "root_removed": true
+      }
+    ],
+    "bytes_note": "Regular path sizes, not unique physical blocks; every removal is journaled."
+  },
+  "limits": [
+    "Full native evaluations remain incomplete.",
+    "Shared checkpoint load graph equality is not independent full-module / cross-process equivalence. Prior independent GPU mismatches retained.",
+    "No official qualification flag changed; no main merge or push; no formal data deletion."
+  ],
+  "artifacts": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/platform-regression-rerun.xml",
+      "bytes": 1276927,
+      "sha256": "7b5ae4e19277fb1958e669f1d9cc9e3a807f60cde47b699b324fb7d1ae22171d"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/platform-regression-rerun.log",
+      "bytes": 10380,
+      "sha256": "66aee827c754884be37e94a2ef0bbbe2713f03037599301448101ed0abd587ff"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/new-qualification-ready.json",
+      "bytes": 542,
+      "sha256": "1aced66f6eaef3b14aa1c290103ca56b67aa60f588e2542b6e72989e2692951e"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/parity/summary.json",
+      "bytes": 2407,
+      "sha256": "49f3ca9dfc95864b04e2c2b4a7888f431dfd458f810a63a66786cc2f2ec35fb0"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/parity/actions.npz",
+      "bytes": 29314,
+      "sha256": "91bfa45b04a104f067f18f8aca7f193e483f820869cb4b370f648887168a307b"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/smoke-execution.json",
+      "bytes": 2196,
+      "sha256": "9daf0d786422b2fab183875d89251b34fa9f6b1284471ad2404ee14cb14189d3"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/smoke-readback.json",
+      "bytes": 1780,
+      "sha256": "732aab491f001fa5c1947d75796804b9d0ebd3b4f6b9c01f3a0139350cc08103"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/service-switch.json",
+      "bytes": 952,
+      "sha256": "c82ffa95451809d7d8a848f5b32d5f2d1b09618d8b6bae851fa570940629c4c6"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/rerun-platform-cleanup-complete.json",
+      "bytes": 448,
+      "sha256": "3d8fb4e8e6da07e848e286524d36dddffcf916584d73dae6581376d58b98bd76"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/queue-recovery-oom.log",
+      "bytes": 652,
+      "sha256": "48f044695d7fb324cd464e97c52ca4adac4144240a544c2b221a09b83448cbd5"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/queue-recovery-oomd.log",
+      "bytes": 8339,
+      "sha256": "6fee9d367b77f4fd81c7e8b729b1f4557955f09ed45c6ff5235ea186afab56ae"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/robotwin-queue-restored.json",
+      "bytes": 882199,
+      "sha256": "631fd72549309c70d89e66d957fc889c3f1f4791a219e1af35197e951a0ffe24"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/robotwin-queue-restored.png",
+      "bytes": 81009,
+      "sha256": "c608cdcd9a838181f941bbea2120ecdd0abe59c58a83daa56ef6d9dc68cc748c"
+    }
+  ],
+  "queue_recovery": {
+    "robotwin": {
+      "status": "99_requeued_first_100_cases_preserved",
+      "protected_run_id": "7545d132df454937",
+      "counts": {
+        "succeeded": 1,
+        "running": 1,
+        "queued": 98
+      },
+      "budget": {
+        "log_bytes": 8388608,
+        "wall_seconds": 14400
+      },
+      "readback_monitor_active": true
+    },
+    "robodojo": "sequential frontend retry preflight pending",
+    "robocasa": "await sequential resubmission"
+  }
+}
