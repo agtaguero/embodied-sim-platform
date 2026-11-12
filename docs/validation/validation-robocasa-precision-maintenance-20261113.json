@@ -1,0 +1,78 @@
+{
+  "at": "2026-11-12T20:54:53.222101+00:00",
+  "status": "maintenance_prepared_waiting_for_active_invocation_and_regression",
+  "code_commit": "e4d8a50",
+  "main_unchanged": "237c458",
+  "production_root_fast_forwarded": true,
+  "server_restarted": false,
+  "binding_preparation": {
+    "status": "installation_identity_verified_not_model_qualified",
+    "identity_sha256": "cc40b66145146a5b532a8d5db1beed182c9f98bcc50189ae9ce9836cd8c39a00",
+    "changed_fields": [
+      "bridge_sha256",
+      "io_sha256"
+    ],
+    "validation_seconds": 72.544,
+    "bridge": "/tmp/sp-robocasa-action-precision-20261113/local_platform/robocasa_execution/policy.py",
+    "old_model_id": "f3fc4d7ad3734750",
+    "new_qualification_created": false,
+    "weights_or_environment_changed": false
+  },
+  "identity_overlap": {
+    "changed_paths": [
+      "docs/native-modules-progress.md",
+      "docs/robocasa-native-execution.md",
+      "docs/validation/validation-robocasa-action-precision-20261113.json",
+      "local_platform/robocasa_execution/io.py",
+      "local_platform/robocasa_execution/model_registry.py",
+      "local_platform/robocasa_execution/policy.py",
+      "local_platform/robocasa_execution/process.py",
+      "scripts/validation/validate_robocasa_policy_parity.py",
+      "tests/test_robocasa_io.py",
+      "tests/test_robocasa_model_registry.py",
+      "tests/test_robocasa_native_reference.py",
+      "tests/test_robocasa_policy.py",
+      "tests/test_robocasa_policy_process.py"
+    ],
+    "executions": [
+      {
+        "execution_id": "rws-1e7929a553e3463894c0e930808c9041",
+        "changed_paths_in_frozen_identity": []
+      },
+      {
+        "execution_id": "rdj-eccba66f3d8c4099aff7773cbabc30a8",
+        "changed_paths_in_frozen_identity": []
+      }
+    ]
+  },
+  "drain": {
+    "protected_run": "7545d132df454937",
+    "protected_configuration": "adjust_bottle:easy",
+    "robotwin_cancelled_pending": 99,
+    "robodojo_cancelled_pending": 162,
+    "actions": 261,
+    "formal_data_deleted": false
+  },
+  "next": [
+    "Wait for protected run terminal status and verify cleanup/readback",
+    "Finish current full platform regression; do not repeat unless failure or new change requires it",
+    "Switch binding settings and restart only at idle service boundary",
+    "Create fresh RoboCasa model qualification and plans via frontend; perform real parity/closed-loop tests",
+    "Retry the 99 RoboTwin and 162 RoboDojo configurations via frontend with original budgets, identities and case order; reactivate read-only monitors"
+  ],
+  "regression": {
+    "status": "running",
+    "session_id": 23023,
+    "command": "nice -n 10 .venv/bin/python -B -m pytest -q -p no:cacheprovider --basetemp=/tmp/g1-precision-platform-20261113 --junitxml=.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/platform-regression.xml",
+    "log": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/platform-regression.log"
+  },
+  "artifacts": {
+    "binding-preparation.json": "0dc6340bc6eefb38774a6c054045c575e79dc2779ba0829755e2348be4574117",
+    "robocasa-pi05-float64-binding.json": "83187703d28d0c19a9f80c9554712c3e3365711b1cbafb233815c935271b384d",
+    "unaffected-execution-identities.json": "6a76cfb619f25092ad982251399266770b04d4c7622cbcb2ca7a496f700d8dd5",
+    "queue-before-drain.json": "022cb7abad2a65810ad391c28eb95bad5817ceb143a33c0ceeed6eafba9018e4",
+    "queue-after-drain.json": "e81c090e6cc1b8f360a42966c7eb6b9f6582888e659d5f7a17b941d4cd65b965",
+    "queue-drain-actions.jsonl": "24d04ab3012630db6df6cd0d57fe4cfd149f4ba2cd1a4a03be7c43922370b326",
+    "drain.py": "e3246f9c5be8384ec443dafbb660a0645cb4805d020322626db75c55f529b3c2"
+  }
+}
