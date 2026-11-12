@@ -117,5 +117,19 @@
     "Formal native parity/comparable-score gates remain as documented, no new official pass granted",
     "Main not merged and branches retained because whole G1 native acceptance remains incomplete",
     "Large synthetic fixture cleanup still running; 61742 files/842304051 bytes were inventoried, not claimed fully removed"
-  ]
+  ],
+  "cleanup_followup": {
+    "at": "2026-11-12T17:58:16.638989+00:00",
+    "original_exec_session": 85396,
+    "original_exit_code": 1,
+    "reason": "Deleting the sibling blob hardlink changed link inode ctime. Existing cleanup tool rejected stale fingerprint before unlinking link.",
+    "stopped_at": "/tmp/g1-reg13h/test_deadline_prevents_network0/link",
+    "original_deleted_paths": 14254,
+    "original_deleted_regular_path_bytes": 293294716,
+    "resume_unit": "sim-platform-g1-fixture-cleanup-resume.service",
+    "resume_pid": 1070333,
+    "resume_script_sha256": "0eb21cc4a86e416db1078436ddd6367a05126561e45836e3d129cb402720ef37",
+    "resume_policy": "Verify surviving file dev/inode/size/mtime/SHA against original; refresh ctime only in new sealed plans; select at most one hardlink per inode each wave; never overwrite initial plan or journal.",
+    "status": "resumed_not_claimed_complete"
+  }
 }
