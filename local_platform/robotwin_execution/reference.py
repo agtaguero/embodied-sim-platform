@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 
 from . import io
+from .assets import AssetSnapshot
 
 
 def policy_observation(value):
@@ -37,7 +38,8 @@ class PolicyClient:
 
     _robotwin_protocol = "ws"
 
-    def __init__(self, policy, environment=None):
+    def __init__(self, policy, environment=None, asset_guard=None):
+        self.asset_guard = asset_guard
         self.policy = policy
         self.environment = environment
         self.observation = None
@@ -48,6 +50,8 @@ class PolicyClient:
     def call(self, *, func_name, obs=None):
         if func_name == "prepare_case":
             try:
+                if self.asset_guard is not None:
+                    self.asset_guard.check()
                 self.policy.prepare_case(**obs)
             except Exception as error:
                 # Upstream intentionally ignores prepare/trial callbacks. Keep
@@ -69,6 +73,8 @@ class PolicyClient:
             return actions
         elif func_name == "trial_end":
             try:
+                if self.asset_guard is not None:
+                    self.asset_guard.check()
                 trial = dict(obs)
                 if self.environment is not None:
                     trial.update(episode_index=self.environment.test_num,
@@ -141,7 +147,10 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
     from ..runners import robotwin
 
     options = {"protocol_id": expected_identity["protocol_id"]} if expected_identity is not None else {}
-    source, _, identity, _ = inspect_runtime(source_path, task_id, difficulty, **options)
+    assets = AssetSnapshot(source_path, difficulty)
+    source, _, identity, _ = inspect_runtime(
+        source_path, task_id, difficulty, asset_snapshot=assets, **options)
+    assets.check()
     if expected_identity is not None and identity != expected_identity:
         raise ValueError("Native runtime changed since the invocation was frozen")
     with source_directory(source):
@@ -158,7 +167,7 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
         camera = evaluator.get_camera_config(args["camera"]["head_camera_type"])
         video_size = f"{camera['w']}x{camera['h']}"
         env = evaluator.class_decorator(task_id)
-        client = PolicyClient(policy, env)
+        client = PolicyClient(policy, env, assets)
         try:
             next_seed, successes = evaluator.eval_remote_policy(
                 task_id, env, args, client, 100000 * (1 + eval_seed),
@@ -177,6 +186,7 @@ def evaluate(source_path, task_id, difficulty, policy, output, *, episodes=100, 
             # exits can leave an environment alive. Release only after its
             # evaluator has returned or raised, never between its operations.
             env.close_env(clear_cache=True)
+        assets.check()
         if client.callback_errors:
             raise RuntimeError("Native policy callbacks failed: " + "; ".join(client.callback_errors))
         result["episodes"] = admitted_trials(client.trials, env.test_num, successes)

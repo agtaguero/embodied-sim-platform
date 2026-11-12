@@ -8,13 +8,17 @@ import signal
 from copy import deepcopy
 from unittest.mock import patch
 
+from .assets import AssetBatch
+
 MAX_IDENTITY_BYTES = 2 * 1024**2
 MAX_BATCH_BYTES = 64 * 1024**2
 
 
-def runtime_identity(source_path, task_id, difficulty, *, protocol_id=None):
+def runtime_identity(source_path, task_id, difficulty, *, protocol_id=None, asset_snapshot=None):
     from .native import inspect_runtime
     options = {"protocol_id": protocol_id} if protocol_id is not None else {}
+    if asset_snapshot is not None:
+        options["asset_snapshot"] = asset_snapshot
     identity = inspect_runtime(source_path, task_id, difficulty, **options)[2]
     if len(json.dumps(identity, ensure_ascii=False).encode()) > MAX_IDENTITY_BYTES:
         raise ValueError("RoboTwin installation identity exceeds 2 MiB")
@@ -29,6 +33,7 @@ def batch_identity(source_path, configurations, *, protocol_id=None):
     from . import native
     from ..runners import robotwin
     hashes, snapshots = {}, {}
+    assets = AssetBatch()
     original_sha, source_identity = native._sha, robotwin.source_identity
     distributions = native.importlib.metadata.distributions
     packages = tuple(distributions())
@@ -60,7 +65,10 @@ def batch_identity(source_path, configurations, *, protocol_id=None):
           patch.object(robotwin, "source_identity", cached_source),
           patch.object(native.importlib.metadata, "distributions", lambda: packages)):
         options = {"protocol_id": protocol_id} if protocol_id is not None else {}
-        items = [runtime_identity(source_path, item["task_id"], item["difficulty"], **options) for item in configurations]
+        items = [runtime_identity(source_path, item["task_id"], item["difficulty"],
+                                  asset_snapshot=assets.get(source_path, item["difficulty"]), **options)
+                 for item in configurations]
+    assets.check()
     if (any(stamp(path) != expected for path, expected in snapshots.items()) or
             source_identity(source_path) != source or
             {dist.metadata["Name"].lower(): dist.version for dist in distributions()} != versions):

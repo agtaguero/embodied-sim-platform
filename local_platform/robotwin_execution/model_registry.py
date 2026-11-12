@@ -25,6 +25,7 @@ import uuid
 from datetime import datetime, timezone
 
 from . import io, policy
+from .assets import AssetSnapshot, IMPLEMENTATION_FILES
 from .native import renderer_environment
 
 from ..benchmark_context import training_provenance
@@ -112,6 +113,7 @@ def _input_paths(binding, config, runtimes):
     paths.append(ROOT / "local_platform/benchmark_context.py")
     paths += [ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py", "runtime_identity.py")]
     paths += [ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
+    paths += [ROOT / name for name in IMPLEMENTATION_FILES]
     assets = Path(config["native_source"]) / "assets"
     paths += [assets / "runtime-assets.json", assets / "embodiments.zip.revision", assets / "objects.zip.revision"]
     paths += [p for p in (assets / "embodiments/aloha-agilex").rglob("*") if p.is_file()]
@@ -498,9 +500,11 @@ def _capture(source, output, report):
     from .native import NativeRoboTwin
     if output.exists() or report.exists():
         raise ValueError("Fresh native qualification output paths are required")
+    assets = AssetSnapshot(source, "easy")
     native = NativeRoboTwin(source, "stack_blocks_two", "easy")
     try:
         for seed in range(100000, 100003):
+            assets.check()
             expert = native.expert(seed, 0)
             if expert["cleanup_error"]:
                 raise ValueError("Native expert cleanup failed")
@@ -513,6 +517,7 @@ def _capture(source, output, report):
         identity = native.identity
     finally:
         native.close()
+    assets.check()
     atomic_json(output, observation)
     atomic_json(report, {"schema": "robotwin-native-qualification-input.v1", "task_id": "stack_blocks_two",
                         "difficulty": "easy", "seed": seed, "expert_valid": True, "candidate_budget": 3,

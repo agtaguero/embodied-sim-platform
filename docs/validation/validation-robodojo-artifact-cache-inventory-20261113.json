@@ -1,0 +1,94 @@
+{
+  "started_at": "2026-11-12T17:00:13.982744+00:00",
+  "execution_id": "rdj-f4aff6dd96994212aa33a4596a89529a",
+  "frozen_preflight_sha256": "f980c3dd89558ee9185927a1ff56e764907c9157f301c7ad73ea24e9fe335855",
+  "passes": [
+    {
+      "pass": "cold",
+      "wall_seconds": 443.6211889259939,
+      "cpu_seconds": 46.44128728,
+      "cache_hits": 0,
+      "cache_misses": 15426,
+      "cache_entries": 15426,
+      "components": [
+        {
+          "component": "assets",
+          "files": 15365,
+          "bytes": 41269513111,
+          "sha256": "4748112802182f26d32e1b7d07acf88ecab15dd6f34b0bc4ee757d336de7b10f",
+          "wall_seconds": 152.61480792100338
+        },
+        {
+          "component": "pi05-seed0",
+          "files": 18,
+          "bytes": 12440992402,
+          "sha256": "23106c245c6f49207dd6855d788dccdb9ef4899f5ae7733d6760d3ef0a07feea",
+          "wall_seconds": 43.17742017599812
+        },
+        {
+          "component": "pi05-seed1",
+          "files": 18,
+          "bytes": 12440763985,
+          "sha256": "e35d3f111610d3cac24e8de41757c348e548b2ba977e3bc270b771b2eb838170",
+          "wall_seconds": 106.78591995799798
+        },
+        {
+          "component": "pi05-seed2",
+          "files": 25,
+          "bytes": 12441351621,
+          "sha256": "d53fccde6ef00281ea670d916dc529f3291900287e2863f7fbcb2eb0691eb9f4",
+          "wall_seconds": 141.04286857199622
+        }
+      ]
+    },
+    {
+      "pass": "warm",
+      "wall_seconds": 16.794011933001457,
+      "cpu_seconds": 1.003058953,
+      "cache_hits": 15426,
+      "cache_misses": 0,
+      "cache_entries": 15426,
+      "components": [
+        {
+          "component": "assets",
+          "files": 15365,
+          "bytes": 41269513111,
+          "sha256": "4748112802182f26d32e1b7d07acf88ecab15dd6f34b0bc4ee757d336de7b10f",
+          "wall_seconds": 1.1175546619997476
+        },
+        {
+          "component": "pi05-seed0",
+          "files": 18,
+          "bytes": 12440992402,
+          "sha256": "23106c245c6f49207dd6855d788dccdb9ef4899f5ae7733d6760d3ef0a07feea",
+          "wall_seconds": 0.0023877019993960857
+        },
+        {
+          "component": "pi05-seed1",
+          "files": 18,
+          "bytes": 12440763985,
+          "sha256": "e35d3f111610d3cac24e8de41757c348e548b2ba977e3bc270b771b2eb838170",
+          "wall_seconds": 5.506991170004767
+        },
+        {
+          "component": "pi05-seed2",
+          "files": 25,
+          "bytes": 12441351621,
+          "sha256": "d53fccde6ef00281ea670d916dc529f3291900287e2863f7fbcb2eb0691eb9f4",
+          "wall_seconds": 10.16696909500024
+        }
+      ]
+    }
+  ],
+  "gpu_loaded": false,
+  "artifact_implementation_sha256": "8026617592fd8a4d011982c8338e1ed3df2217242cdfd1059073fd08511206e8",
+  "status": "passed_cold_and_warm_identity_against_frozen_preflight",
+  "finished_at": "2026-11-12T17:07:54.398015+00:00",
+  "native_validation": false,
+  "deployed": false,
+  "evidence": {
+    "path": "/home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-artifact-cache-20261113/real-inventory-audit.json",
+    "sha256": "7e2611a471eabfdf20e7e45a906c58172e6e761e41c2cd5eedb12b42175b5217"
+  },
+  "interpretation": "Observed low-priority concurrent-I/O timings, not a throughput guarantee. Cold and warm seals match frozen preflight; this is not a native rollout."
+}

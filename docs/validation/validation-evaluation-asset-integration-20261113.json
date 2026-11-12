@@ -1,0 +1,83 @@
+{
+  "observed_at": "2026-11-12T17:15:44.299927+00:00",
+  "status": "targeted_integration_passed_native_validation_pending",
+  "base": "0e7adc0",
+  "branch": "codex/evaluation-artifact-verification",
+  "source_commits": {
+    "unchanged_inventory_parser": "32cc429a2ac4e1d0a19b695bc5e3907d5e867ddf",
+    "evaluation_guards": "2ded292cf4463619856aa7b0f4fe9c36b3164e35",
+    "locked_evaluator_replay": "599acf2903a0258ce28d358e3d92ecb12b03fd73"
+  },
+  "scope": "Port only shared asset parser, PyYAML dependency and evaluation guards from isolated combined candidate; do not merge synthetic G1/G2 ancestry. Tiny fixture functions copied independently of G2 provider tests.",
+  "tests": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "122",
+    "time": "34.116",
+    "timestamp": "2026-11-13T01:11:15.407246+08:00",
+    "hostname": "byd-MS-7E06"
+  },
+  "first_attempt": "Collection failed because a G2-only fixture module was not present; no tests executed. Split out the two shared fixture functions, then all 122 selected tests passed.",
+  "test_runtime": "Read-only /home/byd/Projects/sim-platform-synthesis/.venv/bin/python; bytecode and pytest cache disabled; no packages or symlinks installed across environments.",
+  "locked_source": "/home/byd/Projects/sim-platform/.runtimes/sources/robotwin-source",
+  "evidence": [
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/asset-integration-tests-v2.log",
+      "sha256": "629567fd0483b19d3efb9c47f43ef1506711d6d0239a8e0eb58d338f027477f6"
+    },
+    {
+      "path": "/home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/asset-integration-tests-v2.xml",
+      "sha256": "a3bc52d42acbc8922541a90f031e6e5aedace77da48e5b22581738465db36f54"
+    }
+  ],
+  "source_files": [
+    {
+      "path": "config/requirements/local.in",
+      "sha256": "aab45dffc4ff355f93b383cfcaf1cadeb44c02dd82513eef25ebc95412882c80"
+    },
+    {
+      "path": "config/requirements/local.lock.txt",
+      "sha256": "b96d60035384d6e04358b80a6ba9018b4d76be681bd78c73423c8115c4406d1f"
+    },
+    {
+      "path": "local_platform/generation/robotwin_generation_assets.py",
+      "sha256": "ecd9401255afa828c4f1a24430fbbf9841ce57e4a619321a8ff1a813c604b011"
+    },
+    {
+      "path": "local_platform/robotwin_execution/assets.py",
+      "sha256": "c951698949d04c193b9a788ca089f5b775244d6ed8eca2785c0325891a3b33d1"
+    },
+    {
+      "path": "local_platform/robotwin_execution/native.py",
+      "sha256": "13241d408fcbc01f4e65e731a579c303a093c2dca3f14e9e6645bad48b3d1ef4"
+    },
+    {
+      "path": "local_platform/robotwin_execution/probe.py",
+      "sha256": "b0a0bae573f5a2b4bb0acf570513e887d82c5c4d197f25c721b8cc08674fe4b9"
+    },
+    {
+      "path": "local_platform/robotwin_execution/reference.py",
+      "sha256": "53d8da668037a019f02966e339bb37e8e0beab56a0c50f302c5fe4dc9128b672"
+    },
+    {
+      "path": "local_platform/robotwin_execution/model_registry.py",
+      "sha256": "14c5f69df277eefbb307f5f3f1922215e242469cad957a5642c1deee9bbce1a0"
+    },
+    {
+      "path": "tests/robotwin_asset_fixtures.py",
+      "sha256": "3a74fe349a03c35b73923b5d2f918d8bb5401beddfc30c6ad171660e6dc64bdc"
+    },
+    {
+      "path": "tests/test_robotwin_evaluation_assets.py",
+      "sha256": "5a706ce4485ff4b43f80fbff65ca27c93a898df4d6d4570b3597136544a862ec"
+    }
+  ],
+  "limits": [
+    "Targeted tests include mocked execution of locked upstream evaluator, not real native rollouts.",
+    "Full platform regression after remaining code changes; fresh model qualification and frontend plans still required.",
+    "Historical 20261112 reports retain their original scope and are not this integration result.",
+    "Not merged to main; entire G1 feature prefix remains unaccepted."
+  ]
+}

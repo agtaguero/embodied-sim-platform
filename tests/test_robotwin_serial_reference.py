@@ -86,6 +86,7 @@ def test_prepare_failure_remains_visible_if_upstream_ignores_it():
 
 @pytest.mark.parametrize("fail", [False, True])
 def test_delegates_one_full_configuration_and_cleans_up(tmp_path, monkeypatch, fail):
+    monkeypatch.setattr(reference, "AssetSnapshot", lambda *a: SimpleNamespace(check=lambda: None))
     events = []
     args = {"camera": {"head_camera_type": "D435"}, "clear_cache_freq": 5,
             "collect_data": True, "render_freq": 0, "eval_video_log": True}
@@ -110,7 +111,7 @@ def test_delegates_one_full_configuration_and_cleans_up(tmp_path, monkeypatch, f
                                 resolve_eval_instruction=lambda *_: "unseen",
                                 get_camera_config=lambda _: {"w": 320, "h": 240},
                                 class_decorator=lambda _: env, eval_remote_policy=run)
-    monkeypatch.setattr(native, "inspect_runtime", lambda *_:
+    monkeypatch.setattr(native, "inspect_runtime", lambda *_, **kw:
                         (tmp_path, {}, {"native_task_config": "demo_randomized"}, {}))
     monkeypatch.setattr(robotwin, "_activate", lambda _: None)
     monkeypatch.setattr(reference, "load_evaluator", lambda _: evaluator)

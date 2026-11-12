@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -19,6 +20,7 @@ def test_importing_probe_or_worker_does_not_import_simulator_or_gpu_libraries():
 
 @pytest.mark.parametrize("mutate", [False, True])
 def test_batch_reuses_hashes_and_rejects_changed_snapshot(tmp_path, monkeypatch, mutate):
+    monkeypatch.setattr(probe, "AssetBatch", lambda: SimpleNamespace(get=lambda *a: None, check=lambda: None))
     path = tmp_path / "native-source.py"
     path.write_text("synthetic-source")
     original_sha = native._sha

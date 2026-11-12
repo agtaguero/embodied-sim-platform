@@ -14,6 +14,8 @@ import numpy as np
 import pytest
 from fastapi import HTTPException
 
+from robotwin_asset_fixtures import source
+
 from local_platform.model_control import ModelControl
 from local_platform.robotwin_execution import io, policy
 from local_platform.robotwin_execution import model_registry as registry
@@ -305,7 +307,7 @@ def test_native_source_can_use_server_runtime_setting(service):
     assert service._config()["native_source"] == source
 
 
-def test_capture_rejects_more_than_three_native_candidates(tmp_path, monkeypatch):
+def test_capture_rejects_more_than_three_native_candidates(tmp_path, monkeypatch, source):
     from local_platform.robotwin_execution import native
     seeds, closed = [], []
     class InvalidNative:
@@ -316,7 +318,7 @@ def test_capture_rejects_more_than_three_native_candidates(tmp_path, monkeypatch
         def close(self): closed.append(True)
     monkeypatch.setattr(native, "NativeRoboTwin", InvalidNative)
     with pytest.raises(ValueError, match="three-candidate"):
-        registry._capture(tmp_path, tmp_path / "observation.json", tmp_path / "report.json")
+        registry._capture(source, tmp_path / "observation.json", tmp_path / "report.json")
     assert seeds == [100000, 100001, 100002]
     assert closed == [True]
     assert not (tmp_path / "report.json").exists()

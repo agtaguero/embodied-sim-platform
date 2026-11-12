@@ -313,7 +313,11 @@ def test_action_and_seed_errors_never_reach_native(runtime):
     assert adapter._env.take_action_cnt == 0 and adapter.returned_actions == 0
 
 
-def test_asset_evidence_requires_completed_receipt_and_hashes_selected_files(tmp_path):
+def test_asset_evidence_requires_completed_receipt_and_hashes_selected_files(tmp_path, monkeypatch):
+    # This receipt test isolates receipt validation; complete bytes and resource
+    # parsing are exercised through real snapshots in test_robotwin_evaluation_assets.
+    monkeypatch.setattr(native, "AssetSnapshot", lambda *a: SimpleNamespace(
+        binding=lambda *a: {"fixture": "content"}, check=lambda: None))
     assets = tmp_path / "assets"
     embodiment = assets / "embodiments/aloha-agilex"
     embodiment.mkdir(parents=True)

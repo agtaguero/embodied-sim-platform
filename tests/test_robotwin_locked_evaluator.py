@@ -6,6 +6,7 @@ real environment or checkpoint evaluation.
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 from types import ModuleType, SimpleNamespace
@@ -20,8 +21,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def evaluator(monkeypatch):
-    source = ROOT / ".runtimes/sources/robotwin-source"
+    configured = os.environ.get("SIM_PLATFORM_ROBOTWIN_SOURCE")
+    source = Path(configured) if configured else ROOT / ".runtimes/sources/robotwin-source"
     path = source / "scripts/eval_policy_xpolicylab.py"
+    if configured:
+        assert path.is_file(), "Explicit locked RoboTwin source is missing"
     if not path.is_file():
         pytest.skip("Locked upstream RoboTwin checkout is not installed")
     protocol = json.loads((ROOT / "config/evaluation-protocols/robotwin-easy-hard.v2.json").read_text())

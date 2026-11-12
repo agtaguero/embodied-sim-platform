@@ -22,6 +22,7 @@ import threading
 import weakref
 
 from . import io
+from .assets import AssetSnapshot, IMPLEMENTATION_FILES
 
 _ACTIVE = None
 _ROOT = Path(__file__).resolve().parents[2]
@@ -47,7 +48,7 @@ def _sha(path):
     return digest.hexdigest()
 
 
-def _asset_evidence(source, task, difficulty):
+def _asset_evidence(source, task, difficulty, *, asset_snapshot=None):
     assets = source / "assets"
     receipt = assets / "runtime-assets.json"
     value = json.loads(receipt.read_text())
@@ -64,6 +65,7 @@ def _asset_evidence(source, task, difficulty):
                 or value.get("completed", {}).get(archive) is not True
                 or marker.read_text().strip() != _ASSET_REVISION):
             raise ValueError(f"RoboTwin asset receipt is incomplete: {archive}")
+    snapshot = asset_snapshot or AssetSnapshot(source, difficulty)
     embodiment = assets / "embodiments/aloha-agilex"
     files = {}
     for path in sorted(embodiment.rglob("*")):
@@ -73,12 +75,15 @@ def _asset_evidence(source, task, difficulty):
             files[str(path.relative_to(source))] = {"bytes": path.stat().st_size, "sha256": _sha(path)}
     if not files:
         raise ValueError("Missing bilateral embodiment files")
-    return {"receipt_path": str(receipt), "receipt_sha256": _sha(receipt), "receipt": value,
+    content = snapshot.binding(source, difficulty)
+    if asset_snapshot is None:
+        snapshot.check()
+    return {"content": content, "receipt_path": str(receipt), "receipt_sha256": _sha(receipt), "receipt": value,
             "required_archives": required, "embodiment_files": files,
-            "scope": "Fresh hashes of selected embodiment including configs/templates/meshes; archive receipt and revision markers for other assets, not a fresh whole-object/background rehash."}
+            "scope": "Fresh complete embodiment/object/condition-specific background and optional texture bytes, with bound local resource references."}
 
 
-def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-easy-hard.v2"):
+def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-easy-hard.v2", asset_snapshot=None):
     """Read pinned files and installed metadata without importing a simulator.
 
     Both the bounded subprocess probe and the native worker use this exact
@@ -127,6 +132,7 @@ def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-e
     implementation += [_ROOT / "local_platform/runners" / name for name in ("robotwin.py", "robocasa.py")]
     implementation += [_ROOT / "local_platform" / name for name in ("native_episode_media.py", "native_processes.py", "media.py", "runtime_paths.py")]
     implementation += sorted((_ROOT / "config/runtime-specs/robotwin").glob("*.json"))
+    implementation += [_ROOT / name for name in IMPLEMENTATION_FILES]
     identity.update(protocol_id=descriptor["id"], protocol_sha256=descriptor["sha256"],
                     protocol_file_sha256=_sha(descriptor_path),
                     platform_source_sha256={str(path.relative_to(_ROOT)): _sha(path) for path in implementation},
@@ -136,7 +142,7 @@ def inspect_runtime(source_path, task_id, difficulty, *, protocol_id="robotwin-e
                     installed_versions={dist.metadata["Name"].lower(): dist.version
                                         for dist in importlib.metadata.distributions()},
                     protocol_source_files_verified=len(frozen["files"]),
-                    runtime_assets=_asset_evidence(source, task, difficulty),
+                    runtime_assets=_asset_evidence(source, task, difficulty, asset_snapshot=asset_snapshot),
                     configuration=args, configuration_sha256=hashlib.sha256(
                         json.dumps(args, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
                     task_id=task_id, difficulty=difficulty, native_task_config=f"demo_{kind}",
