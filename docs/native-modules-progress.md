@@ -3364,3 +3364,20 @@ GR00T首次前向后nvidia-smi为6650MiB，OFT为16124MiB；这只证明模型�
 首轮受限沙箱线程等待已中断，不计通过。详见[回归与补验范围](validation/validation-evaluation-maintenance-regression-20261113.json)。
 
 服务尚待以GPU0可见性恢复；正式计划、原生闭环和全量评测没有被这些测试代替。
+
+### GPU0服务恢复与前端重新提交
+
+G1服务以CUDA_VISIBLE_DEVICES=0、MUJOCO_EGL_DEVICE_ID=0恢复，PID1059556；
+原数据库保持不变。通过真实浏览器重新验证RoboCasa f3fc4d7ad3734750与RoboTwin
+6411836ad19b492a，均READY，仅表示真实观测与前向通过。前端创建了新RoboCasa
+pretrain/target各2500例、RoboTwin10000例和RoboDojo6300例四份完整方案。
+
+其中RoboCasa pretrain已冻结并按原604800秒/8MiB预算从前端提交：执行
+rcs-58db02fbe4754c6b87e10e66b03ccd86，尝试515a3878ed5c48ee，目前原生评测中。
+实际嵌套策略进程1066835只在GPU0分配8600MiB；该采样不是整段峰值，也不是全量
+完成证据。外层1066762是原生worker，不能将它误作策略PID采样。复用既有读回器，
+独立只读监测服务每300秒检查此执行，终态后审计结果、案例与录像。其他三份新方案
+尚未创建/提交执行，不能把已保存计划算成已运行。详见[前端接续记录](validation/validation-evaluation-maintenance-frontend-20261113.json)。
+
+本轮完整回归的61742个临时文件已保存逐文件清单，低优先级清理仍在进行；未宣称
+已经全部回收。正式结果、权重、资产、安装缓存及失败复现记录均保留。

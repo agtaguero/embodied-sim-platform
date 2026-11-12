@@ -1,0 +1,121 @@
+{
+  "at": "2026-11-12T17:54:54.904647+00:00",
+  "status": "frontend_full_execution_started_not_complete",
+  "branch": "codex/native-evaluation",
+  "code_commit": "448494d",
+  "server": "MainPID=1059556\nEnvironment=SIM_PLATFORM_DATA=/home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-live DISPLAY=:1 SIM_PLATFORM_LD_LIBRARY_PATH=/usr/local/cuda-13.0/lib64: CUDA_VISIBLE_DEVICES=0 MUJOCO_EGL_DEVICE_ID=0\nActiveState=active\nInvocationID=8f507104e6274f0da3706ac4665ef454\n",
+  "models": {
+    "robocasa": {
+      "id": "f3fc4d7ad3734750",
+      "status": "READY",
+      "validation_stage": "complete",
+      "finished_at": "2026-11-12T17:38:25.670310+00:00",
+      "identity_sha256": "1092532cc35e29edce97f63c69da2d92cee815a62a7357c781217e9542c042cf",
+      "qualification_sha256": "81a472e09d25f8ee3807a6f20ff0e78e77112943bcf9ebd3d2f7df4f85239220",
+      "native_control_verified": false,
+      "shape": [
+        50,
+        12
+      ],
+      "finite": true
+    },
+    "robotwin": {
+      "id": "6411836ad19b492a",
+      "status": "READY",
+      "validation_stage": "complete",
+      "finished_at": "2026-11-12T17:46:41.354311+00:00",
+      "identity_sha256": "5185f1d3daee2728714a85a38e52cec824f698fb3e4f9e1b2dbb122d4f39c016",
+      "qualification_sha256": "752774740c05d8160ddb237801e7166d1a06776063eb7ebd7f97cc87325ca761",
+      "native_control_verified": false,
+      "shape": [
+        50,
+        14
+      ],
+      "finite": true
+    }
+  },
+  "frontend_created_plans": {
+    "robocasa_pretrain": {
+      "id": "pp-7e47253ddacd46a1aaa2b947ce534eec",
+      "cases": 2500
+    },
+    "robocasa_target": {
+      "id": "pp-45822830864241cdb8068a835a526d97",
+      "cases": 2500
+    },
+    "robotwin": {
+      "id": "pp-fb088e697cde4e1fb8dd12cac65a8e97",
+      "cases": 10000
+    },
+    "robodojo": {
+      "id": "pp-73fdefbcc45d43f09a8490f9c34f98a7",
+      "cases": 6300
+    }
+  },
+  "current_execution": {
+    "id": "rcs-58db02fbe4754c6b87e10e66b03ccd86",
+    "run_id": "515a3878ed5c48ee",
+    "status": "running",
+    "phase": "evaluating",
+    "requested_cases": 2500,
+    "wall_seconds": 604800,
+    "log_bytes": 8388608,
+    "model_id": "f3fc4d7ad3734750",
+    "evaluation_seed": 7,
+    "frontend_created_and_submitted": true
+  },
+  "actual_policy_gpu": {
+    "at": "2026-11-12T17:52:34.006252+00:00",
+    "run_id": "515a3878ed5c48ee",
+    "policy_pid": 1066835,
+    "compute_allocations": [
+      "1066835, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 8600 MiB"
+    ],
+    "cuda_visible_devices": "0",
+    "mujoco_egl_device_id": "0",
+    "ancestry": [
+      {
+        "pid": 1066835,
+        "ppid": 1066762,
+        "start_ticks": 5795361,
+        "command": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-pi05-robocasa/bin/python -u -m local_platform.robocasa_execution.policy worker --binding /home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-live/models/f3fc4d7ad3734750/robocasa-binding.json --parent-pid 1066762 --startup-gate-fd 5 "
+      },
+      {
+        "pid": 1066762,
+        "ppid": 1059556,
+        "start_ticks": 5795114,
+        "command": "/home/byd/Projects/sim-platform/.runtimes/envs/robocasa/bin/python -u -m local_platform.robocasa_serial.worker --request /home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-live/runs/515a3878ed5c48ee/native/request.json --identity d2bda526193c6b0af70322809e18b979a7166d8c895d575ca4939d0916917cb7 --output /home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/robodojo-live/runs/515a3878e"
+      },
+      {
+        "pid": 1059556,
+        "ppid": 3098,
+        "start_ticks": 5707024,
+        "command": ".venv/bin/python -m uvicorn local_platform.server:app --host 127.0.0.1 --port 8080 "
+      }
+    ],
+    "scope": "Current nested policy process actual allocation; not whole-run peak or completed native acceptance",
+    "sampling_correction": "Outer owned PID1066762 is the native worker; policy is its descendant with a separate process group."
+  },
+  "readback_monitor": {
+    "unit": "sim-platform-g1-robocasa-maintenance-readback.service",
+    "script": ".local-data/maintenance/native-modules-20261108/g1-robocasa-maintenance-watch.py",
+    "sha256": "25d6f099d082eef7f9ff8d58620fd728fc2ef730da59601c0133cbb3e3274abf",
+    "interval_seconds": 300,
+    "read_only": true,
+    "pid": 1067452,
+    "first_observed_phase": "evaluating"
+  },
+  "browser_evidence": {
+    "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-new-full-running.jpg",
+    "sha256": "c429b653d7f1e39e8b49579d420b7ed2442017708d4d94ac307423e0be5b0b02",
+    "scope": "Actual restored desktop running view; prior responsive/zoom suite reused because frontend commit remains63067ab"
+  },
+  "pending": [
+    "RoboCasa current 2500-case run and readback not complete",
+    "Target2500, RoboTwin10000 and RoboDojo6300 plans saved but their new execution records/submissions remain to do",
+    "LIBERO default20-lane OFT/GR00T and GPU-isolated pi05 full scopes still require sufficient separate GPU resources",
+    "Formal native parity/comparable-score gates remain as documented, no new official pass granted",
+    "Main not merged and branches retained because whole G1 native acceptance remains incomplete",
+    "Large synthetic fixture cleanup still running; 61742 files/842304051 bytes were inventoried, not claimed fully removed"
+  ]
+}
