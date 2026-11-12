@@ -1,0 +1,68 @@
+{
+  "observed_at": "2026-11-12T21:52:15.704629+00:00",
+  "code_commit": "33e8aa5",
+  "status": "all_recorded_native_actions_exactly_reproduced_by_both_official_actors",
+  "device": "cuda:0",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "torch_version": "2.9.0+cu128",
+  "execution_id": "msk-2769319175304e0ca0831a5bc22ae6e2",
+  "checkpoint_bindings": 26,
+  "cases": 520,
+  "steps": 35800,
+  "batch_size": 1,
+  "original_sources": [
+    "ppo.py Agent.get_action(deterministic=True)",
+    "ppo_fast.py Agent.actor_mean"
+  ],
+  "scope": "Unmodified source definitions extracted by AST; independently reload each fixed checkpoint; replay every original obs[0:T], no simulator. Both official actors equal each other and all original recorded GPU action vectors exactly.",
+  "max_absolute_difference": 0.0,
+  "exact_action_vectors": 35800,
+  "integrity": {
+    "catalog_sha256": "68f148b74e9c961aaff96b28857c696b6aacf878e60dd2a3c68febd70fa8e02b",
+    "readback_sha256": "25b3883ea8adf96779bb8072e33c75053aa0888935075701a8ce24125f47dc4c",
+    "trajectory_and_checkpoint_sha_checked": true,
+    "raw_float32_inputs_and_outputs": true,
+    "clipping_or_padding_added": false
+  },
+  "resources": {
+    "gpu": 0,
+    "prelaunch_gpu_free_mib": 8293,
+    "torch_allocator_fraction": 0.08,
+    "cpu_quota_percent": 100,
+    "memory_max_gib": 4,
+    "runtime_max_seconds": 240,
+    "service": "sim-platform-g1-maniskill-recorded-action-audit.service",
+    "invocation_id": "9c54904670fe422f9f5acf3def9642ee",
+    "terminal_observed": true,
+    "report_complete": true
+  },
+  "limits": [
+    "Only recorded observations; no independent reset or physics trajectory replay.",
+    "Not equivalence of the ppo.py and ppo_fast.py evaluator loops.",
+    "Official-score comparability remains false; frozen qualification flags unchanged.",
+    "Prior CPU result is retained, including nonzero CPU/GPU differences."
+  ],
+  "cleanup": "No large generated arrays, datasets or model copies. Retain small audit script/report/log and original acceptance inputs.",
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-recorded-action-gpu-audit.py",
+      "bytes": 6560,
+      "sha256": "98fdb88ca5d073513c4a1f7f910674881ab691f991e4f2dde2ea6ab16783a5cc"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-recorded-action-gpu-audit.log",
+      "bytes": 17823,
+      "sha256": "35546c97d858f692f3d087954ab543f6d166bcc76f46cef4adf53dd5f884fede"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-recorded-action-gpu-audit.json",
+      "bytes": 20040,
+      "sha256": "f8b84be2dfe3ba8bb49a82251745cb1009bb764d9c83715fc7a42f459bd3a009"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-recorded-action-gpu-unit.log",
+      "bytes": 458,
+      "sha256": "54e1ed8aab548d62289b78438516a52b863435a032e91eb569dfc6bc8f1a8328"
+    }
+  ]
+}
