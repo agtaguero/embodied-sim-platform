@@ -1,0 +1,62 @@
+{
+  "schema": "robocasa-native-factory-body-load.v1",
+  "status": "loaded_cpu_without_inference",
+  "scope": "Load the original RoboCasa factory function body on CPU, without inference.\n\nThe full upstream module cannot import with its pinned NumPy dependency pair.\nThis diagnostic compiles the whole unchanged factory body, using real upstream\nmodules and checkpoint normalization instead of training-dataset acquisition.\nIt verifies independent weight construction, not full-module import, GPU output\nparity, native evaluator equivalence or an official score.\n",
+  "binding_sha256": "1092532cc35e29edce97f63c69da2d92cee815a62a7357c781217e9542c042cf",
+  "script_sha256": "9ee4f0cb1a6015a26ff7d28c4d7881c768788c83c0142cf536477f91a02b00f2",
+  "configuration_helper_sha256": "9400ce0bfbdc007b70072dae3bf43275f65fd637ac3c1546beb550d44f5e069b",
+  "sources": {
+    ".runtimes/sources/openpi-robocasa-source/src/openpi/training/config.py": "b82bd22cfc12abb3e71faf486193f619ecad2aeb525d2a7dc619028ca419c1da",
+    ".runtimes/sources/openpi-robocasa-source/src/openpi/policies/policy_config.py": "e159a01492d32dbfd7df83857b2a4d3d85d70d2ca137ad91eb7fef91e9652d8f"
+  },
+  "checkpoint_revision": "c484448aba1a9b60a04c9b0ca117241518ea69f3",
+  "source_revision": "5a6beda9ff99da30b4e1b59320f6a32971d7c397",
+  "norm_stats_sha256": "4aed1af411bd0e0f49d2b0e6d6832b11b8682917231a07173fbc30fd493bbdee",
+  "tokenizer_sha256": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6",
+  "device": "TFRT_CPU_0",
+  "factory_seconds": 87.94907246799994,
+  "parameter_leaves": 51,
+  "parameter_elements": 3353433872,
+  "parameter_bytes": 6706867744,
+  "parameters_sha256": "f76b8d9edd0289acd1930aac56cb86cefd744440b89b7af582286a3095ccc4f4",
+  "initial_rng": [
+    0,
+    0
+  ],
+  "model_loads": 1,
+  "real_forwards": 0,
+  "training_dataset_metadata": "Checkpoint norm stats supplied to original data-config base; training data paths omitted.",
+  "factory_body_weight_loading_verified": true,
+  "full_upstream_module_import_verified": false,
+  "gpu_output_parity_verified": false,
+  "official_evaluation_verified": false,
+  "date": "2026-11-13",
+  "git_base": "114df16",
+  "raw_summary": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-native-loader-cpu-1/summary.json",
+  "raw_parameters": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-native-loader-cpu-1/parameters.json",
+  "raw_log": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-native-loader-cpu-1.log",
+  "service": {
+    "name": "sim-platform-g1-robocasa-native-loader.service",
+    "pid": 1126008,
+    "exit_status": 0,
+    "start_local": "2026-11-13 03:28:16",
+    "end_local": "2026-11-13 03:31:50",
+    "journal_memory_peak": "7.8G",
+    "journal_swap_peak": "0B",
+    "cpu_seconds": 37.467
+  },
+  "validation": {
+    "syntax_compile": "passed for both changed validation scripts",
+    "raw_report_hashes_and_parameter_totals": "passed",
+    "production_code_changed": false,
+    "platform_loader_parameter_equality_verified": false,
+    "inference_graph_refactor_executed": false
+  },
+  "cleanup": {
+    "removed_files": 1,
+    "removed_bytes": 4264023,
+    "scope": "Duplicate diagnostic tokenizer only; original tokenizer and installation caches retained.",
+    "plan": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-native-loader-cleanup-plan.json",
+    "journal": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-native-loader-cleanup.jsonl"
+  }
+}

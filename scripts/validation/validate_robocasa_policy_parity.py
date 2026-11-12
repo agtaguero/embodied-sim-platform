@@ -26,12 +26,12 @@ sys.path.insert(0, str(ROOT / "scripts/QA"))
 from _pi05_common import official_functions, sha256
 
 
-def original_graph(backend, binding):
+def original_configuration(binding):
     import tyro
     from typing_extensions import override
     from openpi import transforms
     from openpi.models import model, pi0_config, tokenizer
-    from openpi.policies import policy, robocasa_policy
+    from openpi.policies import robocasa_policy
     from openpi.shared import normalize
 
     source = Path(binding["source_root"])
@@ -60,7 +60,17 @@ def original_graph(backend, binding):
     # Supply the checkpoint stats to bypass training-dataset metadata acquisition.
     # The original class still constructs all inference transforms and defaults.
     data = namespace["LeRobotRobocasaDataConfig"](
-        base_config=namespace["DataConfig"](norm_stats=stats)).create(Path("."), config)
+        base_config=namespace["DataConfig"](norm_stats=stats))
+    return SimpleNamespace(model=config, data=data, assets_dirs=Path("."), policy_metadata={}), stats, [config_path, factory_path]
+
+
+def original_graph(backend, binding):
+    from openpi import transforms
+    from openpi.policies import policy
+
+    train_config, stats, sources = original_configuration(binding)
+    config_path, factory_path = sources
+    data = train_config.data.create(train_config.assets_dirs, train_config.model)
     factory = next(node for node in ast.parse(factory_path.read_text()).body
                    if isinstance(node, ast.FunctionDef) and node.name == "create_trained_policy")
     returns = [node for node in factory.body if isinstance(node, ast.Return)]
@@ -72,7 +82,7 @@ def original_graph(backend, binding):
         "_policy": policy, "model": backend.policy._model, "transforms": transforms,
         "repack_transforms": transforms.Group(), "default_prompt": None,
         "data_config": data, "norm_stats": stats, "sample_kwargs": None,
-        "train_config": SimpleNamespace(policy_metadata={}),
+        "train_config": train_config,
         "is_pytorch": False, "pytorch_device": None,
     })
     return graph, [config_path, factory_path]
