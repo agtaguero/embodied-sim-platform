@@ -3304,3 +3304,16 @@ align_blocks/seed0 的尝试 df6033fcf2a4418f 完成原生50例：成功0、任�
 读取固定checkpoint进行预检，并非据排队状态推断停滞。每项复查整个冻结计划的资产
 与三个checkpoint存在交接开销，后续须继续评估复用摘要的安全边界；当前未热改在途
 代码或跳过完整性检查。结果与图像抽查范围见[首项完整配置记录](validation/validation-robodojo-first-full-configuration-20261113.json)。
+
+### RoboDojo 摘要复用候选（尚未部署）
+
+为减少上述重复读盘，在独立工作区 `/tmp/sp-robodojo-artifact-verification-20261113`
+从09dd1f0派生 `codex/robodojo-artifact-verification`，提交0e7adc0。仅缓存当前进程已
+读取的文件摘要，键包含路径、设备、inode、mode、大小、mtime、ctime及Git/LFS模式；
+每次仍检查路径、setup锁、官方清单、安装报告及期望摘要，命中后再核对文件身份。
+25项定向测试通过，覆盖同大小修改并恢复mtime、缓存读取期间变更、软链接替换、
+清单/报告篡改及Git blob模式。两轮临时fixture共165文件、27027字节，在无运行引用
+且保存清单后清理。证据位于维护目录 `robodojo-artifact-cache-20261113/`。
+
+候选未合入当前运行分支或main；实现身份变化后须新预检、新计划与原生验收，真实
+完整资产时序及集成回归仍待验证。seed1已按原代码进入原生评测，没有热换输入身份。
