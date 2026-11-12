@@ -31,7 +31,7 @@
 | G1 入口/生命周期/前端 | 新入口和取消/恢复检查已实现；3093cbc修复零案例失败误用ManiSkill口径，前端295项与构建通过，真实失败页桌面/窄屏通过 | 当前完整平台回归8170通过/0失败/1环境限定跳过；阶段最终汇总尚待原生完整结果 |
 | LIBERO | π0.5旧完整2600例结果及录像已读回；三模型前向和有限范围策略输出对照有证据 | 旧π0.5执行曾分配两张GPU，不能冒充当前GPU0隔离验收；OFT/GR00T完整200例失败，20环境渲染与策略合计超过单卡容量；原生等价/协议比较仍有限 |
 | RoboTwin | 旧身份7500例已读回；完整资产身份修复58a717f已部署，新资格READY；前端新10000例全部入队 | 新身份100配置仍排队；旧取消25配置不计完成，新完整结果与原生等价待验 |
-| RoboCasa | 新资格READY；前端pretrain/target各2500例均提交；pretrain首任务50例及50录像已独立读回 | pretrain运行、target排队；补齐诊断依赖后确认官方模块有NumPy锁版本冲突（OpenPI1.26.4/RoboCasa2.2.5）；同实例6次对照不等于独立加载或全流程验收 |
+| RoboCasa | 新资格READY；前端pretrain/target各2500例均提交；pretrain前三任务150例及150录像已独立读回 | pretrain运行、target排队；补齐诊断依赖后确认官方模块有NumPy锁版本冲突（OpenPI1.26.4/RoboCasa2.2.5）；同实例6次对照不等于独立加载或全流程验收 |
 | ManiSkill / SimplerEnv | 520例/576例完成，零执行异常，1096段录像完整读回 | 官方流程/成绩可比范围仍需最终逐项汇总，不自动提升为官方成绩复现 |
 | RoboDojo | 驱动580.178.04/Isaac Sim5.1保持；完整资产缓存核验冷/热摘要一致；前端54配置×3seed、6300例全部提交 | 新身份162项排队；旧2配置100例仅为局部证据；完整范围、跨进程差异与资格待最终验收 |
 | G2 原生合成 | 独立分支和工作区负责，接续信息在其docs/native-synthesis-progress.md | 此工作区不重复修改；最终集成尚未完成 |
@@ -66,6 +66,7 @@ API为准；启动、READY、排队、局部完成均不等于全量通过。维
 - [LIBERO单卡资源诊断](validation/validation-libero-memory-diagnosis-20261113.json)
 - [RoboTwin/RoboCasa新队列](validation/validation-evaluation-full-queue-followup-20261113.json)
 - [RoboDojo新队列与seed绑定](validation/validation-robodojo-maintenance-queue-20261113.json)
+- [RoboCasa前三任务读回](validation/validation-robocasa-completed-prefix-20261113.json)
 - [RoboCasa首任务读回及工厂导入限制](validation/validation-robocasa-first-full-task-20261113.json)
 
 历史永久删除没有获得本轮具体范围确认，继续保留，不询问。已终止的临时pytest
