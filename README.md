@@ -1,6 +1,6 @@
 # 具身仿真平台 · 本地工作台
 
-当前版本 **0.11.0-dev**。平台统一管理 **RoboCasa、LIBERO、RoboTwin、ManiSkill、SimplerEnv** 的原生任务、独立运行环境、执行记录、预览和录像。
+当前版本 **0.11.0-dev**。平台管理 **RoboCasa、LIBERO、RoboTwin、ManiSkill、SimplerEnv** 的原生任务、独立运行环境、执行记录、预览和录像，并接入 **RoboDojo** 原生评测。新版六基准评测仍在完整验收中，逐项范围与缺口见[验收清单](docs/native-evaluation-acceptance.md)。
 
 ## 工程结构
 
@@ -27,7 +27,7 @@
 
 完整任务名称、套件、原生 ID、时长及上游身份记录在 `config/runtime-specs/<benchmark>/tasks.json`。ManiSkill 2 软体任务不属于 ManiSkill 3.0.1 的这份发布清单。
 
-Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab、Isaac Cartpole 已从活动目录和新运行入口移除；倒立摆 CEM 训练、线性权重导入及执行实现已删除。当前仅保留 π0.5、GR00T N1.7、OpenVLA-OFT 三算法；旧运行及验收记录仅作历史证据。
+Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab、Isaac Cartpole 已从活动目录和新运行入口移除；倒立摆 CEM 训练、线性权重导入及执行实现已删除。新版评测按具体检查点登记 π0.5、GR00T N1.7、OpenVLA-OFT、Octo 和 PPO 的原生组合；LIBERO专用权重不再作为跨基准实验能力展示。旧运行及验收记录仅作历史证据。
 
 ## 启动与安装
 
@@ -38,13 +38,13 @@ Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab�
 
 打开 [本地工作台](http://127.0.0.1:8080)。控制面使用 React、FastAPI、SQLite；原生仿真在各自独立 Python 进程运行。运行结果、日志和媒体保存在 `.local-data/`。
 
-安装全部目标基准的独立环境和运行资产（不下载训练示范数据）：
+安装上述五套通用基准的独立环境和运行资产（不下载训练示范数据）：
 
 ```bash
 ./scripts/setup/setup_benchmarks.sh all
 ```
 
-也可以将 `all` 替换为 `robocasa`、`libero`、`robotwin`、`maniskill` 或 `simpler` 单独安装。各基准的源码、依赖和资产要求不同；安装失败会明确保留错误，不以目录存在代替执行通过。已有源码版本不同的 checkout 不会被静默重置。详情见 [五套基准接入说明](docs/benchmarks.md)。
+也可以将 `all` 替换为 `robocasa`、`libero`、`robotwin`、`maniskill` 或 `simpler` 单独安装。各基准的源码、依赖和资产要求不同；安装失败会明确保留错误，不以目录存在代替执行通过。已有源码版本不同的 checkout 不会被静默重置。详情见 [五套基准接入说明](docs/benchmarks.md)。RoboDojo采用独立的锁定源码、资产和策略安装，见[原生接入说明](docs/robodojo-native-readiness.md)。
 
 ## 使用
 
@@ -56,15 +56,17 @@ Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab�
 - **整套运行**：一次冻结所选套件的全部任务，按各任务默认时长排队；可查询、取消并查看每项结果。任何选定任务未就绪时整套拒绝，不静默跳过。
 - **画面与结果**：原生预览、逐回合 MP4、回放、下载、日志、配置和执行身份。
 - **运行记录管理**：默认每页 10 条，可切换 20 / 50 条，支持全量历史搜索与状态筛选；环境和模型批次内的任务也按页显示。已结束的运行可通过删除按钮清理，确认后同步删除本地日志、媒体、结果及运行记录。执行中或尚在收尾的运行不能删除；所属批次保留原计划规模并标记已清理数量，不再生成完整汇总成绩。历史数据由用户手动选择删除，不按时间自动清理。
-- **模型评测**：复用 GR00T N1.7、π0.5、OpenVLA-OFT 的本地权重，通过独立模型进程与观测/控制转换接入五个 Benchmark。支持单任务和套件计划、兼容状态、批次进度与取消；缺资产项保留排除原因，已就绪任务可先执行。仅显示每种算法最新的 READY 注册模型。
+- **模型评测**：选择固定检查点与官方参考或自定义方案，经兼容性核验后冻结并提交各基准原生执行。展示配置进度、原生日志、案例结果及对应录像；失败或取消配置显式重试，保留旧尝试。原生evaluator负责控制与评分规则，READY、完整执行、读回及官方成绩可比分别记录。支持范围见[算法与原生接口](docs/generic-policy-io.md)。
 - **数据合成**：按已验证的任务／方法／后端配方冻结计划，运行脚本专家或示范扩增，记录候选拒绝、预算、取消与重试。支持 ManiSkill / RoboTwin 原生专家适配，以及独立 Panda 推方块任务在 MuJoCo / Isaac Sim 的脚本和扩增；逐任务实际开放范围见页面覆盖表。
 - **数据集**：独立保存带来源和划分的无损轨迹，导入人工示范 ZIP、下载数据、逐帧查看真实 RGB。数据合成不复用评测短步通过状态；全任务与跨引擎覆盖仍需逐项实现和验收。详见[数据合成与示范扩增](docs/data-generation.md)。
 
 任务的“可提交”表示通过当前依赖、源码及资产准入检查；全量原生执行证据与模型成绩分别记录。随机/零动作运行和套件批次是环境检查，不能作为模型排行榜成绩。RoboCasa 固定上游版本中 48 个注册任务没有公开的对应评测 horizon 映射，目录标记 `protocol_available=false`。
 
-本地 API 前缀 `/api`，可查看 [API 文档](http://127.0.0.1:8080/docs)。`/api/batches` 提供环境套件检查；`/api/evaluation-plans` 与 `/api/evaluation-batches` 提供独立的模型评测计划及批次。当前三算法与五 Benchmark 通过[通用观测/动作接口](docs/generic-policy-io.md)连接，坐标系、单位、末端参考点及夹爪语义由两侧显式适配。运行时仍采用本机执行队列；未实现多节点调度或断点续跑。
+本地 API 前缀 `/api`，可查看 [API 文档](http://127.0.0.1:8080/docs)。`/api/batches` 提供环境套件检查；`/api/protocol-plans` 管理版本化评测方案，各基准的 `*-executions` 接口负责原生执行、尝试和证据。固定资源实例评估使用 `/api/resource-evaluation`。平台采用本机执行队列，恢复与重试遵守各冻结原生合同；需要保持连续RNG的序列从规定的首例重跑。接口分工见[协议目录](docs/evaluation-protocol-catalog.md)和[算法接口](docs/generic-policy-io.md)。
 
 ## 验证与历史证据
+
+当前代码的[完整平台回归](docs/validation/validation-evaluation-final-platform-regression-20261113.json)为8170通过、0失败、1个环境限定模块跳过，另有同代码独立环境补验；[前端295项、构建与真实失败页验证](docs/validation/validation-native-empty-failure-ui-20261113.json)已完成。原生完整评测及资格缺口见[验收清单](docs/native-evaluation-acceptance.md)。以下保留历史接入记录，不作为新版通过依据。
 
 逐项原生检查已覆盖 [RoboCasa365 全量](docs/validation/validation-benchmarks-robocasa.json)、[LIBERO130 全量](docs/validation/validation-benchmarks-libero.json)及 [SimplerEnv 72 个入口](docs/validation/validation-benchmarks-simpler.json)。[ManiSkill 验收](docs/validation/validation-benchmarks-maniskill.json)记录 48/53 个任务及真实 CUDA 物理/视觉执行证据，另 5 个任务的官方资产源故障。[RoboTwin 验收](docs/validation/validation-benchmarks-robotwin.json)记录 5 个 clean 几何任务，余下任务仍需完整物体及背景资产。[HTTP 验收](docs/validation/validation-benchmarks-http.json)覆盖五套基准各一个原生任务、真实预览和完整批次提交。短步运行只验证接入可执行性，不是机器人任务完成成绩。
 
@@ -76,9 +78,9 @@ npm run build
 
 [原公开 VLA 验收](docs/vla-models.md)、[三个模型同案例证据](docs/validation/validation-vla-same-case.json)保留原始身份和结果。完整模型与任务兼容性以相应协议及真实运行证据为准。
 
-[新跨基准真实模型验收](docs/validation/validation-model-benchmark-integration.json)记录三套原权重重新验证，以及 π0.5 在五套基准、OFT 在 ManiSkill、GR00T 在 Simpler 的七次真实短闭环。每项仅执行两条原生命令，校验动作证据和视频完成状态；这是接入验收，不是任务能力或全套件成绩。
+[历史跨基准真实模型验收](docs/validation/validation-model-benchmark-integration.json)记录三套原权重重新验证，以及 π0.5 在五套基准、OFT 在 ManiSkill、GR00T 在 Simpler 的七次真实短闭环。每项仅执行两条原生命令，校验动作证据和视频完成状态；这是接入验收，不是任务能力或全套件成绩。
 
-[资产更新后的复查](docs/validation/validation-model-benchmark-assets-refresh.json)：RoboTwin clean/randomized 各 50 项已通过资产准入，三套模型完成新资产下的三次真实短闭环；固定种子初始化失败单独保留。ManiSkill 仍有 5 项缺资产。评测页显式刷新会立即重新检测，兼容显示与实际运行条件保持一致。
+[资产更新后的复查](docs/validation/validation-model-benchmark-assets-refresh.json)：RoboTwin clean/randomized 各 50 项已通过资产准入，三套模型完成新资产下的三次真实短闭环；固定种子初始化失败单独保留。该次记录中ManiSkill还有5项缺资产；记录中的准入与页面状态仅对应当时身份，当前资格须重新核验。
 
 [通用协议迁移验收](docs/validation/validation-generic-policy-io.json)：644 项测试通过；三模型重新验证且权重未变；三算法 × 五 Benchmark 的 15 项真实两步闭环及动作记录、视频校验全部通过。另有 8 个原生探针覆盖夹爪、相机和规划拒绝。跨机器人映射仍属实验性适配，不代表全任务成功率。
 
