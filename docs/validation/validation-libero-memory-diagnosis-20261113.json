@@ -1,0 +1,241 @@
+{
+  "at": "2026-11-12T17:22:42.967229+00:00",
+  "status": "resource_diagnosis_complete_formal_evaluations_still_failed",
+  "code_head": "7a0dea5",
+  "models": {
+    "groot17-libero10": {
+      "model": "groot17-libero10",
+      "pid": 1032467,
+      "cuda_visible_devices": "0",
+      "stages": [
+        {
+          "stage": "before_load",
+          "time": 1794503861.7880175,
+          "allocated": 0,
+          "reserved": 0,
+          "peak_allocated": 0,
+          "peak_reserved": 0,
+          "free": 24817500160,
+          "total": 25250627584,
+          "gpu_processes": "1032467, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 386 MiB\n"
+        },
+        {
+          "stage": "after_load",
+          "time": 1794503940.6207376,
+          "allocated": 6307177984,
+          "reserved": 6392119296,
+          "peak_allocated": 6307177984,
+          "peak_reserved": 6392119296,
+          "free": 18425380864,
+          "total": 25250627584,
+          "gpu_processes": "1032467, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 6482 MiB\n"
+        },
+        {
+          "stage": "after_first_forward",
+          "time": 1794503942.3422127,
+          "allocated": 6316746752,
+          "reserved": 6482296832,
+          "peak_allocated": 6387444736,
+          "peak_reserved": 6482296832,
+          "free": 18249220096,
+          "total": 25250627584,
+          "gpu_processes": "1032467, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 6650 MiB\n"
+        },
+        {
+          "stage": "after_empty_cache",
+          "time": 1794503942.4477568,
+          "allocated": 6316746752,
+          "reserved": 6394216448,
+          "peak_allocated": 6387444736,
+          "peak_reserved": 6482296832,
+          "free": 18337300480,
+          "total": 25250627584,
+          "gpu_processes": "1032467, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 6566 MiB\n"
+        },
+        {
+          "stage": "after_second_forward",
+          "time": 1794503942.5212696,
+          "allocated": 6316746752,
+          "reserved": 6482296832,
+          "peak_allocated": 6387444736,
+          "peak_reserved": 6482296832,
+          "free": 18249220096,
+          "total": 25250627584,
+          "gpu_processes": "1032467, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 6650 MiB\n"
+        }
+      ],
+      "scope": "Development memory diagnostic only, no native evaluation or formal qualification",
+      "repeat_max_abs_difference": 0.0,
+      "action_shape": [
+        16,
+        7
+      ],
+      "status": "completed_model_only_diagnostic"
+    },
+    "oft-libero10": {
+      "model": "oft-libero10",
+      "pid": 1033316,
+      "cuda_visible_devices": "0",
+      "stages": [
+        {
+          "stage": "before_load",
+          "time": 1794503982.9370773,
+          "allocated": 0,
+          "reserved": 0,
+          "peak_allocated": 0,
+          "peak_reserved": 0,
+          "free": 24817500160,
+          "total": 25250627584,
+          "gpu_processes": "1033316, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 386 MiB\n"
+        },
+        {
+          "stage": "after_load",
+          "time": 1794504013.2001748,
+          "allocated": 15465427456,
+          "reserved": 15508439040,
+          "peak_allocated": 15465427456,
+          "peak_reserved": 15508439040,
+          "free": 9309061120,
+          "total": 25250627584,
+          "gpu_processes": "1033316, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 15176 MiB\n"
+        },
+        {
+          "stage": "after_first_forward",
+          "time": 1794504014.767157,
+          "allocated": 15473947136,
+          "reserved": 16408117248,
+          "peak_allocated": 16074362880,
+          "peak_reserved": 16408117248,
+          "free": 8315011072,
+          "total": 25250627584,
+          "gpu_processes": "1033316, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 16124 MiB\n"
+        },
+        {
+          "stage": "after_empty_cache",
+          "time": 1794504014.8833055,
+          "allocated": 15473947136,
+          "reserved": 15529410560,
+          "peak_allocated": 16074362880,
+          "peak_reserved": 16408117248,
+          "free": 9193717760,
+          "total": 25250627584,
+          "gpu_processes": "1033316, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 15286 MiB\n"
+        },
+        {
+          "stage": "after_second_forward",
+          "time": 1794504015.006065,
+          "allocated": 15473947136,
+          "reserved": 16408117248,
+          "peak_allocated": 16074362880,
+          "peak_reserved": 16408117248,
+          "free": 8315011072,
+          "total": 25250627584,
+          "gpu_processes": "1033316, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 16124 MiB\n"
+        }
+      ],
+      "scope": "Development memory diagnostic only, no native evaluation or formal qualification",
+      "repeat_max_abs_difference": 0.0,
+      "action_shape": [
+        8,
+        7
+      ],
+      "status": "completed_model_only_diagnostic"
+    }
+  },
+  "renderer": {
+    "measurements": [
+      {
+        "stage": "before_native_evaluator",
+        "time": 1794504049.9314778,
+        "pid": 1033885,
+        "gpu_processes": "",
+        "gpu_memory": "0, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 19 MiB, 24062 MiB\n1, GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2, 1384 MiB, 22665 MiB\n"
+      },
+      {
+        "stage": "after_native_20_lane_reset_and_warmup",
+        "time": 1794504079.3177714,
+        "pid": 1033885,
+        "gpu_processes": "",
+        "gpu_memory": "0, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 18797 MiB, 5285 MiB\n1, GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2, 1384 MiB, 22665 MiB\n"
+      },
+      {
+        "stage": "after_native_evaluator_closed",
+        "time": 1794504083.7082977,
+        "pid": 1033885,
+        "gpu_processes": "",
+        "gpu_memory": "0, GPU-f709c2e7-cdfa-0994-c589-ebe7e7031e2f, 19 MiB, 24062 MiB\n1, GPU-22041cfc-342e-18c0-e2e4-1ec90be54dd2, 1384 MiB, 22665 MiB\n"
+      }
+    ],
+    "configuration": {
+      "native_evaluator": "locked LIBERO metric.py",
+      "num_procs": 20,
+      "n_eval": 20,
+      "max_steps": 1,
+      "task": "LIBERO-10 task 0",
+      "policy": "zero actions, diagnostic only",
+      "native_reset_and_warmup": "unchanged"
+    },
+    "service_exit": 0,
+    "peak_observed_gpu0_mib": 18797,
+    "after_close_gpu0_mib": 19,
+    "score_not_used": true
+  },
+  "interpretation": [
+    "Measured model-only and renderer-only footprints exceed one 24GiB GPU when added; this is a capacity diagnosis, not a simultaneous successful run.",
+    "GR00T original failure explicitly reported CUDA OOM; OFT RPC timeout is consistent with insufficient combined headroom but its exact stall was not stack-traced.",
+    "empty_cache releases about 84MiB for GR00T and 838MiB for OFT; next forward reserves it again, insufficient to solve the joint capacity shortfall.",
+    "Model-side same-seed forwards before/after empty_cache agree exactly on this frozen fixture; not independent official implementation parity.",
+    "Do not lower native num_procs, change precision or alter camera rendering to manufacture official pass.",
+    "Full default 20-lane runs require separated policy/render GPU capacity or a larger GPU. Leave these failed budgets pending while other G1 combinations proceed."
+  ],
+  "changes_to_native_or_model_code": false,
+  "driver_changed": false,
+  "gpu1_used_by_diagnostic": false,
+  "cleanup": {
+    "model_processes_exited": true,
+    "renderer_service_inactive": true,
+    "gpu0_released": true
+  },
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/model-memory.py",
+      "sha256": "bb0f2dfcbe7f40e993a146b6cebd2e442ace3a2fbfe280f72b7112f7194fa245"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/renderer-memory.py",
+      "sha256": "8fc8423560a66caaa03256b87c6a5f01ba7a22d16a0ba77c59ea575ef1900b6b"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/groot17-libero10-memory.json",
+      "sha256": "34afe8ef68de9b4cd52bdc2e157e852338614207c0a68664141e46a32ec3ae5b"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/oft-libero10-memory.json",
+      "sha256": "76dd3c77a1ea8e00cd43c92eba0f8dfe3ff291c3adccb7de63c603dd7832d0ce"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/groot-memory.log",
+      "sha256": "50a257c404cfee962bba44bc4b69c1c4d90f8068c51016c0a971c0bbcd2d7044"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/oft-memory.log",
+      "sha256": "051ce38f450f343baafbab2918fcb720cb4a22b564cdeafd4704b56edaceba48"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/renderer-memory.jsonl",
+      "sha256": "3ef13ded24ad1380f1eb2876e2069deece72de4a2ff0c98ed9ee15058ce62e86"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/renderer-memory-result.json",
+      "sha256": "e29fada64b82054dffbaae4879c08715ed3a3546c574745ba4854262b5456dd6"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/renderer-memory-config.json",
+      "sha256": "76848eb9b5cd3033109ff9183a07f4ee5980d733bf70703a7ce0efec976643c2"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/renderer-memory.log",
+      "sha256": "8a6f8eadd66954cb4c9d985047fa76c0d8ab374a78f6fe93a5ec1c77fcf5f168"
+    }
+  ]
+}
