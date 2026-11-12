@@ -25,7 +25,7 @@
 | --- | --- | --- |
 | LIBERO | 旧π0.5运行2600例已完整读回；3模型有限前向对照 | 旧执行存在双GPU分配，不能当当前GPU0隔离验收；OFT/GR00T的20并行环境与策略合计超单卡容量；两项200例完整执行未通过 |
 | RoboTwin | 旧身份7500例读回；新10000例已排队 | 资产身份修复后的100配置完整结果与最终原生资格；旧取消25项不计完成 |
-| RoboCasa | pretrain/target各2500例均已提交；pretrain前三任务150例读回 | 两份完整序列；官方完整模块默认锁组合存在NumPy1.26.4/2.2.5冲突；原始工厂函数体在CPU独立加载成功，但尚无独立GPU输出/全流程等价证据 |
+| RoboCasa | pretrain/target各2500例均已提交；pretrain前三任务150例读回 | 两份完整序列；生产环境NumPy1.26.4与完整模块仍冲突；临时NumPy2.2.5组合已完整导入并独立CPU加载，51叶参数与此前加载一致；需显式提供检查点统计，独立GPU输出/全流程等价仍待验 |
 | ManiSkill | 前端自定义26绑定/11任务/520例完成，轨迹与录像完整读回 | 26组人工state对照与PushCube两回合对照的范围有限，不能外推全部轨迹等价；无同身份官方分数 |
 | SimplerEnv | 24调用/576例完整运行及录像读回 | RNG2原生重复与跨进程输出存在差异，同实例RPC对照通过仍有边界；发布表未固定全部检查点/资产身份，成绩不可直接等同 |
 | RoboDojo | 新6300例/162配置已排队；旧2配置100例读回 | 新完整范围、独立进程差异和正式资格汇总 |
@@ -43,7 +43,8 @@ ManiSkill的520例为本项目自定义覆盖范围，不是统一官方榜单�
   [六基准真实缩放](validation/validation-native-browser-zoom-20261112.json)。
 - [LIBERO资源诊断](validation/validation-libero-memory-diagnosis-20261113.json)、
   [RoboCasa工厂锁冲突](validation/validation-robocasa-factory-import-conflict-20261113.json)、
-  [工厂函数体CPU独立加载](validation/validation-robocasa-native-factory-load-20261113.json)。
+  [工厂函数体CPU独立加载](validation/validation-robocasa-native-factory-load-20261113.json)、
+  [完整模块NumPy2诊断](validation/validation-robocasa-native-numpy2-loader-20261113.json)。
 - [新RoboTwin/RoboCasa队列](validation/validation-evaluation-full-queue-followup-20261113.json)、
   [新RoboDojo队列](validation/validation-robodojo-maintenance-queue-20261113.json)、
   [RoboCasa前三任务读回](validation/validation-robocasa-completed-prefix-20261113.json)。
