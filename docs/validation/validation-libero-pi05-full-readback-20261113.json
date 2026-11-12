@@ -1,0 +1,224 @@
+{
+  "observed_at": "2026-11-12T16:27:38.480748+00:00",
+  "status": "passed_native_results_and_media_readback_with_numerical_warnings",
+  "execution_id": "lbr-63d2b67549b64f5fb5a264486f162630",
+  "run_id": "a003d22afe0c4063",
+  "model_id": "8cf882009a85405e",
+  "plan_id": "pp-a7e51a2a112c48e0b65550d01b154797",
+  "plan_sha256": "e1ba302ca32a032006062b48b065498b90d582876588af1a8685a418cec37786",
+  "configuration": {
+    "tasks": 130,
+    "episodes_per_task": 20,
+    "seed": 10000,
+    "parallel_environments": 20,
+    "initial_states": "0-19 per task",
+    "zero_action_warmup": 5,
+    "max_scored_steps": 600
+  },
+  "cases": 2600,
+  "task_successes": 1345,
+  "task_failures": 1255,
+  "execution_errors": 0,
+  "suites": [
+    {
+      "suite": "libero_10",
+      "tasks": 10,
+      "cases": 200,
+      "successes": 182,
+      "success_rate": 0.91
+    },
+    {
+      "suite": "libero_spatial",
+      "tasks": 10,
+      "cases": 200,
+      "successes": 198,
+      "success_rate": 0.99
+    },
+    {
+      "suite": "libero_object",
+      "tasks": 10,
+      "cases": 200,
+      "successes": 200,
+      "success_rate": 1.0
+    },
+    {
+      "suite": "libero_goal",
+      "tasks": 10,
+      "cases": 200,
+      "successes": 195,
+      "success_rate": 0.975
+    },
+    {
+      "suite": "libero_90",
+      "tasks": 90,
+      "cases": 1800,
+      "successes": 570,
+      "success_rate": 0.31666666666666665
+    }
+  ],
+  "cleanup_complete": true,
+  "videos_decoded": 2600,
+  "decoded_frames": 1280780,
+  "video_dimensions": [
+    [
+      128,
+      128
+    ]
+  ],
+  "native_and_policy_returncode": 0,
+  "numerical_warning_count": 25,
+  "numerical_warnings": [
+    {
+      "line": 779,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5480."
+    },
+    {
+      "line": 13970,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5260."
+    },
+    {
+      "line": 14093,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5420."
+    },
+    {
+      "line": 14216,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 17.1780."
+    },
+    {
+      "line": 14218,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5320."
+    },
+    {
+      "line": 14462,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5320."
+    },
+    {
+      "line": 14706,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5880."
+    },
+    {
+      "line": 14829,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 4.2640."
+    },
+    {
+      "line": 14831,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5280."
+    },
+    {
+      "line": 14833,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 10. The simulation is unstable. Time = 5.6400."
+    },
+    {
+      "line": 14835,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 15.4960."
+    },
+    {
+      "line": 14958,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5340."
+    },
+    {
+      "line": 15081,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5440."
+    },
+    {
+      "line": 15083,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5600."
+    },
+    {
+      "line": 15206,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5460."
+    },
+    {
+      "line": 15329,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5520."
+    },
+    {
+      "line": 15452,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 15. The simulation is unstable. Time = 0.5160."
+    },
+    {
+      "line": 15575,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 3.2160."
+    },
+    {
+      "line": 15577,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 13. The simulation is unstable. Time = 0.5880."
+    },
+    {
+      "line": 15579,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 22. The simulation is unstable. Time = 0.5520."
+    },
+    {
+      "line": 15581,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 15. The simulation is unstable. Time = 0.5400."
+    },
+    {
+      "line": 15704,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 3.6520."
+    },
+    {
+      "line": 15706,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 6.3200."
+    },
+    {
+      "line": 15708,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 9. The simulation is unstable. Time = 0.5240."
+    },
+    {
+      "line": 15831,
+      "text": "WARNING: Nan, Inf or huge value in QACC at DOF 13. The simulation is unstable. Time = 0.5980."
+    }
+  ],
+  "traceback_headers": 0,
+  "warning_limit": "Shared native log does not identify warning case/lane. Native statistics are preserved; this is not a warning-free simulation claim.",
+  "official_score_comparable": false,
+  "comparison_limit": "Native benchmark 130x20 configuration, not the OpenVLA four-suite 40x50 protocol; no matched official published result established.",
+  "gpu_limit": "Policy allocated on both GPUs; single-GPU isolation remains pending safe maintenance and fresh verification.",
+  "ui_observation": {
+    "url": "http://127.0.0.1:8080/#/evaluation/libero?execution=lbr-63d2b67549b64f5fb5a264486f162630",
+    "observed": [
+      "completed configurations 1/1",
+      "published cases 2600/2600",
+      "selected-case success 51.7%",
+      "per-suite rates and linked case video controls",
+      "external full decode is not registered in the immutable platform result"
+    ]
+  },
+  "audit_sources": {
+    "scripts/validation/readback_native_sequence.py": "65b62120b08230d4f77325a27c195f2e2a9edad6515c96794aa6297281fb2fa9",
+    "scripts/validation/readback_robodojo_invocation.py": "5c08c521f8c9dd1feb8e7c6238feb9d8d6441121f53853414b7a9b13ea4873c2",
+    "local_platform/libero_execution/results.py": "7ca884f3a030c59d1c301f67afa608e1a8b10b9488a9128b5df91160ad548fba",
+    "local_platform/robocasa_serial/results.py": "332dcf04e682e5a97775953c35161b7df88cd2c8e7b98ab7378e05a1d51c37b1"
+  },
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-live/runs/a003d22afe0c4063/native/platform-result.json",
+      "sha256": "b21c96ae07f9418347f41f341261fd52f44bf2b9acddffbeb98c2aca3dbe131b"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-live/runs/a003d22afe0c4063/native/native-result.json",
+      "sha256": "c3af47086beefe12b8f0b9a5cddc499d2925bec18d26c8629fff2cf36d785b8c"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-live/runs/a003d22afe0c4063/native/native-config.json",
+      "sha256": "30410a0f3b7cee8c983b4e38a8a1e3ee5742650bb6b9940305d0dc4db2708b56"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-live/runs/a003d22afe0c4063/native/policy-config.json",
+      "sha256": "a9a408db39167d8a64c98952d6cfe565062649b5bdc39eeabbc090712f540105"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-live/runs/a003d22afe0c4063/native/native.log",
+      "sha256": "35ca9753a5279e7881dd0c0c2bd69cc5414da0072e320d809f629a912727d7b7"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/g1-sequence-readback-a003d22afe0c4063.json",
+      "sha256": "201538dfa7f9baea7ccc770019b7885a10e5d0128cca6d82e25768d6f9e980fe"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/g1-libero-pi05-final-audit-20261113.py",
+      "sha256": "80d123f5db86a5ef3ccf522940a327ce70fd2a17c978e7fff066183d4288f973"
+    }
+  ],
+  "complete_module_acceptance": false
+}
