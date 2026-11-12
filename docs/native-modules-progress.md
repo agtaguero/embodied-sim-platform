@@ -3435,3 +3435,17 @@ rdj-eccba66f3d8c4099aff7773cbabc30a8，并提交54配置×3seed，共162项/6300
 当前四份维护后完整方案均已提交：RoboCasa pretrain2500在运行，RoboTwin10000、
 RoboCasa target2500和RoboDojo6300排队；均保留正式结果读回监测。后续仍需等待
 真实结果并解决剩余原生等价/资源验收缺口，不能合入main或宣称阶段完成。
+
+### RoboCasa首个完整任务的提前读回
+
+维护后pretrain执行515a3878ed5c48ee已完成首个任务CloseBlenderLid的50例并进入
+CloseFridge。仅对已关闭的首任务文件作低优先级只读审计：50份初态摘要匹配，
+原生stats为3成功/47任务失败（0.06），50段256×256录像完整解码，共22160帧。
+精确52文件lsof查无打开引用，审计前后指纹与SHA一致；没有修改原生结果或删除数据。
+这不是整段2500例完成、进程清理或官方等价证明，最终封存结果仍须完整读回。
+详见[首任务抽段证据](validation/validation-robocasa-first-full-task-20261113.json)。
+
+同时禁用GPU检查独立官方策略工厂模块导入，退出1：training侧经groot_openpi_dataset
+依赖robocasa包，而隔离policy环境没有该包。未安装新依赖或改动运行环境；既有6次
+同实例推理图对照仍只按原范围使用，不提升为独立工厂加载通过。此次没有生产代码
+变更或重复全量平台回归，当前完整原生队列与只读监测继续。
