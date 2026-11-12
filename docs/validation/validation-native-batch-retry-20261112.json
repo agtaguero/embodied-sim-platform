@@ -1,5 +1,5 @@
 {
-  "status": "deployed_batch_recovery_verified_robocasa_requalification_pending",
+  "status": "deployed_batch_recovery_verified_robocasa_requalification_completed",
   "scope": "Control-plane batch retry of failed/cancelled native configurations; frozen evaluator and worker identities unchanged",
   "tests": {
     "targeted_backend": 29,
@@ -111,7 +111,6 @@
   ],
   "limits": [
     "Native full regression remains incomplete",
-    "RoboCasa requalification and corresponding new full execution records remain pending",
     "Browser zoom remains unverified",
     "Main integration awaits complete G0/G1 acceptance and dependent G2 integration"
   ],
@@ -125,10 +124,12 @@
     "maintenance_batch_new_attempts": 196,
     "post_reboot_original_runs_restored": 199,
     "original_unfinished_runs": 201,
-    "pending_original_runs": "Two RoboCasa sequences require new model qualification/execution under normalized project PATH",
     "new_robocasa_qualification": "e6f7eb48d4e744fd",
-    "robocasa_qualification_state": "VALIDATING/queued",
-    "native_current": "RoboTwin place_object_stand:hard run1f7680ec21a04d0e",
-    "robotwin_completed_readback_cases": 6900
-  }
+    "robocasa_qualification_state": "READY",
+    "native_current": "RoboTwin place_phone_stand:easy run65a6388b845948ed",
+    "robotwin_completed_readback_cases": 7000,
+    "robocasa_replacement_executions": 2,
+    "post_reboot_total_covered": 201
+  },
+  "followup_validation": "validation-robocasa-normalized-requalification-20261112.json"
 }
