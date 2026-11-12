@@ -62,7 +62,7 @@ RoboTwin/RoboDojo冻结定义与维护前逐项相同，原墙钟/日志预算�
 | LIBERO | 旧π0.5完整2600例读回、三模型有限前向对照 | 旧执行使用双GPU；OFT/GR00T的20并行环境与策略超单卡，完整200例失败；不能称GPU0验收通过 |
 | RoboTwin | 新身份首项adjust_bottle:easy，100例99成功，100段录像完整读回 | 剩余99配置完整结果及全10000例汇总，原生资格验收 |
 | RoboCasa | float64资格、6次图对照、2例闭环与录像读回 | 新pretrain/target各2500例；独立GPU差异和官方等价 |
-| ManiSkill / SimplerEnv | 520/576例、零执行异常、1096录像读回；ManiSkill26检查点共35,800步原生动作已由两份官方Actor在GPU逐值复现 | 独立reset/物理轨迹对照及官方成绩可比性仍有限 |
+| ManiSkill / SimplerEnv | 520/576例、零执行异常、1096录像读回；ManiSkill全部26绑定35,800步独立原版CLI轨迹及统计精确匹配 | ManiSkill无同身份官方发布分数；Simpler独立数值差异仍未解决 |
 | RoboDojo | 驱动580.178.04/Isaac Sim5.1不变，资产身份已核验，旧2配置100例读回 | 162配置6300例完整结果、跨进程差异及资格汇总 |
 
 当前服务`sim-platform-g1-server.service`，恢复后PID1219787、日志server-36，
@@ -89,15 +89,16 @@ ManiSkill补充核验已完成：CPU两份官方Actor在全部真实观测上逐
 CPU差异原记录保留，未用容差判为相同。没有改变官方资格或旧结果，未产生数据副本。
 证据：[CPU真实观测对照](validation/validation-maniskill-recorded-actors-20261113.json)、
 [GPU全部动作对照](validation/validation-maniskill-recorded-gpu-actions-20261113.json)。
-ManiSkill独立原生流程验证已启动：全预检与原520例冻结身份逐项相同；首组PushCube
-joint-delta使用原版CLI独立执行相同20回合，完整1,000步所有数组和HDF5字节均相同。
-其余25配置已由`sim-platform-g1-maniskill-independent-native.service`串行执行，
-exec session3969，invocation eeea6f220ada467fbe2dbc5517255a33；限GPU0启动余量≥6144MiB、
-宿主8GiB/CPU200%，每配置原生20回合，复用已完成首组。当前未完成25组不记通过。
-工作目录为维护窗口下`maniskill-independent-native/`，`batch-progress.json`为接续状态，
-`batch.log`保留实际失败；进程/服务为终态依据，不能仅凭状态文件重启。完成后还须复核
-输入身份未变、全录像读回及清理不再需要的测试副本。
-证据：[原版CLI独立流程首组](validation/validation-maniskill-independent-native-prefix-20261113.json)。
+ManiSkill独立原生流程完整验证已完成：全26绑定、520回合、35,800步、5,320数组及
+4,662,260个值精确匹配；原版CLI的初态/reset元数据、物理状态、动作、终止和统计均一致。
+520录像与已完整解码的正式录像逐字节相同；全预检前后均与原冻结身份一致。
+`sim-platform-g1-maniskill-independent-native.service`已退出0，session3969终态，
+invocation eeea6f220ada467fbe2dbc5517255a33，运行26分15秒，内存峰值4.1G、swap峰值0B。
+没有升级为官方发布成绩或回写旧资格字段。572个重复参考文件共114,355,922字节已核对
+保留副本，但进程3098/3100引用不可读，未执行删除；清单和阻塞原因随证据保存。
+工作目录仍为维护窗口下`maniskill-independent-native/`；`final-audit.json`和`postflight.json`
+是本轮最终审计，历史首组报告不再代表当前覆盖范围。
+证据：[完整独立原生对照](validation/validation-maniskill-independent-native-full-20261113.json)。
 其他基准的资源和独立前向差异仍按验收清单处理。
 
 RoboCasa补充CPU抽象图检查：原生TrainConfig模型配置与平台MODEL_CONFIG的全部字段相同，
@@ -106,6 +107,12 @@ RoboCasa补充CPU抽象图检查：原生TrainConfig模型配置与平台MODEL_C
 使用上游提供的类型检查上下文，退出0；没有修改生产代码、环境或官方源码。
 这次没有加载权重、真实前向或CUDA编译，不能解释此前独立GPU差异，也不升级官方资格。
 证据：[抽象图对照与明确边界](validation/validation-robocasa-abstract-graph-20261113.json)。
+
+RoboCasa后续独立GPU诊断已准备于维护窗口`robocasa-independent-gpu-compiler.py`，
+将核对实际采样器权重、编译前后HLO及同进程相同随机键重放；当前尚未执行。
+新float64绑定与旧差异样例观测已核对；JAX 0.5.3接受所需dump flags，CPU参数指纹方法已检查。
+这些准备检查不代表真实前向通过。启动要求GPU0可用至少12288MiB；ManiSkill退出后首次
+实测9910MiB，继续等待资源，不改变正式队列、环境或编译算法。
 
 ## G0：接续运行环境整理
 
