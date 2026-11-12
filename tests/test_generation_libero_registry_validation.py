@@ -96,6 +96,8 @@ def test_supervisor_interruption_preserves_service_interrupted_lifecycle_not_use
 @pytest.fixture
 def batch_plan(tmp_path,monkeypatch):
     from local_platform.generation import catalog
+    # The CLI supervisor changes this process-wide value; restore it at teardown.
+    monkeypatch.setenv('SIM_PLATFORM_RUNTIME_ROOT', str(tmp_path))
     source_id='libero-official-goal-001'
     identity={'episodes':[{'steps':15,'key':f'demo_{i}'} for i in range(50)]}
     recipe={'id':'fixture-source','official_source_id':source_id,'provider':batch.PROVIDER,'available':False,

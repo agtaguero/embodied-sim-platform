@@ -66,6 +66,7 @@ def test_matrix_resume_never_relabels_old_evidence_or_uses_live_data(tmp_path):
 
 def test_resume_reports_existing_failures_without_reexecuting_workers(tmp_path, monkeypatch):
     from local_platform.generation import catalog
+    monkeypatch.setenv('SIM_PLATFORM_RUNTIME_ROOT', str(tmp_path))
     monkeypatch.setattr(catalog, 'get_catalog', lambda *a, **k: {'items': [
         {'id': 'native.task', 'benchmark_id': 'maniskill', 'reason': '', 'identity_sha256': 'unchanged'}]})
     monkeypatch.setattr(matrix, 'live_idle', lambda url: None)
@@ -95,6 +96,7 @@ def test_resume_reports_existing_failures_without_reexecuting_workers(tmp_path, 
 
 def test_paused_resume_retains_completed_recipe_summary(tmp_path, monkeypatch):
     from local_platform.generation import catalog
+    monkeypatch.setenv('SIM_PLATFORM_RUNTIME_ROOT', str(tmp_path))
     monkeypatch.setattr(catalog, 'get_catalog', lambda *a, **k: {'items': [
         {'id': name, 'benchmark_id': 'maniskill', 'reason': '', 'identity_sha256': name}
         for name in ('finished', 'pending')]})

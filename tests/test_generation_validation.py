@@ -98,6 +98,7 @@ def test_diagnostics_cannot_emit_formal_admission_evidence(tmp_path, count):
 
 @pytest.mark.parametrize("target", [None, 1])
 def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path, monkeypatch, target):
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(validation.ROOT))
     import json
     from local_platform.generation import catalog, service
     from local_platform.generation.acceptance import ADMISSION_POLICY
@@ -143,6 +144,7 @@ def test_cli_default_is_formal_ten_and_explicit_one_remains_diagnostic(tmp_path,
 
 @pytest.mark.parametrize('count,native_error', [(6, False), (0, False), (6, True)])
 def test_formal_shortfall_writes_separate_admission_only_after_positive_clean_readback(tmp_path, monkeypatch, count, native_error):
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(validation.ROOT))
     import json
     from local_platform.generation import catalog, service
     item = {'id': 'test-task', 'available': True, 'identity_sha256': 'recipe-id',
@@ -188,6 +190,7 @@ def test_formal_shortfall_writes_separate_admission_only_after_positive_clean_re
 
 
 def test_validation_cli_unknown_recipe_is_selected_and_cannot_start_worker(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(validation.ROOT))
     import json
     from local_platform.generation import catalog, service
     original = catalog.get_catalog
@@ -212,6 +215,7 @@ def test_validation_cli_unknown_recipe_is_selected_and_cannot_start_worker(tmp_p
 
 @pytest.mark.parametrize("reason", ["source checksum differs", "runtime is missing"])
 def test_validation_cli_keeps_selected_asset_and_runtime_failures_closed(tmp_path, monkeypatch, reason):
+    monkeypatch.setenv("SIM_PLATFORM_RUNTIME_ROOT", str(validation.ROOT))
     import json
     from local_platform.generation import catalog, service
     def selected_only(config=None, refresh=False, *, recipe_ids=None):
