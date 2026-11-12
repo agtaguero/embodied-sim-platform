@@ -1,0 +1,20 @@
+{
+  "before_sha256": "b58bae77969397d1fed395857d1d4fbdade61fc09574619349af51f5b6b8a056",
+  "after_sha256": "02bbc81cff3091b8317390e16e0b87f4f504ce74559d2699eaba88eef332ea8b",
+  "scope": "Read-only monitor; continue other native invocations if one fails.",
+  "unit": "sim-platform-g1-robodojo-readback.service",
+  "pid": 1000956,
+  "validation": "AST parse; confirmed old monitor had no decode child before restart; first real API cycle running=1 queued=161; no native or control server restart",
+  "execution_id": "rdj-f4aff6dd96994212aa33a4596a89529a",
+  "complete_module_acceptance": false,
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/libero-initialization-failures-20261113/robodojo-monitor.before.py",
+      "sha256": "b58bae77969397d1fed395857d1d4fbdade61fc09574619349af51f5b6b8a056"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/g1-robodojo-watch-readback.py",
+      "sha256": "02bbc81cff3091b8317390e16e0b87f4f504ce74559d2699eaba88eef332ea8b"
+    }
+  ]
+}

@@ -3280,3 +3280,10 @@ GR00T则在首次动作请求中明确报CUDA out of memory；CUDA异步报错�
 
 详见[失败证据与后续诊断范围](validation/validation-libero-initialization-failures-20261113.json)。
 分支仍依赖尚未完成的完整验收，暂不合入main；本轮没有永久删除任何运行产物。
+
+同一缺陷也存在于RoboDojo只读监测器：任一流失败会让其余流失去自动读回。
+确认旧监测器无解码子进程后，保存原脚本并修正终态判断，仅重启该监测服务。
+新进程1000956首轮API检查显示1项运行、161项排队；原生与策略进程未重启。
+align_blocks/seed0的日志随后记录前20例共0成功、20任务失败、0不稳定案例及三路
+录像，仍属50例配置的中间状态，不能据此宣称完整结果已发布或读回已通过。
+维护脚本摘要和验证范围见[监测接续记录](validation/validation-robodojo-monitor-continuation-20261113.json)。
