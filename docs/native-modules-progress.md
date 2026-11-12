@@ -3201,3 +3201,17 @@ press_stapler:easy（bcaf69302e9a4e6d）自然完成100例，76成功，零执�
 复制中产生的24文件/2,607,710字节PyYAML重复归档，经保留副本SHA一致且宿主无
 打开引用后清理；安装材料保留。当前LIBERO继续执行，观察已进入第11个任务目录，
 尚无完整结果。详见[离线预检记录](validation/validation-control-offline-preflight-20261112.json)。
+
+## 2026-11-12：LIBERO 长测 GPU 可见性审计
+
+长测持续推进期间，宿主进程查询确认 π0.5 策略 PID482219 在 GPU0/GPU1 分别占用
+8640/8632MiB 显存。服务与策略启动环境均未设置 CUDA_VISIBLE_DEVICES。锁定的
+OpenPI `restore_params` 默认以全部 `jax.devices()` 构造复制式参数分片；平台的
+`jax.default_device` 选择首个推理设备，并不限制上游显式创建的设备网格。
+已核对源码 revision 及文件 SHA 与安装规格一致，没有修改官方加载器。
+
+因此“评测 GPU0、合成 GPU1”是分工意图，不能作为本次实际 GPU 隔离已通过的证据。
+双卡分配本身不证明动作错误、评测失败或合成失败。当前任务继续运行，不取消或
+重启，也不改写旧身份；下一安全维护窗口须为 G1 服务显式限制分配的物理 GPU/UUID，
+并在重新资格验证及新执行中检查实际进程设备占用，按正常流程重验受影响身份。
+设备限制尚未部署或验证。详见[GPU 可见性记录](validation/validation-libero-gpu-visibility-20261112.json)。
