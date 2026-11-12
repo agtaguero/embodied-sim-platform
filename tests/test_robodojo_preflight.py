@@ -2,7 +2,7 @@
 from copy import deepcopy
 import hashlib
 import json
-from pathlib import Path
+import sys
 
 import pytest
 
@@ -10,12 +10,10 @@ from local_platform.robodojo import preflight
 from local_platform.robodojo.contracts import ASSET_REVISION, verify_seal
 from local_platform.runtime_identity import runtime_identity
 
-ROOT = Path(__file__).resolve().parents[1]
-
 
 def test_metadata_probe_runs_in_selected_interpreter_without_ml_imports():
-    result = runtime_identity(ROOT / ".venv/bin/python")
-    assert result["python"] == str(ROOT / ".venv/bin/python")
+    result = runtime_identity(sys.executable)
+    assert result["python"] == sys.executable
     assert len(result["executable_sha256"]) == 64
     assert "pytest" in result["versions"] and result["metadata_files"]
 

@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import subprocess
 import sys
 
 import pytest
@@ -127,10 +128,15 @@ except FileNotFoundError:
 
 
 def test_readiness_requires_socket_ownership():
-    with socket.socket() as server:
-        server.bind(("127.0.0.1", 0))
-        server.listen()
-        port = server.getsockname()[1]
-        assert listening(os.getpid(), port)
-        assert not listening(os.getppid(), port)
-        assert not listening(2**31 - 1, port)
+    # A service manager parent may deny /proc inspection. Use an owned child
+    # that stays alive until this context closes its stdin, without a socket.
+    with subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.buffer.read()"],
+                          stdin=subprocess.PIPE) as unrelated:
+        with socket.socket() as server:
+            server.bind(("127.0.0.1", 0))
+            server.listen()
+            port = server.getsockname()[1]
+            assert unrelated.poll() is None
+            assert listening(os.getpid(), port)
+            assert not listening(unrelated.pid, port)
+            assert not listening(2**31 - 1, port)
