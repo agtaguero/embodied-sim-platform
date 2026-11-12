@@ -1,0 +1,45 @@
+{
+  "observed_at": "2026-11-12T18:24:57.951649+00:00",
+  "source_head": "4d91e5807658ec026ebd296e6467e1ae59577b40",
+  "execution_id": "rdj-eccba66f3d8c4099aff7773cbabc30a8",
+  "plan_id": "pp-73fdefbcc45d43f09a8490f9c34f98a7",
+  "requested_cases": 6300,
+  "configurations": 54,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "streams": 162,
+  "states": {
+    "queued": 162
+  },
+  "budgets": {
+    "wall_seconds": 86400,
+    "log_bytes": 134217728
+  },
+  "all_seed_checkpoint_bindings_verified": true,
+  "results_complete": false,
+  "reference_pipeline_conformance": "NOT_VERIFIED",
+  "official_score_available": false,
+  "snapshot": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robodojo-new-full-queued.json",
+  "snapshot_sha256": "e0a40cd86356f4116c321e8823ba4d943e34123ddf35dc77217443f02c68b742",
+  "readback_service": "MainPID=1081365\nResult=success\nActiveState=active\n",
+  "browser": {
+    "creation_and_enqueue": "Real browser frontend; no API creation/enqueue",
+    "screenshot": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robodojo-new-full-queued.jpg",
+    "observed_viewport": {
+      "width": 800,
+      "height": 900,
+      "client_width": 785,
+      "document_scroll_width": 785
+    },
+    "layout_observation": "Queued state readable with wrapped labels and no document horizontal overflow in observed viewport. Other widths/zoom/states not covered by this snapshot.",
+    "viewport_note": "Initial width override appeared ineffective because a different tab was measured; subsequent RoboDojo screenshot and DOM confirmed 800x900. Reset was called afterward. Existing resized tab remained 800x900 after reset, so closed that completed-operation tab and reopened the saved execution URL; actual restored viewport verified as 1280x720 (client/scroll width 1265)."
+  },
+  "scope_limits": [
+    "Queued only, not native completion or official parity.",
+    "Current RoboCasa pretrain remains running; native executions and readback watchers continue.",
+    "No production code changes; main integration remains pending whole-stage acceptance."
+  ]
+}

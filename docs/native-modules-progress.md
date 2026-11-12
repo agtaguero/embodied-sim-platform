@@ -3417,3 +3417,21 @@ RoboTwin首次完整预检与RoboCasa资产读取并行时，在哈希阶段触�
 RoboDojo完整6300例方案已打开并开始安装核验，尚未创建新执行；浏览器待续页面保留。
 生产代码和冻结身份未变，完整评测仍未完成；保持当前功能分支，不合入main或推送。
 详见[新完整执行与预算证据](validation/validation-evaluation-full-queue-followup-20261113.json)。
+
+### RoboDojo维护后完整任务入队
+
+RoboDojo完整安装预检通过后，经真实前端冻结新执行
+rdj-eccba66f3d8c4099aff7773cbabc30a8，并提交54配置×3seed，共162项/6300例。
+逐条核对全部新尝试的预算为86400秒/128MiB、seed与检查点一一对应；当前全部排队，
+未把安装核验或入队视为原生通过。独立只读监测服务已运行，沿用逐配置结果、案例ID
+与三相机录像读回器；旧执行和证据保留。
+
+真实浏览器检查确认800×900的RoboDojo排队页可读，document client/scroll width
+均785，没有横向溢出；该截图不覆盖其他缩放/状态。最初读取了另一标签页尺寸，
+随后按实际DOM与截图纠正。恢复默认设置后关闭临时尺寸页面，重开同一已保存执行，
+实际1280×720、client/scroll width均1265；没有再次提交任务。
+详见[完整队列与绑定核验](validation/validation-robodojo-maintenance-queue-20261113.json)。
+
+当前四份维护后完整方案均已提交：RoboCasa pretrain2500在运行，RoboTwin10000、
+RoboCasa target2500和RoboDojo6300排队；均保留正式结果读回监测。后续仍需等待
+真实结果并解决剩余原生等价/资源验收缺口，不能合入main或宣称阶段完成。
