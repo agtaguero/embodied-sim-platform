@@ -86,3 +86,14 @@
 用户已授权持续执行、本地提交和满足条件后的线性合入；不重复请求这些授权。
 此前用户要求休息期间不提问或索取新授权；遇到必须确认的不可恢复删除先记录范围，
 继续其他工作。最终报告提交、验证/未执行范围、分支/集成状态和剩余修改归属。
+
+## 可复用的浏览器缩放验证（2026-11-12）
+
+评测窗口已确认宿主`/usr/bin/google-chrome`可用，独立临时profile的
+`Preferences`中`partition.default_zoom_level`需为`{"x": log(factor)/log(1.2)}`；
+标量写法被忽略。原生150%下1280窗口实际innerWidth=853、DPR=1.5，
+visualViewport.scale=1，CSS zoom=1；不是设备模拟或CSS缩放。
+已完成的G1范围见[缩放验收](validation/validation-native-browser-zoom-20261112.json)。
+脚本在评测工作区`.local-data/maintenance/native-modules-20261108/browser-zoom-20261112/`。
+合成窗口可只读参考CDP实现，为8081建立自己的临时profile和证据目录；不直接运行
+这些固定指向8080的脚本，不复用评测输出，不将G1结果登记为G2通过。
