@@ -24,7 +24,7 @@
 | 基准 | 当前完整范围证据 | 主要缺口 |
 | --- | --- | --- |
 | LIBERO | 旧π0.5运行2600例已完整读回；3模型有限前向对照 | 旧执行存在双GPU分配，不能当当前GPU0隔离验收；OFT/GR00T的20并行环境与策略合计超单卡容量；两项200例完整执行未通过 |
-| RoboTwin | 旧身份7500例读回；新身份首100例99成功、100录像读回 | 剩余99配置已恢复；仍待100配置完整结果与最终原生资格，旧取消项不计完成 |
+| RoboTwin | 新身份adjust_bottle两条件200例完成，分别99/100、80/100成功，零执行异常、200录像读回 | 剩余98配置仍待完成与最终原生资格；旧身份7500例及取消项不计本轮完成 |
 | RoboCasa | float64新资格、6次原始精度图对照相同、2例零执行异常及录像读回；新两组2500例已冻结 | 降精度缺陷已修复，新两组2500例已排队；服务oomd退出后按相同配置恢复，串行提交成功。全量结果及独立GPU原生重复差异仍待完成 |
 | ManiSkill | 前端自定义26绑定/11任务/520例；独立原版CLI完整35,800步及原生统计精确匹配，520录像字节一致，身份前后未变 | 无同身份官方发布分数，不能声称成绩复现；重复参考副本清理受进程引用权限限制 |
 | SimplerEnv | 24调用/576例完整运行及录像读回 | RNG2原生重复与跨进程输出存在差异，同实例RPC对照通过仍有边界；发布表未固定全部检查点/资产身份，成绩不可直接等同 |
@@ -51,6 +51,7 @@ ManiSkill的520例为本项目自定义覆盖范围，不是统一官方榜单�
   不将其视为独立GPU等价证明，此前数值差异仍未解决。
 - [维护后的完整队列恢复](validation/validation-evaluation-queue-restored-20261113.json)：
   已保护首100例、恢复261配置，并以新float64资格提交RoboCasa两组2500例；排队不等于完成。
+- [RoboTwin首个任务两条件](validation/validation-robotwin-first-task-pair-20261113.json)：200例与200录像读回，仍是部分完成。
 - [新RoboTwin/RoboCasa队列](validation/validation-evaluation-full-queue-followup-20261113.json)、
   [新RoboDojo队列](validation/validation-robodojo-maintenance-queue-20261113.json)、
   [RoboCasa前三任务读回](validation/validation-robocasa-completed-prefix-20261113.json)。

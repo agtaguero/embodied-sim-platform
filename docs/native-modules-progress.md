@@ -60,7 +60,7 @@ RoboTwin/RoboDojo冻结定义与维护前逐项相同，原墙钟/日志预算�
 | G0 环境整理 | 6文件a2d11ce、环境分层/OFT独立转换/缓存优先已有记录 | 整条分支最终验收合入 |
 | G1 平台与前端 | 当前8184项平台回归、295项前端与构建、真实浏览器多尺寸证据 | 完整原生验收与最终集成 |
 | LIBERO | 旧π0.5完整2600例读回、三模型有限前向对照 | 旧执行使用双GPU；OFT/GR00T的20并行环境与策略超单卡，完整200例失败；不能称GPU0验收通过 |
-| RoboTwin | 新身份首项adjust_bottle:easy，100例99成功，100段录像完整读回 | 剩余99配置完整结果及全10000例汇总，原生资格验收 |
+| RoboTwin | 新身份adjust_bottle两条件200例，clean99/100、randomized80/100；零执行异常、200录像完整读回 | 剩余98配置完整结果及全10000例汇总，原生资格验收 |
 | RoboCasa | float64资格、6次图对照、2例闭环与录像读回 | 新pretrain/target各2500例；独立GPU差异和官方等价 |
 | ManiSkill / SimplerEnv | 520/576例、零执行异常、1096录像读回；ManiSkill全部26绑定35,800步独立原版CLI轨迹及统计精确匹配 | ManiSkill无同身份官方发布分数；Simpler独立数值差异仍未解决 |
 | RoboDojo | 驱动580.178.04/Isaac Sim5.1不变，资产身份已核验，旧2配置100例读回 | 162配置6300例完整结果、跨进程差异及资格汇总 |
@@ -70,7 +70,7 @@ RoboTwin/RoboDojo冻结定义与维护前逐项相同，原墙钟/日志预算�
 
 | 执行 | ID | 恢复预算与当前状态 |
 | --- | --- | --- |
-| RoboTwin 10000例 | rws-1e7929a553e3463894c0e930808c9041 | 14400秒/8MiB；首100例保留，99项已恢复：1运行、98排队 |
+| RoboTwin 10000例 | rws-1e7929a553e3463894c0e930808c9041 | 14400秒/8MiB；当前2完成、1运行、97排队，已完成200例 |
 | RoboDojo 6300例 | rdj-eccba66f3d8c4099aff7773cbabc30a8 | 86400秒/128MiB；162项已恢复排队，原预算已核对 |
 | RoboCasa pretrain 2500例 | rcs-fe65e9ec05e14eb6a395fc9dd4b1f9a0 | 604800秒/8MiB；已排队，run `ffe66693fea6405a` |
 | RoboCasa target迁移2500例 | rcs-4a072a6e976847d8b6225f0d93463db5 | 604800秒/8MiB；已排队，run `7ec9e2f733b34d61`，不是目标域微调成绩 |
@@ -113,6 +113,12 @@ RoboCasa后续独立GPU诊断已准备于维护窗口`robocasa-independent-gpu-c
 新float64绑定与旧差异样例观测已核对；JAX 0.5.3接受所需dump flags，CPU参数指纹方法已检查。
 这些准备检查不代表真实前向通过。启动要求GPU0可用至少12288MiB；ManiSkill退出后首次
 实测9910MiB，继续等待资源，不改变正式队列、环境或编译算法。
+
+RoboTwin首个任务两条件均已完成并由既有监测完整读回：clean99/100、randomized80/100，
+共200例、零执行异常、200录像。第三项beat_block_hammer:easy正在推进，原生日志
+已记录61回合、约250KiB，尚未发布正式案例结果；页面明确区分已发布案例与运行中调用。
+剩余98配置不计通过；原始正式结果仍是完整验收依赖，不能清理。
+证据：[首个任务两条件验收](validation/validation-robotwin-first-task-pair-20261113.json)。
 
 ## G0：接续运行环境整理
 

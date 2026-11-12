@@ -1,0 +1,73 @@
+{
+  "observed_at": "2026-11-12T22:43:53.579313+00:00",
+  "base_commit": "0517304",
+  "status": "first_task_both_conditions_complete_and_audited",
+  "execution_id": "rws-1e7929a553e3463894c0e930808c9041",
+  "full_requested_cases": 10000,
+  "completed_configurations": 2,
+  "configurations_total": 100,
+  "cases": 200,
+  "successes": 179,
+  "execution_errors": 0,
+  "videos": 200,
+  "decoded_frames": 30162,
+  "configurations": [
+    {
+      "configuration": "adjust_bottle:easy",
+      "condition": "clean",
+      "run_id": "7545d132df454937",
+      "cases": 100,
+      "successes": 99,
+      "task_failures": 1,
+      "execution_errors": 0,
+      "excluded_rollouts": 0,
+      "decoded_frames": 12451,
+      "videos": 100,
+      "native_log_bytes": 318626,
+      "native_result_sha256": "f571215e212ca875e4fcb5db0b5852d4f3db21fd3a810890a3cec790e26df5fb",
+      "platform_result_sha256": "1d1752443b20ce074f6afab0bb42d1e390cc5efb131e2f88ce8a6119f50c64c5",
+      "preflight_sha256": "9fe32ae3370688caf1055126ec8c0c077aa091e16b174c4e074eb334a3fed652",
+      "readback": ".local-data/maintenance/native-modules-20261108/g1-robotwin-readback-7545d132df454937.json",
+      "readback_sha256": "686455abb9ac2424bb47890f5ba3767d40cbb20a70691e2b4f6e8dc566b661ab"
+    },
+    {
+      "configuration": "adjust_bottle:hard",
+      "condition": "randomized",
+      "run_id": "55955820773a43bc",
+      "cases": 100,
+      "successes": 80,
+      "task_failures": 20,
+      "execution_errors": 0,
+      "excluded_rollouts": 0,
+      "decoded_frames": 17711,
+      "videos": 100,
+      "native_log_bytes": 450800,
+      "native_result_sha256": "1be475461db6ee04dccb40c6e321c12ff100c0333ccaab485c3963f0a72d6cce",
+      "platform_result_sha256": "9e9cfb318d7db05b06ddd122e716b66d7e1b2c0515e979bffa376bcdfe04472f",
+      "preflight_sha256": "9fe32ae3370688caf1055126ec8c0c077aa091e16b174c4e074eb334a3fed652",
+      "readback": ".local-data/maintenance/native-modules-20261108/g1-robotwin-readback-55955820773a43bc.json",
+      "readback_sha256": "6a3767a5f0253d069f3cc1ea08edab89bf60c1a3b72b4d12d219e90f7e0f981e"
+    }
+  ],
+  "official_score_comparable": false,
+  "full_evaluation_passed": false,
+  "frozen_records_modified": false,
+  "limits": [
+    "Only adjust_bottle clean/randomized is complete; 98 other task/condition configurations remain.",
+    "The 179/200 combined count is a partial audit, not an official aggregate benchmark score.",
+    "Reuse existing per-run full video decode evidence; recheck native result identity without decoding unchanged video bytes again."
+  ],
+  "active_health_snapshot": {
+    "configuration": "beat_block_hammer:easy",
+    "run_id": "8ec31a482df242db",
+    "native_log_completed_rollouts": 61,
+    "native_log_bytes": 256401,
+    "native_log_budget_bytes": 8388608,
+    "phase": "evaluating",
+    "api_evaluated_cases": 0,
+    "case_count_semantics": "Published results only; native running log is provisional. UI explicitly labels this boundary."
+  },
+  "cleanup": "Formal completed outputs remain required by active full acceptance; not cleanup candidates.",
+  "audit_script": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robotwin-first-task-pair.py",
+  "audit_script_sha256": "0e949316b41d568e3de2222d4ab7f0f78a44ae4a69bf4f7d5c7d89a697fa4b85"
+}

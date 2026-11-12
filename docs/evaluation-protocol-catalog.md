@@ -20,8 +20,8 @@
 | `robocasa-target50-pretrain.v3` | 18 atomic_seen+16 composite_seen+16 composite_unseen；pretrain场景 | 2500 | 整段任务序列共用原生RNG，PandaOmron 12维控制与horizon；须核验当前模型、环境及执行身份 |
 | `robocasa-target50-target.v3` | 同50任务；target场景 | 2500 | 同上；公开pretrain权重的迁移测试不等于target foundation finetuning成绩 |
 | `robodojo-simulation42.v1` | 42基础任务、54配置、seed0/1/2；24×25+30×50每种子 | 6300 | 原生类与环境、layout及HF精确revision、逐配置时限、辅助机器人控制、warmup/终止及模型seed消费 |
-| `maniskill-ppo-readme-example.v1` | PushCube/Panda官方PPO README示例；单环境1000步 | 20 | 官方调用示例，不是通用排行榜协议；当前完整验收仍待完成 |
-| `maniskill-ppo-checkpoints.v1` | 11任务的26项检查点/机器人/控制模式绑定，每项20回合 | 520 | 平台自定义覆盖预算；26项开发冒烟不等于同一执行身份的完整520例 |
+| `maniskill-ppo-readme-example.v1` | PushCube/Panda官方PPO README示例；单环境1000步 | 20 | 官方调用示例，不是通用排行榜协议；相同配置已完成20例独立原生对照 |
+| `maniskill-ppo-checkpoints.v1` | 11任务的26项检查点/机器人/控制模式绑定，每项20回合 | 520 | 平台自定义覆盖预算；当前520例及全部26绑定独立原版CLI轨迹对照已完成，不等于官方发布成绩 |
 | `simpler-octo-bridge.v1` | 4任务×2个Octo检查点×3个策略RNG×24回合 | 576 | 原始Bridge脚本范围；策略RNG不是环境seed，安装与真实闭环状态须另查 |
 
 LIBERO benchmark默认20次与模型作者的评测协议分开解释。OpenVLA常见四套件范围为
