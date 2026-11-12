@@ -2876,3 +2876,31 @@ RoboCasa2项仍待显式恢复，其读回监控尚未重启，避免因尚未�
 当前服务及RoboTwin监控均active；未修改G2工作区/服务，也未删除历史数据。
 本单元仅恢复运行和补充证据，无产品代码改动，不重复已有CPU回归/构建；整体目标及
 全量原生验收仍进行中，依赖未完成，保留功能分支，未合入main、未推送。
+
+### 恢复后第67配置读回与RoboDojo接续（2026-11-12）
+
+02:43 UTC，RoboTwin第67配置place_object_scale:easy的新尝试d72f83b38ae14fc3
+完成100例，74次原生成功、100段录像21466帧、零执行异常/排除且回收完成。
+读回报告g1-robotwin-readback-d72f83b38ae14fc3.json通过；本轮核对案例和录像唯一性、
+帧数之和及执行身份，未重复解码。原生结果SHA256为
+c3d0ff3840842e6dc75f162bf71a59bd8ced807556e730a78736a064e8f7581f。
+累计6700/10000例完成并读回；原中断尝试未计入新结果。第68配置place_object_scale:hard
+（787ea4e244644b71）已自动进入加载策略，32项仍排队。
+
+同轮从真实前端恢复RoboDojo的align_blocks seed0/1，分别为a2a571dadbd84da6、
+3b6da92c9d5842b0；seed2恢复请求在预检中。每项保持86400秒、128MiB日志预算及
+原冻结案例，旧中断记录保留。reboot-20261112T0157/recovery-audit-20261112T024345.json
+确认39/201项已恢复，全部新旧执行身份和私有预算一致，原66个已完成run仍保持不变。
+
+恢复成本检查发现单项RoboDojo重试会复核整个冻结执行的15365个资产文件和三套检查点，
+合计78,592,621,119 bytes；现有批量入口只接受无尝试配置，不能用于重试失败记录。
+当前沿用完整校验逐项恢复，不修改冻结身份或将旧安装报告代替当前字节验证。
+已观察控制服务打开对应检查点文件；慢预检期间RoboTwin正常完成、自动接续，读回监控
+也持续active。完整RoboDojo/RoboCasa队列恢复及原生验收仍待完成，无新增产品代码。
+
+02:49 UTC，align_blocks seed2恢复为646f56fbda8c4046，三seed共150例均排队。
+recovery-audit-20261112T024945.json确认40/201项恢复（1已完成、1运行、38排队），
+预算/身份及旧66项保护检查通过。真实浏览器记录robodojo-first-three-restored.png和
+robotwin-6700-recovered.png；下一项从arrange_largest_number seed0开始，RoboDojo
+尚余159项、RoboCasa尚余2项待恢复。本轮有界观察已结束，无遗留观察进程或待完成
+前端请求；服务与RoboTwin监控仍active。证据保留用于后续完整验收，未进行数据清理。
