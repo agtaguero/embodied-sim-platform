@@ -89,8 +89,16 @@ ManiSkill补充核验已完成：CPU两份官方Actor在全部真实观测上逐
 CPU差异原记录保留，未用容差判为相同。没有改变官方资格或旧结果，未产生数据副本。
 证据：[CPU真实观测对照](validation/validation-maniskill-recorded-actors-20261113.json)、
 [GPU全部动作对照](validation/validation-maniskill-recorded-gpu-actions-20261113.json)。
-下一步除跟进完整队列，还需补齐ManiSkill其余配置的独立原生reset/物理流程对照；
-动作重算不能替代完整流程重演。其他基准的资源和独立前向差异仍按验收清单处理。
+ManiSkill独立原生流程验证已启动：全预检与原520例冻结身份逐项相同；首组PushCube
+joint-delta使用原版CLI独立执行相同20回合，完整1,000步所有数组和HDF5字节均相同。
+其余25配置已由`sim-platform-g1-maniskill-independent-native.service`串行执行，
+exec session3969，invocation eeea6f220ada467fbe2dbc5517255a33；限GPU0启动余量≥6144MiB、
+宿主8GiB/CPU200%，每配置原生20回合，复用已完成首组。当前未完成25组不记通过。
+工作目录为维护窗口下`maniskill-independent-native/`，`batch-progress.json`为接续状态，
+`batch.log`保留实际失败；进程/服务为终态依据，不能仅凭状态文件重启。完成后还须复核
+输入身份未变、全录像读回及清理不再需要的测试副本。
+证据：[原版CLI独立流程首组](validation/validation-maniskill-independent-native-prefix-20261113.json)。
+其他基准的资源和独立前向差异仍按验收清单处理。
 
 ## G0：接续运行环境整理
 

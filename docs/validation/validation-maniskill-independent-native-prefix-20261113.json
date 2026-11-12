@@ -1,0 +1,150 @@
+{
+  "observed_at": "2026-11-12T22:10:10.306585+00:00",
+  "code_commit": "6b3971e",
+  "status": "first_complete_configuration_exact_remaining_reference_batch_running",
+  "platform_execution_id": "msk-2769319175304e0ca0831a5bc22ae6e2",
+  "fresh_full_preflight": {
+    "observed_at": "2026-11-12T21:59:22.775961+00:00",
+    "seconds": 2.953,
+    "compared_fields": [
+      "schema_version",
+      "protocol_id",
+      "protocol_sha256",
+      "runtime",
+      "sources",
+      "driver",
+      "native_packages",
+      "external_assets",
+      "bindings",
+      "physx_library",
+      "identity_scope",
+      "implementation",
+      "native_execution_validated",
+      "official_score_available",
+      "sha256"
+    ],
+    "changed_fields": [],
+    "identical": true
+  },
+  "independent_execution": {
+    "entry": "Unmodified ManiSkill v3.0.1 examples/baselines/ppo/ppo.py CLI",
+    "platform_pythonpath": "empty",
+    "reused_platform_python_helpers": false,
+    "shared_shell_setup": "scripts/lib/runtime_paths.sh normalizes project interpreter and cache paths; own HOME and PhysX binding",
+    "same_configuration": [
+      "fixed checkpoint bytes",
+      "task and robot",
+      "control mode",
+      "seed=1",
+      "one eval environment",
+      "20 episodes / 1000 native steps",
+      "original resets and native defaults"
+    ],
+    "private_checkpoint_copy_reason": "Upstream writes videos next to checkpoint; verified copy keeps model directory read-only."
+  },
+  "completed": {
+    "at": "2026-11-12T22:03:55.783052+00:00",
+    "checkpoint": "maniskill-ppo.PushCube-v1.pd_joint_delta_pos",
+    "platform_run_id": "983836cac49e4a11",
+    "gpu_free_mib": 8091,
+    "seed": 1,
+    "episodes": 20,
+    "num_eval_steps": 1000,
+    "evaluator_sha256": "3fa4818861d428480244aae889bc679b2c8e89b59d6289014003c266a84dbab0",
+    "checkpoint_sha256": "3651c85eb5635e80aa39c5775fb238f0f5b0ae85a5eefb75dcf4ed6226e56d2a",
+    "script_sha256": "3ac4df96d8d79a72c10e738fc3cfef7afc9f56d96effe3ceae3e050a9dd45090",
+    "status": "exact_native_rollout_match",
+    "native_returncode": 0,
+    "steps": 1000,
+    "arrays_compared": 200,
+    "values_compared": 119100,
+    "metrics": {
+      "success_once": 1.0,
+      "return": 21.718318939208984,
+      "episode_len": 50.0,
+      "reward": 0.434366375207901,
+      "success_at_end": 0.0
+    },
+    "differences": [],
+    "tolerance_used": false,
+    "trajectory_sha256": "79ae54223dfdd3c60e04611b2a3e77102bf4bfe861eaf2fcaf8016decb1b3801",
+    "baseline_trajectory_sha256": "79ae54223dfdd3c60e04611b2a3e77102bf4bfe861eaf2fcaf8016decb1b3801",
+    "video_comparison_performed": false,
+    "official_score_comparable": false,
+    "frozen_records_modified": false
+  },
+  "process_evidence": {
+    "unit": "sim-platform-g1-maniskill-native-pushcube-reference.service",
+    "invocation_id": "5fd3405729fa4489bdc89e39ee8ac493",
+    "systemd_wait_exit_code": 0,
+    "service_seconds": 55.688,
+    "cpu_seconds": 57.994,
+    "memory_peak": "3.4G",
+    "swap_peak": "0B"
+  },
+  "remaining_batch": {
+    "unit": "sim-platform-g1-maniskill-independent-native.service",
+    "invocation_id": "eeea6f220ada467fbe2dbc5517255a33",
+    "exec_session_id": 3969,
+    "configurations_total": 26,
+    "existing_completed_reference_reused": 1,
+    "new_references": 25,
+    "episodes_each": 20,
+    "gpu": 0,
+    "per_launch_free_gpu_min_mib": 6144,
+    "host_memory_limit_gib": 8,
+    "cpu_quota_percent": 200,
+    "native_call_timeout_seconds": 900,
+    "unit_timeout_seconds": 10800,
+    "progress": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/batch-progress.json",
+    "video_verification": "Reuse prior full decode only for byte-identical videos, otherwise decode complete new stream; expect steps+1 frames."
+  },
+  "limits": [
+    "Only PushCube joint-delta 20 episodes proved exact so far; full 26-way reference batch still in progress.",
+    "No official published score comparison or frozen qualification flags changed.",
+    "New videos not yet independently audited at this prefix; batch will audit them."
+  ],
+  "cleanup": "Keep independent reference inputs/trajectories/videos until full comparisons and video audit finish; no environment, weights or original formal data removed.",
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/platform-frozen.json",
+      "bytes": 850803,
+      "sha256": "43792df31fabf9c25e447b5037f0a8c815a704229221f800f64207224bd07336"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/current-preflight.json",
+      "bytes": 47629,
+      "sha256": "41ca2c05a54a0ed444f72f534ac032d50c5f9d0833e24ac320a5fdd7a970a1cf"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/identity-comparison.json",
+      "bytes": 463,
+      "sha256": "e0426fb7e56c67a65b781380e50306b6a72da9bf586d102297c44409370e89ef"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/compare_native.py",
+      "bytes": 7430,
+      "sha256": "3ac4df96d8d79a72c10e738fc3cfef7afc9f56d96effe3ceae3e050a9dd45090"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/batch.py",
+      "bytes": 4231,
+      "sha256": "3e9a21818e0d481dbc8679bb709c571b24389ff6a28b162f5d4a742ea0689a6a"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/maniskill-ppo.PushCube-v1.pd_joint_delta_pos/comparison.json",
+      "bytes": 2420,
+      "sha256": "a251fe5a448e72f6092163fb8dba13e8437eac82dcaf06d51f0c2b8e1f617442"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/maniskill-ppo.PushCube-v1.pd_joint_delta_pos/native-exit.json",
+      "bytes": 18,
+      "sha256": "df4d721d233a2334088d2d2e0110346ae9e509ff46bf0b379fbcfa85c715af4d"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-independent-native/maniskill-ppo.PushCube-v1.pd_joint_delta_pos/native.log",
+      "bytes": 709,
+      "sha256": "672dfaafa8c2193c3163c038e2aaf4fe52bdb2373dd77039afc97b43a718c25d"
+    }
+  ]
+}
