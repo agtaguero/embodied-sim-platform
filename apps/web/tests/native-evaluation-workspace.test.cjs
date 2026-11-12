@@ -231,6 +231,24 @@ test('batch start is unavailable when every configuration already has an attempt
   h.unmount()
 })
 
+test('explicit batch retry shares one request and excludes other configuration states',async()=>{
+  const h=start('maniskill',{execution:'e'})
+  find(h,'/maniskill-executions/e')[0].resolve(pendingDetail);await h.flush()
+  button(h,'重试失败或取消配置').props.onClick();await h.flush()
+  const retry=find(h,'/maniskill-executions/e/retry-failed')[0]
+  assert.ok(Number.isInteger(JSON.parse(retry.init.body).wall_seconds))
+  assert.equal(button(h,'重试失败或取消配置').props.disabled,true)
+  button(h,'停止全部').props.onClick();await h.flush()
+  assert.equal(retry.init.signal.aborted,true)
+  h.unmount()
+  const clean=start('maniskill',{execution:'e'})
+  find(clean,'/maniskill-executions/e')[0].resolve({...pendingDetail,streams:[
+    pendingDetail.streams[0],{...pendingDetail.streams[1],status:'succeeded',can_resume:true},
+  ]});await clean.flush()
+  assert.equal(button(clean,'重试失败或取消配置').props.disabled,true)
+  clean.unmount()
+})
+
 test('list summaries poll active work without requiring omitted stream details',async()=>{
   const h=start('maniskill',{})
   const {streams,...summary}=pendingDetail

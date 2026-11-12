@@ -1,0 +1,81 @@
+{
+  "status": "code_verified_deployment_pending",
+  "scope": "Control-plane batch retry of failed/cancelled native configurations; frozen evaluator and worker identities unchanged",
+  "tests": {
+    "targeted_backend": 29,
+    "targeted_frontend": 25,
+    "all_frontend": 294,
+    "full_backend": {
+      "passed": 8146,
+      "failed": 4,
+      "skipped": 3,
+      "cause": "Repository-nested basetemp invalidated not_git fixture and long pathname exceeded Unix socket limit"
+    },
+    "corrected_path_recheck": {
+      "passed": 36,
+      "files": [
+        "tests/test_generation_catalog.py",
+        "tests/test_native_policy_rpc.py"
+      ],
+      "basetemp": "/tmp/sp-g1-retry-paths"
+    },
+    "build": "passed, staged outside live dist; existing chunk-size warning"
+  },
+  "browser": {
+    "viewports": [
+      [
+        1280,
+        720
+      ],
+      [
+        768,
+        900
+      ]
+    ],
+    "scope": "read-only layout on staged frontend using live backend; no batch request submitted",
+    "zoom": "not_verified"
+  },
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-backend-tests.log",
+      "sha256": "7b516006525c6dc819424df81db42d8eff8f05160d8321b321328edd711c52dd"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-web-tests-host.log",
+      "sha256": "0cb6c1015a0017c14715f27d406c1f75138fb3d743b39372816e9536602e3464"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-all-web-tests.log",
+      "sha256": "bccfe7c7f65157f757429ed186727db59afa27e1159c32034e403c85c1238ee8"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-full-tests.log",
+      "sha256": "120425ec6d33c7cad1a9a1dce45d0ebeca78db9819b21bdde1a0793bfceee039"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-path-recheck.log",
+      "sha256": "a8e3e8c06122762e0b97db5ec2bf407f8067d1dac46ceb2f88ed364fd94103b7"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-preview-desktop.png",
+      "sha256": "9d6b6103744e9b4c4b618d5d3f53cbc6898593475335dd86b49f2b373156cebc"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-preview-narrow.png",
+      "sha256": "f294ee077a0188968d403de8fe71b3e6e941f8c140ddd388c69ab882fa88bbe3"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-full-fixture-cleanup.json",
+      "sha256": "2ad4c83411ec29cd9e2da6640d705e4d3a8c5df95315ca8af92dfd6847a097ed"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-small-fixture-cleanup.json",
+      "sha256": "94c94853234dc8d0a97947f678f030e3b23b7724a219bb681a250fafb5098cc7"
+    }
+  ],
+  "limits": [
+    "Not native full-regression completion",
+    "New batch API not deployed",
+    "Main integration awaits G0/G1 full acceptance and dependent G2 integration"
+  ]
+}

@@ -33,6 +33,10 @@ def mount_native_execution_api(app, service, *, namespace, create_schema, budget
     def execute_pending(execution_id: str, spec: budget_schema):
         return service.enqueue_pending(execution_id, spec.model_dump())
 
+    @router.post("/{execution_id}/retry-failed")
+    def retry_failed(execution_id: str, spec: budget_schema):
+        return service.retry_failed(execution_id, spec.model_dump())
+
     @router.post("/{execution_id}/cancel")
     def cancel_all(execution_id: str):
         return service.cancel(execution_id)

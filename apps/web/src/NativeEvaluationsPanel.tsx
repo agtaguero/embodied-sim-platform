@@ -318,7 +318,7 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
     void action<{id: string}>('正在冻结任务…', base, JSON.parse(body), data => onNavigate({execution: data.id, page: undefined,
       plan: undefined, stream: undefined, attempt: undefined}), key.current.value)
   }
-  const execute = (row: Stream | null, method: 'execute' | 'resume' | 'cancel' | 'execute-pending') => {
+  const execute = (row: Stream | null, method: 'execute' | 'resume' | 'cancel' | 'execute-pending' | 'retry-failed') => {
     if (method === 'cancel') {pending.current?.abort(); pending.current = null; setBusy('')}
     if (method !== 'cancel' && (!Number.isInteger(Number(wall)) || Number(wall) < 1 || Number(wall) > maximumWall)) {
       setError(`墙钟预算须为1–${maximumWall}秒的整数`); return
@@ -387,10 +387,13 @@ export default function NativeEvaluationsPanel({benchmark, active, navigation, o
         <div className="native-eval-actions">
           <button className="button primary" disabled={!!busy || !detail.data.streams.some(row => row.can_execute)}
             onClick={() => execute(null, 'execute-pending')}>执行全部未开始配置</button>
+          <button className="button secondary" disabled={!!busy || !detail.data.streams.some(row => row.can_resume && ['failed', 'cancelled'].includes(row.status))}
+            onClick={() => execute(null, 'retry-failed')}>重试失败或取消配置</button>
           <button className="button secondary" disabled={!busy && !detail.data.streams.some(row => row.can_cancel)}
             onClick={() => execute(null, 'cancel')}>停止全部</button>
         </div>
         <p className="native-eval-note">仅将没有尝试记录的配置入队；已有成功、失败或取消记录的配置不会自动重跑。每项按上方预算和平台资源队列执行。</p>
+        <p className="native-eval-note">批量重试仅包括已结束且完成清理的失败或取消配置；每项从首例重新运行，旧尝试保留。已完成、正在运行和从未开始的配置不会重跑。</p>
         <div className="native-eval-grid">{detail.data.streams.map(row => <article className="native-eval-stream" key={row.stream_id}>
           <h4>{sequence ? '完整选定任务序列' : row.configuration_id}</h4><p>{benchmark === 'simpler' ? '策略 RNG' : 'seed'} {row.eval_seed} · {row.requested_cases}例{benchmark === 'robodojo' && ` / 原生 ${row.native_cases}例`} · {benchmark === 'robocasa' ? '逐任务使用原生步数上限' : `步数上限 ${row.max_steps}`}</p>
           {benchmark === 'libero' && <p>{row.task_ids?.length} 任务 · 每任务 {row.episodes_per_task} 次 · {row.use_mp ? `最多 ${row.num_procs} 个并行环境` : '单环境串行'}</p>}

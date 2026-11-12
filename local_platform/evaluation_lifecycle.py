@@ -1,4 +1,4 @@
-"""Control-plane deletion, separate from immutable evaluation/runtime identities.
+"""Control-plane deletion and recovery, separate from frozen runtime identities.
 
 Deletion is a tombstone, never evidence cleanup. One in-process mutation lock
 serializes the injected facades; the existing execution/process locks fence
@@ -291,6 +291,19 @@ class ExecutionFacade(ExecutionRecordsFacade):
         self.lifecycle.assert_available(self.kind, identifier)
         value = self.service._load(identifier)
         self.lifecycle.assert_available("plan", value["plan_id"])
+        retry_attempts = None
+        if method == "retry_failed":
+            args = (self.service.Budget.model_validate(args[0]).model_dump(),)
+            with self.lifecycle.mutation(self.service):
+                self.lifecycle.assert_available(self.kind, identifier)
+                self.lifecycle.assert_available("plan", value["plan_id"])
+                retry_attempts = {}
+                for stream in value["streams"]:
+                    latest = self.service._latest(stream["stream_id"])
+                    if latest and latest["status"] in {"failed", "cancelled"} and not self.service._active(latest):
+                        retry_attempts[stream["stream_id"]] = latest["run_id"]
+                if not retry_attempts:
+                    return self.get(identifier)
         # Cancellation must not wait for native probes.
         preflight = method != "cancel"
         guard = self.lifecycle.preflight(self.kind, identifier) if preflight else nullcontext(None)
@@ -310,10 +323,32 @@ class ExecutionFacade(ExecutionRecordsFacade):
                     if self.service.plans.get(value["plan_id"])["archived"] or self.lifecycle.manager.stop.is_set():
                         raise HTTPException(409, "方案已归档或平台正在停止，不能派发评测")
                     kwargs["_preflight"] = prepared
-                result = getattr(self.service, method)(identifier, *args, **kwargs)
+                if method == "retry_failed":
+                    result = self._queue_failed(value, args[0], retry_attempts, prepared)
+                else:
+                    result = getattr(self.service, method)(identifier, *args, **kwargs)
                 if method == "cancel":
                     self.lifecycle.cancel_preflights(self.kind, identifier)
                 return self.lifecycle.decorate(self.kind, result)
+
+    def _queue_failed(self, value, budget, attempts, preflight):
+        """Commit the reviewed attempt set atomically after one full preflight."""
+        preflight.check(self.service._load(value["id"]))
+        streams = []
+        for stream in value["streams"]:
+            expected = attempts.get(stream["stream_id"])
+            if expected is None:
+                continue
+            latest = self.service._latest(stream["stream_id"])
+            if (latest is None or latest["run_id"] != expected
+                    or latest["status"] not in {"failed", "cancelled"} or self.service._active(latest)):
+                raise HTTPException(409, "预检期间配置尝试已变化，请刷新后重新选择重试")
+            self.service.assert_stopped(expected)
+            streams.append(stream)
+        return self.service._queue_streams(value, streams, budget)
+
+    def retry_failed(self, identifier, budget):
+        return self._mutate("retry_failed", identifier, budget)
 
     def execute(self, identifier, *, _preflight=None):
         return self._mutate("execute", identifier, _preflight=_preflight)
