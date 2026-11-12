@@ -46,6 +46,9 @@ ManiSkill的520例为本项目自定义覆盖范围，不是统一官方榜单�
   [工厂函数体CPU独立加载](validation/validation-robocasa-native-factory-load-20261113.json)、
   [完整模块NumPy2诊断](validation/validation-robocasa-native-numpy2-loader-20261113.json)、
   [独立GPU差异与动作精度缺陷](validation/validation-robocasa-independent-gpu-20261113.json)。
+- [RoboCasa抽象图对照](validation/validation-robocasa-abstract-graph-20261113.json)：
+  原生/平台配置字段及CPU StableHLO相同，去噪步数负向对照有效；无权重加载、真实前向或CUDA编译，
+  不将其视为独立GPU等价证明，此前数值差异仍未解决。
 - [维护后的完整队列恢复](validation/validation-evaluation-queue-restored-20261113.json)：
   已保护首100例、恢复261配置，并以新float64资格提交RoboCasa两组2500例；排队不等于完成。
 - [新RoboTwin/RoboCasa队列](validation/validation-evaluation-full-queue-followup-20261113.json)、

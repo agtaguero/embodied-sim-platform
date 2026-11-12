@@ -100,6 +100,13 @@ exec session3969，invocation eeea6f220ada467fbe2dbc5517255a33；限GPU0启动�
 证据：[原版CLI独立流程首组](validation/validation-maniskill-independent-native-prefix-20261113.json)。
 其他基准的资源和独立前向差异仍按验收清单处理。
 
+RoboCasa补充CPU抽象图检查：原生TrainConfig模型配置与平台MODEL_CONFIG的全部字段相同，
+51个bfloat16形状叶生成的StableHLO文本逐字节相同；去噪步数改为11的负向对照能检出差异。
+首次lower因JAX重建Observation时使用ArgInfo而触发类型检查，诊断第二版仅在抽象lower时
+使用上游提供的类型检查上下文，退出0；没有修改生产代码、环境或官方源码。
+这次没有加载权重、真实前向或CUDA编译，不能解释此前独立GPU差异，也不升级官方资格。
+证据：[抽象图对照与明确边界](validation/validation-robocasa-abstract-graph-20261113.json)。
+
 ## G0：接续运行环境整理
 
 - 起点分支 `codex/runtime-layout-slimming`，HEAD `f4c735e`，main `237c458`。
