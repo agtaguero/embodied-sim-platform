@@ -1,0 +1,293 @@
+{
+  "at": "2026-11-12T08:00:00.722948+00:00",
+  "status": "obsolete_queued_attempts_retired_active_run_preserved",
+  "execution_id": "rws-4d55b3d836974ab5a0a7cd88e4d41666",
+  "fix_commit": "2ded292cf4463619856aa7b0f4fe9c36b3164e35",
+  "reason": "Old object/background identity is incomplete; new qualification and frontend-created full plan are required after safe deployment. Continuing old queued work would not satisfy the final guard acceptance.",
+  "requested_cancellations": 26,
+  "actual_cancelled_queued": 25,
+  "stop_condition": "The next configuration started before its cancellation. The script stopped on its queued-to-running transition, without cancelling that active attempt.",
+  "original_active_completed": {
+    "at": "2026-11-12T07:59:23.810260+00:00",
+    "run_id": "3c1210ba0c954ded",
+    "configuration": "place_shoe:hard",
+    "videos": 100,
+    "frames": 34380,
+    "successes": 49,
+    "readback_sha256": "cb4999fe6c7bdeff097d88c37de05e3b57207649ccf5c0000fb242f07133d8e9",
+    "native_result_sha256": "f240996ce606c1009375e3a5445a39e3a8f2085643da12b29408cc4db3f1c092",
+    "case_ids_and_current_attempt_verified": true,
+    "scope": "Original frozen invocation; not proof of the new asset content guard."
+  },
+  "preserved_active_run": "bcaf69302e9a4e6d",
+  "preserved_active_configuration": "press_stapler:easy",
+  "records_deleted": false,
+  "completed_records_unchanged": true,
+  "remaining_old_queued": 0,
+  "other_queues": [
+    {
+      "kind": "libero",
+      "id": "lbr-63d2b67549b64f5fb5a264486f162630",
+      "requested_cases": 2600,
+      "states": {
+        "queued": 1
+      },
+      "run_ids": [
+        "a003d22afe0c4063"
+      ]
+    },
+    {
+      "kind": "libero",
+      "id": "lbr-28105c2464464e4a897573570327d1f0",
+      "requested_cases": 200,
+      "states": {
+        "queued": 1
+      },
+      "run_ids": [
+        "c0d8f0b7538a4ca0"
+      ]
+    },
+    {
+      "kind": "libero",
+      "id": "lbr-1d2a332b749645c0a9ac4b1ee07911c2",
+      "requested_cases": 200,
+      "states": {
+        "queued": 1
+      },
+      "run_ids": [
+        "f3f4ab7095a24ec8"
+      ]
+    },
+    {
+      "kind": "robocasa-serial",
+      "id": "rcs-83bacca9f9c64f4fbfc40f4fa85a53b3",
+      "requested_cases": 2500,
+      "states": {
+        "queued": 1
+      },
+      "run_ids": [
+        "97bf48f468034fd8"
+      ]
+    },
+    {
+      "kind": "robocasa-serial",
+      "id": "rcs-a89826bc97564fd4ad3ca72f736d82a9",
+      "requested_cases": 2500,
+      "states": {
+        "queued": 1
+      },
+      "run_ids": [
+        "64929989d0f049f7"
+      ]
+    },
+    {
+      "kind": "robodojo",
+      "id": "rdj-f4aff6dd96994212aa33a4596a89529a",
+      "requested_cases": 6300,
+      "states": {
+        "queued": 162
+      },
+      "run_ids": [
+        "df6033fcf2a4418f",
+        "78dd78ef3aa949e9",
+        "2b19218c60184073",
+        "aa6a64b7a57b4a98",
+        "dc62a2d1cb974828",
+        "459b18001e4f4db5",
+        "a39250ba401e44ad",
+        "d7b9e37bbfb44abd",
+        "dd812f77b0174e90",
+        "f3d1fffb4cbe42ee",
+        "05fc213ea3994739",
+        "ce6ce12c29c64b09",
+        "b0891d4bb27e4e6d",
+        "0df5c7b68ff047b4",
+        "767fd420dc5e44cf",
+        "052f2a9164134939",
+        "c45a169bbf60482c",
+        "41ce99254ac744e5",
+        "7d8efc7af1b740d2",
+        "fba619439060489f",
+        "b1aa1901dad24765",
+        "affab3e12c1e4b37",
+        "d1ca714db7224c99",
+        "ee1ce6b7dbf24868",
+        "d9d6e91f41e245c8",
+        "28e7145d8fbb468d",
+        "0915ab5dbe1e44ff",
+        "e608fd7bcca7469b",
+        "4ef217f8f1324def",
+        "1bd38616bddb450c",
+        "3a9e880a72d147db",
+        "ca220da4366e45c7",
+        "6664ed258a9f43c4",
+        "772d210dfb4b4eb0",
+        "e7a0dd39ca574820",
+        "39a9cf7f9d374a9c",
+        "0b30a10f72e545fa",
+        "df38335d67794806",
+        "e901bae89aaf4ff1",
+        "2d3c88b513b0497f",
+        "a0bfc1e53b06417c",
+        "cada07f36d0a4cd2",
+        "807d368399f645ec",
+        "6b6a3e46ca5a41c3",
+        "4bfd102740834605",
+        "61c3fa2c2b6843fa",
+        "8d9bc68e469c4269",
+        "861b8a113245485d",
+        "c297e0c2234b4881",
+        "b92a791594424fd8",
+        "d315b5e088ae49b6",
+        "3967a3b28f054fa9",
+        "1b1318336ded4ad5",
+        "5b96209d6fa44a81",
+        "d5111e845e3f4557",
+        "8d77f44f1bb6415e",
+        "3737dbb8f192469d",
+        "516fbcddbb3f4cac",
+        "2958871dac444be6",
+        "916d0b73ba184a83",
+        "d49f3b79759d45b2",
+        "3dd7183ce3ba4459",
+        "9129899a68bb4227",
+        "42bf1a0ab5994882",
+        "698872efe0c24de1",
+        "d7b3da1d3e004deb",
+        "5acc040a77f345ae",
+        "6ba829218b4c4c04",
+        "0a89cd562e814e2b",
+        "2f77aa8639bb4699",
+        "61cc0263b85b40e2",
+        "348e1ebb4fbd4ede",
+        "a8c376e10ce94f54",
+        "56d23bbb8c414263",
+        "a9366c3c11264a3f",
+        "8080e5f8e3ee4d91",
+        "31d6d4c996bb46dc",
+        "fcf2f59c463c4006",
+        "c53881e1188a4f41",
+        "64dcdb0a1f504ea5",
+        "1cff1b0437a84da1",
+        "3e7cf237a30542b4",
+        "13ce3be2e74544fa",
+        "da77689679ca43df",
+        "e5d0b32c20ef422b",
+        "f0c0ae087be145dc",
+        "a3b0cbde155b44d3",
+        "e21cdde61ffd407b",
+        "e4c4e59c106f4742",
+        "f0098416e6604277",
+        "5dce3928c72e40b6",
+        "f84ad9d43eed400b",
+        "22552637e8124bd7",
+        "eb33d285959d47ff",
+        "d95d150da26d4ee9",
+        "caa18d907fac490c",
+        "b6c6a91dada54910",
+        "18a32101feca4a57",
+        "29d6989a64774ec3",
+        "0135b1a7c3b941aa",
+        "cfaf9875885a4585",
+        "07d1b9140ac54487",
+        "b4596bdd6bb84d89",
+        "76651347a9384e27",
+        "c67c63c21a9a4576",
+        "3ee9710c33dd41a5",
+        "00153e6f1fe9445f",
+        "808fc0a60ac24814",
+        "260df9c4bd474b15",
+        "9c6529508d294946",
+        "4f93d0a671fa4fd1",
+        "bd497ccb54a34d8d",
+        "daae206dfbbc4941",
+        "3ebabc8cf3a04656",
+        "6e16536a4d624dbd",
+        "3bf123a150224c51",
+        "256ff2c0d80c41a8",
+        "602eb24152a24877",
+        "4c39f05046274259",
+        "3c920404d88a408b",
+        "d5b09e7dc5f0416f",
+        "8efc32fd7e04420c",
+        "04eab0c0998f4d55",
+        "0a633ad8ed914374",
+        "34ad535924d84b49",
+        "cc9941d4b4424041",
+        "f1d65571d2674702",
+        "c7fad4f08c07449f",
+        "882dd5004cf740d8",
+        "7df7bff215aa4967",
+        "fbbe0c7022b4430e",
+        "37354407a69a4deb",
+        "3fd5ecc14a20425e",
+        "c8fcf279994f4c35",
+        "fe21219440ec4837",
+        "6f51d5fc508f40b7",
+        "9107aebb06ca4c75",
+        "05c73c55a1b04526",
+        "804b529c02784c15",
+        "ce02d301258d4d77",
+        "e4a5871670f54b91",
+        "372cf2473d6f4d3f",
+        "ac963fe294e64914",
+        "371c898029e04c97",
+        "7ad0d9f83956481c",
+        "9d14555035f04c12",
+        "ef3ab659976a4ada",
+        "1cf442b850e549b5",
+        "5a21587d28a144cc",
+        "0459841a381a4f79",
+        "0e0ac33bfa034dc3",
+        "e23b5676011a4ac5",
+        "5eb256088faf4e50",
+        "9149bde78ff24993",
+        "d677522af274486c",
+        "0ae4cb773d7b4c7e",
+        "14cd3f7a92db4bbe",
+        "3f227d998d494509",
+        "8f87d37902d240e7",
+        "37a1dce5792c4366",
+        "54257445e0c3478f",
+        "90ac0a5adab7476e"
+      ]
+    }
+  ],
+  "monitor": "Original transient unit exited on seeing cancellations and was collected. Updated only the maintenance monitor to continue until no queued/running configuration remains, then recreated its read-only unit. No production service restart.",
+  "pending": [
+    "Wait for the last original-identity invocation and complete media readback.",
+    "Preserve all old evidence; cancellation is an operational retirement, not a benchmark task failure.",
+    "Deploy the fix safely, requalify and create a new complete 100-configuration / 10000-case plan through the frontend.",
+    "Do not modify unaffected queued definitions or claim the old identity satisfies the new asset guard."
+  ],
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/retire-obsolete-queued.py",
+      "sha256": "117f9b7ecbfba2752c8f497a04e8b998858ddb9c7a94fa0060f35262325b2d02"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/retirement-before.json",
+      "sha256": "21e5934e8c6e2f723aef50d102509c728f5eb5f37b509896f51a8cb37845e016"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/retirement-audit.json",
+      "sha256": "bc7201aaa22e03123340c8166cea1969632925c0501eb8e770db35da176cbb3b"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/retirement-observed-after-interruption.json",
+      "sha256": "a849f891d827915d0974d4e5656ce5968115a0c3a3b8ba24abe39a15fd223d0b"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/other-queues-after-retirement.json",
+      "sha256": "c9aab5a0357e6f8cbd67de39bf3d3a5e7d7eb99105499bb35a6183d691ed38c1"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/last-completed-original-identity.json",
+      "sha256": "d3600df419d07bb0f8484c0a65c96859eeea6fa5f79777538e864a975c9bb732"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/g1-robotwin-watch-readback-before-retirement.py",
+      "sha256": "8545ddd6d88d7dbb8849685cf762bee3546303fc0d5bb4d0173c5c5a3b39458f"
+    }
+  ]
+}
