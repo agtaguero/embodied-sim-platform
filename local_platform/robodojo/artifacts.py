@@ -1,7 +1,9 @@
 """Pinned remote artifact verification, shared by setup and execution preflight."""
 import fcntl
+from functools import lru_cache
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from .contracts import SPEC, read_json, sealed
@@ -31,31 +33,55 @@ def safe_target(root, relative):
     return target
 
 
+def _fingerprint(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+@lru_cache(maxsize=32768)
+def _file_digests(path, fingerprint, git_blob):
+    """Reuse verified bytes in this process only while file identity is unchanged.
+
+    ctime detects same-size writes even if mtime is restored. No installation
+    report supplies cache entries; a cold process always reads the full bytes.
+    The bound covers the pinned asset and checkpoint inventory without growing
+    indefinitely when installations are replaced.
+    """
+    sha = hashlib.sha256()
+    git_sha = hashlib.sha1(f"blob {fingerprint[3]}\0".encode()) if git_blob else None
+    with path.open("rb") as stream:
+        if _fingerprint(os.fstat(stream.fileno())) != fingerprint:
+            raise ValueError(f"Artifact changed while verifying: {path}")
+        for block in iter(lambda: stream.read(8 * 1024**2), b""):
+            sha.update(block)
+            if git_sha is not None:
+                git_sha.update(block)
+        if _fingerprint(os.fstat(stream.fileno())) != fingerprint:
+            raise ValueError(f"Artifact changed while verifying: {path}")
+    if path.is_symlink() or _fingerprint(path.stat()) != fingerprint:
+        raise ValueError(f"Artifact changed while verifying: {path}")
+    return sha.hexdigest(), git_sha.hexdigest() if git_sha is not None else None
+
+
 def verify_file(path, item):
     if not path.is_file() or path.is_symlink() or path.stat().st_size != item["size_bytes"]:
         raise ValueError(f"Missing file or size mismatch: {item['path']}")
-    sha = hashlib.sha256()
-    git_sha = hashlib.sha1(f"blob {item['size_bytes']}\0".encode())
-    before = path.stat()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(8 * 1024**2), b""):
-            sha.update(block)
-            if "lfs_sha256" not in item:
-                git_sha.update(block)
-    after = path.stat()
-    fingerprint = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-    if fingerprint(before) != fingerprint(after):
+    before = _fingerprint(path.stat())
+    actual, git_digest = _file_digests(path, before, "lfs_sha256" not in item)
+    # Check again on cache hits too; cached digests never bypass path validation
+    # or comparison with the caller's currently pinned inventory.
+    if path.is_symlink() or before != _fingerprint(path.stat()):
         raise ValueError(f"Artifact changed while verifying: {item['path']}")
-    actual = sha.hexdigest()
-    if (actual != item["lfs_sha256"] if "lfs_sha256" in item else git_sha.hexdigest() != item["git_blob_sha1"]):
+    if (actual != item["lfs_sha256"] if "lfs_sha256" in item else git_digest != item["git_blob_sha1"]):
         raise ValueError(f"Remote object digest mismatch: {item['path']}")
     return {**item, "sha256": actual}
 
 def verify_installation(root, component):
-    """Verify current bytes, never treating a past installation report as proof.
+    """Verify current files, never treating a past installation report as proof.
 
     The shared setup lock rejects in-progress downloads without waiting. The
     result records only installation integrity, not native/model qualification.
+    Unchanged byte digests may be reused within the live process; every call
+    checks paths, file identity, pinned inventory and installation report again.
     Call once per preflight and share its file inventory across task layouts.
     """
     root = Path(root)

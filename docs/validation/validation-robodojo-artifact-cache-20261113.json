@@ -1,0 +1,47 @@
+{
+  "observed_at": "2026-11-12T16:57:22.714102+00:00",
+  "status": "passed_targeted_unit_tests_not_deployed",
+  "base": "09dd1f095ad79838ef2b9f0419d7116c05845106",
+  "branch": "codex/robodojo-artifact-verification",
+  "worktree": "/tmp/sp-robodojo-artifact-verification-20261113",
+  "problem": "Each queued RoboDojo invocation rehashes the full frozen plan assets and all selected checkpoint seeds. The observed seed1 handoff continued hashing checkpoint files while its resource lease was held.",
+  "change": "Bounded process-local cache of byte digests keyed by path, filesystem identity and Git/LFS digest mode. Every preflight still validates inventory, reports, setup lock, regular paths and expected remote digest.",
+  "file_identity_fields": [
+    "device",
+    "inode",
+    "mode",
+    "size",
+    "mtime_ns",
+    "ctime_ns"
+  ],
+  "cache_max_entries": 32768,
+  "cache_is_persistent": false,
+  "test_command": "/home/byd/Projects/sim-platform/.venv/bin/python -m pytest -q tests/test_robodojo_artifacts.py tests/test_robodojo_preflight.py tests/test_robodojo_source_identity.py --basetemp=/tmp/sp-rdj-cache-tests-final-20261113",
+  "tests": {
+    "passed": 25,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 0.14
+  },
+  "coverage": [
+    "unchanged repeated verification reads bytes only once and preserves artifact seal",
+    "same-size write with restored mtime is rejected by ctime",
+    "cached bytes are compared with the current expected digest",
+    "symlink replacement is rejected",
+    "mutation during cache lookup is rejected",
+    "cold and warm Git blob verification",
+    "installation report tampering and exclusive setup lock are still rejected after warming cache",
+    "replacement during full byte hashing is rejected"
+  ],
+  "limits": [
+    "No GPU or native execution performed for this patch.",
+    "No live service or current frozen evaluation input changed.",
+    "Real full-inventory timing and integrated regression pending.",
+    "Implementation hash changes; deployment requires fresh preflight/plans and native validation.",
+    "Depends on unmerged codex/native-evaluation base; cannot independently fast-forward main."
+  ],
+  "source_hashes": {
+    "local_platform/robodojo/artifacts.py": "8026617592fd8a4d011982c8338e1ed3df2217242cdfd1059073fd08511206e8",
+    "tests/test_robodojo_artifacts.py": "aebe0e93e5dce5cbfead95f391c068868e98b3b72249fda30a0edb7f6b6a2a58"
+  }
+}
