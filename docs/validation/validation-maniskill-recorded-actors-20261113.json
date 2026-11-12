@@ -1,0 +1,63 @@
+{
+  "observed_at": "2026-11-12T21:46:21.334225+00:00",
+  "code_commit": "b8e3292",
+  "status": "official_actors_equal_on_all_recorded_states",
+  "execution_id": "msk-2769319175304e0ca0831a5bc22ae6e2",
+  "command": "CUDA_VISIBLE_DEVICES='' OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 .runtimes/envs/maniskill/bin/python -B -u .local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-recorded-action-audit.py",
+  "exit_code": 0,
+  "device": "cpu",
+  "checkpoint_bindings": 26,
+  "tasks": 11,
+  "cases": 520,
+  "observed_steps": 35800,
+  "batch_size": 1,
+  "comparison": {
+    "official_original_definitions": [
+      "ppo.py Agent.get_action(deterministic=True)",
+      "ppo_fast.py Agent.actor_mean"
+    ],
+    "unchanged_ast_definitions": true,
+    "all_official_actor_pairs_exact": true,
+    "recorded_observations": "Every obs[0:T] from all 520 frozen native trajectories; obs[T] is terminal and has no next action.",
+    "cpu_vs_recorded_gpu": {
+      "max_absolute_difference": 1.2516975402832031e-06,
+      "exact_action_vectors": 27,
+      "total_action_vectors": 35800,
+      "tolerance_pass_claimed": false
+    }
+  },
+  "integrity": {
+    "catalog_sha256": "68f148b74e9c961aaff96b28857c696b6aacf878e60dd2a3c68febd70fa8e02b",
+    "readback_sha256": "25b3883ea8adf96779bb8072e33c75053aa0888935075701a8ce24125f47dc4c",
+    "checks": [
+      "Both official actor source hashes verified against the locked catalog.",
+      "All 26 checkpoint bytes and exact state_dict shapes verified.",
+      "Each result catalog identity matches the current catalog.",
+      "Every HDF5 SHA matches its frozen result and prior full readback; size, T/T+1, float32 dtype and dimensions checked.",
+      "No source, environments, assets, weights, frozen records or qualification flags modified."
+    ]
+  },
+  "scope_limits": [
+    "Actor compatibility on all recorded native states; no simulator or new closed-loop rollout.",
+    "CPU output is not bit-identical to recorded GPU actions; no tolerance used to grant equivalence.",
+    "This does not prove equivalence of ppo.py and ppo_fast.py evaluation loops or establish official-score comparability."
+  ],
+  "cleanup": "No temporary dataset/checkpoint copies produced. Only small reproducible audit script, log and report retained; source trajectories preserved.",
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-recorded-action-audit.py",
+      "bytes": 6348,
+      "sha256": "0e492d17fc2d3d4a93032f2e8ed59181167fcd23d001c1c427c87d5e15b6c2fc"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-recorded-action-audit.log",
+      "bytes": 18157,
+      "sha256": "d7049584c09c012d0898a2ae791d748c59e08b25deb518d508da255a1be6bd4a"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/maniskill-recorded-action-audit.json",
+      "bytes": 20370,
+      "sha256": "8740e82fee3ae4a22fad5353f84433b56371d76199f6bcbfcd1af2c6f95b19ce"
+    }
+  ]
+}
