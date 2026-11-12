@@ -108,11 +108,20 @@ RoboCasa补充CPU抽象图检查：原生TrainConfig模型配置与平台MODEL_C
 这次没有加载权重、真实前向或CUDA编译，不能解释此前独立GPU差异，也不升级官方资格。
 证据：[抽象图对照与明确边界](validation/validation-robocasa-abstract-graph-20261113.json)。
 
-RoboCasa后续独立GPU诊断已准备于维护窗口`robocasa-independent-gpu-compiler.py`，
-将核对实际采样器权重、编译前后HLO及同进程相同随机键重放；当前尚未执行。
-新float64绑定与旧差异样例观测已核对；JAX 0.5.3接受所需dump flags，CPU参数指纹方法已检查。
-这些准备检查不代表真实前向通过。启动要求GPU0可用至少12288MiB；ManiSkill退出后首次
-实测9910MiB，继续等待资源，不改变正式队列、环境或编译算法。
+RoboCasa独立GPU编译诊断已执行原生A/平台两进程，共12次真实前向；实际采样器51叶
+权重、输入和RNG均相同，GPU优化前HLO原始文本逐字节相同，优化后72个后端配置中
+25处不同（包含Triton GEMM分块选择）。原始float64输出最大差0.0028879343660587198，
+两进程各自相同随机键重放均精确相同。现在已观察到具体编译决策差异，但尚未证明
+它是数值差异的唯一原因，官方等价不升级。
+诊断服务`sim-platform-g1-robocasa-independent-compiler.service`已退出1，session84862终态，
+invocation ae9680affc614b7580eafdaf32bfcbd0。两个子进程均退出0；第三个原生B未启动，
+原因是其启动前GPU0余量10370MiB低于12288MiB，资源门禁正常停止后续加载。
+正式服务PID1219787仍active；未改驱动、生产编译参数或任何冻结结果。
+后续控制实验：同GPU/JAX 0.5.3重载原生A的autotune结果，启用require-complete，
+再独立运行平台策略比较原始输出与编译结果。相关flags在本机CPU解析通过，GPU重放尚未执行。
+诊断脚本、两组实际输出、完整权重摘要、HLO及autotune缓存均在维护窗口
+`robocasa-independent-gpu-compiler/`，是后续复现依赖，不清理。
+证据：[独立GPU编译差异](validation/validation-robocasa-gpu-compiler-divergence-20261113.json)。
 
 RoboTwin首个任务两条件均已完成并由既有监测完整读回：clean99/100、randomized80/100，
 共200例、零执行异常、200录像。第三项beat_block_hammer:easy正在推进，原生日志

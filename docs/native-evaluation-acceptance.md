@@ -49,6 +49,9 @@ ManiSkill的520例为本项目自定义覆盖范围，不是统一官方榜单�
 - [RoboCasa抽象图对照](validation/validation-robocasa-abstract-graph-20261113.json)：
   原生/平台配置字段及CPU StableHLO相同，去噪步数负向对照有效；无权重加载、真实前向或CUDA编译，
   不将其视为独立GPU等价证明，此前数值差异仍未解决。
+- [RoboCasa独立GPU编译差异](validation/validation-robocasa-gpu-compiler-divergence-20261113.json)：
+  原生/平台实际权重、输入、RNG和优化前HLO相同，优化后25处后端配置不同；
+  数值差异仍存在，固定调优结果的控制重放未完成。第三进程因显存门禁未启动，不计通过。
 - [维护后的完整队列恢复](validation/validation-evaluation-queue-restored-20261113.json)：
   已保护首100例、恢复261配置，并以新float64资格提交RoboCasa两组2500例；排队不等于完成。
 - [RoboTwin首个任务两条件](validation/validation-robotwin-first-task-pair-20261113.json)：200例与200录像读回，仍是部分完成。
