@@ -41,7 +41,7 @@ def test_robotwin_native_identity_includes_path_helper_bytes(tmp_path, monkeypat
         'configurations': [{'task_id': task, 'groups': {'difficulty': 'easy'}, 'max_steps': 3}]})
     monkeypatch.setattr(robotwin, '_configuration', lambda *a: (
         {'eval_instruction': 'seen', 'camera': {'collect_head_camera': True, 'collect_wrist_camera': True}}, 'aloha-agilex'))
-    monkeypatch.setattr(robotwin_native, '_asset_evidence', lambda *a: {'synthetic': True})
+    monkeypatch.setattr(robotwin_native, '_asset_evidence', lambda *a, asset_snapshot=None: {'synthetic': True})
     monkeypatch.setattr(robotwin_native.importlib.metadata, 'distributions', lambda: [])
     helper = tmp_path / 'runtime_paths.py'
     redirect_helper_hash(monkeypatch, robotwin_native, '_sha', helper)
