@@ -3215,3 +3215,14 @@ OpenPI `restore_params` 默认以全部 `jax.devices()` 构造复制式参数分
 重启，也不改写旧身份；下一安全维护窗口须为 G1 服务显式限制分配的物理 GPU/UUID，
 并在重新资格验证及新执行中检查实际进程设备占用，按正常流程重验受影响身份。
 设备限制尚未部署或验证。详见[GPU 可见性记录](validation/validation-libero-gpu-visibility-20261112.json)。
+
+## 2026-11-12：LIBERO 在途数值警告保留
+
+15:20 UTC 后抽查运行 a003d22afe0c4063 的原生日志，发现两条 MuJoCo QACC 数值
+不稳定警告（DOF9，仿真时间0.5480/0.5260）；当前日志快照没有 Python traceback
+标题，任务仍在运行。共享日志未标记对应环境 lane/case，不能凭目录计数猜测归属。
+这些警告不能直接等同于 Python 执行异常，也不能忽略后声称本次运行没有仿真警告。
+
+完整结果发布后须重新检查最终日志，分别报告原生案例统计、执行异常和数值警告；
+不自行改写原生成功/失败计数。当前没有中断任务或修改代码，尚未完成验收。
+日志行号、文本及读取快照摘要见[数值警告记录](validation/validation-libero-numerical-warnings-20261112.json)。
