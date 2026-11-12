@@ -1,0 +1,108 @@
+{
+  "at": "2026-11-12T18:59:15.200786+00:00",
+  "code_commit": "3093cbc",
+  "status": "complete_control_regression_passed_with_one_environment_scoped_collection_skip",
+  "command": "nice -n 10 .venv/bin/python -B -m pytest -q -p no:cacheprovider --basetemp=/tmp/g1-final-platform-20261113 --junitxml=.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/final-platform-regression.xml",
+  "result": {
+    "exit_code": 0,
+    "passed": 8170,
+    "failed": 0,
+    "collection_skipped": 1,
+    "warnings": 3,
+    "seconds": 661.24,
+    "junit": {
+      "name": "pytest",
+      "errors": "0",
+      "failures": "0",
+      "skipped": "1",
+      "tests": "8171",
+      "time": "661.179",
+      "timestamp": "2026-11-13T02:47:12.418351+08:00",
+      "hostname": "byd-MS-7E06"
+    }
+  },
+  "skipped": [
+    {
+      "class": "",
+      "name": "tests.test_libero_metric_reference",
+      "message": "collection skipped"
+    }
+  ],
+  "reused_native_supplement": {
+    "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/libero-native-tests.xml",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "reason": "Control environment intentionally has no Torch; existing independent LIBERO interpreter supplement used CUDA hidden. Test module and all local_platform/scripts files unchanged since 448494d. No runtime or pinned LIBERO source modification in this interval.",
+    "same_source_check": "git diff --name-only 448494d HEAD -- local_platform scripts tests/test_libero_metric_reference.py returned empty",
+    "scope": "Original metric with synthetic vector environments/checkpoint. Callback/control-flow test; not physics, real policy or official score proof."
+  },
+  "previous_leak_skips_now_executed": [
+    {
+      "classname": "tests.test_generation_ppo_two_robot_pick",
+      "name": "test_exact_original_flatten_mapping_and_complete_dual_terminal_state",
+      "passed": true
+    },
+    {
+      "classname": "tests.test_generation_ppo_two_robot_pick",
+      "name": "test_generate_uses_official_wrapper_gpu_tuple_and_native100_horizon",
+      "passed": true
+    }
+  ],
+  "frontend": "3093cbc has separately recorded 295 tests, build and actual failure-page browser proof; see validation-native-empty-failure-ui-20261113.json.",
+  "previous_evidence": "Prior complete run had one failure and three skips; retained unchanged in validation-evaluation-maintenance-regression-20261113.json. This new full run independently removes the failure and runtime-root leak skips.",
+  "cleanup": {
+    "at": "2026-11-12T19:02:30.563081+00:00",
+    "status": "completed",
+    "trees": [
+      {
+        "root": "/tmp/g1-final-platform-20261113",
+        "resumed_removed_files": 61742,
+        "resumed_removed_links": 2424,
+        "resumed_regular_path_bytes": 842432615,
+        "waves": 2,
+        "fifo_removed": 8,
+        "root_removed": true
+      }
+    ],
+    "bytes_note": "Regular path sizes, not unique physical blocks; every removal is journaled.",
+    "retained": "JUnit, original test log, guarded cleanup script, per-file plans/journals, symlink targets and FIFO records. No formal results, environments, weights, native assets or caches deleted."
+  },
+  "limits": [
+    "Full platform unit/interface regression, not completion of the live native evaluation queue.",
+    "No official-equivalence qualification or native benchmark result upgraded.",
+    "No main integration or push; whole G1 feature prefix still requires native acceptance."
+  ],
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/final-platform-regression.xml",
+      "bytes": 1274918,
+      "sha256": "101d88b49d5ff3988d1352a7f4dd36defbde41f4c7502d37ad89b8beff1f1ccf"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/final-platform-regression.log",
+      "bytes": 10380,
+      "sha256": "b43a59bc78f78a835521762990a980236f4e6c61fe1a8873bb8b07a2cfd8aa45"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/libero-native-tests.xml",
+      "bytes": 558,
+      "sha256": "47741d7451f2f97dd713432cdd0f03d65885b66362af5935e615de251184aed9"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/final-platform-cleanup-complete.json",
+      "bytes": 438,
+      "sha256": "e8ecdead6b07c64822b462cea8740b68656251ab2a63d062cead7ec54a1d5495"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/final-platform-cleanup.log",
+      "bytes": 346,
+      "sha256": "dc77782eae87769225b5a0e993562ad251dabee334510dbbae2a290f7b275f35"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/final-platform-cleanup.py",
+      "bytes": 4961,
+      "sha256": "f9358fa750c2e7765b59289b415922429fdf485abb6051c8a13dfda9e7de8777"
+    }
+  ]
+}
