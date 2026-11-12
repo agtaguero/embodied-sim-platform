@@ -1,0 +1,75 @@
+{
+  "at": "2026-11-12T08:23:19.336768+00:00",
+  "status": "original_identity_queue_drained_not_new_guard_acceptance",
+  "execution_id": "rws-4d55b3d836974ab5a0a7cd88e4d41666",
+  "completed_configurations": 75,
+  "cases": 7500,
+  "videos": 7500,
+  "decoded_frames": 2680273,
+  "execution_errors": 0,
+  "excluded_rollouts": 0,
+  "cancelled_obsolete_configurations": 25,
+  "full_execution_completed": false,
+  "new_asset_guard_acceptance": false,
+  "official_score_comparable": false,
+  "last_completed": {
+    "observed_at": "2026-11-12T08:20:04.488933+00:00",
+    "run_id": "bcaf69302e9a4e6d",
+    "execution_id": "rws-4d55b3d836974ab5a0a7cd88e4d41666",
+    "native_result_sha256": "76246c0f1d44a8f406ce2f70169b3a9566ed022b4056e89729a24080d335514e",
+    "cases": 100,
+    "successes": 76,
+    "execution_errors": 0,
+    "excluded_rollouts": 0,
+    "cleanup_complete": true,
+    "official_score_comparable": false,
+    "status": "passed_native_results_and_media_readback",
+    "decoded_frames": 16399
+  },
+  "verification": "Fresh API attempt/case/result identity checks, all 7500 video paths present, prior full-readback SHA checks; no duplicate decode.",
+  "successor": {
+    "at": "2026-11-12T08:22:05.761278+00:00",
+    "execution_id": "lbr-63d2b67549b64f5fb5a264486f162630",
+    "requested_cases": 2600,
+    "streams": [
+      {
+        "run_id": "a003d22afe0c4063",
+        "status": "running",
+        "phase": "evaluating",
+        "evaluated_cases": 0,
+        "error": null
+      }
+    ]
+  },
+  "lifecycle": {
+    "retired_native_pid": 448961,
+    "retired_native_process_exited": true,
+    "original_readback_monitor": "Exited successfully after all original streams became terminal",
+    "server_pid_unchanged": 164009,
+    "libero_policy_pid": 482219,
+    "libero_native_pid": 485204
+  },
+  "pending": "Safely deploy asset fix, requalify, create and execute a new 100-configuration/10000-case full RoboTwin plan through the frontend; other original goal requirements remain pending.",
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/g1-robotwin-first-seventy-five-summary.py",
+      "sha256": "9340c6b1351c213754d52b9b412b40c1a55bbbc8f56e40a1c2d5c4e793f3c4f1"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/g1-robotwin-first-seventy-five-summary.json",
+      "sha256": "62659d5a16ea470a74568845f13e225e401d85287add807e900c4f52c72335ed"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/g1-robotwin-readback-bcaf69302e9a4e6d.json",
+      "sha256": "3c34a90f65413a5c9de304a86fb6f9c690290233c776499f55c74bad60dc66f8"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/retirement-audit.json",
+      "sha256": "bc7201aaa22e03123340c8166cea1969632925c0501eb8e770db35da176cbb3b"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robotwin-asset-fix-20261112/libero-after-retirement.json",
+      "sha256": "4b73f4f45bca07e4653a46a70db753e9547578e45b46bd695fd3e6b46aab3405"
+    }
+  ]
+}
