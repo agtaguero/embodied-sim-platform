@@ -3155,3 +3155,17 @@ CPUQuota100%、Nice19、idle IO下约25秒（CPU24.334秒），满足现有120�
 监视器的终止条件为无queued/running，重新创建同名只读单元，继续核验最后在途配置；
 最初尝试restart遇unit已回收，未影响正式服务。后续使用新身份从前端创建完整方案，
 不原地改写旧计划。范围及逐配置清单见[身份切换记录](validation/validation-robotwin-identity-transition-20261112.json)。
+
+## 2026-11-12：锁定RoboTwin原生脚本控制流补验
+
+隔离修复分支新增测试提交599acf2，产品代码仍为2ded292。可通过明确的只读
+`SIM_PLATFORM_ROBOTWIN_SOURCE`指定本机锁定源码，继续校验脚本SHA；明确指定却
+缺失的路径报失败，不跳过。17项补验通过（0.19秒），包含之前缺源码而跳过的5项。
+新增用未改写的上游eval_remote_policy验证：上游忽略trial_end异常后仍返回成功，
+平台最后的资产检查必须在环境清理后拒绝发布结果。模拟器/策略是明确的CPU替身，
+不作为真实环境或checkpoint通过。按同测试ID汇总此前相关测试为452通过、零跳过，
+不声称重新运行了整个平台全量回归。
+
+退出且无引用后清理306个测试目录项、13,658普通文件字节，保留证据和原生源码。
+详细记录在599acf2中的`docs/validation/validation-robotwin-assets-locked-replay-20261112.json`。
+正式服务、原生任务及环境未变；安全部署、新身份资格/前端全量原生回归仍待完成。
