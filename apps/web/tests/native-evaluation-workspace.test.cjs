@@ -17,6 +17,19 @@ function start(benchmark='maniskill', values={page:'new',plan:'p'}) {
 const options = {plans:{items:[{id:'p',name:'固定PPO方案',protocol_id:'maniskill-ppo-readme-example.v1',archived:false}],total:1}}
 const preview = {requested_cases:2,classification:'custom'}
 
+test('zero-case execution failure does not inherit ManiSkill metric semantics', () => {
+  // Initialization failures use a common result envelope without benchmark_id.
+  const result={status:'failed',completed_cases:0,execution_errors:1,metrics:{},
+    video_decode_verified:false,stop_reason:'Policy execution failed (exit 1)',cases:[]}
+  const h=harness('NativeEvaluationsPanel.tsx',{
+    result,path:'/libero-executions/e/streams/s/attempts/r'},undefined,'NativeEvidence')
+  assert.match(text(h.tree),/完整回合\s+0.*执行异常\s+1/)
+  assert.match(text(h.tree),/暂无成功率.*执行异常不计入任务失败/)
+  assert.match(text(h.tree),/Policy execution failed \(exit 1\)/)
+  assert.doesNotMatch(text(h.tree),/success_once|success_at_end|成功后不会提前终止|0\.0%/)
+  assert.equal(nodes(h.tree).filter(n=>n?.type==='video').length,0)
+})
+
 test('execution progress separates configuration completion, task results, and cleanup', () => {
   const execution = {requested_cases:50,streams:[
     {configuration_id:'completed',eval_seed:0,status:'succeeded',phase:'finished',evaluated_cases:10,successes:0},

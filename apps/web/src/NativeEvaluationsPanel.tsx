@@ -96,6 +96,11 @@ export function NativeExecutionProgress({execution, seedLabel = 'seed'}: {
 export function NativeEvidence({result, path}: {result: Result; path: string}) {
   const [caseOffset, setCaseOffset] = useState(0)
   useEffect(() => setCaseOffset(0), [path])
+  if ('completed_cases' in result && result.cases.length === 0 && result.status !== 'completed') return <>
+    <p>原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常 {result.execution_errors} 次</p>
+    <p className="native-eval-note">此次尚未产出完整原生案例结果或录像，暂无成功率。执行异常不计入任务失败。</p>
+    {'stop_reason' in result && result.stop_reason && <p className="alert error">{result.stop_reason}</p>}
+  </>
   if ('benchmark_id' in result && result.benchmark_id === 'libero') return <>
     <p>原生结果：{names[result.status] || result.status} · 完整回合 {result.completed_cases} · 执行异常 {result.execution_errors} 次</p>
     <p>选定案例成功率：{metric(result.metrics.success)}</p>
