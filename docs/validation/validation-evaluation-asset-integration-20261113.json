@@ -30,6 +30,10 @@
     {
       "path": "/home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/asset-integration-tests-v2.xml",
       "sha256": "a3bc52d42acbc8922541a90f031e6e5aedace77da48e5b22581738465db36f54"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/asset-integration-tests.log",
+      "sha256": "d4625eadd430fee3d20b73bb81d78fc4dafd4cbd40ae8dbdba960759f0232f61"
     }
   ],
   "source_files": [
