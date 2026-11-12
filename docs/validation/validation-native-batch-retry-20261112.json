@@ -1,5 +1,5 @@
 {
-  "status": "code_verified_deployment_pending",
+  "status": "deployed_batch_recovery_verified_robocasa_requalification_pending",
   "scope": "Control-plane batch retry of failed/cancelled native configurations; frozen evaluator and worker identities unchanged",
   "tests": {
     "targeted_backend": 29,
@@ -32,7 +32,7 @@
         900
       ]
     ],
-    "scope": "read-only layout on staged frontend using live backend; no batch request submitted",
+    "scope": "Staged layout plus live frontend batch retry: RoboTwin31, LIBERO3, RoboDojo162 restored; RoboCasa old qualification correctly rejected and new qualification submitted",
     "zoom": "not_verified"
   },
   "evidence": [
@@ -71,11 +71,64 @@
     {
       "path": ".local-data/maintenance/native-modules-20261108/batch-retry-small-fixture-cleanup.json",
       "sha256": "94c94853234dc8d0a97947f678f030e3b23b7724a219bb681a250fafb5098cc7"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/idle-precheck.json",
+      "sha256": "a4e52c5b73630fb4fdb92dd2f2f24141bd2e72593bdaf8b5834a7213a9b4616c"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/deployment.json",
+      "sha256": "66f24144d10c062b4f99e707f5b9f196edb263fb057e9f5ddd7dca2fd71c9cab"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/maintenance-audit-20261112T042433.json",
+      "sha256": "26ac795ecabfe977038918d9d65f1b2d361c99a10b77062ed79e1a53c568ceca"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/robocasa-environment-difference.json",
+      "sha256": "881c04663b7d3ce25a82c1b1fa917336cce43a96151aab6fb4d5f097f1a60f15"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/robotwin-batch-restored.png",
+      "sha256": "29811e4ed2193c0fc650dd4e78045f440eaa9eb0a9f58e45cde05caa662536d3"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/robodojo-162-batch-restored.png",
+      "sha256": "92adbf013a2324f82250e533b6f750f8c9dbc858f53ebffe1e57dd1bf74b75d6"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/robocasa-recovery-identity-rejected.png",
+      "sha256": "71b29a30e6a05127ddfa33ea67544dd5ebde3ec2b9f83a6dd54a6ec2e6103acd"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/robocasa-normalized-environment-validation-queued.png",
+      "sha256": "db44762d2a4a7b07ba72e91d4eb4807cee0d15773207758a952733a10aedb98a"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/batch-retry-deploy-20261112/duplicate-old-build-cleanup.json",
+      "sha256": "bba52bd92c7056edd94d266e84ef812d37a1325acf84f82d5b5769de7c923b50"
     }
   ],
   "limits": [
-    "Not native full-regression completion",
-    "New batch API not deployed",
-    "Main integration awaits G0/G1 full acceptance and dependent G2 integration"
-  ]
+    "Native full regression remains incomplete",
+    "RoboCasa requalification and corresponding new full execution records remain pending",
+    "Browser zoom remains unverified",
+    "Main integration awaits complete G0/G1 acceptance and dependent G2 integration"
+  ],
+  "deployment": {
+    "service": 33,
+    "pid_at_start": 164009,
+    "code_commit": "63067ab",
+    "frontend": "index-CIu_RqqS.js",
+    "frozen_definitions_unchanged": 26,
+    "protected_attempts_unchanged": 78,
+    "maintenance_batch_new_attempts": 196,
+    "post_reboot_original_runs_restored": 199,
+    "original_unfinished_runs": 201,
+    "pending_original_runs": "Two RoboCasa sequences require new model qualification/execution under normalized project PATH",
+    "new_robocasa_qualification": "e6f7eb48d4e744fd",
+    "robocasa_qualification_state": "VALIDATING/queued",
+    "native_current": "RoboTwin place_object_stand:hard run1f7680ec21a04d0e",
+    "robotwin_completed_readback_cases": 6900
+  }
 }
