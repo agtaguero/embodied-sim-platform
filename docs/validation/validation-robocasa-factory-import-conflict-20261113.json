@@ -1,0 +1,170 @@
+{
+  "at": "2026-11-12T19:09:48.193787+00:00",
+  "base_commit": "c0e877f",
+  "status": "unchanged_native_module_import_failed_on_conflicting_pinned_numpy_requirements",
+  "probe": "CPU-only direct import of openpi.policies.policy_config, with verified source paths and diagnostic-only dependency target. No upstream source rewrite, fake module, assert disabling, weight loading or inference.",
+  "result": {
+    "exit_code": 1,
+    "error": "AssertionError: numpy version must be 2.2.5. Please install this version.",
+    "source_assertion": "assert numpy.__version__ in [\n    \"2.2.5\",\n], \"numpy version must be 2.2.5. Please install this version.\"",
+    "openpi_locked_numpy": "1.26.4",
+    "policy_environment_numpy": "1.26.4",
+    "robocasa_required_numpy": "2.2.5"
+  },
+  "diagnostic_packages": [
+    {
+      "name": "contourpy",
+      "version": "1.3.3"
+    },
+    {
+      "name": "cycler",
+      "version": "0.12.1"
+    },
+    {
+      "name": "daqp",
+      "version": "0.7.1"
+    },
+    {
+      "name": "fonttools",
+      "version": "4.67.0"
+    },
+    {
+      "name": "joblib",
+      "version": "1.6.0"
+    },
+    {
+      "name": "kiwisolver",
+      "version": "1.5.1"
+    },
+    {
+      "name": "matplotlib",
+      "version": "3.10.1"
+    },
+    {
+      "name": "mujoco",
+      "version": "3.3.1"
+    },
+    {
+      "name": "pygame",
+      "version": "2.6.1"
+    },
+    {
+      "name": "qpsolvers",
+      "version": "4.7.1"
+    },
+    {
+      "name": "scikit-learn",
+      "version": "1.6.1"
+    },
+    {
+      "name": "threadpoolctl",
+      "version": "3.7.0"
+    }
+  ],
+  "installation": {
+    "target": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-import-deps",
+    "base_venv_modified": false,
+    "link_mode": "copy",
+    "cached_packages": 8,
+    "downloaded_packages": 4,
+    "downloaded_names": [
+      "mujoco",
+      "pygame",
+      "matplotlib",
+      "scikit-learn"
+    ],
+    "offline_first": "Actual offline attempt failed because the required cp311 pygame wheel was not cached. Online retry reused two cached packages and downloaded four missing wheels. Six supporting packages installed from existing local wheels.",
+    "support_selection": "threadpoolctl3.8.0 not resolved offline; used existing compatible3.7.0 wheel (scikit-learn requires>=3.1). This is an explicit diagnostic target, not a new production qualification."
+  },
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": "",
+    "JAX_PLATFORMS": "cpu",
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "PYTHONDONTWRITEBYTECODE": "1"
+  },
+  "gpu_check": "After probe exited, nvidia-smi still listed only the existing RoboCasa policy PID1066835 at8624MiB.",
+  "limits": [
+    "Direct factory module import remains unverified; original same-instance graph comparison retains its narrower scope.",
+    "This diagnoses the checked-in default lock combination, not proof that every separately configured upstream installation is impossible.",
+    "No native result or official-equivalence flag changed; full native queue continues."
+  ],
+  "cleanup": {
+    "status": "completed",
+    "files": 2849,
+    "path_bytes": 150582747,
+    "root_removed": true,
+    "retained": "Downloaded and prior installation caches, diagnostic logs/source, exact package versions, source assertions and per-file cleanup plan/journal. All production venvs and sources unchanged."
+  },
+  "evidence": [
+    {
+      "path": ".runtimes/sources/openpi-robocasa-source/uv.lock",
+      "bytes": 708768,
+      "sha256": "5e3a9a0a12d9a6048afea5591f4520c98585499cbd4a8343dcabfe2aaed94e3d"
+    },
+    {
+      "path": ".runtimes/sources/openpi-robocasa-source/src/openpi/policies/policy_config.py",
+      "bytes": 4998,
+      "sha256": "e159a01492d32dbfd7df83857b2a4d3d85d70d2ca137ad91eb7fef91e9652d8f"
+    },
+    {
+      "path": ".runtimes/sources/robocasa-source/robocasa/__init__.py",
+      "bytes": 38308,
+      "sha256": "5be2bcb2be1639d30747ff6382e23611e6e3038721bca7d20ea97fa69d4e36f8"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-deps-dry-run.log",
+      "bytes": 278,
+      "sha256": "bffdd31e6731d92e851089cdd4e819ee14497aeb6d73dd4eda7a85302b6d238f"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-deps-install.log",
+      "bytes": 498,
+      "sha256": "e5df17cda9a205ee167733df4d81b70309a00c0a3c66fb80ea0f1f0119563c6d"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-deps-offline.log",
+      "bytes": 445,
+      "sha256": "bafbb7c04dfc71abd13c9d52987b5e1512119e885f217ce9f3173ecb0d6f0938"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-support-deps-cached.log",
+      "bytes": 969,
+      "sha256": "b05877c22c27df0a820a53314274599d951066a469e1c16d24a8e9a4d6afb376"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-support-deps.log",
+      "bytes": 309,
+      "sha256": "533aecac449a5dfab60e6af132bb8459e4b18ca50db74711e0557aee71388d40"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-native-factory-import.py",
+      "bytes": 2050,
+      "sha256": "32b9cf8fe98ca1cf901412dd595f9143fe8e71ac04b23bfa6622a7e648f369aa"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-native-factory-import.log",
+      "bytes": 3849,
+      "sha256": "8116b905c0a680cc19cc82d0f4ae080416d0f0168611f669b6e496e5cd1029dd"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-deps-cleanup-result.json",
+      "bytes": 300,
+      "sha256": "8edaf7a6b907e36dc98c81da9548c7f83e8cf6be6689c17272892eca59de8d35"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-deps-cleanup-plan.json",
+      "bytes": 1612786,
+      "sha256": "7b538699d83bcbe238a4b3fef6222dcfab128c29aa058ea78a5a102798cac5c3"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-factory-deps-cleanup.jsonl",
+      "bytes": 2455413,
+      "sha256": "73a8ac9148782d803709e4d9e4cce3f1dac1f24a29f6f8b604fa51635b49e154"
+    }
+  ],
+  "source_checks": {
+    "openpi": "uv.lock and src/openpi/policies/policy_config.py SHA256 match config/runtime-specs/policy-pi05-robocasa/source.json at5a6beda9ff99da30b4e1b59320f6a32971d7c397",
+    "robocasa": "HEAD2ce1aecdd76e29b52d32fdb160436c5a3e230b07 matches config/runtime-specs/robocasa/source.json; git diff for robocasa/__init__.py empty."
+  }
+}
