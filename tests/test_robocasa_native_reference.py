@@ -160,6 +160,19 @@ def test_original_chunking_never_consumes_unused_nonfinite_tail(locked, tmp_path
     assert all(np.isfinite(action).all() for action in environments[0].actions)
 
 
+def test_original_loop_receives_float64_actions_without_threshold_rounding(locked, tmp_path):
+    from local_platform.robocasa_execution import policy as transport
+
+    source, policy, environments, _, _, _ = locked
+    expected = np.full((50, 12), np.nextafter(0.5, 0.0), dtype=np.float64)
+    policy.predict_native = lambda _: transport._chunk(transport._pack_action_chunk(expected))
+    reference.evaluate(source, source, [{'task_id': 'TaskA', 'episodes': 1}], policy, tmp_path)
+    assert len(environments[0].actions) == 6
+    for action in environments[0].actions:
+        assert action.dtype == np.float64
+        assert action.tobytes() == expected[0].tobytes()
+
+
 def test_full_sequence_freezes_shared_runtime_once_per_invocation(monkeypatch, tmp_path):
     import json
     from local_platform.runners import robocasa

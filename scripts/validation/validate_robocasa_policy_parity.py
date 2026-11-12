@@ -140,16 +140,17 @@ def main():
             print(json.dumps({"branch": branch, "call": index, "seconds": seconds[-1]}), flush=True)
         actions[branch], timings[branch], rng_keys[branch] = np.stack(values), seconds, keys
     np.savez(args.output / "actions.npz", **actions)
-    equal = bool(np.array_equal(actions["native"].astype(np.float32), actions["platform"]))
+    equal = (actions["native"].dtype == actions["platform"].dtype == np.float64
+             and bool(np.array_equal(actions["native"], actions["platform"])))
     passed = transport_equal and inputs_equal and equal and rng_keys["native"] == rng_keys["platform"]
     report = {
-        "schema": "robocasa-policy-parity.v1", "status": "equal" if passed else "different",
+        "schema": "robocasa-policy-parity.v2", "status": "equal" if passed else "different",
         "scope": __doc__, "policy_loads": 1, "real_forwards": 6,
         "qualification_sha256": sha256(args.qualification), "binding_sha256": backend.identity_sha256,
         "script_sha256": sha256(__file__), "observation_sha256": packet["observation_sha256"],
         "sources": {str(path.relative_to(ROOT)): sha256(path) for path in sources},
         "transport_exact": transport_equal, "transformed_inputs_exact": inputs_equal,
-        "transformed_leaves": len(left), "float32_actions_exact": equal,
+        "transformed_leaves": len(left), "float64_actions_exact": equal,
         "raw_actions_equal": bool(np.array_equal(actions["native"], actions["platform"])),
         "native_dtype": str(actions["native"].dtype), "platform_dtype": str(actions["platform"].dtype),
         "shape": list(actions["platform"].shape), "rng_keys": rng_keys, "seconds": timings,

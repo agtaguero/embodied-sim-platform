@@ -31,8 +31,14 @@ def vector(value, size, label):
 
 
 def action(value):
-    """Preserve all 12 policy dimensions; native controllers own saturation."""
-    return vector(value, 12, "PandaOmron action")
+    """Preserve native float64 commands; controllers own saturation/thresholds."""
+    raw = np.asarray(value)
+    if raw.dtype.kind not in "fiu" or raw.shape != (12,):
+        raise ValueError("PandaOmron action requires exactly 12 real numeric values")
+    result = np.array(raw, dtype=np.float64, copy=True)
+    if not np.isfinite(result).all():
+        raise ValueError("PandaOmron action must contain finite float64 values")
+    return result
 
 
 def action_chunk(value, *, max_actions=50):
@@ -46,7 +52,7 @@ def action_chunk(value, *, max_actions=50):
     # Only the commands actually consumed by the official executor require
     # finite values; an unused prediction tail cannot invalidate an episode.
     with np.errstate(over="ignore", invalid="ignore"):
-        return np.array(raw, dtype=np.float32, copy=True)
+        return np.array(raw, dtype=np.float64, copy=True)
 
 
 def gym_action(value):

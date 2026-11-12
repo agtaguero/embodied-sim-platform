@@ -21,7 +21,7 @@ import numpy as np
 from . import io, native_input
 from local_platform.robotwin_execution import policy as _transport
 
-PROTOCOL = "robocasa-policy-json.v2"
+PROTOCOL = "robocasa-policy-json.v3"
 MAX_PACKET = 4 * 1024**2
 HORIZON, EXECUTION_HORIZON = 50, 5
 SOURCE_REVISION = "5a6beda9ff99da30b4e1b59320f6a32971d7c397"
@@ -47,7 +47,6 @@ REQUIRED_VERSIONS = {"jax": "0.5.3", "jaxlib": "0.5.3", "flax": "0.10.2",
 RUNTIME_PACKAGES = (*REQUIRED_VERSIONS, "sentencepiece", "pillow", "einops", "openpi-client",
                     "jaxtyping", "beartype", "etils", "fsspec", "typing-extensions")
 _json, _digest, _file_sha = _transport._json, _transport._digest, _transport._file_sha
-_pack_action_chunk = _transport._pack_action_chunk
 binding_identity = _transport.binding_identity
 PolicyError, PolicyTimeout = _transport.PolicyError, _transport.PolicyTimeout
 
@@ -250,10 +249,29 @@ def model_input(value, image_tools):
 
 
 def _chunk(value):
-    result = io.action_chunk(_transport._unpack_action_chunk(value, (HORIZON, 12)), max_actions=HORIZON)
+    if isinstance(value, dict):
+        size = HORIZON * 12 * 8
+        if (set(value) != {"encoding", "shape", "data"}
+                or value["encoding"] != "float64-le-base64"
+                or value["shape"] != [HORIZON, 12]
+                or any(type(n) is not int for n in value["shape"])
+                or not isinstance(value["data"], str) or len(value["data"]) != 4 * ((size + 2) // 3)):
+            raise ValueError("Invalid frozen RoboCasa float64 action encoding or shape")
+        raw = base64.b64decode(value["data"], validate=True)
+        if len(raw) != size:
+            raise ValueError("Invalid frozen RoboCasa action byte count")
+        value = np.frombuffer(raw, dtype="<f8").reshape(HORIZON, 12)
+    result = io.action_chunk(value, max_actions=HORIZON)
     if result.shape != (HORIZON, 12):
         raise ValueError("A complete native RoboCasa 50x12 action chunk is required")
     return np.ascontiguousarray(result)  # Preserve native commands; no implicit clipping.
+
+
+def _pack_action_chunk(value):
+    """Keep native float64 bits, including unused nonfinite prediction tails."""
+    raw = _chunk(value).astype("<f8", copy=False)
+    return {"encoding": "float64-le-base64", "shape": list(raw.shape),
+            "data": base64.b64encode(raw.tobytes()).decode("ascii")}
 
 
 def _validate_state(value, identity):
@@ -317,7 +335,7 @@ class Pi05Backend:
         self.policy, self.jax, self.device, self.image_tools = _load_policy(verified)
         self.forward_count = 0
         self.metadata = {"profile": io.PROFILE, "prediction_horizon": HORIZON,
-                         "execution_horizon": EXECUTION_HORIZON, "action_width": 12,
+                         "execution_horizon": EXECUTION_HORIZON, "action_width": 12, "action_dtype": "float64",
                          "model_ready": False, "real_model": True, "source_revision": SOURCE_REVISION,
                          "checkpoint_revision": CHECKPOINT_REVISION, "config": dict(MODEL_CONFIG),
                          "normalization": "mean_std_32d", "identity_sha256": self.identity_sha256,
@@ -354,7 +372,7 @@ class Pi05Backend:
             actions = _chunk(self.policy.infer(inputs)["actions"])
         return {"actions": actions, "forward": {
             "index": self.forward_count, "identity_sha256": self.identity_sha256, "real_model_forward": True,
-            "observation_sha256": observation_sha256, "actions_sha256": _digest(actions.astype("<f4").tobytes()),
+            "observation_sha256": observation_sha256, "actions_sha256": _digest(actions.astype("<f8").tobytes()),
             "rng_before": before, "rng_after": self.rng()}}
 
     def export_state(self):
@@ -411,7 +429,7 @@ def serve(backend_factory):
             elif op in {"predict", "predict_native", "restore_state", "prepare_case"}:
                 result = getattr(backend, op)(payload)
                 if op in {"predict", "predict_native"}:
-                    result = {**result, "actions": _transport._pack_action_chunk(result["actions"])}
+                    result = {**result, "actions": _pack_action_chunk(result["actions"])}
             else:
                 raise ValueError("Unsupported policy operation")
             response = {"protocol": PROTOCOL, "request_id": sequence, "identity_sha256": backend.identity_sha256,

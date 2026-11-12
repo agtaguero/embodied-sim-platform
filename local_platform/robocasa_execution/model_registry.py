@@ -192,7 +192,8 @@ def _verify_forward(report, binding, observation):
             or report.get("model_ready") is not False or report.get("native_control_verified") is not False
             or metadata.get("profile") != PROFILE or metadata.get("identity_sha256") != identity
             or metadata.get("prediction_horizon") != 50 or metadata.get("execution_horizon") != 5
-            or metadata.get("action_width") != 12 or metadata.get("real_model") is not True
+            or metadata.get("action_width") != 12 or metadata.get("action_dtype") != "float64"
+            or metadata.get("real_model") is not True
             or metadata.get("model_ready") is not False or metadata.get("synthetic_worker")
             or metadata.get("source_revision") != binding["source_revision"]
             or metadata.get("checkpoint_revision") != binding["checkpoint_revision"]
@@ -207,7 +208,7 @@ def _verify_forward(report, binding, observation):
     actions = policy._chunk(report["actions"])
     if not np.isfinite(actions).all():
         raise ValueError("Qualification forward requires a fully finite action chunk")
-    if forward.get("actions_sha256") != policy._digest(actions.astype("<f4").tobytes()):
+    if forward.get("actions_sha256") != policy._digest(actions.astype("<f8").tobytes()):
         raise ValueError("Forward action digest mismatch")
     for key in ("rng_before", "rng_after"):
         policy._transport._validate_rng(forward[key])

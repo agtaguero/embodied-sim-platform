@@ -1,0 +1,120 @@
+{
+  "schema": "robocasa-action-precision-validation.v1",
+  "status": "passed_scoped_checks_pending_native_requalification",
+  "branch": "codex/robocasa-action-precision",
+  "base_commit": "92a4a9d",
+  "production_deployed": false,
+  "changes": [
+    "float64 action mapping, binary transport and digest",
+    "v3 protocol and explicit float64 handshake/qualification",
+    "parity requires raw float64 equality; no comparison-time downcast"
+  ],
+  "targeted_regression": {
+    "passed": 429,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 22.06,
+    "warnings": 1,
+    "files": 17
+  },
+  "prior_attempts": [
+    {
+      "result": "1 failed, 218 passed, 5 skipped",
+      "reason": "wrong-width fixture rejected by newly strict server packer before client; fixed fault injection to retain client rejection test"
+    },
+    {
+      "result": "219 passed, 5 skipped",
+      "reason": "native source absent from isolated worktree"
+    },
+    {
+      "result": "13 passed",
+      "reason": "read-only source link supplied for original evaluator tests; includes new precision test"
+    },
+    {
+      "result": "aborted; not a pass",
+      "reason": "sandbox TestClient stalled; terminated owned pytest process and reran identical scope on host"
+    }
+  ],
+  "native_boundary": {
+    "status": "passed_cpu_transport_and_original_action_conversion",
+    "scope": "Unchanged original function/class bodies; no simulator or new model forward.",
+    "thresholds": [
+      {
+        "input": 0.49999999999999994,
+        "gripper": -1.0,
+        "base_mode": -1.0,
+        "old_float32_gripper": 1.0
+      },
+      {
+        "input": 0.5,
+        "gripper": 1.0,
+        "base_mode": 1.0,
+        "old_float32_gripper": 1.0
+      },
+      {
+        "input": 0.5000000000000001,
+        "gripper": 1.0,
+        "base_mode": 1.0,
+        "old_float32_gripper": 1.0
+      }
+    ],
+    "fixture_elements": 1800,
+    "float64_transport_bytes_exact": true,
+    "native_commands_exact": true,
+    "old_float32_unequal_elements": 1800,
+    "sources": {
+      "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-source/robocasa/utils/env_utils.py": "2543d593897008b104c0fa7bb83c987675b4e583ae519b324de98f99c71a5fcd",
+      "/home/byd/Projects/sim-platform/.runtimes/sources/robocasa-source/robocasa/wrappers/gym_wrapper.py": "356d61ca9e4b777ca0515323d38167cb7560b837cb37ea460f16ba01b4cf2d49",
+      "/home/byd/Projects/sim-platform/.local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-independent-gpu-1/native-a.npz": "c83b8ad46a2e2425f16836fc15af524f8c145e65b8a87bcabc6bd103374b67e2",
+      "/tmp/sp-robocasa-action-precision-20261113/local_platform/robocasa_execution/io.py": "d8b3fc7ac6f2e6e28c5d9c0d509daed5a261210e18d16340150aa3c3d7852693",
+      "/tmp/sp-robocasa-action-precision-20261113/local_platform/robocasa_execution/policy.py": "68176b476f8fd8e8a772275d1a812a178e81a5d0be2871048730ded197c2c70a",
+      "/tmp/sp-robocasa-precision-boundary-20261113.py": "f91c16f5bedae7ecde2c48fae9b7b28df7a4f5b0af22792a260001b316028eb2"
+    }
+  },
+  "baseline_negative_control": {
+    "baseline": "92a4a9d",
+    "module": "/home/byd/Projects/sim-platform/local_platform/robocasa_execution/io.py",
+    "results": [
+      {
+        "test": "test_native_thresholds_and_float64_range_are_not_changed",
+        "expected_failure": "ValueError",
+        "message": "PandaOmron action must contain finite float32-representable values"
+      },
+      {
+        "test": "test_wire_preserves_float64_bits_and_unused_nonfinite_tail",
+        "expected_failure": "AssertionError",
+        "message": ""
+      }
+    ]
+  },
+  "limitations": [
+    "Recorded actions reused; no new checkpoint forward or simulator step in CPU boundary diagnostic.",
+    "Original function/class bodies executed unchanged; not full-module or full-rollout equivalence.",
+    "Independent native-native/platform GPU differences unresolved.",
+    "Fresh model qualification, closed-loop and frontend full plans not yet executed.",
+    "Full platform regression predates this code; must rerun after final code changes."
+  ],
+  "unchanged": [
+    "Production root/service and active RoboTwin/queued RoboDojo executions",
+    "RoboTwin native float32 codec",
+    "Environments, drivers, upstream sources and model weights"
+  ],
+  "artifacts": {
+    "sp-robocasa-precision-related-host-20261113.xml": "9a3e63fdbd95e0f806df7c75f395b313a614d4a9f6c9731bd23adb868c44c709",
+    "sp-robocasa-precision-negative-control-20261113.json": "7fedf8718747762bc9a248db65be308b73abc424e4dbd2da60edba101988ee0f",
+    "sp-robocasa-precision-tests-20261113.xml": "d0037c8cc2506076a665191946bff38db6ffb633078f87dba513d780b83f97c8",
+    "sp-robocasa-precision-tests2-20261113.xml": "83c35dd6284fcceafee9fd25786335d27a046803c0adf02ff2ee74f52ee19e66",
+    "sp-robocasa-precision-reference-20261113.xml": "6ebc739cf2a108380ea179a6b02c1bb051297570f3578e5bef8c3f0a15d97893",
+    "sp-robocasa-precision-boundary-20261113.json": "51f25064997469382406fb876010285842b5af8ef1ad819bcaaae79df042a4ba",
+    "sp-robocasa-precision-boundary-20261113.py": "f91c16f5bedae7ecde2c48fae9b7b28df7a4f5b0af22792a260001b316028eb2",
+    "test-cleanup-summary.json": "5d5c11124ffb7b094c96fee849e1def9fe37883e715daeffe467abb1b0f3061a",
+    "test-cleanup-manifest.json": "77452078eab6cdd9cab1d9537930152c518a50abb28ccb0127d597d7501f75fa"
+  },
+  "cleanup": {
+    "status": "completed",
+    "entries": 7087,
+    "file_bytes": 336404359,
+    "source_link_removed_only": true,
+    "production_sources_and_assets_unchanged": true
+  }
+}

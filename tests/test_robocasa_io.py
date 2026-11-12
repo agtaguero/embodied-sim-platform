@@ -29,7 +29,7 @@ def test_state_order_no_clip_and_no_second_image_flip():
 
 @pytest.mark.parametrize("bad", [np.zeros(7), np.zeros(11), np.zeros(13), [True] * 12,
                                  ["0"] * 12, np.full(12, np.nan), np.full(12, np.inf),
-                                 np.full(12, 1e40), np.zeros((1, 12))])
+                                 np.zeros((1, 12))])
 def test_invalid_actions_are_rejected(bad):
     with pytest.raises(ValueError):
         io.action(bad)
@@ -42,11 +42,22 @@ def test_all_action_fields_preserved_without_clipping_or_binary_conversion():
     assert mapped["action.gripper_close"].tolist() == [3]
     assert mapped["action.control_mode"].tolist() == [8]
     np.testing.assert_array_equal(np.concatenate(list(mapped.values())), raw)
-    assert all(value.dtype == np.float32 for value in mapped.values())
+    assert all(value.dtype == np.float64 for value in mapped.values())
     assert io.action_chunk(np.tile(raw, (50, 1))).shape == (50, 12)
     for bad in (np.zeros((0, 12)), np.zeros((51, 12)), np.zeros((3, 7))):
         with pytest.raises(ValueError):
             io.action_chunk(bad)
+
+
+def test_native_thresholds_and_float64_range_are_not_changed():
+    raw = np.zeros(12, dtype=np.float64)
+    raw[6] = raw[11] = np.nextafter(0.5, 0.0)
+    raw[0] = 1e40  # Native controllers own saturation, not a float32 range check.
+    mapped = io.gym_action(raw)
+    assert mapped["action.gripper_close"][0] < 0.5
+    assert mapped["action.control_mode"][0] < 0.5
+    assert mapped["action.end_effector_position"][0] == 1e40
+    np.testing.assert_array_equal(np.concatenate(list(mapped.values())), raw)
 
 
 @pytest.mark.parametrize("mutation", ["missing_camera", "float_camera", "small_camera", "missing_state",

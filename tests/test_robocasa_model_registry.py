@@ -107,11 +107,12 @@ def stage(service, identifier, command, *, mutate_native=None, mutate_forward=No
         registry.atomic_json(folder / "robocasa-native.json", native)
         return
     observation = registry.bounded_json(folder / "robocasa-observation.json")
-    actions = np.zeros((50, 12), dtype="<f4")
+    actions = np.zeros((50, 12), dtype="<f8")
     report = {"schema": "robocasa-pi05-forward.v1", "identity_sha256": identity_sha,
               "shape": [50, 12], "finite": True, "actions": actions.tolist(),
               "model_ready": False, "native_control_verified": False,
               "metadata": {"profile": io.PROFILE, "prediction_horizon": 50, "execution_horizon": 5, "action_width": 12,
+                  "action_dtype": "float64",
                   "model_ready": False, "real_model": True, "source_revision": binding["source_revision"],
                   "checkpoint_revision": binding["checkpoint_revision"], "config": binding["config"],
                   "normalization": "mean_std_32d", "identity_sha256": identity_sha,
@@ -223,6 +224,7 @@ def test_ready_reads_block_drift_and_preserve_history_without_loading_model(serv
 @pytest.mark.parametrize("mutate", [
     lambda r: r.update(shape=[50, 14]), lambda r: r.update(actions=[[0] * 12]),
     lambda r: r["metadata"].update(execution_horizon=50), lambda r: r["metadata"].update(real_model=False),
+    lambda r: r["metadata"].update(action_dtype="float32"), lambda r: r["metadata"].pop("action_dtype"),
     lambda r: r["metadata"].update(checkpoint_revision="changed"), lambda r: r["metadata"].update(config={}),
     lambda r: r["metadata"].update(normalization="quantile"), lambda r: r["metadata"].update(runtime_packages={}),
     lambda r: r["forward"].update(real_model_forward=False), lambda r: r["forward"].update(index=True),

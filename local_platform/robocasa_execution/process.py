@@ -72,6 +72,7 @@ class JsonPolicyProcess:
             self.metadata = self._request("hello", {}, timeout=startup_timeout)
             if (self.metadata.get("profile") != io.PROFILE or self.metadata.get("prediction_horizon") != HORIZON
                     or self.metadata.get("action_width") != 12
+                    or self.metadata.get("action_dtype") != "float64"
                     or self.metadata.get("execution_horizon") != EXECUTION_HORIZON):
                 raise PolicyError("Worker declared incompatible RoboCasa mobile model dimensions")
             if self.metadata.get("synthetic_worker") and not allow_synthetic:
@@ -184,7 +185,7 @@ class JsonPolicyProcess:
                 raise ValueError("A real checkpoint forward is required")
             if (type(evidence.get("index")) is not int or evidence["index"] != self.forward_count + 1
                     or evidence.get("observation_sha256") != encoded["observation_sha256"]
-                    or evidence.get("actions_sha256") != _digest(actions.astype("<f4").tobytes())
+                    or evidence.get("actions_sha256") != _digest(actions.astype("<f8").tobytes())
                     or evidence.get("identity_sha256") != self.identity_sha256):
                 raise ValueError("Forward evidence does not match request/actions/model")
             for key in ("rng_before", "rng_after"):

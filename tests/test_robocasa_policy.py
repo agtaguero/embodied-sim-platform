@@ -86,6 +86,33 @@ def test_chunk_preserves_unused_nonfinite_tail_but_consumed_action_rejects_it():
         io.action(policy._chunk(values)[10])
 
 
+def test_wire_preserves_float64_bits_and_unused_nonfinite_tail():
+    values = np.full((50, 12), np.nextafter(0.5, 0.0), dtype=np.float64)
+    values[0, 0] = 1.234567890123456
+    values[10, :3] = [np.nan, np.inf, -np.inf]
+    packet = policy._pack_action_chunk(values)
+    assert packet["encoding"] == "float64-le-base64"
+    decoded = policy._chunk(packet)
+    assert decoded.dtype == np.float64
+    assert decoded.tobytes() == values.tobytes()
+    assert io.gym_action(decoded[0])["action.gripper_close"][0] < 0.5
+    with pytest.raises(ValueError):
+        io.action(decoded[10])
+
+
+@pytest.mark.parametrize("mutation", ["old_encoding", "wrong_shape", "boolean_shape", "short_data", "bad_base64", "extra_field"])
+def test_float64_wire_rejects_changed_encoding_or_shape(mutation):
+    packet = policy._pack_action_chunk(np.zeros((50, 12)))
+    if mutation == "old_encoding": packet = policy._transport._pack_action_chunk(np.zeros((50, 12)))
+    elif mutation == "wrong_shape": packet["shape"] = [12, 50]
+    elif mutation == "boolean_shape": packet["shape"] = [True, 12]
+    elif mutation == "short_data": packet["data"] = packet["data"][:-4]
+    elif mutation == "bad_base64": packet["data"] = "!" + packet["data"][1:]
+    else: packet["dtype"] = "float64"
+    with pytest.raises(ValueError):
+        policy._chunk(packet)
+
+
 def norm_stats():
     return {"norm_stats": {key: {"mean": [0.0] * 32, "std": [1.0] * 32, "q01": None, "q99": None}
                            for key in ("state", "actions")}}
