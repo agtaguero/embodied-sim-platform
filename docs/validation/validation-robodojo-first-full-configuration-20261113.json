@@ -1,0 +1,77 @@
+{
+  "observed_at": "2026-11-12T16:52:48.636214+00:00",
+  "status": "passed_single_configuration_results_and_media_readback",
+  "execution_id": "rdj-f4aff6dd96994212aa33a4596a89529a",
+  "run_id": "df6033fcf2a4418f",
+  "configuration_id": "align_blocks",
+  "eval_seed": 0,
+  "cases": 50,
+  "successes": 0,
+  "task_failures": 50,
+  "execution_errors": 0,
+  "native_returncode": 0,
+  "policy_returncode": -15,
+  "policy_cleanup_note": "Persistent native policy server is terminated by the supervisor after the evaluator exits; -15 is the recorded cleanup return code, not a zero-exit claim.",
+  "cleanup_complete": true,
+  "videos": 150,
+  "decoded_frames": 19611,
+  "dimensions": [
+    [
+      640,
+      480
+    ]
+  ],
+  "result_seal": "58de0e8345f81f9dbe78b1e08f5625097cfcfbcdcdaf5f9a4a002ac6b1a8fbf1",
+  "plan_sha256": "dbeb23ccdd55072c64c16953924ccf32ad06e02bfb13a164d5b3de95644843e3",
+  "preflight_sha256": "f980c3dd89558ee9185927a1ff56e764907c9157f301c7ad73ea24e9fe335855",
+  "ui_observed": {
+    "progress": "1/162 configurations; 50/6300 cases",
+    "native_outcome": "0 successes, 50 task failures, 0 execution errors",
+    "episode0_videos": "Head, left wrist and right wrist loaded and played to duration 1.64 seconds; readyState 4, no media error on all three.",
+    "scope": "Current desktop viewport only; broader zoom checks recorded separately.",
+    "decode_disclosure": "External audit does not rewrite sealed platform result; page still says full decode not registered."
+  },
+  "visual_diagnostic": {
+    "sample": "Episode 0 first frames for all cameras and head final frame",
+    "observations": "Real table, object and arm images; first/last head frames show arm motion. Sample does not explain 0/50 success or establish all camera semantics.",
+    "cube_caption_color": [
+      "violet",
+      "deep purple",
+      "shiny magenta gradient"
+    ],
+    "conclusion": "Observed magenta blocks match pinned asset caption; no evidence to replace native materials or cameras."
+  },
+  "official_score_comparable": false,
+  "reference_pipeline_conformance": "NOT_VERIFIED",
+  "complete_module_acceptance": false,
+  "evidence": [
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-live/runs/df6033fcf2a4418f/native/platform-result.json",
+      "sha256": "e7dbd26663c917c9dfa97c2cbabc43beecc7cb35cba6c513eced24292bd2ab1a"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/g1-robodojo-readback-df6033fcf2a4418f.json",
+      "sha256": "8d766307208f51f702fe79ce7b57c1674a675723e2d9354f99e1a72a7106cb68"
+    },
+    {
+      "path": ".runtimes/sources/robodojo-source/Assets/Object/RoboDojo/Rigid/cube/00000/description.json",
+      "sha256": "6e5e51b5224551b83afb4f461083501909d651f82d7d1cea3d0ed223d35a6167"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-align-blocks-visual-20261113/episode0-head-first.png",
+      "sha256": "3bebcd7c5e299391c0f0e209a84d5020f903bcf6fc540b9bb2c4c80ddfe2840e"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-align-blocks-visual-20261113/episode0-head-last.png",
+      "sha256": "ea57566fff0aaaa52239631d9db939b47cfa5617f6afc3dec0a8044f954a595d"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-align-blocks-visual-20261113/episode0-left_wrist-first.png",
+      "sha256": "f87d2601bbcacb2abac3d18cef0df150363adf2f6c774fec91eed255c0873472"
+    },
+    {
+      "path": ".local-data/maintenance/native-modules-20261108/robodojo-align-blocks-visual-20261113/episode0-right_wrist-first.png",
+      "sha256": "b0216fd3050f7940140a2912b15416372b1263555d8f95902c868cfba56c4f85"
+    }
+  ]
+}
