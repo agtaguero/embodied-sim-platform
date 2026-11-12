@@ -1,0 +1,32 @@
+{
+  "status": "shared_fixture_fixed_full_regression_rerun_required",
+  "first_full_result": {
+    "passed": 8183,
+    "failed": 1,
+    "skipped": 1,
+    "seconds": 653.99,
+    "failure": "test_qualification_rechecks_all_actions_despite_finite_claim[robocasa_registry-robocasa-12]",
+    "reason": "Shared fixture used RoboTwin float32 codec for RoboCasa; rejected encoding before intended finite check."
+  },
+  "fix": "Use each benchmark policy codec and its native action dtype; keep fully-finite qualification assertion.",
+  "targeted_result": {
+    "passed": 7,
+    "failed": 0,
+    "seconds": 0.93
+  },
+  "product_code_changed": false,
+  "robotwin_completed": {
+    "run_id": "7545d132df454937",
+    "cases": 100,
+    "successes": 99,
+    "videos_readback": 100,
+    "status": "passed_native_results_and_media_readback",
+    "official_equivalence_upgraded": false
+  },
+  "artifacts": {
+    ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/platform-regression.xml": "938c21a3e9a8fd4b911d654abbfdfcb49b968ffb1c7f6d7af8862caa72e6ea6e",
+    ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/platform-regression.log": "f906d8865792006d743933080a260e39ca1314a5fe5dd925a2e81f514f481b19",
+    ".local-data/maintenance/native-modules-20261108/maintenance-window-20261113/robocasa-action-precision/context-regression.xml": "f77f6c77b70c482cb702fa86d81600922e1ab78d2b870abca7fe56a13878de6a",
+    ".local-data/maintenance/native-modules-20261108/g1-robotwin-readback-7545d132df454937.json": "686455abb9ac2424bb47890f5ba3767d40cbb20a70691e2b4f6e8dc566b661ab"
+  }
+}

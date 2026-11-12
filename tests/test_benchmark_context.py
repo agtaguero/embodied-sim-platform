@@ -110,10 +110,9 @@ def test_qualification_rechecks_all_actions_despite_finite_claim(request, fixtur
     folder = registry._folder(model["id"])
     report = module.bounded_json(folder / f"{benchmark}-forward.json")
     observation = module.bounded_json(folder / f"{benchmark}-observation.json")
-    chunk = np.zeros((50, width), dtype="<f4")
+    chunk = np.zeros((50, width), dtype="<f8" if benchmark == "robocasa" else "<f4")
     chunk[-1, 0] = np.nan
-    from local_platform.robotwin_execution.policy import _pack_action_chunk
-    report["actions"] = _pack_action_chunk(chunk)
+    report["actions"] = module.policy._pack_action_chunk(chunk)
     report["forward"]["actions_sha256"] = module.policy._digest(chunk.tobytes())
     assert report["finite"] is True
     with pytest.raises(ValueError, match="fully finite"):
