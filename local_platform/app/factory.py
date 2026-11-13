@@ -15,7 +15,7 @@ from .model_api import mount_model_api
 
 
 def create_app(data_dir: Path | None = None) -> FastAPI:
-    manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data"))))
+    manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data" / "platform"))))
 
     from local_platform.model_registry import Registry, mount_model_registry_api
     from local_platform.external_policy import ExternalSessions

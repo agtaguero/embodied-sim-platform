@@ -1,0 +1,176 @@
+{
+  "schema_version": "platform-data-retention-validation.v1",
+  "date": "2026-11-13",
+  "status": "passed",
+  "base_commit": "174c38ac39f518f9c7201348a25deb6231f9e847",
+  "branch": "codex/platform-data-retention",
+  "before_checkpoint": "checkpoint/2026-11-13-before-platform-data-retention",
+  "canonical_instance": {
+    "data_root": ".local-data/platform",
+    "legacy_alias": ".local-data/maintenance/native-modules-20261108/robodojo-live",
+    "legacy_alias_required_for_historical_reads": true,
+    "default_factory_updated": true,
+    "explicit_instance_overrides_preserved": true,
+    "service": "sim-platform-g1-server.service",
+    "service_definition": "/home/byd/.config/systemd/user/sim-platform-g1-server.service",
+    "service_log": ".local-data/logs/control/platform.log",
+    "autostart_enable_performed": false,
+    "source_root_inode_preserved": true,
+    "original_entries": {
+      "files": 20077,
+      "directories": 3775,
+      "symlinks": 79
+    },
+    "moved_logical_file_bytes": 4616121908,
+    "relocation_reclaimed_payload_bytes": 0
+  },
+  "migration_checks": {
+    "full_tree_sha_and_file_identity_before_after_rename": true,
+    "live_owner_lock_and_host_process_checks": true,
+    "business_database_count": 11,
+    "business_table_digests_unchanged": true,
+    "expected_restart_changes": [
+      "execution-capacity.sqlite3:capacity_owners"
+    ],
+    "run_history_rows": 1142,
+    "data_assets": 10,
+    "unchanged_regular_files_after_service_start": 20055,
+    "unchanged_symlinks_after_service_start": 79,
+    "live_sqlite_and_sidecar_files_checked_separately": 21,
+    "explicit_resource_owner_locator_changes": 1,
+    "resource_owner_database_bytes_and_blob_inode_verified": true,
+    "original_settings_and_model_bindings_preserved": true,
+    "http_checks": [
+      "health",
+      "runs",
+      "models",
+      "datasets",
+      "data-assets"
+    ],
+    "historical_run_artifact_http_sha_readbacks": 3
+  },
+  "migration_recovery": {
+    "database_wal_originals": "before-wal-checkpoint/",
+    "database_backups": "migration-journal/database-backups/",
+    "nested_original_database_backups": "nested-database-originals/",
+    "original_resource_owner": "resource-owner-rebind/resource-owner.before.json",
+    "old_service_definition": "service-unit-before.txt",
+    "note": "Paths are relative to the evidence root. Stop the service, preserve newly written data, restore the old owner locator and physical source path, then restore service configuration. Do not overwrite post-migration records with stale database backups."
+  },
+  "encountered_and_resolved": [
+    "Initial plan correctly refused a remaining nonempty SQLite WAL. Original database/WAL files were saved, offline checkpoint completed, and logical records were verified unchanged before migration.",
+    "First restart rejected the resource blob ownership marker because it stored the old database absolute path. Service remained stopped; same volume inode and original database bytes were verified before rebinding only this live ownership locator. The migration tool and regression tests now cover nested databases and this marker; the ownership guard was not relaxed.",
+    "Sandboxed resource API tests stalled; only the exactly matched task runner was stopped. All targeted tests then passed with host process/network access."
+  ],
+  "retention": {
+    "index": ".local-data/retention-index.json",
+    "units": 263,
+    "status_counts": {
+      "retained_historical_evidence": 128,
+      "retained_pending_dependency_review": 56,
+      "protected_current_reference": 77,
+      "retained_archive_unique_or_recovery": 2
+    },
+    "gate_reports_with_verified_sha": 156,
+    "gate_report_mismatches": 0,
+    "historical_validation_or_archive_payloads_deleted_this_round": 0,
+    "rule": "Conservative reference classification; unmatched directories remain retained, and status does not imply new qualification or deletion authorization.",
+    "catalog": {
+      "original_path": ".local-data/maintenance/platform-data-retention-20261113/retention-catalog-final.json",
+      "stored_path": ".local-data/maintenance/platform-data-retention-20261113/retention-catalog-final.json.gz",
+      "original_sha256": "63fd984d5e99625d8e49e5c69a2396f0dc55cf6f0c281642795ed95e0ebd2b71",
+      "stored_sha256": "6e957f3af3b1f8cfcccc1b5ba825d6d08e2710d0331fa7b1be32a3cc05275e46",
+      "original_bytes": 11022614,
+      "stored_bytes": 202593
+    },
+    "index_sha256": "bf0a5eb9fee0256fa2e62a68b8daa8fabbf105b9ef0b57bd398a9772ba5e3364"
+  },
+  "model_download_cleanup": {
+    "robocasa_objects_removed": 20,
+    "robotwin_complete_archive_removed": 1,
+    "robotwin_regular_archive_members_verified": 18,
+    "robotwin_stale_sidecars_removed": 3,
+    "total_files_removed": 24,
+    "retained_installed_model_files": 38,
+    "installed_manifests_preserved": 2,
+    "gross_reclaimed_file_bytes": 24884424704,
+    "sidecar_backup_file_bytes": 397312,
+    "net_reclaimed_file_bytes": 24884027392,
+    "net_reclaimed_file_gib": 23.17505645751953,
+    "basis": "Allocated file blocks, less retained download-sidecar backup blocks. Excludes audit/recovery records, directory blocks and temporary test artifacts; not filesystem free-space delta.",
+    "archive_verification": "Pinned complete archive SHA and size, every regular member SHA/size against installed manifest and installed bytes, complete member coverage, tar metadata preserved. No unretained extra payload or special archive member.",
+    "exact_compressed_archive_recovery": "Re-download the installation manifest pinned URL if the exact compressed wrapper is needed; installed model payloads and tar member metadata are retained.",
+    "python_installation_materials_preserved": true,
+    "openpi_source_installation_archive_preserved": true
+  },
+  "validation": {
+    "targeted_tests": {
+      "passed": 46,
+      "warnings": 1,
+      "seconds": 5.65
+    },
+    "complete_platform_regression": {
+      "passed": 8089,
+      "skipped": 53,
+      "warnings": 2,
+      "seconds": 394.16,
+      "command": ".venv/bin/python -B -m pytest -q --tb=short -p no:cacheprovider -o faulthandler_timeout=120 --basetemp=/tmp/platform-retention-regression-final-20261113",
+      "log": "full-pytest-final.log"
+    },
+    "archive_verifier_selftests": "passed",
+    "download_pruner_selftests": "passed",
+    "protected_file_sha_unchanged": 10,
+    "frontend_source_changed": false,
+    "frontend_rebuild_required": false,
+    "model_weights_protocols_and_native_model_code_changed": false,
+    "full_gpu_benchmarks_rerun": false
+  },
+  "evidence_root": ".local-data/maintenance/platform-data-retention-20261113",
+  "evidence_index": {
+    "path": ".local-data/maintenance/platform-data-retention-20261113/evidence-files.json",
+    "sha256": "f888b75b879574d384cbae0019acad985b7dcba5f0a7c044b3f8399baac22547",
+    "files": 83
+  },
+  "test_artifact_cleanup": {
+    "status": "completed",
+    "inventories": [
+      "test-artifacts-inventory.jsonl.gz",
+      "test-artifacts-final-inventory.jsonl.gz"
+    ],
+    "summary_files": [
+      "test-artifacts-summary.json",
+      "test-artifacts-final-summary.json"
+    ],
+    "files": 125249,
+    "symlinks": 4978,
+    "special": 18,
+    "directories": 119307,
+    "released_regular_file_bytes": 1774608384,
+    "excluded_from_model_download_savings": true
+  },
+  "limits": [
+    "56 retention units have unresolved dependency/uniqueness review and remain fully retained.",
+    "The legacy data-root alias remains a protected historical dependency; do not delete it with maintenance files.",
+    "Previously retained unique Arrow snapshots, current runtime data, Python packages, original official sources and valid evidence are preserved.",
+    "Historical reports/frozen model records were not rewritten to claim a new execution qualification.",
+    "The unrelated codex/mimicgen-bindings worktree was not changed."
+  ],
+  "remote_push_performed": false,
+  "validated_file_sha256": {
+    "README.md": "01ad02c9c7df88c75918c3a65bbcfc3fdc84a56d5553a6869709613ed5ad7e0b",
+    "docs/data-retention.md": "9191360b27447287bd80323bd6ffd0a2c415696ca02ea533324aabaca0834640",
+    "docs/project-layout.md": "2d5fc6088dc8b4d8022dc8ea6793ad741651a8508c393e56ae0a42761cd49849",
+    "docs/runtime-layout.md": "23fb7015890a72a01f6a4b9d99713e0fe5e4556c2fe768034ce1de1fea149132",
+    "local_platform/app/factory.py": "fd96a08fbeaab934766a332931b220c57e01fd3e1b325cdd2b27b719faf10bdc",
+    "scripts/dev/audit_data_retention.py": "c0e18444825eb3519f552e680a154bb47655d2078a36982fed44d6fd025292c1",
+    "scripts/dev/relocate_platform_data.py": "047024e5bd9e63c2f8014889b09c2c986e5d7a96db12dfc547fbd7cef685cef7",
+    "tests/test_data_retention_audit.py": "57038c66ac2dfc32befc5e98c67b321595ea357adda702cfe11f891b122a40e5",
+    "tests/test_platform_data_relocation.py": "ed161baf20608b6549256695c76a837b9b631e0155a6e669410595b5fdb3aa07"
+  },
+  "integration_followup_evidence": {
+    "root": ".local-data/maintenance/platform-data-retention-20261113",
+    "post_merge_checks": "post-merge-readback.json",
+    "git_finish": "git-finish.json",
+    "note": "Recorded after local ff-only integration; these files are outside the pre-commit evidence index."
+  }
+}

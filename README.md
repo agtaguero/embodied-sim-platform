@@ -36,7 +36,7 @@ Classic Control、MuJoCo Locomotion、独立 robosuite 小任务、Physics Lab�
 ./scripts/run_local.sh
 ```
 
-打开 [本地工作台](http://127.0.0.1:8080)。控制面使用 React、FastAPI、SQLite；原生仿真在各自独立 Python 进程运行。运行结果、日志和媒体保存在 `.local-data/`。
+打开 [本地工作台](http://127.0.0.1:8080)。控制面使用 React、FastAPI、SQLite；原生仿真在各自独立 Python 进程运行。当前实例的数据库、运行结果和媒体默认保存在 `.local-data/platform/`；隔离实例可显式设置 `SIM_PLATFORM_DATA`。共享官方源、维护账本和历史验证资料使用 `.local-data/` 下各自目录，见[数据保留与运行实例](docs/data-retention.md)。
 
 安装上述五套通用基准的独立环境和运行资产（不下载训练示范数据）：
 

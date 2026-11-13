@@ -20,6 +20,11 @@ Git 检查点不包含实际环境、权重、数据或缓存。
 .local-data/                   平台持久数据与运行证据
 ```
 
+当前服务实例位于 `.local-data/platform/`，共享来源为 `.local-data/source-replay/`。
+2026-11-13 已把此前 `maintenance/native-modules-20261108/robodojo-live` 的实体数据
+迁入固定入口，旧路径保留兼容链接。下文先前阶段记录中的活动路径表示当时状态；
+最新保留状态、服务配置和恢复边界见[数据保留与运行实例](data-retention.md)。
+
 Python 路径统一由 `local_platform/runtime_paths.py` 构造；安装 shell 入口使用
 `scripts/lib/runtime_paths.sh` 中的目录函数。环境、来源和 provider 的逻辑 ID 不变。
 旧平铺路径不作为当前执行的回退入口。历史报告仍保留执行时的路径原文。
