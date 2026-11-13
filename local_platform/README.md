@@ -10,7 +10,7 @@
 | `evaluation/lifecycle.py`、`evaluation/media.py` | 评测删除/恢复边界及历史媒体读取 |
 | `data_assets/` | 数据资产登记、获取、组合、读回；`published.py` 关联发布数据，`relations.py` 读取来源关系，`transfers.py` 提供有预算的固定源下载 |
 | `generation_control/` | 生成请求、结果统计、数据集生命周期/预览、展示缓存与批次协调，不授予执行资格 |
-| `generation/` | 原生生成、采集、数据格式和 provider；仍保留已冻结身份需要的物理路径 |
+| `generation/` | 原生生成、采集、数据格式和 provider；共享实现保持原身份路径；`native_robotwin_adjust/` 已按两个配方完成局部迁移验收 |
 | `generation_batches/` | 本地多来源生产批次的控制权、预算及收尾 |
 | `resources/`、`resource_files/` 等 | 资源登记、文件与原生场景/任务服务；按原职责保留 |
 | `*_execution/`、`*_serial/`、`robodojo/` | 原生执行及历史读回；包中共用模型代码仍被当前流程使用 |

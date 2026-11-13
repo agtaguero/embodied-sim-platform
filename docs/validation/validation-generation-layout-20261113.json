@@ -39,7 +39,7 @@
     "live_service_restart": "healthy; same data root, 1142 run records and identical OpenAPI"
   },
   "stage3": {
-    "status": "verified_in_task_worktree",
+    "status": "verified_and_integrated",
     "recipes": [
       "robotwin.adjust_bottle.clean.script.v1",
       "robotwin.adjust_bottle.randomized.script.v1"
@@ -86,6 +86,15 @@
       "numpy": "1.26.4",
       "note": "Existing environment selected via supported export override; not a fresh installation of the dedicated CPU export lock."
     },
-    "evidence_directory": ".local-data/maintenance/generation-layout-20261113"
+    "evidence_directory": ".local-data/maintenance/generation-layout-20261113",
+    "integration_commit": "3dc48e9",
+    "post_merge_tests": 4,
+    "live_recipe_admission": 2,
+    "promotion_files": 38,
+    "retained_data_root": ".local-data/maintenance/native-modules-20261108/robodojo-live",
+    "promotion_detail": "Immutable plans, manifests, exports and acceptance records copied without overwrite. Only mutable job asset references reset, then recovered through existing startup registration. Isolated SQLite databases not copied.",
+    "cleanup": "Isolated trial root, post-merge test data and exact duplicate publication staging removed after retained-copy hash and process checks; current evidence, official exports and original candidate artifacts retained.",
+    "service_restoration": "Stopping the existing transient systemd unit released its definition. Recreated same named unit using saved project environment, original entrypoint, data root, GPU 0, display/library settings and append log. Health, both asset registrations, 1142 run histories and complete OpenAPI verified.",
+    "post_cleanup_http_idempotent_readback": 2
   }
 }
