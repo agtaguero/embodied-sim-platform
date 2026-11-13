@@ -198,7 +198,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
             raise ValueError("recipe_ids must be a collection of nonempty recipe IDs")
         recipe_ids = frozenset(recipe_ids)
     from .source_replay import source_identity as replay_source_identity
-    from .libero_suite_sources import source_identity as suite_source_identity
+    from .source_replay_libero_suites.source import source_identity as suite_source_identity
     from .libero_registry_sources import source_identity as registry_source_identity
     config = config or {}
     from . import catalog_identity_cache as catalog_cache
@@ -577,7 +577,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
 def recipe_definitions():
     """Declared task/method/robot bindings, without runtime or admission checks."""
     from .source_replay import definitions as source_definitions
-    from .libero_suite_sources import definitions as suite_source_definitions
+    from .source_replay_libero_suites.source import definitions as suite_source_definitions
     from .libero_registry_sources import definitions as libero_registry_source_definitions
 
     recipes = []

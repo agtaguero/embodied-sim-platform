@@ -16,7 +16,7 @@ def audit(directory):
     import numpy as np
     from local_platform.generation.dataset import iter_episodes, read_manifest
     from local_platform.generation.source_replay import source_identity
-    from local_platform.generation.libero_suite_sources import definitions as suite_definitions, source_identity as suite_identity
+    from local_platform.generation.source_replay_libero_suites.source import definitions as suite_definitions, source_identity as suite_identity
     from local_platform.generation.libero_registry_sources import definitions as registry_definitions, source_identity as registry_identity
     manifest = read_manifest(directory)
     fixed = manifest["execution"]["official_source"]

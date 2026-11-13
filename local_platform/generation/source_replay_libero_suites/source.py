@@ -6,10 +6,10 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from .dataset import atomic_json, read_json
-from .source_replay import checked_file, download_source_parallel, file_hash, inspect_source
+from ..dataset import atomic_json, read_json
+from ..source_replay import checked_file, download_source_parallel, file_hash, inspect_source
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 SOURCES_PATH = ROOT / "config/generation/libero-suite-sources.json"
 
 

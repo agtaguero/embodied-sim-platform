@@ -12,11 +12,11 @@ from pathlib import Path
 
 import numpy as np
 
-from .native import CandidateStop, EpisodeBuffer, array, generation_loop
-from .source_replay import selected_episode
-from .libero_suite_sources import verify_source
-from .libero_software_renderer import configure as configure_renderer, inspect_current as inspect_renderer
-from .source_replay_libero import observation_frame, relocate_model_assets, step_current_frame
+from ..native import CandidateStop, EpisodeBuffer, array, generation_loop
+from ..source_replay import selected_episode
+from .source import verify_source
+from ..libero_software_renderer import configure as configure_renderer, inspect_current as inspect_renderer
+from ..source_replay_libero import observation_frame, relocate_model_assets, step_current_frame
 
 
 def generate(spec, output_dir, emit):

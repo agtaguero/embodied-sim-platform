@@ -46,3 +46,25 @@ move_playingcard_away.randomized 和 place_container_plate.randomized。
 通过。77 个无关 provider 及其余身份保持不变。两个配方各 1 个候选成功，官方 LeRobot 导出逐帧读回分别为 106、138 帧。
 原生执行与资产未改动。验收使用既有 policy-robodojo-pi05 中官方 LeRobot 0.4.4，
 未安装专用导出环境，未修改依赖。详见[精简验收](validation/validation-native-provider-semantic-20261113.json)。
+
+
+第一批提交 `40650c6` 已快进合入 main。合后 4 项冒烟通过，主线身份快照与已验证
+工作区一致；两个配方在现行服务配置下均通过新身份准入和保留数组读回。
+36 个本批新文件按摘要迁入，来源家族映射按键合并且旧映射保持不变；原服务配置、
+1,142 条运行历史、完整 OpenAPI 和数据资产关联复核通过。先核对宿主进程引用及
+保留副本摘要，再清理约 151 MB 试点/发布暂存和约 5 MB CPU 临时数据；保留现行
+完整数据、官方导出、原始候选及不可变验收记录。
+
+## 第二批：LIBERO suites
+
+`source_replay_libero_suites.py` 与私有 `libero_suite_sources.py` 合为同名包的
+`__init__.py`、`source.py`。保持 provider 和 module 注册名，包自动纳入私有源文件
+身份；删除显式清单中的重复旧路径。目录解析、源准备及独立审计脚本直接使用新路径。
+原生生成与源校验主体 AST 保持不变，仅修正导入和默认工程根深度。
+
+137 项相关测试通过。2 项需要默认专用 LeRobot 环境的 CPU 导出测试跳过；本批每个
+真实原生配方仍通过显式环境配置执行官方导出验收。77 个无关 provider、3 个采集
+后端、运行适配、外部消费者和历史资格摘要保持不变；实际旧 worker 被拒绝，当前
+worker 通过。4 个源配方按固定预算串行执行，各 1 个候选成功；官方导出读回分别为 76、71、113、
+179 帧，均使用 MuJoCo CPU 和经校验的 Mesa llvmpipe，无 CUDA 设备暴露。详见
+[精简验收](validation/validation-native-provider-libero-20261113.json)。

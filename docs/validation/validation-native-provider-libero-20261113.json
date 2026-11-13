@@ -1,0 +1,595 @@
+{
+  "schema": "native-provider-layout-validation.v1",
+  "base_commit": "40650c6",
+  "full_suite_run": false,
+  "batch": "libero_suites",
+  "targeted_tests": {
+    "passed": 137,
+    "skipped": 2,
+    "skip_reason": "Default independent official LeRobot environment absent; actual native jobs use configured installed official exporter",
+    "files": [
+      "test_generation_libero_suites.py",
+      "test_generation_libero_registry.py",
+      "test_generation_libero_saved_predicate.py",
+      "test_generation_catalog.py",
+      "test_generation_provider_registry.py",
+      "test_generation_worker.py",
+      "test_generation_native_validation.py"
+    ]
+  },
+  "identity": {
+    "changed_providers": [
+      "libero_suite_source_replay"
+    ],
+    "unchanged_providers": 77,
+    "worker_before": "2b5cd0a76d8b333b08610d50c58682ac23fb61cbc2d365fc8812099fde3bff8f",
+    "worker_after": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+    "other_scopes_unchanged": true,
+    "old_plan_rejected": true
+  },
+  "native": {
+    "data_dir": "/home/byd/Projects/sim-platform/.local-data/validation/native-provider-libero-20261113",
+    "source_checkout": "/tmp/sim-native-provider-layout",
+    "gpu": "",
+    "export_python": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-robodojo-pi05/bin/python",
+    "recipes": [
+      {
+        "recipe_id": "libero.libero_goal.turn_on_the_stove.source_replay.v1",
+        "plan_id": "gplan-89d3d5ffee914ff8a15a",
+        "request": {
+          "recipe_id": "libero.libero_goal.turn_on_the_stove.source_replay.v1",
+          "purpose": "NATIVE_VALIDATION",
+          "target_episodes": 1,
+          "max_candidates": 3,
+          "max_wall_seconds": 600,
+          "max_steps": 2000,
+          "max_bytes": 1073741824,
+          "seed": 42,
+          "split": "TRAIN"
+        },
+        "plan_status": "READY",
+        "reasons": [],
+        "worker_code_sha256": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+        "recipe_identity": "8b3590505b76da5dbabcafa337c0570e02e718644219d04124433bbe923945d8",
+        "job_id": "gen-d6a87746aef04f68b128",
+        "job": {
+          "status": "succeeded",
+          "accepted_episodes": 1,
+          "dataset_id": "dataset-gen-d6a87746aef04f68b128",
+          "error": null,
+          "stopped_reason": "target_reached"
+        },
+        "episodes": [
+          {
+            "T": 76,
+            "sha256": "739fd90a630b29ceb68cfdbdab8e289ca908eea0b16aecb2a72f759923640e69",
+            "array_fields": 14
+          }
+        ],
+        "validation": {
+          "schema_version": "native-generation-validation.v1",
+          "acceptance_policy": "generation-native-lerobot.v1",
+          "validation_scope": "native_workbench",
+          "native_execution_performed": true,
+          "status": "passed",
+          "minimum_successful_episodes": 1,
+          "accepted_episodes": 1,
+          "target_episodes": 1,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "recipe_id": "libero.libero_goal.turn_on_the_stove.source_replay.v1",
+          "identity_sha256": "8b3590505b76da5dbabcafa337c0570e02e718644219d04124433bbe923945d8",
+          "plan_sha256": "7c62e0c45f9cc6d827996a5335e3fc5d99d3a9923502bef99a2180da9be7aa05",
+          "worker_code_sha256": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+          "job_id": "gen-d6a87746aef04f68b128",
+          "job_status": "succeeded",
+          "stopped_reason": "target_reached",
+          "execution_error": null,
+          "worker_returncode": 0,
+          "dataset_id": "dataset-gen-d6a87746aef04f68b128",
+          "dataset_sha256": "d859d68a949ef9f06d1e24b36cce3ee75d09b3313ac21350245e7493d1201e38",
+          "export": {
+            "id": "export-d1b1efb557eb40e5a09e38e5cafb464f",
+            "sha256": "b8e75ba19c5241d75852b5ff52f1aae39f98f30586ca09aea78fb13c5702813b",
+            "metadata_sha256": "78942696de5b3ac2b19e3663d66b7ebd0189fa0fd43ca22735f7c78415ff87ee",
+            "verification": {
+              "lerobot_version": "0.4.4",
+              "episodes": 1,
+              "frames": 76,
+              "verified": true,
+              "camera_keys": [
+                "observation.images.rgb_agentview",
+                "next.observation.images.rgb_agentview",
+                "observation.images.rgb_robot0_eye_in_hand",
+                "next.observation.images.rgb_robot0_eye_in_hand"
+              ]
+            }
+          },
+          "recorded_at": "2026-11-13T05:59:44.266021+00:00",
+          "sha256": "a32edb7ada2f2cd95feb87b94e424641444ddce1e84be34bcfc577ecfd636f60"
+        },
+        "current_available": true
+      },
+      {
+        "recipe_id": "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+        "plan_id": "gplan-7b5551f70bee46b8a3ef",
+        "request": {
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+          "purpose": "NATIVE_VALIDATION",
+          "target_episodes": 1,
+          "max_candidates": 3,
+          "max_wall_seconds": 600,
+          "max_steps": 2000,
+          "max_bytes": 1073741824,
+          "seed": 42,
+          "split": "TRAIN"
+        },
+        "plan_status": "READY",
+        "reasons": [],
+        "worker_code_sha256": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+        "recipe_identity": "e526143c06a222cb34e8c3758492a77396d76fbe97b3764b36ff22f02648c515",
+        "job_id": "gen-ea5d9199280441638f29",
+        "job": {
+          "status": "succeeded",
+          "accepted_episodes": 1,
+          "dataset_id": "dataset-gen-ea5d9199280441638f29",
+          "error": null,
+          "stopped_reason": "target_reached"
+        },
+        "episodes": [
+          {
+            "T": 71,
+            "sha256": "c6247ecada90397264643181e654d96adb2cf61583f8164adc042054c2483a99",
+            "array_fields": 14
+          }
+        ],
+        "validation": {
+          "schema_version": "native-generation-validation.v1",
+          "acceptance_policy": "generation-native-lerobot.v1",
+          "validation_scope": "native_workbench",
+          "native_execution_performed": true,
+          "status": "passed",
+          "minimum_successful_episodes": 1,
+          "accepted_episodes": 1,
+          "target_episodes": 1,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "recipe_id": "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+          "identity_sha256": "e526143c06a222cb34e8c3758492a77396d76fbe97b3764b36ff22f02648c515",
+          "plan_sha256": "2698b5df07674404bd631c0f55f1e4bb03abc1680b097aa67cea7cf5dc8e269c",
+          "worker_code_sha256": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+          "job_id": "gen-ea5d9199280441638f29",
+          "job_status": "succeeded",
+          "stopped_reason": "target_reached",
+          "execution_error": null,
+          "worker_returncode": 0,
+          "dataset_id": "dataset-gen-ea5d9199280441638f29",
+          "dataset_sha256": "57c7b698b1c9a3825cdd412d9606429f8926c29819311ae33bc8f6cd582f85b8",
+          "export": {
+            "id": "export-43431fe7ac5c43b8a848c22219984c21",
+            "sha256": "0257d05050b55bb812f271b5da53b6058f0c0992d6ef4ad48d9d8255691c3cad",
+            "metadata_sha256": "ef310fd60fbb26feb76b3da6630d892ae8a6bebe2d8d2d3c50eba002da1140cf",
+            "verification": {
+              "lerobot_version": "0.4.4",
+              "episodes": 1,
+              "frames": 71,
+              "verified": true,
+              "camera_keys": [
+                "observation.images.rgb_agentview",
+                "next.observation.images.rgb_agentview",
+                "observation.images.rgb_robot0_eye_in_hand",
+                "next.observation.images.rgb_robot0_eye_in_hand"
+              ]
+            }
+          },
+          "recorded_at": "2026-11-13T06:00:14.077833+00:00",
+          "sha256": "9f57e34a5899a13ceb489fdde4cea1ba60e8dedb00cfb17f9f5107c3cc4e3d13"
+        },
+        "current_available": true
+      },
+      {
+        "recipe_id": "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+        "plan_id": "gplan-cc6a41655c8343648a92",
+        "request": {
+          "recipe_id": "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+          "purpose": "NATIVE_VALIDATION",
+          "target_episodes": 1,
+          "max_candidates": 3,
+          "max_wall_seconds": 600,
+          "max_steps": 2000,
+          "max_bytes": 1073741824,
+          "seed": 42,
+          "split": "TRAIN"
+        },
+        "plan_status": "READY",
+        "reasons": [],
+        "worker_code_sha256": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+        "recipe_identity": "6f7a9bf1f939bfbd70cabd0880ee8a3a6df5669f8df46be1c3ad3d50109e8cc9",
+        "job_id": "gen-199f4423287d45a6a851",
+        "job": {
+          "status": "succeeded",
+          "accepted_episodes": 1,
+          "dataset_id": "dataset-gen-199f4423287d45a6a851",
+          "error": null,
+          "stopped_reason": "target_reached"
+        },
+        "episodes": [
+          {
+            "T": 113,
+            "sha256": "3df4af2a39aba0c0bb0ec7b50aa641f3b8d0e6bf115a4e5b0c309b24559bb178",
+            "array_fields": 14
+          }
+        ],
+        "validation": {
+          "schema_version": "native-generation-validation.v1",
+          "acceptance_policy": "generation-native-lerobot.v1",
+          "validation_scope": "native_workbench",
+          "native_execution_performed": true,
+          "status": "passed",
+          "minimum_successful_episodes": 1,
+          "accepted_episodes": 1,
+          "target_episodes": 1,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "recipe_id": "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+          "identity_sha256": "6f7a9bf1f939bfbd70cabd0880ee8a3a6df5669f8df46be1c3ad3d50109e8cc9",
+          "plan_sha256": "6d634f97c8ec493db340ab786f1c8e4aff051ae7527fb3c5201b0e6211f1a4fd",
+          "worker_code_sha256": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+          "job_id": "gen-199f4423287d45a6a851",
+          "job_status": "succeeded",
+          "stopped_reason": "target_reached",
+          "execution_error": null,
+          "worker_returncode": 0,
+          "dataset_id": "dataset-gen-199f4423287d45a6a851",
+          "dataset_sha256": "52b2ab800ab0e83eea3a95664cf46f1de123c8c1b45bf7c75ccf38e9d269d715",
+          "export": {
+            "id": "export-6b4d76ff9804406b839c447838a53292",
+            "sha256": "aedaba71db9d14b42e16c0d9459ed95a090d6ff2916268cd8e1a9859e5caaf11",
+            "metadata_sha256": "f2155a9d581c43fa1e4f373261e3d513ec7ef61f4d06f717b8a98c38025636da",
+            "verification": {
+              "lerobot_version": "0.4.4",
+              "episodes": 1,
+              "frames": 113,
+              "verified": true,
+              "camera_keys": [
+                "observation.images.rgb_agentview",
+                "next.observation.images.rgb_agentview",
+                "observation.images.rgb_robot0_eye_in_hand",
+                "next.observation.images.rgb_robot0_eye_in_hand"
+              ]
+            }
+          },
+          "recorded_at": "2026-11-13T06:00:52.371664+00:00",
+          "sha256": "ce037592a8eb6bd0a0e7409cc7fd59b10d1a8db931858486a67d257dadc24a99"
+        },
+        "current_available": true
+      },
+      {
+        "recipe_id": "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+        "plan_id": "gplan-64b477a1f20d4eeb9ff3",
+        "request": {
+          "recipe_id": "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+          "purpose": "NATIVE_VALIDATION",
+          "target_episodes": 1,
+          "max_candidates": 3,
+          "max_wall_seconds": 600,
+          "max_steps": 2000,
+          "max_bytes": 1073741824,
+          "seed": 42,
+          "split": "TRAIN"
+        },
+        "plan_status": "READY",
+        "reasons": [],
+        "worker_code_sha256": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+        "recipe_identity": "4b429e55ad3eb436294aafce50f5ff2ee85802c401e8ec2d7b1aefaf6f7fb0fb",
+        "job_id": "gen-55da1efd48944b8f8c26",
+        "job": {
+          "status": "succeeded",
+          "accepted_episodes": 1,
+          "dataset_id": "dataset-gen-55da1efd48944b8f8c26",
+          "error": null,
+          "stopped_reason": "target_reached"
+        },
+        "episodes": [
+          {
+            "T": 179,
+            "sha256": "927305b1e1efc1314553d6986c2ded22a5977817f2d334e4c7b9cc92b86dc370",
+            "array_fields": 14
+          }
+        ],
+        "validation": {
+          "schema_version": "native-generation-validation.v1",
+          "acceptance_policy": "generation-native-lerobot.v1",
+          "validation_scope": "native_workbench",
+          "native_execution_performed": true,
+          "status": "passed",
+          "minimum_successful_episodes": 1,
+          "accepted_episodes": 1,
+          "target_episodes": 1,
+          "target_reached": true,
+          "quantity_shortfall": null,
+          "recipe_id": "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+          "identity_sha256": "4b429e55ad3eb436294aafce50f5ff2ee85802c401e8ec2d7b1aefaf6f7fb0fb",
+          "plan_sha256": "d809a6ffca5f83e1d17bf5646272478c5decb322226ab717e4b7f320c1318b99",
+          "worker_code_sha256": "a45047783aa14b65164ca80fa23a990135b94eab1aa81ff9944f6dd2a0ee15d4",
+          "job_id": "gen-55da1efd48944b8f8c26",
+          "job_status": "succeeded",
+          "stopped_reason": "target_reached",
+          "execution_error": null,
+          "worker_returncode": 0,
+          "dataset_id": "dataset-gen-55da1efd48944b8f8c26",
+          "dataset_sha256": "b5e2543b6c61154a27262d24fb3caaf5d3e2aff86a38f8806163d1207191f0cd",
+          "export": {
+            "id": "export-7db8c41ef22448b8b1175c18d6508c8b",
+            "sha256": "698192d857d20187bbec9610a4e920560f34eb23c2068394d972b2b1e602cf9c",
+            "metadata_sha256": "a7efb8ff14ae3b0ba30e64e2b882903fecbebfa2e589ae14fadae97971e1a13d",
+            "verification": {
+              "lerobot_version": "0.4.4",
+              "episodes": 1,
+              "frames": 179,
+              "verified": true,
+              "camera_keys": [
+                "observation.images.rgb_agentview",
+                "next.observation.images.rgb_agentview",
+                "observation.images.rgb_robot0_eye_in_hand",
+                "next.observation.images.rgb_robot0_eye_in_hand"
+              ]
+            }
+          },
+          "recorded_at": "2026-11-13T06:01:35.147073+00:00",
+          "sha256": "c11a900708f2cce80a112170b8705d98c18a63c045f45abadf8256f9e25afc5f"
+        },
+        "current_available": true
+      }
+    ],
+    "status": "passed"
+  },
+  "native_renderer_and_candidates": [
+    {
+      "recipe_id": "libero.libero_goal.turn_on_the_stove.source_replay.v1",
+      "candidates": 1,
+      "renderer": {
+        "cuda_device_count": 0,
+        "device_extensions": "EGL_MESA_device_software EGL_EXT_device_drm_render_node",
+        "device_index": 3,
+        "physics": "MuJoCo CPU",
+        "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "rendering": "Mesa llvmpipe software",
+        "vendor": "Mesa",
+        "version": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.4"
+      }
+    },
+    {
+      "recipe_id": "libero.libero_90.KITCHEN_SCENE5_close_the_top_drawer_of_the_cabinet.source_replay.v1",
+      "candidates": 1,
+      "renderer": {
+        "cuda_device_count": 0,
+        "device_extensions": "EGL_MESA_device_software EGL_EXT_device_drm_render_node",
+        "device_index": 3,
+        "physics": "MuJoCo CPU",
+        "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "rendering": "Mesa llvmpipe software",
+        "vendor": "Mesa",
+        "version": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.4"
+      }
+    },
+    {
+      "recipe_id": "libero.libero_object.pick_up_the_salad_dressing_and_place_it_in_the_basket.source_replay.v1",
+      "candidates": 1,
+      "renderer": {
+        "cuda_device_count": 0,
+        "device_extensions": "EGL_MESA_device_software EGL_EXT_device_drm_render_node",
+        "device_index": 3,
+        "physics": "MuJoCo CPU",
+        "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "rendering": "Mesa llvmpipe software",
+        "vendor": "Mesa",
+        "version": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.4"
+      }
+    },
+    {
+      "recipe_id": "libero.STUDY_SCENE1_pick_up_the_book_and_place_it_in_the_back_compartment_of_the_caddy.source_replay.v1",
+      "candidates": 1,
+      "renderer": {
+        "cuda_device_count": 0,
+        "device_extensions": "EGL_MESA_device_software EGL_EXT_device_drm_render_node",
+        "device_index": 3,
+        "physics": "MuJoCo CPU",
+        "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "rendering": "Mesa llvmpipe software",
+        "vendor": "Mesa",
+        "version": "4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.4"
+      }
+    }
+  ],
+  "limitations": "One complete native success and official readback per recipe, fixed seed and 3-candidate/600-second budget; not full benchmark score",
+  "remaining_module_impact": [
+    {
+      "module": "native_maniskill",
+      "provider_count": 28,
+      "recipe_count": 61,
+      "providers": [
+        "maniskill_motionplanning",
+        "maniskill_official_ppo",
+        "maniskill_official_ppo_anymal_reach",
+        "maniskill_official_ppo_ee",
+        "maniskill_official_ppo_lift",
+        "maniskill_official_ppo_poke",
+        "maniskill_official_ppo_pull",
+        "maniskill_official_ppo_push",
+        "maniskill_official_ppo_pusht",
+        "maniskill_official_ppo_roll",
+        "maniskill_official_ppo_stack",
+        "maniskill_official_ppo_two_robot_pick",
+        "maniskill_official_ppo_two_robot_stack",
+        "maniskill_so100_motionplanning",
+        "maniskill_source_replay",
+        "maniskill_source_replay_liftpeg_joint",
+        "maniskill_source_replay_pokecube_joint",
+        "maniskill_source_replay_pokecube_pose",
+        "maniskill_source_replay_pullcube_joint",
+        "maniskill_source_replay_pullcube_pos",
+        "maniskill_source_replay_pullcube_pose",
+        "maniskill_source_replay_pushcube_joint",
+        "maniskill_source_replay_pushcube_pos",
+        "maniskill_source_replay_pushcube_pose",
+        "maniskill_source_replay_pusht_pos",
+        "maniskill_source_replay_pusht_pose",
+        "maniskill_source_replay_rollball_pose",
+        "maniskill_xarm6_motionplanning"
+      ]
+    },
+    {
+      "module": "native_robotwin",
+      "provider_count": 3,
+      "recipe_count": 100,
+      "providers": [
+        "robotwin_adjust_bottle_expert",
+        "robotwin_expert",
+        "robotwin_semantic_roles_expert"
+      ]
+    },
+    {
+      "module": "robocasa_mimicgen",
+      "provider_count": 42,
+      "recipe_count": 43,
+      "providers": [
+        "robocasa_mimicgen",
+        "robocasa_mimicgen_adjust_toaster_oven_temperature",
+        "robocasa_mimicgen_adjust_water_temperature",
+        "robocasa_mimicgen_close_blender_lid",
+        "robocasa_mimicgen_close_cabinet",
+        "robocasa_mimicgen_close_dishwasher",
+        "robocasa_mimicgen_close_electric_kettle_lid",
+        "robocasa_mimicgen_close_fridge",
+        "robocasa_mimicgen_close_fridge_drawer",
+        "robocasa_mimicgen_close_microwave",
+        "robocasa_mimicgen_close_oven",
+        "robocasa_mimicgen_close_stand_mixer_head",
+        "robocasa_mimicgen_close_toaster_oven_door",
+        "robocasa_mimicgen_coffee_serve_mug",
+        "robocasa_mimicgen_coffee_setup_mug",
+        "robocasa_mimicgen_drawers",
+        "robocasa_mimicgen_open_blender_lid",
+        "robocasa_mimicgen_open_cabinet",
+        "robocasa_mimicgen_open_dishwasher",
+        "robocasa_mimicgen_open_electric_kettle_lid",
+        "robocasa_mimicgen_open_fridge",
+        "robocasa_mimicgen_open_fridge_drawer",
+        "robocasa_mimicgen_open_microwave",
+        "robocasa_mimicgen_open_oven",
+        "robocasa_mimicgen_open_stand_mixer_head",
+        "robocasa_mimicgen_open_toaster_oven_door",
+        "robocasa_mimicgen_preheat_oven",
+        "robocasa_mimicgen_slide_dishwasher_rack",
+        "robocasa_mimicgen_slide_oven_rack",
+        "robocasa_mimicgen_slide_toaster_oven_rack",
+        "robocasa_mimicgen_start_coffee_machine",
+        "robocasa_mimicgen_turn_off_microwave",
+        "robocasa_mimicgen_turn_off_sink_faucet",
+        "robocasa_mimicgen_turn_off_stove",
+        "robocasa_mimicgen_turn_on_blender",
+        "robocasa_mimicgen_turn_on_electric_kettle",
+        "robocasa_mimicgen_turn_on_microwave",
+        "robocasa_mimicgen_turn_on_sink_faucet",
+        "robocasa_mimicgen_turn_on_stove",
+        "robocasa_mimicgen_turn_on_toaster",
+        "robocasa_mimicgen_turn_on_toaster_oven",
+        "robocasa_mimicgen_turn_sink_spout"
+      ]
+    },
+    {
+      "module": "robocasa_mimicgen_tasks",
+      "provider_count": 40,
+      "recipe_count": 40,
+      "providers": [
+        "robocasa_mimicgen_adjust_toaster_oven_temperature",
+        "robocasa_mimicgen_adjust_water_temperature",
+        "robocasa_mimicgen_close_blender_lid",
+        "robocasa_mimicgen_close_cabinet",
+        "robocasa_mimicgen_close_dishwasher",
+        "robocasa_mimicgen_close_electric_kettle_lid",
+        "robocasa_mimicgen_close_fridge",
+        "robocasa_mimicgen_close_fridge_drawer",
+        "robocasa_mimicgen_close_microwave",
+        "robocasa_mimicgen_close_oven",
+        "robocasa_mimicgen_close_stand_mixer_head",
+        "robocasa_mimicgen_close_toaster_oven_door",
+        "robocasa_mimicgen_coffee_serve_mug",
+        "robocasa_mimicgen_coffee_setup_mug",
+        "robocasa_mimicgen_open_blender_lid",
+        "robocasa_mimicgen_open_cabinet",
+        "robocasa_mimicgen_open_dishwasher",
+        "robocasa_mimicgen_open_electric_kettle_lid",
+        "robocasa_mimicgen_open_fridge",
+        "robocasa_mimicgen_open_fridge_drawer",
+        "robocasa_mimicgen_open_microwave",
+        "robocasa_mimicgen_open_oven",
+        "robocasa_mimicgen_open_stand_mixer_head",
+        "robocasa_mimicgen_open_toaster_oven_door",
+        "robocasa_mimicgen_preheat_oven",
+        "robocasa_mimicgen_slide_dishwasher_rack",
+        "robocasa_mimicgen_slide_oven_rack",
+        "robocasa_mimicgen_slide_toaster_oven_rack",
+        "robocasa_mimicgen_start_coffee_machine",
+        "robocasa_mimicgen_turn_off_microwave",
+        "robocasa_mimicgen_turn_off_sink_faucet",
+        "robocasa_mimicgen_turn_off_stove",
+        "robocasa_mimicgen_turn_on_blender",
+        "robocasa_mimicgen_turn_on_electric_kettle",
+        "robocasa_mimicgen_turn_on_microwave",
+        "robocasa_mimicgen_turn_on_sink_faucet",
+        "robocasa_mimicgen_turn_on_stove",
+        "robocasa_mimicgen_turn_on_toaster",
+        "robocasa_mimicgen_turn_on_toaster_oven",
+        "robocasa_mimicgen_turn_sink_spout"
+      ]
+    },
+    {
+      "module": "robocasa_mimicgen_multi_door",
+      "provider_count": 4,
+      "recipe_count": 4,
+      "providers": [
+        "robocasa_mimicgen_close_cabinet",
+        "robocasa_mimicgen_close_fridge",
+        "robocasa_mimicgen_open_cabinet",
+        "robocasa_mimicgen_open_fridge"
+      ]
+    },
+    {
+      "module": "source_replay_robocasa",
+      "provider_count": 2,
+      "recipe_count": 12,
+      "providers": [
+        "robocasa_registry_source_replay",
+        "robocasa_source_replay"
+      ]
+    },
+    {
+      "module": "source_replay_maniskill",
+      "provider_count": 1,
+      "recipe_count": 6,
+      "providers": [
+        "maniskill_source_replay"
+      ]
+    },
+    {
+      "module": "source_replay_libero",
+      "provider_count": 3,
+      "recipe_count": 130,
+      "providers": [
+        "libero_registry_source_replay",
+        "libero_source_replay",
+        "libero_suite_source_replay"
+      ]
+    },
+    {
+      "module": "source_replay_libero_registry",
+      "provider_count": 1,
+      "recipe_count": 124,
+      "providers": [
+        "libero_registry_source_replay"
+      ]
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import h5py
 import numpy as np
 import pytest
 
-from local_platform.generation import libero_suite_sources as sources
+from local_platform.generation.source_replay_libero_suites import source as sources
 from local_platform.generation import libero_software_renderer as renderer
 from local_platform.generation.source_replay import file_hash
 

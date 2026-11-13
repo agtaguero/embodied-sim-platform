@@ -17,7 +17,7 @@ from local_platform.generation.source_replay import file_hash
 def test_fixed_registry_covers_exactly_all_native_libero_tasks_without_rebinding_existing_six():
     from local_platform.runners.libero import resolve_task
     from local_platform.generation.source_replay import definitions as old
-    from local_platform.generation.libero_suite_sources import definitions as suites
+    from local_platform.generation.source_replay_libero_suites.source import definitions as suites
     entries=registry.registry()['entries']; sources=registry.definitions()
     assert len(entries)==130 and len(sources)==124
     existing={s['task_id']:s for s in old()+suites() if s['benchmark_id']=='libero'}

@@ -171,7 +171,8 @@ def check_execution(execution, provider=PROVIDER):
 
 def source_binding(source_id, runtime_root):
     """Select only the provider that owns this fixed official LIBERO source."""
-    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources
+    from local_platform.generation import source_replay, libero_registry_sources
+    from local_platform.generation.source_replay_libero_suites import source as libero_suite_sources
     readers = [('libero_source_replay', source_replay),
                ('libero_suite_source_replay', libero_suite_sources),
                (PROVIDER, libero_registry_sources)]

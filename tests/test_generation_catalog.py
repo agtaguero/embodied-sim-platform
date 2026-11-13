@@ -148,7 +148,8 @@ def test_robot_and_backend_scope_is_explicit(monkeypatch):
 
 @pytest.mark.parametrize("source_failure", ["missing", "not_git", "timeout"])
 def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path, source_failure):
-    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources, libero_software_renderer
+    from local_platform.generation import source_replay, libero_registry_sources, libero_software_renderer
+    from local_platform.generation.source_replay_libero_suites import source as libero_suite_sources
     from local_platform.runners import libero
     native_source = tmp_path / "native-source"
     if source_failure != "missing":
@@ -179,7 +180,8 @@ def test_unreadable_libero_source_blocks_only_its_recipes(monkeypatch, tmp_path,
 
 
 def prepared_libero_sources(monkeypatch):
-    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources, libero_software_renderer
+    from local_platform.generation import source_replay, libero_registry_sources, libero_software_renderer
+    from local_platform.generation.source_replay_libero_suites import source as libero_suite_sources
     monkeypatch.setattr(catalog, "_runtime", ready_runtime)
     monkeypatch.setattr(catalog, "_evidence", lambda: {})
     monkeypatch.setattr(source_replay, "source_identity", lambda *args, **kwargs: {"episodes": [{"key": "demo_0"}]})
@@ -247,7 +249,8 @@ def test_failed_libero_request_blocks_all_tasks_and_recovers_next_request(monkey
 
 
 def test_official_maniskill_and_libero_sources_are_fresh_each_request(monkeypatch):
-    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources
+    from local_platform.generation import source_replay, libero_registry_sources
+    from local_platform.generation.source_replay_libero_suites import source as libero_suite_sources
     from local_platform.generation.source_replay_pokecube_joint import source as pokecube_joint_source
     from local_platform.generation.source_replay_pokecube_pose import source as pokecube_pose_source
     from local_platform.generation.source_replay_rollball_pose import source as rollball_pose_source
@@ -303,7 +306,8 @@ def test_selected_recipes_match_full_objects_and_keep_catalog_order(monkeypatch)
 
 
 def test_selection_does_not_probe_unrelated_runtime_provider_or_source(monkeypatch):
-    from local_platform.generation import source_replay, libero_suite_sources, robocasa_sources, robocasa_registry_sources
+    from local_platform.generation import source_replay, robocasa_sources, robocasa_registry_sources
+    from local_platform.generation.source_replay_libero_suites import source as libero_suite_sources
     from local_platform.runners import robotwin
     runtime_calls, provider_calls = [], []
     def runtime(config, runtime_id, packages, source_benchmark):

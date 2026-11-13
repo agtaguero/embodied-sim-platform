@@ -151,7 +151,8 @@ def test_raw_source_initial_state_is_forwarded_without_input_normalisation_and_m
 
 @pytest.mark.parametrize('owner', ['libero_source_replay', 'libero_suite_source_replay', module.PROVIDER])
 def test_auditor_binds_old_two_suite_four_and_registry_to_their_own_fresh_reader(monkeypatch, owner):
-    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources
+    from local_platform.generation import source_replay, libero_registry_sources
+    from local_platform.generation.source_replay_libero_suites import source as libero_suite_sources
     readers = {'libero_source_replay': source_replay, 'libero_suite_source_replay': libero_suite_sources,
                module.PROVIDER: libero_registry_sources}
     calls = []
@@ -169,7 +170,8 @@ def test_auditor_binds_old_two_suite_four_and_registry_to_their_own_fresh_reader
 
 @pytest.mark.parametrize('reason', ['unknown', 'other_benchmark', 'duplicate'])
 def test_auditor_rejects_ambiguous_or_non_libero_source_before_reading(monkeypatch, reason):
-    from local_platform.generation import source_replay, libero_suite_sources, libero_registry_sources
+    from local_platform.generation import source_replay, libero_registry_sources
+    from local_platform.generation.source_replay_libero_suites import source as libero_suite_sources
     for index, reader in enumerate((source_replay, libero_suite_sources, libero_registry_sources)):
         entries = []
         if reason != 'unknown' and (index == 0 or reason == 'duplicate'):

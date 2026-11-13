@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 def main():
     from local_platform.generation.source_replay import definitions, prepare
-    from local_platform.generation.libero_suite_sources import definitions as suite_definitions, prepare as prepare_suite
+    from local_platform.generation.source_replay_libero_suites.source import definitions as suite_definitions, prepare as prepare_suite
     parser = argparse.ArgumentParser(description=__doc__)
     suite_ids = {source["id"] for source in suite_definitions()}
     parser.add_argument("source_id", choices=[source["id"] for source in definitions()] + sorted(suite_ids))

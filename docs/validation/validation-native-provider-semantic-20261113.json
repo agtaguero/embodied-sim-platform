@@ -265,5 +265,48 @@
       "http": 201
     }
   ],
-  "limitations": "One success per selected recipe under fixed 3-candidate/600-second budget; not a full benchmark score; export reuses installed official LeRobot environment."
+  "limitations": "One success per selected recipe under fixed 3-candidate/600-second budget; not a full benchmark score; export reuses installed official LeRobot environment.",
+  "integration": {
+    "commit": "40650c6",
+    "main_smoke_passed": 4,
+    "main_identity_equal": true,
+    "promotion": {
+      "status": "passed",
+      "files": 36,
+      "same_data_root": true,
+      "historical_runs": 1142,
+      "job_and_dataset_bindings_recovered": 2,
+      "openapi_equal": true
+    },
+    "admission": {
+      "checks": [
+        {
+          "recipe_id": "robotwin.move_playingcard_away.randomized.script.v1",
+          "identity": "af03c8485c81a5e0331b90bcf45fc60c47eb096525773265e43b91cde617bf77",
+          "validation": "af6971e0dcdd143f7a6504268c9b7a9d0f352e4cc7bcfe3eb8b8ee9a9b3e547a",
+          "available": true,
+          "frames": 106
+        },
+        {
+          "recipe_id": "robotwin.place_container_plate.randomized.script.v1",
+          "identity": "5b4ff9fbb7d9747f1b1860dfd3669c61f09e38a0f6ce39d025c137d666db424d",
+          "validation": "e64d4069f75b079f11c471d23af2ad86b1f10d0b87d71cb2669c20c6316204f0",
+          "available": true,
+          "frames": 138
+        }
+      ],
+      "existing_local_evidence_readable": [
+        "robotwin.adjust_bottle.randomized.script.v1",
+        "robotwin.move_playingcard_away.randomized.script.v1",
+        "robotwin.adjust_bottle.clean.script.v1",
+        "robotwin.place_container_plate.randomized.script.v1"
+      ],
+      "promoted_bytes_readable": true
+    },
+    "cleanup": {
+      "cpu_logical_bytes": 5142993,
+      "native_duplicate_logical_bytes": 151365908,
+      "retained": "Live complete datasets, official exports, original candidates and immutable validation records"
+    }
+  }
 }
