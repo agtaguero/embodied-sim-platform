@@ -1,0 +1,304 @@
+{
+  "schema_version": "local-data-retirement-validation.v1",
+  "date": "2026-11-13",
+  "base_commit": "06b168411e1bc0342b0947d07d0135c0e227245e",
+  "branch": "codex/local-data-retirement",
+  "before_checkpoint": "checkpoint/2026-11-13-before-local-data-retirement",
+  "authorization": "User explicitly requested retirement of nonfunctional old local-data before future platform tests, elimination of audit-referenced duplicate arrays, and detailed runtime explanation. Preserve current data, effective evidence, official/unique source inputs, Python installation material and other active work.",
+  "scope": {
+    "reviewed_old_units": 168,
+    "additional_superseded_environment_backups": 4,
+    "protected_units": 96,
+    "current_transitive_metadata_files": 6814,
+    "other_task_preserved": "codex/mimicgen-bindings /tmp/sim-mimicgen-bindings",
+    "metadata_only_units": 170,
+    "catalog_units": 269
+  },
+  "changes": {
+    "retired_files": 91413,
+    "retired_regular_file_bytes_reclaimed": 68800499712,
+    "shared_array_references": 1378,
+    "shared_canonical_arrays": 643,
+    "shared_array_bytes_reclaimed": 14723977216,
+    "total_reclaimed_allocated_file_bytes": 83524476928,
+    "total_reclaimed_gib": 77.788,
+    "space_scope": "Regular allocated blocks actually freed when last old inode link removed; excludes prior rounds, directory blocks, test fixtures and new ledger growth.",
+    "retired_hdf5_duplicate_inputs": 86,
+    "canonical_hdf5_inputs_fresh_sha_verified": 86,
+    "audit_reports_reclassified": 16,
+    "previously_audit_protected_duplicate_arrays_retired": 271,
+    "readonly_directories_restored": 12,
+    "retired_symlinks_removed": 438,
+    "empty_retired_directories_removed": 8977
+  },
+  "validation": {
+    "focused_tool_tests": {
+      "passed": 5,
+      "seconds": 0.08
+    },
+    "full_pytest": {
+      "passed": 8094,
+      "skipped": 53,
+      "warnings": 2,
+      "seconds": 447.94,
+      "command": "PYTHONDONTWRITEBYTECODE=1 /home/byd/Projects/sim-platform/.venv/bin/python -B -m pytest -q --basetemp=/tmp/local-data-retirement-regression-20261113"
+    },
+    "platform_after_cleanup": {
+      "status": "passed",
+      "databases_logically_unchanged": 11,
+      "protected_settings_model_bindings_sha_unchanged": 10,
+      "gate_reports_sha_unchanged": 156,
+      "compatibility_alias_intact": true,
+      "http": {
+        "/api/health": {
+          "status": 200,
+          "total": null
+        },
+        "/api/execution-capacity": {
+          "status": 200,
+          "total": null,
+          "active_count": 0
+        },
+        "/api/runs?page_size=1": {
+          "status": 200,
+          "total": 1142
+        },
+        "/api/data-assets": {
+          "status": 200,
+          "total": 10
+        },
+        "/api/models": {
+          "status": 200,
+          "total": null
+        },
+        "/api/datasets": {
+          "status": 200,
+          "total": null
+        }
+      }
+    },
+    "platform_after_regression": {
+      "status": "passed",
+      "databases_logically_unchanged": 11,
+      "protected_settings_model_bindings_sha_unchanged": 10,
+      "gate_reports_sha_unchanged": 156,
+      "compatibility_alias_intact": true,
+      "http": {
+        "/api/health": {
+          "status": 200,
+          "total": null
+        },
+        "/api/execution-capacity": {
+          "status": 200,
+          "total": null,
+          "active_count": 0
+        },
+        "/api/runs?page_size=1": {
+          "status": 200,
+          "total": 1142
+        },
+        "/api/data-assets": {
+          "status": 200,
+          "total": 10
+        },
+        "/api/models": {
+          "status": 200,
+          "total": null
+        },
+        "/api/datasets": {
+          "status": 200,
+          "total": null
+        }
+      }
+    },
+    "ledger_lossless_compaction": {
+      "lossless": true,
+      "original_bytes": 94818926,
+      "compressed_bytes": 6230555
+    },
+    "arrays": {
+      "status": "passed",
+      "array_paths": 5132,
+      "unique_physical_arrays": 3754,
+      "fresh_sha_canonical_readbacks": 643,
+      "physical_duplicate_content_groups_remaining": 0,
+      "original_readonly_directory_modes_restored": 12,
+      "scope": "Reviewed protected frozen validation NPZ, excluding the other active task; not all filesystem contents or active platform publication storage."
+    },
+    "dataset_readback": {
+      "manifests": 686,
+      "present_arrays": 4083,
+      "datasets_with_preexisting_missing": 154,
+      "datasets_with_preexisting_identity_issues": 0,
+      "new_missing_or_changed": 0
+    },
+    "strict_dataset_readback_samples": 10,
+    "test_artifact_cleanup": {
+      "status": "completed",
+      "roots": [
+        "/tmp/sim-retirement-focused-20261113",
+        "/tmp/sim-retirement-focused-retry-20261113",
+        "/tmp/local-data-retirement-regression-20261113",
+        "/tmp/sim-local-data-retirement-20261113/.pytest_cache"
+      ],
+      "files": 62354,
+      "symlinks": 2470,
+      "special": 9,
+      "directories": 59507,
+      "released_regular_file_bytes": 883806208,
+      "inventory": "/home/byd/Projects/sim-platform/.local-data/maintenance/local-data-retirement-20261113/test-artifacts-inventory.jsonl.gz"
+    },
+    "frontend_build": "Not applicable: no frontend source or dependencies changed.",
+    "native_models_and_simulators": "Not rerun. No runtime source/package/model or execution identity change; this cleanup does not confer new native acceptance."
+  },
+  "retention_index": {
+    "schema_version": "data-retention-index.v1",
+    "date": "2026-11-13",
+    "canonical_platform": ".local-data/platform",
+    "catalog": {
+      "stored_path": ".local-data/maintenance/local-data-retirement-20261113/retention-catalog-reviewed.json.gz",
+      "stored_sha256": "7951d3bf5e3a0cdbf00b82d7e41ccfbe7a7544ffdc2f5001b350a83f09c5b316",
+      "stored_bytes": 206716,
+      "original_sha256": "29448add0d146d73d2398ebc61504d8b347190128851b658334eb0a290a78455",
+      "original_bytes": 11106285
+    },
+    "units": 269,
+    "status_counts": {
+      "retired_payloads_metadata_only": 170,
+      "protected_current_reference": 82,
+      "protected_other_task": 1,
+      "retained_historical_evidence": 10,
+      "retained_recovery_evidence": 4,
+      "retained_archive_sources_and_metadata": 2
+    },
+    "gate_report_checks": {
+      "matched": 156
+    },
+    "manual_review": {
+      "path": ".local-data/maintenance/local-data-retirement-20261113/unit-decisions.json",
+      "sha256": "92e05269e0cbe1eeee9c351942a0512baa31b969506d730b9461af782b8882aa"
+    },
+    "audit_reference_retirements": {
+      "path": ".local-data/maintenance/local-data-retirement-20261113/audit-reference-retirements.json",
+      "sha256": "48cd3bc2be9ed8152eb285ccb91a53209f3bef22f3845887301347ffe9d26dcb"
+    },
+    "array_reference_registry": {
+      "path": ".local-data/maintenance/local-data-retirement-20261113/array-reference-registry.json.gz",
+      "sha256": "50467e612f2d67ce1e443a6f18d47d0d78f0f7cddf813650c59cfed08996ae8a"
+    },
+    "rule": "Reconcile current reference inventory with this manual review and later changes. Old snapshot references do not imply payload still exists; regenerate full current evidence during future platform testing."
+  },
+  "layout_allocated_bytes": {
+    ".cache/conda": 879984640,
+    ".cache/mesa_shader_cache": 2019328,
+    ".cache/pip": 40001536,
+    ".cache/uv-groot17-offline": 4717817856,
+    ".cache/uv-protobuf": 34586624,
+    ".cache/warp": 8183808,
+    ".cache/nvidia": 48017408,
+    ".cache/jax": 598016,
+    ".cache/uv-robotwin": 8628211712,
+    ".cache/uv-robodojo-pi05": 15989219328,
+    ".cache/robocasa": 2830336,
+    ".cache/wheels": 30290063360,
+    ".cache/robodojo-pi05": 4096,
+    ".cache/huggingface": 210157568,
+    ".cache/npm": 36864,
+    ".cache/ov": 10083991552,
+    ".cache/matplotlib": 954368,
+    ".cache/torch": 159744,
+    ".cache/downloads": 1640763392,
+    ".cache/robotwin": 1286144,
+    ".cache/uv": 88709730304,
+    ".cache/uv-simpler": 761143296,
+    ".cache/isaacsim-6.2": 2097233920,
+    ".cache": 164146999296,
+    ".local-data/execution-capacity-leases": 4096,
+    ".local-data/resources": 167936,
+    ".local-data/platform": 4674531328,
+    ".local-data/resource-evaluation-inputs": 4096,
+    ".local-data/research": 1679360,
+    ".local-data/runtime-home": 200032256,
+    ".local-data/source-replay": 106963800064,
+    ".local-data/libero-full-catalog-20261022T122640Z": 108109824,
+    ".local-data/source-preparation": 40960,
+    ".local-data/generation-batches": 32768,
+    ".local-data/robotwin-executions": 52670464,
+    ".local-data/model-generation": 8192,
+    ".local-data/benchmark-ui-validation": 2797568,
+    ".local-data/training-validation": 90112,
+    ".local-data/qa": 14475264,
+    ".local-data/vla-fixtures": 1003520,
+    ".local-data/generation-inputs": 153812992,
+    ".local-data/training": 4096,
+    ".local-data/asset-inspections": 4096,
+    ".local-data/scene-compositions": 4096,
+    ".local-data/resource-execution": 4096,
+    ".local-data/validation": 34245615616,
+    ".local-data/official-acquisitions": 4096,
+    ".local-data/retired-worktree-assets": 1772675072,
+    ".local-data/robocasa-executions": 69767168,
+    ".local-data/generation": 950796288,
+    ".local-data/comparison-reports": 131072,
+    ".local-data/datasets": 359448576,
+    ".local-data/model-integration-acceptance": 286720,
+    ".local-data/composed-evaluations": 49152,
+    ".local-data/generic-policy-io-20261024": 610304,
+    ".local-data/runtime-isolation-backups": 212992,
+    ".local-data/benchmark-validation": 11018240,
+    ".local-data/maintenance": 2203721728,
+    ".local-data/protocol-executions": 24576,
+    ".local-data/resource-generation-inputs": 4096,
+    ".local-data/composed-tasks": 4096,
+    ".local-data/data-asset-compositions": 4096,
+    ".local-data/protocol-plans": 25968640,
+    ".local-data/runs": 6356992,
+    ".local-data/native-semantic-probes-20261024": 950272,
+    ".local-data/external-model-validations": 20480,
+    ".local-data/models": 27320320,
+    ".local-data/media-validation": 344064,
+    ".local-data/logs": 72708096,
+    ".local-data/libero-all-suites-20261022-201750": 4145152,
+    ".local-data/vla-validation": 1593344,
+    ".local-data/external-session-owners": 4096,
+    ".local-data/model-bindings": 57344,
+    ".local-data/catalog-display": 311296,
+    ".local-data/capture": 4096,
+    ".local-data": 151938793472,
+    ".runtimes/tools": 2287263744,
+    ".runtimes/assets": 44527550464,
+    ".runtimes/envs": 134199701504,
+    ".runtimes/python": 518078464,
+    ".runtimes/sources": 46225301504,
+    ".runtimes/overlays": 17534976,
+    ".runtimes": 227775434752
+  },
+  "recovery": {
+    "original_reports": "Immutable; separate retirement registry marks old payload references unavailable.",
+    "old_271_arrays": "Retired with stopped v3/v4 batches; no replacement/qualification claimed.",
+    "shared_arrays": "One physical NPZ inode, several ordinary immutable reference paths; regenerate into a new batch, never overwrite a frozen hardlink in place.",
+    "derived_arrow": "Retired as unused old derived cache, not claimed byte-identical or retained official source.",
+    "git_limit": "Code/checkpoint cannot restore ignored deleted payloads; prior copy mappings may point to now-retired data. Future full platform tests must create new evidence."
+  },
+  "execution_notes": [
+    "Initial sharing completed 15 paths before an existing mode-0555 directory rejected linking. All completed paths were verified; remaining plan refreshed explicitly, 12 owned directories temporarily made writable then original permissions restored. Whole-plan read-only preflight added and tested.",
+    "Full reference catalog completed normally. Optional cancellation found its PID already exited; an alternate refresh refused exclusive output creation and changed no catalog. Both compressed and original catalog hashes were verified."
+  ],
+  "limitations": [
+    "Physical duplicate zero claim covers reviewed retained frozen validation NPZ only, excluding the other active task and current platform generation/publication isolation.",
+    "154 of 686 retained dataset manifests already had missing arrays before cleanup; no new missing/changed episode identities.",
+    "Current legacy generation/datasets paths remain in the dependency closure; existing root business records were not purged.",
+    "Known unreadable RoboDojo screenshots subdirectory excluded from size measurement and deletion; no new unreadable runtime paths observed."
+  ],
+  "evidence_root": ".local-data/maintenance/local-data-retirement-20261113",
+  "git_finish_policy": "Commit reviewed files, fast-forward main, verify code tree and current service/catalog, then remove this branch/worktree; no push.",
+  "evidence_sha256": {
+    "retirement-plan.json.gz": "378a735b5d825c0da96d1e639e782c5026db644f5c40c92e848861ece5e4e8c2",
+    "sharing-plan.json": "946990e5c4cc94759f5c7c3d3883a57ac5239e6add73cc8f4e86f4dbab1986bd",
+    "sharing-resume-plan.json": "ee82dd0f2f9e510df77ad687c516b2af068fe2990ea89b996d382a9de17fe3f9",
+    "array-reference-registry.json.gz": "50467e612f2d67ce1e443a6f18d47d0d78f0f7cddf813650c59cfed08996ae8a",
+    "audit-reference-retirements.json": "48cd3bc2be9ed8152eb285ccb91a53209f3bef22f3845887301347ffe9d26dcb",
+    "retention-index.after.json": "652388f75f15db657d88af079a9b0ce10d6d4a14ff27c0fdbdcb3c5d559a8d44",
+    "full-pytest.log": "63a5423464ea5cc4b0f5a8d33ae9546ec7fe19bd6b6d9f87247c67bca63d4c3c"
+  }
+}
