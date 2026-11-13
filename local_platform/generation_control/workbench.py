@@ -12,12 +12,11 @@ from typing import Literal
 
 from fastapi import HTTPException, Query
 
-from .benchmark_catalog import ACTIVE_BENCHMARKS, manifest
-from .generation_capabilities import (METHOD_ROUTE, build_matrix, current_verification, declared_recipes,
-                                      load_audit, same_binding)
+from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, manifest
+from local_platform.generation_control.capabilities import METHOD_ROUTE, build_matrix, current_verification, declared_recipes, load_audit, same_binding
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 ROUTES = ("expert", "replay", "augmentation")
 ROUTE_LABELS = {"expert": "原生专家", "replay": "示范回放", "augmentation": "原生示范扩增"}
 PREFLIGHT = "仅展示元数据；配置和执行前须由原入口重新核验输入、版本与本机条件。"

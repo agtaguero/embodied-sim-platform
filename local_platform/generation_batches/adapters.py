@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from ..generation.dataset import digest, read_json
 from ..generation.outcomes import OUTCOMES, candidate_outcome
 from ..generation.service import TERMINAL as GENERATION_TERMINAL
-from ..generation_workbench import scope_decisions
+from local_platform.generation_control.workbench import scope_decisions
 
 
 def error_text(exc):

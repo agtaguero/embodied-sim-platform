@@ -43,7 +43,8 @@ sim-platform/
 `local_platform/server.py` 保留 ASGI 入口，`app/` 装配服务及 HTTP 边界，`runs/` 管理
 运行模型、存储、队列、绑定与批次。库调用应直接导入 `runs.manager.Manager` 或
 `runs.repository.Store`，应用工厂位于 `app.factory.create_app`，避免导入服务器入口
-时创建默认数据库。原生执行包及固定身份文件保留原路径。
+时创建默认数据库。比较与历史媒体归入 `evaluation/`，发布数据关联归入 `data_assets/`，生成展示/协调归入
+`generation_control/`；模块职责见[后端导航](../local_platform/README.md)。原生执行包及固定身份文件保留原路径。
 阶段范围、验证与后续边界见[工程精简记录](structure-cleanup.md)。
 
 ## 历史参考工程退役

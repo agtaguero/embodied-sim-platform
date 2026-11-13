@@ -145,7 +145,7 @@ class DataAssetService:
             return self._present_version(db, self._version(db, version_id))
 
     def _present_version(self, db, version, resolver=None):
-        from ..data_asset_relations import DataAssetRelations
+        from local_platform.data_assets.relations import DataAssetRelations
         result = (resolver or DataAssetRelations(self, db)).present(version)
         if any(key in result for key in ("managed_binding", "official_binding", "rollout_binding")):
             result["verification_scope"] = "LAST_RECORDED_CHECK"
@@ -158,7 +158,7 @@ class DataAssetService:
         return result
 
     def _present_asset(self, db, asset, resolver=None):
-        from ..data_asset_relations import DataAssetRelations
+        from local_platform.data_assets.relations import DataAssetRelations
         resolver = resolver or DataAssetRelations(self, db)
         asset = dict(asset)
         if "versions" in asset:
@@ -183,7 +183,7 @@ class DataAssetService:
         source = " FROM assets a JOIN versions v ON v.asset_id=a.id AND v.version=(SELECT MAX(version) FROM versions WHERE asset_id=a.id)"
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         with self._read() as db:
-            from ..data_asset_relations import DataAssetRelations
+            from local_platform.data_assets.relations import DataAssetRelations
             resolver = DataAssetRelations(self, db)
             if benchmark_id:
                 # Resolve legacy missing columns before pagination. Only frozen
@@ -343,7 +343,7 @@ class DataAssetService:
             "SELECT p.child_id FROM parents p JOIN versions v ON v.id=p.child_id WHERE p.parent_id=? AND v.archived=0 ORDER BY p.child_id", (version_id,))]
         external = [{"kind": row[0], "id": row[1]} for row in db.execute(
             "SELECT owner_kind,owner_id FROM external_references WHERE version_id=? ORDER BY owner_kind,owner_id", (version_id,))]
-        from ..data_asset_relations import DataAssetRelations
+        from local_platform.data_assets.relations import DataAssetRelations
         known = {item["id"] for item in children}
         children.extend({"kind": "DERIVED_VERSION", "id": child}
                         for child in DataAssetRelations(self, db).children(version_id) if child not in known)
@@ -391,7 +391,7 @@ class DataAssetService:
             if not spec["archived"]:
                 if self.acquisitions is not None:
                     self.acquisitions.require_available(db, version_id)
-                from ..data_asset_relations import DataAssetRelations
+                from local_platform.data_assets.relations import DataAssetRelations
                 parents = set(version["descriptor"]["process"]["parent_version_ids"])
                 parents.update(item["version_id"] for item in DataAssetRelations(self, db).parents(version)
                                if item.get("identity_verified"))

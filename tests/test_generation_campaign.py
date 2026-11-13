@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from local_platform.generation_campaign import Campaign, Coordinator, NodeError, preflight, state_lock
+from local_platform.generation_control.campaign import Campaign, Coordinator, NodeError, preflight, state_lock
 
 
 def config(nodes=1, batches=2):

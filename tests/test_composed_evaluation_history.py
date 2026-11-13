@@ -7,7 +7,7 @@ from fastapi import HTTPException
 import pytest
 
 from local_platform.composed_evaluations.service import ComposedEvaluationService, SCHEMA, RUN_SCHEMA
-from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle
+from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_plans.service import ProtocolPlanService, encoded
 from local_platform.runs.manager import Manager

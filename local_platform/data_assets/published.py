@@ -12,11 +12,10 @@ import zipfile
 
 from fastapi import HTTPException
 
-from .data_assets.models import PublishedDataset
-from .data_assets.registry import canonical
-from .data_assets.service import identifier, now
-from .generation.dataset import (atomic_json, file_digest, read_episode, read_manifest,
-                                 read_json, safe_path, source_fingerprint)
+from local_platform.data_assets.models import PublishedDataset
+from local_platform.data_assets.registry import canonical
+from local_platform.data_assets.service import identifier, now
+from local_platform.generation.dataset import atomic_json, file_digest, read_episode, read_manifest, read_json, safe_path, source_fingerprint
 
 
 class PublishedDatasetAssets:
@@ -273,7 +272,7 @@ class PublishedDatasetAssets:
                 # New associations may freeze verified metadata. Existing
                 # descriptors above remain byte-for-byte historical records;
                 # their equivalent relations are exposed as a read projection.
-                from .data_asset_relations import DataAssetRelations
+                from local_platform.data_assets.relations import DataAssetRelations
                 resolved = DataAssetRelations(self.data_assets, db).present({"descriptor": descriptor,
                     "managed_binding": {"dataset_id": dataset_id, "manifest_sha256": manifest_sha256}})
                 if resolved["resolved_scope"]["status"] == "verified":

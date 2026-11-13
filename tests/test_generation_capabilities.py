@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from local_platform import generation_capabilities as capability
+from local_platform.generation_control import capabilities as capability
 from local_platform.generation import catalog
 
 READY = {'state': 'ready', 'checked_at': '2026-11-10T00:00:00Z', 'stale': False, 'cached': False, 'refreshing': False, 'error': None}
@@ -111,7 +111,7 @@ def test_available_flag_alone_is_not_current_verification(evidence):
 @pytest.mark.parametrize('changed', [{}, {'provider': 'unknown'}, {'release': 'old'}, {'sampling_preset': 'different'}])
 def test_current_verification_survives_real_display_projection(changed):
     from local_platform.generation.catalog_snapshot import public_catalog
-    from local_platform.generation_display import projection
+    from local_platform.generation_control.display import projection
     recipe = admitted_recipe()
     recipe.update(changed)
     projected = projection(public_catalog({'items': [recipe]}))

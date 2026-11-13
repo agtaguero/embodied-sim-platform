@@ -9,8 +9,8 @@ from pathlib import Path
 import re
 import stat
 
-from .evaluation_limits import MAX_ACTION_TRACE_BYTES
-from .media_api import artifact_path
+from local_platform.evaluation_limits import MAX_ACTION_TRACE_BYTES
+from local_platform.media_api import artifact_path
 
 MAX_POINTS = 200
 

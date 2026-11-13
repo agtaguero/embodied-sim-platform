@@ -10,7 +10,7 @@ import threading
 
 from fastapi import HTTPException
 
-from ..generation_display import DisplayGenerationService
+from local_platform.generation_control.display import DisplayGenerationService
 
 
 class BatchMutationGate:

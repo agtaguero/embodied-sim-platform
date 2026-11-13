@@ -5,7 +5,7 @@ import json
 import threading
 import time
 
-from local_platform import generation_display as display
+from local_platform.generation_control import display
 from test_generation_display import context, settled, value
 
 

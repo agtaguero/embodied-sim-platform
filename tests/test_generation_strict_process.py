@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform import generation_display as display
+from local_platform.generation_control import display
 from local_platform.generation.api import mount_generation_api
 from local_platform.generation.service import GenerationService
 from test_generation_display_process import (context, command, load, worker,

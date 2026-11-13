@@ -8,12 +8,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.evaluation_comparison import EvaluationComparisonService
-from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
-from local_platform.evaluation_comparison_reports import ComparisonReportStore
-from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle
+from local_platform.evaluation.comparison.service import EvaluationComparisonService
+from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
+from local_platform.evaluation.comparison.reports import ComparisonReportStore
+from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle
 from local_platform.evaluation_protocols import digest, get_protocol
-from local_platform.native_comparison import SOURCES, SCHEMAS, NATIVE_FIELDS, MODEL_FIELDS, INITIAL_EVIDENCE
+from local_platform.evaluation.comparison.native import SOURCES, SCHEMAS, NATIVE_FIELDS, MODEL_FIELDS, INITIAL_EVIDENCE
 from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.runs.manager import Manager
 

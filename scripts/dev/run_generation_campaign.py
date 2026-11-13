@@ -10,7 +10,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from local_platform.generation_campaign import Coordinator, preflight, state_lock
+from local_platform.generation_control.campaign import Coordinator, preflight, state_lock
 
 
 def main(argv=None):

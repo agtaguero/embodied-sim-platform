@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 
-from .media_api import artifact_path, read_manifest
+from local_platform.media_api import artifact_path, read_manifest
 
 MAX_OFFSET = 2**31 - 1
 MAX_VIDEO_BYTES = 8 * 1024**2
@@ -208,7 +208,7 @@ class EvaluationMedia:
             if (reference not in attempt["references"] or reference["path"] != expected
                     or attempt["metadata"]["roles"].get("media") != expected):
                 raise ValueError("媒体清单未登记在案例账本")
-            from .robocasa_execution.service import _store
+            from local_platform.robocasa_execution.service import _store
             root = service.directory / "streams" / stream
             manifest = _store(root).read_json(reference)
             folder = root / stream / row["attempt_id"]

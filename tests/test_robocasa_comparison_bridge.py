@@ -9,9 +9,9 @@ from fastapi import HTTPException, FastAPI
 from fastapi.testclient import TestClient
 
 from local_platform.evaluation_protocols import digest, get_protocol
-from local_platform.evaluation_comparison import EvaluationComparisonService
-from local_platform.evaluation_comparison_reports import ComparisonReportStore
-from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
+from local_platform.evaluation.comparison.service import EvaluationComparisonService
+from local_platform.evaluation.comparison.reports import ComparisonReportStore
+from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
 from local_platform.composed_evaluations.service import ComposedEvaluationService
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.robocasa_execution.ledger import STATE_FIELDS

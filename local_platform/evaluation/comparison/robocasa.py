@@ -9,18 +9,18 @@ import json
 import re
 from pathlib import Path
 
-from .evaluation_protocols import digest
-from .benchmark_context import comparison_context, frozen_context
-from .robocasa_execution.contract import PROFILES, IO_PROFILE
-from .robocasa_execution.ledger import RoboCasaLedger, _token, _metadata, _references
-from .robocasa_execution.policy import binding_identity
-from .robocasa_execution.service import _store
+from local_platform.evaluation_protocols import digest
+from local_platform.benchmark_context import comparison_context, frozen_context
+from local_platform.robocasa_execution.contract import PROFILES, IO_PROFILE
+from local_platform.robocasa_execution.ledger import RoboCasaLedger, _token, _metadata, _references
+from local_platform.robocasa_execution.policy import binding_identity
+from local_platform.robocasa_execution.service import _store
 
 SOURCE = "robocasa_native_stream"
 
 
 def frozen(row, db):
-    from .evaluation_comparison import _require, _check_digest, CASE_IDENTITY, DENOMINATORS
+    from local_platform.evaluation.comparison.service import _require, _check_digest, CASE_IDENTITY, DENOMINATORS
     value = json.loads(row["document"])
     _require(digest(value) == row["sha256"] and value["id"] == row["id"]
              and value["created_at"] == row["created_at"] and re.fullmatch(r"rce-[0-9a-f]{32}", value["id"])
@@ -101,7 +101,7 @@ def frozen(row, db):
 
 def ledger_evidence(value, contract, streams, db):
     """Validate the complete attempt sequence against the frozen cursor prefix."""
-    from .evaluation_comparison import _require
+    from local_platform.evaluation.comparison.service import _require
     histories, states, runs = {}, {}, {}
     for seed, stream in streams.items():
         sid = stream["stream_id"]
@@ -174,8 +174,7 @@ def ledger_evidence(value, contract, streams, db):
 
 
 def execution(row, db, case_sink=None):
-    from .evaluation_comparison import (_pick, _CaseConditions, _AxisValues, _CaseSinkError,
-                                       DENOMINATORS, STATUSES, CONDITION_AXES)
+    from local_platform.evaluation.comparison.service import _pick, _CaseConditions, _AxisValues, _CaseSinkError, DENOMINATORS, STATUSES, CONDITION_AXES
     value, plan, contract, configs, streams, runtime = frozen(row, db)
     histories, states, runs = ledger_evidence(value, contract, streams, db)
     conditions = {"source_kind": SOURCE, "protocol": plan["protocol"], "classification": plan["classification"],

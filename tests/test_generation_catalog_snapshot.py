@@ -18,7 +18,7 @@ from local_platform.generation.service import GenerationService
 
 def test_partial_quantity_survives_public_projection_without_private_evidence():
     from local_platform.generation.catalog_snapshot import public_catalog
-    from local_platform.generation_display import projection
+    from local_platform.generation_control.display import projection
     value = {'items': [{'id': 'partial', 'available': True, 'validation_status': 'validated_partial',
         'validation_accepted_episodes': 6, 'validation_target_episodes': 10,
         'validation_quantity_shortfall': True, 'validation_note': '已验证6条成功轨迹，未达到10条目标；已按部分成功准入。',

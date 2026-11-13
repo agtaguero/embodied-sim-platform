@@ -8,16 +8,16 @@ from collections import defaultdict
 from copy import deepcopy
 import json
 
-from .evaluation_protocols import digest
-from .benchmark_context import comparison_context, frozen_context
-from .robotwin_execution.ledger import RoboTwinAdmissionLedger
-from .robotwin_execution.service import read_file
+from local_platform.evaluation_protocols import digest
+from local_platform.benchmark_context import comparison_context, frozen_context
+from local_platform.robotwin_execution.ledger import RoboTwinAdmissionLedger
+from local_platform.robotwin_execution.service import read_file
 
 SOURCE = "robotwin_native"
 
 
 def frozen(row):
-    from .evaluation_comparison import _require, _check_digest, DENOMINATORS, CASE_IDENTITY
+    from local_platform.evaluation.comparison.service import _require, _check_digest, DENOMINATORS, CASE_IDENTITY
     value = json.loads(row["document"])
     _require(digest(value) == row["sha256"] and value["id"] == row["id"]
              and value["created_at"] == row["created_at"], "双臂冻结定义摘要或索引不匹配")
@@ -54,8 +54,7 @@ def frozen(row):
 
 
 def execution(row, db, case_sink=None):
-    from .evaluation_comparison import (_require, _pick, _CaseConditions, _AxisValues,
-        _CaseSinkError, DENOMINATORS, STATUSES, CONDITION_AXES)
+    from local_platform.evaluation.comparison.service import _require, _pick, _CaseConditions, _AxisValues, _CaseSinkError, DENOMINATORS, STATUSES, CONDITION_AXES
     value, plan, configs, streams = frozen(row)
     states, histories, slots, runtimes, stream_runs = {}, {}, {}, {}, {}
     rejected = 0
@@ -88,7 +87,7 @@ def execution(row, db, case_sink=None):
             stage_rows = db.execute("SELECT * FROM robotwin_admission_events WHERE stream_id=? AND sequence>? AND sequence<=? AND kind='stage_completed' ORDER BY sequence LIMIT 6",
                 (sid, begin_rows[0]["sequence"], attempt["final_sequence"] or state["sequence"])).fetchall()
             stages = [RoboTwinAdmissionLedger._event_document(item) for item in stage_rows]
-            from .robotwin_execution.ledger import STAGES
+            from local_platform.robotwin_execution.ledger import STAGES
             _require(len(stages) <= 5 and all(item["token"] == token and item["stage"] == STAGES[i + 1] for i, item in enumerate(stages)),
                      "候选阶段证据与顺序不一致")
             _require(attempt["stage"] == STAGES[len(stages)], "候选当前阶段与证据不一致")

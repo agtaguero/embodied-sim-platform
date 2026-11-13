@@ -24,14 +24,14 @@ import uuid
 # A fixed absolute script entry preserves the parent's cwd (relative runtime
 # settings) while importing this exact checkout, not a different cwd checkout.
 if __name__ == '__main__' and not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    __package__ = 'local_platform'
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = 'local_platform.generation_control'
 
-from .generation.catalog import get_catalog as _native_catalog_loader
-from .generation.catalog_snapshot import public_catalog
-from .generation.service import GenerationService
+from local_platform.generation.catalog import get_catalog as _native_catalog_loader
+from local_platform.generation.catalog_snapshot import public_catalog
+from local_platform.generation.service import GenerationService
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = 'generation-display-cache.v1'
 MAX_BYTES = 4 * 1024**2
 MAX_BINDING_BYTES = 64 * 1024**2
@@ -111,9 +111,9 @@ def display_context(config, data_root, *, root=ROOT):
     Actual installed package/asset changes are revalidated in the background and
     on the original strict selected execution path, not inferred from this key.
     """
-    from .generation import catalog, provider_registry as providers
+    from local_platform.generation import catalog, provider_registry as providers
     root = Path(root)
-    paths = {root / 'local_platform/benchmark_catalog.py', root / 'local_platform/generation_display.py',
+    paths = {root / 'local_platform/benchmark_catalog.py', root / 'local_platform/generation_control/display.py',
              root / 'docs/validation/validation-generation-capabilities.json'}
     paths.update((root / 'local_platform/generation').rglob('*.py'))
     paths.update((root / 'config/generation').rglob('*.json'))
@@ -134,7 +134,7 @@ def display_context(config, data_root, *, root=ROOT):
         if size > MAX_BINDING_BYTES:
             raise ValueError('Catalog display binding exceeds its byte budget')
         hashes[path.relative_to(root).as_posix()] = hashlib.sha256(raw).hexdigest()
-    from .generation.native_validation import evidence_context
+    from local_platform.generation.native_validation import evidence_context
     hashes['local_native_validation'] = digest(evidence_context(data_root))
     return {'schema': SCHEMA, 'config': deepcopy(config),
             'runtime_root': str(catalog.runtime_root().resolve()),
@@ -363,8 +363,8 @@ def _advisory_mimicgen_assets():
     tree/link/file-stamp checks detect changes before publishing the snapshot.
     Strict catalog children and selected execution never enter this scope.
     """
-    from . import robocasa_assets as assets
-    from .read_cache import file_stamp
+    from local_platform import robocasa_assets as assets
+    from local_platform.read_cache import file_stamp
     original, entries = assets.identity, {}
 
     def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):
@@ -419,7 +419,7 @@ def _catalog_worker():
         if strict:
             loaded = _native_catalog_loader(context['config'], refresh=True, data_root=context['data_root'])
         else:
-            from .generation.catalog_identity_cache import display_hints
+            from local_platform.generation.catalog_identity_cache import display_hints
             with display_hints(), _advisory_mimicgen_assets():
                 loaded = _native_catalog_loader(context['config'], refresh=True, data_root=context['data_root'])
         value = strict_catalog(loaded) if strict else projection(loaded)
@@ -789,7 +789,7 @@ class DisplayGenerationService(GenerationService):
             # Definitions let the validation workbench select a recipe while a
             # full scan is pending or failed. They contain no execution identity
             # or admission evidence and are never persisted as a checked scan.
-            from .generation.catalog import recipe_definitions
+            from local_platform.generation.catalog import recipe_definitions
             declared = projection({'items': [dict(recipe, available=False,
                 validation_status='unverified',
                 reason='依赖与原生验收尚未检查，请执行实时预检')

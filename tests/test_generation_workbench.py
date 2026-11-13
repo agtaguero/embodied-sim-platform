@@ -10,8 +10,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform import generation_workbench as workbench
-from local_platform.generation_display import DurableCatalogDisplay
+from local_platform.generation_control import workbench
+from local_platform.generation_control.display import DurableCatalogDisplay
 from local_platform.resources.service import ResourceService
 
 
@@ -200,12 +200,12 @@ def test_metadata_errors_do_not_hide_other_routes(setup):
 
 @pytest.mark.parametrize("projected", [False, True])
 def test_official_and_current_verification_are_separate_recipe_facts(setup, projected):
-    from local_platform.generation_capabilities import declared_recipes
+    from local_platform.generation_control.capabilities import declared_recipes
     service, _, _, display, _, _ = setup
     declared = deepcopy(declared_recipes()[0])
     declared.update(available=True, identity_sha256='a'*64, validation_evidence={
         'identity_sha256':'a'*64, 'status':'passed', 'accepted_episodes':1})
-    from local_platform.generation_display import projection
+    from local_platform.generation_control.display import projection
     display.value['items'] = projection({'items': [declared]})['items'] if projected else [declared]
     result = service.read(task_id=declared['task_id'])
     item = groups(result['items'][0])['expert'][0]

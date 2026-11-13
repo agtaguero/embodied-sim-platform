@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from local_platform.run_presentation import present_run
+from local_platform.runs.presentation import present_run
 
 
 def observation(step):

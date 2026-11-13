@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 import pytest
 
-from local_platform.evaluation_comparison import EvaluationComparisonService, SCHEMA
+from local_platform.evaluation.comparison.service import EvaluationComparisonService, SCHEMA
 from local_platform.evaluation_protocols import digest, expand_plan, get_protocol
 from local_platform.integration.bindings import digest as integration_digest
 from local_platform.integration import make_evaluation_protocol, resolve_binding
@@ -484,7 +484,7 @@ def test_binding_and_ledger_share_one_snapshot_during_concurrent_write(saved, mo
                 _rewrite_result(saved, row["run_id"], result)
         db.set_trace_callback(update_after_binding_read)
         return db
-    monkeypatch.setattr("local_platform.evaluation_comparison.sqlite3.connect", traced)
+    monkeypatch.setattr("local_platform.evaluation.comparison.service.sqlite3.connect", traced)
     assert saved.service.compare(["left", "right"]) == original
     assert changed
     assert saved.service.compare(["left", "right"])["sha256"] != original["sha256"]
@@ -519,7 +519,7 @@ def test_case_sink_preserves_cases_summaries_and_canonical_condition_hashes(save
 
 
 def test_streamed_condition_hash_is_identical_to_original_canonical_document(saved):
-    from local_platform.evaluation_comparison import DENOMINATORS, _pick
+    from local_platform.evaluation.comparison.service import DENOMINATORS, _pick
     values = [saved.create(name, profile=REFERENCE_PROFILE, reference_seed=71) for name in ("left", "right")]
     for value in values:
         _complete(saved, value)
@@ -599,7 +599,7 @@ def test_case_cursor_uses_composite_index_and_never_fetches_all_results(saved, m
         result = connect(*args, **kwargs, factory=Connection)
         connections.append(result)
         return result
-    monkeypatch.setattr("local_platform.evaluation_comparison.sqlite3.connect", guarded)
+    monkeypatch.setattr("local_platform.evaluation.comparison.service.sqlite3.connect", guarded)
     saved.service.compare(["left", "right"], case_sink=lambda *args: None)
     assert len(connections) == 1
     with pytest.raises(sqlite3.ProgrammingError, match="closed"):
@@ -614,7 +614,7 @@ def test_sink_failure_propagates_and_closes_read_transaction(saved, monkeypatch)
         db = connect(*args, **kwargs)
         connections.append(db)
         return db
-    monkeypatch.setattr("local_platform.evaluation_comparison.sqlite3.connect", tracked)
+    monkeypatch.setattr("local_platform.evaluation.comparison.service.sqlite3.connect", tracked)
     error = ValueError("consumer could not persist report")
     def fail(*args):
         raise error

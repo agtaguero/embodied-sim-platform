@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from .protocol_plans.api import BoundedRoute
+from local_platform.protocol_plans.api import BoundedRoute
 
 
 ExecutionId = Annotated[str, StringConstraints(min_length=1, max_length=128,

@@ -26,7 +26,7 @@ def mount_runs_api(app, manager):
 
     @app.get("/api/runs/{run_id}")
     def run(run_id: str):
-        from local_platform.run_presentation import present_run
+        from local_platform.runs.presentation import present_run
         return present_run(manager.store.get(run_id), manager.directory / "runs")
 
 

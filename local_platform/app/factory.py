@@ -49,7 +49,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.resource_execution.api import mount_resource_execution_api
     from local_platform.data_assets.api import mount_data_assets_api
     from local_platform.data_assets.service import DataAssetService
-    from local_platform.dataset_assets import PublishedDatasetAssets
+    from local_platform.data_assets.published import PublishedDatasetAssets
     from local_platform.data_assets.composition import DatasetCompositionService
     from local_platform.data_assets.acquisition import OfficialAcquisitionService
     from local_platform.resource_evaluation.service import ResourceEvaluationService
@@ -65,7 +65,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.robocasa_execution.service import RoboCasaExecutionService
     from local_platform.robocasa_execution.api import mount_robocasa_execution_api
     from local_platform.generation.api import mount_generation_api
-    from local_platform.generation_workbench import GenerationWorkbench, mount_generation_workbench_api
+    from local_platform.generation_control.workbench import GenerationWorkbench, mount_generation_workbench_api
     from local_platform.generation.catalog import get_catalog as generation_catalog
     from local_platform.generation.catalog import resolve_recipe as resolve_generation_recipe
     from local_platform.generation.preview import mount_preview_api
@@ -126,7 +126,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.libero_execution.service import LiberoExecutionService
     from local_platform.libero_execution.api import mount_libero_execution_api
     libero_execution = LiberoExecutionService(manager, protocol_plans)
-    from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+    from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
     lifecycle, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution, libero_execution = bind_evaluation_lifecycle(
         manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution, libero_execution)
     manager.protocol_execution = protocol_execution
@@ -142,9 +142,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.composed_evaluations.api import mount_composed_evaluations_api
     composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)
     composed_evaluations = lifecycle.bind_composed(composed_evaluations)
-    from local_platform.evaluation_comparison import EvaluationComparisonService
-    from local_platform.evaluation_comparison_reports import ComparisonReportStore
-    from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
+    from local_platform.evaluation.comparison.service import EvaluationComparisonService
+    from local_platform.evaluation.comparison.reports import ComparisonReportStore
+    from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
     evaluation_comparison = ComparisonReportStore(EvaluationComparisonService(manager.store, manager),
                                                  manager.directory / "comparison-reports")
 
@@ -204,7 +204,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     mount_robotwin_serial_api(app, robotwin_serial_execution)
     mount_robocasa_serial_api(app, robocasa_serial_execution)
     mount_libero_execution_api(app, libero_execution)
-    from local_platform.evaluation_media import mount_evaluation_media_api
+    from local_platform.evaluation.media import mount_evaluation_media_api
     app.state.evaluation_media = mount_evaluation_media_api(app, manager)
     mount_composed_evaluations_api(app, composed_evaluations)
     mount_resource_api(app, resources)

@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
 from local_platform.evaluation_protocols import expand_plan, get_protocol
 from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.robodojo import service as module

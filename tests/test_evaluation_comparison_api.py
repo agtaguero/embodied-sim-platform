@@ -6,7 +6,7 @@ import asyncio
 from starlette.requests import ClientDisconnect
 import pytest
 
-from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
+from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
 
 
 @pytest.fixture

@@ -11,8 +11,8 @@ import threading
 
 from fastapi import APIRouter, HTTPException
 
-from .model_control import now
-from .evaluation_protocols import digest
+from local_platform.model_control import now
+from local_platform.evaluation_protocols import digest
 
 
 TABLE = "evaluation_deletions"
@@ -130,7 +130,7 @@ class EvaluationLifecycle:
         if any(row["status"] not in TERMINAL or any(row["run_id"] in owner for owner in owners) for row in rows):
             raise HTTPException(409, "任务仍在排队、执行或清理，请停止并等待进程退出后再删除")
         if kind == "protocol_execution":
-            from .protocol_execution.history_controllers import controller_summary
+            from local_platform.protocol_execution.history_controllers import controller_summary
             if controller_summary(service, identifier)["active"]:
                 raise HTTPException(409, "任务控制器仍在执行或清理，不能删除评测任务")
         if kind != "protocol_execution":

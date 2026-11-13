@@ -7,8 +7,8 @@ import json
 import pytest
 from fastapi import HTTPException
 
-from local_platform.evaluation_comparison import EvaluationComparisonService
-from local_platform.evaluation_comparison_reports import ComparisonReportStore
+from local_platform.evaluation.comparison.service import EvaluationComparisonService
+from local_platform.evaluation.comparison.reports import ComparisonReportStore
 from local_platform.composed_evaluations.service import ComposedEvaluationService
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.evaluation_protocols import get_protocol
@@ -34,7 +34,7 @@ def pair(service):
 def test_exact_native_choice_matches_later_page_without_live_services(service, bridge, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
+    from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
     _, core = bridge
     first, _ = pair(service)
     finish_candidate(service, first, first["streams"][0]["stream_id"], success=True)
@@ -131,7 +131,7 @@ def test_native_snapshot_export_paginated_history_survives_model_unavailable(ser
 from test_evaluation_comparison import saved
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
+from local_platform.evaluation.comparison.api import mount_evaluation_comparison_api
 
 
 def test_mixed_sources_share_existing_snapshot_api_and_keep_separate_dimensions(service, bridge, saved):

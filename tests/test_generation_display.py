@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 import pytest
 
-from local_platform import generation_display as display
+from local_platform.generation_control import display
 from local_platform.generation.service import GenerationService
 
 
@@ -237,7 +237,7 @@ def test_disk_failure_does_not_discard_successful_memory_display(tmp_path, monke
 
 def test_display_context_checks_small_code_gate_config_and_root_without_native(tmp_path, monkeypatch):
     from local_platform.generation import catalog, provider_registry
-    paths = ['local_platform/benchmark_catalog.py', 'local_platform/generation_display.py',
+    paths = ['local_platform/benchmark_catalog.py', 'local_platform/generation_control/display.py',
              'local_platform/generation/unit.py', 'docs/validation/validation-generation-capabilities.json',
              'config/generation/registry.json']
     for name in paths:

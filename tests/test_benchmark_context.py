@@ -9,7 +9,7 @@ import pytest
 from fastapi import HTTPException
 
 from local_platform.benchmark_context import benchmark_context, comparison_context, training_provenance
-from local_platform.evaluation_comparison import EvaluationComparisonService
+from local_platform.evaluation.comparison.service import EvaluationComparisonService
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from robocasa_history_fixture import service as robocasa_service

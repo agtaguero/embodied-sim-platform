@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from local_platform import generation_display as display
+from local_platform.generation_control import display
 from local_platform.generation.service import GenerationService
 from test_generation_display import settled, value
 

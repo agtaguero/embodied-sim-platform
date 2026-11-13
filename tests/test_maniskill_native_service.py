@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.maniskill_execution import service as module
 from local_platform.maniskill_execution.api import mount_maniskill_execution_api

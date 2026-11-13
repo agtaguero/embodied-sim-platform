@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from fastapi import HTTPException
 import pytest
 
-from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle
+from local_platform.evaluation.lifecycle import bind_evaluation_lifecycle
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.protocol_execution.history_controllers import controller_summary, recover_controllers
 from local_platform.protocol_plans.service import ProtocolPlanService

@@ -60,6 +60,51 @@
       "full regression",
       "native simulation/model qualification"
     ],
-    "cleanup_ledger": "/tmp/sim-cleanup-stages12-cleanup.json"
+    "cleanup_ledger": "/tmp/sim-cleanup-stages12-cleanup.json",
+    "integration": {
+      "commit": "d971ff3",
+      "mode": "ff-only",
+      "post_merge_passed": 12,
+      "branch_deleted": true
+    }
+  },
+  "stage3": {
+    "base": "d971ff3",
+    "moves": {
+      "local_platform/evaluation_comparison.py": "local_platform/evaluation/comparison/service.py",
+      "local_platform/evaluation_comparison_api.py": "local_platform/evaluation/comparison/api.py",
+      "local_platform/evaluation_comparison_reports.py": "local_platform/evaluation/comparison/reports.py",
+      "local_platform/native_comparison.py": "local_platform/evaluation/comparison/native.py",
+      "local_platform/robocasa_comparison.py": "local_platform/evaluation/comparison/robocasa.py",
+      "local_platform/robotwin_comparison.py": "local_platform/evaluation/comparison/robotwin.py",
+      "local_platform/evaluation_lifecycle.py": "local_platform/evaluation/lifecycle.py",
+      "local_platform/evaluation_media.py": "local_platform/evaluation/media.py",
+      "local_platform/run_presentation.py": "local_platform/runs/presentation.py",
+      "local_platform/dataset_assets.py": "local_platform/data_assets/published.py",
+      "local_platform/data_asset_relations.py": "local_platform/data_assets/relations.py",
+      "local_platform/generation_display.py": "local_platform/generation_control/display.py",
+      "local_platform/generation_workbench.py": "local_platform/generation_control/workbench.py",
+      "local_platform/generation_capabilities.py": "local_platform/generation_control/capabilities.py",
+      "local_platform/generation_campaign.py": "local_platform/generation_control/campaign.py"
+    },
+    "checks": {
+      "evaluation_related_passed": 286,
+      "generation_data_related_passed": 197,
+      "openapi_paths": 307,
+      "complete_openapi_equal": true,
+      "native_identities_unchanged": true,
+      "normalized_body_comparison": "15 moves: imports only, plus package/root/display-cache path corrections in three generation control modules",
+      "logs": [
+        "/tmp/sim-cleanup-stage3-evaluation.log",
+        "/tmp/sim-cleanup-stage3-generation.log"
+      ]
+    },
+    "not_run": [
+      "full regression",
+      "native simulation/model qualification"
+    ],
+    "native_paths_and_qualifications": "unchanged",
+    "advisory_display_cache": "path binding refreshed; old display snapshot may invalidate normally",
+    "cleanup_ledger": "/tmp/sim-cleanup-stage3-cleanup.json"
   }
 }

@@ -73,8 +73,8 @@
 ## 开始和收尾
 
 先读规范、Git状态、相关已有文档和实现，再做定向审计，避免反复全量扫描。
-可能相关入口：`local_platform/generation/`、`generation_batches/`、`generation_workbench.py`、
-`dataset_assets.py`，以及`apps/web/src/GenerationCenter.tsx`、`GenerationBatchWorkbench.tsx`、
+可能相关入口：`local_platform/generation/`、`generation_batches/`、`local_platform/generation_control/workbench.py`、
+`local_platform/data_assets/published.py`，以及`apps/web/src/GenerationCenter.tsx`、`GenerationBatchWorkbench.tsx`、
 `GenerationCapabilitiesPanel.tsx`、`GenerationTasksPanel.tsx`、`DatasetOperations.tsx`。
 这些只是定位入口，不意味着全部需要删除或全部属于本次修改。
 

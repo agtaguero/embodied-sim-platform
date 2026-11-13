@@ -7,9 +7,9 @@ from copy import deepcopy
 
 from fastapi import HTTPException
 
-from .benchmark_catalog import ACTIVE_BENCHMARKS, RETIRED_BENCHMARKS
-from .data_assets.registry import digest
-from .generation.dataset import read_manifest
+from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS, RETIRED_BENCHMARKS
+from local_platform.data_assets.registry import digest
+from local_platform.generation.dataset import read_manifest
 
 
 KNOWN_BENCHMARKS = set(ACTIVE_BENCHMARKS) | set(RETIRED_BENCHMARKS) | {"custom", "portable", "robodojo"}

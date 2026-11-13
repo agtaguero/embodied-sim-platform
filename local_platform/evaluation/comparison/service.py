@@ -19,15 +19,15 @@ from urllib.parse import quote
 
 from fastapi import HTTPException
 
-from .evaluation_protocols import digest
-from .evaluation_protocols.planning import MAX_CASES
-from .integration.bindings import digest as integration_digest
-from .protocol_execution.history_contract import PROFILE, REFERENCE_PROFILE, BENCHMARK_PROFILE, seed_binding
+from local_platform.evaluation_protocols import digest
+from local_platform.evaluation_protocols.planning import MAX_CASES
+from local_platform.integration.bindings import digest as integration_digest
+from local_platform.protocol_execution.history_contract import PROFILE, REFERENCE_PROFILE, BENCHMARK_PROFILE, seed_binding
 
 
 def _benchmark_controller_state(db, value):
     """Read durable task outcomes without importing models or probing runtimes."""
-    from .protocol_execution.history_controllers import controller_rows
+    from local_platform.protocol_execution.history_controllers import controller_rows
     rows = controller_rows(db, value["id"])
     expected = len({(case["configuration_id"], case["eval_seed"]) for case in value["plan"]["cases"]})
     complete = len(rows) == expected and all(row["status"] == "succeeded" for row in rows)
@@ -403,7 +403,7 @@ class EvaluationComparisonService:
 
     @staticmethod
     def _source_tables(db):
-        from .native_comparison import SOURCES
+        from local_platform.evaluation.comparison.native import SOURCES
         candidates = {'protocol_executions': 'protocol_cases', 'robotwin_executions': 'robotwin_native',
                       'robocasa_executions': 'robocasa_native_stream',
                       **{namespace + '_executions': source for source, (namespace, _) in SOURCES.items()}}
@@ -496,7 +496,7 @@ class EvaluationComparisonService:
 
     @staticmethod
     def _native_choice(row, db):
-        from .robotwin_comparison import frozen
+        from local_platform.evaluation.comparison.robotwin import frozen
         value, plan, _, streams = frozen(row)
         scored = success = 0
         for stream in streams.values():
@@ -512,7 +512,7 @@ class EvaluationComparisonService:
 
     @staticmethod
     def _robocasa_choice(row, db):
-        from .robocasa_comparison import frozen, ledger_evidence
+        from local_platform.evaluation.comparison.robocasa import frozen, ledger_evidence
         value, plan, contract, _, streams, _ = frozen(row, db)
         histories, states, _ = ledger_evidence(value, contract, streams, db)
         scored = sum(state["cursor"] for state in states.values())
@@ -527,7 +527,7 @@ class EvaluationComparisonService:
 
     @staticmethod
     def _protocol_choice(row, db):
-        from .protocol_execution.service import ProtocolExecutionService
+        from local_platform.protocol_execution.service import ProtocolExecutionService
         value = _decode_binding(row)
         # _brief is a pure projection. Do not initialize the execution service:
         # its constructor creates directories, tables and triggers.
@@ -569,8 +569,8 @@ class EvaluationComparisonService:
                 "success_rate": successes / size if completed == size and controller_complete else None}}
 
     def current_choices(self, source, *, plan_id=None, offset=0, limit=10):
-        from .native_comparison import SOURCES, choice
-        from .protocol_plans.service import ProtocolPlanService
+        from local_platform.evaluation.comparison.native import SOURCES, choice
+        from local_platform.protocol_plans.service import ProtocolPlanService
         if source not in SOURCES:
             raise HTTPException(422, "未知原生评测来源")
         ProtocolPlanService._page(offset, limit, 100)
@@ -595,7 +595,7 @@ class EvaluationComparisonService:
 
     def execution_choice(self, identifier):
         """Resolve a frozen choice independently of pagination or live admission."""
-        from .native_comparison import SOURCES, choice
+        from local_platform.evaluation.comparison.native import SOURCES, choice
         legacy = {'protocol_cases': self._protocol_choice, 'robotwin_native': self._native_choice,
                   'robocasa_native_stream': self._robocasa_choice}
         try:
@@ -748,7 +748,7 @@ class EvaluationComparisonService:
             executions, conditions, axes = [], [], []
             with self._snapshot(execution_ids) as db:
                 for identifier in execution_ids:
-                    from .native_comparison import SOURCES, execution as current_execution
+                    from local_platform.evaluation.comparison.native import SOURCES, execution as current_execution
                     for table, source in self._source_tables(db).items():
                         row = db.execute(f"SELECT * FROM {table} WHERE id=?", (identifier,)).fetchone()
                         if row is None:
@@ -759,9 +759,9 @@ class EvaluationComparisonService:
                             execution, condition, axis_values = self._execution(row, db, case_sink)
                         else:
                             if source == 'robocasa_native_stream':
-                                from .robocasa_comparison import execution as historical_execution
+                                from local_platform.evaluation.comparison.robocasa import execution as historical_execution
                             else:
-                                from .robotwin_comparison import execution as historical_execution
+                                from local_platform.evaluation.comparison.robotwin import execution as historical_execution
                             execution, condition, axis_values = historical_execution(row, db, case_sink)
                         break
                     executions.append(execution)

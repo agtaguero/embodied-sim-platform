@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.evaluation_lifecycle import mount_evaluation_lifecycle_api
+from local_platform.evaluation.lifecycle import mount_evaluation_lifecycle_api
 from local_platform.protocol_plans import mount_protocol_plans_api
 from test_libero_native_service import fixture as native_fixture
 

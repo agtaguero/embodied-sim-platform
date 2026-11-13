@@ -12,11 +12,8 @@ import threading
 from fastapi import HTTPException
 import pytest
 
-from local_platform import evaluation_comparison_reports as report_module
-from local_platform.evaluation_comparison_reports import (
-    ComparisonReportLimits, ComparisonReportStore, NODE_CODEC, REPORT_SCHEMA, SCHEMA,
-    _NodeReader, _NodeWriter, _json,
-)
+from local_platform.evaluation.comparison import reports as report_module
+from local_platform.evaluation.comparison.reports import ComparisonReportLimits, ComparisonReportStore, NODE_CODEC, REPORT_SCHEMA, SCHEMA, _NodeReader, _NodeWriter, _json
 from local_platform.evaluation_protocols import digest
 from test_evaluation_comparison import saved  # Reuse the frozen binding/ledger fixture.
 
@@ -271,7 +268,7 @@ def test_report_shaped_unknown_directory_is_never_claimed(reports, bad_metadata)
 @pytest.mark.parametrize("addition", ["file", "directory", "symlink"])
 def test_expired_report_with_unknown_contents_is_retained(reports, monkeypatch, tmp_path, addition):
     now = 1_800_000_000
-    monkeypatch.setattr("local_platform.evaluation_comparison_reports.time.time", lambda: now)
+    monkeypatch.setattr("local_platform.evaluation.comparison.reports.time.time", lambda: now)
     old = reports.create(["left", "right"])
     extra = reports.directory / old["id"] / "unknown"
     if addition == "file":
@@ -330,7 +327,7 @@ def test_page_connect_and_read_finish_before_concurrent_publication_eviction(rep
         return connect(path, *args, **kwargs)
 
     monkeypatch.setattr(reports.core, "compare", paused_compare)
-    monkeypatch.setattr("local_platform.evaluation_comparison_reports.sqlite3.connect", paused_connect)
+    monkeypatch.setattr("local_platform.evaluation.comparison.reports.sqlite3.connect", paused_connect)
     with ThreadPoolExecutor(max_workers=2) as executor:
         creation = executor.submit(other.create, ["left", "right"])
         try:
@@ -353,7 +350,7 @@ def test_page_connect_and_read_finish_before_concurrent_publication_eviction(rep
 
 def test_cache_byte_quota_evicts_oldest_and_ttl_rejects_expired(reports, monkeypatch):
     now = 1_800_000_000
-    monkeypatch.setattr("local_platform.evaluation_comparison_reports.time.time", lambda: now)
+    monkeypatch.setattr("local_platform.evaluation.comparison.reports.time.time", lambda: now)
     first = reports.create(["left", "right"])
     meta = json.loads((reports.directory / first["id"] / "metadata.json").read_bytes())
     reports.limits = replace(reports.limits, max_cache_bytes=meta["storage_bytes"] + 4096)
