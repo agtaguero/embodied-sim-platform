@@ -19,7 +19,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from local_platform.generation.models import GenerationRequest
+from local_platform.generation_control.models import GenerationRequest
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted", "blocked"}
 

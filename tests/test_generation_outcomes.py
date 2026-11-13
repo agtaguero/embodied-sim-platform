@@ -1,6 +1,6 @@
 import pytest
 
-from local_platform.generation.outcomes import candidate_counts, candidate_outcome
+from local_platform.generation_control.outcomes import candidate_counts, candidate_outcome
 
 
 @pytest.mark.parametrize('candidate,expected', [

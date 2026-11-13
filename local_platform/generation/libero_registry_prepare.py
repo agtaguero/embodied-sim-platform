@@ -11,7 +11,7 @@ import time
 
 from .dataset import atomic_json, digest, read_json
 from . import libero_registry_sources as sources
-from .source_downloads import TransferBudget, download, exclusive, ordinary_directory
+from local_platform.data_assets.transfers import TransferBudget, download, exclusive, ordinary_directory
 from .source_replay import checked_file, file_hash, inspect_source
 
 GIB = 1024**3

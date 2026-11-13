@@ -16,8 +16,8 @@ import time
 from .dataset import atomic_json, digest, file_digest, read_json
 from .acceptance import ADMISSION_POLICY, MIN_FORMAL_EPISODES, admission_evidence_fields
 from .libero_registry_sources import PROVIDER, definition, source_identity
-from .models import GenerationRequest
-from .source_downloads import exclusive, ordinary_directory
+from local_platform.generation_control.models import GenerationRequest
+from local_platform.data_assets.transfers import exclusive, ordinary_directory
 
 ROOT = Path(__file__).resolve().parents[2]
 GIB = 1024**3

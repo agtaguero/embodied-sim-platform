@@ -16,7 +16,7 @@ import uuid
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from .dataset import atomic_json, digest, read_json, safe_path
+from local_platform.generation.dataset import atomic_json, digest, read_json, safe_path
 
 TERMINAL = {"succeeded", "partial", "failed", "cancelled", "interrupted"}
 

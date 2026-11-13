@@ -8,8 +8,8 @@
 | `runs/` | 运行请求/结果、SQLite 记录、队列、执行绑定、批次、历史展示与运行 API |
 | `evaluation/comparison/` | 当前与历史评测的比较投影、API 和不可变导出 |
 | `evaluation/lifecycle.py`、`evaluation/media.py` | 评测删除/恢复边界及历史媒体读取 |
-| `data_assets/` | 数据资产登记、获取、组合、读回；`published.py` 关联发布数据，`relations.py` 读取来源关系 |
-| `generation_control/` | 生成展示缓存、路线工作台、能力展示和跨节点批次协调，不授予执行资格 |
+| `data_assets/` | 数据资产登记、获取、组合、读回；`published.py` 关联发布数据，`relations.py` 读取来源关系，`transfers.py` 提供有预算的固定源下载 |
+| `generation_control/` | 生成请求、结果统计、数据集生命周期/预览、展示缓存与批次协调，不授予执行资格 |
 | `generation/` | 原生生成、采集、数据格式和 provider；仍保留已冻结身份需要的物理路径 |
 | `generation_batches/` | 本地多来源生产批次的控制权、预算及收尾 |
 | `resources/`、`resource_files/` 等 | 资源登记、文件与原生场景/任务服务；按原职责保留 |

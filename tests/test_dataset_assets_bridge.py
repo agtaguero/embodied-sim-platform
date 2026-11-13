@@ -294,7 +294,7 @@ def test_disconnected_storage_does_not_report_cached_current_success(services):
 def test_failed_dataset_cleanup_keeps_legacy_resource_pins(services, monkeypatch):
     from contextlib import nullcontext
     from types import SimpleNamespace
-    from local_platform.generation import lifecycle
+    from local_platform.generation_control import dataset_lifecycle as lifecycle
     generation, _, bridge = services
     released = []
     bridge.resources = SimpleNamespace(repository=SimpleNamespace(transaction=nullcontext,

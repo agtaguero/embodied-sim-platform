@@ -5,7 +5,7 @@ import json
 from fastapi import HTTPException
 
 from ..generation.dataset import digest, read_json
-from ..generation.outcomes import OUTCOMES, candidate_outcome
+from local_platform.generation_control.outcomes import OUTCOMES, candidate_outcome
 from ..generation.service import TERMINAL as GENERATION_TERMINAL
 from local_platform.generation_control.workbench import scope_decisions
 

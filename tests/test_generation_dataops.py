@@ -252,7 +252,7 @@ def test_deletion_failure_keeps_auditable_recovery_location(store, monkeypatch):
     dataset(service)
     def fail(path):
         raise OSError("simulated failure")
-    monkeypatch.setattr("local_platform.generation.lifecycle.shutil.rmtree", fail)
+    monkeypatch.setattr("local_platform.generation_control.dataset_lifecycle.shutil.rmtree", fail)
     response = delete(client, "example")
     assert response.status_code == 500
     record = json.loads((service.root / "dataset-deletions/example.json").read_text())

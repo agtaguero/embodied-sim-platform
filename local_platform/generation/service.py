@@ -21,10 +21,10 @@ from fastapi import HTTPException
 from .dataset import (MAX_BYTES, atomic_json, canonical, digest, export_dataset, file_digest,
                       iter_episodes, publish_dataset, read_episode, read_json, read_manifest,
                       safe_path, source_fingerprint, write_episode)
-from .models import GenerationRequest
-from .outcomes import candidate_counts
+from local_platform.generation_control.models import GenerationRequest
+from local_platform.generation_control.outcomes import candidate_counts
 from .exports import DatasetExportMixin
-from .lifecycle import DatasetLifecycleMixin
+from local_platform.generation_control.dataset_lifecycle import DatasetLifecycleMixin
 from .catalog_snapshot import CatalogSnapshot
 from .native_validation import NativeValidationMixin
 from .worker import ROOT, code_identity

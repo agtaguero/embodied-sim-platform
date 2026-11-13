@@ -279,7 +279,7 @@ def test_restart_cannot_infer_execution_success_from_ready_dataset(setup, change
     assert len(service.list_datasets()["items"]) == 1
 
 
-def test_import_reports_asset_binding_failure_and_retries_without_reimport(setup, monkeypatch):
+def test_import_reports_asset_binding_failure_and_explicitly_relinks_without_reimport(setup, monkeypatch):
     from fastapi import HTTPException
     service, client, _ = setup
     job = wait(service, submit(client, plan(client)).json()["id"])
@@ -308,6 +308,9 @@ def test_import_reports_asset_binding_failure_and_retries_without_reimport(setup
     listed = next(value for value in client.get("/api/datasets").json()["items"] if value["id"] == dataset_id)
     assert listed["data_asset_registration_error"] == imported["data_asset_registration_error"]
     assets.failing = False
+    # Display GETs preserve the last recorded error; explicit registration retries.
+    assert client.get("/api/datasets/" + dataset_id).json()["data_asset_registration_error"] == imported["data_asset_registration_error"]
+    service._link_dataset(service.dataset(dataset_id))
     repaired = client.get("/api/datasets/" + dataset_id).json()
     assert repaired["data_asset_registration_error"] is None
     assert repaired["data_asset_binding"]["version_id"] == "version-one"
@@ -509,6 +512,7 @@ def test_linked_dataset_polling_does_not_repeat_integrity_scan(setup, monkeypatc
     job = wait(service, submit(client, plan(client)).json()['id'])
     calls = []
     service.dataset_assets = SimpleNamespace(ensure_published=lambda manifest: (calls.append(manifest['id']), {'version_id': 'version-one'})[1])
+    service._link_dataset(service.dataset(job['dataset_id']))
     for _ in range(4):
         assert service.dataset_view(job['dataset_id'])['data_asset_binding']['version_id'] == 'version-one'
     assert calls == [job['dataset_id']]

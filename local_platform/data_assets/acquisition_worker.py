@@ -6,7 +6,7 @@ import resource
 import signal
 import sys
 from ..generation.dataset import atomic_json, read_json
-from ..generation.source_downloads import TransferBudget, download, ordinary_directory, exclusive
+from local_platform.data_assets.transfers import TransferBudget, download, ordinary_directory, exclusive
 from ..generation.source_replay import checked_file
 from .checker_identity import checker_identity
 

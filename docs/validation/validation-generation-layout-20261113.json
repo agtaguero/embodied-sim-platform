@@ -9,10 +9,31 @@
     "live_service_generation_plans": 0,
     "live_queued_runs": 0,
     "live_running_runs": 0,
-    "baseline": "generation-layout-baseline-20261113.json"
+    "baseline": "generation-layout-baseline-20261113.json",
+    "integration_commit": "f067122"
   },
   "stage2": {
-    "status": "pending"
+    "status": "verified",
+    "targeted_tests": 114,
+    "test_files": [
+      "test_generation_service.py",
+      "test_generation_outcomes.py",
+      "test_generation_dataops.py",
+      "test_generation_preview.py",
+      "test_generation_source_downloads.py",
+      "test_official_acquisition.py"
+    ],
+    "openapi_paths": 307,
+    "complete_openapi_equal": true,
+    "unchanged_provider_identities": 78,
+    "capture_runner_consumer_unchanged": true,
+    "historical_evidence_bytes_unchanged": true,
+    "normalized_moved_ast_equal": 5,
+    "old_worker_binding_rejected": true,
+    "current_worker_binding_accepted": true,
+    "test_maintenance": "Two old asset-link tests now use explicit registration; display GETs remain read-only. Original failure reproduced on main. No production behavior changed.",
+    "evidence_directory": ".local-data/maintenance/generation-layout-20261113",
+    "worker_identity": "9d23b4aba4007c7d785a8e436ce2aa44e33a0574df43d580ae2b65437b617ed7"
   },
   "stage3": {
     "status": "pending",

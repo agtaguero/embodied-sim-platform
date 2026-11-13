@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from local_platform.generation import source_downloads as transfer
+from local_platform.data_assets import transfers as transfer
 
 
 @pytest.fixture

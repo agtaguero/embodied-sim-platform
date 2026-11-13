@@ -8,8 +8,8 @@ from fastapi.responses import Response
 import numpy as np
 from PIL import Image
 
-from .dataset import digest, read_episode, read_json, safe_path
-from ..read_cache import ReadCache, file_stamp
+from local_platform.generation.dataset import digest, read_episode, read_json, safe_path
+from local_platform.read_cache import ReadCache, file_stamp
 
 MAX_PREVIEW_BYTES = 128 * 1024**2
 

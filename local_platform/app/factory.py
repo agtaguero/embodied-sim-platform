@@ -68,7 +68,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     from local_platform.generation_control.workbench import GenerationWorkbench, mount_generation_workbench_api
     from local_platform.generation.catalog import get_catalog as generation_catalog
     from local_platform.generation.catalog import resolve_recipe as resolve_generation_recipe
-    from local_platform.generation.preview import mount_preview_api
+    from local_platform.generation_control.preview import mount_preview_api
     from local_platform.generation_batches.controls import BatchMutationGate, ControlledGenerationService
     from local_platform.generation_batches.service import BatchService
     from local_platform.generation_batches.api import mount_generation_batches_api

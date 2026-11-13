@@ -262,7 +262,7 @@ def audit_task(task, reviewed, frozen, current, inputs):
             Path(planid).name == planid and planid.startswith('gplan-'), 'Invalid job/plan ID')
     plan = inputs.json(data / 'generation/plans' / (planid + '.json'))
     require(plan['sha256'] == digest({k: v for k, v in plan.items() if k != 'sha256'}), 'Plan checksum differs')
-    from local_platform.generation.models import GenerationRequest
+    from local_platform.generation_control.models import GenerationRequest
     expected_request = GenerationRequest.model_validate(task['new_request']).model_dump()
     require(plan['request'] == expected_request and plan['request']['target_episodes'] >= 10 and
             plan['status'] == 'READY', 'Plan request/formal scope differs')

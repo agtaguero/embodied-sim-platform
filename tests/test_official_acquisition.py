@@ -244,7 +244,7 @@ def test_in_place_change_aborts_stream_and_retains_failure_evidence(bundle):
 
 def test_redirect_never_reads_body_and_charges_persistent_hops(tmp_path):
     from local_platform.data_assets.acquisition_io import PublicRedirect
-    from local_platform.generation.source_downloads import TransferBudget
+    from local_platform.data_assets.transfers import TransferBudget
     from types import SimpleNamespace
     budget=TransferBudget(tmp_path,tmp_path/'redirect-budget.json',{},max_network_bytes=200000,
         minimum_free_bytes=0,other_reserved_bytes=0,output_reserved_bytes=0,remaining_sources={})
@@ -354,7 +354,7 @@ def test_response_headers_bound_interim_responses_and_restore_body_stream():
 
 def test_first_http_request_reserves_header_budget_before_network(tmp_path):
     from local_platform.data_assets.acquisition_io import PublicRedirect,HEADER_LIMIT
-    from local_platform.generation.source_downloads import TransferBudget
+    from local_platform.data_assets.transfers import TransferBudget
     state={}
     budget=TransferBudget(tmp_path,tmp_path/'budget.json',state,max_network_bytes=HEADER_LIMIT-1,
         minimum_free_bytes=0,other_reserved_bytes=0,output_reserved_bytes=0,remaining_sources={})

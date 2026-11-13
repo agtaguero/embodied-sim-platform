@@ -9,9 +9,9 @@ from fastapi import Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from .dataset import MAX_BYTES
-from .models import GenerationRequest, GenerationSubmit
+from local_platform.generation_control.models import GenerationRequest, GenerationSubmit
 from .exports import ExportRequest
-from .lifecycle import DatasetDeleteRequest, DatasetPinRequest, RetentionRequest
+from local_platform.generation_control.dataset_lifecycle import DatasetDeleteRequest, DatasetPinRequest, RetentionRequest
 
 
 def mount_generation_api(app, service):

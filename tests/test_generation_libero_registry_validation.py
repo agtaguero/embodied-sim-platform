@@ -7,7 +7,7 @@ import pytest
 
 from local_platform.generation import libero_registry_validation as batch
 from local_platform.generation.dataset import atomic_json,digest,read_json
-from local_platform.generation.models import GenerationRequest
+from local_platform.generation_control.models import GenerationRequest
 
 
 class ServiceLedger:

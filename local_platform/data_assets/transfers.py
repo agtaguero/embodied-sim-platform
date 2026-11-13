@@ -16,8 +16,8 @@ import time
 import urllib.error
 import urllib.request
 
-from .dataset import atomic_json, read_json
-from .source_replay import checked_file
+from local_platform.generation.dataset import atomic_json, read_json
+from local_platform.generation.source_replay import checked_file
 
 
 @contextmanager
