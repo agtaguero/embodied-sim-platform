@@ -26,6 +26,8 @@ SYNTHESIS_INPUT_RECORD = json.loads((SCRIPT.parents[2] /
     'docs/validation/validation-native-synthesis-input-bindings-20261110.json').read_text())
 WRITABLE_ASSETS_RECORD = json.loads((SCRIPT.parents[2] /
     'docs/validation/validation-native-synthesis-writable-assets-20261111.json').read_text())
+BINDING_REPAIR_RECORD = json.loads((SCRIPT.parents[2] /
+    'docs/validation/validation-mimicgen-binding-diagnosis-20261113.json').read_text())
 
 
 @pytest.mark.parametrize('provider', sorted(LOCALIZATION_RECORD['provider_identities']))
@@ -49,7 +51,17 @@ def test_localization_identities_remain_historical_after_layout_migration(provid
     for name in record['bindings']:
         definition = json.loads((provider_registry.ROOT/name).read_text())
         binding = definition.get('runtime', definition)
-        assert binding['assets_manifest_sha256'] == current_assets['new']['manifest_sha256']
+        expected = current_assets['new']['manifest_sha256']
+        if name == 'config/generation/robocasa-mimicgen-drawers.json':
+            # This binding was explicitly reverified after the historical
+            # migration. Keep both historical records immutable; require the
+            # precise new pin instead of accepting either old or new values.
+            repaired = BINDING_REPAIR_RECORD['asset_manifest_binding']
+            assert repaired['previous_pin'] == expected
+            assert repaired['asset_bytes_changed'] is False
+            assert repaired['verified_current']['assets_verified'] is True
+            expected = repaired['verified_current']['manifest_sha256']
+        assert binding['assets_manifest_sha256'] == expected
 
 
 def test_layout_asset_preparation_preserves_pending_gate_bytes():
