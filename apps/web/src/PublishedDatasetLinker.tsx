@@ -36,19 +36,19 @@ export default function PublishedDatasetLinker({busy, onBusy, onLinked, showNoti
   </div></section>
 }
 
-export type ManagedVersion = {id: string; managed_binding?: {dataset_id: string; manifest_sha256: string}; last_integrity_check?: unknown; current_availability?: string}
+export type ManagedVersion = {id: string; managed_binding?: {dataset_id: string; manifest_sha256: string}; last_integrity_check?: unknown; current_availability?: string; last_checked_at?: string | null}
 
 export function ManagedDatasetStatus({version, busy, onBusy, onChecked, showNotice}: {version: ManagedVersion; busy: boolean; onBusy: (value: boolean) => void; onChecked: () => void; showNotice: Props['showNotice']}) {
   const [error, setError] = useState('')
   const route = useWorkspaceRoute()
   if (!version.managed_binding) return null
   return <div className="resource-generation-result" aria-label="托管数据检查"><p>关联数据集：<code>{version.managed_binding.dataset_id}</code></p>
-    <p className="registry-section-note">当前可用状态反映本次文件读取。上次完整检查是历史记录；文件缺失或损坏时仍保留来源与版本信息。</p>
+    <p className="registry-section-note">显示上次检查结果；本次查询不重新读取全部文件。执行与导出另行检查，可按需重新核验。</p>
     {error && <p className="registry-error" role="alert">{error}</p>}
     <div className="registry-actions"><button className="button secondary" disabled={busy} onClick={() => {
       onBusy(true); setError('')
       void api(`/data-asset-versions/${encodeURIComponent(version.id)}/check-managed`, {method: 'POST', body: '{}'}).then(() => {onChecked(); showNotice('已保存独立读回检查结果')}).catch(err => setError(failure(err))).finally(() => onBusy(false))
-    }}>重新核验托管文件</button><button className="button secondary" disabled={busy || version.current_availability !== 'AVAILABLE'} onClick={() => navigateWorkspace('data', 'datasets', {...Object.fromEntries(route.params), version_id: version.id, tab: 'trajectories'})}>查看轨迹与导出</button></div>
+    }}>重新核验托管文件</button><button className="button secondary" disabled={busy} onClick={() => navigateWorkspace('data', 'datasets', {...Object.fromEntries(route.params), version_id: version.id, tab: 'trajectories'})}>查看轨迹与导出</button></div>
     <details><summary>上次完整检查</summary><pre>{JSON.stringify(version.last_integrity_check || {}, null, 2)}</pre></details>
   </div>
 }

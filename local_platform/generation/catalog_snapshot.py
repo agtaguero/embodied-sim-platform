@@ -55,7 +55,7 @@ class CatalogSnapshot:
     def read(self, *, refresh=False):
         with self._lock:
             expired = self._last_attempt is None or self._clock() - self._last_attempt >= self._ttl
-            if not self._closed and not self._running and (refresh or expired):
+            if not self._closed and not self._running and (refresh or self._last_attempt is None):
                 self._running = True
                 self._last_attempt = self._clock()
                 self._error = None
@@ -69,7 +69,8 @@ class CatalogSnapshot:
                 "schema_version": "generation-catalog.v1", "items": [], "coverage": []}
             state = "error" if self._error else "ready" if self._value is not None else "loading"
             result["catalog_status"] = {"state": state, "checked_at": self._checked_at,
-                                        "error": self._error, "refreshing": self._running}
+                                        "error": self._error, "refreshing": self._running, "stale": expired,
+                                        "verification_scope": "DISPLAY_SNAPSHOT"}
             return result
 
     def _refresh(self):

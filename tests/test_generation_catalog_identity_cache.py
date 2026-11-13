@@ -300,3 +300,28 @@ def test_robocasa_source_inventory_rejects_unindexed_or_linked_entries(robocasa_
     assert source.source_identity('fixed', root) == expected
     with pytest.raises(ValueError, match='source inventory'):
         cache.robocasa_source_identity(source.source_identity, 'fixed', root)
+
+
+def test_display_hint_hits_use_stat_but_strict_calls_still_hash(tmp_path, monkeypatch):
+    target = tmp_path/'asset.bin'; target.write_bytes(b'old')
+    opened, loads = [], []
+    original = Path.open
+    def tracked(path, *args, **kwargs):
+        if path == target: opened.append(path)
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, 'open', tracked)
+    def loader():
+        loads.append(1)
+        return {'sha': sha(target)}
+    def read():
+        return cache.CACHE.read('asset', {}, lambda: cache.watch(files=[target]), loader)
+    with cache.display_hints():
+        first = read()
+        opened.clear()
+        assert read() == read() == first
+        assert opened == []
+        overwrite_same_time(target, b'new')
+        assert read() != first
+    opened.clear()
+    read()  # separate cache namespace; fresh before/after byte verification
+    assert len(loads) == 3 and len(opened) >= 3

@@ -108,7 +108,9 @@ def test_cancel_retry_and_tampered_file_current_state(bundle):
     service.retry(operation['id']);service._execute(operation['id'])
     assert service.operation(operation['id'])['status']=='READY'
     path=service.root/operation['id']/'source.zip'; path.write_bytes(b'x'+payload[1:])
-    assert assets.version(version['id'])['availability']=='MISSING_OR_CHANGED'
+    current=assets.version(version['id'])
+    assert current['current_availability']=='UNKNOWN'
+    assert current['verification_scope']=='LAST_RECORDED_CHECK'
     assert client.get(f"/api/data-asset-versions/{version['id']}/official-file").status_code==409
     assert client.post(f"/api/data-asset-versions/{version['id']}/references",json={'owner_kind':'EXTERNAL_CONSUMER','owner_id':'test'}).status_code==409
     previous=service.operation(operation['id'])['elapsed_seconds']
@@ -376,7 +378,8 @@ def test_legacy_check_is_history_without_losing_available_original(bundle):
         db.execute('INSERT INTO official_checks(version_id,report) VALUES (?,?)',(version['id'],json.dumps(legacy)))
     current=assets.version(version['id'])
     assert current['availability']=='AVAILABLE' and current['integrity']=='PASSED'
-    assert current['readability']==current['archive_readability']=='NOT_CHECKED' and current['format_notice']
+    assert current['readability']==current['archive_readability']=='PASSED'
+    assert current['verification_scope']=='LAST_RECORDED_CHECK'
     assert current['last_official_check']['readability']=='PASSED'
     assert 'checker_identity' not in current['last_official_check']
     stream,*_=service.open_file(version['id']);stream.close()
@@ -401,7 +404,12 @@ def test_checker_drift_only_invalidates_format_evidence(bundle,monkeypatch,chang
     monkeypatch.setattr(module,'checker_identity',lambda:changed)
     current=assets.version(version['id'])
     assert current['availability']=='AVAILABLE' and current['integrity']=='PASSED'
-    assert current['readability']=='NOT_CHECKED' and current['format_notice']
+    assert current['readability']=='PASSED'
+    assert current['verification_scope']=='LAST_RECORDED_CHECK'
+    with assets._transaction() as db:
+        service.refresh(db,version_id=version['id'])
+        refreshed=json.loads(db.execute('SELECT current_state FROM official_bindings WHERE version_id=?',(version['id'],)).fetchone()[0])
+    assert refreshed['readability']=='NOT_CHECKED' and refreshed['format_notice']
     assert current['last_official_check']==original
     assert current['task_result']=='NOT_CHECKED'
 

@@ -19,6 +19,7 @@ from ..model_control import atomic_json, bounded_json
 from .acquisition_io import stamp
 from .registry import canonical, digest
 from .service import now
+from ..read_cache import ReadCache
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,6 +73,7 @@ class RolloutAssets:
     def __init__(self, assets, manager):
         self.assets, self.manager = assets, manager
         self.python = sys.executable
+        self.previews = ReadCache(max_entries=64, max_bytes=16 * 1024**2, weight=lambda v: len(canonical(v)))
         self.stop = threading.Event()
         self.ownership = None
         self.root = manager.directory/'model-generation'
@@ -146,8 +148,8 @@ class RolloutAssets:
         return path
 
     @staticmethod
-    def _files(directory, files):
-        if not isinstance(files,list) or not 3<=len(files)<=603:
+    def _files(directory, files, *, minimum=3):
+        if not isinstance(files,list) or not minimum<=len(files)<=603:
             raise ValueError('Invalid rollout inventory')
         for item in files:
             if not re.fullmatch(r'rollout/(?:frame-\d{6}\.npz|transitions\.jsonl|manifest\.json)',item['path']):
@@ -156,7 +158,7 @@ class RolloutAssets:
 
     @contextmanager
     def lease(self,version_id):
-        with self.assets._transaction() as db:
+        with self.assets._read() as db:
             row=self._row(db,version_id)
             if self.assets._version(db,version_id)['archived']: raise HTTPException(409,'Rollout 已归档')
             self.active[version_id]=self.active.get(version_id,0)+1
@@ -245,11 +247,14 @@ class RolloutAssets:
         with self.check_lock, tempfile.TemporaryDirectory(prefix='check-',dir=self.root) as tmp:
             tmp=Path(tmp); output=tmp/'result.json'; source=tmp/'expected.json'
             atomic_json(source,expected)
-            before=checker_identity(); fingerprints=self._files(directory,report['files'])
+            files = report['files'] if destination is not None else [item for item in report['files']
+                if item['path'] in {'rollout/manifest.json', f'rollout/frame-{frame:06d}.npz'}]
+            before=checker_identity(); fingerprints=self._files(directory,files,minimum=2)
             arguments=['--directory',str(directory),'--expected',str(source),'--output',str(output)]
             if destination is None:
                 module='local_platform.data_assets.rollout_dataset'
-                arguments+=['--preview-frame',str(frame)]
+                report_path=tmp/'report.json';atomic_json(report_path,report)
+                arguments+=['--preview-frame',str(frame),'--report',str(report_path)]
             else:
                 module='local_platform.data_assets.rollout_delivery'
                 report_path=tmp/'report.json';atomic_json(report_path,report)
@@ -265,7 +270,7 @@ class RolloutAssets:
                 value=bounded_json(output,1024**2)
                 if process.returncode or not value.get('ok'):
                     raise ValueError(value.get('error','CPU delivery failed'))
-                if before!=checker_identity() or fingerprints!=self._files(directory,report['files']):
+                if before!=checker_identity() or fingerprints!=self._files(directory,files,minimum=2):
                     raise ValueError('Rollout changed during delivery')
                 if destination is None:
                     result=value['result']
@@ -279,12 +284,20 @@ class RolloutAssets:
 
     def preview(self,version_id,frame):
         with self.lease(version_id) as row:
-            with self.assets._transaction() as db: self.require_available(db,version_id)
             report=json.loads(row['report'])
             if type(frame) is not int or not 0<=frame<report['frames']:
                 raise HTTPException(422,'预览帧必须位于该回合的观测范围内')
             try:
-                return self._delivery_process(self._directory(row),json.loads(row['expected']),report,frame=frame)
+                directory=self._directory(row)
+                files=[item for item in report['files'] if item['path'] in
+                       {'rollout/manifest.json', f'rollout/frame-{frame:06d}.npz'}]
+                fingerprints=self._files(directory,files,minimum=2)
+                key=(version_id,frame,canonical(fingerprints),canonical(checker_identity()))
+                result=self.previews.get(key,lambda:self._delivery_process(
+                    directory,json.loads(row['expected']),report,frame=frame))
+                if fingerprints!=self._files(directory,files,minimum=2):
+                    raise ValueError('Rollout changed during preview')
+                return dict(result, verification_scope='SELECTED_FRAME_ONLY')
             except (ValueError,OSError,subprocess.SubprocessError) as exc:
                 raise HTTPException(409,'Rollout 预览未通过独立 CPU 检查') from exc
 
@@ -330,9 +343,8 @@ class RolloutAssets:
             shutil.rmtree(path)
 
     def open_file(self,version_id,name):
-        with self.assets._transaction() as db:
+        with self.assets._read() as db:
             row=self._row(db,version_id)
-            self.require_available(db,version_id)
             if self.assets._version(db,version_id)['archived']: raise HTTPException(409,'Rollout 已归档')
             item=next((x for x in json.loads(row['report'])['files'] if x['path']==name),None)
             if not item: raise HTTPException(404,'Rollout 文件不在冻结清单中')

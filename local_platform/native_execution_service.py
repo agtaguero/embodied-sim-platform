@@ -11,12 +11,14 @@ from fastapi import HTTPException
 
 from .evaluation_protocols import digest
 from .model_control import atomic_json, now
+from .read_cache import ReadCache, file_stamp
 from .native_processes import _read_registry, process_identity, reap_owned_processes
 
 ROOT = Path(__file__).resolve().parents[1]
 TERMINAL = {"succeeded", "failed", "cancelled"}
 DISCLOSURE = {"official_score_available": False, "reference_pipeline_conformance": "NOT_VERIFIED"}
 LOG_TAIL_BYTES = 64 * 1024
+
 
 
 def encode(value):
@@ -32,6 +34,7 @@ class NativeExecutionService:
     def __init__(self, manager, plans, *, project=ROOT):
         self.manager, self.store, self.plans = manager, manager.store, plans
         self.project = Path(project).resolve()
+        self._video_checks = ReadCache(max_entries=128)
         self.lock = threading.RLock()
         with self.store.lock, self.store.db:
             self.store.db.executescript(f"""
@@ -395,11 +398,17 @@ class NativeExecutionService:
         if (path.resolve() != path or not path.is_relative_to(root) or not path.is_file()
                 or path.stat().st_size != video["size_bytes"]):
             raise HTTPException(409, "录像路径或大小与案例证据不符")
-        sha = hashlib.sha256()
-        with path.open("rb") as stream:
-            for block in iter(lambda: stream.read(1024**2), b""):
-                sha.update(block)
-        if sha.hexdigest() != video["sha256"]:
+        before = file_stamp(path)
+        def check():
+            sha = hashlib.sha256()
+            with path.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024**2), b""):
+                    sha.update(block)
+            if sha.hexdigest() != video["sha256"] or before != file_stamp(path):
+                raise HTTPException(409, "录像内容已变化")
+            return True
+        self._video_checks.get((str(path), video["sha256"], before), check)
+        if before != file_stamp(path):
             raise HTTPException(409, "录像内容已变化")
         return path
 

@@ -135,7 +135,9 @@ def test_export_detects_source_tampering_and_never_publishes(store):
     dataset(service)
     (service.dataset_directory("example") / "episodes/candidate-0.npz").write_bytes(b"corrupt")
     assert client.post("/api/datasets/example/exports", json={"format": "native_hdf5"}).status_code == 422
-    assert client.get("/api/datasets/example/export-options").status_code == 422
+    options = client.get("/api/datasets/example/export-options")
+    assert options.status_code == 200
+    assert options.json()["verification_scope"] == "PUBLICATION_SUMMARY"
     assert not list((service.root / "exports").glob("*.hdf5"))
     assert client.get("/api/dataset-exports/export-invalid").status_code == 404
 
@@ -297,3 +299,30 @@ def test_retention_compares_timezone_aware_instants(store):
     dataset(service, "later", created="2025-01-01T11:00:00+00:00")
     result = client.post("/api/dataset-retention/preview", json={"older_than_days": 0}).json()
     assert [item["dataset_id"] for item in result["items"] if item["candidate"]] == ["earlier"]
+
+
+@pytest.mark.parametrize('legacy', [False, True])
+def test_export_options_read_only_metadata_but_export_checks_bytes(store, monkeypatch, legacy):
+    service, client = store
+    manifest, _, _ = dataset(service)
+    directory = service.dataset_directory('example')
+    if legacy:
+        manifest.pop('export_summary')
+        manifest.pop('sha256')
+        from local_platform.generation.dataset import digest
+        manifest['sha256'] = digest(manifest)
+        atomic_json(directory/'manifest.json', manifest)
+    original = Path.open
+    opened = []
+    def tracked(path, *args, **kwargs):
+        if path.suffix == '.npz': opened.append(path)
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, 'open', tracked)
+    for _ in range(3):
+        response = client.get('/api/datasets/example/export-options')
+        assert response.status_code == 200
+        assert response.json()['verification_scope'] == ('METADATA_ONLY' if legacy else 'PUBLICATION_SUMMARY')
+        assert response.json()['robomimic_hdf5']['supported']
+    assert opened == []
+    (directory/'episodes/candidate-0.npz').write_bytes(b'corrupt')
+    assert client.post('/api/datasets/example/exports', json={'format': 'native_hdf5'}).status_code == 422

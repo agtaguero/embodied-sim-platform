@@ -126,7 +126,18 @@ def test_native_metrics_seeds_and_case_video_are_preserved(fixture, monkeypatch)
     assert client.get(video_url).content == b'synthetic-video-1'
     assert client.get(prefix + stream['case_ids'][1] + '/videos/fake_camera').status_code == 404
     path = Path(result['cases'][1]['video']['path'])
-    path.write_bytes(b'x' * path.stat().st_size)
+    from unittest.mock import patch
+    original = Path.open
+    def no_video_hash(target, *args, **kwargs):
+        if target == path:
+            raise AssertionError('warm video lookup must not rehash media')
+        return original(target, *args, **kwargs)
+    with patch.object(Path, 'open', no_video_hash):
+        assert service.video(value['id'], stream['stream_id'], run_id, stream['case_ids'][1], 'native_render') == path
+    before = path.stat()
+    path.write_bytes(b'x' * before.st_size)
+    import os
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert client.get(video_url).status_code == 409
     with pytest.raises(HTTPException, match='结果和录像'):
         manager.delete(run_id)

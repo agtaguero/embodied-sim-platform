@@ -72,7 +72,9 @@ def test_check_history_and_checker_drift(published,monkeypatch):
     old=assets.version(version_id)['last_rollout_check']
     monkeypatch.setattr('local_platform.data_assets.rollouts.checker_identity',lambda:{'fixture':'changed'})
     current=assets.version(version_id)
-    assert current['integrity']=='PASSED' and current['readability']=='NOT_CHECKED'
+    assert current['integrity']=='PASSED' and current['readability']=='PASSED'
+    assert current['current_availability']=='UNKNOWN'
+    assert current['verification_scope']=='LAST_RECORDED_CHECK'
     assert current['last_rollout_check']==old
     assert storage.check(version_id)['readability']=='PASSED'
     with assets.repository.lock:
@@ -167,3 +169,23 @@ def test_reader_owner_cannot_replace_an_existing_controller(published):
     finally:
         other.close()
         assets.rollouts=storage
+
+
+def test_preview_cache_and_selected_frame_scope(published, monkeypatch):
+    from unittest.mock import patch
+    storage, assets, bound, *_ = published
+    version_id = bound['version_id']
+    changes = assets.repository.db.total_changes
+    with patch.object(storage, 'require_available', side_effect=AssertionError('full refresh')):
+        first = storage.preview(version_id, 0)
+        with patch.object(storage, '_delivery_process', side_effect=AssertionError('repeat decode')):
+            assert storage.preview(version_id, 0) == first
+    assert first['verification_scope'] == 'SELECTED_FRAME_ONLY'
+    assert assets.repository.db.total_changes == changes
+    directory = storage.root/'datasets'/('a'*32)
+    (directory/'rollout/frame-000003.npz').write_bytes(b'broken unrelated frame')
+    # Preview certifies only its frame. Explicit whole-publication check fails.
+    assert storage.preview(version_id, 0) == first
+    assert storage.check(version_id)['integrity'] == 'FAILED'
+    (directory/'rollout/frame-000000.npz').write_bytes(b'broken selected frame')
+    with pytest.raises(HTTPException): storage.preview(version_id, 0)

@@ -3,7 +3,7 @@ import { Download, RefreshCw, X } from 'lucide-react'
 import { api } from './api'
 import { useDataDraft } from './data-workspace-state'
 
-type Check = {integrity: string; readability: string; archive_readability?: string; episodes?: number | null; task_result: string; obtained_by?: string; format_scope?: string; errors?: string[]}
+type Check = {checked_at?: string; integrity: string; readability: string; archive_readability?: string; episodes?: number | null; task_result: string; obtained_by?: string; format_scope?: string; errors?: string[]}
 type Operation = {id: string; status: string; error?: string | null; received_bytes?: number; network_received_bytes?: number; network_reserved_bytes?: number; elapsed_seconds: number; attempts: number; size_bytes: number; result?: Check; limits: {max_network_bytes: number; max_seconds: number}}
 type Version = {id: string; archived: boolean; format_notice?: string; official_binding?: {file_name: string}; last_official_check?: Check; descriptor: {publication: {kind: string}; files: {size_bytes: number | null; format: string}[]}}
 const active = (value: Operation | null) => !!value && ['QUEUED','RUNNING','CANCELLING'].includes(value.status)
@@ -89,7 +89,7 @@ export default function OfficialAcquisitionPanel({version,onChanged}: {version: 
       <small>重试保留同一来源版本、传输进度和累计预算。失败记录与原始缓存保留。</small>
     </div>}
     {version.format_notice && <p role="status">{version.format_notice}</p>}
-    {report && <><strong>{version.format_notice ? '历史检查结果（需重新核验）' : '最近完成的检查'}</strong><dl className="registry-metadata"><dt>完整性</dt><dd>{checks[report.integrity] || report.integrity}</dd><dt>归档结构</dt><dd>{checks[report.archive_readability || 'NOT_CHECKED']}</dd><dt>轨迹格式</dt><dd>{checks[report.readability] || report.readability}{report.episodes != null && ` · ${report.episodes} 条轨迹`}</dd><dt>任务结果</dt><dd>本次未验证</dd><dt>获取方式</dt><dd>{report.obtained_by==='CACHE_REUSE'?'复用已核验缓存':report.obtained_by==='FIXED_HTTPS'?'固定官方地址传输':'已绑定原文件复核'}</dd></dl>{report.errors?.map((item,i)=><p key={i} className="registry-error">{item}</p>)}</>}
+    {report && <><strong>上次完成的检查 · {report.checked_at ? new Date(report.checked_at).toLocaleString('zh-CN') : '时间未记录'}</strong><p>本次查询未重新核验文件；可按需发起独立检查。</p><dl className="registry-metadata"><dt>完整性</dt><dd>{checks[report.integrity] || report.integrity}</dd><dt>归档结构</dt><dd>{checks[report.archive_readability || 'NOT_CHECKED']}</dd><dt>轨迹格式</dt><dd>{checks[report.readability] || report.readability}{report.episodes != null && ` · ${report.episodes} 条轨迹`}</dd><dt>任务结果</dt><dd>本次未验证</dd><dt>获取方式</dt><dd>{report.obtained_by==='CACHE_REUSE'?'复用已核验缓存':report.obtained_by==='FIXED_HTTPS'?'固定官方地址传输':'已绑定原文件复核'}</dd></dl>{report.errors?.map((item,i)=><p key={i} className="registry-error">{item}</p>)}</>}
     {version.official_binding && !version.archived && <a className="button secondary" href={`/api/data-asset-versions/${encodeURIComponent(version.id)}/official-file`} download={version.official_binding.file_name}><Download size={15}/>读回官方原文件</a>}
     {error && <p className="registry-error" role="alert">{error}</p>}
   </section>

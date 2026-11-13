@@ -37,6 +37,7 @@ def public_member(member):
 class BatchService:
     def __init__(self, manager, generation, data_assets, dataset_assets, resource_repo, gate):
         self.manager, self.gate = manager, gate
+        self._observed = {}
         self.adapters = MemberAdapters(generation, manager, data_assets, dataset_assets, resource_repo)
         self.directory = Path(manager.directory) / "generation-batches"
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -151,6 +152,9 @@ class BatchService:
         return frozen, state
 
     def _save(self, identifier, state):
+        previous = self.db.execute("SELECT state FROM batches WHERE id=?", (identifier,)).fetchone()
+        if previous is not None and json.loads(previous[0]) == state:
+            return
         state["revision"] += 1
         self.db.execute("UPDATE batches SET state=? WHERE id=?", (json.dumps(state, allow_nan=False), identifier))
 
@@ -461,7 +465,15 @@ class BatchService:
         if intent and intent["status"] == "acknowledged":
             if cancelling:
                 self.adapters.cancel(member, entry)
+            token = self.adapters.observation_token(entry)
+            job_id = entry.get("current_job_id")
+            if entry["observation"].get("settled") and self._observed.get(job_id) == token:
+                return
             entry["observation"] = self.adapters.observe(member, entry)
+            if entry["observation"].get("settled"):
+                self._observed[job_id] = token
+                if len(self._observed) > 1024:
+                    self._observed.pop(next(iter(self._observed)))
         elif cancelling and intent is None:
             entry["observation"].update(status="CANCELLED", settled=True)
 

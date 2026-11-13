@@ -63,6 +63,13 @@ class DataAssetService:
             with self.repository.transaction() as db:
                 yield db
 
+    @contextmanager
+    def _read(self):
+        # A GET reads the last recorded check, never repairs storage or takes
+        # the generation lock. Mutating admission still uses _transaction.
+        with self.repository.lock:
+            yield self.repository.db
+
     def close(self):
         self.repository.close()
 
@@ -122,26 +129,33 @@ class DataAssetService:
         if row is None:
             raise HTTPException(404, "数据资产不存在")
         versions = [cls._version(db, value[0]) for value in db.execute(
-            "SELECT id FROM versions WHERE asset_id=? ORDER BY version DESC", (asset_id,))]
+            "SELECT id FROM versions WHERE asset_id=? ORDER BY version DESC" + ("" if detailed else " LIMIT 1"), (asset_id,))]
         result = dict(row)
-        result.update(version_count=len(versions), latest_version=versions[0])
+        result.update(version_count=db.execute("SELECT COUNT(*) FROM versions WHERE asset_id=?", (asset_id,)).fetchone()[0], latest_version=versions[0])
         if detailed:
             result["versions"] = versions
         return result
 
     def asset(self, asset_id):
-        with self._transaction() as db:
-            self._refresh_managed(db, asset_id=asset_id)
+        with self._read() as db:
             return self._present_asset(db, self._asset(db, asset_id))
 
     def version(self, version_id):
-        with self._transaction() as db:
-            self._refresh_managed(db, version_id=version_id)
+        with self._read() as db:
             return self._present_version(db, self._version(db, version_id))
 
     def _present_version(self, db, version, resolver=None):
         from ..data_asset_relations import DataAssetRelations
-        return (resolver or DataAssetRelations(self, db)).present(version)
+        result = (resolver or DataAssetRelations(self, db)).present(version)
+        if any(key in result for key in ("managed_binding", "official_binding", "rollout_binding")):
+            result["verification_scope"] = "LAST_RECORDED_CHECK"
+            result["last_checked_at"] = result.get("observed_at") or next((
+                report.get("checked_at") or report.get("observed_at") for key in
+                ("last_integrity_check", "last_official_check", "last_rollout_check")
+                if (report := result.get(key))), None)
+            result["current_availability"] = "UNKNOWN"
+            result["notice"] = "显示上次检查结果及时间；本次查询未重新检查文件。执行、发布和导出另行校验。"
+        return result
 
     def _present_asset(self, db, asset, resolver=None):
         from ..data_asset_relations import DataAssetRelations
@@ -168,12 +182,12 @@ class DataAssetService:
             values.append(publication_kind)
         source = " FROM assets a JOIN versions v ON v.asset_id=a.id AND v.version=(SELECT MAX(version) FROM versions WHERE asset_id=a.id)"
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
-        with self._transaction() as db:
+        with self._read() as db:
             from ..data_asset_relations import DataAssetRelations
             resolver = DataAssetRelations(self, db)
             if benchmark_id:
                 # Resolve legacy missing columns before pagination. Only frozen
-                # metadata is read here; episode bytes are checked for the page.
+                # metadata is read here; no episode bytes are read.
                 candidates = db.execute("SELECT a.id,v.id AS version_id" + source + where + " ORDER BY a.created_at DESC,a.id DESC", values).fetchall()
                 matching = [row for row in candidates if resolver.scope(self._version(db, row["version_id"]))["benchmark_id"] == benchmark_id]
                 total = len(matching)
@@ -182,8 +196,6 @@ class DataAssetService:
                 total = db.execute("SELECT COUNT(*)" + source + where, values).fetchone()[0]
                 ids = db.execute("SELECT a.id" + source + where + " ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?",
                                  (*values, page_size, (page - 1) * page_size)).fetchall()
-            for row in ids:
-                self._refresh_managed(db, asset_id=row[0])
             items = [self._present_asset(db, self._asset(db, row[0], detailed=False), resolver) for row in ids]
         return {"items": items, "total": total, "page": page, "page_size": page_size,
                 "pages": (total + page_size - 1) // page_size}
@@ -338,7 +350,7 @@ class DataAssetService:
         return children + external
 
     def references(self, version_id):
-        with self._transaction() as db:
+        with self._read() as db:
             self._version(db, version_id)
             return {"version_id": version_id, "items": self._references(db, version_id)}
 

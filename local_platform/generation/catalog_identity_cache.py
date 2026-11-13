@@ -1,14 +1,15 @@
 """Process-local catalog hints; execution validators never import this module.
 
-Only successful parsed identities are reused. Every lookup hashes all dependency
-bytes again: equal stat timestamps cannot prove equal file contents. Worker
-validators remain independent and fresh at launch.
+Only successful identities are reused. Strict lookups hash dependency bytes;
+advisory display children use file revisions and never authorize execution.
+Worker validators remain independent and fresh at launch.
 Unsupported watches fall back to the original reader, without caching its result.
 """
 from __future__ import annotations
 
 from collections import OrderedDict
 from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 import hashlib
 import json
@@ -21,6 +22,17 @@ from .dataset import canonical
 
 MAX_WATCH_ENTRIES = 30000
 MAX_RAW_BYTES = 4 * 1024**2
+_DISPLAY = ContextVar("catalog_display_hints", default=False)
+
+
+@contextmanager
+def display_hints():
+    token = _DISPLAY.set(True)
+    try:
+        yield
+    finally:
+        _DISPLAY.reset(token)
+
 
 
 class Uncacheable(Exception):
@@ -77,7 +89,7 @@ def watch(*, trees=(), files=(), raw_files=(), anchors=()):
         if not (stat.S_ISREG(value.st_mode) or stat.S_ISDIR(value.st_mode)):
             raise Uncacheable('catalog watch resource is not a regular file/directory')
         content_sha = None
-        if stat.S_ISREG(value.st_mode):
+        if stat.S_ISREG(value.st_mode) and not _DISPLAY.get():
             content = hashlib.sha256()
             with path.open('rb') as stream:
                 if _stamp(os.fstat(stream.fileno())) != _stamp(value):
@@ -181,7 +193,7 @@ class IdentityCache:
 
     def read(self, kind, parameters, snapshot, loader, *, validator=None):
         token = None if validator is None else [validator.__module__, validator.__qualname__, id(validator)]
-        key = hashlib.sha256(canonical([kind, parameters, token])).hexdigest()
+        key = hashlib.sha256(canonical([kind, parameters, token, _DISPLAY.get()])).hexdigest()
         with self._singleflight(key):
             try:
                 before = snapshot()

@@ -237,7 +237,7 @@ def test_real_child_holding_gil_does_not_stall_parent_cached_reads(tmp_path,monk
     # accidentally executed in the parent thread, concurrent reads block ~2s.
     command(monkeypatch,loader,f"import ctypes\nopen({str(ready)!r},'w').write('ready')\nctypes.PyDLL(None).sleep(2)\n"+SUCCESS)
     cache=display.DurableCatalogDisplay(loader,lambda:ctx,directory)
-    cache.read();wait_file(ready)
+    cache.read(refresh=True);wait_file(ready)
     with ThreadPoolExecutor(4) as pool:
         started=time.monotonic()
         reads=[pool.submit(cache.read,refresh=True) for _ in range(12)]
@@ -252,7 +252,7 @@ def test_close_or_invalidate_cannot_publish_child_result(tmp_path,monkeypatch):
     loader=display.CatalogProcessLoader(timeout_seconds=3)
     command(monkeypatch,loader,f"open({str(ready)!r},'w').write('ready');time.sleep(.15)\n"+SUCCESS)
     cache=display.DurableCatalogDisplay(loader,lambda:ctx,tmp_path/'cache')
-    cache.read();wait_file(ready);cache.invalidate();cache.close()
+    cache.read(refresh=True);wait_file(ready);cache.invalidate();cache.close()
     assert cache.read()['catalog_status']['state']=='error'
     assert not (tmp_path/'cache/last-success.json').exists()
 

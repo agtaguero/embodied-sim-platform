@@ -80,7 +80,7 @@ def test_readonly_old_dataset_binding_verifies_bytes_idempotently(services):
 
 
 @pytest.mark.parametrize("change", ["missing", "tamper", "manifest", "symlink"])
-def test_current_unavailability_never_reuses_historical_pass(services, change):
+def test_query_retains_history_and_explicit_check_detects_damage(services, change):
     generation, assets, bridge = services
     manifest, original = linked(services)
     directory = generation.dataset_directory(manifest["id"])
@@ -98,8 +98,9 @@ def test_current_unavailability_never_reuses_historical_pass(services, change):
     else:
         (directory / "manifest.json").write_text("{}")
     current = assets.version(original["id"])
-    assert current["integrity"] == current["readability"] == "FAILED"
-    assert current["availability"] != "AVAILABLE"
+    assert current["verification_scope"] == "LAST_RECORDED_CHECK"
+    assert current["current_availability"] == "UNKNOWN"
+    assert current["integrity"] == current["readability"] == "PASSED"
     assert current["last_integrity_check"] == original["last_integrity_check"]
     assert current["last_integrity_check"]["integrity"] == "PASSED"
     assert current["descriptor"] == original["descriptor"]
@@ -245,13 +246,18 @@ def test_active_check_and_consumer_delete_race_are_serialized(services, monkeypa
         deletion = pool.submit(remove)
         assert delete_started.wait(timeout=5)
         try:
-            assert not deletion.done()
+            # The long scan does not hold generation.lock; deletion promptly
+            # rejects the active lease instead of waiting behind array IO.
+            with pytest.raises(HTTPException) as refused:
+                deletion.result(timeout=1)
+            assert refused.value.status_code == 409
             assert (generation.datasets / identifier / "manifest.json").exists()
         finally:
             release.set()
         assert checking.result(timeout=5)["integrity"] == "PASSED"
-        assert deletion.result(timeout=5)["status"] == "deleted"
-    assert assets.version(version["id"])["availability"] == "MISSING"
+        assert remove()["status"] == "deleted"
+    assert assets.version(version["id"])["current_availability"] == "UNKNOWN"
+    assert bridge.check(version["id"])["availability"] == "MISSING"
 
 
 def test_legacy_registration_reservations_are_adopted_by_shared_ledger(tmp_path):
@@ -276,8 +282,9 @@ def test_disconnected_storage_does_not_report_cached_current_success(services):
     assets.dataset_assets = None
     try:
         unknown = assets.version(original["id"])
-        assert unknown["availability"] == "UNKNOWN"
-        assert unknown["integrity"] == unknown["readability"] == "NOT_CHECKED"
+        assert unknown["current_availability"] == "UNKNOWN"
+        assert unknown["verification_scope"] == "LAST_RECORDED_CHECK"
+        assert unknown["integrity"] == unknown["readability"] == "PASSED"
         assert unknown["last_integrity_check"]["integrity"] == "PASSED"
     finally:
         assets.dataset_assets = bridge

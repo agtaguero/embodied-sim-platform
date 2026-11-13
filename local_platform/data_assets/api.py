@@ -91,6 +91,17 @@ def mount_data_assets_api(app, service):
         return service.list_assets(query=query, benchmark_id=benchmark_id, publication_kind=publication_kind,
                                    page=page, page_size=page_size)
 
+    from .browse import AssetBrowser
+    browser = AssetBrowser(service)
+
+    @app.get("/api/data-assets/browse")
+    def browse(mode: str = "datasets", query: str = Query(default="", max_length=200),
+               benchmark_id: str = Query(default="", max_length=100), kind: str = "",
+               dataset_id: str = Query(default="", max_length=200), usable: bool = False,
+               page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100)):
+        return browser.read(mode=mode, query=query, benchmark_id=benchmark_id, kind=kind,
+                            dataset_id=dataset_id, usable=usable, page=page, page_size=page_size)
+
     @app.post("/api/data-assets", status_code=201)
     def register(spec: RegisterAsset, idempotency_key: str | None = Header(default=None)):
         return service.register(spec.model_dump(), idempotency_key)

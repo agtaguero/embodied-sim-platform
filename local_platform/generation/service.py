@@ -174,11 +174,16 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         except (HTTPException, OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
             changes = {"data_asset_binding": None,
                        "data_asset_registration_error": str(exc.detail if isinstance(exc, HTTPException) else exc)[:1200]}
+        return self._record_dataset_binding(manifest, changes)
+
+    def _record_dataset_binding(self, manifest, changes):
         # Association is mutable operational metadata, outside the immutable manifest.
         bindings = self.root / "dataset-bindings"
         bindings.mkdir(exist_ok=True)
-        atomic_json(safe_path(bindings, manifest["id"] + ".json"),
-                    {"manifest_sha256": manifest["sha256"], **changes})
+        path = safe_path(bindings, manifest["id"] + ".json")
+        value = {"manifest_sha256": manifest["sha256"], **changes}
+        if not path.exists() or read_json(path) != value:
+            atomic_json(path, value)
         job_id = manifest.get("generation_id")
         if job_id and self._resource("jobs", job_id).is_file():
             self._update(job_id, **changes)
@@ -266,6 +271,8 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
     def _update(self, job_id, **changes):
         with self.lock:
             value = self.job(job_id)
+            if all(value.get(key) == item for key, item in changes.items()):
+                return value
             value.update(changes)
             atomic_json(self._resource("jobs", job_id), value)
             return value
@@ -870,10 +877,7 @@ class GenerationService(NativeValidationMixin, DatasetExportMixin, DatasetLifecy
         return directory
 
     def dataset(self, dataset_id):
-        manifest = read_manifest(self.dataset_directory(dataset_id))
-        if not self._dataset_binding(manifest).get("data_asset_binding"):
-            self._link_dataset(manifest)
-        return manifest
+        return read_manifest(self.dataset_directory(dataset_id))
 
     def dataset_view(self, dataset_id):
         manifest = self.dataset(dataset_id)

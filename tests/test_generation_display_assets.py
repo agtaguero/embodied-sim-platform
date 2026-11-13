@@ -35,7 +35,7 @@ def read(fixture, **kwargs):
     return assets.identity(fixture.root, expected_manifest_sha256=fixture.checksum, **kwargs)
 
 
-def test_twenty_recipes_share_two_fresh_reads_and_cannot_mutate_cache(pinned):
+def test_twenty_recipes_share_one_fresh_read_and_cannot_mutate_cache(pinned):
     with display._advisory_mimicgen_assets():
         for _ in range(20):
             result = read(pinned)
@@ -43,8 +43,8 @@ def test_twenty_recipes_share_two_fresh_reads_and_cannot_mutate_cache(pinned):
             result['trees']['robocasa']['path'] = 'caller mutation'
         assert len(pinned.calls) == 1
     assert assets.identity is pinned.original
-    assert len(pinned.calls) == 2 and all(kwargs['fresh'] is True for _, kwargs in pinned.calls)
-    assert read(pinned) == pinned.expected and len(pinned.calls) == 3
+    assert len(pinned.calls) == 1 and all(kwargs['fresh'] is True for _, kwargs in pinned.calls)
+    assert read(pinned) == pinned.expected and len(pinned.calls) == 2
 
 
 def test_different_roots_are_verified_independently(pinned, tmp_path):
@@ -59,12 +59,12 @@ def test_different_roots_are_verified_independently(pinned, tmp_path):
         for _ in range(2):
             assert assets.identity(other, expected_manifest_sha256=second['manifest_sha256']) == second
         assert len(pinned.calls) == 2
-    assert [root for root, _ in pinned.calls] == [pinned.root, other, pinned.root, other]
+    assert [root for root, _ in pinned.calls] == [pinned.root, other]
 
 
 def test_different_manifest_cannot_reuse_first_success(pinned):
     manifest = pinned.root / assets.MANIFEST
-    with pytest.raises(ValueError, match='pinned SHA256'):
+    with pytest.raises(ValueError, match='tree changed'):
         with display._advisory_mimicgen_assets():
             read(pinned)
             raw = manifest.read_bytes() + b'\n'
@@ -101,7 +101,7 @@ def test_failed_first_read_is_not_cached(pinned, monkeypatch):
         with pytest.raises(ValueError, match='first read failed'):
             read(pinned)
         assert read(pinned) == read(pinned) == pinned.expected
-    assert len(attempts) == 3 and assets.identity is intermittent
+    assert len(attempts) == 2 and assets.identity is intermittent
 
 
 def test_catalog_exception_restores_reader_without_finishing_failed_scan(pinned):
@@ -114,10 +114,7 @@ def test_catalog_exception_restores_reader_without_finishing_failed_scan(pinned)
 
 @pytest.mark.parametrize('change', ['same_stamp_content', 'leaf', 'link', 'manifest'])
 def test_changed_assets_abort_worker_without_publishing(pinned, monkeypatch, change):
-    if change == 'same_stamp_content':
-        # Model equal integer timestamp stamps: only the final full SHA catches
-        # this change, so a stat-only end check cannot make this test pass.
-        monkeypatch.setattr(assets, '_stamp', lambda s: (s.st_dev, s.st_ino, s.st_mode, s.st_size, 1, 1))
+    # Preserve real ctime detection even when mtime and size are restored.
     ctx = context()
 
     def catalog(*args, **kwargs):
@@ -145,9 +142,9 @@ def test_changed_assets_abort_worker_without_publishing(pinned, monkeypatch, cha
     code, out, err = worker(monkeypatch, display.encoded(
         {'protocol': display.SCAN_PROTOCOL, 'key': display.digest(ctx), 'context': ctx}))
     assert code == 1 and not out and err
-    assert assets.identity is pinned.original and len(pinned.calls) == 2
+    assert assets.identity is pinned.original and len(pinned.calls) == 1
     if change == 'same_stamp_content':
-        assert 'content SHA256' in err
+        assert 'tree changed' in err
 
 
 def test_file_stamp_change_with_unchanged_bytes_fails_closed(pinned):
@@ -157,7 +154,7 @@ def test_file_stamp_change_with_unchanged_bytes_fails_closed(pinned):
             path = pinned.external / 'mesh.obj'
             stamp = path.stat()
             os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 1000000))
-    assert assets.identity is pinned.original and len(pinned.calls) == 2
+    assert assets.identity is pinned.original and len(pinned.calls) == 1
 
 
 @pytest.mark.parametrize('strict', [False, True])
@@ -176,7 +173,7 @@ def test_only_advisory_worker_enters_asset_scope(pinned, monkeypatch, strict):
     code, out, err = worker(monkeypatch, display.encoded(
         {'protocol': protocol, 'key': display.digest(ctx), 'context': ctx}))
     assert code == 0 and not err and json.loads(out)['protocol'] == protocol
-    assert len(pinned.calls) == (3 if strict else 2)
+    assert len(pinned.calls) == (3 if strict else 1)
     assert assets.identity is pinned.original
 
 

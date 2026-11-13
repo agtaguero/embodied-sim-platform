@@ -359,11 +359,12 @@ class CatalogProcessLoader:
 def _advisory_mimicgen_assets():
     """Share verified assets only inside one advisory catalog child.
 
-    Each root/manifest gets a full byte check before reuse and another before
-    publication. Existing tree/link and file-stamp checks also remain intact.
+    Each root/manifest gets one byte check per explicit refresh. Final
+    tree/link/file-stamp checks detect changes before publishing the snapshot.
     Strict catalog children and selected execution never enter this scope.
     """
     from . import robocasa_assets as assets
+    from .read_cache import file_stamp
     original, entries = assets.identity, {}
 
     def identity(runtime_root, *, expected_manifest_sha256, fresh=True, workers=4):
@@ -374,7 +375,7 @@ def _advisory_mimicgen_assets():
         root = Path(runtime_root).resolve(strict=True)
         key = (root, expected_manifest_sha256)
         if key not in entries:
-            before = assets._snapshot(root)
+            before = (assets._snapshot(root), file_stamp(root / assets.MANIFEST))
             value = original(root, expected_manifest_sha256=expected_manifest_sha256,
                              fresh=True, workers=workers)
             entries[key] = (before, deepcopy(value), workers)
@@ -383,14 +384,11 @@ def _advisory_mimicgen_assets():
     assets.identity = identity
     try:
         yield
-        for (root, checksum), (_, value, workers) in entries.items():
-            current = original(root, expected_manifest_sha256=checksum, fresh=True, workers=workers)
-            if current != value:
-                raise ValueError('Advisory MimicGen asset identity changed during scanning')
-        # Check every root after all final byte reads, so a later read cannot
-        # hide a changed tree/link binding or file stamp in an earlier root.
+        # Display-only reuse: check shared assets once per refresh, then
+        # detect mutations using the complete tree/link metadata snapshot.
+        # Strict admission never enters this scope and hashes fresh bytes.
         for (root, _), (before, _, _) in entries.items():
-            if assets._snapshot(root) != before:
+            if (assets._snapshot(root), file_stamp(root / assets.MANIFEST)) != before:
                 raise ValueError('Advisory MimicGen asset tree changed during scanning')
     finally:
         assets.identity = original
@@ -421,7 +419,8 @@ def _catalog_worker():
         if strict:
             loaded = _native_catalog_loader(context['config'], refresh=True, data_root=context['data_root'])
         else:
-            with _advisory_mimicgen_assets():
+            from .generation.catalog_identity_cache import display_hints
+            with display_hints(), _advisory_mimicgen_assets():
                 loaded = _native_catalog_loader(context['config'], refresh=True, data_root=context['data_root'])
         value = strict_catalog(loaded) if strict else projection(loaded)
         if display_context(context['config'], context['data_root']) != context:
@@ -688,7 +687,7 @@ class DurableCatalogDisplay:
                     continue
                 expired = self._last_attempt is None or self._clock() - self._last_attempt >= self._ttl
                 if (not error and not self._running and self._restoring is None
-                        and (refresh or expired)):
+                        and (refresh or self._value is None and self._last_attempt is None)):
                     self._running = True
                     self._last_attempt = self._clock()
                     self._error = None

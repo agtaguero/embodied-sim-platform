@@ -57,7 +57,7 @@ export function DatasetOperations({id, onDeleted}: {id: string; onDeleted: () =>
   }
   return <div className="generation-data-operations">
     {error && <p className="generation-error" role="alert">{error}</p>}
-    <details><summary>训练格式导出</summary>
+    <details><summary>训练格式导出</summary><p>格式选项来自发布摘要或轨迹元数据，仅供选择；实际导出会重新严格检查数据与兼容性。</p>
       <p>原样 HDF5 保存所有观测、控制和来源。LeRobot v3 使用官方写入和读回，并附带原样数据。模型训练仍需匹配机器人与控制方式。</p>
       {options && <><div className="generation-form-grid"><label>格式<select disabled={busy} value={format} onChange={event => setFormat(event.target.value)}><option value="native_hdf5">原样 HDF5 · 完整数据合同</option><option value="robomimic_hdf5" disabled={!options.robomimic_hdf5.supported}>robomimic 离线 HDF5 · 显式动作映射</option><option value="lerobot_v3" disabled={!options.lerobot_v3.supported}>LeRobot v3 · 官方读回验证</option></select></label></div>
         {!options.hdf5_available && <p className="generation-error">本机未安装 HDF5 导出依赖，请按控制面依赖锁安装 h5py。</p>}

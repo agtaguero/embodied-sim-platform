@@ -163,6 +163,22 @@ class MemberAdapters:
         snapshot = self.manager.compute_lock.snapshot()
         return any(row.get("scope") == scope and row.get("run_id") in identifiers for row in snapshot.get("active", []))
 
+    def observation_token(self, state):
+        """Metadata revisions only; finished immutable outputs need no rescan."""
+        from ..read_cache import file_stamp
+        paths = [self.generation._resource("jobs", job_id) for job_id in state.get("job_ids", [])]
+        paths += [self.generation.datasets / row["dataset_id"] / "manifest.json"
+                  for row in state.get("observation", {}).get("outputs", [])]
+        stamps = []
+        for path in paths:
+            try:
+                stamps.append(file_stamp(path))
+            except OSError:
+                stamps.append(None)
+        job_id = state.get("current_job_id")
+        with self.generation.lock:
+            return (tuple(stamps), job_id in self.generation.processes, job_id in self.generation.executing)
+
     def observe(self, member, state):
         result = {"accepted_episodes": 0, "published_episodes": 0, "attempted_candidates": 0,
                   "outcomes": dict.fromkeys(OUTCOMES, 0), "outputs": [], "source_family_ids": [],
@@ -176,26 +192,29 @@ class MemberAdapters:
             if job["plan_id"] != member["plan_id"]:
                 raise HTTPException(409, "生成作业与批次成员不匹配")
             busy = identifier in self.generation.processes or identifier in self.generation.executing
-            candidates = self.generation._candidates(identifier)
-            result.update(status=job["status"], settled=job["status"] in GENERATION_TERMINAL and not busy,
-                attempted_candidates=job["attempted_candidates"], reason=job.get("error") or job.get("stopped_reason"))
-            for candidate in candidates:
-                outcome = candidate_outcome(candidate)
-                result["outcomes"][outcome] += 1
-            for job_id in state.get("job_ids", []):
-                item = self.generation.job(job_id)
-                result["child_jobs"].append({key: item.get(key) for key in ("id", "status", "retry_of", "accepted_episodes", "attempted_candidates")})
-            if job.get("dataset_id"):
-                dataset = self.generation.dataset(job["dataset_id"])
-                if dataset.get("generation_id") != identifier or dataset.get("plan_sha256") != member["expected_sha256"]:
-                    raise HTTPException(409, "已发布数据集与冻结计划不匹配")
-                if job["status"] == "succeeded" and (dataset["status"] != "READY" or not dataset.get("native_success_verified") or dataset["accepted_episodes"] != member["target_episodes"]):
-                    raise HTTPException(409, "生成成功状态缺少匹配的完整发布证据")
-                result["accepted_episodes"] = dataset["accepted_episodes"]
-                result["outputs"] = [{"dataset_id": dataset["id"], "sha256": dataset["sha256"]}]
-                result["source_family_ids"] = sorted({episode["source_family_id"] for episode in dataset["episodes"]})
-            elif job["status"] == "succeeded":
-                raise HTTPException(409, "生成成功状态缺少数据集发布")
+        candidates = self.generation._candidates(identifier)
+        result.update(status=job["status"], settled=job["status"] in GENERATION_TERMINAL and not busy,
+            attempted_candidates=job["attempted_candidates"], reason=job.get("error") or job.get("stopped_reason"))
+        for candidate in candidates:
+            outcome = candidate_outcome(candidate)
+            result["outcomes"][outcome] += 1
+        for job_id in state.get("job_ids", []):
+            item = self.generation.job(job_id)
+            result["child_jobs"].append({key: item.get(key) for key in ("id", "status", "retry_of", "accepted_episodes", "attempted_candidates")})
+        if job.get("dataset_id"):
+            dataset = self.generation.dataset(job["dataset_id"])
+            if dataset.get("generation_id") != identifier or dataset.get("plan_sha256") != member["expected_sha256"]:
+                raise HTTPException(409, "已发布数据集与冻结计划不匹配")
+            if job["status"] == "succeeded" and (dataset["status"] != "READY" or not dataset.get("native_success_verified") or dataset["accepted_episodes"] != member["target_episodes"]):
+                raise HTTPException(409, "生成成功状态缺少匹配的完整发布证据")
+            result["accepted_episodes"] = dataset["accepted_episodes"]
+            result["outputs"] = [{"dataset_id": dataset["id"], "sha256": dataset["sha256"]}]
+            result["source_family_ids"] = sorted({episode["source_family_id"] for episode in dataset["episodes"]})
+        elif job["status"] == "succeeded":
+            raise HTTPException(409, "生成成功状态缺少数据集发布")
+        with self.generation.lock:
+            if self.generation.job(identifier) != job:
+                result["settled"] = False
         result["settled"] = result["settled"] and not self._leased("generation", {identifier})
         return result
 

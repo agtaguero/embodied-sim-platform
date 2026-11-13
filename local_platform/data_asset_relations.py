@@ -108,11 +108,10 @@ class DataAssetRelations:
                 if expected_sha256 is not None and manifest["sha256"] != expected_sha256:
                     return dict(result, status="conflict", reason="父数据集与冻结源清单摘要不一致。")
                 result["identity_verified"] = True
-                if version_id not in self.parent_checks:
-                    state, _ = self.bridge._state(manifest["id"], manifest["sha256"], parent["descriptor"]["files"])
-                    self.parent_checks[version_id] = state
-                if self.parent_checks[version_id]["availability"] != "AVAILABLE":
-                    return dict(result, status="unavailable", reason="父数据集文件缺失、损坏或与冻结摘要不一致。")
+                # This verifies the frozen lineage identity, not today's file
+                # integrity. Actual consumers validate bytes on admission.
+                result["file_check_scope"] = "LAST_RECORDED_CHECK"
+                result["last_file_check"] = parent.get("last_integrity_check")
             if parent["archived"]:
                 return dict(result, status="unavailable", reason="父版本已归档，历史关系保留。")
             return dict(result, status="verified", identity_verified=True, reason=None)

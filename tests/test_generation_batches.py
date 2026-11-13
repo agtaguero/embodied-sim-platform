@@ -525,3 +525,29 @@ def test_completed_output_is_protected_until_batch_archive(env):
     assert not env.gen.dataset_deletion_preview(output['id'])['can_delete']
     env.service.action(b['id'], 'archive')
     assert env.gen.dataset_deletion_preview(output['id'])['can_delete']
+
+
+def test_unchanged_ticks_do_not_write_or_rescan_finished_member(env, monkeypatch):
+    first, second = plan(env), plan(env, seed=17)
+    created = batch(env, [ref(first), ref(second)], max_inflight=2)
+    env.service.action(created['id'], 'start')
+    running = env.service.tick(created['id'])
+    job_id = running['members'][0]['current_job_id']
+    complete(env, job_id)
+    env.service.tick(created['id'])
+    env.service.tick(created['id'])  # establish output manifest revision
+    observed = []
+    original = env.service.adapters.observe
+    def observe(member, entry):
+        observed.append(entry['current_job_id'])
+        return original(member, entry)
+    monkeypatch.setattr(env.service.adapters, 'observe', observe)
+    changes = env.service.db.total_changes
+    revision = env.service.get(created['id'])['revision']
+    for _ in range(3): env.service.tick(created['id'])
+    assert job_id not in observed
+    assert env.service.db.total_changes == changes
+    assert env.service.get(created['id'])['revision'] == revision
+    env.gen._update(job_id, error='changed diagnostic')
+    env.service.tick(created['id'])
+    assert job_id in observed

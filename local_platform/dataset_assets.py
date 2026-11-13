@@ -51,7 +51,8 @@ class PublishedDatasetAssets:
                    for family, split in families.items()):
                 raise HTTPException(422, "来源家族或数据划分无效")
             merged = self.generation._merge_families(families)
-            atomic_json(self.generation.root / "source-families.json", merged)
+            if merged != self.generation._families():
+                atomic_json(self.generation.root / "source-families.json", merged)
 
     def reserve_asset_split(self, db, families, split):
         ledger = self._ledger(db)
@@ -65,13 +66,30 @@ class PublishedDatasetAssets:
 
     @contextmanager
     def _checking(self, dataset_id):
-        self.active_checks[dataset_id] = self.active_checks.get(dataset_id, 0) + 1
+        with self.lock:
+            self.active_checks[dataset_id] = self.active_checks.get(dataset_id, 0) + 1
         try:
             yield
         finally:
-            self.active_checks[dataset_id] -= 1
-            if not self.active_checks[dataset_id]:
-                del self.active_checks[dataset_id]
+            with self.lock:
+                self.active_checks[dataset_id] -= 1
+                if not self.active_checks[dataset_id]:
+                    del self.active_checks[dataset_id]
+
+    @contextmanager
+    def _bound_read(self, version_id):
+        with self.lock, self.data_assets.repository.lock:
+            db = self.data_assets.repository.db
+            version = self.data_assets._version(db, version_id)
+            row = db.execute("SELECT * FROM managed_bindings WHERE version_id=?", (version_id,)).fetchone()
+            if row is None:
+                raise HTTPException(409, "该版本没有托管文件绑定")
+            lease = self._checking(row["dataset_id"])
+            lease.__enter__()
+        try:
+            yield version, row
+        finally:
+            lease.__exit__(None, None, None)
 
     def _inspect(self, dataset_id, manifest_sha256):
         directory = self.generation.dataset_directory(dataset_id)
@@ -278,36 +296,36 @@ class PublishedDatasetAssets:
             if actual["sha256"] != spec["manifest_sha256"]:
                 raise HTTPException(409, "数据集清单摘要已变化，请重新读取后关联")
             result = self.ensure_published(actual, name=spec["name"])
+            self.generation._record_dataset_binding(actual, {
+                "data_asset_binding": result, "data_asset_registration_error": None})
             return self.data_assets.asset(result["asset_id"])
 
     def check(self, version_id):
-        with self.lock, self.data_assets.repository.transaction() as db:
-            version = self.data_assets._version(db, version_id)
-            row = db.execute("SELECT * FROM managed_bindings WHERE version_id=?", (version_id,)).fetchone()
-            if row is None:
-                raise HTTPException(409, "该版本仅登记元数据，没有托管文件绑定")
+        with self._bound_read(version_id) as (version, row):
             state, _ = self._state(row["dataset_id"], row["manifest_sha256"], version["descriptor"]["files"])
-            db.execute("UPDATE managed_bindings SET current_state=? WHERE version_id=?", (canonical(state), version_id))
-            return self._record_check(db, version_id, state)
+            with self.lock, self.data_assets.repository.transaction() as db:
+                current = db.execute("SELECT dataset_id,manifest_sha256 FROM managed_bindings WHERE version_id=?", (version_id,)).fetchone()
+                if current is None or tuple(current) != (row["dataset_id"], row["manifest_sha256"]):
+                    raise HTTPException(409, "检查期间数据集绑定发生变化")
+                db.execute("UPDATE managed_bindings SET current_state=? WHERE version_id=?", (canonical(state), version_id))
+                return self._record_check(db, version_id, state)
 
     def read_file(self, version_id, relative):
-        with self.lock, self.data_assets.repository.transaction() as db:
-            version = self.data_assets._version(db, version_id)
-            row = db.execute("SELECT * FROM managed_bindings WHERE version_id=?", (version_id,)).fetchone()
-            if row is None:
-                raise HTTPException(409, "该版本没有托管文件")
-            state, _ = self._state(row["dataset_id"], row["manifest_sha256"], version["descriptor"]["files"])
-            if state["availability"] != "AVAILABLE":
-                raise HTTPException(409, state["errors"][0])
+        with self._bound_read(version_id) as (version, row):
             entry = next((item for item in version["descriptor"]["files"] if item["path"] == relative), None)
             if entry is None:
                 raise HTTPException(404, "文件未包含在冻结清单中")
-            path = safe_path(self.generation.dataset_directory(row["dataset_id"]), relative)
-            payload = path.read_bytes()
-            import hashlib
-            if len(payload) != entry["size_bytes"] or hashlib.sha256(payload).hexdigest() != entry["sha256"]:
-                raise HTTPException(409, "读取期间文件发生变化")
-            return payload
+            try:
+                directory = self.generation.dataset_directory(row["dataset_id"])
+                if read_manifest(directory)["sha256"] != row["manifest_sha256"]:
+                    raise ValueError("数据集清单摘要变化")
+                payload = safe_path(directory, relative).read_bytes()
+                import hashlib
+                if len(payload) != entry["size_bytes"] or hashlib.sha256(payload).hexdigest() != entry["sha256"]:
+                    raise ValueError("读取期间文件发生变化")
+                return payload
+            except (OSError, ValueError) as exc:
+                raise HTTPException(409, str(exc)) from exc
 
     def deletion_references(self, dataset_id):
         with self.lock, self.data_assets.repository.lock:

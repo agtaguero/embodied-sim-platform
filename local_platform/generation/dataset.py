@@ -299,10 +299,13 @@ def publish_dataset(source_dir, dataset_root, manifest, episode_paths, *, max_by
         raise ValueError("Dataset identity already exists")
     staging = dataset_root / ("." + identifier + "." + uuid.uuid4().hex + ".partial")
     staging.mkdir()
+    from .export_summary import ExportSummary
+    summary = ExportSummary()
     total, entries, identities = 0, [], set()
     try:
         for relative in episode_paths:
-            metadata, _ = read_episode(source_dir, relative, max_bytes=max_bytes)
+            metadata, arrays = read_episode(source_dir, relative, max_bytes=max_bytes)
+            summary.add(metadata, arrays)
             if metadata["candidate_id"] in identities:
                 raise ValueError("Duplicate candidate cannot be published twice")
             identities.add(metadata["candidate_id"])
@@ -323,7 +326,7 @@ def publish_dataset(source_dir, dataset_root, manifest, episode_paths, *, max_by
                 raise ValueError("Episode changed while copying into publication")
             entries.append({"path": relative, "sha256": metadata["sha256"], "candidate_id": metadata["candidate_id"],
                             "T": metadata["T"], "source_family_id": metadata.get("source_family_id"), "split": metadata["split"]})
-        value = dict(manifest, schema_version=DATASET_SCHEMA, episodes=entries, accepted_episodes=len(entries), size_bytes=total)
+        value = dict(manifest, schema_version=DATASET_SCHEMA, episodes=entries, accepted_episodes=len(entries), size_bytes=total, export_summary=summary.result())
         value["sha256"] = digest(value)
         atomic_json(staging / "manifest.json", value)
         staging.replace(destination)

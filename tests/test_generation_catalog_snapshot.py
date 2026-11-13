@@ -61,7 +61,7 @@ def test_slow_first_loader_is_nonblocking_and_concurrent_refresh_is_singleflight
             first = pool.submit(snapshot.read).result(timeout=1)
             assert first["items"] == []
             assert first["catalog_status"] == {"state": "loading", "refreshing": True,
-                                                "checked_at": None, "error": None}
+                                                "checked_at": None, "error": None, "stale": True, "verification_scope": "DISPLAY_SNAPSHOT"}
             assert entered.wait(1)
             futures = [pool.submit(snapshot.read, refresh=True) for _ in range(20)]
             assert all(f.result(timeout=1)["catalog_status"]["refreshing"] for f in futures)
@@ -80,7 +80,7 @@ def test_slow_first_loader_is_nonblocking_and_concurrent_refresh_is_singleflight
     snapshot.close()
 
 
-def test_ttl_is_measured_from_completion_not_start_or_each_read():
+def test_ttl_marks_stale_without_restarting_full_scan():
     clock = [0.]
     release, entered = threading.Event(), threading.Event()
     calls = []
@@ -102,7 +102,10 @@ def test_ttl_is_measured_from_completion_not_start_or_each_read():
         assert not snapshot.read()["catalog_status"]["refreshing"]
     assert len(calls) == 1
     clock[0] = 180.
-    assert snapshot.read()["catalog_status"]["refreshing"]
+    status = snapshot.read()["catalog_status"]
+    assert status["stale"] and not status["refreshing"]
+    assert len(calls) == 1
+    snapshot.read(refresh=True)
     settled(snapshot)
     assert len(calls) == 2
     snapshot.close()
@@ -160,7 +163,7 @@ def test_slow_refresh_returns_old_ready_snapshot_until_replacement():
     snapshot.close()
 
 
-def test_error_without_a_snapshot_retries_only_after_ttl():
+def test_error_without_snapshot_requires_explicit_retry():
     clock = [0.]
     calls = []
     def loader():
@@ -175,6 +178,8 @@ def test_error_without_a_snapshot_retries_only_after_ttl():
     assert len(calls) == 1
     clock[0] = 60.
     snapshot.read()
+    assert len(calls) == 1
+    snapshot.read(refresh=True)
     settled(snapshot)
     assert len(calls) == 2
     snapshot.close()

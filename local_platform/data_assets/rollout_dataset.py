@@ -211,12 +211,18 @@ def iter_transitions(directory, expected=None):
             before = after
 
 
-def preview_frame(directory, index, expected=None):
-    """Validate a complete publication and render only its chosen boundary frame."""
+def preview_frame(directory, index, expected=None, frozen_report=None):
+    """Check the bound manifest and selected frame; never certify the whole rollout."""
     import base64
     import io
     from PIL import Image
-    value = validate_rollout(directory, expected)
+    if frozen_report is None:
+        value = validate_rollout(directory, expected)
+    else:
+        manifest = _manifest(directory)
+        value = report(directory, manifest)
+        if value != frozen_report or any(value.get(k) != v for k, v in (expected or {}).items()):
+            raise ValueError('Preview manifest differs from frozen publication')
     if type(index) is not int or not 0 <= index <= value['steps']:
         raise ValueError('Preview frame must be an integer between 0 and rollout steps')
     relative = f'rollout/frame-{index:06d}.npz'
@@ -260,6 +266,7 @@ def main(argv=None):
     parser.add_argument('--expected', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--preview-frame', type=int)
+    parser.add_argument('--report', type=Path)
     args = parser.parse_args(argv)
     os.environ['CUDA_VISIBLE_DEVICES'] = ''
     resource.setrlimit(resource.RLIMIT_AS, (2*1024**3, 2*1024**3))
@@ -272,8 +279,13 @@ def main(argv=None):
         expected = json.loads(args.expected.read_bytes())
         if not isinstance(expected, dict):
             raise ValueError('Expected rollout identities must be an object')
+        frozen_report = None
+        if args.report is not None:
+            if args.report.stat().st_size > 1024**2:
+                raise ValueError('Frozen report exceeds bounded size')
+            frozen_report = json.loads(args.report.read_bytes())
         result = (validate_rollout(args.directory, expected) if args.preview_frame is None
-                  else preview_frame(args.directory, args.preview_frame, expected))
+                  else preview_frame(args.directory, args.preview_frame, expected, frozen_report))
         value = {'ok': True, 'result': result}
         if len(encoded(value)) > 1024**2:
             raise ValueError('Rollout checker output exceeds 1 MiB')

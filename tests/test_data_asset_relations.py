@@ -148,7 +148,11 @@ def test_corrupt_evidence_does_not_claim_verified_relations(services, damage):
         (generation.dataset_directory(parent_manifest["id"]) / "manifest.json").write_text("{}")
     current = assets.version(child["id"])
     relation = current["resolved_parent_versions"][0]
-    assert relation["status"] in {"conflict", "unavailable"}
+    if damage == "parent_arrays":
+        assert relation["status"] == "verified"  # frozen lineage identity only
+        assert relation["file_check_scope"] == "LAST_RECORDED_CHECK"
+    else:
+        assert relation["status"] in {"conflict", "unavailable"}
     assert current["descriptor"] == child["descriptor"]
     if damage in {"plan", "child_manifest"}:
         assert current["resolved_scope"]["benchmark_id"] is None

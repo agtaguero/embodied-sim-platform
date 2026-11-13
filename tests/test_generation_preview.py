@@ -69,3 +69,24 @@ def test_cached_playback_still_rejects_tampered_episode(preview):
     original = path.read_bytes()
     path.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
     assert client.get(base).status_code == 409
+
+
+def test_warm_frame_reads_no_array_bytes_and_same_mtime_tamper_invalidates(preview, monkeypatch):
+    import os
+    from pathlib import Path
+    client, directory = preview
+    base = '/api/datasets/dataset-one/episodes/candidate-000000/frame?index=1&field=obs__rgb_front'
+    assert client.get(base).status_code == 200
+    path = directory / 'episodes/candidate-000000.npz'
+    original = path.read_bytes(); old = path.stat()
+    opened = []
+    real_open = Path.open
+    def tracked(self, *args, **kwargs):
+        if self.suffix == '.npz': opened.append(self)
+        return real_open(self, *args, **kwargs)
+    monkeypatch.setattr(Path, 'open', tracked)
+    for _ in range(4): assert client.get(base).status_code == 200
+    assert opened == []
+    path.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))
+    assert client.get(base).status_code == 409

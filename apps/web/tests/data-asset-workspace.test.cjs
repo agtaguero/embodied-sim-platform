@@ -23,28 +23,27 @@ const open = (h,id='v1') => {
   return version
 }
 
-test('dataset browser waits for every registry page and preserves old real versions', async () => {
+test('dataset browser reads one server page including older versions and unbound datasets', async () => {
   const h=harness('DataAssetCenter.tsx',props)
-  const older=v('old',{rollout_binding:{report:{outcome:'TASK_FAILURE'}}}), newer=v('new',{version:2})
-  find(h,'/data-assets?page=1&page_size=100')[0].resolve({items:[asset(newer)],pages:2})
-  find(h,'/datasets')[0].resolve({items:[{id:'unlinked',task_id:'push',status:'READY',accepted_episodes:2,created_at:'2026-11-04'}]})
-  await h.flush()
-  find(h,'/data-assets?page=2&page_size=100')[0].resolve({items:[asset(v('registration'),{id:'registered'})],pages:2})
-  await h.flush()
-  find(h,'/data-assets/asset')[0].resolve(asset(newer,{versions:[newer,older]}))
+  const older=v('old',{rollout_binding:{report:{outcome:'TASK_FAILURE'}}})
+  const request=h.requests[0]
+  assert.match(request.url,/data-assets\/browse\?/)
+  request.resolve({items:[asset(older)],datasets:[{id:'unlinked',task_id:'push',status:'READY',accepted_episodes:2,created_at:'2026-11-04'}],pages:2,total:21,benchmarks:['mujoco']})
   await h.flush()
   assert.deepEqual(Array.from(cards(h).props.rows,row=>row.key).sort(),['old','unlinked'])
-  assert.ok(h.requests.every(request => !request.init.method))
+  assert.equal(h.requests.length,1)
+  nodes(h.tree).find(n=>n?.type==='button'&&text(n)==='下一页').props.onClick(); await h.flush()
+  assert.match(h.requests[1].url,/page=2/)
+  assert.equal(h.requests.length,2)
   h.unmount()
 })
 
-test('registry failure preserves published browse with explicit rollout discovery warning', async () => {
+test('browse failure remains actionable without fetching every registry page', async () => {
   const h=harness('DataAssetCenter.tsx',props)
-  find(h,'/data-assets?page=1&page_size=100')[0].reject(new Error('offline'))
-  find(h,'/datasets')[0].resolve({items:[{id:'published',task_id:'push',status:'READY',accepted_episodes:2,created_at:'2026-11-04'}]})
+  h.requests[0].reject(new Error('offline'))
   await h.flush()
-  assert.equal(cards(h).props.rows[0].datasetId,'published')
-  assert.match(text(h.tree),/历史模型回合与来源暂不可见/)
+  assert.match(text(h.tree),/offline|请求失败/)
+  assert.equal(h.requests.length,1)
   h.unmount()
 })
 
@@ -84,7 +83,7 @@ test('source registration and import are isolated from asset and dataset listing
 
 test('task dataset links retain access to bound provenance without fetching all manifests', async () => {
   const h=harness('DataAssetCenter.tsx',{...props,routeHash:'#/data/datasets?dataset_id=published&return_to='+encodeURIComponent('#/data/tasks?kind=ordinary&job_id=job')})
-  find(h,'/data-assets?page=1&page_size=100')[0].resolve({items:[asset(v('bound',{managed_binding:{dataset_id:'published'}}))],pages:1})
+  h.requests[0].resolve({items:[asset(v('bound',{managed_binding:{dataset_id:'published'}}))],datasets:[],pages:1,total:1,benchmarks:[]})
   await h.flush()
   assert.equal(find(h,'/datasets').length,0)
   assert.equal(child(h,'DatasetDetail').props.id,'published')

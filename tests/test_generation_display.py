@@ -104,7 +104,9 @@ def test_restart_returns_history_while_slow_singleflight_refreshes(tmp_path):
             assert first['items'] == original['items']
             assert first['coverage'] == expected_coverage
             assert first['catalog_status'] == dict(state='ready', checked_at=original['catalog_status']['checked_at'],
-                error=None, refreshing=True, cached=True, stale=True, storage_error=None)
+                error=None, refreshing=False, cached=True, stale=True, storage_error=None)
+            assert not entered.is_set()
+            cache.read(refresh=True)
             assert entered.wait(1)
             reads = [pool.submit(cache.read, refresh=True) for _ in range(20)]
             assert all(f.result(timeout=1)['catalog_status']['cached'] for f in reads)

@@ -22,7 +22,6 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .dataset import atomic_json, canonical, digest, iter_episodes, read_json, read_manifest, safe_path
-from .lerobot_export import inspect_source
 
 _LEROBOT_EXPORT_LOCK = threading.Lock()
 
@@ -37,7 +36,6 @@ def write_lerobot(directory, destination):
     python = lerobot_python()
     if not python.is_file():
         raise HTTPException(503, "请安装独立 LeRobot v3 导出环境，见 docs/lerobot-export.md")
-    inspect_source(directory)
     destination = Path(destination)
     # Serialize exports only; never occupy the GPU/evaluation scheduling lease.
     with _LEROBOT_EXPORT_LOCK, tempfile.TemporaryDirectory(prefix="lerobot-", dir=destination.parent) as work:
@@ -87,49 +85,35 @@ def _h5py():
         raise HTTPException(503, "HDF5 导出需要控制面 h5py 依赖，请按依赖锁安装后重试") from exc
 
 
-def export_options(directory):
+def export_options(directory, *, verify=False):
     manifest = read_manifest(directory)
-    profiles, descriptors, reasons = {}, None, []
-    commands = None
-    for metadata, arrays in iter_episodes(directory):
-        profiles[digest(metadata["profile"])] = metadata["profile"]
-        schema = {key: {"shape": list(value.shape[1:]), "dtype": str(value.dtype)}
-                  for key, value in arrays.items() if key.startswith(("obs__", "command__"))}
-        if descriptors is not None and descriptors != schema:
-            reasons.append("轨迹的观测或控制数组结构不一致")
-        descriptors = schema
-        keys = [key for key in arrays if key.startswith("command__")]
-        commands = keys
-        if len(keys) != 1 or arrays[keys[0]].ndim != 2 or arrays[keys[0]].dtype.kind not in "if":
-            reasons.append("robomimic 离线布局只接受单个二维数值动作；密集控制可用原样 HDF5 或保留原维度的 LeRobot v3")
-        profile = metadata["profile"]
-        if not all(profile.get(key) for key in ("robot_id", "control_mode")) or not isinstance(profile.get("command_fields"), dict):
-            reasons.append("动作映射缺少 robot_id、control_mode 或 command_fields 语义")
-        elif len(keys) == 1:
-            fields = profile["command_fields"]
-            field = fields.get(keys[0], fields.get(keys[0].removeprefix("command__"), {}))
-            if not isinstance(field, dict) or not field.get("units"):
-                reasons.append("动作字段必须声明单位")
-    if not manifest["episodes"]:
-        reasons.append("空数据集不能导出为训练样本")
-    if len(profiles) > 1:
-        reasons.append("不同 profile 不能拼接为同一 robomimic 训练数据集")
-    available = importlib.util.find_spec("h5py") is not None
-    lerobot_reasons = []
-    try:
-        inspect_source(directory)
-    except ValueError as exc:
-        lerobot_reasons.append(str(exc))
-    return {"dataset_sha256": manifest["sha256"], "hdf5_available": available,
-            "lerobot_v3": {"supported": not lerobot_reasons, "available": lerobot_python().is_file(),
-                           "version": "0.4.4", "reasons": lerobot_reasons,
-                           "preserves": "官方 v3 写入和逐帧读回；原始动作、T+1 观测、时间与来源另附原样数据"},
+    summary = manifest.get("export_summary")
+    if verify:
+        from .export_summary import ExportSummary
+        builder = ExportSummary()
+        for metadata, arrays in iter_episodes(directory, manifest):
+            builder.add(metadata, arrays)
+        summary = builder.result()
+    recorded = isinstance(summary, dict) and summary.get("schema_version") == "dataset-export-summary.v1"
+    if not recorded:
+        # Legacy manifests stay immutable. Episode JSON supplies field/profile
+        # hints only; no arrays, timing inference or content-family validation.
+        from .export_summary import ExportSummary
+        builder = ExportSummary()
+        for entry in manifest["episodes"]:
+            metadata = read_json(safe_path(directory, entry["path"]))
+            if metadata.get("sha256") != entry["sha256"] or digest({k: v for k, v in metadata.items() if k != "sha256"}) != entry["sha256"]:
+                raise ValueError("轨迹元数据与发布清单不一致")
+            builder.add_metadata(metadata)
+        summary = builder.result()
+    return {"dataset_sha256": manifest["sha256"], "hdf5_available": importlib.util.find_spec("h5py") is not None,
+            "verification_scope": "CURRENT_EXPORT_CHECK" if verify else "PUBLICATION_SUMMARY" if recorded else "METADATA_ONLY",
+            "checked_at": manifest.get("created_at") if recorded and not verify else None,
+            "lerobot_v3": {**summary["lerobot_v3"], "available": lerobot_python().is_file(), "version": "0.4.4",
+                "preserves": "官方 v3 写入和逐帧读回；原始动作、T+1 观测、时间与来源另附原样数据"},
             "native_hdf5": {"supported": True, "preserves": "原始 T+1 观测、T 控制、特权状态与完整元数据"},
-            "robomimic_hdf5": {"supported": not reasons, "reasons": sorted(set(reasons)),
-                                "offline_only": True, "requires_action_bounds": True,
-                                "action_keys": commands or [], "fields": descriptors or {},
-                                "profiles": list(profiles.values()),
-                                "limitation": "仅离线读取布局兼容；训练配置、动作逆变换和环境回放适配需独立验证"}}
+            "robomimic_hdf5": {**summary["robomimic_hdf5"], "offline_only": True, "requires_action_bounds": True,
+                "limitation": "仅离线读取布局兼容；训练配置、动作逆变换和环境回放适配需独立验证"}}
 
 
 def write_hdf5(directory, destination, request):
@@ -138,7 +122,7 @@ def write_hdf5(directory, destination, request):
     request = ExportRequest.model_validate(request).model_dump()
     if request["format"] == "lerobot_v3":
         raise ValueError("LeRobot v3 必须使用官方独立导出器")
-    options = export_options(directory)
+    options = export_options(directory, verify=True)
     mapped = request["format"] == "robomimic_hdf5"
     if mapped and not options["robomimic_hdf5"]["supported"]:
         raise ValueError("；".join(options["robomimic_hdf5"]["reasons"]))

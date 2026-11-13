@@ -1,14 +1,14 @@
 /** Presentation projections. Frozen descriptors and qualification claims remain unchanged. */
 export type PublishedDataset = {id: string; name?: string; task_name?: string; task_id: string; benchmark_id?: string | null; recipe_id?: string; method?: string; status: string; accepted_episodes: number; created_at: string; sha256?: string; native_success_verified?: boolean; format_verified?: boolean; source_archive_sha256?: string; generation_id?: string; provenance?: Record<string, unknown>}
-export type BrowseVersion = {
+export type BrowseVersion = {last_checked_at?: string | null;
   id: string; version: number; created_at: string; availability: string; current_availability?: string; archived: boolean;
   managed_binding?: {dataset_id: string}; managed_dataset?: {dataset_id: string}; rollout_binding?: {report: {outcome: string}};
   last_official_check?: {episodes?: number | null};
   resolved_scope?: {benchmark_id: string | null; task_ids: string[]; status: string; reason?: string | null};
-  descriptor: {scope: {benchmark_id: string | null; task_ids: string[]}; publication: {kind: string}; process: {kind: string; method_id: string}; lineage: {episode_sha256?: string[]}}
+  descriptor: {scope: {benchmark_id: string | null; task_ids: string[]}; publication: {kind: string}; process: {kind: string; method_id: string}; lineage: {episode_sha256?: string[]; episode_count?: number | null}}
 }
 export type BrowseAsset = {id: string; name: string; description: string; latest_version: BrowseVersion; versions?: BrowseVersion[]}
-export type DatasetRow = {key: string; assetId?: string; versionId?: string; version?: number; datasetId?: string; title: string; task: string; benchmark: string; method: string; kind: 'managed'|'rollout'|'source'; count: number | null; availability: string; publication: string; quality: string; createdAt: string; archived: boolean}
+export type DatasetRow = {checkedAt?: string | null; key: string; assetId?: string; versionId?: string; version?: number; datasetId?: string; title: string; task: string; benchmark: string; method: string; kind: 'managed'|'rollout'|'source'; count: number | null; availability: string; publication: string; quality: string; createdAt: string; archived: boolean}
 const methods: Record<string, string> = {GENERATION: '原生生成', DIRECT_IMPORT: 'ZIP 导入', COMPOSITION: '组合发布', AUGMENTATION: '数据扩增', ORIGINAL: '原始来源', REGISTRATION: '来源登记', CONVERSION: '格式转换', REPLAY: '动作重放'}
 export const benchmarkName = (id: string) => ({libero: 'LIBERO', robotwin: 'RoboTwin', robocasa: 'RoboCasa', maniskill: 'ManiSkill', simpler: 'SimplerEnv', mujoco: 'MuJoCo', portable: '可移植任务（Portable）'} as Record<string, string>)[id] || id || '范围未确认'
 export const taskName = (id: string) => id.replace(/[_]+/g, ' ') || '任务未声明'
@@ -26,8 +26,8 @@ export function assetRow(asset: BrowseAsset, version: BrowseVersion, dataset?: P
   return {key: version.id, assetId: asset.id, versionId: version.id, version: version.version, datasetId: versionDatasetId(version),
     title: automatic ? `${task} · ${method}` : asset.name, task, benchmark: scope.benchmark_id || '',
     method: kind === 'rollout' ? method : [method, version.descriptor.process.method_id].filter(Boolean).join(' · '), kind,
-    count: kind === 'rollout' ? 1 : dataset?.accepted_episodes ?? version.descriptor.lineage.episode_sha256?.length ?? version.last_official_check?.episodes ?? null,
-    availability: version.current_availability || version.availability, publication: version.descriptor.publication.kind,
+    count: kind === 'rollout' ? 1 : dataset?.accepted_episodes ?? version.descriptor.lineage.episode_count ?? version.descriptor.lineage.episode_sha256?.length ?? version.last_official_check?.episodes ?? null,
+    availability: version.availability, checkedAt: version.last_checked_at, publication: version.descriptor.publication.kind,
     quality: version.rollout_binding ? ({SUCCESS: '任务成功', TASK_FAILURE: '任务未成功', EXECUTION_ERROR: '执行异常'} as Record<string, string>)[version.rollout_binding.report.outcome] || version.rollout_binding.report.outcome : dataset?.native_success_verified ? '原生成功已验证' : '以版本校验记录为准',
     createdAt: version.created_at, archived: version.archived}
 }
