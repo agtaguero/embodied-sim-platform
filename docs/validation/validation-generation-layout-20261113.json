@@ -33,10 +33,13 @@
     "current_worker_binding_accepted": true,
     "test_maintenance": "Two old asset-link tests now use explicit registration; display GETs remain read-only. Original failure reproduced on main. No production behavior changed.",
     "evidence_directory": ".local-data/maintenance/generation-layout-20261113",
-    "worker_identity": "9d23b4aba4007c7d785a8e436ce2aa44e33a0574df43d580ae2b65437b617ed7"
+    "worker_identity": "9d23b4aba4007c7d785a8e436ce2aa44e33a0574df43d580ae2b65437b617ed7",
+    "integration_commit": "de7ef0f",
+    "post_merge_tests": 4,
+    "live_service_restart": "healthy; same data root, 1142 run records and identical OpenAPI"
   },
   "stage3": {
-    "status": "pending",
+    "status": "verified_in_task_worktree",
     "recipes": [
       "robotwin.adjust_bottle.clean.script.v1",
       "robotwin.adjust_bottle.randomized.script.v1"
@@ -46,6 +49,43 @@
       "max_candidates": 3,
       "max_wall_seconds": 600
     },
-    "historical_evidence": "preserve bytes"
+    "historical_evidence": "preserve bytes",
+    "targeted_tests": 147,
+    "unchanged_provider_identities": 77,
+    "changed_provider": "robotwin_adjust_bottle_expert",
+    "capture_runner_consumer_unchanged": true,
+    "historical_evidence_bytes_unchanged": true,
+    "native_status": "passed",
+    "native_results": [
+      {
+        "recipe_id": "robotwin.adjust_bottle.clean.script.v1",
+        "job_id": "gen-d867b432add04302abef",
+        "plan_id": "gplan-1f071366cabd4030be16",
+        "accepted_episodes": 1,
+        "frames": 127,
+        "identity_sha256": "54c192958b56513666de93cde8bf5ea8af999dd8e0a07a497dfc9ba15fc54ad6",
+        "validation_sha256": "e42f768382eeb3a6d07341d9eecd7b55fd80d26b899c7284d6168d5a6bea57be"
+      },
+      {
+        "recipe_id": "robotwin.adjust_bottle.randomized.script.v1",
+        "job_id": "gen-073975b357c2495a87ec",
+        "plan_id": "gplan-b4d72d0f7b8f4cb1924d",
+        "accepted_episodes": 1,
+        "frames": 122,
+        "identity_sha256": "ef97dd3cf01e56723ca2f4632abf9cc73b9a06a865f53eb2f06ddbdcca84d348",
+        "validation_sha256": "931e9ca38a6578e0f9fec374c86c55fd26b0ddae1de954493bac17d793579d42"
+      }
+    ],
+    "worker_identity": "1ebbc8a551b391a78c3c431a8dc6d630956131c5ccb9e2940559dd43157133e6",
+    "export_environment": {
+      "python": "/home/byd/Projects/sim-platform/.runtimes/envs/policy-robodojo-pi05/bin/python",
+      "lerobot": "0.4.4",
+      "datasets": "4.8.5",
+      "pyarrow": "24.0.0",
+      "torch": "2.10.0",
+      "numpy": "1.26.4",
+      "note": "Existing environment selected via supported export override; not a fresh installation of the dedicated CPU export lock."
+    },
+    "evidence_directory": ".local-data/maintenance/generation-layout-20261113"
   }
 }

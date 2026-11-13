@@ -1,7 +1,7 @@
 """Task-specific semantic guards around the unchanged RoboTwin recorder."""
 from __future__ import annotations
 
-from .robotwin_adjust_assets import verify_assets
+from .assets import verify_assets
 
 PROVIDER = "robotwin_adjust_bottle_expert"
 
@@ -34,7 +34,7 @@ def generate(spec, output_dir, emit):
         return binding
 
     binding = check("before_delegate")
-    from . import native_robotwin
+    from .. import native_robotwin
 
     def guarded_emit(event, **payload):
         if event == "progress":

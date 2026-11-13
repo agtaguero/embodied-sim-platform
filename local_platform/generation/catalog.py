@@ -483,7 +483,7 @@ def get_catalog(config=None, refresh=False, *, recipe_ids=None, data_root=None):
                 source_reason = "RoboTwin 原生资产内容不可用：" + str(exc)
         if recipe["provider"] == "robotwin_adjust_bottle_expert":
             try:
-                from .robotwin_adjust_assets import FIELD, asset_identity
+                from .native_robotwin_adjust.assets import FIELD, asset_identity
                 execution[FIELD] = asset_identity(execution["source_path"])
             except (ValueError, OSError, KeyError, TypeError) as exc:
                 source_reason = "adjust_bottle 语义资产不可用：" + str(exc)

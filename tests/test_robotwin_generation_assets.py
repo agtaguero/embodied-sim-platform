@@ -375,8 +375,9 @@ def test_provider_identity_covers_asset_verifier_and_parser(tmp_path, provider):
     from local_platform.generation import provider_registry
     root = provider_registry.ROOT
     registration = provider_registry.registration(provider)
+    module_source = provider_registry._module_source(registration["module"], root)
     names = [*provider_registry.COMMON_SOURCES, *registration["sources"],
-             f"local_platform/generation/{registration['module']}.py",
+             *(str(path.relative_to(root)) for path in provider_registry._files(module_source)),
              f"local_platform/generation/providers/{provider}.json"]
     for name in names:
         destination = tmp_path / name

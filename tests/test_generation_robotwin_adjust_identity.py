@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from local_platform.generation import catalog, native_robotwin, native_robotwin_adjust as wrapper
-from local_platform.generation import robotwin_adjust_assets as assets
+from local_platform.generation.native_robotwin_adjust import assets
 from local_platform.generation.provider_registry import registration
 
 
@@ -327,4 +327,5 @@ def test_registration_includes_delegate_semantics_and_guards():
     value = registration(wrapper.PROVIDER)
     assert value["module"] == "native_robotwin_adjust"
     assert {"local_platform/generation/native_robotwin.py", "local_platform/generation/native.py",
-            "local_platform/generation/robotwin_adjust_assets.py", "local_platform/runners/robotwin.py"} <= set(value["sources"])
+            "local_platform/runners/robotwin.py"} <= set(value["sources"])
+    assert Path(assets.__file__).parent == Path(wrapper.__file__).parent
