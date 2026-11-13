@@ -1,4 +1,6 @@
 """Exercise the service-to-worker policy handoff without loading any weights."""
+from local_platform.runs import manager as run_manager
+from local_platform.runs import models as run_models
 
 import json
 from pathlib import Path
@@ -8,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from local_platform import server
+
 from local_platform.integration import make_evaluation_protocol, resolve_binding
 from local_platform.model_control import digest
 from local_platform.vla import control
@@ -19,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", ready_sha=None, ready_input=None):
     """Use real policy_config and policy_session; replace only the process."""
-    manager = server.Manager(tmp_path / "data")
+    manager = run_manager.Manager(tmp_path / "data")
     model = {"id": "registered-model", "algorithm": "pi05-libero", "status": "READY",
              "model_kind": "vision_language_action", "manifest_sha256": "a" * 64,
              "weights_sha256": "b" * 64}
@@ -33,7 +35,7 @@ def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", r
     policy = {"model_id": model["id"], "model_manifest_sha256": model["manifest_sha256"],
               "weights_sha256": model["weights_sha256"], "runtime": runtime,
               "protocol": protocol, "protocol_sha256": digest(protocol), "integration_plan": plan}
-    spec = dict(server.RunCreate(benchmark_id=benchmark, task_id=task["id"],
+    spec = dict(run_models.RunCreate(benchmark_id=benchmark, task_id=task["id"],
         backend_id=protocol["backend_id"], policy_id="registered_model", model_id=model["id"],
         purpose="model_evaluation", episodes=1, max_steps=1, capture_mode="none").model_dump())
     binding = {"python": sys.executable, "versions": {}, "policy": policy}
@@ -58,7 +60,7 @@ def policy_handoff(tmp_path, monkeypatch, benchmark, *, ready_version="2.0.0", r
     try:
         with monkeypatch.context() as patch:
             patch.setattr(control, "runtime_identity", lambda key: runtime)
-            patch.setattr(server.subprocess, "Popen", launch)
+            patch.setattr(run_manager.subprocess, "Popen", launch)
             patch.setattr(manager, "terminate", terminated.append)
             with manager.policy_session(run["id"]) as client_path:
                 client = json.loads(client_path.read_text())

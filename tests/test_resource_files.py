@@ -230,7 +230,7 @@ def test_server_mounts_configurable_storage(tmp_path, monkeypatch):
     monkeypatch.setenv('SIM_PLATFORM_RESOURCE_BLOBS', str(tmp_path / 'mounted'))
     # The module-level app must use the same metadata owner as the explicit app.
     monkeypatch.setenv('SIM_PLATFORM_DATA', str(tmp_path / 'server'))
-    from local_platform.server import create_app
+    from local_platform.app.factory import create_app
     app = create_app(tmp_path / 'server')
     try:
         assert app.state.resource_files.root == tmp_path / 'mounted'

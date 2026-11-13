@@ -1,0 +1,42 @@
+"""Preserve startup, shutdown and ownership fencing order."""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+
+def application_lifespan(manager, resource_evaluation, dataset_assets, resources, data_assets, services):
+    @asynccontextmanager
+    async def lifespan(app):
+        started = []
+        try:
+            manager.start()
+            resource_evaluation.start()
+            dataset_assets.start()
+            for service in services:
+                started.append(service)
+                service.start()
+            yield
+        finally:
+            errors = []
+            if manager._started:
+                manager.compute_lock.begin_shutdown()
+            for service in reversed(started):
+                try:
+                    service.close()
+                except BaseException as exc:
+                    errors.append(exc)
+            try:
+                manager.close(release_owner=not errors)
+            except BaseException as exc:
+                errors.append(exc)
+            if errors:
+                # A live publication thread may have no child process left to
+                # inherit the owner FD. Keep our FD and databases until that
+                # thread can be reaped; never permit a concurrent recovery.
+                raise RuntimeError("服务收尾未完成，已停止接单并保留控制面与数据所有权") from errors[0]
+            try:
+                resources.close()
+            finally:
+                data_assets.close()
+
+    return lifespan

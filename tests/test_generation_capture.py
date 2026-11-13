@@ -20,7 +20,7 @@ from local_platform.generation.dataset import read_episode
 from local_platform.generation.portable.task import ROBOT_ID, TASK_ID, scene
 from local_platform.generation.service import GenerationService
 from local_platform.generation.worker import code_identity as worker_code_identity
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 
 
 class FakeKin:

@@ -8,7 +8,8 @@ import pytest
 from local_platform.execution_capacity import CapacityOwnershipError, ExecutionCapacity
 from local_platform.model_profiles import native_execution_requirement
 from local_platform.robocasa_execution.io import PROFILE
-from local_platform.server import Manager, create_app
+from local_platform.runs.manager import Manager
+from local_platform.app.factory import create_app
 from local_platform.vla import control as single_arm
 
 

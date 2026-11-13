@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from local_platform.server import create_app
+from local_platform.app.factory import create_app
 
 
 @pytest.fixture

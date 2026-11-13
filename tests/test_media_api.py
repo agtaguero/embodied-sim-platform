@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from local_platform.media_api import read_manifest
-from local_platform.server import RunCreate, create_app
+from local_platform.runs.models import RunCreate
+from local_platform.app.factory import create_app
 
 
 @pytest.fixture

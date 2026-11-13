@@ -113,7 +113,8 @@ def test_request_body_is_bounded_even_without_content_length(api):
 
 
 def test_platform_mount_reads_history_without_runtime_inspection(tmp_path, monkeypatch):
-    from local_platform.server import create_app, Manager
+    from local_platform.app.factory import create_app
+    from local_platform.runs.manager import Manager
 
     def no_probe(*args, **kwargs):
         pytest.fail("A saved-history comparison must not inspect the current runtime")

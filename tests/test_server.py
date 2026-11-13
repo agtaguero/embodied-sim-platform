@@ -1,3 +1,5 @@
+from local_platform.runs import repository as run_repository
+from local_platform.runs import bindings as run_bindings
 import json
 import importlib.metadata
 import os
@@ -10,8 +12,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from local_platform import runtimes, server
-from local_platform.server import Manager, Store, create_app
+from local_platform import runtimes
+from local_platform.runs.manager import Manager
+from local_platform.runs.repository import Store
+from local_platform.app.factory import create_app
 
 
 SPEC = dict(benchmark_id="libero", task_id="synthetic-control-plane-task", backend_id="cpu", policy_id="random", episodes=2, max_steps=30, seed=42)
@@ -20,7 +24,7 @@ SPEC = dict(benchmark_id="libero", task_id="synthetic-control-plane-task", backe
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     # Control-plane contract fixture; actual native dependencies are tested separately.
-    monkeypatch.setattr(server, "result_packages", lambda spec: ("gymnasium",))
+    monkeypatch.setattr(run_bindings, "result_packages", lambda spec: ("gymnasium",))
     monkeypatch.setattr(runtimes, "get_catalog", lambda config: [{"id": "libero", "tasks": [{"id": "synthetic-control-plane-task"}], "backends": [{"id": "cpu", "runtime_id": "local", "available": True, "python": sys.executable, "python_version": sys.version.split()[0], "versions": {"gymnasium": importlib.metadata.version("gymnasium")}}], "policies": [{"id": "random"}]}])
     monkeypatch.setattr(runtimes, "probe_system", lambda config: {"cpu_count": 1})
     worker = tmp_path / "worker.py"
@@ -47,7 +51,7 @@ if spec['seed']==108: episodes[1]['episode']=1
 result={'episodes':episodes,'summary':{'episodes':len(episodes)},'trajectory':[],'provenance':provenance,'validation_kind':'environment_smoke_test'}
 (out/'result.json').write_text(json.dumps(result))
 ''')
-    monkeypatch.setattr(server, "WORKER_SCRIPT", worker)
+    monkeypatch.setattr(run_repository, "WORKER_SCRIPT", worker)
     monkeypatch.setattr(runtimes, "build_command", lambda *args: pytest.fail("execution must not reselect a runtime"))
     app = create_app(tmp_path / "data")
     with TestClient(app) as test_client:

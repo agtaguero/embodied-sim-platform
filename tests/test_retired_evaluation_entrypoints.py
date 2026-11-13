@@ -1,10 +1,13 @@
 """Retired launch paths cannot schedule work or erase pending historical data."""
+from local_platform.app import factory as app_factory
+from local_platform.runs import manager as run_manager
+from local_platform.runs import codec as run_codec
 import json
 
 import pytest
 from fastapi.testclient import TestClient
 
-from local_platform import runtimes, server
+from local_platform import runtimes
 
 
 @pytest.fixture
@@ -13,10 +16,10 @@ def client(tmp_path, monkeypatch):
         manager.compute_lock.start()
         manager._started = True
 
-    monkeypatch.setattr(server.Manager, "start", start_without_dispatch)
+    monkeypatch.setattr(run_manager.Manager, "start", start_without_dispatch)
     monkeypatch.setattr(runtimes, "get_catalog", lambda config: [])
     monkeypatch.setattr(runtimes, "probe_system", lambda config: {})
-    with TestClient(server.create_app(tmp_path)) as value:
+    with TestClient(app_factory.create_app(tmp_path)) as value:
         yield value
 
 
@@ -25,7 +28,7 @@ def test_retired_routes_cannot_launch_and_leave_history_intact(client, monkeypat
     payload = json.dumps({"id": "old-plan", "_members": [{"model_id": "old-model"}]})
     with manager.store.lock, manager.store.db:
         manager.store.db.execute("INSERT INTO evaluation_plans VALUES(?,?,?,?,?)",
-                                 ("old-plan", server.now(), payload, None, "old-request"))
+                                 ("old-plan", run_codec.now(), payload, None, "old-request"))
     monkeypatch.setattr(manager, "submit", lambda *a, **k: pytest.fail("Retired path scheduled work"))
     monkeypatch.setattr(manager.models, "model", lambda *a: pytest.fail("Retired path probed a model"))
     routes = [

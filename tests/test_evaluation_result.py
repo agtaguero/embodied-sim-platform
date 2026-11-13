@@ -1,6 +1,6 @@
 """Shared score summaries are verified using current robot evaluation cases."""
 import pytest
-from local_platform.server import validate_worker_result, validate_evaluation_score
+from local_platform.runs.results import validate_worker_result, validate_evaluation_score
 from test_vla_scoring import evidence
 
 

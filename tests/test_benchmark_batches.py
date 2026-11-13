@@ -1,4 +1,7 @@
 """Suite transactions, immutable selections and incomplete-result reporting."""
+from local_platform.app import factory as app_factory
+from local_platform.runs import manager as run_manager
+from local_platform.runs import bindings as run_bindings
 import copy
 import importlib.metadata
 import json
@@ -8,7 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from local_platform import runtimes, server
+from local_platform import runtimes
 
 
 @pytest.fixture
@@ -23,7 +26,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(runtimes, "probe_system", lambda config: {})
     # These exercise the control-plane transaction with a synthetic environment;
     # native engine admission and execution have separate tests and evidence.
-    monkeypatch.setattr(server, "result_packages", lambda spec: ("numpy",))
+    monkeypatch.setattr(run_bindings, "result_packages", lambda spec: ("numpy",))
     def start_without_dispatch(self):
         # Keep the real ownership/recovery boundary, but leave synthetic runs queued.
         self.compute_lock.start()
@@ -33,8 +36,8 @@ def client(tmp_path, monkeypatch):
         except BaseException:
             self.close()
             raise
-    monkeypatch.setattr(server.Manager, "start", start_without_dispatch)
-    with TestClient(server.create_app(tmp_path)) as instance:
+    monkeypatch.setattr(run_manager.Manager, "start", start_without_dispatch)
+    with TestClient(app_factory.create_app(tmp_path)) as instance:
         yield instance
 
 

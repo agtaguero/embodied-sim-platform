@@ -1,0 +1,113 @@
+"""Run submission, history, logs and bounded artifact reads."""
+from __future__ import annotations
+
+import hashlib
+from typing import Literal
+from fastapi import Header, HTTPException, Query
+from fastapi.responses import FileResponse, JSONResponse, Response
+from local_platform.media_api import MAX_PREVIEW_BYTES, VIDEO_NAME, artifact_path, read_manifest
+from .models import RunCreate
+
+
+def mount_runs_api(app, manager):
+    @app.get("/api/runs")
+    def runs(page: int = Query(default=1, ge=1), page_size: int = Query(default=200, ge=1, le=200),
+             status: Literal["all", "queued", "running", "succeeded", "failed", "cancelled"] = "all",
+             query: str = Query(default="", max_length=300)):
+        return manager.store.page(page, page_size, status, query)
+
+
+    @app.post("/api/runs", status_code=202)
+    def submit(spec: RunCreate, idempotency_key: str | None = Header(default=None)):
+        if spec.model_id is not None or spec.purpose == "model_evaluation" or spec.policy_id == "registered_model":
+            raise HTTPException(422, "模型评测请通过固定方案冻结执行；运行接口仅用于环境检查")
+        return manager.submit(spec, idempotency_key)
+
+
+    @app.get("/api/runs/{run_id}")
+    def run(run_id: str):
+        from local_platform.run_presentation import present_run
+        return present_run(manager.store.get(run_id), manager.directory / "runs")
+
+
+    @app.delete("/api/runs/{run_id}")
+    def delete_run(run_id: str):
+        return manager.delete(run_id)
+
+
+    @app.get("/api/runs/{run_id}/logs")
+    def logs(run_id: str, cursor: int = 0):
+        return manager.store.logs(run_id, cursor)
+
+
+    @app.post("/api/runs/{run_id}/cancel")
+    def cancel(run_id: str):
+        return manager.cancel(run_id)
+
+
+    @app.get("/api/runs/{run_id}/media")
+    def media(run_id: str):
+        run = manager.store.get(run_id)
+        try:
+            data = read_manifest(manager.directory / "runs" / run_id, run)
+        except (ValueError, OSError) as exc:
+            data = {"mode": run.get("capture_mode", "none"), "status": "error",
+                    "frame_count": 0, "clips": [], "error": f"媒体记录不可用：{exc}"}
+        return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+    @app.get("/api/runs/{run_id}/artifacts/{name}")
+    def artifact(run_id: str, name: str):
+        run = manager.store.get(run_id)
+        directory = manager.directory / "runs" / run_id
+        if name == "policy-actions.jsonl":
+            from local_platform.evaluation_limits import MAX_ACTION_TRACE_BYTES
+            trace = ((run.get("result") or {}).get("provenance") or {}).get("action_trace")
+            if (run["status"] != "succeeded" or not isinstance(trace, dict)
+                    or trace.get("file") != name or trace.get("schema") not in {
+                        "libero-executed-actions.v1", "model-executed-actions.v2", "model-executed-actions.v3"}):
+                raise HTTPException(404, "完整动作记录尚未生成")
+            try:
+                path = artifact_path(directory, name)
+                with path.open("rb") as stream:
+                    content = stream.read(MAX_ACTION_TRACE_BYTES + 1)
+                if (len(content) > MAX_ACTION_TRACE_BYTES or len(content) != trace.get("size_bytes")
+                        or hashlib.sha256(content).hexdigest() != trace.get("sha256")):
+                    raise ValueError("动作记录与完成报告不一致")
+                return Response(content, media_type="application/x-ndjson", headers={
+                    "Content-Disposition": f'attachment; filename="{run_id}-{name}"',
+                    "Cache-Control": "private, max-age=31536000, immutable"})
+            except (OSError, ValueError) as exc:
+                raise HTTPException(404, str(exc)) from exc
+        if name in {"preview.jpg", "media.json"} or VIDEO_NAME.fullmatch(name):
+            try:
+                manifest = read_manifest(directory, run)
+                allowed = {clip["file"] for clip in manifest["clips"]}
+                if manifest.get("latest_frame"):
+                    allowed.add("preview.jpg")
+                if name != "media.json" and name not in allowed:
+                    raise ValueError("画面尚未生成或视频未完成")
+                path = artifact_path(directory, name)
+                if not path.is_file():
+                    raise ValueError("产物尚未生成")
+                if name == "preview.jpg":
+                    with path.open("rb") as stream:
+                        frame = stream.read(MAX_PREVIEW_BYTES + 1)
+                    if len(frame) > MAX_PREVIEW_BYTES:
+                        raise ValueError("预览文件超出上限")
+                    return Response(frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+                if name == "media.json":
+                    return JSONResponse(manifest, headers={"Cache-Control": "no-store"})
+                return FileResponse(path, media_type="video/mp4", filename=f"{run_id}-{name}",
+                                    content_disposition_type="inline", headers={"Cache-Control": "private, max-age=31536000, immutable"})
+            except (ValueError, OSError) as exc:
+                raise HTTPException(404, str(exc)) from exc
+        if name not in {"result.json", "spec.json", "worker.log", "policy.log"}:
+            raise HTTPException(404, "产物不存在")
+        try:
+            path = artifact_path(directory, name)
+        except ValueError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        if not path.is_file():
+            raise HTTPException(404, "产物尚未生成")
+        return FileResponse(path, filename=f"{run_id}-{name}")

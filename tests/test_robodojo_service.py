@@ -15,7 +15,7 @@ from local_platform.robodojo import service as module
 from local_platform.robodojo.api import mount_robodojo_execution_api
 from local_platform.robodojo.contract import execution_contract
 from local_platform.robodojo.contracts import ASSET_REVISION, PROTOCOL_ID, sealed
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 
 
 @pytest.fixture

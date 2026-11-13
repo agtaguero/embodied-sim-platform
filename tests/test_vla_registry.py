@@ -12,7 +12,8 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from local_platform.model_control import ModelControl, atomic_json, digest
-from local_platform.server import Manager, create_app
+from local_platform.runs.manager import Manager
+from local_platform.app.factory import create_app
 from local_platform.vla import control as module
 from local_platform.vla.artifacts import validate_installation
 from local_platform.vla import artifacts

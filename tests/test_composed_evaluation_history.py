@@ -10,7 +10,7 @@ from local_platform.composed_evaluations.service import ComposedEvaluationServic
 from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_plans.service import ProtocolPlanService, encoded
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 
 
 @pytest.fixture

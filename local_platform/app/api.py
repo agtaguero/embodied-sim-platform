@@ -1,0 +1,81 @@
+"""Read-only platform overview and explicit settings updates."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from fastapi import HTTPException
+from local_platform.benchmark_catalog import ACTIVE_BENCHMARKS
+from local_platform.runs.codec import encode
+from .models import SettingsUpdate
+
+
+def mount_platform_api(app, manager, generation):
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok", "version": "0.11.0-dev", "mode": "local", "data_dir": str(manager.directory)}
+
+
+    @app.get("/api/overview")
+    def overview():
+        catalog, system = manager.inspect_display()
+        runs = manager.store.list(limit=5)
+        return {"system": system, "benchmarks": catalog, "runs": runs,
+                "summary": {**manager.store.summary(),
+                            "available_benchmarks": sum(any(b["available"] for b in x["backends"]) for x in catalog)}}
+
+
+    @app.get("/api/benchmarks")
+    def benchmarks(refresh: bool = False):
+        return {"items": manager.inspect_display(refresh)[0]}
+
+
+    @app.get("/api/system")
+    def system(refresh: bool = False):
+        return manager.inspect_display(refresh)[1]
+
+
+    @app.get("/api/settings")
+    def settings():
+        return manager.config()
+
+
+    @app.put("/api/settings")
+    def update_settings(settings: SettingsUpdate):
+        generation_runtimes = {"generation-maniskill", "generation-mujoco", "generation-isaacsim"}
+        allowed = set(ACTIVE_BENCHMARKS) | generation_runtimes
+        for name, setting in settings.runtimes.items():
+            if name not in allowed:
+                raise HTTPException(422, f"未知运行时：{name}")
+            if setting.python:
+                executable = Path(setting.python).expanduser()
+                if not executable.is_absolute() or not executable.is_file() or not executable.name.startswith("python") or not os.access(executable, os.X_OK):
+                    raise HTTPException(422, f"{name} 需要存在且可执行的 Python 绝对路径")
+                setting.python = str(executable.absolute())
+            if setting.source_path:
+                source = Path(setting.source_path).expanduser()
+                if not source.is_dir():
+                    raise HTTPException(422, f"{name} 源码目录不存在")
+                setting.source_path = str(source.absolute())
+        path = manager.directory / "settings.json"
+        temp = path.with_suffix(".tmp")
+        existing = manager.config()
+        # Only runtimes are client-writable; retain other server-owned settings.
+        updated = {**existing, **settings.model_dump()}
+        # Older clients only edit benchmark runtimes; preserve generation paths
+        # they cannot display. Sending an explicit empty setting restores defaults.
+        for name, setting in existing.get("runtimes", {}).items():
+            if name in generation_runtimes and name not in updated["runtimes"]:
+                updated["runtimes"][name] = setting
+        temp.write_text(encode(updated), encoding="utf-8")
+        temp.replace(path)
+        from local_platform.generation.catalog import probe as generation_probe
+        generation_probe.cache_clear()
+        generation.display.invalidate()
+        with manager.cache_lock:
+            manager.cached = None
+            manager.cached_config = None
+            manager.display_cached = None
+            manager.inspection_checked_at = None
+            manager.inspection_error = None
+            manager.inspection_epoch += 1
+        return manager.config()

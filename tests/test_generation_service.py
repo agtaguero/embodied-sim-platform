@@ -16,7 +16,7 @@ from local_platform.generation.api import mount_generation_api
 from local_platform.generation.dataset import (atomic_json, export_dataset, read_manifest,
     read_episode, publish_dataset, write_episode)
 from local_platform.generation.service import GenerationService, TERMINAL
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 
 
 @pytest.fixture

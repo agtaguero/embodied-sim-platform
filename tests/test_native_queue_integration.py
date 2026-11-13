@@ -11,7 +11,7 @@ import pytest
 
 from local_platform.execution_capacity import CapacityOwnershipError, ExecutionCapacity
 from local_platform.external_policy import ExternalCleanupPending
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 
 
 def wait_for(predicate):

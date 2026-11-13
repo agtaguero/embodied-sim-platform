@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from local_platform.server import validate_worker_result
+from local_platform.runs.results import validate_worker_result
 
 
 @pytest.fixture

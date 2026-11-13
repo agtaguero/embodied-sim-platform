@@ -1,4 +1,7 @@
 """Display snapshots never trigger a native probe or authorize a run."""
+from local_platform.app import factory as app_factory
+from local_platform.runs import manager as run_manager
+from local_platform.runs import models as run_models
 from copy import deepcopy
 import json
 import sys
@@ -9,7 +12,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from local_platform import runtimes, server
+from local_platform import runtimes
 
 
 def benchmark(available=True):
@@ -29,7 +32,7 @@ def setup(tmp_path, monkeypatch):
     def metadata(config):
         state["metadata"] += 1
         return {"cpu_count": 4, "runtimes": [{"id": "libero", "python": "/known/python", "available": True}]}
-    monkeypatch.setattr(server, "time", SimpleNamespace(monotonic=lambda: state["time"]))
+    monkeypatch.setattr(run_manager, "time", SimpleNamespace(monotonic=lambda: state["time"]))
     monkeypatch.setattr(runtimes, "get_catalog", native)
     monkeypatch.setattr(runtimes, "display_catalog", lambda config: [benchmark(False)])
     monkeypatch.setattr(runtimes, "probe_system", metadata)
@@ -39,13 +42,13 @@ def setup(tmp_path, monkeypatch):
         # HTTP display fixtures own their root while leaving native dispatch disabled.
         self.compute_lock.start()
         self._started = True
-    monkeypatch.setattr(server.Manager, "start", start_without_dispatch)
+    monkeypatch.setattr(run_manager.Manager, "start", start_without_dispatch)
     return state, tmp_path
 
 
 def test_cold_display_never_runs_native_and_never_claims_readiness(setup):
     state, tmp = setup
-    manager = server.Manager(tmp)
+    manager = run_manager.Manager(tmp)
     for moment in (0, 31, 301, 10000):
         state["time"] = moment
         catalog, system = manager.inspect_display()
@@ -71,7 +74,7 @@ def test_real_unchecked_catalog_uses_only_manifests_and_paths(monkeypatch):
 
 def test_display_keeps_old_check_but_strict_inspection_expires(setup):
     state, tmp = setup
-    manager = server.Manager(tmp)
+    manager = run_manager.Manager(tmp)
     manager.inspect(refresh=True)
     state["time"] = 90
     state["available"] = False
@@ -84,7 +87,7 @@ def test_display_keeps_old_check_but_strict_inspection_expires(setup):
 
 def test_display_mutation_cannot_change_strict_cache(setup):
     _, tmp = setup
-    manager = server.Manager(tmp)
+    manager = run_manager.Manager(tmp)
     strict = manager.inspect()
     catalog, system = manager.inspect_display()
     catalog[0]["backends"][0]["available"] = False
@@ -97,7 +100,7 @@ def test_display_mutation_cannot_change_strict_cache(setup):
 @pytest.mark.parametrize("warm", [False, True])
 def test_display_does_not_wait_for_running_native_inspection(setup, monkeypatch, warm):
     state, tmp = setup
-    manager = server.Manager(tmp)
+    manager = run_manager.Manager(tmp)
     if warm: manager.inspect()
     started, release, displayed = threading.Event(), threading.Event(), threading.Event()
     errors = []
@@ -126,7 +129,7 @@ def test_display_does_not_wait_for_running_native_inspection(setup, monkeypatch,
 
 def test_failed_explicit_check_preserves_previous_timestamp_without_auto_retry(setup, monkeypatch):
     state, tmp = setup
-    manager = server.Manager(tmp)
+    manager = run_manager.Manager(tmp)
     timestamp = manager.inspect_display(refresh=True)[1]["runtime_inspection"]["checked_at"]
     calls = []
     def fail(config): calls.append(config); raise ValueError("renderer failed")
@@ -141,7 +144,7 @@ def test_failed_explicit_check_preserves_previous_timestamp_without_auto_retry(s
 
 def test_settings_change_during_native_check_cannot_publish_old_snapshot(setup, monkeypatch):
     _, tmp = setup
-    manager = server.Manager(tmp)
+    manager = run_manager.Manager(tmp)
     def native(config):
         (tmp / 'settings.json').write_text(json.dumps({"runtimes": {"libero": "new-path"}}))
         return [benchmark()]
@@ -154,18 +157,18 @@ def test_settings_change_during_native_check_cannot_publish_old_snapshot(setup, 
 
 def test_prepare_uses_strict_cache_expiry_not_stale_display(setup, monkeypatch):
     state, tmp = setup
-    manager = server.Manager(tmp)
+    manager = run_manager.Manager(tmp)
     manager.inspect()
     state.update(time=100, available=False)
     assert manager.inspect_display()[0][0]["backends"][0]["available"]
-    spec = server.RunCreate(benchmark_id="libero", task_id="test-task", backend_id="mujoco")
+    spec = run_models.RunCreate(benchmark_id="libero", task_id="test-task", backend_id="mujoco")
     with pytest.raises(HTTPException) as exc: manager.prepare(spec)
     assert exc.value.status_code == 409 and state["native"] == 2
 
 
 def test_http_display_routes_do_not_probe_but_explicit_refresh_does(setup):
     state, tmp = setup
-    with TestClient(server.create_app(tmp)) as client:
+    with TestClient(app_factory.create_app(tmp)) as client:
         for moment in (0, 35, 75):
             state["time"] = moment
             for route in ('/api/overview', '/api/benchmarks', '/api/system'):
@@ -183,7 +186,7 @@ def test_http_display_routes_do_not_probe_but_explicit_refresh_does(setup):
 
 def test_settings_update_invalidates_display_without_running_probe(setup):
     state, tmp = setup
-    with TestClient(server.create_app(tmp)) as client:
+    with TestClient(app_factory.create_app(tmp)) as client:
         client.get('/api/system?refresh=true')
         assert client.put('/api/settings', json={"runtimes": {"libero": {"python": sys.executable}}}).status_code == 200
         state["time"] = 31
@@ -202,7 +205,7 @@ def test_settings_update_does_not_wait_for_probe_and_invalidates_even_identical_
         assert release.wait(3)
         return [benchmark()]
     monkeypatch.setattr(runtimes, "get_catalog", native)
-    with TestClient(server.create_app(tmp)) as client:
+    with TestClient(app_factory.create_app(tmp)) as client:
         payload = {"runtimes": {}}
         assert client.put('/api/settings', json=payload).status_code == 200
         manager = client.app.state.manager

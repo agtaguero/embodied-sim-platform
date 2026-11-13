@@ -1,0 +1,234 @@
+"""Compose platform services without starting native runtimes on import."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from fastapi import FastAPI
+from local_platform.runs.manager import Manager
+from local_platform.runs.constants import ROOT
+from local_platform.runs.api import mount_runs_api
+from local_platform.runs.batches import install_routes as install_batch_routes
+from .api import mount_platform_api
+from .http import mount_frontend, mount_local_middleware
+from .lifespan import application_lifespan
+from .model_api import mount_model_api
+
+
+def create_app(data_dir: Path | None = None) -> FastAPI:
+    manager = Manager(data_dir or Path(os.environ.get("SIM_PLATFORM_DATA", str(ROOT / ".local-data"))))
+
+    from local_platform.model_registry import Registry, mount_model_registry_api
+    from local_platform.external_policy import ExternalSessions
+    from local_platform.model_entry.control import VersionedModels, consumer_identity
+    from local_platform.model_entry.validation import ExternalValidations
+    from local_platform.model_entry.cleanup import ExternalCleanup
+    from local_platform.model_entry.api import mount_external_models_api
+    model_registry = Registry(manager.directory)
+    external_sessions = ExternalSessions(manager.directory)
+    external_cleanup = ExternalCleanup(external_sessions, manager.compute_lock)
+    external_validations = ExternalValidations(manager.directory, model_registry, external_sessions, manager.compute_lock, external_cleanup)
+    manager.models = VersionedModels(manager.models, model_registry, external_sessions, external_validations, external_cleanup)
+
+    from local_platform.protocol_plans import ProtocolPlanService, mount_protocol_plans_api
+    from local_platform.resources.api import mount_resource_api
+    from local_platform.resources.service import ResourceService
+    from local_platform.resource_files.service import ResourceFileService
+    from local_platform.resource_files.api import mount_resource_files_api
+    from local_platform.resource_files.packages import ResourcePackageService
+    from local_platform.resource_files.package_api import mount_resource_packages_api
+    from local_platform.resource_files.gc_api import mount_resource_gc_api
+    from local_platform.asset_inspection.service import AssetInspectionService
+    from local_platform.asset_inspection.api import mount_asset_inspection_api
+    from local_platform.asset_capabilities.service import AssetCapabilityService
+    from local_platform.asset_capabilities.api import mount_asset_capabilities_api
+    from local_platform.scene_composition.service import SceneCompositionService
+    from local_platform.scene_composition.api import mount_scene_composition_api
+    from local_platform.composed_tasks.service import ComposedTaskService
+    from local_platform.composed_tasks.api import mount_composed_tasks_api
+    from local_platform.resource_execution.service import ResourceExecutionService
+    from local_platform.resource_execution.api import mount_resource_execution_api
+    from local_platform.data_assets.api import mount_data_assets_api
+    from local_platform.data_assets.service import DataAssetService
+    from local_platform.dataset_assets import PublishedDatasetAssets
+    from local_platform.data_assets.composition import DatasetCompositionService
+    from local_platform.data_assets.acquisition import OfficialAcquisitionService
+    from local_platform.resource_evaluation.service import ResourceEvaluationService
+    from local_platform.resource_evaluation.api import mount_resource_evaluation_api
+    from local_platform.data_assets.rollout_api import mount_rollout_api
+    from local_platform.data_assets.rollouts import RolloutAssets
+    from local_platform.protocol_execution.service import ProtocolExecutionService
+    from local_platform.protocol_execution.api import mount_protocol_execution_api
+    from local_platform.robotwin_execution.model_registry import RoboTwinModelRegistry
+    from local_platform.robotwin_execution.service import RoboTwinExecutionService
+    from local_platform.robotwin_execution.api import mount_robotwin_execution_api
+    from local_platform.robocasa_execution.model_registry import RoboCasaModelRegistry
+    from local_platform.robocasa_execution.service import RoboCasaExecutionService
+    from local_platform.robocasa_execution.api import mount_robocasa_execution_api
+    from local_platform.generation.api import mount_generation_api
+    from local_platform.generation_workbench import GenerationWorkbench, mount_generation_workbench_api
+    from local_platform.generation.catalog import get_catalog as generation_catalog
+    from local_platform.generation.catalog import resolve_recipe as resolve_generation_recipe
+    from local_platform.generation.preview import mount_preview_api
+    from local_platform.generation_batches.controls import BatchMutationGate, ControlledGenerationService
+    from local_platform.generation_batches.service import BatchService
+    from local_platform.generation_batches.api import mount_generation_batches_api
+    from local_platform.generation.capture import mount_capture_api
+    from local_platform.generation.capture_admission import AdmissionCaptureService, get_catalog as capture_admission_catalog
+    batch_gate = BatchMutationGate()
+    generation = ControlledGenerationService(manager, lambda: generation_catalog(manager.config(), data_root=manager.directory),
+        recipe_resolver=lambda recipe_id: resolve_generation_recipe(manager.config(), recipe_id, data_root=manager.directory),
+        display_loader=generation_catalog, batch_gate=batch_gate)
+    capture = AdmissionCaptureService(manager, generation, catalog=lambda: capture_admission_catalog(generation.catalog(), manager.config()))
+    resources = ResourceService(manager.directory)
+    resource_execution = ResourceExecutionService(resources, manager.directory)
+    resource_files = ResourceFileService(resources, manager.directory, blob_root=os.environ.get("SIM_PLATFORM_RESOURCE_BLOBS"))
+    resource_packages = ResourcePackageService(resource_files)
+    asset_inspection = AssetInspectionService(resource_files, manager.directory)
+    asset_capabilities = AssetCapabilityService(resource_files, asset_inspection)
+    scene_composition = SceneCompositionService(resource_files, manager.directory)
+    composed_tasks = ComposedTaskService(resource_files, manager.directory)
+    data_assets = DataAssetService(manager.directory)
+    official_acquisitions = OfficialAcquisitionService(data_assets, manager.directory)
+    resource_evaluation = ResourceEvaluationService(manager, composed_tasks)
+    manager.resource_evaluation = resource_evaluation
+    dataset_assets = PublishedDatasetAssets(data_assets, generation, resources)
+    rollout_assets = RolloutAssets(data_assets, manager)
+    generation_workbench = GenerationWorkbench(generation)
+    generation_batches = BatchService(manager, generation, data_assets, dataset_assets, resources.repository, batch_gate)
+    batch_gate.attach(generation_batches)
+    protocol_plans = ProtocolPlanService(manager.directory)
+    dataset_compositions = DatasetCompositionService(data_assets, dataset_assets)
+    protocol_execution = ProtocolExecutionService(manager, protocol_plans)
+    manager.protocol_execution = protocol_execution
+    robotwin_models = RoboTwinModelRegistry(manager)
+    manager.models.legacy.robotwin_registry = robotwin_models
+    robotwin_execution = RoboTwinExecutionService(manager, protocol_plans, robotwin_models)
+    manager.robotwin_execution = robotwin_execution
+    robocasa_models = RoboCasaModelRegistry(manager)
+    manager.models.legacy.robocasa_registry = robocasa_models
+    robocasa_execution = RoboCasaExecutionService(manager, protocol_plans, robocasa_models)
+    manager.robocasa_execution = robocasa_execution
+    from local_platform.robodojo.service import RoboDojoExecutionService
+    from local_platform.robodojo.api import mount_robodojo_execution_api
+    robodojo_execution = RoboDojoExecutionService(manager, protocol_plans)
+    from local_platform.maniskill_execution.service import ManiSkillExecutionService
+    from local_platform.maniskill_execution.api import mount_maniskill_execution_api
+    maniskill_execution = ManiSkillExecutionService(manager, protocol_plans)
+    from local_platform.simpler_execution.service import SimplerExecutionService
+    from local_platform.simpler_execution.api import mount_simpler_execution_api
+    simpler_execution = SimplerExecutionService(manager, protocol_plans)
+    from local_platform.robotwin_serial.service import RoboTwinSerialService
+    from local_platform.robotwin_serial.api import mount_robotwin_serial_api
+    robotwin_serial_execution = RoboTwinSerialService(manager, protocol_plans, robotwin_models)
+    from local_platform.robocasa_serial.service import RoboCasaSerialService
+    from local_platform.robocasa_serial.api import mount_robocasa_serial_api
+    robocasa_serial_execution = RoboCasaSerialService(manager, protocol_plans, robocasa_models)
+    from local_platform.libero_execution.service import LiberoExecutionService
+    from local_platform.libero_execution.api import mount_libero_execution_api
+    libero_execution = LiberoExecutionService(manager, protocol_plans)
+    from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
+    lifecycle, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution, libero_execution = bind_evaluation_lifecycle(
+        manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution, robodojo_execution, maniskill_execution, simpler_execution, robotwin_serial_execution, robocasa_serial_execution, libero_execution)
+    manager.protocol_execution = protocol_execution
+    manager.robotwin_execution = robotwin_execution
+    manager.robocasa_execution = robocasa_execution
+    manager.robodojo_execution = robodojo_execution
+    manager.maniskill_execution = maniskill_execution
+    manager.simpler_execution = simpler_execution
+    manager.robotwin_serial_execution = robotwin_serial_execution
+    manager.robocasa_serial_execution = robocasa_serial_execution
+    manager.libero_execution = libero_execution
+    from local_platform.composed_evaluations.service import ComposedEvaluationService
+    from local_platform.composed_evaluations.api import mount_composed_evaluations_api
+    composed_evaluations = ComposedEvaluationService(manager, protocol_plans, protocol_execution, robotwin_execution, robocasa_execution)
+    composed_evaluations = lifecycle.bind_composed(composed_evaluations)
+    from local_platform.evaluation_comparison import EvaluationComparisonService
+    from local_platform.evaluation_comparison_reports import ComparisonReportStore
+    from local_platform.evaluation_comparison_api import mount_evaluation_comparison_api
+    evaluation_comparison = ComparisonReportStore(EvaluationComparisonService(manager.store, manager),
+                                                 manager.directory / "comparison-reports")
+
+    lifespan = application_lifespan(manager, resource_evaluation, dataset_assets, resources, data_assets,
+        (robotwin_models, robocasa_models, rollout_assets, generation, dataset_compositions,
+         official_acquisitions, capture, generation_batches))
+
+    app = FastAPI(title="Sim Platform · 本地仿真工作台", version="0.11.0-dev", lifespan=lifespan)
+    app.state.manager = manager
+    app.state.model_registry = model_registry
+    app.state.external_validations = external_validations
+    mount_model_registry_api(app, model_registry, validate=external_validations.submit, current_identity=consumer_identity)
+    mount_external_models_api(app, external_validations)
+    from local_platform.execution_capacity.api import mount_execution_capacity_api
+    mount_execution_capacity_api(app, manager.compute_lock)
+    app.state.generation = generation
+    app.state.capture = capture
+    app.state.resources = resources
+    app.state.resource_execution = resource_execution
+    app.state.resource_files = resource_files
+    app.state.resource_packages = resource_packages
+    app.state.asset_inspection = asset_inspection
+    app.state.asset_capabilities = asset_capabilities
+    app.state.scene_composition = scene_composition
+    app.state.composed_tasks = composed_tasks
+    app.state.data_assets = data_assets
+    app.state.official_acquisitions = official_acquisitions
+    app.state.resource_evaluation = resource_evaluation
+    app.state.rollout_assets = rollout_assets
+    app.state.generation_batches = generation_batches
+    app.state.dataset_assets = dataset_assets
+    app.state.protocol_plans = protocol_plans
+    app.state.evaluation_lifecycle = lifecycle
+    app.state.protocol_execution = protocol_execution
+    app.state.robotwin_execution = robotwin_execution
+    app.state.robotwin_models = robotwin_models
+    app.state.robocasa_execution = robocasa_execution
+    app.state.robodojo_execution = robodojo_execution
+    app.state.maniskill_execution = maniskill_execution
+    app.state.simpler_execution = simpler_execution
+    app.state.robotwin_serial_execution = robotwin_serial_execution
+    app.state.robocasa_serial_execution = robocasa_serial_execution
+    app.state.libero_execution = libero_execution
+    app.state.robocasa_models = robocasa_models
+    app.state.composed_evaluations = composed_evaluations
+    app.state.evaluation_comparison = evaluation_comparison
+    mount_evaluation_comparison_api(app, evaluation_comparison)
+    mount_protocol_plans_api(app, protocol_plans)
+    mount_evaluation_lifecycle_api(app, lifecycle)
+    app.state.dataset_compositions = dataset_compositions
+    mount_protocol_execution_api(app, protocol_execution)
+    mount_robotwin_execution_api(app, robotwin_execution)
+    mount_robocasa_execution_api(app, robocasa_execution)
+    mount_robodojo_execution_api(app, robodojo_execution)
+    mount_maniskill_execution_api(app, maniskill_execution)
+    mount_simpler_execution_api(app, simpler_execution)
+    mount_robotwin_serial_api(app, robotwin_serial_execution)
+    mount_robocasa_serial_api(app, robocasa_serial_execution)
+    mount_libero_execution_api(app, libero_execution)
+    from local_platform.evaluation_media import mount_evaluation_media_api
+    app.state.evaluation_media = mount_evaluation_media_api(app, manager)
+    mount_composed_evaluations_api(app, composed_evaluations)
+    mount_resource_api(app, resources)
+    mount_resource_execution_api(app, resource_execution)
+    mount_resource_files_api(app, resource_files)
+    mount_resource_packages_api(app, resource_packages)
+    mount_resource_gc_api(app, resource_files.gc)
+    mount_asset_inspection_api(app, asset_inspection)
+    mount_asset_capabilities_api(app, asset_capabilities)
+    mount_scene_composition_api(app, scene_composition)
+    mount_composed_tasks_api(app, composed_tasks)
+    mount_data_assets_api(app, data_assets)
+    mount_generation_api(app, generation)
+    app.state.generation_workbench = generation_workbench
+    mount_generation_workbench_api(app, generation_workbench)
+    mount_resource_evaluation_api(app, resource_evaluation)
+    mount_rollout_api(app, rollout_assets)
+    mount_generation_batches_api(app, generation_batches)
+    mount_preview_api(app, generation)
+    mount_capture_api(app, capture)
+    mount_local_middleware(app)
+    mount_platform_api(app, manager, generation)
+    mount_runs_api(app, manager)
+    mount_model_api(app, manager, robotwin_models, robocasa_models)
+    install_batch_routes(app, manager)
+    mount_frontend(app)
+    return app

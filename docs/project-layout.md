@@ -38,6 +38,14 @@ sim-platform/
 
 `local_platform/` 保持为根目录 Python 包，现有环境和模型的物理位置不变。当前平台直接读取根目录 `contracts/` 中的协议文件；旧 HTTP/Schema 合同已从工作树移除，恢复方法见[协议目录](../contracts/README.md)。
 
+## 后端控制面分层
+
+`local_platform/server.py` 保留 ASGI 入口，`app/` 装配服务及 HTTP 边界，`runs/` 管理
+运行模型、存储、队列、绑定与批次。库调用应直接导入 `runs.manager.Manager` 或
+`runs.repository.Store`，应用工厂位于 `app.factory.create_app`，避免导入服务器入口
+时创建默认数据库。原生执行包及固定身份文件保留原路径。
+阶段范围、验证与后续边界见[工程精简记录](structure-cleanup.md)。
+
 ## 历史参考工程退役
 
 2026-11-01 删除工作树中的 `archive/`：其中的 0.6.1 设计、Mock、SDK、部署模板、PostgreSQL 参考迁移和历史合同测试均不被当前平台导入或安装。原文件保留在退役前检查点 `checkpoint/2026-11-01-before-residue-cleanup`（提交 `67e63e8`）；该检查点只包含 Git 跟踪文件，不包含环境和运行数据。

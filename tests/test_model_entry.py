@@ -438,7 +438,7 @@ def test_discovery_returns_only_declaration_and_jobs_api_is_observable(harness, 
 
 def test_server_wires_registry_validation_and_legacy_models(tmp_path, monkeypatch):
     monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "module-default"))
-    from local_platform.server import create_app
+    from local_platform.app.factory import create_app
     monkeypatch.setattr(controls, "consumer_identity", lambda: IDENTITY)
     monkeypatch.setattr(validations_module, "consumer_identity", lambda: IDENTITY)
     app = create_app(tmp_path / "server")
@@ -582,7 +582,7 @@ def test_external_ready_artifacts_and_legacy_route_boundaries(tmp_path, monkeypa
     monkeypatch.setenv("SIM_PLATFORM_DATA", str(tmp_path / "module-default"))
     monkeypatch.setattr(controls, "consumer_identity", lambda: IDENTITY)
     from local_platform.integration.external_bindings import descriptor_digest
-    from local_platform.server import create_app
+    from local_platform.app.factory import create_app
     app = create_app(tmp_path / "server")
     manager, registry = app.state.manager, app.state.model_registry
     try:

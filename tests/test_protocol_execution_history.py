@@ -8,7 +8,7 @@ from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle
 from local_platform.protocol_execution.service import ProtocolExecutionService
 from local_platform.protocol_execution.history_controllers import controller_summary, recover_controllers
 from local_platform.protocol_plans.service import ProtocolPlanService
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 from test_evaluation_comparison import saved
 
 

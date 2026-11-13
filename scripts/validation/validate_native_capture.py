@@ -23,7 +23,7 @@ from local_platform.generation.catalog import get_catalog
 from local_platform.generation.dataset import atomic_json, iter_episodes
 from local_platform.generation.service import GenerationService, now
 from local_platform.generation.worker import code_identity
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 
 
 def main():

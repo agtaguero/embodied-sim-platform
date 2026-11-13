@@ -11,7 +11,7 @@ import pytest
 from local_platform.evaluation_lifecycle import bind_evaluation_lifecycle, mount_evaluation_lifecycle_api
 from local_platform.evaluation_protocols import digest, get_protocol
 from local_platform.protocol_plans.service import ProtocolPlanService
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 from local_platform.robotwin_serial import service as module
 from local_platform.robotwin_serial.api import mount_robotwin_serial_api
 

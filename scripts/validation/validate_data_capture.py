@@ -17,7 +17,7 @@ from local_platform.generation.capture_catalog import get_catalog as capture_cat
 from local_platform.generation.dataset import atomic_json, iter_episodes, read_json
 from local_platform.generation.portable.task import CONTROL_DT, scene, script_targets
 from local_platform.generation.service import GenerationService, now
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 
 
 def selected_catalog():

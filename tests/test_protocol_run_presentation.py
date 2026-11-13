@@ -107,7 +107,7 @@ def test_other_run_sources_and_task_controllers_are_unchanged(tmp_path):
 
 
 def test_detail_route_only_adds_presentation_to_response(tmp_path):
-    from local_platform.server import create_app
+    from local_platform.app.factory import create_app
     app = create_app(tmp_path)
     manager = app.state.manager
     runs = tmp_path / "runs"

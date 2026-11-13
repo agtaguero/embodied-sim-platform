@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import pytest
 from fastapi import HTTPException
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 from local_platform.generation.service import GenerationService
 from local_platform.dataset_assets import PublishedDatasetAssets
 from local_platform.data_assets.service import DataAssetService

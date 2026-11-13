@@ -18,7 +18,7 @@ from local_platform.generation_batches.api import mount_generation_batches_api
 from local_platform.generation_batches.controls import BatchMutationGate, ControlledGenerationService
 from local_platform.generation_batches.service import BatchService
 from local_platform.resources.repository import ResourceRepository
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 
 
 @pytest.fixture

@@ -5,7 +5,7 @@ import sys
 import pytest
 
 from local_platform.runners.libero import TASK_IDS
-from local_platform.server import validate_worker_result
+from local_platform.runs.results import validate_worker_result
 from local_platform.vla.artifacts import digest
 from local_platform.vla.profile import protocol
 

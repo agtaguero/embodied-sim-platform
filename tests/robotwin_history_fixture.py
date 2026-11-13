@@ -16,7 +16,7 @@ from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.robotwin_execution.service import RoboTwinExecutionService
 from local_platform.benchmark_context import benchmark_context
 from local_platform.robotwin_execution.model_registry import atomic_json, now
-from local_platform.server import Store
+from local_platform.runs.repository import Store
 
 
 @pytest.fixture

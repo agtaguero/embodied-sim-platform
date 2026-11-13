@@ -1,0 +1,170 @@
+"""SQLite run records, logs, pagination and deletion."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+import threading
+import uuid
+from fastapi import HTTPException
+from .codec import encode, now
+from .constants import TERMINAL, WORKER_SCRIPT
+
+
+class Store:
+    def __init__(self, directory: Path):
+        self.directory = directory
+        directory.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(directory / "platform.sqlite3", check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS runs (
+                id TEXT PRIMARY KEY, status TEXT NOT NULL,
+                created_at TEXT NOT NULL, payload TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS logs (
+                cursor INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id TEXT NOT NULL REFERENCES runs(id),
+                time TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS logs_run ON logs(run_id, cursor);
+            CREATE INDEX IF NOT EXISTS runs_created ON runs(created_at DESC, id DESC);
+            CREATE TABLE IF NOT EXISTS idempotency (
+                key TEXT PRIMARY KEY, digest TEXT NOT NULL, run_id TEXT NOT NULL REFERENCES runs(id)
+            );
+        """)
+        self.db.commit()
+
+    @staticmethod
+    def public(run: dict) -> dict:
+        return {k: v for k, v in run.items() if not k.startswith("_")}
+
+    def get(self, run_id: str, private=False) -> dict:
+        with self.lock:
+            row = self.db.execute("SELECT payload FROM runs WHERE id=?", (run_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "运行不存在")
+        value = json.loads(row[0])
+        return value if private else self.public(value)
+
+    def list(self, limit=200) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute("SELECT payload FROM runs ORDER BY created_at DESC, id DESC LIMIT ?", (limit,)).fetchall()
+        return [self.public(json.loads(row[0])) for row in rows]
+
+    def page(self, page: int, page_size: int, status: str, query: str) -> dict:
+        clauses, values = [], []
+        if status != "all":
+            clauses.append("status=?")
+            values.append(status)
+        if query.strip():
+            # instr treats %, _ and quotes as ordinary search text, not SQL patterns.
+            clauses.append("instr(lower(id || ' ' || json_extract(payload, '$.benchmark_id') || ' ' || json_extract(payload, '$.task_id')), lower(?)) > 0")
+            values.append(query.strip())
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        with self.lock:
+            total = self.db.execute("SELECT COUNT(*) FROM runs" + where, values).fetchone()[0]
+            total_pages = max(1, (total + page_size - 1) // page_size)
+            page = min(page, total_pages)
+            rows = self.db.execute("SELECT payload FROM runs" + where + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                                   [*values, page_size, (page - 1) * page_size]).fetchall()
+        return {"items": [self.public(json.loads(row[0])) for row in rows], "total": total,
+                "page": page, "page_size": page_size, "total_pages": total_pages}
+
+    def delete(self, run_id: str):
+        """Called with the manager's execution barrier held, after workers exit."""
+        with self.lock:
+            run = self.get(run_id)
+            if run["status"] not in TERMINAL:
+                raise HTTPException(409, "只能删除已结束的运行，请先停止运行")
+            root = self.directory / "runs"
+            folder = root / run_id
+            if (run_id in {".", ".."} or Path(run_id).name != run_id or root.is_symlink()
+                    or folder.is_symlink() or folder.resolve().parent != root.resolve()):
+                raise HTTPException(409, "运行数据目录无效，无法删除")
+            # Retain each batch's original denominator and idempotency identity.
+            # Removed members must never make a partial evaluation look complete.
+            batches = []
+            for table in ("benchmark_batches", "evaluation_batches"):
+                if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                    continue
+                rows = self.db.execute(f"SELECT id,payload FROM {table} WHERE EXISTS (SELECT 1 FROM json_each({table}.payload, '$.run_ids') WHERE value=?)", (run_id,)).fetchall()
+                for row in rows:
+                    batch = json.loads(row["payload"])
+                    batch["run_ids"].remove(run_id)
+                    batch["deleted_tasks"] = batch.get("deleted_tasks", 0) + 1
+                    batches.append((table, row["id"], encode(batch)))
+            try:
+                with self.db:
+                    for table, identifier, payload in batches:
+                        self.db.execute(f"UPDATE {table} SET payload=? WHERE id=?", (payload, identifier))
+                    self.db.execute("DELETE FROM logs WHERE run_id=?", (run_id,))
+                    self.db.execute("DELETE FROM idempotency WHERE run_id=?", (run_id,))
+                    self.db.execute("DELETE FROM runs WHERE id=?", (run_id,))
+                    if folder.exists():
+                        shutil.rmtree(folder)
+            except OSError as exc:
+                # Roll back all database changes so failed cleanup remains visible
+                # and can be retried even if some files were already removed.
+                raise HTTPException(409, "本地运行数据未能完全删除，运行记录已保留，请检查文件权限后重试") from exc
+
+    def summary(self) -> dict[str, int]:
+        with self.lock:
+            counts = dict(self.db.execute("SELECT status, COUNT(*) FROM runs GROUP BY status").fetchall())
+        return {"total_runs": sum(counts.values()), "completed_runs": counts.get("succeeded", 0),
+                "active_runs": counts.get("queued", 0) + counts.get("running", 0)}
+
+    def create(self, spec: dict, config: dict, key: str | None, binding: dict | None = None) -> tuple[dict, bool]:
+        digest = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+        with self.lock:
+            if key:
+                row = self.db.execute("SELECT digest,run_id FROM idempotency WHERE key=?", (key,)).fetchone()
+                if row:
+                    if row["digest"] != digest:
+                        raise HTTPException(409, "同一幂等键不能用于不同运行配置")
+                    return self.get(row["run_id"]), False
+            run = dict(spec, id=uuid.uuid4().hex[:16], status="queued", created_at=now(),
+                       started_at=None, finished_at=None, completed_episodes=0,
+                       progress=0, error=None, result=None, _runtime_config=config,
+                       execution_binding=binding,
+                       _command_prefix=[binding["python"], "-u", str(WORKER_SCRIPT)] if binding else None,
+                       _expected_versions=dict(binding["versions"]) if binding else None)
+            if spec.get("purpose") == "model_evaluation":
+                run["_policy_epoch"] = uuid.uuid4().hex
+            with self.db:
+                self.db.execute("INSERT INTO runs VALUES(?,?,?,?)", (run["id"], run["status"], run["created_at"], encode(run)))
+                if key:
+                    self.db.execute("INSERT INTO idempotency VALUES(?,?,?)", (key, digest, run["id"]))
+            return self.public(run), True
+
+    def update(self, run_id: str, **changes) -> dict:
+        with self.lock:
+            run = self.get(run_id, private=True)
+            if run["status"] in TERMINAL:
+                return self.public(run)
+            run.update(changes)
+            with self.db:
+                self.db.execute("UPDATE runs SET status=?,payload=? WHERE id=?", (run["status"], encode(run), run_id))
+            return self.public(run)
+
+    def log(self, run_id: str, message: str, level="info"):
+        with self.lock, self.db:
+            self.db.execute("INSERT INTO logs(run_id,time,level,message) VALUES(?,?,?,?)", (run_id, now(), level, message[:16000]))
+
+    def logs(self, run_id: str, cursor=0) -> dict:
+        self.get(run_id)
+        with self.lock:
+            rows = self.db.execute("SELECT cursor,time,level,message FROM logs WHERE run_id=? AND cursor>? ORDER BY cursor LIMIT 2000", (run_id, cursor)).fetchall()
+        return {"lines": [dict(row) for row in rows], "cursor": rows[-1]["cursor"] if rows else cursor}
+
+    def recover(self):
+        with self.lock:
+            rows = self.db.execute("SELECT id FROM runs WHERE status NOT IN ('succeeded','failed','cancelled')").fetchall()
+        for row in rows:
+            self.update(row[0], status="failed", finished_at=now(), error="控制服务已重启，原运行中断。请新建运行；不会自动重复执行。")
+            self.log(row[0], "服务重启：未完成运行标记为中断", "warning")

@@ -19,7 +19,7 @@ from local_platform.protocol_plans.service import ProtocolPlanService
 from local_platform.robocasa_execution import io, policy, service as module
 from local_platform.robocasa_execution.artifacts import EpisodeArtifacts
 from local_platform.robocasa_execution.service import RoboCasaExecutionService
-from local_platform.server import Store
+from local_platform.runs.repository import Store
 
 
 @pytest.fixture

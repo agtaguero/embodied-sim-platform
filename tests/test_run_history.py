@@ -1,11 +1,15 @@
 """Paginated history and coordinated local run-data cleanup."""
+from local_platform.app import factory as app_factory
+from local_platform.runs import manager as run_manager
+from local_platform.runs import repository as run_repository
+from local_platform.runs import codec as run_codec
 import json
 import threading
 
 import pytest
 from fastapi.testclient import TestClient
 
-from local_platform import runtimes, server
+from local_platform import runtimes
 
 
 @pytest.fixture
@@ -19,10 +23,10 @@ def client(tmp_path, monkeypatch):
         except BaseException:
             self.close()
             raise
-    monkeypatch.setattr(server.Manager, "start", start_without_dispatch)
+    monkeypatch.setattr(run_manager.Manager, "start", start_without_dispatch)
     monkeypatch.setattr(runtimes, "get_catalog", lambda config: [])
     monkeypatch.setattr(runtimes, "probe_system", lambda config: {})
-    with TestClient(server.create_app(tmp_path / "data")) as instance:
+    with TestClient(app_factory.create_app(tmp_path / "data")) as instance:
         yield instance
 
 
@@ -31,18 +35,18 @@ def saved_run(client, *, status="succeeded", key=None, **fields):
     run, _ = store.create({"benchmark_id": "libero", "task_id": "task", "episodes": 1, **fields}, {}, key)
     store.log(run["id"], "persisted log")
     if status != "queued":
-        store.update(run["id"], status=status, finished_at=server.now(), result={"episodes": [{"success": True}]})
+        store.update(run["id"], status=status, finished_at=run_codec.now(), result={"episodes": [{"success": True}]})
     return store.get(run["id"])
 
 
 def attach_batch(client, runs):
     store = client.app.state.manager.store
-    payload = {"id": "batch", "created_at": server.now(), "benchmark_id": "libero", "suite": "all",
+    payload = {"id": "batch", "created_at": run_codec.now(), "benchmark_id": "libero", "suite": "all",
                "run_ids": [run["id"] for run in runs], "planned_tasks": len(runs),
                "requested_tasks": len(runs), "planned_episodes": len(runs)}
     with store.lock, store.db:
         store.db.execute("INSERT INTO benchmark_batches VALUES(?,?,?,?,?)",
-                         ("batch", server.now(), json.dumps(payload), "batch-key", "digest"))
+                         ("batch", run_codec.now(), json.dumps(payload), "batch-key", "digest"))
     return "/api/batches/batch"
 
 
@@ -176,7 +180,7 @@ def test_cleanup_failure_retains_record_logs_and_batch_members(client, monkeypat
     def fail(path):
         raise PermissionError("read-only")
 
-    monkeypatch.setattr(server.shutil, "rmtree", fail)
+    monkeypatch.setattr(run_repository.shutil, "rmtree", fail)
     response = client.delete(f"/api/runs/{run['id']}")
     assert response.status_code == 409
     assert client.get(f"/api/runs/{run['id']}").status_code == 200

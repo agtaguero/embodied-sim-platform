@@ -32,6 +32,34 @@
       "files": 0,
       "ledger": "/tmp/sim-cleanup-stage1-cleanup.json",
       "retained": "build retained until main post-merge verification; dependencies reused without installation"
+    },
+    "integration": {
+      "commit": "506ab82",
+      "mode": "ff-only",
+      "post_merge": "6 directory/identity tests and frontend build passed",
+      "branch_deleted": true
     }
+  },
+  "stage2": {
+    "base": "506ab82",
+    "checks": {
+      "targeted_tests": 114,
+      "import_side_effect_tests": 1,
+      "openapi_paths": 307,
+      "complete_openapi_equal": true,
+      "unchanged_ast_bodies": 18,
+      "native_identities": {
+        "consumer": "d8c7f82a6eda5b413a4a84ba8ef6f048efa450c8b693364f9a6deef5d95d02cf",
+        "generation": "c90c4acf3f78f874fdb5f65ac7b7e1bea1e558b64287fe033137c389cc684eda",
+        "runner": "45beb912679e1b78547ed1bfd769760e1ec76ca25aa144f54e7b4abe70e9725a"
+      },
+      "additional_model_history_artifact_routes": 28
+    },
+    "test_command": "python -B -m pytest -x -q -p no:cacheprovider tests/test_server.py tests/test_runtime_display.py tests/test_run_history.py tests/test_benchmark_batches.py tests/test_provenance.py tests/test_evaluation_result.py tests/test_media_api.py tests/test_execution_capacity_lifecycle.py tests/test_evaluation_integration_wiring.py",
+    "not_run": [
+      "full regression",
+      "native simulation/model qualification"
+    ],
+    "cleanup_ledger": "/tmp/sim-cleanup-stages12-cleanup.json"
   }
 }

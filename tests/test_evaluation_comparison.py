@@ -13,7 +13,7 @@ from local_platform.integration.bindings import digest as integration_digest
 from local_platform.integration import make_evaluation_protocol, resolve_binding
 from local_platform.protocol_execution.history_contract import PROFILE, REFERENCE_PROFILE, reference_scope, seed_binding
 from local_platform.protocol_execution.service import ProtocolExecutionService
-from local_platform.server import Store
+from local_platform.runs.repository import Store
 
 
 def _sealed(value):

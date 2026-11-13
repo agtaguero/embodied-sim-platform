@@ -16,7 +16,7 @@ from local_platform.resource_evaluation.api import mount_resource_evaluation_api
 from local_platform.resource_evaluation.bindings import implementation_identity
 from local_platform.resource_evaluation.service import ResourceEvaluationService
 from local_platform.resources.service import reference
-from local_platform.server import Manager
+from local_platform.runs.manager import Manager
 from test_composed_tasks_api import application, make_scene, make_task, sample
 
 
